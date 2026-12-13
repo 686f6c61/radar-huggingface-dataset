@@ -35,31 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HYPERneocloud.com™ | The World&#x27;s Fastest Neocloud™",
-      "url": "https://hyperneocloud.com/",
-      "snippet": "OPENmodels plus NEO, our own model trained on real tools. GPU hours on demand or reserved. Managed agent swarms. Browse 9 OPENmodels Plans Live routing --- tokens routed tokens routed by NEO · live 01Route Your agent&#x27;s call lands on the right model 02Infer Tokens stream back, tools called cleanly 03Meter Every token billed per million, nothing ..."
-    },
-    {
-      "title": "HYPERneocloud.com Corporation - GitHub",
-      "url": "https://github.com/HYPERneocloud-corporation/",
-      "snippet": "HYPERneocloud is a Time-Series AI Data Infrastructure platform purpose-built for frontier AI companies, enterprises, governments, researchers, and autonomous AI agents."
-    },
-    {
-      "title": "HYPERneocloud (HYPER neocloud) · GitHub",
-      "url": "https://github.com/HYPERneocloud",
-      "snippet": "HYPERneocloud has one repository available. Follow their code on GitHub."
-    },
-    {
-      "title": "Neoclouds&#x27; challenges and next moves | McKinsey",
-      "url": "https://www.mckinsey.com/capabilities/tech-and-ai/our-insights/the-evolution-of-neoclouds-and-their-next-moves",
-      "snippet": "The road ahead for neoclouds The neocloud model carries with it a structural paradox. A common expectation of investors for neoclouds is that they will move up the stack into AI-native software and managed services, which inevitably pits neoclouds against the hyperscalers that are, today, their anchor customers."
-    },
-    {
-      "title": "Neoclouds focus almost exclusively on providing raw, scalable, high ...",
-      "url": "https://x.com/HYPERneocloud/status/2069999441373786310",
-      "snippet": "HYPERneocloud 🇺🇸 (@HYPERneocloud). Neoclouds focus almost exclusively on providing raw, scalable, high-performance compute—especially clusters of advanced GPUs—for demanding AI workloads such as: • Large-scale model training • Fine-tuning • Inference • Simulation • Other data-intensive tasks"
-    }
-  ]
+  "sources": []
 }

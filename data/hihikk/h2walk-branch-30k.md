@@ -2,87 +2,77 @@
 
 ## Resumen
 
-H2walk-branch-30k no es un modelo de lenguaje: es un conjunto de 16 checkpoints de una política de aprendizaje por refuerzo entrenada con PPO en IsaacLab mediante la librería RSL-RL, según declara el autor en la model card. El repositorio ocupa 270 MB y contiene los ficheros `model_0` a `model_29999`, junto con `params/env.yaml` y `params/agent.yaml`, que congelan la configuración exacta del entorno y del agente PPO usada en el entrenamiento. El nombre sugiere una política de locomoción ("walk"), aunque la model card no lo confirma explícitamente.
+H2walk-branch-30k es un conjunto de checkpoints de una política de aprendizaje por refuerzo entrenada con IsaacLab y RSL-RL, publicado por el usuario hihikk en Hugging Face. No se trata de un modelo de lenguaje ni de un modelo fundacional: es el resultado de un entrenamiento de control (probablemente locomoción de un robot bípedo o humanoide, a juzgar por el nombre "walk" y la rama "branch") que se ha exportado para su reutilización o inspección.
 
-El interés de este tipo de artefacto es distinto al de un LLM: sirve como política preentrenada para experimentos de control continuo, como punto de reanudación de entrenamiento (`--resume`) y como referencia reproducible de hiperparámetros PPO en IsaacLab. Cada checkpoint incluye el actor, el crítico, el normalizador de observaciones (media y desviación en ejecución) y el contador de iteraciones, lo que permite reanudar el entrenamiento sin reconstruir el estado.
+El repositorio contiene 16 checkpoints que cubren las iteraciones 0 a 29999 de un único run identificado como `2026-10-23_04-48-02`, junto con los ficheros `params/env.yaml` y `params/agent.yaml`, que congelan la configuración del entorno y del algoritmo PPO empleada en el lanzamiento. Cada checkpoint incluye el estado del actor, del crítico, el normalizador de observaciones y el contador de iteración, lo que permite reanudar el entrenamiento.
 
-Al tratarse de un artefacto de investigación sin model card descriptiva (sin pipeline declarado, sin licencia, sin idiomas y con cero descargas), la información disponible es muy limitada: no hay datos de rendimiento, ni de tarea concreta, ni de morfología del robot, ni de recompensas. Cualquier uso en producción requeriría inspeccionar `params/env.yaml` y `params/agent.yaml` para determinar la tarea, el espacio de observación y de acción, y la escala de las acciones.
+Su relevancia es acotada y muy específica: sirve como material reproducible para quien quiera continuar el entrenamiento, analizar la evolución de la política a lo largo de 30 000 iteraciones o reutilizar el actor entrenado en un entorno IsaacLab equivalente. No hay información pública sobre la tarea exacta, el robot objetivo ni los resultados obtenidos.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal actor-critic para aprendizaje por refuerzo (PPO); perceptrón multicapa, no transformer. Número de capas y anchos no disponibles |
-| Parámetros totales | No disponible en la model card. Estimación indirecta: ~16,9 MB por checkpoint (270 MB / 16); en float32 equivaldría a ~4,2 M valores numéricos sumando actor, crítico y normalizador, pero el reparto exacto no se especifica |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica. La "ventana" es el vector de observaciones definido en `params/env.yaml`, de dimensión no disponible |
-| Tipos de cuantización | No disponible. Pesos en PyTorch float32 presumiblemente (no confirmado por el autor) |
-| Idiomas soportados | No aplica (no procesa lenguaje natural) |
-| Licencia | No disponible |
-| Formato de pesos | `.pt` (state_dict de PyTorch: `model_state_dict` con claves `actor.*` y `critic.*`, más `obs_norm_state_dict`) y ficheros YAML de configuración |
+| Arquitectura | Política actor-crítico de RSL-RL (red neuronal, detalles no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en FP32/PyTorch nativo) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | no disponible |
+| Formato de pesos | `.pt` (PyTorch `torch.save`, 16 checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe checkpoints exportados de la ejecución `2026-10-23_04-48-02`, generados con IsaacLab y RSL-RL. RSL-RL implementa PPO con una arquitectura actor-critic separada: el actor mapea observaciones normalizadas a acciones, y el crítico estima el valor del estado únicamente durante el entrenamiento. El bloque `obs_norm_state_dict` contiene la media y la desviación típica en ejecución del normalizador de observaciones, imprescindible para que la política se comporte igual que durante el entrenamiento. El autor indica que los YAML de entorno y agente están "congelados en el momento del lanzamiento", por lo que constituyen la configuración exacta de la ejecución.
+La política se entrena con RSL-RL, una implementación de PPO para aprendizaje por refuerzo en robótica, sobre el simulador IsaacLab. El checkpoint contiene un actor y un crítico separados (`actor.*` y `critic.*` en `model_state_dict`), además de un normalizador de observaciones con media y desviación móviles (`obs_norm_state_dict`). No se especifica el número de capas, el tamaño de las capas ocultas, la dimensión del espacio de observación ni la del espacio de acciones.
 
-No se dispone de información sobre el número de iteraciones totales (el checkpoint final es `model_29999`, lo que sugiere 30 000 iteraciones, pero es una inferencia a partir del nombre), el número de entornos paralelos, la composición del dataset de entrenamiento (en RL on-policy no hay dataset, sino muestras generadas por la propia política), el uso de RLHF/DPO (no aplica) ni innovaciones como decodificación especulativa o atención lineal (no aplica). Tampoco se especifica la morfología del robot ni el espacio de acciones.
+El run se congeló el 2026-10-23 y se exportaron 16 checkpoints a lo largo de 30 000 iteraciones de PPO. No hay información sobre el número de entornos paralelos, la composición de recompensas, el dominio de aleatorización ni si se aplicaron técnicas adicionales como curriculum learning. La configuración exacta está en `params/env.yaml` y `params/agent.yaml`, pero su contenido no se ha publicado en la model card.
 
 ## Capacidades
 
-- Control continuo mediante política PPO: genera acciones a partir de un vector de observaciones, con la dimensionalidad y los límites definidos en `params/env.yaml`.
-- Ejecución de políticas entrenadas en IsaacLab/Isaac Sim, con posibilidad de exportación a TorchScript u ONNX para inferencia en otros entornos.
-- Reanudación de entrenamiento: cada `.pt` incluye el crítico, el normalizador de observaciones y el contador de iteraciones, lo que permite continuar con `--resume`.
-- Reproducibilidad de hiperparámetros: los YAML permiten replicar exactamente la configuración de PPO y del entorno.
-- Inspección del actor de forma aislada: el snippet de la model card filtra las claves `actor.*` y descarta `actor.std` para obtener un actor determinista (media de la distribución gaussiana).
-- No soporta tool calling, function calling, agentes basados en lenguaje, generación de texto, código, matemáticas, visión, audio ni capacidades multilingües.
+- Control de políticas de locomoción o tareas de robótica simulada en IsaacLab, siempre que se use el mismo entorno y la misma configuración que en `params/env.yaml`.
+- Reanudación del entrenamiento desde cualquier checkpoint mediante `--resume`, ya que cada `.pt` guarda el contador de iteración y el estado del crítico.
+- Extracción del actor para despliegue en inferencia: el diccionario `actor_state` se obtiene filtrando las claves que empiezan por `actor.` y excluyendo `actor.std`.
+- Normalización de observaciones en tiempo de inferencia usando `obs_norm_state_dict` (media y desviación móviles).
+- No soporta generación de texto, código, matemáticas, visión, tool calling ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No hay capacidades multilingües ni modo de pensamiento.
 
 ## Casos de uso
 
-- Validación de una política preentrenada en simulación: cargar `model_29999.pt` en el entorno definido por `params/env.yaml` y medir recompensa episódica y tasa de caídas antes de plantear cualquier despliegue.
-- Reanudación de entrenamiento con ajustes: usar `--resume` con el checkpoint deseado (por ejemplo, `model_15000.pt`) para aplicar cambios de recompensa o de dominio de aleatorización sin partir de cero.
-- Línea base para investigación en locomoción: comparar nuevas arquitecturas o hiperparámetros PPO contra esta ejecución, manteniendo fijos el entorno y el normalizador de observaciones.
-- Destilación o imitación: emplear el actor como política maestra para generar trayectorias y entrenar una política más pequeña o un controlador clásico.
-- Barrido de robustez sim2real: exportar el actor a ONNX o TorchScript e inyectar ruido, retrasos y perturbaciones en las observaciones para estudiar la degradación antes de probar en hardware.
-- Evaluación de curvas de aprendizaje: al disponer de 16 checkpoints intermedios, analizar la evolución del rendimiento y detectar mesetas o colapsos del entrenamiento.
-- Integración en un pipeline de ROS 2 o MuJoCo: reconstruir el actor determinista con el snippet de la model card y ejecutarlo como nodo de control a alta frecuencia (por ejemplo, 50-200 Hz), siempre que se replique la normalización de observaciones.
+- Reanudar el entrenamiento de PPO: cargar `model_29999.pt` con `--resume` en RSL-RL permite continuar desde la iteración 30 000 sin reiniciar el currículo ni perder el estado del crítico.
+- Análisis de curvas de aprendizaje: los 16 checkpoints permiten reconstruir la evolución de la recompensa y de la política a lo largo de las 30 000 iteraciones para diagnosticar inestabilidad o estancamiento.
+- Evaluación comparativa de checkpoints: cargar varios modelos y medir su rendimiento en el mismo entorno IsaacLab para seleccionar el mejor punto de la trayectoria de entrenamiento.
+- Despliegue del actor en un bucle de control: extraer `actor_state` y ejecutar la política en un simulador o en un robot real, aplicando antes la normalización de observaciones con `obs_norm_state_dict`.
+- Reproducibilidad de experimentos: al estar congelados `env.yaml` y `agent.yaml`, se puede replicar exactamente el mismo run y comparar con variantes modificadas.
+- Estudio de robustez de políticas: evaluar cómo cambia el comportamiento entre checkpoints tempranos y tardíos para analizar la convergencia y la posible sobreespecialización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye recompensa final, tasa de éxito, ni comparación con otras políticas, y el repositorio no tiene descargas ni valoraciones que aporten señales externas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB. Cada checkpoint ronda los 16,9 MB y el actor por sí solo es una fracción de ese tamaño; el crítico y el normalizador añaden poco. Cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se requiere GPU dedicada para inferencia. Para reentrenar o continuar el entrenamiento sí hace falta GPU, y el requisito real lo impone IsaacLab/Isaac Sim (renderizado y simulación física), no la red neuronal.
-- Cabe en GPU consumer: sí, en cualquier RTX o incluso en iGPU; el cuello de botella será el simulador, no la política.
-- Opciones de despliegue: PyTorch nativo, exportación a TorchScript u ONNX Runtime, integración con IsaacLab o Isaac Sim, y ejecución en MuJoCo o en un stack de ROS 2. No aplican vLLM, llama.cpp, Ollama ni TGI, que son servidores de LLM.
-- Latencia y throughput: no disponibles como medición publicada. Por el tamaño (millones de parámetros como máximo, no miles de millones), la inferencia de un forward pass debería situarse en el orden de decenas de microsegundos en CPU moderna y por debajo de la decena de microsegundos en GPU, pero es una estimación por tamaño, no un dato del autor.
+- VRAM estimada: no disponible con precisión; el repositorio completo ocupa 1,4 GB y los checkpoints suman 270 MB, por lo que la inferencia del actor cabe holgadamente en cualquier GPU consumer con al menos 2-4 GB de VRAM.
+- GPU recomendadas: cualquier GPU NVIDIA compatible con PyTorch (RTX 3060 o superior es suficiente para inferencia); para reentrenar con IsaacLab se recomienda una GPU con más VRAM (RTX 4090, A100 o H100) por el coste del simulador y de los entornos paralelos.
+- Cabe en GPU consumer: sí, la inferencia del actor es trivial en términos de memoria.
+- Opciones de despliegue: PyTorch nativo (`torch.load`), exportación a TorchScript u ONNX si se necesita, e integración en IsaacLab/RSL-RL para entrenamiento.
+- Latencia y throughput: no disponibles; dependen del tamaño de la red y del hardware, pero al ser una política pequeña la latencia por paso debería ser de milisegundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| H2walk-branch-30k | Política PPO (IsaacLab/RSL-RL) | ~4,2 M valores por checkpoint (estimado) | No aplica | No disponible | No disponible | Hugging Face, 0 descargas |
-| Políticas de referencia de IsaacLab (p. ej. las incluidas en los ejemplos de entrenamiento de locomoción) | Política PPO | No disponible | No aplica | No disponible en esta ficha | Licencia del proyecto IsaacLab (BSD-3-Clause, según el repositorio upstream) | Incluidas en el repositorio de IsaacLab |
-| Políticas de legged_gym / rsl_rl | Política PPO | No disponible | No aplica | No disponible en esta ficha | Licencia del proyecto upstream | Repositorios públicos de investigación |
-
-No se dispone de datos verificables de rendimiento de este checkpoint ni de alternativas comparables dentro de la información proporcionada, por lo que la comparación cuantitativa no es posible. La comparación relevante es cualitativa: frente a las políticas de ejemplo de IsaacLab, este repositorio aporta 16 checkpoints intermedios y los YAML exactos de la ejecución, lo que facilita la reproducibilidad; en contra, carece de documentación sobre la tarea, la morfología del robot y los resultados obtenidos.
+No disponible. No se conocen políticas públicas comparables con la misma configuración de IsaacLab/RSL-RL y el mismo run, y la model card no ofrece métricas que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Model card mínima: no se especifica la tarea, la morfología del robot, el espacio de observación ni el de acciones. Es imprescindible leer `params/env.yaml` antes de cualquier uso.
-- Licencia no declarada: sin licencia explícita no hay autorización clara para uso comercial; hay que contactar con el autor o asumir el régimen por defecto de derechos de autor.
-- Cero descargas y cero valoraciones: no hay evidencia externa de que la política funcione, ni de su calidad.
-- Dependencia fuerte del entorno: la política solo es válida con el mismo espacio de observaciones, la misma normalización y la misma frecuencia de control que en entrenamiento. Cualquier cambio en la escala de acciones, en el orden de las observaciones o en el paso de simulación puede degradar el comportamiento por completo.
-- Riesgo de sobreajuste a la física del simulador: sin datos de dominio de aleatorización ni de pruebas sim2real, no hay garantía de transferencia a hardware real.
-- Ambigüedad sobre determinismo: el snippet descarta `actor.std`, lo que produce un actor determinista (la media). Si se quiere reproducir el comportamiento estocástico del entrenamiento, hay que mantener la desviación.
-- Sin métricas de seguridad ni de robustez: no se documentan caídas, saturaciones de acción ni comportamiento ante perturbaciones.
-- Fecha de creación declarada en 2026-10-24, posterior a la mayoría de referencias del ecosistema disponibles; conviene verificar la integridad del repositorio antes de confiar en él.
-- No apto para tareas de lenguaje, razonamiento, código o visión: es un artefacto de control, no un modelo generativo.
+- No es un modelo de lenguaje: no puede usarse para generación de texto, código ni tareas de NLP.
+- La licencia no está especificada, por lo que no se puede garantizar su uso comercial; conviene contactar con el autor antes de reutilizarlo en producción.
+- La política solo es válida para el entorno y la configuración exactos de `params/env.yaml`; fuera de ese dominio su comportamiento es impredecible.
+- No se documenta el robot, la tarea ni las métricas de éxito, lo que impide evaluar su calidad sin ejecutarla.
+- Riesgo de sobreajuste al simulador: no hay información sobre aleatorización de dominio ni sobre transferencia a hardware real.
+- El repositorio tiene 0 descargas y 0 likes, sin validación comunitaria; trátese como material experimental.
+- Los checkpoints incluyen el crítico y el normalizador, pero no se documenta el tamaño de la red ni la dimensión de observación/acción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hihikk/H2walk-branch-30k
-- IsaacLab (framework de simulación citado en la model card): https://github.com/isaac-sim/IsaacLab
-- RSL-RL (implementación de PPO citada en la model card): https://github.com/leggedrobotics/rsl_rl
-- No se han encontrado papers, blogs, demos ni repositorios adicionales asociados a este modelo en la búsqueda web realizada.
+- Hugging Face: https://huggingface.co/hihikk/H2walk-branch-30k
+- IsaacLab: https://github.com/isaac-sim/IsaacLab
+- RSL-RL: https://github.com/leggedrobotics/rsl_rl

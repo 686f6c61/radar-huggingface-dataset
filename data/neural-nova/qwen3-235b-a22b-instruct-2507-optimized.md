@@ -2,101 +2,104 @@
 
 ## Resumen
 
-neural-nova/Qwen3-235B-A22B-Instruct-2507-optimized es un repositorio de pesos publicado en Hugging Face por el usuario neural-nova, con licencia MIT declarada en sus metadatos y etiquetado con region:us. La model card asociada no contiene mas que la linea de licencia: no hay descripcion, no hay pipeline declarado, no se enumeran idiomas y no se aporta ninguna informacion sobre el proceso de entrenamiento, la tokenizacion o el contenido real de los ficheros. El repositorio registra 0 descargas y 0 likes, y su fecha de creacion y de ultima actualizacion coinciden.
+El repositorio `neural-nova/Qwen3-235B-A22B-Instruct-2507-optimized` no contiene un modelo de lenguaje nuevo, sino una receta de despliegue y un conjunto de scripts para servir Qwen3-235B-A22B con vLLM v0.21.0. El modelo subyacente es un transformer causal de tipo mezcla de expertos (MoE) disperso desarrollado por Alibaba Qwen, con 235 mil millones de parametros totales y 22 mil millones activos por token. La relevancia de este repositorio reside en que documenta y automatiza una configuracion de inferencia afinada sobre 8 GPU NVIDIA H100 de 80 GB en un solo nodo, con metricas reproducibles.
 
-El identificador sugiere que se trata de una variante "optimizada" del modelo Qwen3-235B-A22B-Instruct-2507 de Alibaba Qwen, lo que implicaria una arquitectura de mezcla de expertos (MoE) con 235 000 millones de parametros totales y 22 000 millones activos. Sin embargo, esa correspondencia no esta confirmada por el autor en ningun momento: "optimized" es un termino ambiguo que puede referirse a cuantizacion, poda, destilado, fusion de pesos o simplemente a un reempaquetado del checkpoint original.
+El autor, `neural-nova`, publica bajo licencia Apache 2.0 un Dockerfile, un script de arranque (`launch_server.sh`) y un script de reproduccion de benchmarks (`run_benchmark.sh`) que comparan una configuracion base con una optimizada. Las optimizaciones incluyen limitar `--max-num-batched-tokens` a 8192, elevar `--max-num-seqs` a 512, activar chunked prefill y prefix caching, y usar el backend Triton para las capas MoE. Segun la model card, estas mejoras casi duplican el throughput de peticiones y multiplican por 2,4 el throughput de tokens de salida.
 
-La relevancia de esta ficha es, por tanto, la de un caso de evaluacion cautelosa. Un checkpoint de gran tamano sin documentacion, sin resultados de evaluacion y sin historial de uso no debe incorporarse a produccion sin una auditoria previa del contenido del repositorio. Ademas, los resultados de busqueda web asociados al termino "neural" no devolvieron ninguna fuente relacionada con este modelo.
+Es importante subrayar que el repositorio no aloja pesos: `vllm serve` descarga los pesos directamente desde `Qwen/Qwen3-235B-A22B` en el primer arranque. Por tanto, las capacidades, limitaciones y comportamiento del modelo son las del modelo base de Qwen, y esta ficha debe leerse como una ficha del modelo base con las particularidades de despliegue que anade esta receta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere un transformer MoE, sin confirmar) |
-| Parametros totales | no disponible en la model card; 235 000 millones segun el identificador del repositorio, sin confirmar |
-| Parametros activos | no disponible en la model card; 22 000 millones segun el identificador del repositorio, sin confirmar |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la palabra "optimized" del nombre no se detalla; el repositorio podria contener pesos en precision completa o ya cuantizados) |
+| Arquitectura | Transformer causal MoE disperso (sparse MoE causal LM) |
+| Parametros totales | 235B |
+| Parametros activos | 22B por token |
+| Longitud de contexto | 32.768 tokens nativos; 131.072 con YaRN |
+| Tipos de cuantizacion | BF16 (unica precision documentada en la receta); otras no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | mit (declarada en los metadatos del repositorio) |
-| Formato de pesos | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible en el repositorio (los pesos se descargan del repo upstream; la receta usa BF16) |
+| Expertos | 128 en total, 8 activos por token |
+| Capas | 94 |
+| Dimension oculta | 4.096 |
+| Cabezas de atencion | 64 query / 4 KV (GQA) |
+| Hardware de referencia | 8x NVIDIA H100-80GB, nodo unico |
+| Version de vLLM | v0.21.0 (imagen `vllm/vllm-openai:v0.21.0`) |
+| Paralelismo | Tensor-parallel 8, ejecutor distribuido `mp` |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada. La model card del autor no describe la arquitectura, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o RLVR. Tampoco se especifica si el checkpoint es una copia del modelo original, una version cuantizada, un merge de pesos o un ajuste fino posterior. Los resultados de la busqueda web no aportan ningun documento tecnico, paper ni blog relacionado.
+El modelo base es un transformer causal con mezcla de expertos dispersa: 128 expertos por capa con activacion de 8 por token, lo que da 22B parametros activos sobre un total de 235B. Emplea atencion con grouped-query attention (64 cabezas de query y 4 de clave/valor), 94 capas y una dimension oculta de 4.096. La ventana de contexto nativa es de 32.768 tokens, extensible a 131.072 mediante YaRN.
 
-Si se confirma la filiacion con Qwen3-235B-A22B-Instruct-2507, se trataria de un modelo de lenguaje autorregresivo con atencion por token, capas de mezcla de expertos con enrutado disperso y un modo de razonamiento explicito activable. Ninguno de estos extremos puede verificarse con la informacion disponible. Para caracterizar el checkpoint seria necesario inspeccionar los ficheros `config.json`, `generation_config.json` y el listado completo de pesos del repositorio, y comparar los hashes con los del modelo upstream.
+La model card de este repositorio no aporta informacion sobre el entrenamiento del modelo base: no detalla el volumen de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO. Tampoco describe innovaciones de decodificacion especulativa ni mecanismos de atencion lineal. Lo que si documenta es la configuracion de servicio: chunked prefill, prefix caching, backend Triton para MoE, ejecutor distribuido `mp` y variables de entorno `VLLM_WORKER_MULTIPROC_METHOD=spawn` y `CUDA_DEVICE_MAX_CONNECTIONS=1`.
 
 ## Capacidades
 
-La model card no documenta ninguna capacidad. Las siguientes son las que cabria esperar de un modelo de esta categoria, pero no han sido verificadas sobre este repositorio concreto:
-
-- Generacion de texto y conversacion multi-turno en modo instruct.
-- Razonamiento paso a paso y modo de pensamiento explicito (presunto, sin confirmar).
-- Generacion y revision de codigo en multiples lenguajes (presunto, sin confirmar).
-- Resolucion de problemas matematicos y aritmetica de varios pasos (presunto, sin confirmar).
-- Soporte de tool calling o function calling (presunto, sin confirmar).
-- Uso en flujos de agente con razonamiento multi-paso (presunto, sin confirmar).
-- Cobertura multilingue amplia (no disponible; el repositorio no declara idiomas).
-- Capacidades de vision o audio: no disponibles y poco probables dado el identificador.
+- Generacion de texto y razonamiento general, heredados del modelo base Qwen3-235B-A22B.
+- Generacion de codigo y matematicas (capacidades del modelo base; no se aportan benchmarks en esta receta).
+- Servicio compatible con la API OpenAI a traves de vLLM (`/v1/completions`, endpoint de salud `/health`).
+- Soporte de batching profundo: hasta 512 secuencias concurrentes en la configuracion optimizada.
+- Prefix caching y chunked prefill, utiles para cargas con prefijos repetidos o prompts largos.
+- Tool calling, agentes, vision o modo thinking: no disponible en la informacion proporcionada para esta receta.
 
 ## Casos de uso
 
-Los siguientes escenarios asumen que el checkpoint reproduce el comportamiento del modelo del que toma el nombre. Ninguno ha sido validado sobre estos pesos y todos requieren una evaluacion interna previa.
-
-- Atencion al cliente automatizada de alta complejidad: un modelo MoE de este tamano puede mantener conversaciones multi-turno con historial largo y derivar a un operador humano cuando la confianza cae por debajo de un umbral. Es adecuado si se confirma la ventana de contexto declarada por el modelo original, que en esta ficha figura como no disponible.
-- Generacion y revision de codigo en CI/CD: integrado como paso de revision automatica de pull requests, con salida estructurada (JSON con hallazgos, severidad y linea afectada) para que el pipeline pueda bloquear merges. Requiere verificar el soporte de tool calling y de salidas estructuradas antes de desplegarlo.
-- Analisis de documentacion tecnica y normativa extensa: procesamiento de pliegos de licitacion, contratos o expedientes regulatorios de cientos de paginas, con extraccion de obligaciones, plazos y clausulas de riesgo. La viabilidad depende por completo de la longitud de contexto real del checkpoint.
-- Agente de investigacion multi-paso: orquestacion con busqueda web, lectura de documentos y sintesis final, encadenando llamadas a herramientas. Aprovecha la capacidad de razonamiento del modelo, pero exige validar la robustez del tool calling y el coste por consulta en una configuracion de multiples GPU.
-- Asistente interno sobre base documental (RAG): respuestas con citas verificables sobre manuales internos, procedimientos o bases de conocimiento corporativas. El modelo actua como generador final sobre los fragmentos recuperados, con instrucciones estrictas de no responder fuera del contexto aportado.
-- Generacion de datos sinteticos y anotacion a escala: produccion de pares pregunta-respuesta, resumenes o etiquetas para entrenar modelos menores. Es un uso tipico de modelos grandes, siempre que la licencia MIT declarada sea compatible con el uso previsto y se confirme que cubre los pesos y no solo el repositorio.
-- Traduccion y localizacion de documentacion tecnica: traduccion con glosario impuesto por prompt y control de terminologia. La calidad por idioma es una incognita, ya que el repositorio no declara idiomas soportados.
-- Verificacion de razonamiento matematico y financiero: comprobacion de calculos en modelos de valoracion, conciliaciones o informes, con peticion explicita de la cadena de razonamiento y contraste posterior con una herramienta de calculo determinista.
+- Servicio de inferencia a gran escala en un nodo de 8x H100: la receta optimizada alcanza 6,98 req/s y 1.812 tokens de salida por segundo con prompts de 2.048 tokens de entrada y 256 de salida, adecuada para backends de chat o generacion masiva.
+- Despliegue reproducible en produccion: el Dockerfile y `launch_server.sh` permiten levantar el servidor con flags identicos en cada entorno, reduciendo la deriva de configuracion entre clusters.
+- Evaluacion comparativa de configuraciones de vLLM: `run_benchmark.sh both` arranca servidor base y optimizado, ejecuta 1.000 prompts cada uno y emite la tabla comparativa, util para validar cambios de flags antes de desplegarlos.
+- Aplicaciones con prefijos compartidos: la prefix caching activada reduce el coste de prefill en escenarios con system prompts largos o plantillas repetidas.
+- Cargas con alta concurrencia: `--max-num-seqs 512` y tasa de peticiones ilimitada permiten saturar el nodo y medir el punto de saturacion real del hardware.
+- Integracion con clientes compatibles con OpenAI: al exponer la API de vLLM, herramientas existentes (SDKs, gateways, frameworks de agentes) pueden apuntar al endpoint sin cambios de codigo.
+- Reproduccion de resultados en investigacion: los JSON de benchmark y los logs de arranque quedan en `/workspace` y pueden extraerse con `docker cp` para auditoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna tabla de evaluacion, el repositorio no enlaza a ningun informe tecnico y la busqueda web no devolvio resultados relacionados con el modelo.
+Resultados medidos sobre 8x H100-80GB con vLLM v0.21.0, dataset sintetico `random` (ratio 0.8), entrada 409-3.686 tokens (nominal 2.048), salida 51-460 tokens (nominal 256), 1.000 prompts medidos y 10 de calentamiento, tasa de peticiones ilimitada y concurrencia maxima de 512.
+
+| Metrica | Baseline | Optimizado |
+|---|---|---|
+| Throughput de peticiones (req/s) | 2,92 | 6,98 |
+| Tokens de salida por segundo | 759,0 | 1.812,0 |
+| TTFT medio (ms) | 4.304,4 | 3.786,8 |
+| TTFT p99 (ms) | 16.379,8 | 105.526,9 |
+| TPOT medio (ms) | 146,3 | 53,9 |
+| TPOT p99 (ms) | 195,1 | 72,6 |
+| ITL medio (ms) | 144,3 | no disponible (truncado en la model card) |
+
+La mejora en throughput y en TPOT es sustancial, pero la cola de TTFT p99 empeora drasticamente en la configuracion optimizada (de 16,4 s a 105,5 s), un efecto esperable al aumentar el batching y reducir el presupuesto de tokens por lote. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones aritmeticas condicionadas a que se confirmen los 235 000 millones de parametros totales y 22 000 millones activos que sugiere el identificador. No proceden de ninguna medicion publicada.
-
-- Pesos en BF16/FP16: aproximadamente 470 GB solo para los pesos, mas cache KV. Requiere 8 GPU de 80 GB (H100, A100 o H200) como configuracion minima razonable.
-- Pesos en FP8: aproximadamente 235 GB. Encaja en 4 GPU de 80 GB con margen para cache KV, o en 3 GPU si se limita la concurrencia.
-- Pesos en INT4 (AWQ, GPTQ o similar): aproximadamente 118-130 GB. Encaja en 2 GPU de 80 GB, en 4 GPU de 48 GB (RTX 6000 Ada, L40S) o en 1 sola GPU si se aplica cuantizacion de 2-3 bits con perdida de calidad apreciable.
-- GPU de consumo: no cabe en una unica GPU de consumo con cuantizacion de 4 bits. Con cuantizaciones de 2 bits y descarga parcial a memoria del sistema podria arrancar en un equipo con 64-96 GB de RAM y una RTX 4090, con latencia muy alta y utilidad practica limitada.
-- Opciones de despliegue: vLLM y SGLang son las opciones mas habituales para modelos MoE de este tamano; TensorRT-LLM si se busca maxima optimizacion en NVIDIA; llama.cpp u Ollama solo para cuantizaciones GGUF agresivas y entornos de prueba, no para produccion con concurrencia.
-- Latencia y throughput: no disponibles. No se han publicado mediciones sobre este checkpoint.
+- VRAM: la receta esta dimensionada para 8x H100-80GB (640 GB agregados) con `--gpu-memory-utilization 0.90`. Con 235B parametros en BF16, el modelo no cabe en una sola GPU de consumo.
+- GPU recomendadas: 8x H100-80GB en un nodo unico con tensor-parallel 8; no se documentan alternativas como A100 o H200.
+- GPU de consumo: no cabe en RTX 4090 ni en configuraciones consumer; se requeriria cuantizacion agresiva no documentada en esta receta.
+- Opciones de despliegue: vLLM v0.21.0 sobre la imagen `vllm/vllm-openai:v0.21.0`, con ejecutor `mp`, backend MoE Triton, chunked prefill y prefix caching. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: con la configuracion optimizada, TTFT medio de 3,79 s, TPOT medio de 53,9 ms y 1.812 tokens de salida por segundo a concurrencia 512.
+- Primer arranque: la carga inicial puede tardar varios minutos porque los pesos se descargan y se cargan en memoria.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no permite establecer una comparativa fiable, ya que las especificaciones del repositorio objeto de la ficha no estan confirmadas y la busqueda web no devolvio datos de los modelos candidatos.
-
-| Modelo | Parametros totales | Contexto | Licencia | Relacion con este repositorio |
-|---|---|---|---|---|
-| neural-nova/Qwen3-235B-A22B-Instruct-2507-optimized | 235 000 M (segun el identificador, sin confirmar) | no disponible | MIT declarada | objeto de la ficha |
-| Qwen3-235B-A22B-Instruct-2507 | no disponible en la informacion recogida | no disponible | no disponible en la informacion recogida | origen presumible segun el nombre |
-| Modelos MoE abiertos de gama alta (familia DeepSeek-V3, familia Kimi K2) | no disponible en la informacion recogida | no disponible | no disponible en la informacion recogida | comparables por categoria de despliegue |
-| Modelos densos de gama alta (familia Llama 3.1 405B) | no disponible en la informacion recogida | no disponible | no disponible | comparables por requisitos de hardware |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen3-235B-A22B (esta receta) | 235B | 22B | 32.768 / 131.072 con YaRN | Apache 2.0 | Receta de servicio vLLM con benchmarks reproducibles |
+| Qwen3-235B-A22B (upstream) | 235B | 22B | 32.768 / 131.072 con YaRN | Apache 2.0 | Pesos originales; mismas capacidades, sin receta de optimizacion |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | No se aportan datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Trazabilidad nula: la model card solo contiene la linea de licencia, sin descripcion, sin pipeline declarado, sin idiomas y sin fecha de entrenamiento. No es posible determinar que contiene el repositorio sin inspeccionar los ficheros.
-- Riesgo de cadena de suministro: al ser un repositorio de terceros con 0 descargas, no existe comunidad que haya validado los pesos. Conviene verificar hashes, revisar el listado de ficheros y descartar formatos serializados no seguros antes de cargar el modelo.
-- Ambiguedad del termino "optimized": puede designar cuantizacion, poda, destilado, fusion de pesos o un simple reempaquetado. Cada caso implica un comportamiento distinto y ninguno esta documentado.
-- Licencia: se declara MIT, pero no se especifica si esa licencia cubre los pesos derivados de un modelo upstream con condiciones propias. Conviene revisar los terminos del modelo original antes de cualquier uso comercial.
-- Sesgos y alucinacion: no evaluados. No hay ninguna medicion de sesgo, toxicidad, veracidad ni tasas de alucinacion sobre este checkpoint.
-- Idiomas: no declarados. No se puede asumir un rendimiento correcto en castellano ni en ningun otro idioma.
-- Contexto: no disponible. Cualquier caso de uso que dependa de ventanas largas debe validarse experimentalmente.
-- Cobertura de benchmarks: inexistente. No se puede estimar la calidad relativa frente a alternativas sin ejecutar una evaluacion propia.
-- Fecha de publicacion: los metadatos indican 2026-09-16 como fecha de creacion y de actualizacion, un dato que conviene contrastar con el resto del ecosistema antes de asumirlo.
+- El repositorio no contiene pesos: depende de la disponibilidad y de la licencia del repositorio upstream `Qwen/Qwen3-235B-A22B`.
+- La model card incluye un TODO sin resolver sobre anadir el valor de licencia del modelo upstream al frontmatter; conviene verificar la licencia efectiva de los pesos antes de uso comercial.
+- La configuracion optimizada degrada severamente la cola de latencia: TTFT p99 pasa de 16,4 s a 105,5 s, lo que puede ser inaceptable en aplicaciones interactivas sensibles a la cola.
+- Los benchmarks usan un dataset sintetico `random`, no prompts reales; los numeros pueden no trasladarse a cargas de produccion con distribuciones de longitud distintas.
+- No se documentan sesgos, tasas de alucinacion ni evaluaciones de calidad del modelo base en esta receta.
+- Idiomas soportados: no disponible en la informacion proporcionada.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no hay validacion externa de los resultados.
+- La receta esta ligada a vLLM v0.21.0 y a 8x H100; cambios de version o de hardware pueden invalidar los resultados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/neural-nova/Qwen3-235B-A22B-Instruct-2507-optimized
-- Resultados de busqueda web: no se ha encontrado ningun enlace relevante. Las fuentes devueltas por el buscador para el termino "neural" no guardan relacion con el modelo y se listan solo a efectos de trazabilidad:
-  - https://neuraldsp.com/ (fabricante de plugins de audio)
-  - https://neuraldsp.com/plugins (catalogo de plugins de audio)
-  - https://institutducerveau.org/neural (programa de emprendimiento de un instituto de neurociencia)
-  - https://www.larousse.fr/dictionnaires/francais/neural/54359 (definicion de diccionario)
-  - https://en.wikipedia.org/wiki/Neural_network (articulo enciclopedico generico)
+- Repositorio del modelo: https://huggingface.co/neural-nova/Qwen3-235B-A22B-Instruct-2507-optimized
+- Modelo base: https://huggingface.co/Qwen/Qwen3-235B-A22B
+- Imagen base de vLLM: `vllm/vllm-openai:v0.21.0` (referenciada en la model card; sin URL directa en la informacion proporcionada)
+- Papers, blogs, repos y demos adicionales: no disponible en la informacion proporcionada.

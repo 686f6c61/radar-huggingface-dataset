@@ -1,92 +1,113 @@
 # tt-hous/laguna-xs-2.1
 
-# Laguna-XS-2.1
-
 ## Resumen
 
-Laguna-XS-2.1 es un modelo de generación de código desarrollado por Poolside y empaquetado por tt-hous (Tenstorrent) para ejecutarse en hardware de Tenstorrent, concretamente en los ASICs P150 y P300c. Se sirve mediante una API compatible con OpenAI, utiliza vLLM 0.24.0 y un plugin específico de Tenstorrent, y cuenta con capacidades de tool calling y razonamiento. El modelo ofrece una ventana de contexto de 131072 tokens, lo que permite procesar repositorios de código extensos en una sola consulta.
+Laguna-XS-2.1 es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado originalmente por poolside, orientado a programación agéntica y uso de herramientas. Cuenta con 33.000 millones de parámetros totales y 3.000 millones activos por token, lo que le permite ofrecer una calidad de razonamiento de un modelo grande con un coste computacional de inferencia propio de un modelo pequeño. Su ventana de contexto alcanza los 131.072 tokens, adecuada para tareas de ingeniería de software con repositorios extensos.
 
-El paquete se distribuye con tt-model-manager e incluye el código fuente del modelo, que es idéntico al que se ejecuta en la imagen Docker. La información disponible no incluye detalles sobre la arquitectura interna, el número de parámetros ni la licencia.
+El repositorio `tt-hous/laguna-xs-2.1` no contiene una versión reentrenada del modelo, sino un paquete de despliegue para hardware Tenstorrent: empaqueta los pesos originales de `poolside/Laguna-XS-2.1` (revisión `c5f36269`) con una imagen Docker y perfiles de servicio vLLM optimizados para placas P150. Es relevante ahora porque demuestra la portabilidad de un modelo MoE de 33B a aceleradores no GPU (ASIC Tenstorrent) manteniendo una API compatible con OpenAI.
+
+El paquete expone servicio de chat completions, completions y `/v1/models`, con soporte de tool calling y salida de razonamiento separada. La licencia es OpenMDW-1.1, lo que condiciona el uso comercial según los términos de dicha licencia.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Longitud de contexto | 131072 tokens |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Arquitectura | Mixture-of-experts (MoE) tipo transformer, según modelo base poolside/Laguna-XS-2.1 |
+| Parametros totales | 33.000 millones |
+| Parametros activos | 3.000 millones |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | no disponible (el paquete sirve los pesos originales vía vLLM; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | safetensors (pesos de poolside/Laguna-XS-2.1 descargados al caché de HF; no incluidos en la imagen Docker) |
 
 ## Arquitectura y entrenamiento
 
-No se disponen de datos públicos sobre la arquitectura interna, el tamaño (número de parámetros) ni el proceso de entrenamiento del modelo Laguna-XS-2.1. Se sabe que es un modelo de código de Poolside con capacidades de tool calling y razonamiento. El paquete de tt-hous incluye el código fuente del modelo, idéntico al que se ejecuta en la imagen Docker, y se construye sobre tt-metal, vLLM 0.24.0 y el plugin vllm-tt-plugin. No hay información sobre el dataset de entrenamiento, el número de tokens ni la aplicación de RLHF o DPO.
+El modelo base es un transformer con capas de mezcla de expertos: 33B parámetros totales con 3B activos por token. El paquete de Tenstorrent no aporta detalles adicionales sobre la composición del dataset, el número de tokens de entrenamiento ni las etapas de alineación (RLHF/DPO); la model card remite a la ficha original de poolside para esos datos. La innovación destacable del paquete es de despliegue, no de entrenamiento: integración con vLLM 0.24.0 sobre mallas P150x2 y P150x4, con parsers específicos `poolside_v1` para tool calling y para separar el razonamiento del contenido final.
+
+El paquete se publica con tt-model-manager 0.1.0 (esquema de manifiesto 5.1) e incluye dos perfiles de servicio. El perfil `p150x2` (por defecto) usa dos ASIC P150 con fabric de anillo y dos enlaces, `max_num_seqs=1` y caché de prefijos canónica activada. El perfil `p150x4` usa cuatro P150 (o dos P300C, QuietBox 2), admite `max_num_seqs=8` y desactiva explícitamente la caché de prefijos. En ambos casos `max_model_len` es 131.072.
 
 ## Capacidades
 
-- Generación de código: especializado en tareas de programación.
-- Tool calling / function calling: soporte activado por defecto (parsers `poolside_v1`).
-- Razonamiento: capacidad de razonamiento multi-paso.
-- API compatible con OpenAI: puede utilizarse con clientes estándar del ecosistema OpenAI.
-- Ventana de contexto larga: admite hasta 131072 tokens (perfil p150x2 y p150x4).
-- No se mencionan capacidades multimodales (visión, audio) en la información disponible.
+- Generación de texto y razonamiento con modo de pensamiento separado: el texto de razonamiento llega en el campo `reasoning`, aparte de `content`.
+- Programación y tareas de ingeniería de software: el modelo base reporta resultados en SWE-bench Verified, SWE-bench Multilingual, SWE-Bench Pro y Terminal-Bench 2.0.
+- Tool calling / function calling: si la petición incluye `tools`, la respuesta devuelve `tool_calls` y `finish_reason: tool_calls` mediante el parser `poolside_v1`.
+- Flujos agénticos multi-paso: el uso previsto declarado es programación agéntica a través de una API compatible con OpenAI.
+- Contexto largo: hasta 131.072 tokens, útil para repositorios y trazas extensas.
+- API compatible con OpenAI: chat completions, completions y `/v1/models` en el puerto 20000 (o el siguiente libre).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de programación en hardware Tenstorrent: el modelo puede integrarse en un entorno de desarrollo local (IDE o terminal) en una TT-QuietBox 2 con dos ASICs P150 o un P300c, ofreciendo autocompletado y generación de código con tool calling.
-- Agentes con razonamiento y llamada a funciones: al soportar tool calling, puede alimentar agentes que necesiten ejecutar acciones (por ejemplo, consultar una base de datos, ejecutar un script) mientras razonan sobre la tarea, adecuado para automatizar flujos de desarrollo.
-- Análisis de repositorios extensos: gracias a sus 131072 tokens de contexto, puede procesar múltiples archivos fuente de un proyecto grande y generar resúmenes, revisiones de código o documentación en una sola petición.
-- Backend de API compatible con OpenAI: el servidor expone una API en formato OpenAI en el puerto 20000, lo que permite sustituir un backend existente por este modelo sin modificar el cliente, por ejemplo en aplicaciones basadas en LangChain o agentes personalizados.
-- Integración en pipelines de CI/CD: el modelo puede revisar diffs de código, generar pruebas unitarias o producir descripciones de cambios, enviando el contenido completo del diff a través de la API y aprovechando la ventana de contexto amplia.
-- Soporte técnico sobre documentación técnica: con su razonamiento y contexto largo, puede responder preguntas sobre manuales o guías de API extensas en un entorno de despliegue con los requisitos de hardware indicados.
+- Agente de programación sobre repositorios: con 131.072 tokens de contexto puede ingerir varios ficheros y trazas de error en una sola petición y proponer parches; el soporte de tool calling permite encadenar lecturas de ficheros y ejecuciones de tests.
+- Automatización de revisión de código en CI/CD: el servidor compatible con OpenAI se integra como paso de pipeline que recibe el diff y devuelve sugerencias estructuradas mediante `tool_calls`.
+- Resolución de incidencias tipo SWE-bench: el modelo base reporta 70,9% en SWE-bench Verified con pensamiento activado, lo que lo hace adecuado para agentes que localizan y corrigen bugs en un repositorio.
+- Asistente de terminal: Terminal-Bench 2.0 al 37,5% en el modelo base indica viabilidad para tareas de shell multi-paso, siempre que se acepte la latencia del hardware Tenstorrent.
+- Evaluación de modelos en hardware alternativo: investigadores pueden medir el comportamiento de un MoE de 33B sobre ASIC sin GPU, con métricas de TTFT y throughput publicadas por perfil.
+- Procesamiento por lotes de documentos largos: en el perfil `p150x4`, con `max_num_seqs=8`, se pueden servir hasta 8 secuencias concurrentes para tareas de resumen o extracción sobre contextos de decenas de miles de tokens.
+- Despliegue on-premise con API estándar: organizaciones con placas Tenstorrent pueden levantar un endpoint compatible con OpenAI mediante `tt serve tt-hous/laguna-xs-2.1` sin reescribir clientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. A continuación se muestran los datos de rendimiento de inferencia proporcionados por la model card, medidos en una configuración p150x2 (dos ASICs P150, vLLM 0.24.0, salida de 512 tokens, concurrencia 1 y caché de prefijo desactivada mediante sal único).
+Evaluaciones ejecutadas sobre el paquete (p150x2, 30 de septiembre de 2026, lm-evaluation-harness vía API de chat, pensamiento desactivado, 0-shot, una petición a la vez):
 
-| Entrada (tokens) | Salida (tokens) | Concurrencia | Decode tok/s por usuario | Decode agregado tok/s | Tiempo al primer token | Latencia total |
-|---:|---:|---:|---:|---:|---:|---:|
-| 128 | 512 | 1 | 19,97 | 19,84 | 0,215 s | 25,801 s |
-| 1.024 | 512 | 1 | 19,82 | 18,29 | 2,213 s | 27,995 s |
-| 2.048 | 512 | 1 | 19,80 | 18,05 | 2,563 s | 28,366 s |
-| 4.096 | 512 | 1 | 19,78 | 14,70 | 8,984 s | 34,822 s |
-| 8.192 | 512 | 1 | 19,72 | 11,23 | 19,680 s | 45,592 s |
-| 16.384 | 512 | 1 | 19,61 | 8,53 | 33,931 s | 59,993 s |
-| 32.768 | 512 | 1 | 19,38 | 5,44 | 67,812 s | 94,178 s |
-| 65.536 | 512 | 1 | 18,95 | 2,79 | 156,630 s | 183,595 s |
-| 130.048 | 512 | 1 | 18,15 | 1,25 | 380,812 s | 408,967 s |
+| Eval | Resultado | Prompts | Notas |
+|---|---:|---|---|
+| GPQA Diamond (exact match) | 42,5% | 40 de 198 | error estándar 7,9 |
+| IFEval prompt-level strict / loose | 73,0% / 76,0% | 100 de 541 | error estándar 4,5 (strict) |
+| IFEval instruction-level strict | 81,6% | 100 de 541 | — |
+
+Resultados del modelo base reportados en su ficha original (pensamiento activado; no ejecutados sobre este paquete): SWE-bench Verified 70,9%, SWE-bench Multilingual 63,1%, SWE-Bench Pro (dataset público) 47,6%, Terminal-Bench 2.0 37,5%.
+
+Rendimiento de servicio (vLLM 0.24.0, OSL 512, concurrencia 1, una ejecución por fila):
+
+| Perfil | ISL | TTFT (ms) | Prefill tok/s/u | Decode tok/s/u | E2EL (s) |
+|---|---:|---:|---:|---:|---:|
+| p150x2 | 128 | 215 | 595 | 20,0 | 25,80 |
+| p150x2 | 4.096 | 8.984 | 456 | 19,8 | 34,82 |
+| p150x2 | 32.768 | 67.812 | 483 | 19,4 | 94,18 |
+| p150x2 | 130.048 | 380.812 | 342 | 18,1 | 408,97 |
+| p150x4 | 128 | 129 | 992 | 29,0 | 17,75 |
+| p150x4 | 4.096 | 4.975 | 823 | 28,6 | 22,85 |
+| p150x4 | 32.768 | 66.650 | 492 | 26,7 | 85,76 |
+| p150x4 | 130.048 | 206.156 | 631 | 21,9 | 229,48 |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: p150x2 (dos ASICs P150 o un P300c interno en TT-QuietBox 2) o p150x4 (cuatro ASICs P150 o ambos P300c internos en TT-QuietBox 2).
-- Una sola P150 no es soportada: el modelo agota la memoria del dispositivo al cargar los pesos, antes de asignar el KV cache.
-- Compilación JIT inicial: el primer arranque compila los kernels y puede tardar unos 10 minutos.
-- VRAM estimada: no disponible (hardware específico de Tenstorrent, no GPUs con VRAM).
-- Opciones de despliegue: `tt-model serve` con perfiles `p150x2` (por defecto, max_num_seqs = 1) y `p150x4` (max_num_seqs = 8), a través de vLLM 0.24.0 con el plugin de Tenstorrent. También se puede usar con Docker.
-- Latencia y throughput: en p150x2, la velocidad de decodificación se mantiene en torno a 19-20 tokens/s por usuario en todo el rango de contexto; el tiempo al primer token y la latencia total aumentan significativamente con la longitud de entrada (por ejemplo, 2,2 s a 1.024 tokens y 380,8 s a 130.048 tokens).
+- VRAM: no aplica; el modelo se sirve sobre ASIC Tenstorrent P150, no sobre GPU. Una sola P150 no es suficiente: el modelo no cabe en su memoria.
+- Perfil mínimo: `p150x2`, es decir, dos placas P150 o una P300C.
+- Perfil ampliado: `p150x4`, cuatro placas P150 o dos P300C (QuietBox 2), con `max_num_seqs=8`.
+- GPU: no disponible; el paquete está empaquetado específicamente para hardware Tenstorrent y no documenta despliegue en A100, H100 ni RTX 4090.
+- Despliegue: `tt serve tt-hous/laguna-xs-2.1` (requiere Tenstorrent CLI, Docker y hardware P150) o `tt-model serve tt-hous/laguna-xs-2.1` sin tt-cli. El servidor escucha en el puerto 20000. El primer arranque compila kernels y tarda varios minutos.
+- Throughput y latencia: decodificación de 18,1 a 20,0 tok/s por usuario en `p150x2` y de 21,9 a 29,0 tok/s por usuario en `p150x4`. El TTFT crece de forma aproximadamente lineal con la longitud de entrada: 381 s para 130.048 tokens en `p150x2` frente a 206 s en `p150x4`.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparativa con otros modelos en la información proporcionada.
+| Modelo | Parámetros | Activos | Contexto | Licencia | Despliegue destacado |
+|---|---|---|---|---|---|
+| laguna-xs-2.1 (este paquete) | 33B | 3B | 131.072 | openmdw-1.1 | Tenstorrent P150x2/P150x4 vía vLLM; API OpenAI |
+| poolside/Laguna-XS-2.1 (base) | 33B | 3B | 131.072 | openmdw-1.1 | Pesos originales; despliegue no especificado en la información disponible |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la información proporcionada de datos de rendimiento de modelos competidores comparables, por lo que la comparativa cuantitativa queda limitada al modelo base.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se indica la licencia del modelo, lo que puede restringir su uso comercial.
-- Idiomas no disponibles: no se especifican los idiomas soportados.
-- Soporte de hardware limitado: requiere hardware específico de Tenstorrent; no se puede ejecutar en GPUs estándar de NVIDIA o AMD.
-- Concurrencia reducida: el perfil `p150x2` solo permite una secuencia simultánea (max_num_seqs = 1); el perfil `p150x4` permite hasta 8.
-- Primer arranque lento: la compilación JIT de los kernels puede tardar unos 10 minutos antes de que el servidor esté listo.
-- Rendimiento dominado por prefill en contextos largos: el tiempo hasta el primer token crece de forma notable (por ejemplo, 380,8 s para 130.048 tokens de entrada), lo que puede resultar inadecuado para interacciones en tiempo real con entradas muy extensas.
-- Sin benchmarks de calidad publicados: no hay resultados de MMLU, HumanEval u otros benchmarks en la información disponible.
-- Repositorio con cero descargas y cero likes: podría indicar una publicación temprana o una adopción inicial limitada.
+- Una sola placa P150 no soporta el modelo por falta de memoria; el mínimo es `p150x2`.
+- La precisión se midió sobre subconjuntos (40 prompts de GPQA Diamond y 100 de IFEval), con pensamiento desactivado y solo en `p150x2`. No se ejecutó ningún benchmark de programación agéntica sobre este paquete.
+- La velocidad se midió con una única petición concurrente, aunque `p150x4` admite 8; no hay datos de concurrencia superior a 1.
+- No apto para uso interactivo con prompts largos en `p150x2`: 32.768 tokens de entrada suponen unos 68 s hasta el primer token y 130.048 tokens unos 381 s.
+- El perfil `p150x4` desactiva la caché de prefijos, por lo que cada petición paga un prefill completo.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el comportamiento general del modelo base.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; no se documenta cobertura multilingüe más allá de la referencia del modelo base.
+- Licencia OpenMDW-1.1: es necesario revisar sus términos antes de un uso comercial; no se detallan restricciones específicas en la información proporcionada.
+- Los pesos no van dentro de la imagen Docker: se descargan de Hugging Face al caché local en el primer arranque, lo que exige conectividad y espacio en disco (el repositorio ocupa 4,5 GB).
+- El cliente debe enviar `"model": "poolside/Laguna-XS-2.1"`, no el nombre del paquete.
 
 ## Enlaces
 
-- Hugging Face del paquete: https://huggingface.co/tt-hous/laguna-xs-2.1
-- Modelo original de Poolside: https://huggingface.co/poolside/Laguna-XS-2.1
-- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Commit de tt-metal: https://github.com/tenstorrent/tt-metal/commit/cbe68942207ef8c24c4c210a18ffb58565ba0443
-- Release de vLLM v0.24.0: https://github.com/vllm-project/vllm/releases/tag/v0.24.0
-- Commit de vllm-tt-plugin: https://github.com/tenstorrent/vllm-tt-plugin/commit/c127c17d80d66ee83d23064d3a62ac844a1170de
+- Repositorio del paquete: https://huggingface.co/tt-hous/laguna-xs-2.1
+- Modelo base: https://huggingface.co/poolside/Laguna-XS-2.1
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Tenstorrent CLI (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

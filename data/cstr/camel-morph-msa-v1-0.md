@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Camel Morph MSA v1.0 es un analizador morfologico a gran escala para arabe estandar moderno (MSA), desarrollado por el equipo CAMeL Lab de la Universidad de Nueva York en Abu Dabi y publicado en LREC-COLING 2024. No es un modelo neuronal generativo, sino una base de datos lexica (ALMOR) que codifica la morfologia del arabe y que se distribuye como recurso de datos para el analizador implementado en `camel_tools`. El repositorio `cstr/camel-morph-msa-v1.0` es un bundle de redistribucion de CrispEmbed: contiene unicamente los ficheros de base de datos, sin codigo, empaquetados con manifiestos que fijan integridad por SHA-256.
+Camel Morph MSA v1.0 (CrispEmbed bundle) es un paquete de datos, no un modelo de lenguaje. Redistribuye la base de datos morfologica ALMOR del analizador Camel Morph MSA v1.0, desarrollado por el laboratorio CAMeL de la Universidad de Nueva York en Abu Dabi (NYUAD) y publicado en LREC-COLING 2024. El repositorio lo mantiene el usuario cstr y sirve como dependencia de datos para el port nativo en C de `camel_tools` que ofrece CrispEmbed (`crispembed_ar_morph_*`), bajo licencia MIT. El contenido del repo son ficheros de base de datos y un binario mapeable en memoria; no incluye codigo ni pesos neuronales.
 
-La relevancia actual del recurso radica en que ofrece un analizador morfologico abierto (CC BY 4.0) de cobertura amplia, con lexicon sembrado desde CALIMA-Star/SAMA y revisado manualmente, que puede integrarse en pipelines de procesamiento de lengua arabe sin depender de servicios propietarios. El bundle incluye dos variantes: la base de datos completa y una version sin las probabilidades derivadas del Penn Arabic Treebank (`noprob/`), pensada para quien prefiera no usar estadisticas estimadas sobre treebank.
+El recurso resuelve un problema concreto de ingenieria: permitir que aplicaciones que enlazan contra la ABI C de CrispEmbed realicen analisis morfologico del arabe estandar moderno (MSA) sin depender del stack Python de `camel_tools`. Para ello empaqueta la base ALMOR en tres variantes autocontenidas (`full/`, `noprob/` y `proofing-bin/`), cada una con un `manifest.json` que fija tamano y SHA-256 de cada fichero y registra la procedencia upstream (repositorio, commit y ruta exactos).
 
-Al tratarse de un recurso de datos y no de un modelo de lenguaje, no dispone de parametros, contexto, cuantizacion ni pesos en safetensors o GGUF. Su tamano de repositorio es de 0,2 GB y su unico idioma soportado es el arabe (`ar`).
+Su relevancia es de nicho pero clara: el analizador Camel Morph MSA cubre lexico, morfologia y etiquetado POS del arabe, y esta redistribucion facilita su integracion en pipelines de correccion ortografica, lematizacion y anotacion morfologica en entornos nativos. El repo ocupa 0,2 GB y no publica pipeline, metadatos de entrenamiento neuronal ni benchmarks propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neuronal; es una base de datos lexica ALMOR para analisis morfologico) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | arabe (`ar`), arabe estandar moderno (MSA) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | no disponible (no aplica); formato de datos: base de datos SQLite (`.db`) con `manifest.json` por carpeta |
+| Arquitectura | no aplica (base de datos morfologica ALMOR, no red neuronal) |
+| Parametros totales | no aplica |
+| Parametros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no aplica (formatos de datos: `.db` SQLite y `.cmorph` binario mapeable en memoria) |
+| Idiomas soportados | arabe (ar), concretamente arabe estandar moderno (MSA) |
+| Licencia | cc-by-4.0 (obra original de NYUAD; el port de codigo de CrispEmbed es MIT) |
+| Formato de pesos | no aplica; artefactos: `camel_morph_msa_v1.0.db`, `camel_morph_msa_v1.0.noprob.db`, `camel_morph_msa_v1.0.proofing.cmorph`, `manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-El recurso no es un transformer ni un modelo generativo: es una base de datos morfologica en formato SQLite que materializa el lexicon ALMOR de Camel Morph. Segun la model card, el lexicon se sembro desde CALIMA-Star/SAMA y se re trabajo manualmente; el script `db_maker.py` de `camel_morph` escribe los valores `lex_logprob` y `pos_lex_logprob` a partir de log-probabilidades estimadas sobre el split de entrenamiento del Penn Arabic Treebank, mientras que `pos_logprob` se declara pero no lleva valores. La base de datos se consume mediante el analizador nativo de `camel_tools` (interfaz C `crispembed_ar_morph_*`), no mediante inferencia neuronal.
+No hay arquitectura neuronal ni entrenamiento en el sentido habitual. El recurso es una base de datos lexica y morfologica: la base ALMOR de Camel Morph MSA, sembrada a partir de CALIMA-Star/SAMA y reelaborada manualmente segun el paper de LREC-COLING 2024. La herramienta `db_maker.py` de camel_morph genera los campos `lex_logprob` y `pos_lex_logprob` a partir de probabilidades logaritmicas estimadas sobre el split de entrenamiento del Penn Arabic Treebank; el campo `pos_logprob` esta declarado pero no contiene valores.
 
-El bundle redistribuye dos carpetas autocontenidas: `full/` contiene `camel_morph_msa_v1.0.db`, byte a byte identica al release upstream (SHA-256 `110e03baa282874062d076e23d9671e985b6f76520b891d58cba4e55de0b8f60`, commit `aaa39653c2a53ebacf087f0b98e7f7cfb55cca81`), y `noprob/` contiene `camel_morph_msa_v1.0.noprob.db`, la misma base de datos sin los valores `pos_logprob`, `lex_logprob` y `pos_lex_logprob`. En la variante `noprob`, `camel_tools` informa del valor constante -99.0 en los campos eliminados, por lo que el ranking basado en verosimilitud recae en sus criterios de desempate. Los conjuntos de analisis y el resto de caracteristicas no cambian entre ambas variantes. No hay datos publicados sobre volumen de tokens de entrenamiento ni sobre fases de RLHF o DPO, porque no aplica a este tipo de recurso.
+El bundle ofrece tres variantes. `full/` contiene el `.db` byte a byte identico al release upstream (SHA-256 `110e03baa282874062d076e23d9671e985b6f76520b891d58cba4e55de0b8f60`, commit `aaa39653c2a53ebacf087f0b98e7f7cfb55cca81`). `noprob/` elimina los valores derivados del treebank para quien prefiera estadisticas no condicionadas por ese corpus; camel_tools devuelve la constante -99.0 en esos campos, de modo que el ranking por verosimilitud recae en sus criterios de desempate. `proofing-bin/` es la variante noprob convertida al formato binario mapeable de CrispEmbed, reducida a los rasgos que usa la correccion: diac, lex, root, pos, prc3, prc2, prc1, prc1.5, prc0, per, asp, vox, mod, form_gen, gen, form_num, num, stt, cas, enc0, enc1, enc2, rat y source.
 
 ## Capacidades
 
-- Analisis morfologico de palabras en arabe estandar moderno: descomposicion en prefijos, raiz, patron, sufijos y categorias gramaticales.
-- Generacion de analisis alternativos con puntuacion de verosimilitud (en la variante `full/`, mediante `lex_logprob` y `pos_lex_logprob`).
-- Ranking de candidatos morfologicos por probabilidad estimada sobre el Penn Arabic Treebank (solo en `full/`).
-- Modo sin estadisticas de treebank (`noprob/`) para flujos que requieren analisis puramente lexicos.
-- Integracion programatica a traves de la interfaz C `crispembed_ar_morph_*` del port de `camel_tools` de CrispEmbed.
-- Verificacion de integridad de los ficheros mediante `manifest.json` con tamano y SHA-256 por fichero.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling, agentes ni capacidades multilingues mas alla del arabe.
+- Analisis morfologico del arabe estandar moderno: descomposicion en lexema, raiz, patron y afijos (procliticos prc3/prc2/prc1/prc1.5/prc0 y encliticos enc0/enc1/enc2).
+- Etiquetado gramatical: POS, persona, aspecto, voz, modo, genero, numero, caso, estado y racionalidad.
+- Generacion de formas: campo `form_gen` y `form_num` para producir variantes flexivas.
+- Lematizacion y obtencion de raiz a partir de formas superficiales.
+- Diacritizacion: campo `diac` para formas con vocalizacion.
+- Soporte de correccion ortografica (proofing) mediante el binario reducido `proofing-bin/`.
+- Ranking de analisis por verosimilitud cuando estan presentes `lex_logprob` y `pos_lex_logprob` (variante `full/`).
+- Integracion nativa via ABI C de CrispEmbed (`crispembed_ar_morph_*`), sin dependencia de Python.
+- No ofrece generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Preprocesamiento morfologico en pipelines de NLP arabe: normalizar y analizar tokens antes de tareas de etiquetado, parsing o traduccion automatica, usando la variante `full/` para obtener candidatos ordenados por verosimilitud.
-- Busqueda lexicografica y lematizacion: mapear formas superficiales a lemas y raices para construir indices de busqueda o diccionarios en aplicaciones de lengua arabe.
-- Analisis linguistico y corpus research: obtener descomposiciones morfologicas detalladas (prefijo, raiz, patron, sufijo) para estudios de morfologia o anotacion de corpus.
-- Sistemas de ensenanza de arabe: generar paradigmas y descomposiciones de palabras para herramientas didacticas, aprovechando la cobertura del lexicon sembrado desde CALIMA-Star/SAMA.
-- Desambiguacion morfologica en produccion: integrar el analizador en servicios de procesamiento de texto arabe donde se necesite una alternativa abierta (CC BY 4.0) a analizadores propietarios.
-- Reproducibilidad en investigacion: usar los manifiestos con SHA-256 para fijar exactamente la version del recurso en experimentos y garantizar resultados reproducibles.
-- Flujos con restricciones sobre datos derivados de treebank: emplear `noprob/` cuando no se quieran usar estadisticas estimadas sobre el Penn Arabic Treebank, aceptando el ranking por desempate.
+- Correccion ortografica en arabe: cargar `proofing-bin/camel_morph_msa_v1.0.proofing.cmorph` mapeado en memoria y consultar los rasgos reducidos para detectar y proponer correcciones de palabras fuera de lexico en editores o procesadores de texto.
+- Lematizacion en motores de busqueda: normalizar terminos a su lexema y raiz antes de indexar, de modo que variantes flexivas del MSA colapsen en la misma entrada.
+- Anotacion morfologica de corpus: procesar textos arabes y enriquecer cada token con POS, caso, aspecto y afijos para tareas de linguistica computacional o entrenamiento de taggers.
+- Analisis sintactico downstream: proporcionar la salida morfologica (POS y rasgos) que alimenta parsers y sistemas de extraccion de informacion en arabe.
+- Ensenanza de arabe asistida por ordenador: mostrar la descomposicion en raiz, patron y afijos de una forma verbal o nominal para herramientas de aprendizaje.
+- Procesamiento de texto en aplicaciones nativas: integrar el analizador en servicios escritos en C, Rust o Go a traves de la ABI de CrispEmbed, evitando el runtime de Python en produccion.
+- Normalizacion previa a TTS o ASR en arabe: resolver ambiguedades de diacritizacion y forma antes de la sintesis o el reconocimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, cobertura lexica ni comparativas cuantitativas con otros analizadores.
 
 ## Requisitos de hardware
 
-- No requiere GPU: es una base de datos SQLite consumida por el analizador de `camel_tools`, por lo que la inferencia es CPU-bound.
-- VRAM estimada: 0 GB (no aplica).
-- GPU recomendadas: no aplica; cualquier CPU es suficiente.
-- Cabe en cualquier equipo consumer; el repositorio ocupa 0,2 GB en disco.
-- Opciones de despliegue: el analizador nativo de `camel_tools` (interfaz C `crispembed_ar_morph_*`) o el port de CrispEmbed; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- VRAM: no aplica; no hay inferencia neuronal. El recurso es CPU-only.
+- Almacenamiento: el repo completo ocupa 0,2 GB; cada variante es autocontenida y puede desplegarse por separado.
+- Memoria RAM: el binario `proofing-bin/` esta disenado para mapearse en memoria, por lo que el consumo efectivo depende de las paginas consultadas; la variante `.db` requiere acceso a SQLite.
+- GPU: no se necesita ninguna GPU (ni A100, ni H100, ni RTX 4090).
+- Cabe en cualquier equipo consumer, incluidos sistemas embebidos y contenedores ligeros.
+- Despliegue: enlace contra la ABI C de CrispEmbed (`crispembed_ar_morph_*`) o uso de la base con `camel_tools` en Python; no aplica vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Recurso | Tipo | Idioma | Licencia | Parametros/contexto | Disponibilidad |
+| Recurso | Tipo | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Camel Morph MSA v1.0 (este bundle) | Analizador morfologico (base de datos ALMOR) | Arabe (MSA) | CC BY 4.0 | no aplica | Hugging Face + GitHub upstream |
-| CALIMA-Star/SAMA | Lexico morfologico (origen del sembrado) | Arabe | no disponible en la informacion | no aplica | no disponible en la informacion |
-| `camel_tools` (analizador) | Software de analisis morfologico | Arabe | no disponible en la informacion | no aplica | GitHub CAMeL-Lab |
+| Camel Morph MSA v1.0 (CrispEmbed bundle) | Base de datos morfologica ALMOR | ar (MSA) | cc-by-4.0 (datos), MIT (port) | `.db`, `.cmorph` | Redistribucion con manifiestos SHA-256; variante noprob y binario proofing |
+| Camel Morph MSA v1.0 upstream (CAMeL-Lab) | Base de datos morfologica ALMOR | ar (MSA) | cc-by-4.0 | `.db` | Fuente original del bundle; requiere `camel_tools` |
+| CALIMA-Star / SAMA | Lexico morfologico | ar | no disponible | no disponible | Origen del sembrado del lexico segun el paper |
 
 No se dispone de datos de rendimiento comparativo entre estos recursos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no escribe codigo y no soporta tool calling ni agentes.
-- Cobertura limitada al arabe estandar moderno (MSA); no cubre dialectos arabes ni otros idiomas.
-- La variante `noprob/` pierde el ranking por verosimilitud: `camel_tools` devuelve -99.0 en los campos eliminados y el orden depende de los criterios de desempate.
-- Las probabilidades de `full/` derivan del split de entrenamiento del Penn Arabic Treebank, lo que puede introducir sesgos de dominio periodistico en el ranking.
-- El bundle no incluye codigo; requiere el analizador de `camel_tools` o el port de CrispEmbed para funcionar.
-- Licencia CC BY 4.0: permite uso comercial con atribucion a Camel Morph MSA v1.0, NYU Abu Dabi y los autores del paper; es obligatorio citar la fuente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
-- No se han publicado benchmarks de precision del analisis en la informacion disponible.
+- No es un modelo de lenguaje: no genera texto, no razona, no responde preguntas ni soporta tool calling; cualquier expectativa en ese sentido es un error de uso.
+- Cobertura limitada al arabe estandar moderno (MSA); no cubre dialectos arabes ni otras lenguas.
+- La variante `noprob/` elimina las probabilidades derivadas del Penn Arabic Treebank; camel_tools devuelve -99.0 en esos campos y el ranking cae en los criterios de desempate, lo que puede degradar la seleccion del analisis mas probable.
+- La variante `proofing-bin/` esta reducida a los rasgos que usa la correccion ortografica; no sirve para analisis morfologico completo.
+- El lexico sembrado desde CALIMA-Star/SAMA y reelaborado a mano puede presentar sesgos de cobertura hacia el dominio del treebank de origen.
+- Riesgo de alucinacion: no aplica a un recurso deterministico, pero si puede producir analisis incompletos o vacios para formas fuera de lexico o no vocalizadas.
+- Licencia CC BY 4.0: permite uso comercial con atribucion a NYUAD y a la publicacion de LREC-COLING 2024; es obligatorio citar. El codigo del port de CrispEmbed es MIT, pero el bundle no incluye codigo.
+- El repositorio no declara pipeline ni metadatos de evaluacion; conviene verificar la integridad de los ficheros contra `manifest.json` antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cstr/camel-morph-msa-v1.0
-- Repositorio upstream: https://github.com/CAMeL-Lab/camel_morph
-- Herramientas de analisis: https://github.com/CAMeL-Lab/camel_tools
-- Paper (LREC-COLING 2024): https://aclanthology.org/2024.lrec-main.240
+- Repositorio upstream Camel Morph: https://github.com/CAMeL-Lab/camel_morph
+- Herramientas camel_tools: https://github.com/CAMeL-Lab/camel_tools
+- Paper LREC-COLING 2024: https://aclanthology.org/2024.lrec-main.240
+- NYU Abu Dhabi: https://nyuad.nyu.edu
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- NYU Abu Dabi: https://nyuad.nyu.edu

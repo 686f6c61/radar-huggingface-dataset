@@ -2,91 +2,97 @@
 
 ## Resumen
 
-OLMicro 275M Memory RL Continuation es un checkpoint de 275 millones de parámetros publicado por el desarrollador independiente mmalicki bajo el identificador `mmalicki/olmicro-275m-memory-rl-continuation`. Se trata de un ajuste fino (continuación de entrenamiento) del modelo base `mmalicki/olmicro-275m-memory-250m`, orientado específicamente a inyectar y explotar un estado de memoria de una sola posición en la capa 5 de la arquitectura. El modelo pertenece a la familia OLMicro, una línea de modelos pequeños de generación de texto con arquitectura híbrida que combina atención con capas de tipo GDN (gated delta network), y que se distribuye a través de la librería `transformers` con código personalizado (`custom_code`).
+olmicro-275m-memory-rl-continuation es un checkpoint de 275,49 millones de parametros publicado por el usuario mmalicki en Hugging Face, derivado por ajuste fino del modelo base mmalicki/olmicro-275m-memory-250m. Se trata de un modelo de generacion de texto orientado a transformers, con pesos en safetensors y codigo personalizado (custom_code), lo que implica que su carga requiere confiar en implementaciones no estandar incluidas en el repositorio. El nombre y la model card sugieren un trabajo centrado en mecanismos de memoria de estado interno, concretamente en el estado GDN (probablemente gated delta network o una variante de atencion lineal con compuertas) de la capa 5.
 
-El checkpoint no es un modelo de propósito general listo para producción, sino un artefacto de investigación centrado en el estudio de mecanismos de memoria de estado recurrente: el autor indica explícitamente que se han procesado 80.017.188 posiciones adicionales y que solo se ha entrenado el estado GDN de la capa 5, preservando intacto el checkpoint padre de 250M. La model card remite a un script `infer.py` para la inyección de memoria y advierte de que los resultados de evaluación incluidos no corresponden a un benchmark estándar tipo SQuAD.
+La model card es extremadamente escueta: indica que se han procesado 117.291.352 posiciones adicionales, que solo se ha trabajado sobre el estado GDN de la capa 5 y que la inyeccion de memoria se realiza mediante un script infer.py. Tambien advierte de que el checkpoint padre de 250M se conserva y de que los resultados no corresponden a un leaderboard estandar de SQuAD. No se proporcionan datos sobre licencia, idiomas, composicion del dataset ni resultados de benchmarks.
 
-Su relevancia es fundamentalmente experimental: permite a investigadores reproducir y extender técnicas de memoria de estado en modelos pequeños, con un coste computacional muy bajo (2,8 GB de repositorio) y sin necesidad de GPUs de gama alta. No obstante, la información pública es muy escasa: no se declara licencia, idiomas soportados ni resultados de benchmarks comparables.
+Por su tamano y su enfoque experimental, el modelo no compite con los grandes modelos generativos actuales, sino que resulta relevante para investigadores interesados en arquitecturas con estado recurrente o memoria persistente, en la continuacion de entrenamiento sobre estados internos y en la reproducibilidad de experimentos de memoria a escala reducida. Su utilidad practica en produccion es muy limitada y su interes es fundamentalmente de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con capas GDN (gated delta network); estado de memoria en capa 5 |
+| Arquitectura | Transformer con estado GDN (gated delta network o similar) por capas; no se detalla la arquitectura completa |
 | Parametros totales | 275.493.760 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF no publicada) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Modelo base | mmalicki/olmicro-275m-memory-250m |
-| Tamano del repositorio | 2,8 GB |
-| Posiciones adicionales procesadas | 80.017.188 |
-| Libreria | transformers (custom_code) |
+| Posiciones adicionales procesadas | 117.291.352 |
+| Capa con estado modificado | capa 5 (estado GDN) |
+| Tamano del repositorio | 3,9 GB |
+| Libreria | transformers |
+| Codigo personalizado | si (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido de 275M de parámetros que incorpora capas GDN (gated delta network), un mecanismo de estado recurrente lineal que sustituye o complementa la atención clásica en determinadas capas. El rasgo distintivo de este checkpoint es que el ajuste se ha restringido al estado GDN de la capa 5, manteniendo congelado el resto de los pesos del modelo padre de 250M. El autor describe el proceso como "continuación" con 80.017.188 posiciones procesadas adicionalmente, lo que sugiere un régimen de preentrenamiento o ajuste continuado sobre secuencias largas más que un fine-tuning supervisado convencional.
+La informacion disponible no describe la arquitectura completa. El nombre del modelo y la model card apuntan a una familia denominada olmicro, con un checkpoint base de 250M de parametros y este ajuste que eleva el total a 275,49M. La mencion al estado GDN de la capa 5 sugiere que el modelo incorpora un mecanismo de estado con compuertas (posiblemente una variante de atencion lineal o red delta con compuertas) que mantiene memoria entre posiciones, y que el ajuste fino se ha centrado exclusivamente en ese estado de la capa 5, no en el resto de pesos.
 
-No se especifican en la información disponible el número total de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o instrucción tuning, pese a que el nombre del checkpoint incluye "RL". Tampoco se detalla la innovación de decodificación ni la configuración exacta de atención (ventana, heads, dimensiones). La model card remite a un script `infer.py` para la inyección del estado de memoria, lo que confirma que el uso previsto requiere un procedimiento específico de carga y no una inferencia estándar con `AutoModelForCausalLM`.
+El entrenamiento consistio en procesar 117.291.352 posiciones adicionales sobre el checkpoint padre, segun la model card. No se especifica el numero de tokens, la composicion del dataset, el uso de RLHF o DPO, ni la funcion de perdida. La referencia a "rl-continuation" en el nombre podria indicar un entrenamiento por refuerzo o una continuacion de un entrenamiento previo, pero no hay detalle que lo confirme. Tampoco se documentan innovaciones como decodificacion especulativa o atencion linear mas alla de la mencion al estado GDN.
 
 ## Capacidades
 
-- Generación de texto autoregresiva como tarea principal (`text-generation`).
-- Inyección y explotación de un estado de memoria de una sola posición en la capa 5, mediante el script `infer.py` proporcionado por el autor.
-- Continuación de contexto largo a través del estado recurrente GDN, orientada a tareas de memoria y recuperación de información en secuencias.
+- Generacion de texto autoregresiva mediante la pipeline text-generation de transformers.
+- Inyeccion de memoria de estado mediante el script infer.py incluido en el repositorio, segun la model card.
+- Continuacion de entrenamiento sobre estados internos (estado GDN de la capa 5).
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se documentan modos especiales (thinking, visión, audio).
+- No se documentan capacidades multilingues especificas.
+- No se documentan modo thinking, vision ni audio.
+- Capacidad de memoria persistente entre posiciones limitada a la capa 5, segun la model card.
 
 ## Casos de uso
 
-- Investigación sobre memoria de estado en modelos pequeños: el checkpoint permite reproducir experimentos de inyección de estado en la capa 5 y medir su efecto sobre la recuperación de información en secuencias largas, con un coste de cómputo muy reducido.
-- Estudio de arquitecturas híbridas atención-GDN: sirve como banco de pruebas para comparar el comportamiento de capas recurrentes lineales frente a atención clásica en modelos de menos de 300M de parámetros.
-- Evaluación de técnicas de ajuste selectivo: al congelar todos los pesos salvo el estado GDN de una capa, permite aislar la contribución de ese componente al rendimiento final.
-- Desarrollo de pipelines de inferencia con memoria persistente: el script `infer.py` puede adaptarse para prototipos que requieran mantener un estado entre turnos sin reinyectar todo el contexto.
-- Docencia y formación: su tamaño (2,8 GB, 275M de parámetros) permite ejecutarlo en hardware modesto y estudiar el efecto de la memoria de estado en tareas controladas.
-- Reproducibilidad de experimentos académicos: al preservar el checkpoint padre de 250M, se pueden comparar directamente las variantes con y sin continuación de memoria.
+- Investigacion en mecanismos de memoria: el modelo permite estudiar como afecta la modificacion del estado GDN de una sola capa al comportamiento generativo, gracias a que conserva el checkpoint padre de 250M como referencia.
+- Reproduccion de experimentos de continuacion de entrenamiento: los 117.291.352 posiciones adicionales documentadas permiten replicar el proceso sobre el mismo checkpoint base.
+- Analisis de inyeccion de estado: el script infer.py facilita experimentar con la inyeccion de memoria en la capa 5 y medir su impacto en la coherencia de la generacion.
+- Docencia y formacion: por su tamano reducido (275M) y su naturaleza experimental, sirve para ilustrar arquitecturas con estado recurrente o con compuertas en entornos academicos.
+- Pruebas de integracion con transformers y custom_code: util para validar flujos de carga de modelos con codigo personalizado antes de escalar a modelos mayores.
+- Estudio de degradacion y alucinacion a escala pequena: permite comparar el comportamiento del checkpoint ajustado frente al padre en tareas controladas, sin coste computacional elevado.
+- Base para experimentos de memoria en agentes: la idea de estado persistente por capas puede probarse en prototipos de agentes conversacionales de bajo coste, aunque sin garantias de calidad en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte explícitamente de que la evaluación incluida "no es un resultado estándar del leaderboard de SQuAD", por lo que no se ofrecen cifras comparables de MMLU, HumanEval, GSM8K ni métricas equivalentes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte explicitamente de que los resultados no corresponden a un leaderboard estandar de SQuAD, por lo que no deben interpretarse como metricas comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0,55 GB solo para pesos (275M × 2 bytes), más overhead de activaciones y del estado GDN; en la práctica, menos de 2 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 0,3 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060); también cabe en GPUs de datacenter (A100, H100) sin aprovechar su capacidad.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna e incluso en CPU con suficiente RAM.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` y el script `infer.py` del autor; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el uso de `custom_code` dificulta su integración en servidores de inferencia estándar.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1,1 GB solo para pesos, mas overhead de activaciones y del estado GDN.
+- VRAM estimada en fp16/bf16: aproximadamente 0,55 GB para pesos, mas overhead.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,28 GB para pesos; en 4 bits, aproximadamente 0,14 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU consumer con al menos 4-8 GB de VRAM es suficiente por tamano; una RTX 3060, RTX 4060 o superior permite ejecutarlo con holgura.
+- Cabe en GPU consumer: si, por el reducido numero de parametros.
+- Opciones de despliegue: transformers con custom_code (requiere confiar en el codigo del repositorio); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| olmicro-275m-memory-rl-continuation | 275M | no disponible | no disponible | Hugging Face (0 descargas) |
-| olmicro-275m-memory-250m (padre) | ~250M | no disponible | no disponible | Hugging Face |
-| SmolLM2-360M | 360M | 8K (orientativo) | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 500M | 32K (orientativo) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| olmicro-275m-memory-rl-continuation | 275,49M | no disponible | no disponible | Hugging Face | Checkpoint experimental con estado GDN modificado en capa 5 |
+| olmicro-275m-memory-250m (padre) | ~250M | no disponible | no disponible | Hugging Face | Checkpoint base conservado por el autor |
+| Modelos de ~300M tipo GPT-2 small / Pythia-410M | 124M-410M | 1K-2K tokens tipico | variable (MIT, Apache-2.0 en algunos) | Amplia | Alternativas genericas; no incorporan estado GDN ni memoria por capas |
+| no disponible | no disponible | no disponible | no disponible | no disponible | No se conocen comparables directos con la misma innovacion de memoria |
 
-La comparación directa con modelos de propósito general de tamaño similar es limitada: OLMicro es un artefacto de investigación con memoria de estado, no un modelo instructivo listo para producción. Los datos de los modelos alternativos son orientativos y no proceden de la información proporcionada, por lo que deben verificarse en sus respectivas model cards.
+La comparacion con modelos genericos de tamano similar es solo orientativa: no se dispone de benchmarks del modelo analizado que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas soportados no documentados: no se puede garantizar un comportamiento correcto en castellano ni en ningún otro idioma.
-- Riesgo elevado de alucinación y de generación incoherente, propio de un modelo de 275M sin instrucción tuning documentado.
-- El uso requiere código personalizado (`custom_code`) y el script `infer.py`; no es compatible con pipelines estándar de `transformers` sin `trust_remote_code=True`.
-- El ajuste se limita al estado GDN de la capa 5: el resto de los pesos proviene del checkpoint padre y no ha sido reentrenado en esta continuación.
-- La evaluación incluida no es un benchmark estándar (el autor lo advierte respecto a SQuAD), por lo que no sirve para comparar con otros modelos.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de uso en producción ni validación externa.
-- No apto para tareas de agente, tool calling ni razonamiento multi-paso sin validación adicional.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribucion.
+- Idiomas no documentados: se desconoce si el modelo esta entrenado predominantemente en ingles u otros idiomas.
+- Riesgo de alucinacion: inherente a los modelos generativos de este tamano y sin evaluacion publicada que lo cuantifique.
+- Sesgos conocidos: no documentados; al no conocerse la composicion del dataset, no se pueden evaluar sesgos.
+- Contexto maximo no disponible: no se puede planificar su uso en tareas de contexto largo.
+- Requiere custom_code: la carga implica ejecutar codigo del repositorio, lo que supone un riesgo de seguridad en entornos de produccion.
+- Resultados no comparables con leaderboards: la propia model card advierte de que no es un resultado estandar de SQuAD.
+- Checkpoint experimental: no hay garantias de estabilidad, soporte ni mantenimiento por parte del autor.
+- Uso en produccion desaconsejado sin evaluacion propia: la falta de benchmarks y de documentacion impide validar su calidad frente a alternativas consolidadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mmalicki/olmicro-275m-memory-rl-continuation
 - Modelo base: https://huggingface.co/mmalicki/olmicro-275m-memory-250m
-- Perfil del autor: https://huggingface.co/mmalicki
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

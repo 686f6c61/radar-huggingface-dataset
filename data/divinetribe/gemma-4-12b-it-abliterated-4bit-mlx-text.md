@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Gemma 4 12B IT Abliterated 4-bit MLX (text-only) es una conversión de `google/gemma-4-12B-it` realizada por el usuario `divinetribe`, que parte a su vez de una versión "abliterated" (sin censura en las capas de rechazo) publicada por `OpenYourMind`. El modelo conserva los pesos cuantizados a 4 bits del checkpoint original y elimina las torres multimodales (visión y audio) para dejar únicamente el modelo de lenguaje, con el objetivo de que cargue directamente en la versión estable de `mlx-lm` para Apple Silicon.
+Gemma 4 12B IT Abliterated 4-bit MLX (text-only) es una conversión del modelo Gemma 4 12B instruction-tuned de Google, publicada por el usuario divinetribe. La particularidad de esta build es doble: por un lado, aplica una "abliteración" (eliminación de la dirección de rechazo en el espacio de activaciones) heredada del modelo base OpenYourMind/gemma-4-12B-it-abliterated-uncensored, lo que produce un modelo sin los filtros de rechazo habituales; por otro, se ha recortado la torre multimodal (visión y audio) del checkpoint original y se ha reetiquetado como `gemma4` para que cargue directamente con `mlx-lm` en Apple Silicon.
 
-El problema que resuelve es concreto: Google publica `gemma-4-12B-it` con `model_type: gemma4_unified`, mientras que `mlx-lm` 0.31.3 (la última en PyPI) solo tiene loader para `gemma4`. Cualquier build MLX estándar del modelo de 12B falla con `ValueError: Model type gemma4_unified not supported`. Esta conversión reetiqueta el modelo como `gemma4` y elimina los tensores de visión y audio, de modo que carga sin parches en `mlx_lm`.
+El problema que resuelve es de compatibilidad: Google distribuye `google/gemma-4-12B-it` con `model_type: gemma4_unified`, y la versión de `mlx-lm` disponible en PyPI (0.31.3) no incluye loader para ese tipo, de modo que las builds estándar de mlx-community fallan con `ValueError: Model type gemma4_unified not supported`. Esta conversión elimina las torres multimodales y conserva los pesos del modelo de lenguaje cuantizados a 4 bits sin recuantizar.
 
-El resultado es un modelo de aproximadamente 11,9 mil millones de parámetros, cuantizado a 4 bits (unos 7 GB de pesos), pensado para ejecutarse en Macs con Apple Silicon de 24-32 GB de memoria unificada. Está orientado a generación de texto en inglés y a su uso como modelo local sin censura en pipelines de agentes.
+El resultado es un modelo de 11.907.350.320 parámetros (unos 11,9 mil millones) en formato MLX safetensors de 4 bits, pensado para ejecutarse en un Mac con Apple Silicon de 24-32 GB de memoria unificada. La licencia es la Gemma de Google y el idioma declarado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, `model_type: gemma4` tras reetiquetado; multimodal original recortado a text-only) |
+| Arquitectura | Transformer decoder-only (Gemma 4), solo torre de texto; tipo `gemma4` tras el recorte multimodal |
 | Parametros totales | 11.907.350.320 (~11,9 B) |
-| Parametros activos | no disponible (no es MoE según la informacion disponible) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (MLX); el autor indica que no se recuantiza, se preservan los pesos 4-bit del checkpoint base |
-| Idiomas soportados | en (inglés) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (MLX), librería `mlx`; repo de 11,0 GB |
+| Tipos de cuantizacion | 4 bits (MLX); existen builds 8-bit y bf16 del autor para el mismo modelo base |
+| Idiomas soportados | en (inglés únicamente, según la model card) |
+| Licencia | gemma (Gemma Terms of Use de Google) |
+| Formato de pesos | safetensors en formato MLX (`mlx`, `mlx-lm`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-12B-it` es un transformer de la familia Gemma 4 en su variante "unified", que integra torres de texto, visión y audio en un único checkpoint con `model_type: gemma4_unified`. La conversión de `divinetribe` elimina los tensores `vision_embedder`, `embed_vision`, `embed_audio` y similares, dejando solo los pesos bajo `language_model.*`, y reetiqueta el tipo de modelo a `gemma4` para que el loader de `mlx-lm` lo reconozca. Los pesos abliterated en 4 bits se conservan byte a byte; no hay recuantización ni reentrenamiento en esta conversión.
+La arquitectura subyacente es la de Gemma 4 12B instruction-tuned de Google, un transformer decoder-only del que esta build conserva exclusivamente los tensores `language_model.*`. El checkpoint original de Google se distribuye como `gemma4_unified` (texto + visión + audio en un único fichero); esta conversión elimina los módulos `vision_embedder`, `embed_vision`, `embed_audio` y similares, y reetiqueta el `model_type` como `gemma4` para que el loader de `mlx-lm` lo acepte.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original, más allá de lo que pueda figurar en la model card de Google. La "abliteration" es una técnica de edición de pesos que proyecta fuera las direcciones de activación asociadas a rechazos, aplicada por `OpenYourMind` sobre el checkpoint instruct original; esta conversión solo hereda ese resultado y lo adapta al formato MLX text-only.
+Sobre el entrenamiento original de Gemma 4 no se aporta información en la model card (número de tokens, composición del dataset, uso de RLHF/DPO): no disponible. La modificación "abliterated" proviene del modelo intermedio OpenYourMind/gemma-4-12B-it-abliterated-uncensored, que aplica técnicas de abliteración para reducir la tendencia al rechazo; esta build no recuantiza esos pesos, los conserva byte a byte y solo recorta las torres multimodales. La cuantización a 4 bits ya venía aplicada en la build intermedia de divinetribe.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento y respuesta a instrucciones (modelo "IT", instruction-tuned).
-- Generación de código y matemáticas (capacidad heredada del modelo base Gemma 4; no verificada con benchmarks en esta ficha).
-- Modo "uncensored": la abliteration reduce los rechazos automáticos del modelo original.
-- Capacidades multimodales (visión y audio) eliminadas en esta conversión: el modelo es estrictamente text-only.
-- Soporte de tool calling / function calling: no confirmado en la información disponible.
-- Soporte de agentes multi-paso: no confirmado explícitamente, aunque el autor lo promociona como "fighter" en su proyecto Claude Code Local, orientado a agentes.
+- Generación de texto conversacional en inglés, con formato instruction-tuned (chat).
+- Razonamiento y respuesta a instrucciones heredados de Gemma 4 12B IT.
+- Generación de código y tareas de matemáticas (capacidad típica del modelo base, no verificada con benchmarks en esta build).
+- Comportamiento "uncensored": la abliteración reduce los rechazos ante peticiones que el modelo original declinaría.
+- Sin capacidades de visión ni audio: las torres multimodales han sido eliminadas del checkpoint.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada (el autor lo incluye en un leaderboard de agentes locales, pero sin datos concretos).
 - Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Inferencia local en Mac: cargar el modelo con `mlx_lm.load()` y generar texto en un MacBook con 24-32 GB de memoria unificada, aprovechando que los pesos 4-bit ocupan unos 7 GB y caben en memoria sin swap.
-- Servidor local compatible con la API de Anthropic: el autor lo integra en su proyecto Claude Code Local, que expone un servidor MLX nativo con API de Anthropic para ejecutar Claude Code 100% en local.
-- Agentes de código en local: usar el modelo como backend de un agente de programación en Apple Silicon, donde la ventana de contexto y el tool calling dependerán del soporte efectivo del modelo base (no verificado aquí).
-- Prototipado de aplicaciones sin conexión: desarrollo de chatbots o asistentes que deben funcionar sin enviar datos a la nube, con la ventaja de que el modelo carga en `pip install mlx-lm` sin parches.
-- Experimentación con modelos sin censura: investigación sobre comportamiento de modelos abliterated y evaluación de rechazos, en un entorno controlado y local.
-- Evaluación comparativa de modelos locales: el autor mantiene un leaderboard de agentes locales (Agent-12) donde este modelo compite con otros; útil para quien quiera reproducir esas pruebas en su propio hardware.
-- Sustitución de builds MLX rotos: si un pipeline ya usaba `mlx-community` para el 12B y fallaba con `gemma4_unified not supported`, este repo es un reemplazo directo que carga en la versión estable de PyPI.
+- Inferencia local en MacBook con Apple Silicon: el modelo está empaquetado específicamente para cargarse con `pip install mlx-lm` sin parches, lo que permite tener un LLM de ~12 B funcionando en un equipo de 24-32 GB de memoria unificada.
+- Servidor MLX para desarrollo: se puede apuntar un servidor MLX al modelo mediante la variable `MLX_MODEL` y usarlo como backend de texto para herramientas locales.
+- Integración en Claude Code Local: el autor incluye este modelo como uno de los "fighters" de su proyecto Claude Code Local, que expone una API compatible con Anthropic sobre MLX, de modo que sirve para ejecutar tareas de agente de código en local.
+- Experimentación con modelos sin filtros: útil para investigación sobre comportamiento de modelos abliterated, evaluación de sesgos y estudios de alineación en entornos controlados.
+- Prototipado de asistentes conversacionales en inglés: al ser instruction-tuned y con contexto de chat, sirve para iterar prompts y flujos conversacionales sin depender de la nube.
+- Evaluación comparativa de cuantizaciones: al existir builds 4-bit, 8-bit y bf16 del mismo modelo base del mismo autor, permite medir el impacto de la cuantización en calidad y latencia sobre el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: ~7 GB de pesos en 4 bits; el autor recomienda un Mac con 32 GB de memoria unificada y confirma que funciona en 24 GB.
-- GPU recomendadas: Apple Silicon (M-series) con MLX; no está pensado para CUDA.
-- ¿Cabe en GPU consumer? Sí, en Macs con memoria unificada de 24 GB o más; no aplica a GPUs NVIDIA consumer por el formato MLX.
-- Opciones de despliegue: `mlx-lm` (librería Python), servidor MLX del autor (Claude Code Local), cualquier servidor compatible con MLX. No es compatible con vLLM, llama.cpp, Ollama ni TGI sin conversión previa a otro formato.
+- VRAM/memoria estimada: el autor indica que el modelo pesa aproximadamente 7 GB en 4 bits y se ejecuta cómodamente en un Mac de 32 GB de memoria unificada; el repo completo ocupa 11,0 GB.
+- Hardware objetivo: Apple Silicon (M-series) con 24 GB o más de memoria unificada; el autor menciona explícitamente "11 GB, 24 GB Mac".
+- GPU NVIDIA: no aplicable; el formato MLX está diseñado para Apple Silicon y no se ejecuta en CUDA sin conversión.
+- Despliegue: `mlx-lm` (carga directa con `load`/`generate`), servidor MLX mediante `MLX_MODEL`, y el stack Claude Code Local del autor.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| divinetribe/gemma-4-12B-it-abliterated-4bit-mlx-text | ~11,9 B | no disponible | MLX 4-bit | gemma | Text-only, carga en mlx-lm 0.31.3 |
-| divinetribe/gemma-4-12B-it-abliterated-4bit-mlx | ~11,9 B | no disponible | MLX 4-bit | gemma | Misma abliteration, con torres multimodales; requiere parche o versión futura de mlx-lm |
-| mlx-community/gemma-4-12B-it (4-bit/8-bit/bf16) | ~11,9 B | no disponible | MLX | gemma | Builds estándar que fallan con `gemma4_unified not supported` en mlx-lm 0.31.3 |
-| divinetribe/gemma-4-31b-it-abliterated-4bit-mlx | ~31 B | no disponible | MLX 4-bit | gemma | Versión mayor del mismo autor; requiere más memoria |
+| divinetribe/gemma-4-12B-it-abliterated-4bit-mlx-text (este) | ~11,9 B | no disponible | MLX safetensors 4-bit | gemma | Solo texto, carga en mlx-lm 0.31.3 sin parches |
+| divinetribe/gemma-4-12B-it-abliterated-4bit-mlx | ~11,9 B | no disponible | MLX safetensors 4-bit | gemma | Misma abliteración, incluye torres multimodales; puede fallar en mlx-lm estable |
+| mlx-community builds de Gemma 4 12B (4-bit/8-bit/bf16) | ~11,9 B | no disponible | MLX safetensors | gemma | Fallan en mlx-lm 0.31.3 con `gemma4_unified not supported` |
+| divinetribe/gemma-4-31b-it-abliterated-4bit-mlx | ~31 B (estimado) | no disponible | MLX safetensors 4-bit | gemma | Versión mayor del mismo autor; requiere más memoria |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": se han eliminado las capas de rechazo, por lo que puede generar contenido que el modelo original rechazaría. No es apto para despliegues públicos sin filtros adicionales.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas para esta conversión.
-- Idioma: solo inglés según la model card; el rendimiento en castellano no está verificado.
-- Contexto: no se especifica la longitud de contexto soportada; conviene consultar la model card de `google/gemma-4-12B-it`.
-- Licencia Gemma: el uso comercial está sujeto a los Gemma Terms of Use, que incluyen restricciones de uso aceptable y obligaciones de atribución; revisar antes de producción.
-- Formato MLX: no es portable a CUDA ni a ecosistemas GGUF/Ollama sin conversión; el despliegue queda limitado a Apple Silicon.
-- Text-only: se han eliminado visión y audio; no sirve para tareas multimodales.
-- Dependencia de la versión de `mlx-lm`: la ventaja de este repo desaparecerá cuando se publique en PyPI el PR #1349 de mlx-lm, que remapea `gemma4_unified` al loader `gemma4`; a partir de entonces solo quedará la abliteration como diferenciador.
-- El autor indica que los pesos no se recuantizan, pero no se aportan hashes ni verificación independiente de la integridad byte a byte.
+- Modelo abliterated: la eliminación de la dirección de rechazo implica que puede generar contenido dañino, ofensivo o ilegal sin filtros; no es adecuado para aplicaciones de cara al público sin moderación externa.
+- Riesgo de alucinación: inherente a los LLM de esta escala; no se han publicado evaluaciones de factualidad para esta build.
+- Solo inglés: la model card declara únicamente `en`; el rendimiento en castellano u otros idiomas no está garantizado.
+- Solo texto: las capacidades de visión y audio del Gemma 4 original se han eliminado deliberadamente.
+- Licencia Gemma: el uso comercial está sujeto a los Gemma Terms of Use de Google, que incluyen restricciones de uso aceptable y obligaciones de atribución; revisar antes de desplegar en producción.
+- Ventaja de compatibilidad transitoria: el autor señala que el fallo de `gemma4_unified` ya está corregido en `mlx-lm` main (PR #1349) pero no en PyPI; cuando se publique, las builds estándar de mlx-community cargarán y la ventaja de este repo se reducirá a la abliteración.
+- Sin datos de benchmarks, contexto ni tool calling: no se puede verificar su rendimiento frente a alternativas.
+- Dependencia de hardware Apple Silicon: no ejecutable en GPU NVIDIA sin conversión a otro formato.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/divinetribe/gemma-4-12B-it-abliterated-4bit-mlx-text
 - Modelo base abliterated: https://huggingface.co/OpenYourMind/gemma-4-12B-it-abliterated-uncensored
 - Modelo original de Google: https://huggingface.co/google/gemma-4-12B-it
-- Conversión MLX con torres multimodales: https://huggingface.co/divinetribe/gemma-4-12B-it-abliterated-4bit-mlx
-- Versión 31B del mismo autor: https://huggingface.co/divinetribe/gemma-4-31b-it-abliterated-4bit-mlx
-- Colección "Abliterated MLX for Apple Silicon": https://huggingface.co/collections/divinetribe/abliterated-mlx-for-apple-silicon
+- Build intermedia del autor (con torres multimodales): https://huggingface.co/divinetribe/gemma-4-12B-it-abliterated-4bit-mlx
+- Build 31B del autor: https://huggingface.co/divinetribe/gemma-4-31b-it-abliterated-4bit-mlx
+- Colección Abliterated MLX for Apple Silicon: https://huggingface.co/collections/divinetribe/abliterated-mlx-for-apple-silicon
 - Repositorio Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
 - Leaderboard Agent-12: https://nicedreamzapp.github.io/agent12/
 - PR de mlx-lm que corrige el loader: https://github.com/ml-explore/mlx-lm/pull/1349
+- Perfil del autor en GitHub: https://github.com/nicedreamzapp
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- GitHub del autor: https://github.com/nicedreamzapp

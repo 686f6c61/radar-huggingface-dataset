@@ -2,93 +2,88 @@
 
 ## Resumen
 
-libwaifu-illustrious-xl-v2.0 es una conversion del modelo de generacion de imagenes Illustrious XL v2.0-STABLE al formato de paquete `.waifupkg` que consume la herramienta libwaifu. No es un modelo nuevo ni un ajuste fino: los pesos son exactamente los publicados por OnomaAIResearch, y el autor del repositorio, ling0322, unicamente cambia el contenedor para que la CLI `waifu` pueda cargarlos directamente mediante `waifu draw -m sdxl:illust`. El repositorio ocupa 7,1 GB y se publica troceado en cuatro ficheros `.waifupkg` de 1,88, 1,88, 1,87 y 0,99 GiB para permitir descargas en paralelo y reanudables.
+libwaifu-illustrious-xl-v2.0 es una conversión de formato del modelo de difusión texto-a-imagen Illustrious-XL-v2.0 (checkpoint STABLE) de OnomaAIResearch, publicada por el desarrollador ling0322 para que sea legible directamente por libwaifu, su motor de inferencia. No se trata de un fine-tune ni de un reentrenamiento: los pesos son los originales de Illustrious, redistribuidos en un contenedor distinto (un manifiesto YAML más ficheros safetensors troceados) para que la herramienta `waifu` pueda cargarlos sin conversión previa.
 
-Tecnicamente es un modelo de difusion latente de la familia SDXL, con un U-Net y dos codificadores de texto almacenados en float16, un VAE conservado en mayor precision porque desborda float16, y el tokenizador CLIP empaquetado junto a los pesos. Es un modelo de prediccion epsilon, que es el tipo de salida que lee el muestreador Euler de libwaifu, y esta entrenado sobre el checkpoint STABLE de la fase final del calendario de recocido coseno de la version 2.0, que el autor describe como mas estable en generacion.
+El modelo subyacente es un SDXL especializado en ilustración de estilo anime, entrenado con etiquetas de Danbooru en lugar de prompts en lenguaje natural, lo que lo hace especialmente adecuado para la generación de personajes y escenas con control fino mediante tags. La variante STABLE corresponde a la fase final del schedule de cosine annealing de la versión 2.0, descrita por el autor como más estable en generación que los pesos previos.
 
-Su relevancia es practica mas que de investigacion: elimina la friccion de convertir checkpoints SDXL a un formato propio de la herramienta y permite arrancar la generacion sin descargas manuales ni configuracion. El prompting no es conversacional sino por etiquetas de Danbooru (estructura `<1girl/1boy/...>, <personaje>, <serie>, <artistas>, <tags generales>`), con valores por defecto de 30 pasos, CFG 5 y 1024x1024. La licencia heredada es creativeml-openrail-m, no MIT, y arrastra restricciones de uso basadas en el contenido que acompanan a los pesos en cualquier derivado.
+La relevancia de este repositorio es fundamentalmente práctica: elimina el paso de conversión para usuarios de libwaifu, ofrece un troceado de pesos que permite descargas paralelas y reanudables, y conserva la licencia CreativeML OpenRAIL-M del modelo original. El repositorio ocupa 14,2 GB e incluye tanto el codificador como el decodificador del VAE, por lo que admite también imagen-a-imagen.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Difusion latente tipo SDXL: U-Net, doble codificador de texto (CLIP) y VAE |
-| Parametros totales | No disponible (no se publica en la ficha del autor) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (limitada por el tokenizador CLIP del modelo base) |
-| Tipos de cuantizacion | float16 para U-Net y ambos text encoders; VAE en mayor precision que float16 |
-| Idiomas soportados | No disponible; el prompting se realiza con etiquetas Danbooru, en la practica en ingles |
-| Licencia | creativeml-openrail-m (heredada del modelo base, no MIT) |
-| Formato de pesos | `.waifupkg` en cuatro partes (origen: safetensors) |
+| Arquitectura | Latent diffusion (SDXL): U-Net, dos text encoders CLIP y VAE |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen; tokenizer CLIP con límite estándar) |
+| Tipos de cuantización | float16 para U-Net y ambos text encoders; VAE en mayor precisión (no cabe en float16) |
+| Idiomas soportados | no disponible (prompting mediante tags de Danbooru, predominantemente en inglés) |
+| Licencia | creativeml-openrail-m |
+| Formato de pesos | safetensors (4 shards) + manifiesto YAML + tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un difusion latente de arquitectura SDXL. La ficha de la conversion detalla que el U-Net y los dos codificadores de texto se guardan como float16, mientras que el VAE se mantiene en una precision mas ancha porque desborda float16, y que el tokenizador CLIP viaja empaquetado con los pesos. Se trata de un modelo de prediccion epsilon, coherente con el muestreador Euler que usa libwaifu de forma predeterminada. El autoencoder incluye ambas mitades, de modo que el paquete puede partir de una imagen ademas de un prompt, lo que habilita flujos de imagen a imagen.
+La arquitectura es la de Stable Diffusion XL: un U-Net de difusión latente que opera sobre representaciones comprimidas por un VAE, condicionado por dos text encoders CLIP. El modelo es de predicción epsilon, que es el tipo que consume el sampler Euler de libwaifu. En esta conversión, U-Net y text encoders se almacenan en float16, mientras que el VAE se mantiene en una precisión mayor porque desborda float16. El repositorio incluye las dos mitades del autoencoder, habilitando tanto texto-a-imagen como imagen-a-imagen.
 
-En cuanto al entrenamiento, el autor de la conversion no lo ejecuta: los pesos proceden de OnomaAIResearch/Illustrious-XL-v2.0 (sha256 `c2a1a3eaa13d4c107dc7e00c3fe830cab427aa026362740ea094745b3422a331`), la publicacion oficial de Illustrious y no un ajuste fino de otro modelo. La version 2.0 se entreno con un calendario de recocido coseno, y STABLE corresponde al checkpoint de la ultima fase de ese recocido, descrito como sutilmente distinto de los pesos v2.0 anteriores y mas estable. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+El entrenamiento corresponde al modelo original de OnomaAIResearch: Illustrious-XL-v2.0 con schedule de cosine annealing, del cual STABLE es el checkpoint de la última fase de annealing. Se trata de un modelo afinado sobre SDXL con datos de ilustración etiquetados al estilo Danbooru, no de un modelo entrenado desde cero. No se dispone en la información proporcionada de detalles sobre volumen de tokens, composición del dataset ni uso de RLHF o DPO. La conversión en sí no modifica los pesos: solo cambia el contenedor, y el resultado es idéntico byte a byte a la inferencia con el modelo sin trocear.
 
 ## Capacidades
 
-- Generacion de imagenes texto a imagen a partir de prompts con etiquetas Danbooru, con soporte para etiquetas de personaje, serie, artista y etiquetas generales.
-- Generacion de imagen a imagen y variaciones, al incluirse las dos mitades del autoencoder.
-- Control fino del resultado mediante CFG y numero de pasos; los valores por defecto de libwaifu son 30 pasos, CFG 5 y 1024x1024.
-- Produccion de ilustraciones de estilo anime, ambito para el que fue entrenado el modelo base.
-- Carga directa mediante la CLI de libwaifu sin conversion manual (`waifu draw -m sdxl:illust`), con version fijada disponible como `sdxl:illust:v2.0`.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No soporta tool calling ni function calling.
-- No soporta flujos de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues en el prompting.
+- Generación de imágenes a partir de prompts compuestos por tags de Danbooru, con la sintaxis habitual `<1girl/1boy/1other>, <personaje>, <serie>, <artistas>, <tags generales>`.
+- Imagen-a-imagen: al incluir ambas mitades del VAE, puede partir de una imagen de referencia además de un prompt.
+- Control fino de composición, personajes y estilos mediante tags, incluyendo referencias a series y artistas concretos.
+- Generación de ilustración de estilo anime con calidad de SDXL.
+- Inferencia mediante el motor libwaifu con el identificador `sdxl:illust` o `sdxl:illust:v2.0`.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de imagen.
+- No dispone de modo thinking, visión de entrada para descripción ni capacidades de audio.
 
 ## Casos de uso
 
-- Ilustracion de personajes de estilo anime: el modelo esta entrenado sobre etiquetas Danbooru, de modo que un prompt como `<1girl>, <personaje>, <serie>, <artista>, <etiquetas de calidad>` produce ilustraciones coherentes con la estetica del dataset de origen.
-- Prototipado de assets para videojuegos y novelas visuales: permite generar variaciones de un personaje mediante cambios en las etiquetas de personaje y estilo, sin necesidad de modelado manual previo.
-- Flujos de imagen a imagen: al incluir las dos mitades del autoencoder, se puede partir de un boceto o una imagen de referencia y refinarla con un prompt de etiquetas, util para iterar sobre composiciones existentes.
-- Generacion por lotes en pipelines automatizados: la CLI acepta el modelo como argumento y el paquete se descarga por partes reanudables, lo que facilita integrarlo en scripts de generacion masiva.
-- Experimentacion con LoRA y ajustes finos: al ser un checkpoint SDXL en float16 con pesos completos, sirve como base para entrenar adaptadores de estilo o personaje con las herramientas habituales del ecosistema.
-- Despliegue local en estaciones de trabajo de un solo usuario: el paquete esta pensado para libwaifu, que resuelve la descarga y la carga sin configuracion adicional, adecuado para entornos de escritorio.
-- Reproduccion determinista de resultados: el troceado respeta los tensores completos y el autor afirma que la imagen producida por las cuatro partes es identica byte a byte a la de un paquete unico, lo que permite verificar integridad por partes.
+- Generación de ilustraciones para fan art y proyectos personales: el modelo responde a tags de personaje y serie, lo que permite reproducir diseños conocidos con control sobre pose, vestuario y encuadre mediante tags adicionales.
+- Creación de assets para videojuegos indie y prototipos: generación rápida de retratos de personajes y sprites conceptuales con estilos consistentes definidos por una lista fija de tags de calidad y artista.
+- Iteración sobre una imagen existente mediante imagen-a-imagen: útil para refinar un boceto o cambiar el estilo de una ilustración manteniendo la composición, gracias al VAE completo incluido en el repositorio.
+- Producción de ilustraciones para publicaciones en redes y blogs: con 30 pasos y CFG 5 como punto de partida, se obtienen resultados utilizables con un coste computacional moderado.
+- Exploración artística y estudios de estilo: la posibilidad de mezclar tags de artistas y series permite generar variaciones sistemáticas para análisis comparativo de estilos.
+- Integración en pipelines automatizados de generación por lotes: el manifiesto YAML legible y editable facilita fijar parámetros por defecto y versionar la configuración junto al resto del proyecto.
+- Docencia y demostraciones de difusión latente: al ser pesos estándar en safetensors legibles por torch y numpy, sirve para ilustrar el funcionamiento interno de un SDXL sin necesidad de frameworks adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La ficha del autor no incluye metricas tipo FID, CLIP score ni comparativas cuantitativas con otros checkpoints.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 7 a 9 GB en float16 a 1024x1024, coherente con el tamano del repositorio (7,1 GB). El VAE, al no estar en float16, anade consumo adicional respecto a un checkpoint SDXL estandar. Es una estimacion basada en el tamano de los pesos, no un dato publicado.
-- GPU recomendadas: tarjetas con 12 GB o mas de VRAM, como RTX 3060 12 GB, RTX 4070, RTX 4080 o RTX 4090; en el extremo profesional, A100 o H100 para generacion por lotes con gran concurrencia.
-- Cabe en GPU de consumo: si, en cualquier GPU con 12 GB o mas de VRAM. En tarjetas de 8 GB puede requerir atencion eficiente en memoria o resoluciones inferiores.
-- Opciones de despliegue: libwaifu mediante `waifu draw -m sdxl:illust` es la via directa. Al proceder de un checkpoint safetensors, tambien puede reexportarse a formatos compatibles con el ecosistema SDXL (por ejemplo ComfyUI o Automatic1111) si se realiza la conversion inversa.
-- Latencia y throughput estimados: no disponible; no se publican mediciones de tiempo por imagen ni de imagenes por segundo.
+- VRAM estimada para inferencia: el conjunto de pesos ronda los 7 GB en float16; con overhead de activaciones y VAE en mayor precisión, se recomienda un mínimo de 10-12 GB de VRAM para resolución SDXL estándar (1024x1024).
+- GPU recomendadas: NVIDIA A100 o H100 para generación por lotes y alta concurrencia; RTX 4090 (24 GB) para uso intensivo en una sola GPU.
+- GPU de consumo: cabe en RTX 3090, RTX 4090 y, con gestión de memoria ajustada, en tarjetas de 12 GB como la RTX 3060 de 12 GB o la RTX 4070. Por debajo de 10 GB requeriría offloading a RAM o cuantización adicional no incluida en el repositorio.
+- Opciones de despliegue: el motor propietario libwaifu (`waifu draw -m sdxl:illust`), o cualquier runtime compatible con SDXL que lea safetensors y el tokenizer CLIP de Stability (diffusers, ComfyUI, A1111) tras adaptar el manifiesto.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de prompt | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ling0322/libwaifu-illustrious-xl-v2.0 | No disponible (SDXL) | No disponible (tokenizador CLIP) | creativeml-openrail-m | Hugging Face, formato `.waifupkg` | Conversion del checkpoint STABLE de Illustrious XL v2.0 para libwaifu |
-| OnomaAIResearch/Illustrious-XL-v2.0 | No disponible (SDXL) | No disponible (tokenizador CLIP) | No disponible en la informacion proporcionada | Hugging Face, formato safetensors | Modelo original; misma imagen generada, sin el empaquetado de libwaifu |
-| WAI | No disponible | No disponible | No disponible | Publicado junto a este para libwaifu | Segun la ficha, WAI esta entrenado a partir de Illustrious |
-| NoobAI | No disponible | No disponible | No disponible | Publicado junto a este para libwaifu | Segun la ficha, NoobAI esta entrenado a partir de Illustrious |
+| libwaifu-illustrious-xl-v2.0 | no disponible | no aplica | sin benchmarks publicados | creativeml-openrail-m | Hugging Face, vía libwaifu |
+| OnomaAIResearch/Illustrious-XL-v2.0 | no disponible | no aplica | sin benchmarks publicados en esta ficha | creativeml-openrail-m | Hugging Face (modelo fuente) |
+| WAI (publicado junto a este para libwaifu) | no disponible | no aplica | sin benchmarks publicados | no disponible | Hugging Face, vía libwaifu |
+| NoobAI (publicado junto a este para libwaifu) | no disponible | no aplica | sin benchmarks publicados | no disponible | Hugging Face, vía libwaifu |
 
-Los datos de parametros, contexto y rendimiento de las alternativas no se detallan en la informacion proporcionada.
+WAI y NoobAI son, según la model card, fine-tunes entrenados a partir de Illustrious, por lo que comparten linaje y formato de prompting. La diferencia principal frente a este repositorio es que aquí los pesos son los oficiales sin modificar.
 
 ## Limitaciones y advertencias
 
-- Ambito restringido a generacion de imagenes: no genera texto ni razona, por lo que no es utilizable como modelo de lenguaje.
-- Prompting por etiquetas Danbooru y no por frases en lenguaje natural; el autor indica expresamente que el modelo base se maneja con etiquetas.
-- No se publica un prompt recomendado ni ajustes de muestreador en la ficha, porque la model card de origen tampoco los incluye; la interfaz abre con el campo vacio.
-- Riesgo de sesgos y de contenido inapropiado: al entrenarse sobre un dataset de ilustracion anime, puede reproducir sesgos de representacion y, potencialmente, contenido no apto si se le solicita.
-- Riesgo de alucinacion visual: como cualquier modelo de difusion, puede producir anatomia incorrecta, incoherencias entre elementos o artefactos, especialmente con prompts ambiguos o pasos insuficientes.
-- Restricciones de licencia: creativeml-openrail-m permite uso comercial pero impone restricciones de uso que acompanan a los pesos en cualquier derivado; no es MIT como libwaifu.
-- Dependencia del VAE en mayor precision: incrementa ligeramente los requisitos de memoria frente a un SDXL estandar en float16.
-- Particularidades del formato: las cuatro partes deben permanecer en el mismo directorio; la primera nombra a las demas por nombre de fichero y no sigue rutas alternativas. Borrar o mover una parte impide la carga.
-- Repositorio sin traccion comunitaria: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion externa y escasa documentacion de problemas en produccion.
-- Advertencia de fecha: los metadatos indican creacion en septiembre de 2026, posterior a la fecha de referencia habitual; conviene verificar la vigencia del repositorio antes de integrarlo.
+- El prompting debe hacerse con tags de Danbooru; los prompts en lenguaje natural no producen los resultados esperados.
+- La model card de Onoma no publica prompts ni ajustes de sampler recomendados: los valores del manifiesto (30 pasos, CFG 5) son herencia del formato, no recomendación del autor original.
+- Riesgo de sesgos y contenido no deseado inherente a los datasets de ilustración etiquetados: posibles sesgos de representación y reproducción de estilos de artistas concretos.
+- Riesgo de alucinación visual: anatomía incorrecta, artefactos en manos y texto, y coherencia limitada en escenas con muchos personajes.
+- La licencia CreativeML OpenRAIL-M permite uso comercial pero impone restricciones de uso que se heredan en cualquier obra derivada; no es MIT como libwaifu.
+- Los pesos no están cuantizados ni optimizados para VRAM reducida; no se incluyen variantes GGUF ni de 8 bits.
+- El troceado en cuatro safetensors exige mantener todos los ficheros y el manifiesto en el mismo directorio; el manifiesto referencia los vecinos por nombre de fichero y no sigue rutas externas.
+- No hay información sobre idiomas soportados más allá del etiquetado en inglés.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ling0322/libwaifu-illustrious-xl-v2.0
+- Repositorio en Hugging Face: https://huggingface.co/ling0322/libwaifu-illustrious-xl-v2.0
+- Modelo base: https://huggingface.co/OnomaAIResearch/Illustrious-XL-v2.0
 - Repositorio de libwaifu: https://github.com/ling0322/libwaifu
-- Modelo base (OnomaAIResearch/Illustrious-XL-v2.0): https://huggingface.co/OnomaAIResearch/Illustrious-XL-v2.0
 - Licencia CreativeML OpenRAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license
-- Los resultados de la busqueda web proporcionados no contienen enlaces relevantes al modelo; tratan sobre una serie de television ajena a este repositorio.

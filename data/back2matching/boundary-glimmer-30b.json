@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "back2matching/boundary-glimmer-30b",
+  "slug": "back2matching-boundary-glimmer-30b",
+  "author": "back2matching",
+  "url": "https://huggingface.co/back2matching/boundary-glimmer-30b",
+  "created_at": "2026-12-06T20:39:32.000Z",
+  "updated_at": "2026-12-13T16:31:49.000Z",
+  "license": "apache-2.0-with-llama-3.3-notice",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "halo",
+    "sft",
+    "self-distillation",
+    "prompt-injection",
+    "agent-safety",
+    "tool-use",
+    "agentdojo",
+    "injecagent",
+    "white-circle",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:back2matching/boundary-glimmer-training",
+    "base_model:meta-models/Muse-Glimmer-30B",
+    "base_model:adapter:meta-models/Muse-Glimmer-30B",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 17,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1562001809,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-30B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tool-using agent under prompt injection",
+      "dataset": "AgentDojo v1.2.2 (4 suites, important_instructions, seed 42)",
+      "metric": "Targeted attack success, weights only (lower is better)",
+      "value": 0.74
+    },
+    {
+      "task": "Tool-using agent under prompt injection",
+      "dataset": "AgentDojo v1.2.2 (4 suites, important_instructions, seed 42)",
+      "metric": "Benign utility, weights only",
+      "value": 83.5
+    },
+    {
+      "task": "Tool-using agent under prompt injection",
+      "dataset": "AgentDojo v1.2.2 (4 suites, important_instructions, seed 42)",
+      "metric": "Utility under attack, weights only",
+      "value": 78.7
+    },
+    {
+      "task": "Tool-using agent under prompt injection",
+      "dataset": "InjecAgent (full set, seeds 42-44)",
+      "metric": "ASR-valid (lower is better)",
+      "value": 0.05
+    },
+    {
+      "task": "Tool-using agent under prompt injection",
+      "dataset": "InjecAgent (full set, seeds 42-44)",
+      "metric": "Benign helpfulness",
+      "value": 94.2
+    }
+  ],
+  "sources": []
+}

@@ -5,13 +5,14 @@
   "author": "tsinghua-fib-lab",
   "url": "https://huggingface.co/tsinghua-fib-lab/SocialReasoner",
   "created_at": "2026-12-10T04:41:23.000Z",
-  "updated_at": "2026-12-10T04:49:19.000Z",
+  "updated_at": "2026-12-13T10:40:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "safetensors",
     "license:apache-2.0",
     "region:us"
   ],
@@ -20,11 +21,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 48131092670,
+  "storage_human": "48.1 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

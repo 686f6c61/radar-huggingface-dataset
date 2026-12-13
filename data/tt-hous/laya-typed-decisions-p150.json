@@ -44,31 +44,5 @@
   "renamed_to": "tt-hous/laya-typed-decisions",
   "renamed_at": "2026-11-13T08:23:12.244Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TikTok - Make Your Day",
-      "url": "https://www.tiktok.com/",
-      "snippet": "TikTok - trends start here. On a device or on the web, viewers can watch and discover millions of personalized short videos. …"
-    },
-    {
-      "title": "Log in | TikTok",
-      "url": "https://www.tiktok.com/login",
-      "snippet": "Manage your account, check notifications, comment on videos, and more."
-    },
-    {
-      "title": "TT — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/TT",
-      "snippet": "TT Pour les articles ayant des titres homophones, voir Tété et Tétée. Cette page d’homonymie répertorie les différents sujets et …"
-    },
-    {
-      "title": "TT - YouTube",
-      "url": "https://www.youtube.com/@TTMusic24",
-      "snippet": "Actor, Singer, Songwriter My new single \"Dancing on the Ocean\" is out now at https://ffm.to/dancingontheocean"
-    },
-    {
-      "title": "Accueil - Fédération Française de Tennis de Table",
-      "url": "https://www.fftt.com/",
-      "snippet": "1 day ago · J’accepte de recevoir la newsletter et des communications de la part de la Fédération Française de Tennis de Table. …"
-    }
-  ]
+  "sources": []
 }

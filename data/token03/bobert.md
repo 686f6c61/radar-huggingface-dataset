@@ -2,101 +2,83 @@
 
 ## Resumen
 
-BoBERT v13.2 es un encoder tipo transformer desarrollado por el usuario token03 que genera representaciones densas de beatmaps de osu!standard a partir de secuencias de hit objects extraídas de archivos `.osu`. No es un modelo de lenguaje generativo: su salida son vectores de 384 dimensiones pensados para búsqueda por similitud, agrupación y sistemas de recomendación de mapas.
+BoBERT es un codificador de secuencias de objetos de tipo "hit" disenado especificamente para el videojuego de ritmo osu!. Lo desarrolla el usuario token03 y su proposito no es la generacion de texto, sino el aprendizaje de representaciones (representation learning) y la busqueda por similitud entre mapas (beatmaps) de los cuatro modos de juego: std, taiko, catch y mania.
 
-El modelo se preentrenó con aproximadamente 500.000 beatmaps y después se adaptó con una proyección lineal entrenada sobre colecciones etiquetadas de osu!collector y osu!stats. Con 16.142.592 parámetros, 9 capas y 6 cabezas de atención, es un modelo muy compacto: el cuello de botella real no es el encoder, sino el índice de embeddings publicado (498.962 beatmaps).
+El modelo es en realidad un conjunto de cuatro codificadores independientes, uno por modo, cada uno con su propio tokenizador, estadisticas de centrado por capa y un adaptador lineal entrenado sobre colecciones. Cada codificador tiene 256 dimensiones y 6 capas, lo que da un total de 16.148.864 parametros en el repositorio. El modelo convierte la secuencia de objetos de un mapa en un vector denso que puede compararse mediante busqueda por similitud.
 
-Su relevancia es doble. Por un lado, cubre un nicho poco explorado dentro del aprendizaje de representaciones: datos estructurados de un videojuego en lugar de texto o imagen. Por otro, publica junto al modelo un índice de vectores y catálogos de metadatos bajo licencia MIT, lo que permite reproducir un recomendador funcional sin reentrenar nada.
+Su relevancia es de nicho pero clara: permite construir sistemas de recomendacion de mapas, busqueda semantica dentro del catalogo de osu! y analisis de similitud estructural entre beatmaps. El repositorio incluye ademas los indices de recuperacion (embeddings en Parquet con densidades CSLS y un catalogo de busqueda binario), lo que lo convierte en un artefacto listo para desplegar un motor de busqueda, no solo en un modelo de pesos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (estilo BERT), 9 capas, 6 cabezas de atención |
-| Parámetros totales | 16.142.592 |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 4.096 hit objects por mapa (truncado; el exceso se descarta) |
-| Tipos de cuantización | No disponible (los pesos se distribuyen en `model.safetensors`) |
-| Idiomas soportados | No aplica: la entrada son secuencias de hit objects de `.osu`, no texto natural |
+| Arquitectura | Transformer encoder (6 capas, 256 dimensiones) por modo de juego |
+| Parametros totales | 16.148.864 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (encoder, adaptador, estadísticas de normalización y configuración); embeddings en parquet |
-| Dimensión del embedding | 384 |
-| Modalidad soportada | Solo osu!standard |
-| Cobertura del índice | 498.962 beatmaps (índice generado el 2026-09-13) |
-| Fecha de publicación | 2026-09-13 según Hugging Face |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un encoder transformer denso de 9 capas y 6 cabezas de atención que procesa secuencias de hit objects de beatmaps de osu!standard. La secuencia se trunca a un máximo de 4.096 hit objects, y la representación final del mapa se obtiene mediante un pooling sobre toda la secuencia. Sobre esa representación se aplica un adaptador: una proyección lineal entrenada con colecciones etiquetadas que reajusta los embeddings para recomendación y búsqueda por similitud. El artefacto `model.safetensors` incluye el encoder, el adaptador, las estadísticas de normalización y la configuración del modelo.
+La arquitectura es un encoder tipo transformer con 6 capas y 256 dimensiones de representacion, instanciado cuatro veces, una por cada modo de osu! (std, taiko, catch y mania). Cada instancia tiene su propio tokenizador de secuencias de objetos ("hit-object sequence"), lo que refleja que la estructura temporal y los tipos de objeto difieren sustancialmente entre modos. El modelo incorpora estadisticas de centrado por capa y un adaptador lineal entrenado sobre colecciones, lo que sugiere una etapa de ajuste especifica por modo sobre las representaciones base.
 
-El preentrenamiento usó aproximadamente 500.000 beatmaps obtenidos de Beatconnect, y la fase de adaptación y evaluación se apoyó en colecciones etiquetadas de osu!collector y osu!stats. No se documenta en la información disponible el número exacto de tokens u objetos de entrenamiento, la composición detallada del dataset, ni si se emplearon técnicas de alineación tipo RLHF o DPO (no aplicables en sentido estricto a un modelo de representación). El repositorio de origen incluye el pipeline de entrenamiento, las herramientas de evaluación y los agradecimientos a la comunidad de mapping.
+El entrenamiento se realizo sobre un corpus muy amplio de mapas: 746.511 para std, 96.471 para taiko, 24.935 para catch y 315.643 para mania. No se especifica en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO, algo esperable dado que no es un modelo generativo. La innovacion tecnica destacable es la combinacion de embeddings con densidades CSLS (Cross-domain Similarity Local Scaling) para la busqueda por similitud, una tecnica habitual en recuperacion de vecinos mas cercanos que corrige el sesgo de concentracion de los espacios vectoriales.
 
 ## Capacidades
 
-- Generación de embeddings densos de 384 dimensiones para beatmaps completos de osu!standard.
-- Búsqueda por similitud y vecinos más cercanos sobre un índice de 498.962 mapas.
-- Recomendación de mapas, con un adaptador afinado específicamente para esta tarea.
-- Agrupación y clustering de beatmaps según su representación latente.
-- Recuperación de metadatos asociados a cada vector: identificadores de beatmap, densidades y metadatos de pooling/retrieval incluidos en `embeddings.parquet`.
-- Uso de catálogos de strain y metadatos auxiliares proporcionados en el directorio `data/` del repositorio.
-- No soporta tool calling ni function calling.
-- No soporta agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües, de visión ni de audio: solo procesa la secuencia de hit objects.
+- Codificacion de secuencias de objetos de osu! en vectores densos de 256 dimensiones.
+- Busqueda por similitud entre mapas mediante indices precalculados y CSLS.
+- Representaciones especificas por modo (std, taiko, catch, mania), sin mezcla entre ellos.
+- Recuperacion de vecinos mas cercanos sobre catalogos de gran tamano (hasta 746.511 mapas en std).
+- Adaptacion lineal entrenada sobre colecciones para ajustar las representaciones a la tarea de recuperacion.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multimodales.
 
 ## Casos de uso
 
-- Recomendador de beatmaps en producción: el modelo genera el embedding de un mapa o de un conjunto de mapas que el usuario ha jugado y recupera los vecinos más cercanos del índice de 498.962 vectores para sugerir mapas similares. Es el escenario para el que se entrenó el adaptador.
-- Búsqueda por similitud en una web o cliente de osu!: integrado detrás de una API, permite al usuario pegar la URL o el identificador de un beatmap y obtener mapas con representación similar sin necesidad de etiquetas manuales.
-- Curación y agrupación de colecciones: agrupar los embeddings con k-means o HDBSCAN para descubrir clústeres de estilo, densidad o patrón de mapping y usarlos para organizar mappools de torneos.
-- Detección de duplicados y near-duplicates para moderación: calcular la similitud coseno entre mapas nuevos y el índice existente para señalar posibles copias o versiones apenas modificadas antes de que lleguen al sistema de ranking.
-- Etiquetado automático de mapas nuevos (cold start): un mapa recién subido se codifica y se sitúa en el espacio de embeddings para asignarle vecinos, categoría aproximada y un ranking inicial de dificultad percibida usando las densidades almacenadas en el parquet.
-- Construcción de datasets de investigación: los vectores de 384 dimensiones sirven como features de entrada para modelos posteriores de predicción de dificultad, popularidad o probabilidad de ser jugado.
-- Selección asistida de mapas para torneos: dado un conjunto de referencia de un mappool, recuperar candidatos con representación cercana y filtrar por los catálogos de strain para cubrir huecos de dificultad.
-- Sistemas de descubrimiento personalizado en aplicaciones de terceros: reutilizar el encoder y el índice bajo licencia MIT para construir un motor de descubrimiento propio sin depender del cliente oficial.
+- Recomendacion de mapas: dado un mapa que le gusta a un jugador, recuperar los vectores mas cercanos del indice para sugerir mapas estructuralmente similares, usando las densidades CSLS para evitar que la recomendacion se concentre en unos pocos mapas populares.
+- Busqueda semantica en el catalogo: indexar el catalogo de osu! y permitir consultas por similitud a partir de un mapa de referencia, con el `search.bin` como catalogo cliente listo para consultas de baja latencia.
+- Deteccion de mapas duplicados o remixes: comparar embeddings para identificar versiones, remixes o copias de un mismo mapa con independencia de metadatos como titulo o artista.
+- Analisis de dificultad y progresion: usar las representaciones para agrupar mapas por perfil estructural y construir curvas de progresion para jugadores, cruzando similitud con dificultad.
+- Filtrado de contenido en comunidades: clasificar y agrupar mapas por similitud para moderacion o curaduria de listas de mapas destacados.
+- Investigacion en representacion de secuencias temporales: el modelo sirve como banco de pruebas para tecnicas de embedding y recuperacion aplicadas a secuencias discretas de eventos, con un dataset de cientos de miles de ejemplos por modo.
+- Motor de busqueda interno para herramientas de terceros: integrar el encoder y los indices en aplicaciones de la comunidad que necesiten busqueda por similitud sin depender de servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos en la información disponible. La model card menciona que el repositorio de origen incluye herramientas de evaluación y que las colecciones etiquetadas de osu!collector y osu!stats se usaron para adaptación y evaluación, pero no se proporcionan métricas concretas (ni recall@k, ni precisión de recomendación, ni comparaciones cuantitativas).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos del encoder: 16.142.592 parámetros, aproximadamente 65 MB en FP32 y unos 32 MB en FP16. El modelo en sí cabe en cualquier GPU, en CPU e incluso en dispositivos embebidos.
-- Índice de embeddings: 498.962 vectores de 384 dimensiones suponen unos 766 MB en FP32 y unos 383 MB en FP16, más el espacio de los metadatos asociados. Este es el componente que domina los requisitos de memoria.
-- GPU recomendadas: no se requiere GPU para la inferencia del encoder. Cualquier GPU consumer (por ejemplo, una RTX 3060 o superior) acelera el proceso, pero no es imprescindible.
-- Cabe en GPU consumer: sí, con margen amplio; el límite práctico es la memoria necesaria para mantener el índice en RAM o VRAM.
-- Opciones de despliegue: el repositorio de origen proporciona un flujo con `uv run --group serve fetch-run` y un `docker compose up --build api`. No hay soporte documentado para vLLM, TGI, llama.cpp ni Ollama, ya que no es un modelo generativo.
-- Latencia: la codificación de mapas largos en CPU sin caché puede tardar varios segundos según la propia model card. No se documentan cifras de throughput ni el efecto exacto del uso de GPU.
+- VRAM estimada para inferencia: no disponible con precision; con 16,1 millones de parametros en precision completa el modelo ocupa del orden de decenas de MB, aunque el repositorio completo pesa 6,6 GB por los indices y catalogos.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente para la inferencia del encoder; el ejemplo de la model card usa `torch.device("cpu")`, lo que indica que la codificacion funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con suficiente memoria para el indice; el cuello de botella es el almacenamiento y la memoria para los indices de busqueda, no el encoder.
+- Opciones de despliegue: el codigo fuente esta en el repositorio de GitHub del autor; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de representaciones.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la información proporcionada modelos comparables de representación de beatmaps de osu!. Se trata de un nicho muy específico y no se dispone de alternativas publicadas con las que contrastar parámetros, contexto o licencia.
-
-| Modelo | Parámetros | Dimensión del embedding | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BoBERT v13.2 | 16.142.592 | 384 | 4.096 hit objects | MIT | Hugging Face y repositorio en GitHub |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| BoBERT (token03) | 16,1 M | no disponible | Embeddings de mapas de osu! | MIT | Hugging Face |
+| Sentence-transformers (genericos) | variable | variable | Embeddings de texto | Apache-2.0 / MIT | Hugging Face |
+| CLAP / encoders audio-texto | variable | variable | Embeddings audio-texto | variable | Hugging Face |
+
+No se conocen modelos publicos comparables especificamente entrenados para representaciones de mapas de osu!; la comparativa con encoders genericos solo es valida como referencia metodologica, no de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Solo soporta osu!standard. No hay soporte documentado para osu!mania, taiko ni catch.
-- Los mapas se truncan después de 4.096 hit objects, de modo que las secciones finales de mapas muy largos no influyen en el embedding.
-- Los mapas cortos pueden generar vecinos más ruidosos, según advierte la propia model card.
-- El pooling sobre el mapa completo puede diluir secciones distintivas y hacer que partes características queden infrarepresentadas en el vector final.
-- La codificación de mapas largos en CPU sin caché puede tardar varios segundos, lo que obliga a diseñar una capa de caché o a usar GPU para despliegues interactivos.
-- No se han publicado benchmarks ni métricas de calidad de recomendación, por lo que el rendimiento real en producción no está cuantificado de forma independiente.
-- El modelo acumula 0 descargas y 0 likes en Hugging Face en el momento de la consulta: no hay validación externa ni informes de terceros.
-- Los datos de entrenamiento provienen de Beatconnect y de colecciones etiquetadas de osu!collector y osu!stats. El crédito de los beatmaps corresponde a la comunidad de mapping; conviene revisar las condiciones de esas fuentes si se reutilizan los datos más allá del modelo.
-- La licencia MIT permite uso comercial, modificación y redistribución, pero no ofrece garantías y no cubre posibles derechos sobre los beatmaps de origen.
-- El artefacto se exportó desde un workspace con cambios sin confirmar (`108a6979f70a564ad603f5c2df5168a9040d4e60` con modificaciones no registradas), lo que dificulta la reproducibilidad exacta de la versión publicada.
-- Es imprescindible mantener juntos `model.safetensors` y `embeddings.parquet`: el índice registra el checksum SHA-256 del modelo, y un desajuste entre ambos invalida las consultas en línea.
-- No es un modelo generativo: no puede redactar textos, razonar de forma multi-paso ni ejecutar herramientas.
+- El modelo esta especializado exclusivamente en osu!; no es util para texto, codigo ni otras modalidades.
+- No se documentan sesgos conocidos, pero el entrenamiento sobre colecciones de mapas puede heredar sesgos de popularidad y de composicion del catalogo.
+- Riesgo de alucinacion no aplica en sentido generativo, pero la similitud puede producir falsos positivos si los indices no se actualizan con mapas nuevos.
+- La longitud de contexto y los idiomas no estan documentados; la tokenizacion es especifica de secuencias de objetos del juego.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones de los datos de mapas de osu! subyacentes.
+- El repositorio pesa 6,6 GB por los indices y catalogos, lo que puede complicar el despliegue en entornos con almacenamiento limitado.
+- No hay pipeline declarado en Hugging Face ni resultados de benchmarks publicados, por lo que la evaluacion de calidad queda en manos del usuario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/token03/bobert
-- Repositorio de código y arquitectura: https://github.com/token03/bobert
-- Recomendador en vivo: https://bobert-web.pages.dev/
-- Fuente de los beatmaps: Beatconnect
-- Colecciones etiquetadas: osu!collector y osu!stats
-- Los resultados de la búsqueda web realizada no aportan enlaces adicionales relevantes sobre este modelo.
+- Codigo fuente, entrenamiento y evaluacion: https://github.com/token03/bobert

@@ -2,100 +2,90 @@
 
 ## Resumen
 
-`marcobarb94/a733-whisper-base` es un artefacto de despliegue: una conversión del modelo de reconocimiento automático de voz (ASR) `csukuangfj/sherpa-onnx-whisper-base` al formato ONNX, etiquetada para ejecutarse sobre la NPU VIPLite de los SoC Allwinner (el sufijo "a733" apunta a la familia Allwinner A733). No es un modelo entrenado desde cero ni un ajuste fino: es un empaquetado orientado a inferencia embebida, publicado por el usuario marcobarb94 bajo licencia MIT.
+a733-whisper-base es un paquete de inferencia optimizado para ejecutar Whisper Base en placas de placa unica (SBC) basadas en el SoC Allwinner A733, un chip orientado a dispositivos empotrados con NPU VeriSilicon VIP9000 integrada. Lo desarrolla el usuario independiente marcobarb94 y no se trata de un modelo entrenado desde cero, sino de una redistribucion del Whisper Base en formato ONNX publicado por k2-fsa/sherpa-onnx, recompilado y adaptado para su ejecucion hibrida en hardware especifico.
 
-El modelo subyacente es Whisper base, un transformer encoder-decoder de aproximadamente 74 millones de parámetros con ventana de audio fija de 30 segundos, muy extendido para transcripción multilingüe. Su relevancia aquí no está en la calidad del reconocimiento (Whisper base es la segunda talla más pequeña de la familia), sino en la posibilidad de ejecutar ASR completo sin conexión en placas ARM de bajo consumo con aceleración NPU, algo que interesa a proyectos de domótica, wearables, kioscos y asistentes de voz locales.
+La innovacion principal es la division del trabajo entre dos motores: el encoder de Whisper se compila como binario estatico NBG (`network_binary.nb`) que se ejecuta directamente sobre la NPU mediante el runtime VIPLite, mientras que el decoder autorregresivo se mantiene en ONNX FP32 y se ejecuta en la CPU con `onnxruntime`. Con ello se elimina la dependencia de PyTorch y del paquete oficial `openai-whisper`, lo que reduce drasticamente el consumo de memoria y el tiempo de arranque en placas con recursos limitados.
 
-La ficha pública del repositorio es extremadamente escueta: solo declara licencia MIT, el modelo base y las etiquetas `Allwinner` y `VIPLite`. No incluye pipeline declarado, idiomas, métricas, ni detalles de cuantización, y el repositorio registra 0 descargas y 0 "likes" en el momento de la consulta.
+El modelo esta pensado para reconocimiento automatico del habla (ASR) local y privado, con integracion lista para Home Assistant a traves del protocolo Wyoming. Los idiomas declarados en la model card son italiano e ingles. El repositorio ocupa aproximadamente 0,2 GB e incluye tambien el vocabulario (`base-tokens.txt`). Es relevante ahora porque demuestra un patron replicable de despliegue de ASR neuronal en NPUs de bajo coste, un nicho donde hasta hace poco dominaban soluciones en la nube o inferencia en CPU muy lenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder tipo Whisper (modelo base), exportado a ONNX para la NPU VIPLite de Allwinner |
-| Parametros totales | no disponible en la model card; la talla base de Whisper tiene ~74 M de parametros (dato del modelo upstream, no confirmado en el repo) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la model card; Whisper base procesa ventanas de audio de 30 s (1500 tramas mel) y genera hasta 448 tokens de texto por ventana |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible en la model card; Whisper base es multilingue (la familia Whisper declara alrededor de 99 idiomas) |
+| Arquitectura | Transformer encoder-decoder (Whisper Base), encoder compilado a NBG para NPU, decoder ONNX en CPU |
+| Parametros totales | no disponible (Whisper Base tiene ~74 M, dato no confirmado en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | audio fijo de 15 segundos por inferencia (1500 frames de 10 ms) |
+| Tipos de cuantizacion | FP16 en encoder (NPU), FP32 en decoder (CPU); no se documentan otras |
+| Idiomas soportados | italiano (it) e ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
+| Formato de pesos | NBG (`network_binary.nb`) para encoder, ONNX (`base-decoder.onnx`) para decoder, TXT para tokens |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta ningún proceso de entrenamiento: el repositorio es una exportación. Según la documentación pública de Whisper, la talla base consta de 6 capas de encoder y 6 de decoder, con dimensión de modelo 512 y 8 cabezas de atención, y fue entrenada por OpenAI con aprendizaje débilmente supervisado sobre cientos de miles de horas de audio con transcripciones, en una formulación multitarea que unifica transcripción, identificación de idioma, detección de voz y traducción al inglés. No hay información disponible en la información proporcionada sobre el dataset concreto, el número exacto de tokens de audio ni si hubo etapas de RLHF o DPO.
+El modelo subyacente es Whisper Base de OpenAI, un transformer encoder-decoder con atencion completa entrenado con supervision debil sobre pares audio-transcripcion a gran escala. En este repositorio no hay reentrenamiento ni fine-tuning: el autor parte del export ONNX de k2-fsa/sherpa-onnx y modifica unicamente la forma del tensor de entrada del encoder para fijarla a `[1, 80, 1500]` (batch 1, 80 bins mel, 1500 frames = 15 s). Esa forma estatica es un requisito del compilador Acuity/Pegasus de VeriSilicon, que no admite dimensiones dinamicas.
 
-La innovación relevante de este repositorio es puramente de despliegue. `csukuangfj/sherpa-onnx-whisper-base` es la conversión ONNX mantenida por el proyecto sherpa-onnx, que permite ejecutar Whisper con ONNX Runtime sin dependencias de PyTorch. Sobre esa base, esta variante añade etiquetas y presumiblemente una grafo o partición compatibles con VIPLite, el stack de inferencia de Allwinner, de modo que el encoder/decoder pueda ejecutarse total o parcialmente sobre la NPU del SoC en lugar de la CPU ARM. No se especifica en la información disponible qué operadores se delegan a la NPU ni con qué precisión.
+La compilacion se realiza con la herramienta `pegasus` dentro de un contenedor Docker, apuntando al objetivo `VIP9000NANODI_PLUS_PID0X1000003B`, y produce un NBG unificado. La salida del encoder son dos tensores de atencion cruzada (`cross_k` y `cross_v`) con forma `[6, 1, 750, 512]` en FP16, que se reordenan a `[512, 750, 1, 6]` segun la convencion `[W,H,C,N]` de VIPLite y se convierten a FP32 para el decoder. El decoder, con atencion autorregresiva y cache KV, se ejecuta en CPU con `onnxruntime`. El frontend de audio es log-Mel de 80 bins a 16 kHz mono. No se documentan datos de entrenamiento, RLHF ni DPO, ya que el autor no entrena el modelo.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en modo offline, sin llamadas a servicios externos.
-- Transcripción por ventanas de 30 segundos, encadenables para audio más largo mediante segmentación externa (sherpa-onnx y whisper.cpp implementan esta lógica).
-- Detección de idioma y transcripción multilingüe, heredadas del modelo Whisper base (no confirmado explícitamente en esta model card).
-- Traducción de audio a texto en inglés, una de las tareas multitarea de Whisper.
-- Generación de marcas temporales a nivel de segmento, sujetas a la precisión típica de Whisper base.
-- Ejecución en hardware embebido ARM con posible aceleración por NPU VIPLite.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agente.
-- No tiene capacidades de visión, audio generativo ni modo "thinking".
-- Capacidad de diarización: no disponible (Whisper base no la incluye de forma nativa).
+- Transcripcion de voz a texto (ASR) en italiano e ingles.
+- Ejecucion hibrida NPU+CPU sin PyTorch ni dependencias de `openai-whisper`.
+- Entrada de audio de 15 segundos fijos: el audio mas corto se rellena con ceros y el mas largo debe truncarse o dividirse con VAD.
+- Integracion nativa con el protocolo Wyoming, lo que permite conectarlo como servicio STT en Home Assistant.
+- Inferencia local y privada, sin llamadas a la nube.
+- No soporta tool calling, function calling, agentes, vision, audio generativo ni modo de razonamiento extendido; es exclusivamente un modelo ASR.
+- Capacidades multilingues limitadas a los idiomas declarados (it, en).
 
 ## Casos de uso
 
-- Transcripción local en placas Allwinner: integrar el modelo en una placa con SoC A733 para transcribir voz capturada por micrófono I2S, delegando el encoder a la NPU y manteniendo la CPU libre para la lógica de aplicación.
-- Asistentes de voz sin conexión: usar la salida ASR como entrada de un intérprete de comandos local (por ejemplo, encendido de luces o control de reproducción) en dispositivos domésticos que no pueden enviar audio a la nube por privacidad o conectividad.
-- Subtitulado automático de vídeo en el dispositivo: procesar pistas de audio de 30 segundos de duración en un grabador o cámara conectada y generar ficheros SRT con las marcas temporales que devuelve el modelo.
-- Actas y notas de reuniones en local: combinar el modelo con un segmentador de voz (VAD) para trocear reuniones largas y transcribirlas íntegramente en una máquina sin GPU, evitando subir audio confidencial a terceros.
-- Atención al cliente con requisitos de privacidad: pretranscribir llamadas en el propio CPD antes de aplicar analítica de texto, de modo que el audio nunca salga de la infraestructura de la organización.
-- Kioscos y terminales de accesibilidad: reconocimiento de voz para personas con movilidad reducida en terminales públicos con hardware económico, donde el coste por dispositivo impide usar GPU.
-- Indexación y búsqueda de archivos de audio: transcripción masiva por lotes de un archivo histórico de grabaciones para habilitar búsqueda por texto, aceptando el mayor ratio de error de una talla base.
-- Prototipado rápido de pipelines ASR: usar el ONNX como referencia reproducible en pruebas de integración antes de escalar a tallas small o medium.
+- Asistente de voz para Home Assistant: el paquete expone el modelo a traves de Wyoming, de modo que se puede registrar como proveedor STT local en la configuracion de Home Assistant y sustituir servicios en la nube por reconocimiento en la propia placa.
+- Domotica con privacidad estricta: al ejecutarse integramente en el dispositivo, las grabaciones de voz no salen de la red local, lo que es adecuado para hogares u oficinas con requisitos de confidencialidad.
+- Kioscos y paneles de control empotrados: en placas A733 con pantalla tactil, el modelo puede transcribir comandos de voz de corta duracion (hasta 15 s) para controlar menus o formularios sin conexion.
+- Prototipado de ASR en hardware Allwinner: sirve como referencia funcional para validar que la NPU VIP9000 y las librerias VIPLite estan correctamente instaladas antes de portar modelos mayores.
+- Investigacion en despliegue de ASR en el borde: el repositorio documenta paso a paso la conversion ONNX a NBG con Pegasus, lo que lo convierte en una plantilla reproducible para compilar otros encoders transformer en la misma NPU.
+- Transcripcion de notas de voz cortas en ingles o italiano: util en aplicaciones de mensajeria o grabadoras empotradas donde cada clip se procesa por separado y se encadena con VAD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye WER, latencia ni comparativas, y los resultados de la búsqueda web no contienen datos técnicos sobre este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye WER, latencia ni throughput medidos.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 0.2 GB, consistente con una exportación ONNX de una talla base (los pesos de Whisper base en FP32 rondan los 290 MB).
-- VRAM estimada para inferencia en GPU: del orden de 0.3-0.5 GB en FP16 para una talla base; no confirmado en la información disponible.
-- Cabe sin problemas en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 e incluso iGPU con suficiente memoria compartida. También se ejecuta en CPU x86 y ARM.
-- Hardware objetivo declarado: SoC Allwinner con NPU VIPLite (etiquetas `Allwinner` y `VIPLite`). No se especifica el modelo exacto ni la generación de NPU soportada.
-- GPU de centro de datos (A100, H100) no aportan ventaja para una talla base; el cuello de botella es la latencia de arranque y el preprocesado mel, no el cómputo.
-- Opciones de despliegue: sherpa-onnx (el runtime natural del modelo base), ONNX Runtime (CPU, CUDA, TensorRT), y toolchains de Allwinner para VIPLite. Alternativas equivalentes de la familia: whisper.cpp, faster-whisper (CTranslate2), WhisperX, Hugging Face Transformers con Optimum.
-- Latencia y throughput: no disponibles. Como referencia cualitativa, una talla base multilingüe en CPU moderna suele transcribir varias veces más rápido que tiempo real, pero no hay medición publicada para esta exportación concreta.
+- Hardware objetivo: SoC Allwinner A733 con NPU VeriSilicon VIP9000 (por ejemplo, Radxa Cubie A7A y placas compatibles).
+- Requiere el nodo de dispositivo `/dev/vipcore` y las librerias `/lib/libVIPhal.so` y `/lib/libNBGlinker.so`, obtenibles del model zoo oficial de Radxa/Allwinner.
+- Memoria: el repositorio pesa 0,2 GB; el encoder NBG y el decoder ONNX FP32 caben holgadamente en la RAM de una SBC A733, aunque no se especifica el consumo exacto.
+- No esta pensado para GPU de escritorio (A100, H100, RTX 4090); el encoder compilado es especifico de la NPU VIP9000 y no se ejecutara en CUDA.
+- Opciones de despliegue: runtime VIPLite para el encoder y `onnxruntime` para el decoder, con integracion Wyoming para Home Assistant.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto (audio) | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| a733-whisper-base (este repo) | ~74 M (no confirmado) | 30 s por ventana | no disponible en la model card | MIT | Hugging Face, ONNX, orientado a NPU Allwinner |
-| csukuangfj/sherpa-onnx-whisper-base | ~74 M | 30 s por ventana | multilingue (familia Whisper) | MIT | Hugging Face, ONNX, runtime sherpa-onnx |
-| Whisper tiny | ~39 M | 30 s por ventana | multilingue | MIT | OpenAI, ONNX, whisper.cpp, faster-whisper |
-| Distil-Whisper (variantes destiladas) | desde ~166 M (distil-small.en) | 30 s por ventana | mayoritariamente ingles | MIT | Hugging Face, Transformers |
-| Moonshine (tiny/base) | ~27 M / ~61 M | ventanas variables, optimizado para audio corto | mayoritariamente ingles | MIT | Hugging Face, ONNX |
+| a733-whisper-base | ~74 M (Whisper Base, no confirmado en la card) | 15 s fijos | NPU Allwinner A733 + CPU | MIT | Hugging Face |
+| csukuangfj/sherpa-onnx-whisper-base | ~74 M (Whisper Base) | dinamico (segun export ONNX) | CPU generica via ONNX Runtime | MIT (heredada) | Hugging Face |
+| openai/whisper-base | 74 M | 30 s | CPU/GPU con PyTorch | MIT | Hugging Face |
+| whisper.cpp (base) | 74 M | 30 s | CPU, multiples arquitecturas | MIT | GitHub |
 
-La ventaja diferencial de este repositorio no es la precisión ni el tamaño, sino la integración declarada con VIPLite para SoC Allwinner, un nicho que ningún modelo de la comparativa cubre de fábrica. Frente a Whisper tiny, la talla base ofrece mejor precisión a cambio de más cómputo; frente a Distil-Whisper o Moonshine, la comparación no es directa porque estos priorizan inglés y audio corto.
+La diferencia clave frente a las alternativas es la especializacion: sherpa-onnx y whisper.cpp priorizan portabilidad en CPU, mientras que a733-whisper-base sacrifica flexibilidad de duracion (15 s fijos) para descargar el encoder en la NPU y reducir el coste computacional en la CPU de la placa.
 
 ## Limitaciones y advertencias
 
-- Trazabilidad mínima: la model card no documenta el proceso de conversión, la versión de ONNX, la de sherpa-onnx ni los parámetros de exportación. Reproducir el artefacto no es viable con la información publicada.
-- Validación nula de la comunidad: 0 descargas y 0 "likes" en el momento de la consulta. No existen reportes independientes de calidad ni de compatibilidad con placas concretas.
-- Anomalía en los metadatos: las fechas de creación y actualización indican 2026-09-18, lo que sugiere un error de reloj o de zona horaria en el momento de la subida. Conviene no tratarlas como referencia temporal fiable.
-- Alucinación típica de Whisper: en silencios, música de fondo, ruido o audio muy corto, la talla base puede generar texto inventado o bucles de repetición. Requiere VAD previo y filtros de salida en producción.
-- Precisión limitada por la talla: base comete más errores que small o medium, especialmente con acentos marcados, solapamiento de hablantes, tecnicismos y nombres propios. En dominios especializados se recomienda validar el WER real antes de desplegar.
-- Contexto acotado a 30 segundos: el audio más largo debe trocearse y recomponerse externamente; los cortes mal alineados degradan la transcripción en las fronteras.
-- Idiomas no declarados: aunque el modelo upstream es multilingüe, la ficha de este repositorio no especifica qué idiomas se han validado, ni si la exportación conserva el tokenizer completo.
-- Riesgo de sesgos heredados: Whisper se entrenó con audio web a gran escala, con la consiguiente sobrerrepresentación de determinados acentos, variedades dialectales y condiciones de grabación limpias.
-- Licencia: MIT permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de copyright. No obstante, la toolchain de conversión de Allwinner (VIPLite) puede estar sujeta a licencias propias del fabricante, ajenas a este repositorio.
-- Dependencia de hardware propietario: si el grafo está especializado para VIPLite, puede no ejecutarse correctamente en ONNX Runtime genérico o en otras NPU. No se especifica en la información disponible si existe una ruta de fallback a CPU.
+- Ventana de audio fija de 15 segundos: audios mas largos deben truncarse o segmentarse con VAD; audios mas cortos requieren relleno con ceros, lo que puede degradar ligeramente la precision en clips muy breves.
+- Solo italiano e ingles declarados; no hay soporte documentado para castellano.
+- Dependencia fuerte de hardware: el binario NBG solo funciona en la NPU VIP9000 del A733 con las librerias VIPLite correctas; no es portable a otras NPU ni a GPU.
+- Riesgo de alucinacion tipico de Whisper en segmentos con silencio, ruido o audio no vocal; conviene aplicar deteccion de actividad de voz y filtros de repeticion.
+- Sesgos heredados del entrenamiento original de Whisper (variacion de precision por acento, dialecto y calidad de microfono), no evaluados en esta redistribucion.
+- Licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; los benchmarks de calidad no estan publicados.
+- Repositorio con 0 descargas y sin validacion externa en el momento de la consulta: tratar como experimental.
+- No incluye capacidades de traduccion, diarizacion de hablantes ni puntuacion avanzada documentadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/marcobarb94/a733-whisper-base
-- Modelo base (sherpa-onnx, ONNX): https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base
-- Repositorio sherpa-onnx (runtime y conversiones): https://github.com/k2-fsa/sherpa-onnx
-- Repositorio de OpenAI Whisper: https://github.com/openai/whisper
-- Paper de Whisper (Robust Speech Recognition via Large-Scale Weak Supervision): https://arxiv.org/abs/2212.04356
-- Repositorio whisper.cpp (alternativa de inferencia en C/C++): https://github.com/ggerganov/whisper.cpp
-- Documentación de Allwinner (VIPLite / NPU): no disponible en la información proporcionada
+- Modelo base: https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base
+- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Whisper original de OpenAI: https://github.com/openai/whisper
+- Radxa (placas y model zoo): https://radxa.com/
+- Model zoo de Allwinner para Radxa: https://dl.radxa.com/cubie/allwinner-model-zoo.tar.gz

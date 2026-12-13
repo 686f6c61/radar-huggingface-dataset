@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Electra-Micro V2 es un modelo de lenguaje compacto de 1,7 mil millones de parametros, ajustado por MakuluLinux a partir del modelo base ibm-granite/granite-4.0-h-tiny y distribuido en formato GGUF con cuantizacion Q4_K_M (aproximadamente 1,0 GiB). Esta disenado como asistente local de borde para el sistema operativo AI-OS (nombre en clave Rift) y para tareas cotidianas de administracion de Linux, DevOps y programacion en distintas distribuciones (Ubuntu, Debian, Arch, Fedora, openSUSE, NixOS) y en entornos de contenedores Docker y Podman.
+Electra-Micro V3 es un modelo de lenguaje compacto de 1.7B parámetros, publicado por MakuluLinux como parte de su iniciativa AI-OS (nombre en clave Rift), orientado a operar como backend de sistema operativo, automatización de CLI, DevOps y tareas de código en entornos Linux. Se distribuye como cuantización Q4_K_M en formato GGUF, con un tamaño de repositorio de 1.1 GB, lo que lo sitúa en el rango de GPUs de 2-4 GB y portátiles antiguos. Su modelo base es ibm-granite/granite-4.0-h-tiny, sobre el que se ha aplicado un pipeline de post-entrenamiento en tres etapas.
 
-La version V2 reemplaza el pipeline de imitacion estatica de preguntas y respuestas de la V1 por una factoria de datos con multiples modelos profesores y un entrenamiento en dos etapas: SFT y posteriormente GRPO con verificacion por recompensa (RLVR). El corpus SFT crece de 605 a 1.109 filas y se anaden 320 prompts verificables para la etapa de refuerzo. El objetivo declarado es ofrecer razonamiento paso a paso, uso de herramientas y recuperacion ante fallos en hardware modesto, incluyendo GPUs de 2 GB.
+La propuesta diferencial del modelo es su enfoque en *tool calling* disciplinado, diagnóstico de fallos del sistema operativo, recuperación ante errores y seguimiento estricto de instrucciones, entrenado mediante SFT, DPO de verificación y RLVR/GRPO en sandbox. El corpus declarado combina 941 trayectorias de alta señal, con un 100% de uso de herramientas en las episodios V3 y un 82.5% de trazas de razonamiento fundamentadas con etiquetas think.
 
-El modelo es relevante por su enfoque en un nicho concreto (asistencia Linux y DevOps en local) y por su tamano reducido, que permite inferencia en equipos consumer. La licencia es lfm1.0 (etiquetada como "other" en Hugging Face), lo que condiciona su uso comercial.
+Es relevante ahora porque demuestra que un modelo de 1.7B puede especializarse en tareas de operación de sistemas mediante post-entrenamiento verificado, sin necesidad de escalar parámetros. La licencia es lfm1.0 (no comercial por defecto), lo que condiciona su adopción en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de ibm-granite/granite-4.0-h-tiny; incluye ShortConv, atencion y MLP segun la model card) |
-| Parametros totales | 1.728.801.600 (aproximadamente 1,7B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (MAX_LEN de entrenamiento = 3072 tokens) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el entrenamiento se realizo en BF16 |
-| Idiomas soportados | no disponibles |
-| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (repo de 1,1 GB); pesos base en safetensors segun metadatos |
+| Arquitectura | Transformer denso (derivado de ibm-granite/granite-4.0-h-tiny) |
+| Parámetros totales | 1.728.801.600 (1.7B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens (MAX_LEN de entrenamiento) |
+| Tipos de cuantización | Q4_K_M (GGUF); el modelo base admite otras cuantizaciones GGUF |
+| Idiomas soportados | No disponible |
+| Licencia | lfm1.0 (license_name en la model card; tag license:other) |
+| Formato de pesos | GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ibm-granite/granite-4.0-h-tiny, un transformer de aproximadamente 1,7B parametros. La model card menciona cobertura de ShortConv, atencion y MLP en el ajuste LoRA, lo que sugiere una arquitectura hibrida con componentes convolucionales de secuencia corta junto a la atencion clasica. El ajuste se realizo con LoRA de rango 32 y alpha 64 (el doble que en V1), en precision nativa BF16 y con mascara de perdida solo sobre el turno del asistente, sobre un MAX_LEN de 3072 tokens.
+El modelo parte de la arquitectura transformer densa de ibm-granite/granite-4.0-h-tiny, con 1.7B parámetros. El post-entrenamiento se estructura en tres etapas: SFT multi-etapa con un corpus equilibrado de 941+ trayectorias de alta señal (que incluye 504 trayectorias verificadas de V2 y 217 episodios densos de backend de sistema operativo en V3, con una media de 19.46 turnos, 100% de uso de herramientas y 113 bucles reales de recuperación ante `Exit != 0` o archivos faltantes); DPO contrastivo de verificación con 300 pares orientado a penalizar paradas prematuras y afirmaciones de finalización no verificadas, y a exigir límites numéricos exactos y JSON sin fences; y RLVR/GRPO en sandbox con 680 prompts deterministas que verifican suites de `unittest`, enrutamiento exacto de esquema JSON de 16 herramientas y comprobaciones estrictas de formato y aritmética de recursos.
 
-El entrenamiento consta de dos etapas. La primera es un SFT sobre 1.109 filas (3,55 MB), construidas mediante un torneo de multiples profesores (entre ellos cb-gpt-oss-120b, ds-deepseek-v4-pro, sf-MiniMaxAI/MiniMax-M3, electra-nano, DeepSeek-V4.1-Flash y ol-glm-5.3-flash) en el que se descartan las salidas fallidas y se puntua deterministicamente de 0 a 100, reteniendo solo la mejor. La segunda etapa aplica GRPO (RLVR) sobre 320 prompts con verificadores automaticos: python_unittest (120), math_exact (100), strict_json (50) y strict_upper (50), con recompensas por superar tests reales, coincidencia numerica exacta, JSON valido sin cercas y formato estricto en mayusculas. El corpus incluye 318 trazas de razonamiento con etiquetas think, 421 filas de uso de herramientas multi-turno (media de 6,83 turnos, maximo 25) y 46 episodios verificados de fallo, correccion y reverificacion.
+El entrenamiento se realizó en BF16 nativo con MAX_LEN de 4096, LoRA de r=32 y lora_alpha=64, con enmascaramiento de pérdida solo en el turno del asistente. La cuantización final es Q4_K_M GGUF. El corpus se construyó mediante un torneo multi-profesor que consulta modelos frontera en paralelo (cb-gpt-oss-120b, ds-deepseek-v4-pro, MiniMax-M3, electra-nano, DeepSeek-V4.1-Flash, ol-glm-5.3-flash), descarta salidas fallidas y puntúa deterministamente de 0 a 100, reteniendo solo la mejor. Se cubren las 55 habilidades de AI-OS completas (216 filas) y una factoría agéntica en sandbox con 161 filas únicas retenidas de 292 victorias del torneo.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento paso a paso con etiquetas think.
-- Uso de herramientas (tool calling) en flujos multi-turno de inspeccion, accion y verificacion.
-- Agentes con razonamiento multi-paso y recuperacion ante fallos (bucles fallo, correccion y reverificacion).
-- Programacion: generacion de codigo Python verificado con unittest, parches de errores y modulos nuevos.
-- Administracion de Linux entre distribuciones: apt/dpkg, pacman/makepkg, dnf/RPM Fusion, zypper/snapper, Flatpak, systemd/journalctl, Btrfs/LUKS/ext4/NVMe, zram, PipeWire, Wayland, drivers NVIDIA/AMD, Docker/Podman rootless, SSH/WireGuard/nftables.
-- Matematicas y calculo exacto (dimensionado de hardware/VRAM, deduplicacion, aritmetica).
-- Salida JSON estricta y formato de texto con restricciones exactas.
-- Cobertura declarada de las 55 habilidades de AI-OS (enrutado de sintomas, diagnostico y correccion, limites de rechazo, referencia profunda).
-- Capacidades multilingues: no disponibles.
+- Generación de texto conversacional y razonamiento paso a paso con etiquetas think fundamentadas (82.5% en los episodios V3).
+- Tool calling y function calling con enrutamiento a un esquema JSON de 16 herramientas.
+- Razonamiento multi-paso y agentes: flujos disciplinados de inspeccionar, actuar y verificar, con una media de 6.83 turnos y máximo de 25 en el corpus V2.
+- Diagnóstico y recuperación de fallos del sistema operativo: errores de sintaxis en unidades systemd, binarios faltantes, pipelines bash con `set -e`, parsers de telemetría JSON rotos.
+- Depuración de código y corrección de bugs: familias de bugfix verificadas con `unittest` y aserciones ocultas.
+- Automatización de CLI Linux: conteo recursivo de líneas, extracción de latencia desde JSON, creación filtrada de tar.gz verificada con `tar -tzf`.
+- Generación de módulos greenfield: TTLCache, log_rollup, parser de puertos IPv4/IPv6 desde `ss -tln`, recuperación atómica de configuración con `os.replace`.
+- Guardrails de no destrucción y detección de objetivos faltantes.
+- Aritmética de recursos Linux y de caché KV en atención GQA multi-paso.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Asistente de terminal para administracion de Linux: el modelo puede interpretar sintomas, proponer comandos y verificar resultados en flujos de inspeccion, accion y comprobacion, gracias a su entrenamiento en 20 sesiones diagnosticas multi-turno y cobertura de las principales familias de distribuciones.
-- Automatizacion de DevOps en contenedores: genera y corrige pipelines de Docker/Podman rootless y comandos de red (nftables, WireGuard) con verificacion posterior, adecuado para entornos de CI ligeros.
-- Depuracion de codigo Python en local: produce parches para errores semanticos, de versionado o de parsing y los valida con unittest, lo que encaja en bucles de correccion automatizada sobre equipos sin GPU dedicada.
-- Generacion de JSON estructurado para integraciones: su entrenamiento con verificador strict_json permite usarlo en extraccion de datos y respuestas de API que exigen esquemas exactos sin cercas de codigo.
-- Asistente de escritorio en AI-OS/Rift: al ser un modelo de aproximadamente 1 GiB en Q4_K_M, puede ejecutarse en segundo plano en equipos antiguos o con 2 GB de VRAM para tareas de ayuda contextual y enrutado de sintomas.
-- Formateo y transformacion de texto con restricciones: util para normalizar lineas en mayusculas, contar lineas exactas o aplicar sentinelas, tareas cubiertas por el verificador strict_upper.
-- Calculo de dimensionado de hardware: estimacion de VRAM y recursos mediante el verificador math_exact, aplicable a herramientas de planificacion de despliegues.
+- Asistente de operaciones en Linux de escritorio: el modelo puede enrutar síntomas a comandos concretos y verificar el resultado antes de responder, gracias a su entrenamiento en las 55 habilidades de AI-OS y a su disciplina de inspeccionar antes de actuar.
+- Automatización de DevOps y CI/CD: integración en pipelines para diagnosticar fallos de build a partir de logs ruidosos, proponer correcciones quirúrgicas y re-ejecutar tests, aprovechando sus 113 episodios de recuperación real ante `Exit != 0`.
+- Depuración de unidades systemd y servicios: recuperación de sintaxis de unidades, detección de binarios faltantes y pivotes de fallback, un escenario cubierto explícitamente en el corpus V3.
+- Triage de logs de gran volumen: búsqueda de aguja en pajar sobre logs ruidosos con un menú de 16 herramientas de backend, adecuado para equipos de soporte que necesitan aislar la causa raíz rápidamente.
+- Generación y verificación de scripts de shell: creación de pipelines bash robustos con `set -e`, verificación de archivos con `tar -tzf` y comprobaciones de formato estricto antes de dar una tarea por completada.
+- Backend de agente local en AI-OS (Rift): el modelo está diseñado como operador de sistema operativo en el borde, con un tamaño de ~1.02 GiB en Q4_K_M que cabe en GPUs de 2-4 GB y portátiles antiguos.
+- Corrección de código con verificación por tests: generación de parches para bugs semánticos (comparación de versiones Debian, merging de intervalos, parsing de `.env`) validados con `python3 -m unittest`.
+- Asistente de escritorio multi-distro: cobertura declarada de Ubuntu, Debian, Arch, Fedora, openSUSE, NixOS y contenedores Docker/Podman, útil para soporte técnico cruzado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card ofrece metricas de construccion del corpus (volumen de datos, numero de prompts verificables, episodios de recuperacion) y una comparativa V1 frente a V2, pero no incluye puntuaciones en MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,0 GiB con Q4_K_M; en torno a 1,5-2 GB con overhead de contexto y runtime.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM; el autor declara compatibilidad con GPUs de 2 GB y hardware antiguo. Para mayor throughput, A100 o H100 no son necesarias dado el tamano.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050 Ti en adelante, RTX 3050/4060, etc.) y en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, y runtimes compatibles con GGUF; la etiqueta endpoints_compatible sugiere compatibilidad con endpoints de inferencia.
+- VRAM estimada para inferencia: aproximadamente 1.02 GiB para los pesos Q4_K_M, más overhead de contexto; en la práctica, 2-4 GB de VRAM son suficientes según la model card.
+- GPU recomendadas: GPUs consumer de gama baja y media (2-4 GB), portátiles antiguos; no requiere A100 ni H100 para inferencia local.
+- Cabe en GPU consumer: sí, en tarjetas con 2-4 GB de VRAM o más.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia estándar.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Electra-Micro V2 (este) | 1,7B | no disponible (entrenamiento 3072) | lfm1.0 | GGUF en Hugging Face | Especializado en Linux/DevOps, RLVR con verificadores |
-| ibm-granite/granite-4.0-h-tiny (base) | aproximadamente 1,7B | no disponible | no disponible en la informacion | Hugging Face | Modelo base sin el ajuste de MakuluLinux |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Electra-Micro V3 | 1.7B | 4096 | lfm1.0 | GGUF Q4_K_M | Especializado en OS/CLI/DevOps con RLVR |
+| ibm-granite/granite-4.0-h-tiny | No disponible | No disponible | No disponible | No disponible | Modelo base del que deriva |
+| Alternativas de 1-2B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la información proporcionada para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de un modelo base y de un corpus sintetico de multiples profesores, puede heredar sesgos de esos modelos.
-- Riesgo de alucinacion: presente como en cualquier modelo de 1,7B; la model card enfatiza el rechazo honesto ante contexto faltante, pero no hay evaluacion independiente que lo confirme.
-- Limitaciones de contexto: el entrenamiento usa MAX_LEN de 3072 tokens; no se documenta la ventana de contexto efectiva en inferencia.
-- Limitaciones de idioma: no se declaran idiomas soportados; el corpus parece centrado en ingles tecnico.
-- Restricciones de licencia: licencia lfm1.0 (etiquetada como "other"), que puede imponer condiciones al uso comercial; conviene revisar los terminos antes de desplegar en produccion.
-- Caveats para produccion: el modelo es un ajuste de nicho con corpus pequeno (1.109 filas SFT); su robustez fuera de los dominios cubiertos (Linux, DevOps, Python) no esta verificada. Las metricas de la model card son de construccion del dataset, no de rendimiento final.
+- Licencia lfm1.0: restringe el uso comercial; es imprescindible revisar los términos antes de desplegar en producción.
+- Ventana de contexto de 4096 tokens: insuficiente para logs muy extensos o conversaciones de muchas vueltas sin truncado o resumen previo.
+- Idiomas soportados no declarados: no hay garantía de rendimiento fuera del inglés técnico; el castellano no está confirmado.
+- Riesgo de alucinación inherente a modelos de 1.7B, especialmente en aritmética compleja o en afirmaciones de finalización de tareas; el DPO de verificación mitiga pero no elimina este riesgo.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Especialización estrecha: el modelo está optimizado para OS, CLI, DevOps y código; su rendimiento en tareas generales de conocimiento puede ser inferior al de modelos de mayor tamaño.
+- Corpus de entrenamiento relativamente pequeño (941+ trayectorias): la cobertura de casos límite fuera de Linux puede ser limitada.
+- El tag `region:us` y la fecha de creación futura (2026-12-10) en los metadatos deben verificarse antes de confiar en el repositorio para producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/raymerjacque/Electra-Micro-Q4_K_M-GGUF
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.0-h-tiny
-- MakuluLinux (desarrollador): no disponible en la informacion proporcionada
-- Paper, blog o repositorio adicionales: no disponibles en la informacion proporcionada

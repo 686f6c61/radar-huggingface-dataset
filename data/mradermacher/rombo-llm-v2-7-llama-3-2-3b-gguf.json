@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Rombo-LLM-V2.7-llama-3.2-3b-GGUF",
+  "slug": "mradermacher-rombo-llm-v2-7-llama-3-2-3b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Rombo-LLM-V2.7-llama-3.2-3b-GGUF",
+  "created_at": "2025-01-12T15:17:37.000Z",
+  "updated_at": "2026-12-13T20:06:48.000Z",
+  "license": "llama3.2",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Rombo-Org/Rombo-LLM-V2.7-llama-3.2-3b",
+    "base_model:quantized:Rombo-Org/Rombo-LLM-V2.7-llama-3.2-3b",
+    "license:llama3.2",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 188,
+  "trending_score": 0,
+  "parameters": 3212749888,
+  "parameters_human": "3.21B",
+  "storage_bytes": 29288889984,
+  "storage_human": "29.3 GB",
+  "context_length": 131072,
+  "base_model": "Rombo-Org/Rombo-LLM-V2.7-llama-3.2-3b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

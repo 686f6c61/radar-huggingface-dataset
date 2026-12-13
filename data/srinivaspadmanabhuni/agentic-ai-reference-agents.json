@@ -5,7 +5,7 @@
   "author": "srinivaspadmanabhuni",
   "url": "https://huggingface.co/srinivaspadmanabhuni/agentic-ai-reference-agents",
   "created_at": "2026-10-26T06:39:29.000Z",
-  "updated_at": "2026-12-05T12:04:10.000Z",
+  "updated_at": "2026-12-13T13:56:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -38,6 +38,7 @@
     "agent-evals",
     "en",
     "dataset:srinivaspadmanabhuni/agentic-ai-test-checklist-110",
+    "arxiv:2612.11767",
     "license:apache-2.0",
     "region:us"
   ],

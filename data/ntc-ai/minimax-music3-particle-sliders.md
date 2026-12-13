@@ -2,114 +2,95 @@
 
 ## Resumen
 
-ntc-ai/minimax-music3-particle-sliders es una coleccion de adaptadores LoRA publicada por el usuario ntc-ai sobre el modelo base MiniMaxAI/MiniMax-Music3, un sistema de generacion de musica a partir de texto. Los adaptadores no sustituyen al modelo base: modifican la etapa de lenguaje que planifica la musica dentro de MiniMax Music 3, de modo que cada LoRA actua como un control continuo (un "slider") que empuja la generacion hacia un rasgo vocal o de genero concreto, por ejemplo una voz femenina, metal, house o disco funk.
+MiniMax Music 3 particle sliders es una colección de adaptadores LoRA publicada por ntc-ai sobre el modelo base MiniMaxAI/MiniMax-Music3, orientado a la generación de música a partir de texto. No se trata de un modelo fundacional nuevo, sino de un conjunto de dieciséis LoRA de control (voz y género musical) que actúan sobre el modelo de lenguaje que planifica la composición musical dentro del pipeline de MiniMax Music 3. El repositorio se distribuye bajo licencia MIT y con la librería diffusers, con un tamaño de 7,7 GB.
 
-El repositorio se publico el 16 de agosto de 2026 y se actualizo el 6 de octubre del mismo ano. La revision destacada en la model card data del 16 de septiembre de 2026 e incluye dieciseis LoRA de voz y genero reentrenados, con muestras de audio emparejadas y exportaciones para ComfyUI. Cada control se entrena con runs de cuatro prompts y se selecciona un checkpoint final mediante una auditoria por slider; los pasos seleccionados varian entre 1.000, 2.000, 3.000 y 3.400 segun el control.
+El problema que resuelve es el control fino sobre características musicales concretas —voz femenina, metal, house, piano, entre otras— sin necesidad de reentrenar el modelo base ni de reformular los prompts. Cada adaptador funciona como un "slider": con fuerza 0 se obtiene la salida del modelo base y con fuerza +1 se aplica el control seleccionado, manteniendo el prompt, la letra y la semilla constantes entre pares de muestras.
 
-Su relevancia practica esta en el control fino sin reentrenar el modelo completo: en lugar de prompt engineering puro, el usuario puede modular atributos musicales concretos aplicando el adaptador con una intensidad determinada (los ejemplos publicados usan fuerza +1). La licencia es MIT, lo que facilita su integracion en productos comerciales, aunque la informacion disponible no detalla el tamano de parametros, la longitud de contexto ni los idiomas soportados, ni del adaptador ni del modelo base.
+Es relevante ahora porque la versión de septiembre de 2026 incorpora dieciséis LoRA de voz y género reentrenados, con checkpoints seleccionados mediante una auditoría por slider (pasos 1000, 2000, 3000 o 3400 según el control) y exportaciones específicas para ComfyUI, lo que facilita su integración tanto en entornos nativos de PyTorch y Diffusers como en flujos de trabajo de nodos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre el modelo base MiniMaxAI/MiniMax-Music3 (text-to-music); los adaptadores modifican la etapa de lenguaje que planifica la musica |
+| Arquitectura | adaptadores LoRA sobre el modelo de lenguaje de planificación musical de MiniMax Music 3 (text-to-audio) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible; el autor publica descargas nativas y exportaciones para ComfyUI, con libreria diffusers |
-| Tamano del repositorio | 7,7 GB (incluye los adaptadores y las muestras de audio) |
-| Pipeline declarado | text-to-audio |
-| Modelo base | MiniMaxAI/MiniMax-Music3 |
-| Numero de adaptadores | 16 LoRA de voz y genero en la revision del 16 de septiembre de 2026 |
-| Descargas | 0 |
-| Likes | 20 |
+| Formato de pesos | adaptadores LoRA en formato diffusers, con sidecar JSON y exportación convertida para ComfyUI |
+| Modelo base | MiniMaxAI/MiniMax-Music3 (relación: adapter) |
+| Tamaño del repositorio | 7,7 GB |
+| Pipeline | text-to-audio |
+| Fuerza recomendada | 0 (off) a +1 (on) según control |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que MiniMax Music 3 genera musica y que estos adaptadores LoRA actuan sobre el modelo de lenguaje que planifica la pieza musical. Es decir, el control no se aplica directamente sobre el decodificador de audio, sino sobre la etapa de planificacion: el adaptador sesga las decisiones de estructura, instrumentacion y caracter vocal antes de que se sintetice la onda. Los adaptadores se cargan mediante diffusers de forma nativa o mediante las exportaciones para ComfyUI.
+Los adaptadores son LoRA que modifican el modelo de lenguaje encargado de planificar la música dentro de MiniMax Music 3, no el decodificador de audio. Según la model card, cada control se entrenó con runs de cuatro prompts y los checkpoints finales se seleccionaron mediante una auditoría por slider, quedándose con los pasos 1000, 2000, 3000 o 3400 en función del control. La liberación de septiembre de 2026 incluye dieciséis LoRA de voz y género reentrenados, con muestras de audio pareadas (off/on) y referencias de caption objetivo para cada uno.
 
-El proceso de entrenamiento descrito es deliberadamente acotado: cada control se entrena con runs de cuatro prompts, y despues se realiza una auditoria por slider para elegir el checkpoint final entre los pasos 1.000, 2.000, 3.000 y 3.400. En los ejemplos publicados, Female y House usan el paso 1.000, mientras que Metal y Disco Funk usan el paso 2.000. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO. Tampoco se detalla el rango, el target de modulos ni el factor de escala interno de los LoRA.
+La integración se plantea por dos vías: carga nativa en un entorno PyTorch y Diffusers mediante la clase `LoRANetwork` incluida, adjuntando el adaptador y su sidecar JSON; o bien mediante la exportación convertida para ComfyUI, que requiere un text encoder de Music 3 con proyecciones query, key y value separadas. En ComfyUI se recomienda fijar la fuerza del modelo a 0 y la fuerza de CLIP a 1 para los controles de voz y género seleccionados. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de musica a partir de texto (text-to-music) heredada del modelo base MiniMax Music 3, con prompt y letra como entradas segun los ejemplos publicados.
-- Control de rasgo vocal: el adaptador Female empuja la generacion hacia una voz femenina.
-- Control de genero musical: los adaptadores publicados incluyen al menos Metal, House y Disco Funk.
-- Aplicacion de controles como sliders de intensidad: los ejemplos comparan el mismo prompt, la misma letra y la misma semilla con el adaptador desactivado (0) y activado con fuerza +1.
-- Reproducibilidad por semilla: las muestras pareadas usan semillas fijas (por ejemplo, la semilla 1709), lo que permite comparaciones controladas.
-- Carga nativa mediante diffusers y exportaciones para ComfyUI.
-- Uso combinado con el modelo base, no autonomo: los adaptadores requieren MiniMax Music 3 para funcionar.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso; se trata de un sistema de generacion musical, no de un modelo conversacional general.
+- Generación de música a partir de texto (text-to-music) mediante el modelo base MiniMax Music 3.
+- Control de características vocales, como la dirección hacia una voz femenina en la voz principal.
+- Control de género y arreglo musical: metal, house y otros estilos incluidos en el conjunto de dieciséis LoRA.
+- Modulación continua del efecto mediante la fuerza del adaptador (de 0 a +1), manteniendo prompt, letra y semilla.
+- Compatibilidad con flujos nativos de PyTorch y Diffusers mediante `LoRANetwork`.
+- Compatibilidad con ComfyUI mediante adaptadores convertidos y text encoder con proyecciones separadas.
+- Producción de muestras de audio con niveles y duraciones originales conservados.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Produccion musical asistida por prompt: un compositor genera una maqueta con MiniMax Music 3 y aplica el LoRA Metal con fuerza +1 para explorar rapidamente una version con guitarras distorsionadas, sin reentrenar ni cambiar de modelo.
-- Prototipado de bandas sonoras para videojuegos: se fija una semilla y una letra, y se alternan los adaptadores House y Disco Funk para obtener variaciones de genero coherentes con una misma estructura, utiles como referencia para el equipo de audio.
-- Demo de control fino en interfaces creativas: el repositorio incluye un Space de Hugging Face que permite activar y desactivar cada control y comparar el resultado, lo que sirve como base para construir un panel de sliders en un producto web.
-- Integracion en flujos ComfyUI: dado que el autor publica exportaciones para ComfyUI, estos adaptadores pueden insertarse en grafos de generacion de audio existentes para anadir un selector de voz o de genero sin salir del entorno.
-- Personalizacion de voz en jingles y anuncios: el adaptador Female permite dirigir la interpretacion vocal hacia un registro femenino manteniendo el mismo prompt y la misma letra, lo que agiliza la entrega de variantes a un cliente.
-- Investigacion sobre control de atributos en modelos generativos musicales: los pares de muestras con semilla, prompt y letra constantes constituyen un material de partida para estudiar hasta que punto un LoRA cambia el contenido frente al estilo, dado que el propio autor advierte que la composicion y el fraseo pueden variar.
-- Curacion de paletas de genero para catalogos musicales: un estudio puede mantener los dieciseis adaptadores y asignar a cada pista una etiqueta de genero o voz, aplicando el LoRA correspondiente sobre una plantilla de prompt comun.
+- Producción musical asistida por prompt: un compositor parte de una descripción textual y una letra, y aplica el LoRA de voz femenina con fuerza +1 para dirigir la interpretación vocal sin reescribir el prompt.
+- Exploración de géneros en preproducción: aplicar el adaptador de metal sobre un arreglo liderado por piano permite evaluar rápidamente una versión con riffs pesados manteniendo la misma semilla y estructura.
+- Creación de variantes controladas: gracias a que las muestras off/on comparten prompt, letra y semilla, se pueden generar pares A/B para comparar decisiones artísticas antes de fijar una dirección.
+- Integración en pipelines de ComfyUI: estudios y creadores pueden encadenar nodos de generación musical con los adaptadores convertidos, usando fuerza de modelo 0 y fuerza de CLIP 1 para los controles de voz y género.
+- Generación de bandas sonoras para prototipos: aplicar el control de house para obtener una base con pulso de club en demos de vídeo, juegos o aplicaciones interactivas.
+- Automatización de catálogos musicales: generar múltiples variantes estilizadas de una misma pieza para pruebas internas de selección, usando los distintos LoRA como ejes de variación.
+- Investigación sobre control condicionado en modelos generativos de audio: los pares off/on con semilla fija y la auditoría por pasos permiten estudiar la sensibilidad del modelo base a adaptadores de bajo rango.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas cuantitativas (FAD, KL, similitud de embeddings ni evaluaciones humanas con puntuacion), sino comparaciones cualitativas de audio emparejado.
-
-Los unicos datos verificables de la model card son los checkpoints seleccionados y las condiciones de comparacion:
-
-| Control | Semilla de ejemplo | Checkpoint seleccionado | Condicion Off | Condicion On |
-|---|---|---|---|---|
-| Female | 1709 | paso 1.000 | adaptador a 0 | adaptador a +1 |
-| Metal | 1709 | paso 2.000 | adaptador a 0 | adaptador a +1 |
-| House | 1709 | paso 1.000 | adaptador a 0 | adaptador a +1 |
-| Disco Funk | 1709 | paso 2.000 | adaptador a 0 | adaptador a +1 |
-
-En cada par, el prompt, la letra y la semilla se mantienen, pero el autor indica que la composicion y el fraseo pueden cambiar entre las versiones Off y On, por lo que la comparacion no aisla completamente el efecto del adaptador.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye muestras de audio comparativas off/on y referencias de caption objetivo, pero no métricas cuantitativas de calidad musical, fidelidad al prompt ni comparaciones numéricas con otros sistemas.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible en la informacion proporcionada. Los adaptadores LoRA anaden una sobrecarga minima frente al modelo base, por lo que el requisito real lo determina MiniMax Music 3, cuyas especificaciones no se detallan.
-- GPU recomendadas: no disponible. No se publican requisitos de GPU en la model card.
-- Compatibilidad con GPU de consumo: no disponible. El repositorio ocupa 7,7 GB en total, pero ese tamano incluye los dieciseis adaptadores y las muestras de audio, no los pesos del modelo base.
-- Opciones de despliegue: carga nativa con la libreria diffusers (pipeline text-to-audio) y exportaciones especificas para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de pipeline.
-- Latencia y throughput: no disponible. No se publican tiempos de generacion ni rendimiento por lote.
-- Requisito indispensable: disponer del modelo base MiniMaxAI/MiniMax-Music3; los LoRA por si solos no generan audio.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base MiniMax Music 3 y del pipeline de audio completo.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: entorno nativo PyTorch y Diffusers con `LoRANetwork`, y ComfyUI con los adaptadores convertidos y un text encoder de Music 3 con proyecciones query, key y value separadas.
+- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio de adaptadores: 7,7 GB.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar con el modelo base y con la linea de adaptadores del mismo autor.
+| Modelo | Tipo | Base | Licencia | Contexto | Disponibilidad |
+|---|---|---|---|---|---|
+| ntc-ai/minimax-music3-particle-sliders | LoRA de control sobre text-to-music | MiniMax Music 3 | MIT | no disponible | Hugging Face, ComfyUI, Space |
+| ntc-ai/yue2-particle-sliders | LoRA de control sobre text-to-music | YuE2 | no disponible en la información | no disponible | Hugging Face, Space |
+| MiniMaxAI/MiniMax-Music3 | Modelo base text-to-audio | propio | no disponible en la información | no disponible | Hugging Face |
 
-| Modelo | Tipo | Adaptadores / controles | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ntc-ai/minimax-music3-particle-sliders | Coleccion de LoRA sobre MiniMax Music 3 | 16 LoRA de voz y genero (revision del 16 de septiembre de 2026) | MIT | Hugging Face, 0 descargas, 20 likes; Space propio y exportaciones ComfyUI |
-| MiniMaxAI/MiniMax-Music3 | Modelo base text-to-music | no aplica | no disponible | Modelo base referenciado por el adaptador |
-| ntc-ai/yue2-particle-sliders | Coleccion de LoRA sobre otro modelo base (YuE2) | no disponible | no disponible | Hugging Face, con Space propio |
-
-No se dispone de datos de parametros, contexto, rendimiento ni licencia de los modelos comparados, salvo la licencia MIT de este repositorio. No se han identificado en la busqueda web alternativas tecnicamente comparables con datos verificables.
+La comparación se limita a los proyectos citados en la propia model card; no se dispone de datos de rendimiento que permitan contrastar calidad musical con alternativas.
 
 ## Limitaciones y advertencias
 
-- Independencia del modelo base: los adaptadores no funcionan solos; requieren MiniMax Music 3 y su licencia y condiciones de uso.
-- Posible sobreajuste: los controles se entrenan con runs de cuatro prompts, lo que puede limitar su generalizacion a estilos, idiomas o estructuras alejadas de los ejemplos de entrenamiento.
-- Variabilidad no controlada: el autor advierte que, incluso fijando prompt, letra y semilla, la composicion y el fraseo pueden cambiar entre la version Off y la version On, de modo que el adaptador no es un control puramente estilistico.
-- Ausencia de evaluacion cuantitativa: no hay benchmarks publicados, por lo que la calidad percibida depende de la escucha de las muestras del repositorio.
-- Fuerza del control: los ejemplos publicados usan fuerza +1; no se documenta el comportamiento con valores negativos, intermedios o superiores, ni el riesgo de degradacion del audio.
-- Idiomas: no disponibles. No se especifica en que idiomas funcionan las letras ni el prompt.
-- Sesgos: no se documentan sesgos conocidos del adaptador ni del modelo base.
-- Riesgo de alucinacion: no aplica en el sentido conversacional, pero existe riesgo de que la letra generada o el contenido musical no se ajuste al prompt.
-- Licencia: MIT en el repositorio del adaptador, lo que permite uso comercial del adaptador; conviene verificar por separado la licencia del modelo base MiniMax Music 3, que no se detalla en la informacion disponible.
-- Madurez del repositorio: 0 descargas registradas en el momento de la consulta, con 20 likes, lo que indica una adopcion todavia muy limitada.
-- Resultados de busqueda web no relevantes: las consultas devolvieron paginas sobre un torneo de tenis amateur y una empresa de climatizacion, sin relacion con el modelo, por lo que no aportan datos adicionales.
+- No es un modelo autónomo: requiere el modelo base MiniMax Music 3 y un pipeline de generación de audio operativo.
+- La fuerza del adaptador modifica la salida, pero la composición y la fraseología pueden cambiar aunque se mantengan prompt, letra y semilla; no se garantiza una edición estrictamente localizada.
+- En ComfyUI se exige un text encoder de Music 3 con proyecciones query, key y value separadas y una configuración concreta de fuerzas (modelo 0, CLIP 1); una configuración incorrecta puede degradar el resultado.
+- No se documentan sesgos conocidos, riesgos de alucinación musical ni limitaciones idiomáticas; los idiomas soportados figuran como no disponibles.
+- La licencia MIT del repositorio de adaptadores no exime de verificar las condiciones del modelo base MiniMax Music 3 para uso comercial.
+- No se publican métricas objetivas de calidad ni comparativas con otros sistemas, por lo que la evaluación depende de escucha subjetiva.
+- El repositorio registra 0 descargas en el momento de la consulta, lo que limita la evidencia de uso en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ntc-ai/minimax-music3-particle-sliders
-- Space de demostracion: https://huggingface.co/spaces/ntc-ai/minimax-music3-particle-sliders
-- Modelo base MiniMax Music 3: https://huggingface.co/MiniMaxAI/MiniMax-Music3
-- Pesos de sliders para YuE2 del mismo autor: https://huggingface.co/ntc-ai/yue2-particle-sliders
-- Space de YuE2 particle sliders: https://huggingface.co/spaces/ntc-ai/yue2-particle-sliders
-- Muestras de audio de la revision de septiembre de 2026: https://huggingface.co/ntc-ai/minimax-music3-particle-sliders/resolve/main/samples/uni16-fresh-selected-v2/female/row2-seed1709-off.wav (y rutas equivalentes por control)
-- Paper, blog tecnico o repositorio de codigo: no disponible en la informacion proporcionada
+- Repositorio Hugging Face: https://huggingface.co/ntc-ai/minimax-music3-particle-sliders
+- Space de demostración: https://huggingface.co/spaces/ntc-ai/minimax-music3-particle-sliders
+- Pesos de YuE2 particle sliders: https://huggingface.co/ntc-ai/yue2-particle-sliders
+- Space de YuE2: https://huggingface.co/spaces/ntc-ai/yue2-particle-sliders
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-Music3
+- Ejemplo de carga nativa: usage.md (referenciado en la model card)
+- Guía de carga en ComfyUI: comfyui/README.md (referenciada en la model card)

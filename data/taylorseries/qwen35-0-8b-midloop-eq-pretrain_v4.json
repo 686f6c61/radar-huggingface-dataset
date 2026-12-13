@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "taylorseries/qwen35-0.8b-midloop-eq-pretrain_v4",
+  "slug": "taylorseries-qwen35-0-8b-midloop-eq-pretrain_v4",
+  "author": "taylorseries",
+  "url": "https://huggingface.co/taylorseries/qwen35-0.8b-midloop-eq-pretrain_v4",
+  "created_at": "2026-12-13T03:54:00.000Z",
+  "updated_at": "2026-12-13T12:59:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5_text",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 1084467904,
+  "parameters_human": "1.08B",
+  "storage_bytes": 31093060665,
+  "storage_human": "31.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

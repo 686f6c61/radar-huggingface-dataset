@@ -2,90 +2,103 @@
 
 ## Resumen
 
-Newton-rl es un ajuste fino (fine-tune) del modelo open-weight `openai/gpt-oss-20b` publicado por el usuario OzLabs en Hugging Face. Se trata de una variante especializada del modelo base de OpenAI, orientada a generación de texto conversacional y con soporte para despliegue mediante vLLM y Unsloth. El modelo conserva la licencia permisiva Apache 2.0 del original y mantiene la arquitectura Mixture-of-Experts (MoE) característica de la familia gpt-oss.
+Newton-RL (E1) es un ajuste fino del modelo abierto gpt-oss-20b de OpenAI, desarrollado por OzLabs para la competición White Circle Halo (pista `ft-gpt-oss`). El modelo está especializado en descubrimiento científico activo: en lugar de limitarse a responder preguntas, interactúa con un entorno simulado mediante llamadas a herramientas (`experiment`, `fit`, `submit_model`) para sondear un mundo físico oculto y ruidoso, proponer formulas candidatas y presentar una ley que se evalua sobre 64 puntos ocultos.
 
-El modelo base gpt-oss-20b es un transformer MoE con 21 mil millones de parámetros totales y aproximadamente 3,6 mil millones de parámetros activos por token, diseñado por OpenAI para razonamiento, tareas agénticas y uso local o especializado. Emplea cuantización nativa MXFP4 en las capas MoE, lo que permite ejecutarlo en torno a 16 GB de memoria, y utiliza el formato de respuesta *harmony* como protocolo de conversación.
+El entrenamiento se realizo con la herramienta Halo 1.3.0 aplicando GRPO ambiental (DAPO sin KL mas R3 routing replay) sobre un LoRA de rango 32 que posteriormente se fusiono en el modelo base. Se ejecutaron 128 pasos con learning rate 1e-5 y semilla 42, usando el dataset generado proceduralmente `OzLabs/newton-rl-bundle`.
 
-La relevancia de esta ficha radica en que newton-rl es un derivado de comunidad con muy poca tracción (21 descargas, 0 likes en el momento de la consulta) y sin model card propia más allá de la heredada del modelo base. No se documentan en la información disponible los detalles del ajuste fino, el dataset empleado ni los objetivos concretos del mismo, por lo que debe evaluarse con cautela antes de usarlo en producción.
+La relevancia de esta ficha es doble: por un lado documenta un caso concreto de RL aplicado a razonamiento cientifico sobre una arquitectura MoE de 20.900 millones de parametros; por otro, permite evaluar si el ajuste mejora la capacidad de descubrimiento sin degradar las capacidades generales del modelo base, que se mantienen en el 95,0% en la evaluacion de 60 items.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), derivada de gpt-oss-20b |
-| Parametros totales | 20.914.757.184 (≈20,9 B) |
-| Parametros activos | ≈3,6 B (heredado del modelo base gpt-oss-20b) |
-| Longitud de contexto | no disponible (el modelo base gpt-oss-20b soporta 131.072 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | MXFP4 nativa en capas MoE (modelo base); otras cuantizaciones no documentadas para este fine-tune |
+| Arquitectura | Transformer MoE (gpt-oss-20b), capa MoE en MXFP4 nativo |
+| Parametros totales | 20.914.757.184 (20,9 B) |
+| Parametros activos | 3,6 B (heredado del base gpt-oss-20b) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | MXFP4 nativo en capas MoE; pesos en BF16 en el repo (base `unsloth/gpt-oss-20b-BF16`) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 (heredada del base) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-Newton-rl hereda la arquitectura del modelo base `openai/gpt-oss-20b`: un transformer con capas Mixture-of-Experts, 20,9 mil millones de parámetros totales y aproximadamente 3,6 mil millones activos por token. El modelo base fue entrenado por OpenAI con cuantización nativa MXFP4 en las capas MoE y utiliza el formato de respuesta *harmony* para estructurar las conversaciones, incluyendo las etiquetas think para el razonamiento interno.
+El modelo parte de gpt-oss-20b, un transformer con mezcla de expertos (MoE) de 20,9 B de parametros totales y 3,6 B activos, entrenado por OpenAI con cuantizacion MXFP4 nativa en las capas MoE y formato de respuesta harmony. Sobre esa base, OzLabs aplico un LoRA de rango 32 entrenado con GRPO ambiental: el modelo recibe recompensas derivadas de la calidad de las leyes fisicas que descubre en un entorno simulado, no de pares pregunta-respuesta estaticos.
 
-No se dispone de información sobre el proceso de ajuste fino aplicado por OzLabs: se desconoce el volumen de datos, la composición del dataset, si se emplearon técnicas de RLHF, DPO o SFT, y qué capacidades se pretendían reforzar. La model card del repositorio es una copia de la del modelo base y no aporta detalles específicos del fine-tune. Tampoco se documentan innovaciones técnicas adicionales más allá de las heredadas (formato harmony, niveles de esfuerzo de razonamiento configurables y cuantización MXFP4).
+El algoritmo combina DAPO sin termino KL (para evitar el colapso hacia la politica de referencia) con R3 routing replay, una tecnica que replica las decisiones de enrutamiento de expertos durante el entrenamiento para estabilizar el aprendizaje en arquitecturas MoE. Se realizaron 128 pasos con learning rate 1e-5 y semilla 42; el adaptador LoRA se fusiono posteriormente en el modelo base, por lo que los pesos publicados son los del modelo completo ajustado. El dataset de entrenamiento se genero de forma procedural mediante `scripts/newton_rl/build_datasets.py`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento con niveles de esfuerzo configurables (low, medium, high), heredado del modelo base.
-- Cadena de pensamiento completa accesible mediante etiquetas think.
-- Soporte de function calling y tool calling (capacidad nativa del modelo base).
-- Capacidades agénticas: navegación web y ejecución de código Python según la documentación del modelo base.
-- Salidas estructuradas (Structured Outputs).
-- Ajuste fino adicional posible sobre esta variante (fine-tunable).
-- Capacidades multilingües: no confirmadas para este fine-tune.
+- Razonamiento cientifico activo: sondeo de entornos mediante la herramienta `experiment(inputs)` bajo un presupuesto fijo de interacciones.
+- Ajuste de formulas: uso de `fit(expression)` para contrastar hipotesis contra datos ruidosos.
+- Presentacion de leyes: envio de la ley final mediante `submit_model(expression)`, evaluada sobre 64 puntos ocultos.
+- Tool calling / function calling nativo, heredado de gpt-oss-20b.
+- Capacidades agenticas multi-paso: el bucle experimentar-ajustar-enviar requiere planificacion secuencial.
+- Razonamiento configurable (low, medium, high) y acceso completo a la cadena de pensamiento mediante etiquetas think.
+- Generacion de texto general, codigo y matematicas a nivel del base gpt-oss-20b (95,0% en la evaluacion de capacidad general de 60 items).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional especializado: al ser un fine-tune del gpt-oss-20b, puede emplearse en diálogos multi-turno donde se requiera el dominio concreto sobre el que OzLabs haya ajustado el modelo, aunque dicho dominio no está documentado.
-- Despliegue local en hardware de consumo: gracias a la cuantización MXFP4 heredada, el modelo puede ejecutarse en GPUs con 16 GB de VRAM mediante Ollama o llama.cpp, lo que lo hace apto para prototipos en estaciones de trabajo.
-- Razonamiento con esfuerzo configurable: útil en pipelines donde se necesite alternar entre respuestas rápidas (low) y respuestas con cadena de pensamiento extendida (high) según la criticidad de la consulta.
-- Integración en servidores compatibles con OpenAI: mediante vLLM se puede exponer una API compatible con el esquema de OpenAI, facilitando su incorporación en aplicaciones existentes.
-- Experimentación e investigación: al ser Apache 2.0 y de pequeño tamaño relativo, sirve como base para estudiar efectos de fine-tuning sobre modelos MoE.
-- Generación de código asistida: el modelo base soporta ejecución de Python y tool calling, por lo que puede integrarse en asistentes de programación, aunque el fine-tune no documenta refuerzo específico en código.
+- Descubrimiento de leyes fisicas simuladas: el modelo se integra en entornos de investigacion que exponen una API de experimentacion y devuelve una expresion simbolica; es adecuado porque el ajuste GRPO esta orientado exactamente a maximizar la recompensa R0 = clip(1 − NMSE, 0, 1) sobre puntos ocultos.
+- Automatizacion de ciclos experimentales en laboratorio simulado: pipelines que necesitan decidir que experimento ejecutar a continuacion bajo un presupuesto limitado, aprovechando la politica aprendida de seleccion de entradas.
+- Generacion de hipotesis con validacion empirica: en flujos de analisis de datos donde el modelo propone una formula, la contrasta con `fit` y descarta las que no ajustan, reduciendo el coste de revision manual.
+- Educacion y divulgacion cientifica: el modelo puede explicar el proceso de descubrimiento paso a paso, mostrando la cadena de razonamiento (etiquetas think) para fines didacticos.
+- Investigacion en RL aplicado: servir como referencia reproducible de un ajuste GRPO sobre gpt-oss-20b, con receta, dataset y script de evaluacion publicos, para comparar variantes de entrenamiento.
+- Agentes cientificos en produccion con tool calling: integracion en orquestadores de agentes que ya hablan el formato harmony de OpenAI, ya que el modelo conserva el soporte nativo de function calling.
+- Evaluacion comparativa de modelos cientificos: usar la metrica R0 con B=4 y B=8 como test estandar para medir la capacidad de descubrimiento de otros modelos de la misma familia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (R0 = clip(1 − NMSE, 0, 1), media de 3 semillas, seleccion automatica de presupuesto):
+
+| Evaluacion | Base gpt-oss-20b | Newton-RL (E1) |
+|---|---|---|
+| Estructuras no vistas, B=8, autoseleccion | 0,2855 | 0,5161 |
+| Estructuras no vistas, B=4, autoseleccion | 0,1977 | 0,3373 |
+| En distribucion, B=8, autoseleccion | 0,2071 | 0,4900 |
+| Capacidad general (60 items) | 95,0% | 95,0% |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en torno a 16 GB con cuantización MXFP4 nativa (dato heredado del modelo base gpt-oss-20b); otras cuantizaciones no documentadas.
-- GPU recomendadas: H100 para despliegue de producción del modelo base; para este fine-tune de 20,9 B, GPUs con al menos 16-24 GB de VRAM.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) y modelos con 16 GB o más, según la documentación del modelo base.
-- Opciones de despliegue: vLLM (con wheels específicos gpt-oss), Transformers, Ollama (`ollama pull gpt-oss:20b` como referencia del base), LM Studio y llama.cpp.
-- Latencia y throughput: no disponibles para este fine-tune concreto.
+- VRAM estimada para inferencia: aproximadamente 16 GB con cuantizacion MXFP4 nativa (dato del base gpt-oss-20b); en BF16 el repo ocupa 41,9 GB, por lo que se necesita al menos una GPU de 48 GB o descuantizar a 4 bits.
+- GPU recomendadas: H200 (usada en el script de evaluacion oficial, ~12 min por ejecucion), H100, A100 80 GB para BF16; RTX 4090 (24 GB) viable con MXFP4 o cuantizaciones de 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y GPUs con 16 GB o mas usando MXFP4.
+- Opciones de despliegue: transformers (con `pipeline` o `transformers serve`), vLLM (servidor compatible con OpenAI), llama.cpp y Ollama para cuantizaciones GGUF del base, TGI si se convierte el checkpoint.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el script de evaluacion reporta ~12 min en 1× H200 para el conjunto de evaluacion completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| OzLabs/newton-rl | 20,9 B (3,6 B activos) | no disponible | Apache 2.0 | Hugging Face (21 descargas) |
-| openai/gpt-oss-20b | 21 B (3,6 B activos) | 131.072 tokens | Apache 2.0 | Hugging Face, Ollama, LM Studio |
-| openai/gpt-oss-120b | 117 B (5,1 B activos) | 131.072 tokens | Apache 2.0 | Hugging Face, vLLM |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Newton-RL (E1) | 20,9 B (3,6 B activos) | no disponible | Descubrimiento cientifico activo (GRPO) | Apache-2.0 | Hugging Face |
+| gpt-oss-20b (base) | 20,9 B (3,6 B activos) | no disponible | Razonamiento y agentes generales | Apache-2.0 | Hugging Face |
+| gpt-oss-120b | 117 B (5,1 B activos) | no disponible | Produccion, razonamiento alto | Apache-2.0 | Hugging Face |
+
+La comparativa se limita a la familia gpt-oss porque no se dispone de datos de otros modelos especializados en descubrimiento cientifico en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Fine-tune de comunidad con muy poca validación: 21 descargas y 0 likes en el momento de la consulta, sin documentación del proceso de ajuste.
-- La model card es una copia de la del modelo base y no describe el fine-tune, por lo que se desconoce qué comportamiento se ha modificado.
-- Riesgo de alucinación inherente a los modelos de lenguaje; sin benchmarks publicados no se puede acotar su magnitud en esta variante.
-- Sesgos: no documentados para este fine-tune; hereda los del modelo base de OpenAI.
-- Idiomas soportados no confirmados; el uso multilingüe no está garantizado.
-- Longitud de contexto no confirmada para esta variante, aunque el modelo base soporta 131.072 tokens.
-- Requiere el formato harmony para funcionar correctamente; su uso fuera de dicho formato puede degradar los resultados.
-- Licencia Apache 2.0 permisiva para uso comercial, pero al ser un derivado de comunidad conviene verificar la procedencia y reproducibilidad de los pesos antes de desplegarlo en producción.
+- La recuperacion simbolica exacta de las leyes se mantiene baja (0-5%), segun la propia model card.
+- Con presupuesto B=2 el modelo no supera al base, por lo que su ventaja depende de disponer de al menos 4 experimentos.
+- El ajuste esta orientado a un entorno simulado concreto; el rendimiento fuera de esa distribucion (otros dominios fisicos, otros formatos de herramientas) no esta validado.
+- Riesgo de alucinacion en la generacion de expresiones simbolicas: el modelo puede producir formulas sintacticamente validas pero fisicamente incorrectas.
+- Idiomas soportados no documentados; el entrenamiento se realizo presumiblemente en ingles.
+- Sesgos conocidos: no documentados en la informacion proporcionada, pero hereda los del base gpt-oss-20b.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar la system card de gpt-oss-20b para restricciones de uso aceptable.
+- El checkpoint publicado esta en BF16 (41,9 GB); para produccion en GPU de consumo hay que cuantizar y verificar que la cuantizacion no degrade la politica de descubrimiento.
 
 ## Enlaces
 
-- [Hugging Face: OzLabs/newton-rl](https://huggingface.co/OzLabs/newton-rl)
-- [Modelo base: openai/gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b)
-- [Modelo base: openai/gpt-oss-120b](https://huggingface.co/openai/gpt-oss-120b)
-- [Sitio oficial gpt-oss](https://gpt-oss.com)
-- [Guías y cookbook de gpt-oss](https://cookbook.openai.com/topic/gpt-oss)
-- [System card de gpt-oss](https://openai.com/index/gpt-oss-model-card)
-- [Blog de presentación de OpenAI](https://openai.com/index/introducing-gpt-oss/)
-- [Repositorio openai/harmony](https://github.com/openai/harmony)
-- [Repositorio openai/gpt-oss](https://github.com/openai/gpt-oss)
+- Modelo en Hugging Face: https://huggingface.co/OzLabs/newton-rl
+- Writeup: https://huggingface.co/spaces/OzLabs/newton-rl
+- Codigo y receta: https://github.com/ozlabsai/halo/tree/newton-rl
+- Dataset: https://huggingface.co/datasets/OzLabs/newton-rl-bundle
+- Demo en vivo: https://huggingface.co/spaces/guychuk/newton-rl-live
+- Herramienta Halo: https://github.com/whitecircle/halo
+- Modelo base: https://huggingface.co/openai/gpt-oss-20b
+- Formato harmony: https://github.com/openai/harmony
+- System card de gpt-oss: https://openai.com/index/gpt-oss-model-card
+- Blog de OpenAI sobre gpt-oss: https://openai.com/index/introducing-gpt-oss/

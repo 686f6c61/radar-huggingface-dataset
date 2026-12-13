@@ -5,7 +5,7 @@
   "author": "sayfeldinn",
   "url": "https://huggingface.co/sayfeldinn/modernbert-base-dico-nli-baseline",
   "created_at": "2026-12-10T12:03:04.000Z",
-  "updated_at": "2026-12-10T12:20:46.000Z",
+  "updated_at": "2026-12-12T22:03:49.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 17,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": 149607940,
   "parameters_human": "149.6M",

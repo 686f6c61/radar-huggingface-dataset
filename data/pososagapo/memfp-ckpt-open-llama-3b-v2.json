@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "PososAgapo/memfp-ckpt-open-llama-3b-v2",
+  "slug": "pososagapo-memfp-ckpt-open-llama-3b-v2",
+  "author": "PososAgapo",
+  "url": "https://huggingface.co/PososAgapo/memfp-ckpt-open-llama-3b-v2",
+  "created_at": "2026-12-13T14:20:14.000Z",
+  "updated_at": "2026-12-13T14:25:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "research-checkpoint",
+    "base_model:openlm-research/open_llama_3b_v2",
+    "base_model:finetune:openlm-research/open_llama_3b_v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20559435398,
+  "storage_human": "20.6 GB",
+  "context_length": null,
+  "base_model": "openlm-research/open_llama_3b_v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Cross-Chain Governance with OpenZeppelin Governor and Axelar",
+      "url": "https://blog.axelar.dev/cross-chain-governance-with-openzeppelin-governor-and-axelar",
+      "snippet": "Apr 10, 2025 · Proposals represent executable code changes; only users with sufficient voting power can submit them. Each protocol …Read more"
+    }
+  ]
+}

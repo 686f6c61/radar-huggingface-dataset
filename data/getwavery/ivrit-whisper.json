@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "getwavery/ivrit-whisper",
+  "slug": "getwavery-ivrit-whisper",
+  "author": "getwavery",
+  "url": "https://huggingface.co/getwavery/ivrit-whisper",
+  "created_at": "2026-12-13T13:00:00.000Z",
+  "updated_at": "2026-12-13T13:00:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "automatic-speech-recognition",
+    "base_model:ivrit-ai/whisper-large-v3",
+    "base_model:quantized:ivrit-ai/whisper-large-v3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543516688,
+  "parameters_human": "1.54B",
+  "storage_bytes": 1989666592,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": "ivrit-ai/whisper-large-v3-turbo, ivrit-ai/whisper-large-v3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Fine Tune Whisper the Right Way",
+      "url": "http://go/v1/ARXkl9S494diax6XhAGEKyxjUYCZJiGLawO3X5NwgcGh-s8i0stZoJMPBoecC-g6YR7TINShnbsx8jTqXrvT6DpnI99kLR4AmHy6ug_xU7Q1iy468inxq3SGkPaA7E3k0d6c78XZbdwtNWiRqIRTPJj2_15x-tmwveSrqcljjjikz7FGLPR-8MfcPaKyTcrzQpmbZfY9HBnCS2bOjl2iqeV21vPOdgY",
+      "snippet": "Prior to working on the Turbo version of the Whisper model, the ivrit.ai project had experience training the Whisper Large V2 model using approximately 200 hours of…"
+    }
+  ]
+}

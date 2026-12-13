@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "cartesia/mimosa-97m-100k-eu-onnx",
+  "slug": "cartesia-mimosa-97m-100k-eu-onnx",
+  "author": "cartesia",
+  "url": "https://huggingface.co/cartesia/mimosa-97m-100k-eu-onnx",
+  "created_at": "2026-12-13T18:17:40.000Z",
+  "updated_at": "2026-12-13T18:19:55.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "feature-extraction",
+  "library": "onnxruntime",
+  "languages": [],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "modernbert",
+    "mimosa",
+    "affect",
+    "emotion",
+    "multilingual",
+    "embeddings",
+    "feature-extraction",
+    "base_model:ibm-granite/granite-embedding-97m-multilingual-r2",
+    "base_model:quantized:ibm-granite/granite-embedding-97m-multilingual-r2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 416275480,
+  "storage_human": "416 MB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-embedding-97m-multilingual-r2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Real-time AI models and voice agents | Cartesia",
+      "url": "https://www.cartesia.ai/",
+      "snippet": "Cartesia builds real-time voice AI: production voice agents, lifelike text-to-speech, and accurate speech-to-text in 49 languages."
+    },
+    {
+      "title": "Modèles d'IA en temps réel et agents vocaux | Cartesia",
+      "url": "https://www.cartesia.ai/fr",
+      "snippet": "Cartesia crée de l'IA vocale en temps réel : des agents vocaux prêts pour la production, une synthèse vocale naturelle et une …Read more"
+    },
+    {
+      "title": "Sign In | Cartesia",
+      "url": "https://play.cartesia.ai/sign-in",
+      "snippet": "Build with Cartesia in the Playground — ultra-realistic text-to-speech, speech-to-text, and low-latency voice agents."
+    },
+    {
+      "title": "Préparation d'excellence aux EDN & aux ECOS",
+      "url": "https://www.conference-cartesia.fr/",
+      "snippet": "Conférence Cartesia est une préparation d’excellence dédiée aux externes en médecine, 100 % à distance. Notre mission : rendre le …Read more"
+    },
+    {
+      "title": "Gestion indépendante de fonds d'investissement - Cartesia",
+      "url": "https://www.cartesiafinance.com/",
+      "snippet": "Cartesia est un spécialiste des marchés européens du crédit et du CLO depuis plus de 15 ans."
+    }
+  ]
+}

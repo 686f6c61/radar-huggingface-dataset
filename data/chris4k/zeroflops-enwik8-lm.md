@@ -2,107 +2,102 @@
 
 ## Resumen
 
-ZeroFLops enwik8 es una familia de modelos de lenguaje a nivel de caracter (byte) entrenados sobre el corpus enwik8, publicados por el autor Chris4K como parte de la línea de investigación "hard-residual LM" del proyecto ZeroFLops. El modelo no utiliza una softmax densa sobre el vocabulario: en su lugar, cada posición se enruta a través de un conjunto de *expertos* discretos (expertos de n-gramas sobre contextos de bytes de longitud creciente, un experto de palabra y una caché de documento que cuenta los bytes vistos en el documento actual). Solo un experto se activa por posición y su salida es un recuento entero exacto, de ahí el término "zero FLOPs": el coste computacional reside en la contabilidad (conteo), no en multiplicaciones matriciales en coma flotante.
+ZeroFLops enwik8 es una familia de checkpoints de investigación publicada por el autor independiente Chris4K dentro del proyecto ZeroFLops, orientada al modelado de lenguaje a nivel de carácter sobre el corpus enwik8. No es un modelo generativo de uso general, sino una línea experimental que combina un transformer residual denso (86,3 M de parámetros en la variante `e8b_cache`) con una tabla de conteo entera de 81.785.402 entradas que actúa como memoria documental y se inyecta como dimensiones adicionales de entrada al transformer.
 
-El repositorio contiene tres checkpoints: dos modelos de lenguaje sobre enwik8 (`e8b_cache`, de 86,3 M de parámetros y contexto de 1024; `e8l_cache`, de 39,5 M de parámetros y contexto de 512) y un checkpoint de una línea de investigación distinta (GF(256) Connect Four V7). Los resultados medidos en el split de test estándar de 5 MB de enwik8 sitúan a `e8b_cache` en 1,0270 BPC en evaluación estática y 0,9756 BPC con evaluación dinámica ("aprender mientras se lee"), y a `e8l_cache` en 1,0176 BPC estático y 0,9795 BPC dinámico.
+La propuesta técnica central es el uso de cinco "expertos" de conteo (n-gramas de 2 bytes, n-gramas de longitud media, n-gramas largos de 8/12/16 bytes, palabras en minúsculas y caché de bytes del documento actual) cuyas distribuciones de predicción y contadores de evidencia se concatenan al embedding del token: 256 valores de logit por experto más 23 estadísticas, es decir, 1.303 dimensiones extra. El transformer aprende cuánto confiar en cada experto. El autor advierte explícitamente que los checkpoints publicados no son modelos de cero FLOPs en sentido global: solo el lado de la consulta a la tabla es de conteo entero, mientras que la inferencia sigue ejecutando un transformer en coma flotante.
 
-La relevancia actual del modelo es fundamentalmente investigadora: explora una arquitectura alternativa a los transformers densos para modelado de lenguaje a nivel de byte, con un mecanismo de memoria explícito y evaluación dinámica, y publica ablaciones que cuantifican el valor de cada componente de memoria. No es un modelo de propósito general ni está pensado para despliegue en producción conversacional.
+El repositorio, de 7,0 GB, incluye además un benchmark sintético de dos saltos (two-hop) y un "mundo think" con cadenas de razonamiento h1-h4 sobre un libro sintético. Es relevante ahora como material de estudio sobre memorias de conteo híbridas y evaluación dinámica, no como modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje a nivel de caracter/byte con enrutamiento "hard-expert" (expertos de n-gramas sobre contextos de bytes, experto de palabra y caché de documento); forward pass discreto basado en recuentos enteros, no en softmax densa |
-| Parametros totales | 86,3 M (`e8b_cache`); 39,5 M (`e8l_cache`); 85,3 M (`e8b_alone`); 38,8 M (`e8f_alone`) |
-| Parametros activos | No aplica (no es MoE en el sentido convencional; un solo experto se activa por posición) |
-| Longitud de contexto | 1024 (`e8b_cache`, `e8b_alone`); 512 (`e8l_cache`, `e8f_alone`) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (entrenado sobre enwik8, corpus de Wikipedia en inglés) |
+| Arquitectura | Transformer residual denso con tabla de conteo entera como característica de entrada (hard-residual LM) |
+| Parametros totales | 86,3 M (variante `e8b_cache`); 27,2 M (gold, silver, r17 base); 37,7 M (platinum); 52,4 M (r17 wide25) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (checkpoints gold/silver); no disponible para el resto |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (entrenado sobre enwik8, corpus de Wikipedia en inglés a nivel de byte) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoints PyTorch (`.pt`) |
+| Formato de pesos | PyTorch `.pt` (checkpoints), tablas y librerías en `.pt`, datos auxiliares en `.txt` y `.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sustituye la softmax densa sobre el vocabulario por un mecanismo de enrutamiento a expertos discretos. Cada posición se procesa mediante uno de los siguientes expertos: expertos de n-gramas sobre contextos de bytes de longitud creciente, un experto de palabra y una caché de documento que acumula los recuentos de bytes observados en el documento en curso. Solo un experto se activa por posición y su salida es un recuento entero exacto; el coste aritmético en coma flotante es mínimo, y el "trabajo" se concentra en la contabilidad de recuentos. El entrenamiento se realizó sobre enwik8 con contextos de 512 o 1024 según el checkpoint, con 200k-400k pasos según el modelo (`e8l_cache` es el más entrenado, con 400k pasos).
+El modelo es un transformer residual denso que opera a nivel de byte/carácter. La innovación es la "hard table": una tabla de conteo entera sobre contextos de bytes, palabras y el documento en curso, con 81.785.402 entradas, construida por conteo y no por aritmética en coma flotante. Los cinco expertos (`ngram_o2`, `ngram`, `ngram_long`, `word`, `cache`) aportan cada uno 256 logits más 23 estadísticas agregadas, que se concatenan al embedding del token como 1.303 dimensiones adicionales. El transformer aprende a ponderar la evidencia de cada experto.
 
-La card documenta una ablación que aísla la contribución de cada componente de memoria (medida en BPC de validación sobre `e8l_cache`): memoria tal como se entrenó, 1,0630; sin contextos largos (8+ bytes), 1,1051; sin experto de palabra, 1,0763; sin caché de documento, 1,1612; contextos de bytes solo hasta 2 bytes, 1,1665; recuentos de evidencia a 0, 1,1135; todas las tablas vacías (solo unigramas), 1,2928; sin memoria (uniforme), 6,5112; y memoria de una ventana distinta, 12,8174. Esta última fila es el control clave: alimentar el modelo con memoria de otra ventana resulta catastrófico, lo que indica que el mecanismo lee realmente el documento actual y no actúa como un prior genérico.
+Los checkpoints principales de la línea gold/silver usan 8 capas, dimensión 512 y contexto 512, con 800.000 pasos de entrenamiento (gold, val 1,0347) y 400.000 pasos (silver, val 1,0489). La ablación r17 (60.000 pasos, semilla 0) compara base (27,2 M, val 1,0762), wide MLP 2.5 (52,4 M, val 1,0552) y la receta "platinum" (37,7 M, val 1,0534), que combina MLP ancho 1,6, annealing de intención, artículos relacionados y canal de edad. El autor no documenta en la model card el número de tokens de entrenamiento ni si hubo RLHF/DPO; se trata de entrenamiento supervisado de modelado de lenguaje.
 
 ## Capacidades
 
-- Modelado de lenguaje a nivel de caracter/byte sobre texto tipo Wikipedia (enwik8).
-- Predicción de siguiente byte mediante recuentos discretos enrutados a expertos.
-- Evaluación dinámica: el modelo puede dar un pequeño paso de entrenamiento sobre cada ventana después de puntuarla, aprendiendo solo de texto ya evaluado.
-- Memoria de documento explícita mediante caché de recuentos de bytes.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo "thinking".
-- Capacidades multilingües: no documentadas; el corpus de entrenamiento es enwik8 (inglés).
+- Modelado de lenguaje a nivel de carácter/byte sobre enwik8: predicción del siguiente byte.
+- Predicción asistida por memoria de conteo documental (experto `cache`), útil para coherencia intra-documento.
+- Benchmark sintético two-hop: responder consultas que requieren dos saltos (persona → ciudad → país) apoyándose en una memoria externa.
+- "Mundo think": cadenas de razonamiento h1-h4 sobre un libro sintético, con variantes de redirección y edición.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso de propósito general.
+- Capacidades multilingües: no disponibles; el corpus es enwik8 (inglés).
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Investigación en modelado de lenguaje a nivel de byte: servir como referencia reproducible para estudiar arquitecturas alternativas a la softmax densa y al transformer convencional, con ablaciones publicadas y comandos de reproducción en el repositorio GitHub.
-- Estudio de evaluación dinámica: el checkpoint permite reproducir el protocolo "learning while reading" (un paso de entrenamiento por ventana tras puntuarla) y medir la ganancia en BPC, útil para investigar adaptación en línea sin fuga de información.
-- Análisis de mecanismos de memoria: la ablación documentada permite aislar el valor de la caché de documento, los expertos de palabra y los contextos de bytes largos, como base para experimentos de interpretabilidad de memoria.
-- Compresión de texto sin pérdidas basada en modelos: con 1,0270 BPC en test, el modelo puede emplearse como modelo de probabilidad para codificación aritmética de texto tipo Wikipedia, sirviendo de comparación frente a compresores clásicos.
-- Reproducción de experimentos: los scripts `run_all.py` (etapas `gold`, `e8final`, `dyn`, `--report`) y `download_hf_corpus.py` permiten regenerar datos, entrenar y evaluar, adecuado para cursos o trabajos de replicación.
-- Línea base para comparación con transformers pequeños: con 39,5-86,3 M de parámetros y contextos de 512-1024, sirve como referencia de eficiencia computacional en tareas de modelado de byte frente a modelos densos de tamaño comparable.
-- Estudio del checkpoint GF(256) Connect Four V7: artefacto de una línea de investigación distinta, útil para quienes sigan el proyecto ZeroFLops y necesiten el binario verificado por hash fuera de GitHub.
+- Investigación sobre memorias de conteo híbridas: cargar los checkpoints y comparar la contribución de cada experto (n-gramas, palabras, caché) al desactivar dimensiones de la tabla, para estudiar cómo el transformer pondera evidencia discreta frente a parámetros.
+- Reproducción de experimentos de modelado de carácter en enwik8: la línea gold/silver permite replicar la curva de validación (1,0347 frente a 1,0489) con checkpoints de 109 MB y contexto 512.
+- Estudio de compresión y predicción de bytes: el modelo sirve como referencia para medir bits por byte en corpus tipo Wikipedia y comparar con n-gramas puros.
+- Evaluación de benchmarks sintéticos controlados: el conjunto two-hop (12.000 personas, 600 ciudades, 60 países, corpus deterministas con `twohop.py make --seed 0`) permite aislar el efecto de la memoria externa en tareas de dos saltos.
+- Análisis de razonamiento encadenado sintético: el "mundo think" con cadenas h1-h4 sobre un libro sintético facilita estudiar cómo la profundidad de la cadena afecta a la precisión.
+- Docencia y divulgación: checkpoints pequeños (14-209 MB) que caben en cualquier GPU consumer y permiten demostrar en clase la diferencia entre memoria de conteo y parámetros aprendidos.
+- Ablaciones de arquitectura: la serie r17 (base, wide25, plat) permite reproducir el efecto de MLP ancho, annealing y artículos relacionados con 60.000 pasos.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en enwik8, split de test estándar de 5 MB. Bits per byte (BPC), menor es mejor.
+Los únicos datos publicados son las pérdidas de validación (entropía cruzada en bits por byte) de los checkpoints en enwik8 y en el benchmark two-hop:
 
-Evaluación estática:
+| Modelo | Parametros | Val loss |
+|---|---|---|
+| `enwik8_gold_best.pt` | 27,2 M | 1,0347 |
+| `enwik8_silver_best.pt` | 27,2 M | 1,0489 |
+| `r17_base_s0_best.pt` | 27,2 M | 1,0762 |
+| `r17_wide25_s0_best.pt` | 52,4 M | 1,0552 |
+| `r17_plat_s0_best.pt` | 37,7 M | 1,0534 |
+| `twohop/th2_alone_s0_best.pt` | no disponible | 0,4062 |
 
-| Modelo | Params | Contexto | Pasos | Val BPC | Test BPC | Probe |
-|---|---|---|---|---|---|---|
-| e8b_cache | 86,3 M | 1024 | 250k | 1,0463 | 1,0270 | 56,9% |
-| e8l_cache | 39,5 M | 512 | 400k | 1,0350 | 1,0176 | — |
-| e8b_alone | 85,3 M | 1024 | 250k | 1,0917 | 1,0750 | 69,2% |
-| e8f_alone | 38,8 M | 512 | 200k | 1,1193 | 1,1050 | 63,1% |
-
-Evaluación dinámica ("learning while reading"):
-
-| Modelo | Test BPC | Test con aprendizaje en lectura | Ganancia | Step size |
-|---|---|---|---|---|
-| e8b_cache | 1,0270 | 0,9756 | 0,0513 | rms 5e-06 |
-| e8b_alone | 1,0750 | 0,9990 | 0,0760 | rms 1e-05 |
-| e8f_alone | 1,1050 | 1,0481 | 0,0569 | rms 5e-06 |
-| e8l_cache | 1,0176 | 0,9804 | 0,0371 | rms 5e-06 |
-| e8l_cache | 1,0176 | 0,9795 | 0,0380 | rms 1e-05 |
-
-Referencia publicada citada en la card: Transformer-XL de 277 M con evaluación dinámica alcanza 0,94 BPC sobre el mismo fichero de test.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar de LLM en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,6 GB) y los parámetros (39,5-86,3 M), los checkpoints son pequeños y caben holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU con al menos unos pocos GB de memoria libre debería bastar, aunque el autor no publica requisitos.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer con memoria suficiente para cargar el checkpoint (no confirmado por el autor).
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el flujo previsto es el repositorio GitHub `Ckal/ZeroFLops-paper` con `run_all.py` y los checkpoints `.pt` de PyTorch.
+- VRAM estimada: los checkpoints de 109-209 MB caben holgadamente en cualquier GPU consumer (menos de 2 GB con overhead). El checkpoint `e8b_cache` de 86,3 M de parámetros requiere aproximadamente 0,4 GB en fp32 solo para pesos.
+- La tabla hard (`enwik8_gold_table_ab_w6lm1_hard.pt`) ocupa 3,96 GB en disco y debe cargarse en memoria; con la librería de artículos relacionados (90 MB) el consumo conjunto ronda los 4-5 GB de RAM/VRAM.
+- GPU recomendadas: cualquier GPU con 8 GB o más (RTX 3060, RTX 4090, A100, H100). Para la tabla completa conviene disponer de al menos 8 GB de VRAM o cargar la tabla en CPU.
+- Cabe en GPU consumer: sí, en todas las RTX de 8 GB o más.
+- Opciones de despliegue: el autor remite al repositorio GitHub `Ckal/ZeroFLops-paper`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que los pesos son checkpoints PyTorch `.pt` con código propio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | Test BPC enwik8 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZeroFLops e8b_cache | 86,3 M | 1024 | 1,0270 (estático) / 0,9756 (dinámico) | MIT | Hugging Face + GitHub |
-| ZeroFLops e8l_cache | 39,5 M | 512 | 1,0176 (estático) / 0,9795 (dinámico) | MIT | Hugging Face + GitHub |
-| Transformer-XL (referencia citada) | 277 M | No disponible | 0,94 (con evaluación dinámica) | No disponible en la información | No disponible en la información |
+| ZeroFLops enwik8 (este) | 27,2-86,3 M | 512 | Modelado de carácter en enwik8 | MIT | Hugging Face, 0 descargas |
+| Transformer carácter enwik8 estándar | ~40-100 M | 512-1024 | Modelado de carácter en enwik8 | variable | Papers y repos académicos |
+| mamba/SSM carácter enwik8 | variable | variable | Modelado de carácter | variable | Repos académicos |
+| Modelos n-grama puros (KenLM, etc.) | 0 (conteo) | variable | Predicción de siguiente token | variable | Ampliamente disponible |
 
-No se dispone de otros modelos comparables en la información proporcionada; la comparación con Transformer-XL procede de la referencia publicada citada en la model card.
+No se dispone de comparaciones publicadas con alternativas concretas en la información proporcionada; la comparativa anterior es orientativa por categoría y no debe interpretarse como resultados medidos.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no es un modelo de propósito general; está diseñado para modelado de byte sobre enwik8 y evaluación experimental.
-- Idiomas: entrenado sobre enwik8 (Wikipedia en inglés); no se documentan capacidades multilingües.
-- La columna "probe" es la fracción de posiciones en las que el modelo clasifica primero el movimiento legalmente jugable; es un diagnóstico, no una tasa de victorias.
-- El run `e8l_cache` no tiene contrapartida `alone`, por lo que la contribución de su memoria se infiere de la ablación y no se mide directamente sobre ese checkpoint.
-- La afirmación de transferencia entre dominios (código / wiki_de / wiki_en) nunca se midió; la etapa de dominio está preparada pero no ejecutada.
-- Riesgo de alucinación y sesgos: no documentados; al ser un modelo de recuentos de bytes sobre un corpus concreto, su comportamiento fuera de la distribución de enwik8 no está caracterizado.
-- Licencia MIT: permite uso comercial según los términos de la licencia, pero el autor no documenta garantías ni soporte para producción.
-- El repositorio incluye un checkpoint de una línea de investigación distinta (GF(256) Connect Four V7) que no debe confundirse con los modelos de lenguaje.
-- El paper está en preparación y la citación figura como "TBD".
+- El autor advierte que los checkpoints publicados no son modelos de cero FLOPs: ejecutan un transformer completo en coma flotante; solo la consulta a la tabla es de conteo entero.
+- Entrenado exclusivamente sobre enwik8 (Wikipedia en inglés a nivel de byte); no hay evidencia de capacidades multilingües ni de generalización fuera de ese dominio.
+- Contexto limitado a 512 tokens en los checkpoints gold/silver; insuficiente para tareas de contexto largo.
+- Riesgo de alucinación: al ser un modelo de carácter sobre un corpus cerrado, las predicciones fuera de distribución pueden ser incoherentes.
+- Sesgos: no documentados por el autor; el corpus enwik8 hereda los sesgos de la Wikipedia en inglés de su fecha de recopilación.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo no está diseñado ni validado para producción.
+- Dependencia de rutas: `enwik8_gold_best.pt` espera la tabla en `ab_w6lm1_hard.pt` en el mismo directorio; hay que renombrar o repuntar `ck["hard_path"]`.
+- Repositorio con 0 descargas y 1 like: sin validación comunitaria ni mantenimiento demostrado.
+- Los benchmarks two-hop y think son sintéticos y deterministas; sus resultados no extrapolan a tareas reales.
+- No hay información sobre cuantización, por lo que el despliegue en entornos de bajos recursos requiere trabajo adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Chris4K/zeroflops-enwik8-lm
+- Hugging Face: https://huggingface.co/Chris4K/zeroflops-enwik8-lm
 - Repositorio GitHub del proyecto: https://github.com/Ckal/ZeroFLops-paper
-- Paper: en preparación (citación TBD en la model card)
+- No se han encontrado papers, blogs, demos ni otros enlaces en la información disponible.

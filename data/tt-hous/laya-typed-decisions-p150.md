@@ -2,139 +2,121 @@
 
 ## Resumen
 
-`tt-hous/laya-typed-decisions-p150` es un paquete de despliegue para hardware Tenstorrent Blackhole del modelo `convaiinnovations/laya-typed-decisions`. No es un modelo generativo: se trata de un encoder ModernBERT-large de 421 millones de parámetros con una cabeza de decisión de 2 capas que responde preguntas tipadas (elección, puntuación y "noul") en una sola pasada hacia delante, devolviendo probabilidades calibradas. El autor del paquete es el usuario de Hugging Face `tt-hous`, mientras que el modelo subyacente lo desarrolla convaiinnovations, con la revisión de pesos `e929ae5c` como referencia.
+laya-typed-decisions-p150 es un paquete de despliegue para hardware Tenstorrent que sirve el modelo convaiinnovations/laya-typed-decisions, un fine-tune de Laya construido sobre el encoder ModernBERT-large de Answer.AI. No es un modelo de generacion de texto: es un clasificador de 421 millones de parametros que responde preguntas tipadas (choice, score y noul) con probabilidades calibradas en un unico forward pass, sin decodificacion autoregresiva.
 
-El modelo resuelve el problema de tomar decisiones estructuradas y trazables sobre un estado textual (por ejemplo, el log de un agente o el expediente de una incidencia), en lugar de generar prosa. Trabaja con una ventana de contexto de 1024 tokens y un presupuesto de cabeza de 256 tokens, y está entrenado y evaluado únicamente en inglés. Su relevancia actual radica en que permite ejecutar inferencia de clasificación con latencias de decenas de milisegundos y decenas de decisiones por llamada sobre un único chip Blackhole p150, con una API HTTP propia compatible con clientes laya y Jev existentes.
+El modelo resuelve un problema concreto: tomar decisiones estructuradas y calibradas sobre un estado de entrada, en lugar de generar texto libre. Esto lo hace adecuado para flujos de observabilidad de trazas de agentes, atencion al cliente, procesamiento de facturas e incidentes de seguridad, que son los cuatro escenarios declarados por el autor. La salida incluye confianza calibrada, lo que permite umbrales operativos fiables.
 
-El paquete se distribuye como imagen Docker mediante `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1) y se marca explícitamente como "experimental community bring-up". El repositorio tiene 0 descargas y 0 likes, un tamaño de 0,9 GB, licencia Apache 2.0 y fecha de creación en octubre de 2026.
+Este paquete en concreto lo publica tt-hous y esta empaquetado con tt-model-manager 0.1.0 (esquema de manifiesto 5.1) para ejecutarse en una o cuatro chips Tenstorrent Blackhole p150. Expone el servidor HTTP propio del modelo con la API `/v1/systemone` compatible con Jev, no una API de chat compatible con OpenAI. Su relevancia radica en ofrecer inferencia del modelo en aceleradores Tenstorrent con paridad casi exacta respecto a la referencia en CPU fp32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT-large encoder (28 capas, 1024 hidden, GeGLU, dual-theta RoPE, una capa de atención global por cada tres) más cabeza de decisión de 2 capas con scorer de marcadores de opción y act head |
-| Parametros totales | 421 M |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 1024 tokens; presupuesto de cabeza (`head_max_len`) de hasta 256 tokens |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés; el uso con entrada no inglesa está declarado fuera de alcance |
+| Arquitectura | Transformer encoder (ModernBERT-large): 28 capas, 1024 de hidden, activacion GeGLU, RoPE de doble theta, una capa de atencion global por cada tres; cabeza de decision de 2 capas con scorer de marcadores de opcion y cabeza de acto |
+| Parametros totales | 421 millones |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens de estado; presupuesto de cabeza de 256 tokens |
+| Tipos de cuantizacion | bf8w_hifi3_erf (perfil de precision del paquete en p150); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (la model card no declara idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible en la información; los pesos se descargan del repositorio `convaiinnovations/laya-typed-decisions`, revision `e929ae5cf69bc34259cd2f95c9e91145b818b1f0`, a la caché de Hugging Face (no van dentro de la imagen Docker) |
-| Hardware objetivo | Tenstorrent Blackhole p150 y p150x4 |
-| Perfiles de servicio | `p150` (por defecto, malla P150) y `p150x4` (malla P150x4) |
-| Pipeline declarado | text-classification |
-| Herramienta de empaquetado | tt-model-manager 0.1.0, esquema de manifiesto 5.1 |
+| Formato de pesos | pesos descargados desde Hugging Face (convaiinnovations/laya-typed-decisions en revision e929ae5c); el paquete se distribuye como imagen Docker con manifiesto de tt-model-manager; no se especifica el formato de fichero de pesos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un encoder ModernBERT-large con una cabeza de decisión específica. El encoder consta de 28 capas con dimensión oculta de 1024, activación GeGLU, RoPE de doble theta y un patrón de atención que intercala una capa de atención global por cada tres capas. Sobre esa representación se añade una cabeza de 2 capas que incluye un scorer de marcadores de opción y una "act head". El modelo completo tiene 421 millones de parámetros y no genera texto en ningún caso: cada pasada produce una respuesta tipada con probabilidades calibradas.
+El modelo base es un fine-tune de Laya sobre el split de entrenamiento LocalLLaMA/typed-decisions, partiendo de ModernBERT-large. ModernBERT-large es un encoder transformer de 28 capas con 1024 dimensiones ocultas, activacion GeGLU y embeddings rotatorios de doble theta, con una capa de atencion global intercalada cada tres capas locales. Sobre ese encoder se anade una cabeza de decision de 2 capas que incorpora un scorer de marcadores de opcion y una cabeza de acto, con un presupuesto de 256 tokens para la cabeza.
 
-El paquete documenta que laya-typed-decisions es un fine-tune de Laya sobre la partición de entrenamiento `LocalLLaMA/typed-decisions`. La información disponible no detalla el número de tokens de entrenamiento, la composición completa del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card remite a la tarjeta del modelo original para los detalles de licencia, entrenamiento y evaluación, por lo que esos datos no están disponibles en la fuente consultada. El modelo soporta tres tipos de pregunta: `choice`, `score` y `noul`.
+El modelo no genera texto: en un unico forward pass responde preguntas tipadas de tipo noul, choice y score con probabilidades calibradas. El entrenamiento se realizo sobre el split de entrenamiento de LocalLLaMA/typed-decisions; la model card del paquete remite a la model card original para los detalles de entrenamiento y evaluacion, y no se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+
+La innovacion tecnica del paquete es de despliegue: compila kernels especificos para el chip (bf8w_hifi3_erf) y captura 37 trazas (176.8 MiB) antes de declararse listo, cubriendo lotes de 1, 2, 4, 5, 8, 10, 16, 32, 50 y 64 filas a 128, 256 y 512 tokens, y de 1, 2, 4, 5, 8, 10 y 16 filas a 1024 tokens, con un maximo de 16384 tokens con padding por forward.
 
 ## Capacidades
 
-- Clasificación y decisión tipada: responde preguntas de tipo `choice`, `score` y `noul` en una sola pasada hacia delante, con probabilidades calibradas en lugar de texto generado.
-- Puntuación numérica: la modalidad `score` devuelve una puntuación (el paquete reporta un MAE de 0,244 en el conjunto de test de typed-decisions).
+- Clasificacion y decision tipada: responde preguntas de tipo choice (eleccion entre opciones), score (puntuacion) y noul (respuesta nula o negativa) sobre un estado de entrada.
+- Probabilidades calibradas: devuelve confianza calibrada por decision, con umbral configurable via `min_confidence`.
+- Sin generacion de texto: una sola pasada hacia delante, sin decodificacion autoregresiva.
 - Procesamiento por lotes: el endpoint `/v1/systemone/batch` acepta de 1 a 64 estados que comparten un mismo conjunto de preguntas.
-- Gestión de estados largos: aplica un presupuesto de 1024 tokens al estado y de 256 tokens a la cabeza, con recuento de tokens descartados (`state_tokens_dropped`) y marcas de truncado en la respuesta.
-- Observabilidad de inferencia: cada respuesta incluye las cabeceras `X-Inference-Time-Ms`, `X-Laya-Device-Ms` y `X-Laya-Batch`.
-- Integración con agentes laya: el paquete incluye `shim/laya_tt_backend.py`, que instala un `TtBackend` en un agente laya basado en pip y redirige `agent.model.forward` al endpoint `/v1/forward` del servidor (disponible porque `LAYA_RAW_FORWARD=1`).
-- Compatibilidad de cliente: los clientes existentes de laya y Jev funcionan cambiando la URL base.
-- Demo integrada: se sirve una página de demostración en `/demo/`.
-- Comprobación de salud: `GET /v1/health` informa del backend, la precisión, la malla, los buckets y la comprobación de sanidad de arranque, seleccionada mediante la variable `LAYA_SANITY_REFERENCE` contra `server/sanity_reference_typed_decisions.json`.
-- No soporta: generación de texto, entrada en idiomas distintos del inglés ni tool calling/function calling (no se mencionan en la documentación disponible).
+- API propia del modelo: `POST /v1/systemone` y `POST /v1/systemone/batch`, con metadatos de uso (tokens de entrada, tokens de salida, tokens de estado, truncamiento) y cabeceras `X-Inference-Time-Ms`, `X-Laya-Device-Ms` y `X-Laya-Batch`.
+- Integracion con agentes: el shim `shim/laya_tt_backend.py` instala un `TtBackend` sobre un Agent de la libreria pip `laya`, redirigiendo `agent.model.forward` al endpoint `/v1/forward` del servidor.
+- Compatibilidad de clientes: los clientes existentes de `laya` y Jev funcionan cambiando la URL base.
+- Pagina de demostracion en `/demo/` y endpoint de salud `GET /v1/health` con backend, precision, malla, buckets y comprobacion de sanidad de arranque.
+- Capacidades multilingues: no disponible.
+- Vision, audio o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Observabilidad de trazas de agentes: el modelo puede clasificar y puntuar decisiones dentro de trazas de agentes (por ejemplo, decidir si un paso es correcto, ambiguo o fallido) gracias a que responde preguntas tipadas sobre un estado textual de hasta 1024 tokens y devuelve probabilidades calibradas en lugar de texto libre.
-- Atención al cliente: permite etiquetar y priorizar conversaciones o incidencias con preguntas de tipo `choice` y `score` en lotes de hasta 64 estados por llamada, lo que encaja con colas de tickets que comparten un mismo conjunto de criterios.
-- Procesamiento de facturas: la modalidad `choice` permite decidir entre categorías predefinidas (por ejemplo, tipo de gasto o necesidad de revisión manual) y la modalidad `score` asignar una puntuación de riesgo o confianza, con umbral controlado mediante `min_confidence`.
-- Gestión de incidentes de seguridad: el modelo puede clasificar un incidente descrito en texto y puntuar su severidad, integrándose en un flujo automatizado que consuma el endpoint `/v1/systemone` y use las cabeceras de latencia para monitorizar el servicio.
-- Moderación y triaje de contenido: con precisión reportada de 0,953 en AG News y 0,595 en DAIR Emotion al presupuesto de 1024/256, puede emplearse para clasificación temática y detección de emociones en inglés.
-- Enrutado de decisiones en pipelines internos: al devolver una respuesta estructurada por identificador de pregunta, se puede usar como componente de decisión dentro de un orquestador que combine varias preguntas sobre el mismo estado en una sola llamada.
-- Evaluación de calidad de trazas a escala: con 203 a 249 preguntas por segundo en un p150 (309 a 936 en p150x4), es adecuado para reprocesar grandes volúmenes de trazas almacenadas.
-- Despliegue en el borde o en servidores con aceleradores Tenstorrent: el paquete se sirve como imagen Docker con perfiles `p150` y `p150x4`, lo que facilita su instalación en infraestructura Blackhole existente sin depender de GPU convencionales.
+- Observabilidad de trazas de agentes: el modelo evalua trazas de ejecucion de agentes y emite decisiones tipadas con confianza calibrada, lo que permite marcar trazas anomalas o clasificar el resultado de cada paso sin generar texto. Su contexto de 1024 tokens encaja con trazas de agente de longitud moderada.
+- Atencion al cliente: clasificacion de tickets y conversaciones en categorias tipadas (choice) y puntuacion de severidad o urgencia (score) con probabilidades calibradas, lo que permite enrutar casos por umbral de confianza en lugar de por heuristicas fragiles.
+- Procesamiento de facturas: extraccion de decisiones estructuradas sobre documentos, como validacion de campos, eleccion de categoria contable o puntuacion de riesgo de la factura, aprovechando la cabeza de decision en una sola pasada.
+- Incidentes de seguridad: clasificacion de alertas en tipos de incidente (choice) y puntuacion de gravedad (score), con la opcion noul para descartar falsos positivos; la calibracion permite fijar umbrales de escalado.
+- Enrutado y triaje en pipelines de agentes: integracion como `TtBackend` en un Agent de `laya` para que las decisiones del agente se resuelvan en el acelerador Tenstorrent, reduciendo la dependencia de un LLM generativo para pasos de decision acotados.
+- Procesamiento por lotes de decisiones: con el endpoint `/v1/systemone/batch` se pueden evaluar hasta 64 estados contra un mismo conjunto de preguntas, util para auditorias masivas de trazas, tickets o alertas.
+- Servicio de clasificacion de texto general: con las mismas cabezas se obtienen resultados en AG News (4 etiquetas) y DAIR Emotion (6 etiquetas), lo que permite reutilizar el despliegue para clasificacion de noticias y emociones.
 
 ## Benchmarks y rendimiento
 
-Conjunto de test de typed-decisions (400 casos, 2.000 decisiones, `max_len` 1024 / `head_max_len` 256):
+Evaluaciones de este paquete en una p150 con `max_len` 1024 y `head_max_len` 256, frente a la referencia de la model card de convaiinnovations/laya-typed-decisions:
 
-| Metrica | p150 (este paquete) | Publicado por los autores | CPU fp32 en el mismo host |
-|---|---|---|---|
-| Accuracy | 0,764 | 0,766 | 0,766 |
-| Soft accuracy | 0,469 | 0,471 | 0,471 |
-| Brier | 0,062 | 0,062 | 0,061 |
-| ECE | 0,214 | 0,213 | 0,213 |
-| Score MAE | 0,244 | 0,242 | 0,242 |
+| Evaluacion | Este paquete | Referencia | Items |
+|---|---:|---:|---|
+| LocalLLaMA/typed-decisions test, accuracy | 0.764 | 0.766 | 400 casos, 2.000 decisiones |
+| typed-decisions, soft accuracy | 0.469 | 0.471 | 2.000 decisiones |
+| typed-decisions, Brier | 0.062 | 0.062 | 2.000 decisiones |
+| typed-decisions, ECE | 0.214 | 0.213 | 2.000 decisiones |
+| typed-decisions, score MAE | 0.244 | 0.242 | 2.000 decisiones |
+| AG News (4 etiquetas), accuracy | 0.953 | no disponible para este fine-tune | 400 decisiones |
+| DAIR Emotion (6 etiquetas), accuracy | 0.595 | no disponible para este fine-tune | 400 decisiones |
 
-Suites adicionales (presupuesto 1024/256, el autor publica estos conjuntos solo para el checkpoint en inglés):
+Paridad frente a la referencia CPU fp32 del mismo checkpoint:
 
-| Suite | p150 (este paquete) | Publicado por los autores |
-|---|---|---|
-| AG News (accuracy) | 0,953 | 0,950 |
-| DAIR Emotion (accuracy) | 0,595 | 0,595 |
+| Paridad | Este paquete | Items |
+|---|---:|---|
+| accuracy / soft accuracy / Brier / ECE / score MAE | 0.766 / 0.471 / 0.061 / 0.213 / 0.242 | 2.000 decisiones |
+| Decisiones confiables (margen de referencia >= 0.10) que coinciden | 383 de 383 | corpus de paridad de 488 decisiones |
 
-Latencia por llamada (mediana del cliente, en caliente, protocolo `bench_latency` de los autores), p150 frente a Tesla T4 del checkpoint en inglés:
-
-| Preguntas por llamada | p150 (ms) | Tesla T4 (ms) | Forward en dispositivo p150 (ms) |
-|---|---|---|---|
-| 1 | 10,8 | 39,5 | 9,2 |
-| 5 | 24,5 | 84,5 | 22,7 |
-| 10 | 42,9 | 158,6 | 40,3 |
-| 50 | 197,6 | 771 | 191,9 |
-
-Rendimiento por lotes (`/v1/systemone/batch`): entre 203 y 249 preguntas por segundo en un p150; entre 309 y 936 en el perfil p150x4; la referencia en T4 es de 103 a 332.
-
-Estados largos que alcanzan el bucket de 1024 tokens (filas de 750 tokens, servidas en host): 23,9 / 99,0 / 183,2 / 305,6 ms para 1 / 5 / 10 / 16 preguntas.
-
-Las mediciones corresponden a la build 2 (imagen `tt-model/laya-typed-decisions-p150:a4c8f7eecc1b`, código sha256 `7b36a18faed4998a61c5c6e355eb2bd62cdd9ca9f8ec408bf489b6c30def831b`); las builds 3 y 4 mantienen el mismo código.
+Rendimiento de servicio medido en el perfil p150x4 (build 2 de la imagen empaquetada): 12,7 / 16,1 / 23,8 / 68,5 ms para 1 / 5 / 10 / 50 preguntas, y de 309 a 936 preguntas por segundo en lote. Una sola pregunta es mas lenta en p150x4 que en una unica p150 (12,7 frente a 10,8 ms) por el sobrecoste de host de la malla.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: un chip Tenstorrent Blackhole p150 (perfil `p150`) o cuatro (perfil `p150x4`). El modelo está empaquetado para esta plataforma, no para GPU convencionales.
-- VRAM estimada en GPU equivalente (estimación a partir de los 421 M de parámetros): aproximadamente 1,7 GB en fp32, 0,85 GB en fp16/bf16 y 0,42 GB en int8. Estas cifras son estimaciones derivadas del recuento de parámetros y no aparecen publicadas en la información disponible.
-- GPU de referencia empleada por los autores: Tesla T4, con latencias entre 3,7x y 3,9x superiores a las del p150 para 1 y 50 preguntas.
-- GPU consumer: por tamaño, el modelo cabría con holgura en cualquier GPU consumer con 4 GB o más de memoria, pero la información disponible no documenta una ruta de despliegue soportada sobre CUDA más allá de la referencia de comparación con T4.
-- Opciones de despliegue documentadas: `tt` (CLI de Tenstorrent) con `tt model pull` y `tt serve`, o `tt-model pull` / `tt-model serve` sin el CLI. El paquete descarga la imagen Docker y los pesos, compila kernels en el primer arranque (varios minutos) y expone un servidor HTTP en el puerto 20000 (o el siguiente libre).
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI. La API no es compatible con el formato de chat de OpenAI: expone los endpoints propios `/v1/systemone`, `/v1/systemone/batch`, `/v1/forward` y `/v1/health`.
-- Throughput: 203 a 249 preguntas por segundo en p150 y 309 a 936 en p150x4 para peticiones por lotes.
-- Latencia: 10,8 ms para una pregunta y 197,6 ms para 50 preguntas en p150 (mediana del cliente, en caliente).
+- Hardware obligatorio: chips Tenstorrent Blackhole p150 (un chip) o p150x4 (malla 1x4, paralelismo de datos sobre filas, sin fabric).
+- No se ejecuta en GPU convencionales (A100, H100, RTX 4090) ni se documenta un perfil de inferencia en CPU para produccion; la referencia CPU fp32 se usa solo para paridad.
+- VRAM: no aplica; el modelo corre en memoria del acelerador Tenstorrent. El repositorio ocupa 0,9 GB y los pesos se descargan aparte en la cache de Hugging Face.
+- Despliegue: `tt serve tt-hous/laya-typed-decisions` con la CLI de Tenstorrent (`uv tool install tenstorrent`), o `tt-model serve tt-hous/laya-typed-decisions`. Requiere Docker.
+- El primer arranque compila kernels para el dispositivo y tarda varios minutos; el servidor esta listo cuando registra `Application startup complete`.
+- Perfil p150: precision bf8w_hifi3_erf, 37 trazas capturadas (176.8 MiB), maximo de 16384 tokens con padding por forward.
+- Perfil p150x4: malla 1x4, paralelismo de datos sobre filas; de 309 a 936 preguntas por segundo en lote y 12,7 ms para una sola pregunta.
+- Latencia y throughput en p150: no se publican cifras de latencia por peticion en la informacion disponible, solo los datos de evaluacion.
+- Opciones de despliegue tipo vLLM, llama.cpp, Ollama o TGI: no disponibles; el paquete expone el servidor HTTP propio del modelo en el puerto 20000 (o el siguiente libre).
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la información disponible modelos de decisión tipada directamente comparables más allá de las variantes del propio autor.
-
-| Modelo | Parametros | Contexto | Tipo de salida | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Hardware |
 |---|---|---|---|---|---|
-| tt-hous/laya-typed-decisions-p150 | 421 M | 1024 tokens | Decisiones tipadas (`choice`, `score`, `noul`) con probabilidades | Apache 2.0 | Tenstorrent Blackhole p150 / p150x4 |
-| convaiinnovations/laya-typed-decisions | 421 M | 1024 tokens | Idéntica (es el modelo original) | No disponible en la información | GPU (referencia T4) / CPU |
-| tt-hous/laya-p150 | No disponible | No disponible | Misma API que este paquete | No disponible en la información | Tenstorrent p150 |
-| answerdotai/ModernBERT-large | No disponible | No disponible | Representaciones de encoder (no cabe de decisión) | No disponible en la información | GPU |
+| laya-typed-decisions-p150 (este paquete) | 421 M | 1024 tokens de estado + 256 de cabeza | Decision tipada calibrada (choice, score, noul) | Apache 2.0 | Tenstorrent p150 / p150x4 |
+| convaiinnovations/laya-typed-decisions | 421 M | 1024 tokens de estado + 256 de cabeza | Decision tipada calibrada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
+| answerdotai/ModernBERT-large | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Encoder de texto general (clasificacion, retrieval) | no disponible en la informacion proporcionada | GPU y CPU convencionales |
 
-Respecto a ModernBERT-large, la diferencia relevante es que este paquete añade una cabeza de decisión que permite obtener respuestas tipadas calibradas en lugar de representaciones o logits de clasificación genéricos.
+No se dispone de datos de benchmarks de modelos alternativos de la misma categoria en la informacion proporcionada, por lo que no se puede establecer una comparativa de rendimiento cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No genera texto: cualquier expectativa de uso como modelo conversacional o de generación es incorrecta. Está diseñado exclusivamente para responder preguntas tipadas.
-- Solo inglés: la propia tarjeta declara el uso con entrada no inglesa fuera de alcance.
-- Ventana de contexto limitada: 1024 tokens para el estado y 256 para la cabeza. Los estados más largos se truncan y la respuesta informa de `state_tokens_dropped` y `truncated`.
-- Calibración mejorable: el ECE reportado es de 0,214, un valor relativamente alto que indica que las probabilidades no están perfectamente calibradas; conviene aplicar umbrales (`min_confidence`) y validación propia antes de automatizar decisiones críticas.
-- Degradación fuera de distribución: la tarjeta advierte explícitamente contra usar el modelo en flujos alejados de los datos de fine-tuning sin evaluarlos previamente.
-- Estado experimental: se define como "experimental community bring-up", con 0 descargas y 0 likes, y con métricas medidas en una build concreta (build 2). No hay historial de uso en producción documentado.
-- Dependencia de hardware específico: requiere un chip Tenstorrent Blackhole p150 o p150x4 y la compilación de kernels en el primer arranque, lo que alarga el aprovisionamiento.
-- API no estándar: no es compatible con la API de chat de OpenAI, por lo que exige adaptar el código de integración a los formatos de petición y respuesta propios, salvo que se usen clientes laya o Jev existentes.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero un error de clasificación o una puntuación sesgada sí puede propagarse a decisiones automatizadas posteriores.
-- Sesgos: la información disponible no documenta análisis de sesgos del modelo ni de su conjunto de datos de fine-tuning.
-- Licencia: Apache 2.0, que permite uso comercial, pero la tarjeta remite a la del modelo original (`convaiinnovations/laya-typed-decisions`) para los detalles de licencia, entrenamiento y evaluación, por lo que conviene verificar allí las condiciones aplicables.
-- Trazabilidad: el paquete incluye una comprobación de sanidad de arranque contra `server/sanity_reference_typed_decisions.json`; conviene conservarla para detectar desviaciones en producción.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones; solo responde preguntas tipadas con probabilidades.
+- La API no es compatible con OpenAI: los formatos de peticion y respuesta son propios del modelo, lo que exige adaptar los clientes.
+- Contexto limitado a 1024 tokens de estado y 256 tokens de cabeza; los estados mas largos se truncan y el servidor informa de ello en `usage.truncated` y `usage.truncated_questions`.
+- Calibracion moderada: ECE de 0.214 y Brier de 0.062 en el conjunto de evaluacion; la confianza no es perfectamente fiable y conviene validar umbrales en el dominio de produccion.
+- Rendimiento en tareas generales limitado: 0.595 de accuracy en DAIR Emotion (6 etiquetas), lo que sugiere cautela fuera de los dominios de entrenamiento.
+- Dependencia de hardware propietario: requiere chips Tenstorrent Blackhole p150 o p150x4 y Docker; no hay perfil documentado para GPU convencionales.
+- Primer arranque lento por compilacion de kernels (varios minutos).
+- Idiomas soportados no declarados; no se puede garantizar un comportamiento multilingue.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de decisiones erroneas con alta confianza; se recomienda combinar con umbrales y revision humana en casos criticos.
+- Licencia Apache 2.0, que permite uso comercial; el paquete incluye pesos descargados de un modelo base cuya licencia no se detalla en la informacion proporcionada, por lo que conviene verificar la cadena de licencias antes de un despliegue comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tt-hous/laya-typed-decisions-p150
-- Modelo base (original): https://huggingface.co/convaiinnovations/laya-typed-decisions
-- Revision de pesos utilizada: https://huggingface.co/convaiinnovations/laya-typed-decisions/tree/e929ae5cf69bc34259cd2f95c9e91145b818b1f0
-- Encoder base ModernBERT-large: https://huggingface.co/answerdotai/ModernBERT-large
-- Herramienta de empaquetado tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Paquete hermano con la misma API: https://huggingface.co/tt-hous/laya-p150
-- Referencias de código y resultados citadas en la tarjeta (rutas locales del autor, no enlazables): `doc/release/RUN_NOTES.md`, `/home/hous/dev/laya/evals/results/package_laya-typed-decisions-p150_p150_b2_20261006T022244Z`, `shim/laya_tt_backend.py`, `server/sanity_reference_typed_decisions.json`
-- La búsqueda web realizada no devolvió enlaces relevantes sobre este modelo; los resultados obtenidos correspondían a sitios no relacionados (TikTok, YouTube y otros) y se han descartado.
+- Paquete en Hugging Face: https://huggingface.co/tt-hous/laya-typed-decisions-p150
+- Modelo original: https://huggingface.co/convaiinnovations/laya-typed-decisions
+- Modelo base del fine-tune: https://huggingface.co/answerdotai/ModernBERT-large
+- Revision de pesos servida: e929ae5cf69bc34259cd2f95c9e91145b818b1f0
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Prerrequisitos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Dataset de entrenamiento (split LocalLLaMA/typed-decisions): no disponible como enlace en la informacion proporcionada

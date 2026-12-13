@@ -41,31 +41,5 @@
   "renamed_to": "MLL-Lab/LAGEN-models",
   "renamed_at": "2026-11-13T06:21:53.274Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "What Is Latency? | How to Fix Latency - Cloudflare",
-      "url": "https://www.cloudflare.com/learning/performance/glossary/what-is-latency/",
-      "snippet": "High latency has a negative effect on user experience. Learn how to fix latency, and learn the differences between latency, …"
-    },
-    {
-      "title": "Latency (engineering) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Latency_%28engineering%29",
-      "snippet": "Latency is physically a consequence of the limited velocity at which any physical interaction can propagate. The magnitude of this …"
-    },
-    {
-      "title": "What is Latency? - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/computer-networks/what-is-latency/",
-      "snippet": "Jul 23, 2025 · Operational Latency: Operational Latency can be described as the time taken during operations if they are performed …"
-    },
-    {
-      "title": "What is latency? - IBM",
-      "url": "https://www.ibm.com/think/topics/latency",
-      "snippet": "May 3, 2022 · What is latency? Latency is a measurement of delay in a system. Network latency is the amount of time it takes for …"
-    },
-    {
-      "title": "What is Latency & Can I Improve It? | TestMySpeed.com",
-      "url": "https://www.testmyspeed.com/insights/what-is-latency",
-      "snippet": "Apr 28, 2026 · What is latency (ping)? Learn how latency works, what good ping looks like, and how to optimize it to fix choppy calls, …"
-    }
-  ]
+  "sources": []
 }

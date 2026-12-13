@@ -2,86 +2,93 @@
 
 ## Resumen
 
-Qwen2.5-0.5B-Eylaf-Task5 es un modelo derivado de la familia Qwen2.5, concretamente del checkpoint base Qwen2.5-0.5B desarrollado por Alibaba Cloud. El autor identificado en Hugging Face es hager345 y el modelo se publica bajo licencia Apache 2.0. Por el nombre y la ausencia de documentación, parece tratarse de un ajuste fino (fine-tuning) orientado a una tarea concreta, probablemente de carácter experimental o educativo, más que de un modelo de propósito general.
+Qwen2.5-0.5B-Eylaf-Task5 es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario hager345 sobre el modelo base Qwen2.5-0.5B-Instruct en su variante cuantizada de Unsloth (bnb-4bit). No se trata de un modelo entrenado desde cero, sino de un ajuste fino supervisado (SFT) mediante PEFT y TRL que modifica los pesos del modelo base para una tarea concreta no especificada en la model card. El repositorio tiene un tamano de 0,0 GB, lo que es coherente con un adaptador de bajo rango que solo almacena las matrices A y B de las capas adaptadas.
 
-La model card publicada no contiene información sustantiva: solo declara la licencia. No se especifican datos de entrenamiento, idiomas, arquitectura concreta del ajuste, hiperparámetros ni resultados de evaluación. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que sugiere un uso muy limitado o un estado inicial de publicación.
+El modelo hereda la arquitectura transformer decoder-only del Qwen2.5-0.5B-Instruct original, con aproximadamente 494 millones de parametros y una ventana de contexto de 32.768 tokens segun la documentacion oficial de la familia Qwen2.5. La relevancia de este artefacto es limitada fuera de su contexto de publicacion: se trata de un experimento de ajuste fino con 16 descargas y sin documentacion tecnica sustantiva, por lo que debe evaluarse con cautela antes de cualquier uso en produccion.
 
-La relevancia de esta ficha es, por tanto, acotada: sirve para documentar lo que se sabe (la base Qwen2.5-0.5B, licencia permisiva, tamaño muy reducido) y para señalar explícitamente qué falta por conocer antes de considerar su uso en producción. Cualquier evaluación seria del modelo requiere inspeccionar los pesos y reproducir pruebas, dado que el autor no aporta métricas.
+La licencia declarada es Apache 2.0, heredada del modelo base, lo que permite uso comercial del adaptador siempre que se respeten las condiciones de la licencia original de Qwen2.5. El pipeline declarado es text-generation y la libreria de carga es PEFT, lo que implica que para utilizarlo es necesario cargar primero el modelo base y despues aplicar el adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B; detalles del ajuste no disponibles) |
-| Parametros totales | 0,5 mil millones (aproximado, segun la base Qwen2.5-0.5B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la model card; la base Qwen2.5-0.5B soporta hasta 32 768 tokens |
-| Tipos de cuantizacion | no disponible en el repositorio; la base admite cuantizacion a 8 y 4 bits (GGUF, AWQ, GPTQ) mediante herramientas externas |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se indica safetensors, GGUF ni otros) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct) con adaptador LoRA |
+| Parametros totales | ~494 M (modelo base Qwen2.5-0.5B); parametros del adaptador no disponibles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-0.5B) |
+| Tipos de cuantizacion | El adaptador se entrena sobre base bnb-4bit; cuantizaciones del adaptador no disponibles |
+| Idiomas soportados | no disponible en la model card (el modelo base Qwen2.5 soporta multiples idiomas, incluido castellano) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura específica del ajuste. El modelo base Qwen2.5-0.5B es un transformer decoder-only con atención de múltiples cabezas, normalización RMSNorm, activación SwiGLU, embeddings rotatorios (RoPE) y sesgo de atención QKV, con un vocabulario de aproximadamente 151 000 tokens. El contexto nativo de la base es de 32 768 tokens, ampliable mediante técnicas como YaRN, aunque no se confirma que el ajuste conserve esa configuración.
+El adaptador se construye sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only con atencion causal estandar, RoPE para codificacion posicional y normalizacion RMSNorm. El modelo base emplea atencion con query-key normalization y sesgos en las proyecciones QKV, caracteristicas introducidas en la familia Qwen2.5. El adaptador LoRA congela los pesos del modelo base e inserta matrices de bajo rango en las capas de atencion y feed-forward, de modo que solo se entrenan unos pocos millones de parametros adicionales.
 
-Tampoco se documentan los datos de entrenamiento del ajuste: no consta el número de tokens, la composición del dataset, si se empleó supervisión (SFT), preferencias (DPO/RLHF) o instrucciones sintéticas. El nombre "Task5" sugiere una asignación académica o un experimento numerado, pero es una inferencia y no un dato confirmado. No se han publicado innovaciones técnicas asociadas al modelo.
+El entrenamiento se realizo mediante SFT (supervised fine-tuning) con las librerias TRL y Unsloth, partiendo de la version cuantizada en 4 bits del modelo base. La model card no especifica el dataset de entrenamiento, el numero de tokens, la composicion de los datos, la configuracion de hiperparametros (rango del LoRA, alpha, learning rate, epochs) ni si se aplicaron tecnicas de alineacion adicionales como DPO o RLHF. Tampoco se documenta la innovacion tecnica concreta de la tarea "Eylaf-Task5" a la que alude el nombre del repositorio. Toda esta informacion figura como "More Information Needed" en la model card original.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, heredada de la base Qwen2.5-0.5B.
-- Razonamiento básico y respuesta a instrucciones, presumiblemente limitado por el tamaño del modelo.
-- Generación de código sencillo, aunque sin garantías de calidad para tareas complejas.
-- Capacidad multilingüe: la base Qwen2.5 cubre decenas de idiomas, pero no se confirma que el ajuste los preserve.
-- Soporte de tool calling y function calling: no disponible en la documentación.
-- Capacidades de agente y razonamiento multi-paso: no disponibles.
-- Modo thinking, visión o audio: no disponibles.
+- Generacion de texto conversacional, heredada del modelo base Qwen2.5-0.5B-Instruct.
+- Razonamiento basico y respuesta a instrucciones en formato chat, sujeto al ajuste fino realizado.
+- Generacion de codigo y matematicas sencillas, limitada por el tamano reducido del modelo base (0,5 B).
+- Soporte multilingue del modelo base (Qwen2.5 cubre chino, ingles, castellano, frances, portugues, aleman, italiano, ruso, japones, coreano, vietnamita, arabe y otros), aunque el adaptador puede haber alterado el equilibrio idiomatico.
+- Tool calling y function calling: no confirmado para este adaptador; el modelo base Qwen2.5-Instruct lo soporta de forma nativa.
+- Modo thinking o razonamiento extendido: no disponible en la familia Qwen2.5-0.5B-Instruct.
+- Vision y audio: no soportados (modelo exclusivamente de texto).
+- Capacidades especificas de la tarea "Eylaf-Task5": no disponibles.
 
 ## Casos de uso
 
-- Prototipado rápido de pipelines de NLP: el modelo, con 0,5 mil millones de parámetros, se puede cargar en una CPU o GPU de gama baja para validar flujos de inferencia antes de escalar a modelos mayores.
-- Clasificación y etiquetado de texto ligero: útil para tareas de categorización con pocos requisitos de razonamiento, siempre que se valide el comportamiento del ajuste con datos propios.
-- Generación de texto en entornos con recursos limitados: adecuado para dispositivos edge o contenedores pequeños donde un modelo mayor no cabe.
-- Experimentación educativa: el nombre "Task5" y la ausencia de métricas apuntan a un uso docente o de laboratorio, por lo que encaja en ejercicios de fine-tuning y evaluación.
-- Generación de respuestas cortas en asistentes de bajo coste: con contexto corto y consultas simples, el modelo puede servir como primera capa de un sistema, aunque requiere pruebas de calidad.
-- Pruebas de integración con librerías de inferencia (transformers, llama.cpp, vLLM): sirve para verificar compatibilidad de formatos y cuantizaciones antes de adoptar modelos mayores de la misma familia.
+- Prototipado rapido de asistentes conversacionales: el adaptador puede cargarse sobre el modelo base en una GPU de consumo para validar flujos de chat antes de invertir en modelos mayores.
+- Experimentacion academica con LoRA y PEFT: sirve como ejemplo reproducible de ajuste fino de un modelo de 0,5 B con Unsloth y TRL en entornos con recursos limitados.
+- Clasificacion o extraccion de informacion en dominios acotados: si el ajuste fino se realizo sobre una tarea concreta (no documentada), puede emplearse para ese dominio especifico tras validacion empirica.
+- Generacion de texto asistida en aplicaciones de bajo consumo: al requerir apenas unos pocos GB de VRAM, es viable en portatiles con GPU integrada o CPU mediante cuantizacion adicional.
+- Educacion y demos de IA generativa: util para talleres donde se necesite un modelo ligero que quepa en una unica GPU y responda en tiempo real.
+- Generacion de codigo en entornos de pruebas: el modelo base maneja tareas sencillas de programacion; el adaptador puede haberse especializado en un subconjunto, aunque no hay evidencia documentada.
+- Fine-tuning iterativo: el adaptador sirve como punto de partida para nuevos ciclos de SFT sobre el mismo modelo base sin reentrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones en MMLU, HumanEval, GSM8K ni en ningun otro conjunto de referencia, y no se proporcionan comparaciones con el modelo base ni con adaptadores similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en FP16 para los 0,5 mil millones de parámetros, más overhead de activaciones y caché KV; alrededor de 0,5 GB en cuantización de 4 bits.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tarjetas como RTX 3060, RTX 4060, T4 o incluso iGPU modernas pueden ejecutarlo.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU dedicada de los últimos años y en muchas integradas.
-- Opciones de despliegue: transformers, llama.cpp, Ollama, vLLM y TGI, siempre que los pesos estén en un formato compatible; el repositorio no especifica el formato.
-- Latencia y throughput estimados: no disponibles; por el tamaño, se espera una latencia baja en GPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: el modelo base en 4 bits ocupa aproximadamente 0,3-0,5 GB de pesos; con el adaptador y el overhead de activaciones, la inferencia cabe en menos de 2 GB de VRAM en la mayoria de configuraciones.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.). Para entrenamiento o ajuste adicional, se recomienda al menos 8 GB (RTX 3060, RTX 4070).
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna e incluso en CPU con llama.cpp u Ollama tras convertir el modelo fusionado a GGUF.
+- Opciones de despliegue: transformers + PEFT (carga nativa del adaptador), vLLM (requiere fusionar el adaptador con el modelo base), llama.cpp/Ollama (previa fusion y conversion a GGUF), TGI (previa fusion).
+- Latencia y throughput estimados: no disponibles. Para un modelo de 0,5 B en una RTX 4090 se espera un throughput del orden de miles de tokens por segundo, pero no se han publicado mediciones para este adaptador concreto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen2.5-0.5B-Eylaf-Task5 | ~0,5 B | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-0.5B (base) | 0,5 B | 32 768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| SmolLM2-360M | 0,36 B | 8 192 tokens | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2 048 tokens | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B-Eylaf-Task5 (este) | ~494 M + LoRA | 32.768 | apache-2.0 | Hugging Face, 16 descargas |
+| Qwen2.5-0.5B-Instruct (base) | ~494 M | 32.768 | apache-2.0 | Hugging Face, ampliamente usado |
+| SmolLM2-360M-Instruct | ~360 M | 8.192 | apache-2.0 | Hugging Face |
+| Llama-3.2-1B-Instruct | ~1,2 B | 128.000 | Llama 3.2 Community License | Hugging Face, gated |
 
-La comparación se limita a parámetros, contexto y licencia, ya que no hay datos de rendimiento del modelo evaluado.
+La comparativa de rendimiento no esta disponible: no se han publicado benchmarks del adaptador ni del modelo base en la informacion proporcionada. En terminos de tamano y contexto, el adaptador se situa en la misma liga que SmolLM2-360M y por debajo de Llama-3.2-1B en parametros, aunque con una ventana de contexto superior a SmolLM2. La licencia Apache 2.0 es mas permisiva que la de Llama-3.2.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay información sobre datos de entrenamiento, idiomas ni evaluación, lo que impide garantizar su comportamiento.
-- Riesgo elevado de alucinación y respuestas incoherentes, especialmente por el tamaño reducido de la base y la falta de validación del ajuste.
-- Posibles sesgos heredados de los datos de la base Qwen2.5 y del dataset de ajuste, que se desconoce.
-- Limitaciones de contexto e idioma no verificadas; no se puede asumir que el ajuste conserve las capacidades multilingües de la base.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Sin descargas ni interacciones registradas: no hay evidencia de uso en producción ni de validación por parte de la comunidad.
-- Antes de usarlo en producción, es imprescindible inspeccionar los pesos, verificar el formato y ejecutar una batería de pruebas propia.
+- La model card esta practicamente vacia: no se documenta la tarea objetivo, el dataset, los hiperparametros ni las metricas de evaluacion, lo que impide reproducir el ajuste o validar su calidad.
+- Riesgo elevado de alucinacion y de respuestas incoherentes, especialmente por el tamano reducido del modelo base (0,5 B) y la falta de evaluacion publicada.
+- Sesgos desconocidos: al no documentarse el dataset de SFT, no es posible caracterizar los sesgos introducidos por el ajuste fino.
+- El adaptador puede haber degradado capacidades del modelo base (multilinguismo, tool calling, instrucciones generales) si el SFT se realizo sobre un dominio muy estrecho.
+- Requiere cargar el modelo base en 4 bits (unsloth/Qwen2.5-0.5B-Instruct-unsloth-bnb-4bit) para funcionar tal cual; la fusion con otras variantes del modelo base puede alterar el comportamiento.
+- Aunque la licencia declarada es Apache 2.0, conviene verificar que el modelo base y los datos de entrenamiento respeten esa licencia antes de un uso comercial.
+- No apto para produccion sin una evaluacion exhaustiva previa en el dominio objetivo: la ausencia de benchmarks y de documentacion lo desaconseja para casos de uso criticos.
+- Fecha de creacion del repositorio (2026-12-10) posterior a la fecha actual de redaccion: conviene verificar la integridad y procedencia del artefacto antes de descargarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hager345/Qwen2.5-0.5B-Eylaf-Task5
-- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Repositorio oficial de Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Paper técnico de Qwen2.5: https://arxiv.org/abs/2412.15115
+- Repositorio Hugging Face: https://huggingface.co/hager345/Qwen2.5-0.5B-Eylaf-Task5
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen2.5-0.5B-Instruct-unsloth-bnb-4bit
+- Modelo original Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Paper de referencia sobre impacto ambiental (citado en la model card): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact
+- Documentacion de PEFT: https://huggingface.co/docs/peft
+- Documentacion de TRL: https://huggingface.co/docs/trl
+- Documentacion de Unsloth: https://docs.unsloth.ai

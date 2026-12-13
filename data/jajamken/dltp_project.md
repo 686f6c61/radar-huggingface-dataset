@@ -2,99 +2,102 @@
 
 ## Resumen
 
-`jajamken/DLTP_project` no es un modelo completo, sino un conjunto de dos adaptadores LoRA (librería PEFT) entrenados sobre `Qwen/Qwen2.5-Coder-7B-Instruct`. Lo publica el usuario jajamken como proyecto de la asignatura IE 643 (equipo "Tired Perceptron"). El problema que aborda es la edición de programas CAD escritos en CadQuery a partir de instrucciones en lenguaje natural: el usuario describe un cambio sobre una pieza o un script y el modelo devuelve el programa modificado.
+DLTP_project es un conjunto de adaptadores LoRA publicados por el usuario jajamken sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct. El proyecto corresponde a un trabajo de curso (IE 643, equipo Tired Perceptron) centrado en la edicion de programas CAD en lenguaje natural: el modelo recibe una instruccion en lenguaje natural junto con un programa CadQuery y debe devolver una modificacion del mismo. Se publican dos variantes iniciales: `patch_lora`, que responde con un diff unificado que edita el programa, y `rewrite_lora`, que reescribe el programa completo como linea base.
 
-El repositorio contiene dos variantes con el mismo entrenamiento: `patch_lora/`, que responde con un diff unificado que edita el programa CadQuery, y `rewrite_lora/`, que responde con el programa completo reescrito y se usa como línea base. La comparación entre ambos paradigmas (parche frente a reescritura) es el eje del proyecto.
+Sobre esa base se anaden cuatro adaptadores de segunda etapa (`patch_lora_v2`, `patch_lora_v2_sft`, `patch_lora_v2_grpo` y el propio `patch_lora` original) entrenados con programas reestilizados para parecerse a los de BenchCAD, incluyendo una rama optimizada con GRPO frente a una rama de control con SFT. El interes actual reside en que documenta un pipeline completo de ajuste fino con PEFT sobre un modelo de codigo de 7B, con evaluacion cuantitativa mediante IoU normalizado de solidos CAD y una comparacion controlada entre SFT y GRPO sobre los mismos prompts.
 
-Su relevancia es acotada pero interesante: explora la edición de código mediante diffs en un dominio poco cubierto por los modelos generalistas, el diseño paramétrico. Ahora bien, se trata de un artefacto de curso, sin licencia declarada, sin benchmarks publicados y sin validación de la comunidad (0 descargas, 0 likes en el momento de redactar esta ficha).
+El repositorio es de tipo adapter (0,8 GB), no contiene pesos completos del modelo base y no declara licencia ni idiomas. Es un artefacto de investigacion academica, no un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre un transformer decoder-only: `Qwen/Qwen2.5-Coder-7B-Instruct`. LoRA de rango 16 y alpha 32 aplicado a las proyecciones q/k/v/o y gate/up/down |
-| Parametros totales | 7B en el modelo base (según el identificador del modelo); el número de parámetros del adaptador no se declara en la información disponible. El repositorio ocupa 0,3 GB e incluye los dos adaptadores |
-| Parametros activos | No aplica: no es un modelo MoE, es un adaptador LoRA sobre un transformer denso |
-| Longitud de contexto | No disponible en la información proporcionada; viene determinada por el modelo base Qwen2.5-Coder-7B-Instruct (consultar su model card) |
-| Tipos de cuantizacion | No declarados. Al ser adaptadores en safetensors, la cuantización se aplicaría al modelo base al cargarlo o fusionarlo (por ejemplo, 8-bit o 4-bit), no al adaptador en sí |
-| Idiomas soportados | No disponibles: no se declaran en la model card ni en los metadatos de Hugging Face |
-| Licencia | No disponible: no se especifica ni en la model card ni en los metadatos de Hugging Face |
-| Formato de pesos | safetensors (adaptadores PEFT). Dos subcarpetas: `patch_lora/` y `rewrite_lora/` |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-7B-Instruct |
+| Parametros totales | 7B en el modelo base; los adaptadores LoRA no declaran recuento propio |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (heredada del modelo base, no especificada) |
+| Tipos de cuantizacion | no disponible (los adaptadores se cargan en bf16 segun el ejemplo; cuantizacion del base no documentada) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptadores PEFT); requiere el modelo base Qwen/Qwen2.5-Coder-7B-Instruct |
+
+Detalles del entrenamiento LoRA: r=16, alpha=32, dropout 0,05, aplicado a las proyecciones q/k/v/o/gate/up/down.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste por LoRA sobre `Qwen2.5-Coder-7B-Instruct`, un transformer decoder-only orientado a código. Los adaptadores se aplican sobre las proyecciones de atención q/k/v/o y sobre las proyecciones gate/up/down del bloque MLP. La configuración de LoRA es r=16, alpha=32 y dropout 0,05. No se modifica ni se sustituye la arquitectura del modelo base; el repositorio solo contiene los pesos de los adaptadores.
+El modelo base es Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7B parametros orientado a codigo. Sobre el se aplican adaptadores LoRA de rango 16 y alpha 32 con dropout 0,05 en las proyecciones de atencion y MLP (q, k, v, o, gate, up, down). La etapa 1 entrena sobre 27.839 tripletas (instruccion, programa original, programa editado) durante 1 epoca, con learning rate 2e-4, scheduler coseno, 3% de warmup, batch efectivo 32, precision bf16 y calculo de perdida unicamente sobre la respuesta. La variante `patch_lora` produce un diff unificado; `rewrite_lora` produce el programa completo como linea base.
 
-El entrenamiento es idéntico para las dos variantes: 1 epoch sobre 27.839 tripletes (dataset `jajamken/DLTP_project`), learning rate 2e-4 con scheduler coseno y 3 % de warmup, batch efectivo de 32 en bf16, y cálculo de la pérdida únicamente sobre la respuesta (loss solo en el completion). La diferencia entre `patch_lora` y `rewrite_lora` está en el formato de la respuesta objetivo: diff unificado frente a programa completo. El formato exacto del prompt no se reproduce en la model card; se remite a `prompts.py` del código del proyecto, lo que implica una dependencia fuerte de esa plantilla en inferencia.
-
-No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, RLHF/DPO u otras fases de alineamiento posteriores al ajuste supervisado).
+La etapa 2 parte de `patch_lora` y reentrena sobre programas reestilizados al formato de BenchCAD (valores dentro de las llamadas, nombres de parametros solo en una cabecera de comentario y `show_object(result)` al final). `patch_lora_v2` hace SFT sobre 2.871 programas durante 2 epocas; `patch_lora_v2_sft` hace SFT sobre 1.503 prompts durante 2 epocas; `patch_lora_v2_grpo` aplica GRPO sobre esos mismos 1.503 prompts durante 2 epocas (188 pasos de 16 prompts con 8 respuestas muestreadas, lr 2e-5 constante, sin KL). La recompensa combina 0,5 x IoU normalizado del solido editado respecto al objetivo mas 0,5 si la forma es correcta. Los 1.503 prompts se seleccionan porque las 8 respuestas muestreadas de `patch_lora_v2` no obtienen todas la misma recompensa, condicion necesaria para que GRPO aporte senal.
 
 ## Capacidades
 
-- Edición de programas CAD escritos en CadQuery a partir de instrucciones en lenguaje natural.
-- Generación de parches en formato unified diff (`patch_lora`) que modifican un fichero existente en lugar de reescribirlo.
-- Reescritura completa del programa editado (`rewrite_lora`), pensada como línea base del experimento.
-- Comprensión de código Python y de la estructura de un programa paramétrico de CadQuery (operaciones de boceto, extrusión, operaciones booleanas, parámetros de cotas).
-- Capacidades heredadas del modelo base Qwen2.5-Coder-7B-Instruct (generación de código general, seguimiento de instrucciones): no se han evaluado en esta ficha ni se documentan en la información disponible.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Edicion de programas CadQuery a partir de instrucciones en lenguaje natural, devolviendo un diff unificado (`patch_lora` y variantes) o el programa completo (`rewrite_lora`).
+- Generacion y comprension de codigo Python en el dominio de modelado CAD parametrico.
+- Razonamiento de multiples pasos implicito en la tarea de edicion: localizar la parte del programa que hay que cambiar, aplicar el cambio y mantener la coherencia sintactica del resto.
+- Alineacion geometrica con el objetivo: las variantes de etapa 2 se optimizan para maximizar el IoU del solido resultante, no solo la similitud textual del codigo.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes: no disponible.
+- Capacidades multilingues: no disponibles (no declaradas).
+- Capacidades especiales: ninguna declarada (sin vision, audio ni modo de razonamiento explicito).
 
 ## Casos de uso
 
-- Edición asistida de piezas paramétricas: un ingeniero describe en lenguaje natural un cambio ("aumenta el radio del agujero a 4 mm y desplaza el patrón 10 mm en X") y `patch_lora` devuelve un diff aplicable sobre el script CadQuery existente, lo que evita regenerar el programa completo y facilita la revisión del cambio.
-- Revisión de cambios en un editor o IDE: el diff generado se puede previsualizar y validar con `git apply --check` o `patch --dry-run` antes de aceptarlo, de modo que el ingeniero ve exactamente qué líneas se modifican.
-- Refactorizaciones repetitivas por lotes: aplicar consignas homogéneas (cambiar tolerancias, normalizar nombres de parámetros, sustituir una primitiva por otra) sobre una colección de scripts CadQuery, revisando cada parche antes de integrarlo.
-- Generación de variantes de diseño: a partir de un programa base, pedir modificaciones de dimensiones o de número de instancias de un patrón y obtener el parche correspondiente para cada variante.
-- Integración en un pipeline de CI para geometría: ejecutar el modelo sobre los scripts del repositorio, aplicar los parches en una rama y lanzar la validación geométrica o el renderizado como test automático.
-- Investigación sobre edición de código: comparar empíricamente el paradigma diff frente al de reescritura completa usando las dos variantes con el mismo entrenamiento, lo que permite aislar el efecto del formato de salida.
-- Docencia y material de curso: ejemplo reproducible de fine-tuning con LoRA (r=16, alpha=32), entrenamiento con pérdida solo en la respuesta y evaluación de formatos de salida en un dominio acotado.
-- Control de versiones semántico: usar los diffs como unidad de cambio revisable en un flujo tipo git, con trazabilidad de qué instrucción en lenguaje natural produjo cada modificación del programa CAD.
+- Edicion asistida de modelos CAD en un editor: el adaptador `patch_lora_v2_grpo` recibe el programa CadQuery actual y una instruccion como "anade un taladro pasante de 5 mm en el centro" y devuelve un diff aplicable, lo que permite integrarlo en un flujo de revision donde el usuario acepta o rechaza el parche.
+- Automatizacion de variantes de diseno: dado un programa base, generar ediciones parametrizadas (cambiar radios, alturas, numero de nervios) y validar el solido resultante con OpenCascade antes de aceptar el cambio.
+- Evaluacion de metodos de ajuste fino: el par `patch_lora_v2_sft` / `patch_lora_v2_grpo` sirve como caso de estudio reproducible de SFT frente a GRPO con la misma receta de prompts, util para investigadores que comparan tecnicas de RL sobre modelos de codigo.
+- Generacion de parches de codigo verificables: el formato de diff unificado facilita la aplicacion automatica y el rechazo limpio cuando el parche no aplica, lo que encaja en pipelines de CI que ejecutan tests sobre el programa editado.
+- Prototipado docente: el repositorio documenta el pipeline completo (dataset de tripletas, prompts, receta LoRA, evaluador con IoU exacto) y puede reutilizarse como material de practicas en cursos de ajuste fino.
+- Investigacion en recompensas geometricas: el esquema de recompensa basado en IoU normalizado y forma correcta es reutilizable para entrenar con RL otros modelos que generen geometria o codigo con salida verificable.
+- Linea base para edicion de codigo estructurado: la variante `rewrite_lora` permite comparar reescritura completa frente a parcheo en tareas donde el diff reduce el coste de validacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación (ni exactitud de parches aplicables, ni comparación cuantitativa entre `patch_lora` y `rewrite_lora`, ni resultados en MMLU, HumanEval, GSM8K u otros). Tampoco se aportan métricas específicas del dominio, como tasa de diffs que aplican correctamente o similitud geométrica entre el modelo CAD original y el editado.
+Resultados publicados en la model card con decodificacion greedy y IoU exacto normalizado (mayor es mejor). La metrica propia es clip((IoU(editado, objetivo) - IoU(original, objetivo)) / (1 - IoU(original, objetivo)), 0, 1); un parche o programa que falla cuenta como 0.
+
+| Adaptador | BenchCAD edit-bench (748) | T1 | T2 | T3 | T4 | T5 | Test split propio (2.800) |
+|---|---|---|---|---|---|---|---|
+| `patch_lora/` | 0,119 | 0,401 | 0,010 | 0,035 | 0,039 | 0,017 | 0,947 |
+| `patch_lora_v2/` | 0,314 | 0,450 | 0,855 | 0,300 | 0,117 | 0,053 | 0,831 |
+| `patch_lora_v2_sft/` | 0,314 | 0,414 | 0,795 | 0,378 | 0,139 | 0,043 | 0,879 |
+| `patch_lora_v2_grpo/` | 0,469 | 0,742 | 0,878 | 0,513 | 0,277 | 0,080 | 0,936 |
+
+El autor advierte que la puntuacion se obtiene con su propio evaluador, no con el harness de BenchCAD: usa IoU exacto de OpenCascade en lugar del IoU voxelizado de BenchCAD y toma como pieza el solido que el programa renderiza (el ultimo objeto pasado a `show_object`), mientras que el harness de BenchCAD exporta la variable `result`. Por tanto, estos numeros no son comparables con la tabla del paper de BenchCAD. La comparacion pareada GRPO frente a SFT sobre los mismos prompts da 172 tareas mejores y 44 peores (test de signos p = 4,5e-19).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo base de 7B, en bf16/fp16 los pesos ocupan del orden de 14-15 GB, a lo que hay que sumar caché KV y activaciones; en la práctica se recomienda un mínimo de 16-18 GB para inferencia en bf16 sin cuantizar. En 8-bit, alrededor de 8-9 GB; en 4-bit, alrededor de 5-6 GB. Son estimaciones a partir del tamaño del modelo base, no cifras publicadas por el autor.
-- GPU recomendadas: A100 40 GB u 80 GB, H100, L40S o similares para despliegue en bf16 con concurrencia; RTX 4090 o RTX 3090 (24 GB) para inferencia en bf16 de un solo usuario.
-- Cabe en GPU de consumo: sí. En 24 GB (RTX 4090, RTX 3090) en bf16; en 16 GB (RTX 4080, RTX 4070 Ti Super) con cuantización de 8 bits; en 8-12 GB con cuantización de 4 bits y contextos cortos.
-- Opciones de despliegue: la vía documentada en la model card es `transformers` + `peft` (`PeftModel.from_pretrained` con `subfolder="patch_lora"`). Para servir en producción, vLLM y TGI admiten adaptadores LoRA, aunque la compatibilidad con esta configuración concreta no está verificada en la información disponible. Para llama.cpp u Ollama sería necesario fusionar el adaptador con el modelo base (`merge_and_unload`) y convertir el resultado a GGUF.
-- Latencia y throughput: no disponibles. Al ser un modelo de 7B, el coste por token es el habitual en esa clase de tamaño, pero no hay mediciones publicadas para estos adaptadores.
+- VRAM estimada para inferencia: los adaptadores se cargan sobre Qwen2.5-Coder-7B-Instruct en bf16, lo que requiere aproximadamente 14-16 GB de VRAM para los pesos del base mas overhead de activaciones y contexto. Con cuantizacion de 4 bits del base (no documentada por el autor) se podria bajar a unos 5-6 GB, pero no se ha validado en la model card.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para servir con vLLM o TGI; una RTX 4090 (24 GB) es suficiente para inferencia en bf16 de una sola instancia.
+- GPU de consumo: cabe en RTX 4090, RTX 3090 (24 GB) y, con cuantizacion, en GPUs de 8-12 GB, aunque sin datos publicados de calidad tras cuantizar.
+- Opciones de despliegue: transformers + peft (unica ruta documentada, con `PeftModel.from_pretrained` y `subfolder`), potencialmente fusionando el adaptador con el base para servir con vLLM o TGI; llama.cpp y Ollama requeririan conversion a GGUF del modelo fusionado, no documentada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de alternativas comparables documentadas en la información proporcionada. La comparación posible se limita a las dos variantes del propio repositorio y al modelo base sin adaptar:
-
-| Modelo | Parametros | Contexto | Enfoque de salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `jajamken/DLTP_project` (`patch_lora`) | 7B base + LoRA r=16 | No disponible (la del modelo base) | Diff unificado sobre el programa CadQuery | No disponible | Hugging Face, 0 descargas, 0 likes |
-| `jajamken/DLTP_project` (`rewrite_lora`) | 7B base + LoRA r=16 | No disponible (la del modelo base) | Programa completo reescrito | No disponible | Hugging Face, 0 descargas, 0 likes |
-| `Qwen/Qwen2.5-Coder-7B-Instruct` (sin adaptador) | 7B | No disponible en esta ficha (consultar su model card) | Programa completo generado desde cero | No verificada en la información disponible | Hugging Face, modelo base público |
+| DLTP_project (este) | 7B base + LoRA r=16 | no disponible | Edicion de CAD via diff o reescritura, SFT y GRPO | no disponible | Hugging Face, 0 descargas |
+| Qwen2.5-Coder-7B-Instruct | 7B | 32.768 tokens (segun su model card publica) | Modelo de codigo generalista | Apache 2.0 (segun su model card publica) | Ampliamente disponible |
+| Adaptadores LoRA de codigo sobre Qwen2.5-Coder | 7B base + LoRA | depende del base | Ajuste especifico de dominio | variable | Hugging Face |
 
-No se identifican en la información proporcionada otros adaptadores públicos de edición de CAD mediante diffs con los que establecer una comparación rigurosa.
+La comparativa directa con otros adaptadores de edicion CAD no esta disponible en la informacion proporcionada. Frente al modelo base, la diferencia relevante es la especializacion en el dominio CadQuery y el formato de salida en diff, a costa de perder generalidad fuera de esa tarea.
 
 ## Limitaciones y advertencias
 
-- Es un proyecto de curso (IE 643, equipo "Tired Perceptron"), no un modelo validado para producción; no hay evaluación publicada de su calidad.
-- No se declara licencia, ni en la model card ni en los metadatos de Hugging Face. No se puede asumir uso comercial sin aclaración previa del autor y sin verificar la licencia del modelo base.
-- Ausencia total de tracción: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso independiente ni de revisión por terceros.
-- Fuerte dependencia del formato de prompt: la model card remite a `prompts.py` del proyecto. Fuera de esa plantilla exacta, el comportamiento del adaptador es incierto.
-- Riesgo de diffs inválidos: los parches unificados pueden contener hunks con contexto incorrecto o números de línea desajustados y no aplicar. Es obligatorio validar cada parche con `git apply --check` o `patch --dry-run` antes de usarlo.
-- Riesgo de alucinación en la API de CadQuery: el modelo puede invocar funciones o argumentos inexistentes, o generar operaciones geométricamente inválidas aunque el código sea sintácticamente correcto.
-- Entrenamiento limitado: 1 epoch sobre 27.839 tripletes, sin datos sobre diversidad del dataset ni sobre el dominio de piezas cubierto; existe riesgo de sobreajuste al estilo de los programas de entrenamiento.
-- Cobertura de dominio estrecha: está ajustado para edición de CadQuery, no para CAD genérico ni para otros lenguajes o frameworks de geometría.
-- Longitud de contexto limitada por el modelo base: los programas CAD largos, o los ficheros con mucho contexto alrededor del cambio, pueden no caber en la ventana o degradar la calidad del diff.
-- Idiomas no declarados: no hay garantía de comportamiento consistente en castellano ni en idiomas distintos del usado en el dataset de entrenamiento.
-- Dos adaptadores en un mismo repositorio: es imprescindible indicar `subfolder` al cargar (`patch_lora` o `rewrite_lora`); una carga sin subcarpeta fallará o dará un resultado no deseado.
-- Fecha de creación del repositorio en los metadatos de Hugging Face: 2026-10-24, dato que conviene verificar si se cita el proyecto.
+- Artefacto de curso academico: no hay licencia declarada, lo que impide asumir permisos de uso comercial; hay que consultar la licencia del modelo base (Apache 2.0 segun su model card publica) y la del adaptador, que no consta.
+- El repositorio no incluye los pesos completos: requiere descargar Qwen2.5-Coder-7B-Instruct por separado y cargar el adaptador con PEFT.
+- Evaluacion con harness propio y metrica distinta a la de BenchCAD: los numeros no son comparables con la literatura publicada sobre ese benchmark.
+- El rendimiento en el test split propio cae al pasar de `patch_lora` (0,947) a las variantes de etapa 2 (0,831-0,936), lo que sugiere un cierto sobreajuste al estilo de BenchCAD en detrimento de la distribucion original.
+- Las tareas T2 y T5 muestran valores bajos incluso en la mejor variante (0,878 y 0,080), lo que indica que ciertos tipos de edicion siguen siendo fragiles.
+- Riesgo de alucinacion en la generacion de codigo: un diff sintacticamente valido puede producir geometria incorrecta; es imprescindible validar ejecutando el programa y midiendo el solido resultante.
+- Sin datos sobre sesgos, idiomas soportados ni comportamiento fuera del dominio CAD.
+- Sin informacion sobre latencia, throughput ni calidad tras cuantizacion, lo que limita la planificacion de un despliegue en produccion.
+- El uso de `dtype="bfloat16"` en el ejemplo de carga requiere hardware con soporte bf16; en GPUs anteriores a Ampere habria que adaptar el tipo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jajamken/DLTP_project
-- Dataset del proyecto (referenciado en la model card como `jajamken/DLTP_project`): https://huggingface.co/datasets/jajamken/DLTP_project
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Librería PEFT (indicada en los metadatos del modelo): https://github.com/huggingface/peft
-- Los resultados de búsqueda web proporcionados no guardan relación con el modelo: corresponden a la ciudad francesa de Cahors y a sus páginas turísticas e institucionales. No se han encontrado papers, blogs, repositorios ni demos adicionales del proyecto en la información disponible.
+- Dataset referenciado en la model card: https://huggingface.co/datasets/jajamken/DLTP_project
+- Paper de BenchCAD: no disponible en la informacion proporcionada
+- Repositorio de codigo del proyecto (prompts.py): no disponible en la informacion proporcionada
+- Demo: no disponible

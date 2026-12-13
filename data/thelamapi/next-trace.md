@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Next Trace es un modelo de recuperación de evidencia para question answering desarrollado por el usuario thelamapi (proyecto Next Lab). No es un modelo generativo de lenguaje: su tarea es, dado un documento y una pregunta en turco o inglés, identificar la frase o frases del documento que sustentan la respuesta, o bien declarar explícitamente que el documento no contiene evidencia suficiente para responder (abstención). Se implementa como un reranker aprendido de 18 características léxicas ligeras de idioma sobre una red MLP, combinado con una cabeza de answerability basada en regresión logística, y se compara contra una línea base BM25.
+Next Trace es un modelo de recuperación de evidencia (evidence retrieval) para tareas de question answering, desarrollado por el usuario thelamapi bajo la etiqueta next-lab. No es un modelo generativo ni un transformer de gran escala: es un reranker aprendido compuesto por 18 características léxicas y un perceptrón multicapa (MLP) de tres capas, acompañado de una cabeza de respuesta (answerability head) implementada como regresión logística sobre 9 características documentales. Su función es localizar la frase o frases de un documento en las que se sustenta la respuesta a una pregunta, o declarar explícitamente que el documento no contiene evidencia suficiente.
 
-El modelo es relevante ahora porque aborda dos problemas prácticos de los sistemas RAG: la localización de evidencia verificable (citabilidad) y la abstención calibrada ante preguntas sin respuesta en el documento. Su enfoque es deliberadamente ligero: no requiere GPU para inferencia (la librería declarada es numpy y existe un port a JavaScript que corre íntegramente en el navegador), lo que lo hace atractivo para despliegues con requisitos de latencia y coste bajos. El soporte de turco es zero-shot: no se usó texto turco en entrenamiento ni en el ajuste de umbrales.
+El modelo aborda un problema concreto: la abstención fiable en sistemas de QA extractivo. En lugar de generar texto, devuelve la posición de la evidencia y decide si debe responder o abstenerse, lo que lo hace útil como componente de verificación en pipelines RAG. Está entrenado sobre SQuAD 2.0 (inglés) y evaluado en XQuAD (inglés y turco), con soporte declarado para turco e inglés; el turco se trata en régimen zero-shot, sin texto turco en entrenamiento ni en el ajuste de umbrales.
 
-La ficha se basa exclusivamente en la model card publicada. No hay información sobre el número de parámetros del modelo, el volumen de datos de entrenamiento más allá de los splits de SQuAD 2.0, ni resultados de benchmarks estándar de QA generativo, por lo que esos datos se indican como no disponibles.
+La relevancia actual reside en su enfoque ligero: se ejecuta íntegramente en el navegador mediante un port a JavaScript, con paridad numérica verificada frente a la implementación de referencia (diferencia absoluta máxima de 1.665e-16 en 9 documentos). La licencia es CC BY-SA 4.0 y la librería declarada es numpy, lo que refleja que no depende de frameworks de deep learning pesados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Reranker de frases: MLP 18→32→32→1 (BCE) + cabeza de answerability por regresión logística sobre 9 características de documento |
-| Parametros totales | no disponible (MLP de 18→32→32→1 y regresión logística; el autor no publica el recuento) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre documentos completos; las estadísticas BM25 se diluyen en documentos largos según el autor) |
-| Tipos de cuantizacion | no disponible (inferencia en numpy; port a JavaScript en el navegador) |
-| Idiomas soportados | tr (turco, zero-shot), en (inglés) |
-| Licencia | cc-by-sa-4.0 |
-| Formato de pesos | no disponible (librería numpy; no se especifica formato de serialización) |
+| Arquitectura | Reranker léxico: 18 características → MLP 18→32→32→1 (BCE) + cabeza de respuesta logística sobre 9 características documentales |
+| Parametros totales | No disponible (MLP de 18→32→32→1 más regresión logística de 9 entradas; el autor no publica el recuento exacto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa documentos completos por frases; sin ventana declarada) |
+| Tipos de cuantizacion | No disponible (no aplica; pesos de red minúscula en numpy) |
+| Idiomas soportados | Turco (tr) e inglés (en); el turco es zero-shot |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | No disponible (librería numpy; port a JavaScript para el Space) |
 
 ## Arquitectura y entrenamiento
 
-El sistema consta de dos componentes. El primero es un reranker de frases que puntúa cada frase del documento combinando 18 características: BM25 normalizado y por rango, masa IDF de términos emparejados y ausentes, mejor término clave ausente, Jaccard de 4-gramas de caracteres, solapamiento de bigramas, señales de tipo de pregunta (when/kaç frente a dígitos, who/kim frente a nombres en mayúscula), longitud, posición, puntuaciones de frases vecinas, fuerza BM25 a nivel de documento, proporción de términos de la pregunta ausentes del documento completo y números de la pregunta que faltan en la frase (por ejemplo, 2019 frente a 2020). La tokenización y el troceado de frases son "language-light": minúsculas conscientes del turco, stems de 5 letras y stop words de TR+EN.
+El sistema se compone de dos etapas. Primero, un módulo de segmentación y tokenización ligero: minúsculas con reglas específicas para turco, stems de 5 letras y listas de stop words en turco e inglés. Sobre cada frase se calculan 18 características que incluyen BM25 normalizado y por rango, masa IDF coincidente y ausente, mejor término clave ausente, Jaccard de 4-gramas de caracteres, solapamiento de bigramas, señales de tipo de pregunta (when/kaç frente a dígitos, who/kim frente a nombres en mayúscula), longitud, posición, puntuaciones de frases vecinas, fuerza del BM25 a nivel de documento, proporción de términos de la pregunta ausentes en todo el documento y números de la pregunta que faltan en la frase (por ejemplo, 2019 frente a 2020). Estas 18 características alimentan un MLP 18→32→32→1 entrenado con pérdida BCE.
 
-El reranker se entrena con BCE sobre los artículos de entrenamiento de SQuAD 2.0 (split A, 126.503 preguntas). La cabeza de answerability es una regresión logística sobre 9 características de documento, entrenada en el split B. Los splits se hacen por título de artículo y se añaden preguntas sin respuesta generadas preguntando contra otro párrafo del mismo artículo. Los umbrales se fijan en el split V (answerable ≥ 0,60; BM25 ≥ 2,79). XQuAD y SQuAD dev son solo de test. Existe un port línea a línea a JavaScript con paridad verificada en Node sobre 9 documentos (diferencia absoluta máxima 1,6653345369377348e-16).
+La segunda etapa es una cabeza de respuesta: una regresión logística sobre 9 características del documento que decide si el documento es respondible. El MLP se entrenó sobre los artículos de entrenamiento de SQuAD 2.0 (split A, 126.503 preguntas) y la cabeza de respuesta sobre el split B. Los splits se hacen por título de artículo, y XQuAD y SQuAD dev son exclusivamente de test. Para generar ejemplos no respondibles durante el entrenamiento se formularon preguntas contra otro párrafo del mismo artículo. Los umbrales se fijaron en el split V: respondible con puntuación ≥ 0,60 y BM25 ≥ 2,79. No se reporta uso de RLHF ni DPO; el entrenamiento es supervisado con datos de SQuAD 2.0.
 
 ## Capacidades
 
-- Localización de evidencia: marca las frases del documento en las que se sustenta la respuesta a una pregunta.
-- Abstención explícita: declara que el documento no contiene evidencia suficiente cuando la pregunta no es respondible con el texto.
-- Question answering extractivo a nivel de frase (no genera la respuesta, selecciona la evidencia).
-- Soporte bilingüe inglés-turco, con turco en régimen zero-shot.
-- Comparación integrada con línea base BM25 en el Space asociado.
-- Ejecución en navegador mediante port a JavaScript, sin backend ni GPU.
-- Inferencia en numpy, sin dependencias de frameworks de deep learning.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido: no es un modelo generativo.
+- Selección de evidencia: identifica la frase o frases de un documento que sustentan la respuesta a una pregunta, en turco e inglés.
+- Abstención explícita: declara que el documento no contiene evidencia suficiente cuando la cabeza de respuesta lo determina.
+- Comparación con baseline BM25: el sistema integra y supera a BM25 en las métricas reportadas.
+- Procesamiento de documentos completos por frases, sin ventana de contexto declarada.
+- Ejecución en navegador: port línea a línea a JavaScript con paridad numérica verificada frente a la implementación de referencia.
+- Soporte multilingüe limitado a turco e inglés, con turco zero-shot.
+- No genera respuestas: solo localiza evidencia y decide sobre la respondibilidad.
+- No se declara soporte de tool calling, function calling, agentes ni modos de razonamiento multi-paso.
 
 ## Casos de uso
 
-- Verificación de citas en sistemas RAG: dado un fragmento recuperado y la pregunta del usuario, el modelo devuelve la frase exacta que sustenta la respuesta, lo que permite mostrar la cita al usuario y auditar la respuesta generada por otro modelo.
-- Filtrado de abstención en pipelines de atención al cliente: si el documento de la base de conocimiento no contiene evidencia, el sistema deriva a un agente humano en lugar de responder con una alucinación; la tasa de abstención correcta en XQuAD-tr es 0,972.
-- Búsqueda documental interna en turco: con 0,788 de trace accuracy zero-shot en XQuAD-tr, es adecuado para localizar el pasaje relevante en manuales, normativas o contratos en turco sin necesidad de un modelo turco específico.
-- Enriquecimiento de datasets de evaluación: el modelo puede preetiquetar frases de evidencia en corpus de QA para revisión humana posterior, reduciendo el coste de anotación.
-- Despliegue en el navegador o en edge: gracias al port a JavaScript y a la inferencia numpy, puede integrarse en aplicaciones web estáticas o entornos sin GPU para resaltar evidencia en documentos del usuario.
-- Detección de preguntas fuera de alcance en asistentes documentales: la cabeza de answerability permite descartar consultas que el corpus no cubre antes de invocar un modelo generativo, ahorrando coste de inferencia.
-- Comparación de estrategias de recuperación: el Space asociado permite contrastar BM25 frente a Next Trace sobre documentos propios, útil para decidir si merece la pena añadir un reranker aprendido.
+- Verificación de respuestas en pipelines RAG: dado un documento recuperado y una pregunta, Next Trace marca la frase exacta que sustenta la respuesta, lo que permite validar la salida de un LLM generativo antes de mostrarla al usuario.
+- Abstención en atención al cliente: si el documento de políticas no contiene la información solicitada, el modelo declara la ausencia de evidencia en lugar de forzar una respuesta, reduciendo respuestas incorrectas en dominios con documentación limitada.
+- Búsqueda de evidencia en documentación técnica en turco: con rendimiento zero-shot medido en XQuAD-tr, puede desplegarse en corpus turcos sin entrenamiento específico, señalando la frase relevante para revisión humana.
+- Moderación de contenido basada en fuentes: comprobar si una afirmación está respaldada por un documento de referencia y localizar la frase concreta que la sustenta o refuta.
+- Evaluación de calidad de corpus de QA: usar la tasa de abstención y la precisión de evidencia para detectar preguntas no respondibles en conjuntos de datos de entrenamiento o validación.
+- Demostración interactiva en navegador: el Space permite pegar cualquier documento y comparar el resultado con BM25 sin infraestructura de servidor, útil para prototipado y docencia.
+- Filtrado previo en sistemas extractivos: como reranker de frases candidatas, reduce el conjunto de evidencia que pasa a etapas posteriores de un pipeline de QA.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (BM25 + umbral → Next Trace):
+Resultados reportados por el autor (BM25 + umbral → Next Trace):
 
-| Conjunto de test | Preguntas | Trace accuracy | Evidence@1 (respondibles) | Abstención correcta (no respondibles) | Respondidas (respondibles) |
+| Conjunto de test | Preguntas | Trace accuracy | Evidence@1 en respondibles | Abstención correcta en no respondibles | Respondidas (respondibles) |
 |---|---:|---:|---:|---:|---:|
-| SQuAD2-dev (EN, no respondibles adversariales) | 11873 | 0,492 → **0,510** | 0,825 → 0,842 | 0,415 → 0,318 | 0,645 → 0,801 |
-| XQuAD-tr (TR, zero-shot) | 2327 | 0,719 → **0,788** | 0,770 → 0,803 | 0,934 → 0,972 | 0,612 → 0,721 |
-| XQuAD-en (EN) | 2319 | 0,732 → **0,820** | 0,803 → 0,824 | 0,953 → 0,965 | 0,606 → 0,790 |
+| SQuAD2-dev (EN, no respondibles adversariales) | 11873 | 0,492 → 0,510 | 0,825 → 0,842 | 0,415 → 0,318 | 0,645 → 0,801 |
+| XQuAD-tr (TR, zero-shot) | 2327 | 0,719 → 0,788 | 0,770 → 0,803 | 0,934 → 0,972 | 0,612 → 0,721 |
+| XQuAD-en (EN) | 2319 | 0,732 → 0,820 | 0,803 → 0,824 | 0,953 → 0,965 | 0,606 → 0,790 |
 
-La trace accuracy cuenta como correcta una pregunta respondible solo si el sistema responde y cita primero la frase gold, y una no respondible solo si se abstiene. En los no respondibles adversariales de SQuAD 2.0, la frase citada contenía la respuesta plausible pero incorrecta de los anotadores en el 44,6 % de los casos con BM25 frente al 51,6 % con Next Trace. El autor indica que los ejemplos de fallo de cada conjunto de test están en `evaluation.json`. No se han publicado resultados de benchmarks estándar de QA generativo (MMLU, HumanEval, GSM8K) en la información disponible.
+En las preguntas no respondibles adversariales de SQuAD 2.0, la frase citada contenía la respuesta plausible pero incorrecta de los anotadores el 44,6 % de las veces con BM25 y el 51,6 % con Next Trace. El autor indica que los ejemplos de fallo de cada conjunto de test están en evaluation.json.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo se ejecuta en numpy sobre CPU y no requiere GPU según la información publicada.
-- GPU recomendadas: no aplica para inferencia; el autor menciona una NVIDIA L4 únicamente como hardware empleado en la evaluación.
-- Cabe en GPU consumer: sí, y también en CPU; el port a JavaScript corre íntegramente en el navegador.
-- Opciones de despliegue: script `inference.py` (con modo `--selftest`), port a JavaScript en Node y en navegador, y Space de Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, coherente con que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible; el modelo es un MLP de 18→32→32→1 más una regresión logística de 9 entradas, por lo que la huella de memoria es mínima y no requiere GPU para inferencia.
+- GPU recomendadas: no aplica para inferencia; el autor reporta que el entrenamiento se realizó en una NVIDIA L4 con perfil completo.
+- GPU de consumo: cabe sobradamente en cualquier GPU de consumo e incluso en CPU; el Space funciona íntegramente en el navegador.
+- Opciones de despliegue: script inference.py con numpy, port a JavaScript para navegador y el Space de Hugging Face. No se declara soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta arquitectura.
+- Latencia y throughput: no disponibles. La ejecución en navegador sugiere latencias bajas, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Next Trace | Reranker de frases + abstención (MLP + regresión logística) | tr, en | no disponible | cc-by-sa-4.0 | Hugging Face (modelo y Space) |
-| BM25 (línea base del autor) | Recuperación léxica | independiente del idioma | no aplica | según implementación | ampliamente disponible |
-| Modelos de QA extractivo tipo BERT (p. ej. fine-tunes de SQuAD 2.0) | Transformer encoder con clasificación de respuesta y abstención | según checkpoint | típicamente 512 tokens | según checkpoint | Hugging Face |
-| Cross-encoders de reranking (p. ej. familia MiniLM/MS MARCO) | Transformer cross-encoder | mayoritariamente en | típicamente 512 tokens | según checkpoint | Hugging Face |
+| Modelo | Enfoque | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Next Trace | Reranker léxico + abstención | No disponible (MLP pequeño) | No disponible | tr, en | CC BY-SA 4.0 | Hugging Face + Space |
+| BM25 (baseline) | Recuperación léxica | No aplica | No disponible | Cualquiera | Dominio público / variantes | Amplia |
+| Modelos de QA extractivo tipo BERT | Transformer encoder | Cientos de millones | Típicamente 512 tokens | Multilingüe según variante | Variable | Amplia |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada: el autor solo publica la comparación interna frente a BM25.
+La comparación directa con modelos transformer de QA extractivo no está disponible en la información proporcionada; el autor solo compara contra BM25. No se dispone de datos de otros rerankers léxicos comparables en la documentación.
 
 ## Limitaciones y advertencias
 
-- Selecciona frases de evidencia; no redacta la respuesta. No debe presentarse como un modelo de QA generativo.
-- Las características son léxicas: las paráfrasis sin solapamiento de palabras y las preguntas multi-hop son difíciles.
-- Los documentos largos diluyen las estadísticas BM25, lo que puede degradar la selección de evidencia.
-- El rendimiento en turco se mide únicamente sobre XQuAD traducido y en régimen zero-shot; no hay validación en corpus turcos nativos.
-- La abstención en no respondibles adversariales de SQuAD 2.0 empeora frente a BM25 (0,415 → 0,318), aunque aumenta la cobertura de respondidas (0,645 → 0,801); es un compromiso explícito que debe calibrarse según el caso de uso.
-- La licencia cc-by-sa-4.0 impone compartir bajo la misma licencia las obras derivadas y exige atribución; conviene revisar su compatibilidad con el producto antes de un uso comercial.
-- Los datos de entrenamiento (SQuAD 2.0 y XQuAD) son CC BY-SA 4.0, lo que arrastra condiciones de atribución y compartición.
-- No se documentan sesgos específicos ni evaluación de robustez fuera de los conjuntos citados; el modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación independiente conocida.
-- No se especifican parámetros totales ni formato de pesos, lo que dificulta la reproducibilidad y el versionado del artefacto.
+- Selecciona frases de evidencia; no redacta la respuesta.
+- Las características son léxicas: las paráfrasis sin solapamiento de palabras y las preguntas multi-hop son difíciles de resolver.
+- Los documentos largos diluyen las estadísticas de BM25.
+- El rendimiento en turco solo se ha medido sobre XQuAD traducido, no sobre corpus turcos nativos.
+- En SQuAD2-dev, la abstención correcta en no respondibles empeora respecto a BM25 (0,415 → 0,318), aunque la tasa de respuesta en respondibles mejora (0,645 → 0,801); el equilibrio entre ambas métricas es un compromiso explícito.
+- Licencia CC BY-SA 4.0: impone obligaciones de compartir bajo la misma licencia las obras derivadas, lo que debe evaluarse antes de uso comercial propietario.
+- Los datos de entrenamiento (SQuAD 2.0 y XQuAD) son CC BY-SA 4.0, con las mismas obligaciones.
+- No se declaran sesgos específicos más allá de los inherentes a los conjuntos de datos de origen.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de seleccionar una frase plausible pero incorrecta, como muestra el 51,6 % en no respondibles adversariales de SQuAD 2.0.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thelamapi/Next-Trace
 - Space de demostración: https://huggingface.co/spaces/thelamapi/Next-Trace
-- SQuAD 2.0 (Rajpurkar et al., 2018): https://huggingface.co/datasets/rajpurkar/squad_v2
-- XQuAD (Artetxe et al., 2020): https://huggingface.co/datasets/google/xquad
-- Repositorio o paper del modelo: no disponible
+- SQuAD 2.0 (Rajpurkar et al., 2018): https://rajpurkar.github.io/SQuAD-explorer/
+- XQuAD (Artetxe et al., 2020): https://github.com/facebookresearch/XLM

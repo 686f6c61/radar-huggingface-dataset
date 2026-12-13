@@ -54,6 +54,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Pre-GPU AutoResearch Auditing (N=3 Consensus)",
+      "dataset": "test_polytopia7 (halo_eval_entrypoint.py, kv_cache_dtype=auto, 3 seeds)",
+      "metric": "Forecast Skill (N=3)",
+      "value": 0.2867
+    },
+    {
+      "task": "Pre-GPU AutoResearch Auditing (N=3 Consensus)",
+      "dataset": "test_polytopia7 (halo_eval_entrypoint.py, kv_cache_dtype=auto, 3 seeds)",
+      "metric": "Violation F1 (N=3)",
+      "value": 0.9388
+    },
+    {
+      "task": "Pre-GPU AutoResearch Auditing (N=3 Consensus)",
+      "dataset": "test_polytopia7 (halo_eval_entrypoint.py, kv_cache_dtype=auto, 3 seeds)",
+      "metric": "Valid JSON Format (%)",
+      "value": 100
+    },
+    {
+      "task": "Pre-GPU AutoResearch Auditing (N=3 Consensus)",
+      "dataset": "test_polytopia7 (halo_eval_entrypoint.py, kv_cache_dtype=auto, 3 seeds)",
+      "metric": "GSM8K-40 (%)",
+      "value": 92.5
+    },
+    {
+      "task": "Pre-GPU AutoResearch Auditing (N=3 Consensus)",
+      "dataset": "test_polytopia7 (halo_eval_entrypoint.py, kv_cache_dtype=auto, 3 seeds)",
+      "metric": "IF-20 (%)",
+      "value": 90
+    }
+  ],
   "sources": []
 }

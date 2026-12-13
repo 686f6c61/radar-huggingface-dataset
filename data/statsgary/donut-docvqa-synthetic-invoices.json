@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "StatsGary/donut-docvqa-synthetic-invoices",
+  "slug": "statsgary-donut-docvqa-synthetic-invoices",
+  "author": "StatsGary",
+  "url": "https://huggingface.co/StatsGary/donut-docvqa-synthetic-invoices",
+  "created_at": "2026-12-13T19:15:30.000Z",
+  "updated_at": "2026-12-13T19:15:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "document-question-answering",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "vision-encoder-decoder",
+    "image-text-to-text",
+    "donut",
+    "document-question-answering",
+    "docvqa",
+    "invoices",
+    "synthetic-data",
+    "tutorial",
+    "en",
+    "base_model:naver-clova-ix/donut-base-finetuned-docvqa",
+    "base_model:finetune:naver-clova-ix/donut-base-finetuned-docvqa",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 200617400,
+  "parameters_human": "200.6M",
+  "storage_bytes": 803332248,
+  "storage_human": "803 MB",
+  "context_length": null,
+  "base_model": "naver-clova-ix/donut-base-finetuned-docvqa",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Invoice question answering",
+      "dataset": "Synthetic invoices, seen layouts",
+      "metric": "Exact match",
+      "value": 0.945
+    },
+    {
+      "task": "Invoice question answering",
+      "dataset": "Synthetic invoices, seen layouts",
+      "metric": "ANLS",
+      "value": 0.9939
+    },
+    {
+      "task": "Invoice question answering",
+      "dataset": "Synthetic invoices, unseen layouts, suppliers and question wordings",
+      "metric": "Exact match",
+      "value": 0.695
+    },
+    {
+      "task": "Invoice question answering",
+      "dataset": "Synthetic invoices, unseen layouts, suppliers and question wordings",
+      "metric": "ANLS",
+      "value": 0.8883
+    }
+  ],
+  "sources": []
+}

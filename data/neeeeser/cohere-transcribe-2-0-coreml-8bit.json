@@ -69,8 +69,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "pipit-ai/cohere-transcribe-2.0-coreml-8bit",
+  "renamed_at": "2026-12-13T13:27:32.775Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,121 +2,98 @@
 
 ## Resumen
 
-RooM Voice AI es un repositorio de pesos publicado por el usuario sh1kaku (repo `sh1kaku/room-voice-ai`, 0,1 GB) que no contiene un único modelo, sino un conjunto de artefactos para un asistente de voz de sala de reuniones en vietnamita. En concreto, distribuye dos checkpoints en formato ONNX cuantizado a INT8: `phobert_joint_meeting_nlu.onnx` (128 MB), un modelo de comprensión del lenguaje natural multitarea construido sobre el backbone `vinai/phobert-base-v2`, y `openwakeword_room.onnx` (644 KB), un detector de palabra de activación basado en OpenWakeWord. Se completa con el tokenizador BPE de PhoBERT (`vocab.txt`, `bpe.codes`, ~2 MB).
+RooM Voice AI es un conjunto de pesos preentrenados publicado por el desarrollador independiente sh1kaku dentro del sistema RooM Voice AI, un asistente empresarial para reuniones y llamadas de voz. El repositorio no contiene un unico modelo generativo, sino varios checkpoints especializados: un modelo de comprension del lenguaje natural para vietnamita basado en PhoBERT-v2 con dos cabezas (clasificacion de intencion y etiquetado de entidades BIO), y uno o varios modelos de deteccion de palabra de activacion (wake-word) basados en OpenWakeWord. Todos se distribuyen en formato ONNX cuantizado a INT8 y estan disenados para ejecutarse en CPU con AVX2 en tiempo real, sin uso de VRAM.
 
-El componente principal es un encoder transformer con arquitectura de doble cabecera que resuelve simultáneamente dos tareas: clasificación de intención en 6 categorías propias de reuniones de empresa (`Summarize_Meeting`, `Query_Project_Knowledge`, `Assign_Action_Item`, `Schedule_Followup`, `Explain_Technical_Concept`, `Chitchat_Clarification`) y etiquetado de entidades con 11 etiquetas BIO que cubren persona, tiempo, tarea, tema y herramienta. El modelo está pensado para ejecutarse íntegramente en CPU con AVX2, sin consumo de VRAM (0 MB de GPU), lo que lo sitúa en la categoría de inferencia en el borde o en servidores sin acelerador.
+La relevancia del proyecto esta en su enfoque de despliegue: frente a asistentes de voz que dependen de LLM en GPU, aqui se apuesta por modelos pequenos y deterministas que resuelven tareas acotadas de un dominio concreto (reuniones tecnicas en vietnamita) con latencias de milisegundos y un consumo de memoria minimo. El checkpoint NLU ocupa 128 MB y declara una latencia de hasta 35 ms por inferencia; el detector de wake-word ocupa 644 KB y procesa cada trama de 32 ms en 3,5 ms o menos.
 
-Su relevancia es acotada pero específica: cubre un nicho poco atendido (NLU de reuniones en vietnamita) con un coste computacional mínimo y licencia MIT, lo que facilita su integración en pipelines de tiempo real. Como contrapartida, no genera texto, no soporta *tool calling* nativo ni otros idiomas distintos del vietnamita, y el repositorio no acumula descargas ni validación externa (0 descargas, 0 *likes*), por lo que debe tratarse como un artefacto sin contraste independiente.
+El modelo esta orientado exclusivamente al idioma vietnamita, se publica bajo licencia MIT y su pipeline declarado en Hugging Face es text-classification. No es un modelo de proposito general: es un componente de un sistema mayor, por lo que su evaluacion debe hacerse en el contexto de esa arquitectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NLU: PhoBERT-v2 (encoder transformer tipo BERT) con doble cabecera (clasificacion de intencion + etiquetado BIO de slots). Wake-word: CNN 2D *depthwise separable* de OpenWakeWord |
-| Parametros totales | no disponible (la model card no publica el recuento; el backbone declarado es `vinai/phobert-base-v2`, configuracion base) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 128 tokens (`max_length=128` en el ejemplo de inferencia de la model card); no se documenta otra ventana |
-| Tipos de cuantizacion | INT8 (ONNX Runtime) |
+| Arquitectura | PhoBERT-v2 (transformer encoder) con doble cabeza: Softmax de intencion y clasificacion lineal de secuencia BIO; wake-word con Depthwise Separable Conv + Conformer |
+| Parametros totales | no disponible (el checkpoint NLU pesa 128 MB en INT8; el de wake-word, 644 KB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ONNX INT8 |
 | Idiomas soportados | vietnamita (vi) |
 | Licencia | MIT |
-| Formato de pesos | ONNX INT8; tokenizador BPE de PhoBERT (`vocab.txt`, `bpe.codes`) |
-
-Checkpoints publicados en el repositorio:
-
-| Fichero | Modulo | Arquitectura | Formato | Tamano | Latencia CPU declarada |
-|---|---|---|---|---|---|
-| `phobert_joint_meeting_nlu.onnx` | modulo 4 | PhoBERT-v2 multitarea conjunta (intencion + slots BIO) | ONNX INT8 | 128 MB | <= 0,03 ms |
-| `openwakeword_room.onnx` | modulo 2 | OpenWakeWord CNN 2D *depthwise separable* | ONNX INT8 | 644 KB | <= 0,003 ms |
-| `tokenizer/` | modulo 4 | Tokenizador BPE de PhoBERT | tokenizador | ~2 MB | no aplica |
+| Formato de pesos | ONNX (INT8); tokenizer BPE de PhoBERT en `tokenizer/` (vocab.txt, bpe.codes, configs) |
 
 ## Arquitectura y entrenamiento
 
-El modelo NLU parte de `vinai/phobert-base-v2`, un encoder transformer preentrenado para vietnamita, y anade dos cabeceras paralelas sobre la representacion del token `[CLS]` y sobre la secuencia completa: una para clasificacion de intencion (6 clases excluyentes) y otra para etiquetado de secuencias con esquema BIO (11 etiquetas: `O`, `B/I-PER`, `B/I-TIME`, `B/I-TASK`, `B/I-TOPIC`, `B/I-TOOL`). El preprocesado de texto incluye segmentacion de palabras en vietnamita con `pyvi` (`ViTokenizer.tokenize`) antes de aplicar el tokenizador BPE, un paso necesario en este idioma por su tokenizacion a nivel de silaba. La exportacion a ONNX con cuantizacion INT8 es el mecanismo que permite la ejecucion en CPU con AVX2 sin VRAM dedicada.
+El modulo NLU parte de `vinai/phobert-base-v2` y anade dos cabezas sobre la representacion del encoder: una capa Softmax para clasificar la intencion del turno de dialogo en seis clases empresariales (resumen de reunion, consulta de conocimiento de proyecto, asignacion de tareas, programacion de seguimiento, explicacion de conceptos tecnicos y charla o aclaracion) y una cabeza lineal de etiquetado de secuencias con esquema BIO de 11 etiquetas que extrae personas, fechas y horas, tareas, temas y herramientas tecnicas. Ambas tareas se optimizan de forma conjunta con una perdida ponderada al 50 % para cada cabeza, de modo que una sola pasada hacia delante produce intencion y entidades.
 
-No se documentan en la informacion disponible ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO; esos datos deben considerarse **no disponibles**. El segundo checkpoint, el detector de palabra de activacion, trabaja sobre un espectrograma log-Mel extraido de audio PCM mono a 16 kHz, con un buffer circular deslizante de 1,0 segundo (16 000 muestras), suavizado por media movil de ventana 3 e histeresis doble con umbrales 0,70 (alto) y 0,40 (bajo), mas un bloqueo de reactivacion (*cooldown*) de 1,5 segundos. La model card menciona que fue entrenado para las palabras de activacion "Hey Room" y "Hey Siri".
+El modulo de wake-word emplea una arquitectura de convolucion separable en profundidad combinada con un bloque Conformer sobre espectrogramas Log-Mel de 80 canales extraidos de audio PCM mono a 16 kHz, con tramas de 32 ms (512 muestras) y un buffer circular deslizante de 1,5 segundos (24 000 muestras). La deteccion aplica suavizado de la posterior temporal con media movil sobre cuatro tramas, histeresis de doble umbral (0,75 para activacion y 0,40 para reinicio) y un bloqueo refractario de 2 segundos para evitar activaciones duplicadas. Las palabras de activacion objetivo son variantes de "AI Star Light", "Star Light oi", "AI Tro ly" y "Hey Star Light".
+
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de intencion en 6 categorias de reunion: resumen de acta, consulta de conocimiento de proyecto, asignacion de tareas, programacion de seguimiento, explicacion de conceptos tecnicos y chachara/aclaracion.
-- Etiquetado de entidades tipo BIO en 5 categorias: persona (`PER`), tiempo (`TIME`), tarea (`TASK`), tema (`TOPIC`) y herramienta o sistema (`TOOL`, con ejemplos como Jira, gRPC o Git).
-- Deteccion de palabra de activacion en flujo de audio continuo con el modelo `openwakeword_room.onnx`.
-- Inferencia en CPU pura mediante ONNX Runtime (`CPUExecutionProvider`, AVX2), sin uso de GPU.
-- Ejecucion declarada en tiempo real, con latencias por debajo del milisegundo segun el autor.
-- Capacidades multilingues: **ninguna**; el modelo esta entrenado y etiquetado exclusivamente para vietnamita (`language: vi`).
-- No dispone de generacion de texto, razonamiento generativo, codigo, matematicas, vision, audio-a-texto completo, *tool calling* nativo, soporte de agentes ni modo de razonamiento extendido. Es exclusivamente un clasificador de secuencias y un detector acustico.
+- Clasificacion de intencion en seis clases de reunion empresarial en vietnamita.
+- Etiquetado de entidades tipo BIO para personas, marcas temporales, tareas, temas y herramientas tecnicas (Jira, gRPC, Git, Docker, etc.).
+- Inferencia conjunta de intencion y entidades en una sola pasada.
+- Deteccion de palabra de activacion en audio en tiempo real con umbrales configurables.
+- Procesamiento de audio PCM mono a 16 kHz con ventanas de 32 ms.
+- Ejecucion en CPU con AVX2 multihilo, sin GPU.
+- Preprocesado de texto con segmentacion de palabras vietnamitas mediante PyVi.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio generativo, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- **Enrutado de peticiones en un asistente de reunion**: el modelo clasifica la intencion de la frase del usuario y permite dirigir la consulta al modulo adecuado del sistema (motor de resumen, buscador documental o gestor de tareas) sin necesidad de un LLM generativo, reduciendo coste y latencia.
-- **Extraccion automatica de tareas asignadas**: ante frases como la del *widget* de la model card ("Giao cho anh Tuan kiem tra loi API gRPC chieu nay nhe"), el modelo detecta la intencion `Assign_Action_Item` y extrae persona, tarea, herramienta y plazo, lo que permite crear tickets en Jira o GitLab de forma automatica.
-- **Generacion de actas y listas de acciones tras una reunion**: la intencion `Summarize_Meeting` junto con los slots `TASK`, `PER` y `TIME` permite estructurar los compromisos adquiridos y volcarlos a un documento o a un sistema de seguimiento.
-- **Programacion de reuniones de seguimiento**: la intencion `Schedule_Followup` con el slot `TIME` habilita la creacion de eventos de calendario a partir de una orden hablada, sin intervencion manual.
-- **Asistente de consulta sobre documentacion tecnica**: la intencion `Query_Project_Knowledge` actua como disparador para lanzar una busqueda RAG sobre la documentacion del proyecto, y el slot `TOPIC` puede emplearse para prefiltrar el indice.
-- **Soporte tecnico interno en vietnamita**: la intencion `Explain_Technical_Concept` combinada con el slot `TOOL` permite identificar que se esta preguntando por una herramienta concreta (por ejemplo gRPC o Git) y responder desde una base de conocimiento acotada.
-- **Activacion por voz en dispositivos de sala**: el modelo de wake-word de 644 KB permite mantener una escucha pasiva permanente en hardware sin GPU (por ejemplo una Raspberry Pi o un mini-PC), activando el resto del pipeline solo cuando se pronuncia la palabra clave.
-- **Preetiquetado de corpus de reuniones**: el clasificador puede usarse para anotar de forma masiva transcripciones vietnamitas con intencion y entidades, generando datos de entrenamiento o de evaluacion para modelos posteriores.
+- Enrutado de comandos en un asistente de reuniones: el modelo clasifica cada intervencion del usuario en una de las seis intenciones y dirige la peticion al modulo correspondiente (resumen, consulta de documentacion, asignacion de tareas), con 35 ms de latencia maxima en CPU.
+- Extraccion de action items en actas: la cabeza BIO identifica la persona asignada, la tarea y la fecha limite en frases como la del ejemplo de la model card, lo que permite generar listas de tareas estructuradas sin intervencion manual.
+- Deteccion de la palabra de activacion en salas de reunion: el checkpoint OpenWakeWord escucha de forma continua con menos de 30 MB de RAM y 0 MB de VRAM, lo que permite desplegarlo en equipos de sala sin GPU.
+- Integracion en sistemas de transcripcion de reuniones: tras la transcripcion, el modulo NLU anota cada turno con intencion y entidades para construir resumenes y seguimientos automaticos.
+- Asistente de consulta de conocimiento de proyecto: la intencion `Query_Project_Knowledge` permite desviar preguntas sobre arquitectura de microservicios o documentacion interna hacia un motor de busqueda o un LLM externo.
+- Programacion de reuniones de seguimiento: la intencion `Schedule_Followup` junto con las entidades `B-TIME` y `B-PER` alimenta un flujo que crea el evento en el calendario con los participantes y la fecha extraidos.
+- Despliegue en entornos con hardware limitado: al ejecutarse solo en CPU con ONNX Runtime, encaja en mini-PC, portatiles o servidores sin acelerador para procesar audio de sala de forma local y con baja latencia.
+- Filtrado previo en pipelines de voz: el detector de wake-word actua como puerta de bajo coste que evita enviar audio innecesario a modulos mas pesados.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (la tabla original aparece truncada; solo se dispone de las filas completas que se indican):
-
-| Metrica | Valor declarado | Evaluacion del autor |
-|---|---|---|
-| Precision de intencion NLU (*NLU Intent Accuracy*) | > 91,2 % | "Estandar de sala de reunion" |
-| Latencia CPU del modelo NLU | <= 0,03 ms | no disponible (fila truncada en la model card) |
-| Latencia CPU del modelo wake-word | <= 0,003 ms | no disponible |
-| Tamano del checkpoint NLU | 128 MB | ONNX INT8 |
-| Tamano del checkpoint wake-word | 644 KB | ONNX INT8 |
-
-No se han publicado en la informacion disponible resultados de *F1* para el etiquetado de slots, ni comparativas con otros modelos, ni detalles sobre el conjunto de evaluacion. No se ofrecen cifras de MMLU, HumanEval, GSM8K ni de ninguna otra prueba estandar, ya que el modelo no es un modelo generativo. Las cifras de latencia declaradas (decimas de microsegundo para un encoder de 128 MB) resultan llamativamente bajas y conviene medirlas en el hardware objetivo antes de asumirlas en produccion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente declara cifras de latencia y recursos: hasta 35 ms por inferencia para el checkpoint NLU y hasta 3,5 ms por trama para el wake-word en un Intel Core i7, con menos de 30 MB de RAM y 0 MB de VRAM en el segundo caso.
 
 ## Requisitos de hardware
 
-- **VRAM**: 0 MB. El autor indica explicitamente ejecucion en CPU AVX2 sin memoria de GPU.
-- **Memoria principal**: el checkpoint NLU ocupa 128 MB y el tokenizador ~2 MB, mas el peso del runtime de ONNX Runtime y de las dependencias de Python; un entorno con 1-2 GB de RAM es suficiente en la practica.
-- **CPU**: se requiere soporte AVX2 para el rendimiento declarado. Cualquier procesador de escritorio o servidor de los ultimos diez anos cumple el requisito.
-- **GPU recomendadas**: no aplica; no es necesario ni se documenta *provider* CUDA. Podria ejecutarse con `CUDAExecutionProvider` si se desea, pero no aporta ventaja para un modelo de este tamano.
-- **Apto para hardware de consumo**: si, y tambien para dispositivos embebidos; el detector de wake-word de 644 KB es el componente mas ligero del conjunto.
-- **Opciones de despliegue**: ONNX Runtime (Python, C++, C#, Java) como via principal. No se publican pesos en formato GGUF ni safetensors, por lo que llama.cpp y Ollama no son aplicables directamente; vLLM y TGI tampoco, al no tratarse de un modelo generativo.
-- **Dependencias declaradas**: `onnxruntime`, `numpy`, `transformers`, `pyvi`, `huggingface_hub`.
-- **Latencia y throughput**: no disponibles de forma fiable. El unico dato publicado son las latencias por inferencia citadas en el apartado anterior; no se documenta throughput en peticiones por segundo ni comportamiento bajo carga concurrente.
+- VRAM: 0 MB; ambos checkpoints estan disenados para inferencia exclusiva en CPU.
+- RAM: menos de 30 MB para el detector de wake-word; el checkpoint NLU de 128 MB requiere adicionalmente la memoria del runtime de ONNX y del tokenizer.
+- CPU: se requiere soporte AVX2 y ejecucion multihilo; la model card cita un Intel Core i7 como referencia de las latencias declaradas.
+- GPU: no necesaria ni soportada de forma nativa en la configuracion descrita (`CPUExecutionProvider`).
+- Cabe en cualquier equipo de consumo actual, incluidos mini-PC y portatiles, siempre que la CPU tenga AVX2.
+- Despliegue: ONNX Runtime con `CPUExecutionProvider`; dependencias declaradas `onnxruntime`, `numpy`, `transformers`, `pyvi` y `huggingface_hub`.
+- Latencia: hasta 35 ms por inferencia NLU y hasta 3,5 ms por trama de 32 ms en wake-word; no se documenta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Tareas | Licencia | Disponibilidad |
+| Modelo | Tipo | Idioma | Formato | Licencia | Contexto | Rendimiento |
 |---|---|---|---|---|---|---|
-| `phobert_joint_meeting_nlu` (este) | Encoder transformer con doble cabecera, ONNX INT8 | no disponible | 128 tokens | Intencion (6 clases) + slots BIO (11 etiquetas) en un unico paso | MIT | Hugging Face, 0 descargas |
-| `vinai/phobert-base-v2` | Encoder transformer base | no disponible | no disponible | Representaciones generales en vietnamita; requiere anadir cabeceras | no disponible | Ampliamente utilizado como backbone |
-| `bert-base-multilingual-cased` | Encoder transformer base multilingue | no disponible | no disponible | Representaciones multilingues; sin cabeceras de NLU de reunion | no disponible | Ampliamente disponible |
-| LLM generativo tipo Qwen o similar | Decoder autoregresivo | no disponible | no disponible | NLU *zero-shot*, generacion y resumen | no disponible | Requiere GPU y mayor latencia |
+| sh1kaku/room-voice-ai (NLU) | PhoBERT-v2 con doble cabeza | vi | ONNX INT8 | MIT | no disponible | hasta 35 ms en CPU |
+| vinai/phobert-base-v2 | Encoder base sin cabezas de tarea | vi | safetensors | MIT | 256 tokens | no disponible |
+| Modelos de clasificacion de intenciones genericos (p. ej. mBERT fine-tuned) | Encoder multilingue | multi | safetensors, ONNX | variable | 512 tokens | no disponible |
+| OpenWakeWord (modelos oficiales) | Detector de wake-word | en | ONNX/tflite | Apache 2.0 | no aplica | no disponible |
 
-La comparacion cuantitativa no es posible con los datos disponibles: no se publican parametros, contexto ni metricas comparables de las alternativas en la informacion proporcionada. La ventaja estructural de este modelo frente a las alternativas es doble: ejecucion en CPU sin VRAM y resolucion conjunta de intencion y slots en una sola pasada, algo que un encoder base no ofrece sin ajuste adicional y que un LLM generativo consigue con un coste de computo muy superior.
+La comparacion con alternativas genericas es limitada porque el modelo esta especializado en un dominio y un idioma concretos; no se dispone de resultados comparativos publicados.
 
 ## Limitaciones y advertencias
 
-- **Idioma unico**: solo vietnamita. Cualquier entrada en otro idioma producira clasificaciones sin significado.
-- **Ventana corta**: el ejemplo oficial usa `max_length=128`; frases o transcripciones mas largas se truncan y pueden perder entidades relevantes.
-- **No es un modelo generativo**: no redacta resumenes ni responde preguntas; unicamente devuelve etiquetas. Cualquier sistema que necesite texto de salida debe anadir otro componente.
-- **Sin *tool calling* ni soporte de agentes**: no existe una interfaz de funciones ni razonamiento multi-paso.
-- **Cobertura de slots limitada**: solo cinco tipos de entidad (`PER`, `TIME`, `TASK`, `TOPIC`, `TOOL`). No hay etiquetas para lugar, cantidad, organizacion ni otros tipos habituales.
-- **Riesgo de error de clasificacion**: al ser un clasificador cerrado de 6 clases, cualquier intencion fuera del catalogo se forzara hacia la clase mas probable; no hay mecanismo de "desconocido" documentado.
-- **Riesgo de alucinacion**: no aplica en el sentido generativo, pero si existe el riesgo equivalente de extraer entidades espurias con alta confianza.
-- **Sesgos**: no se documenta ninguna evaluacion de sesgo, ni la composicion del conjunto de entrenamiento, por lo que no es posible estimar sesgos de genero, acento o dominio.
-- **Trazabilidad de la evaluacion**: la tabla de benchmarks de la model card esta truncada y no se especifica el conjunto de prueba ni el procedimiento de medida; la precision del 91,2 % no es verificable con la informacion publicada.
-- **Cifras de latencia dudosas**: 0,03 ms para un encoder de 128 MB y 0,003 ms para el detector de wake-word son valores extraordinariamente bajos; deben validarse en el hardware de destino antes de comprometer un SLA.
-- **Uso comercial**: la licencia del repositorio es MIT, permisiva para uso comercial. Conviene, no obstante, verificar la licencia del backbone `vinai/phobert-base-v2`, que la model card no detalla.
-- **Palabra de activacion con marca registrada**: la model card menciona el entrenamiento con "Hey Siri", termino asociado a Apple; su uso en producto puede tener implicaciones legales al margen de la licencia del modelo.
-- **Madurez**: el repositorio registra 0 descargas y 0 *likes*, y los metadatos muestran fecha de creacion y actualizacion de septiembre de 2026, posterior a la fecha de redaccion de esta ficha. No hay validacion independiente del comportamiento del modelo.
-- **Dependencia de preprocesado**: el pipeline exige segmentacion previa con `pyvi`; omitirla degrada la tokenizacion y, con ella, la precision.
+- El modelo solo soporta vietnamita; no se ha validado su comportamiento en otros idiomas.
+- La taxonomia de intenciones esta cerrada a seis clases de reunion empresarial; cualquier peticion fuera de ese conjunto caera probablemente en `Chitchat_Clarification` o se clasificara de forma incorrecta.
+- No es un modelo generativo: no produce texto, codigo ni resumenes; solo etiqueta intencion y entidades.
+- No se documentan datos de entrenamiento, tamanos de dataset ni evaluacion de sesgos, por lo que el riesgo de sesgo y de alucinacion en la clasificacion no puede cuantificarse.
+- La latencia declarada depende del hardware (Intel Core i7 con AVX2); en CPUs sin AVX2 o con menos nucleos puede degradarse.
+- El detector de wake-word puede producir falsos positivos o negativos segun ruido ambiental; los umbrales y el bloqueo refractario son parametros fijos en la configuracion descrita.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte documentado.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion externa practicamente nula.
+- El proyecto depende de la segmentacion de palabras con PyVi, cuyo mantenimiento y calidad condicionan el rendimiento del tokenizer.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sh1kaku/room-voice-ai
-- Repositorio del proyecto en GitHub: https://github.com/sh1kaku59/room-voice-ai
-- Licencia MIT del proyecto: https://github.com/sh1kaku59/room-voice-ai/blob/main/LICENSE
-- Backbone declarado: https://huggingface.co/vinai/phobert-base-v2
+- Repositorio GitHub: https://github.com/sh1kaku59/room-voice-ai
+- Preprint en Zenodo: https://zenodo.org/records/22761612
+- DOI: https://doi.org/10.5281/zenodo.22761612
+- Licencia en GitHub: https://github.com/sh1kaku59/room-voice-ai/blob/main/LICENSE
 - ONNX Runtime: https://onnxruntime.ai/
-- Documentacion de `transformers` (usada en los ejemplos): https://huggingface.co/docs/transformers
-- Documentacion de `huggingface_hub`: https://huggingface.co/docs/huggingface_hub
-
-Nota: la busqueda web realizada no devolvio enlaces relevantes sobre este modelo; los resultados obtenidos correspondian a paginas generales sobre ChatGPT y no guardan relacion con `sh1kaku/room-voice-ai`. No se dispone de paper, blog tecnico ni demo publicada del modelo.
+- Modelo base PhoBERT-v2: https://huggingface.co/vinai/phobert-base-v2

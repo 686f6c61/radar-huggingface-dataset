@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "davia1337/DizFIO",
+  "slug": "davia1337-dizfio",
+  "author": "davia1337",
+  "url": "https://huggingface.co/davia1337/DizFIO",
+  "created_at": "2026-12-13T17:26:57.000Z",
+  "updated_at": "2026-12-13T17:27:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "lora",
+    "text-editing",
+    "dictation",
+    "experimental",
+    "en",
+    "arxiv:2610.41292",
+    "base_model:mlx-community/Qwen2.5-1.5B-Instruct-4bit",
+    "base_model:adapter:mlx-community/Qwen2.5-1.5B-Instruct-4bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2493845,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": "mlx-community/Qwen2.5-1.5B-Instruct-4bit",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,98 +2,95 @@
 
 ## Resumen
 
-Tempus-bert-mini es un clasificador de etiquetado de tokens (token classification) desarrollado por dsego que determina, para cada número de un mensaje de chat en inglés que podría representar una hora del reloj, si se trata de una hora de la mañana (am), de la tarde/noche (pm) o de ningún tipo de hora. Se construye mediante fine-tuning de google/bert_uncased_L-4-H-256-A-4, un BERT mini de 11 millones de parámetros, y se distribuye en formato ONNX cuantizado a int8 (11 MB) y fp16 (21 MB).
+tempus-bert-mini es un clasificador de etiquetado de tokens (token classification) construido sobre google/bert_uncased_L-4_H-256_A-4, un BERT mini de 11 millones de parametros. Lo desarrolla el usuario dsego y su funcion es muy concreta: decidir, para cada numero de un mensaje de chat en ingles que podria ser una hora, si no es una hora, si es una hora de manana o si es una hora de tarde/noche. No es un modelo autonomo: el codigo del repositorio asociado localiza los numeros candidatos y lee sus digitos, y este modelo solo etiqueta cada candidato con una de las tres clases (none, am, pm).
 
-El modelo no es autónomo: el código circundante localiza los candidatos numéricos y lee sus dígitos, mientras que la red se limita a etiquetar cada candidato. Está pensado para la extracción de horas en asistentes conversacionales y sistemas de agenda, con una latencia de aproximadamente 1,4 ms por mensaje en CPU de servidor y 9 ms en una Raspberry Pi 4. Su punto débil declarado es la desambiguación de horas implícitas por contexto situacional ("dinner at 7"), donde rinde claramente por debajo de un modelo generativo mayor.
+El modelo se distribuye en formato ONNX en dos variantes, int8 (11 MB) y fp16 (21 MB), y esta pensado para inferencia muy ligera en CPU. Segun la model card, responde en torno a 1 ms en una CPU de servidor y 9 ms en una Raspberry Pi 4, lo que lo hace adecuado para extraccion de horas en tiempo real dentro de pipelines de procesamiento de mensajes.
 
-El proyecto es relevante por su enfoque de eficiencia extrema: resuelve una tarea acotada de extracción de entidades temporales con un modelo de 11 MB que puede ejecutarse en navegador, dispositivos embebidos o servidores sin GPU, a un coste computacional mínimo y con licencia Apache 2.0.
+Su relevancia es acotada pero clara: resolver la ambiguedad de las horas en texto conversacional (por ejemplo, distinguir "7" como hora de la manana o de la tarde segun el contexto) sin recurrir a un modelo generativo grande. El punto debil declarado por el autor es la inferencia de la hora del dia implicita por la situacion ("dinner at 7"), donde baja al 79,5 % de acierto en la evaluacion principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (google/bert_uncased_L-4_H-256_A-4), 4 capas, 256 dimensiones ocultas, 4 cabezas de atención |
-| Parametros totales | 11 millones (11M) |
+| Arquitectura | Transformer encoder BERT (google/bert_uncased_L-4_H-256_A-4), 4 capas, 256 de dimension oculta, 4 cabezas |
+| Parametros totales | 11 millones |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del BERT base; no especificada en la model card) |
-| Tipos de cuantizacion | int8 (recomendado, 11 MB) y fp16 (21 MB) |
-| Idiomas soportados | inglés (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (11 MB) y fp16 (21 MB) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`int8.onnx`, `fp16.onnx`) y vocabulario WordPiece (`vocab.txt`) |
+| Formato de pesos | ONNX (int8.onnx, fp16.onnx) y vocab.txt (WordPiece en minusculas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de token classification sobre google/bert_uncased_L-4_H-256_A-4, un BERT mini con 4 capas de encoder, 256 dimensiones ocultas y 4 cabezas de atención, que suma 11 millones de parámetros. La entrada son `input_ids` y `attention_mask`; la salida son `logits` con una fila por token sobre tres clases (none, am, pm). La clase de un candidato se lee en su primer token. El modelo se exportó a ONNX en dos variantes: int8 con pesos de 8 bits y fp16 con pesos de 16 bits y la misma aritmética que precisión completa.
+El modelo es un clasificador de tokens sobre el encoder BERT mini de Google, con 4 capas, 256 dimensiones ocultas y 4 cabezas de atencion (11 millones de parametros). La entrada son input_ids y attention_mask, y la salida son logits por token sobre tres clases: none, am y pm. La clase de un candidato se lee en su primer token. El modelo se exporto a ONNX en dos precisiones, int8 y fp16.
 
-El entrenamiento se realizó sobre 11.299 mensajes sintéticos, generados y verificados por modelos de lenguaje con una pequeña revisión humana puntual. No se documentan en la información disponible detalles sobre número de épocas, hiperparámetros, composición exacta del dataset ni uso de RLHF/DPO, que no aplican a una tarea de etiquetado supervisado. La innovación técnica principal es la separación de responsabilidades: el código externo (en `src/tempus/candidates.py` y `src/tempus/classifier.py`, con un port a JavaScript en `web/`) localiza candidatos y lee dígitos, mientras que la red solo clasifica, lo que permite un modelo minúsculo y rápido.
+El entrenamiento se realizo con 11.299 mensajes sinteticos generados y revisados por modelos de lenguaje, con una pequena comprobacion humana por muestreo. No se menciona el uso de RLHF ni DPO, ni el numero de tokens de entrenamiento mas alla del conjunto de mensajes. El modelo no incluye la logica de deteccion de candidatos: esa parte vive en el repositorio de codigo (src/tempus/candidates.py y src/tempus/classifier.py).
 
 ## Capacidades
 
-- Clasificación de tokens para desambiguar horas del reloj en mensajes de chat en inglés: etiqueta cada número candidato como none, am o pm.
-- Extracción de horas escritas con dígitos, además de las palabras "noon" y "midnight".
-- Inferencia ultraligera: aproximadamente 1,4 ms de mediana por mensaje en 4 núcleos de un Ryzen 3600, 9 ms en Raspberry Pi 4 (4 hilos), 18 ms en un solo hilo y unos 4 ms en una pestaña de navegador en un Mac con Apple Silicon.
-- Ejecución en CPU sin GPU, en dispositivos embebidos y en navegador gracias a la exportación ONNX.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés.
-- No es un modelo generativo: no produce texto libre, solo etiquetas por token.
+- Etiquetado de numeros candidatos a hora en mensajes de chat en ingles con tres clases: no es hora, hora de manana (am) y hora de tarde/noche (pm).
+- Reconocimiento de horas escritas con digitos, ademas de "noon" y "midnight".
+- Clasificacion por token con lectura de la clase en el primer token del candidato.
+- Integracion con codigo externo de busqueda de candidatos y ensamblado de la respuesta.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Extracción de horas en asistentes conversacionales: el modelo etiqueta cada número candidato de un mensaje ("meet at 3" → pm) y el código circundante ensambla la respuesta; es adecuado por su latencia de milisegundos en CPU y su tamaño de 11 MB.
-- Normalización de agendas y recordatorios: en un pipeline de procesamiento de mensajes entrantes, se usa para convertir expresiones numéricas en horas con meridiano antes de crear eventos de calendario.
-- Procesamiento por lotes de historiales de chat: al ejecutarse en CPU de servidor a ~1,4 ms por mensaje, permite clasificar grandes volúmenes de mensajes sin GPU ni coste de infraestructura relevante.
-- Despliegue en dispositivos embebidos o edge: con 9 ms en Raspberry Pi 4, encaja en asistentes domésticos, kioscos o gateways IoT que necesitan interpretar horas sin conexión a la nube.
-- Ejecución en navegador: el port JavaScript en `web/` y la variante ONNX permiten clasificar horas en el cliente (~4 ms en Apple Silicon), útil para aplicaciones web de chat con privacidad local.
-- Filtrado previo en pipelines de extracción de entidades: como clasificador barato, descarta falsos candidatos numéricos antes de invocar un modelo mayor o un LLM, reduciendo coste y latencia.
-- Sistemas de reservas o transporte con entrada de texto libre: interpreta horas numéricas en solicitudes de usuarios ("pickup at 8") para alimentar la lógica de negocio.
+- Extraccion de horas en mensajes de chat: el modelo etiqueta cada numero candidato como am o pm, y el codigo del repositorio ensambla la hora final; es adecuado por su latencia de milisegundos y su tamano de 11 MB.
+- Normalizacion de agendas y recordatorios: al procesar mensajes como "meet at 7", el clasificador decide si la cita es de manana o de tarde y permite crear eventos correctos en un calendario.
+- Preprocesado en pipelines de asistentes conversacionales: se ejecuta como paso previo ligero en CPU antes de un modelo mayor, reduciendo el coste de inferencia en la deteccion de horas.
+- Despliegue en dispositivos de borde: con 9 ms en una Raspberry Pi 4 y 18 ms en un solo hilo, es viable en gateways domesticos o dispositivos empotrados que procesen mensajes localmente.
+- Ejecucion en navegador: con unos 4 ms en una pestana de navegador en un Mac con Apple Silicon, sirve para aplicaciones web que necesiten interpretar horas sin enviar datos al servidor.
+- Filtrado y enriquecimiento de registros: permite anotar automaticamente bases de datos de mensajes con la hora del dia inferida, util para analitica de conversaciones.
+- Moderacion o verificacion de contenido temporal: detecta si un mensaje contiene una hora y de que franja, como paso auxiliar en sistemas de clasificacion de mensajes.
 
 ## Benchmarks y rendimiento
 
-Resultados de coincidencia exacta por mensaje tras el ensamblaje del código circundante; se elige el mejor de tres ejecuciones de entrenamiento según estas mismas evaluaciones.
+Resultados publicados en la model card (exact match por mensaje tras el ensamblado del codigo circundante; la columna de tres ejecuciones corresponde a precision completa):
 
-| Evaluación | int8.onnx | Media de tres ejecuciones (precisión completa) |
+| Evaluacion | int8.onnx | Media de tres ejecuciones (precision completa) |
 |---|---|---|
-| Principal (530 mensajes) | 92,8% | 92,3% |
-| Fresca (378 mensajes de situaciones no vistas en entrenamiento) | 92,6% | 91,6% |
-| Falsas alarmas en 1.021 mensajes difíciles sin hora | 1,8% | 1,6% |
-| Horas implícitas por situación, evaluación principal | no disponible (media de tres ejecuciones: 79,5%) | 79,5% |
-| Horas implícitas por situación, evaluación fresca | no disponible (media de tres ejecuciones: 76,6%) | 76,6% |
+| Principal (530 mensajes) | 92,8 % | 92,3 % |
+| Fresca (378 mensajes de situaciones no vistas en entrenamiento) | 92,6 % | 91,6 % |
+| Falsas alarmas en 1.021 mensajes sin hora | 1,8 % | 1,6 % |
+| Hora implicita por la situacion, evaluacion principal | no disponible | 79,5 % |
+| Hora implicita por la situacion, evaluacion fresca | no disponible | 76,6 % |
 
-En mensajes donde la hora solo se infiere por la situación ("dinner at 7"), la media de tres ejecuciones es del 79,5% en la evaluación principal y del 76,6% en la fresca; el modelo generativo de 230M del mismo autor alcanza aproximadamente el 92% en ese escenario.
+Latencia por mensaje, incluyendo busqueda de candidatos y tokenizacion: unos 1,4 ms de mediana en 4 nucleos de un Ryzen 3600 compartido, 9 ms en Raspberry Pi 4 (4 hilos), 18 ms en un solo hilo y unos 4 ms en una pestana de navegador en un Mac con Apple Silicon.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para CPU. En GPU, el consumo de memoria es despreciable (11 MB en int8, 21 MB en fp16).
-- GPU recomendadas: no requiere GPU; cualquier GPU con soporte ONNX Runtime puede ejecutarlo, pero no aporta ventaja significativa.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU: Raspberry Pi 4 (9 ms con 4 hilos, 18 ms con un solo hilo), CPU de servidor (Ryzen 3600, ~1,4 ms de mediana) y navegador (~4 ms en Apple Silicon).
-- Opciones de despliegue: ONNX Runtime (formato nativo), con port JavaScript para navegador; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: ~1,4 ms de mediana por mensaje en 4 núcleos de Ryzen 3600 (incluyendo búsqueda de candidatos y tokenización); 9 ms en Raspberry Pi 4 con 4 hilos; 18 ms en un solo hilo; ~4 ms en pestaña de navegador en Mac con Apple Silicon.
+- VRAM estimada: no aplica; el modelo esta pensado para CPU y pesa 11 MB (int8) o 21 MB (fp16).
+- GPU recomendadas: no necesarias; cualquier CPU moderna es suficiente.
+- Cabe en cualquier GPU de consumo y en dispositivos de borde; no requiere GPU dedicada.
+- Opciones de despliegue: ONNX Runtime (formato nativo del modelo); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 1,4 ms de mediana por mensaje en 4 nucleos de Ryzen 3600, 9 ms en Raspberry Pi 4 y 4 ms en navegador sobre Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dsego/tempus-bert-mini | 11M | no disponible | Etiquetado de tokens (horas am/pm/none) | Apache 2.0 | Hugging Face (ONNX) |
-| dsego/tempus-lfm2.5-230m | 230M | no disponible | Generación (extracción de horas, ~92% en horas implícitas) | no disponible | Hugging Face |
-| google/bert_uncased_L-4_H-256_A-4 | 11M | no disponible | Modelo base BERT mini (encoder) | Apache 2.0 | Hugging Face |
+| tempus-bert-mini | 11 M | no disponible | 92,8 % exact match (eval principal, int8) | Apache 2.0 | Hugging Face (ONNX) |
+| tempus-lfm2.5-230m | 230 M | no disponible | unos 92 % en horas implicitas por la situacion | no disponible | Hugging Face |
+| BERT mini base (google/bert_uncased_L-4_H-256_A-4) | 11 M | no disponible | no aplica (modelo base sin fine-tuning para esta tarea) | Apache 2.0 | Hugging Face |
 
-La comparación con otros modelos de la misma categoría (clasificadores de extracción temporal) no está disponible en la información proporcionada. El propio autor referencia tempus-lfm2.5-230m como alternativa generativa con mejor rendimiento en horas implícitas por contexto.
+El autor compara explicitamente con tempus-lfm2.5-230m, un modelo generativo de 230 millones de parametros que obtiene alrededor del 92 % en los casos de hora implicita por la situacion, frente al 79,5 % de tempus-bert-mini en esa misma categoria. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés; no procesa otros idiomas.
-- Solo reconoce horas escritas con dígitos, además de "noon" y "midnight"; no cubre otras expresiones temporales.
-- Débil en situaciones no familiares: en horas implícitas por contexto rinde al 79,5% (principal) y 76,6% (fresca), frente al ~92% de un modelo generativo de 230M.
-- Los datos de entrenamiento y evaluación son sintéticos, generados y verificados por modelos de lenguaje con una pequeña revisión humana puntual, lo que puede introducir sesgos y artefactos de distribución.
-- Tasa de falsas alarmas del 1,8% (int8) en 1.021 mensajes difíciles sin hora; puede etiquetar erróneamente números que no son horas.
-- No es un modelo autónomo: requiere el código circundante para localizar candidatos y ensamblar la respuesta; sin él no produce una salida útil.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificación errónea en contextos ambiguos.
+- Solo ingles; reconoce horas escritas con digitos, ademas de "noon" y "midnight".
+- Debil en situaciones no familiares: cuando la hora del dia solo se deduce del contexto ("dinner at 7"), el acierto cae al 79,5 % en la evaluacion principal y al 76,6 % en la fresca.
+- Los datos de entrenamiento y evaluacion son sinteticos, generados y revisados por modelos de lenguaje con una pequena comprobacion humana, lo que puede introducir sesgos de distribucion.
+- Tasa de falsas alarmas del 1,8 % en mensajes sin hora, segun la evaluacion del autor.
+- No es un modelo autonomo: requiere el codigo del repositorio para localizar candidatos y ensamblar la respuesta; usarlo aislado no produce el resultado esperado.
 - Licencia Apache 2.0, igual que el modelo base, lo que permite uso comercial con las condiciones de dicha licencia.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- No se han publicado datos sobre sesgos demograficos ni sobre robustez ante dominios distintos del chat en ingles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dsego/tempus-bert-mini
-- Repositorio de código y fine-tuning: https://github.com/dsegovia90/tempus_finetune
+- Repositorio de codigo: https://github.com/dsegovia90/tempus_finetune
 - Modelo base: https://huggingface.co/google/bert_uncased_L-4_H-256_A-4
-- Alternativa generativa del mismo autor: https://huggingface.co/dsego/tempus-lfm2.5-230m
+- Modelo generativo comparable: https://huggingface.co/dsego/tempus-lfm2.5-230m

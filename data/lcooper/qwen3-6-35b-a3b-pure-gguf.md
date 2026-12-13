@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-pure-GGUF es un conjunto de cuantizaciones GGUF del modelo Qwen3.6-35B-A3B, publicado por el usuario lcooper en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una reproducción de los archivos de investigación empleados en el paper MixMoMo (arXiv 2611.33981), centrado en inferencia MoE con precisión mixta por experto en dispositivos móviles. El modelo base, desarrollado por el equipo Qwen de Alibaba, emplea una arquitectura Mixture of Experts con 35.505.251.456 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, según indica el sufijo A3B.
+Qwen3.6-35B-A3B-pure-GGUF es un conjunto de cuantizaciones GGUF del modelo Qwen3.6-35B-A3B, publicadas por el usuario lcooper. No se trata de un modelo entrenado por el autor, sino de artefactos de investigación derivados del modelo base de Qwen, generados con llama.cpp para reproducir el paper MixMoMo (arXiv 2611.33981), centrado en inferencia MoE de precisión mixta por experto en un teléfono. Los ficheros son "puros" en el sentido de que aplican un único tipo de cuantización a todos los tensores cuantizables, sin matriz de importancia ni overrides por tensor.
 
-La relevancia de esta publicación es metodológica más que de producto: los archivos "pure" aplican un único tipo de cuantización a todos los tensores cuantizables, sin matriz de importancia ni ajustes por tensor. Esto permite medir con exactitud el error de cuantización atribuible a cada experto y sirve como referencia reproducible para estudiar el impacto de la precisión en modelos MoE. El autor advierte explícitamente de que no son cuantizaciones ajustadas para uso general y recomienda Q4_K_M para aplicaciones cotidianas.
+El modelo base es un MoE de 35.505.251.456 parámetros totales (unos 35,5 mil millones) con licencia Apache-2.0. El repositorio ocupa 39,1 GB e incluye tres ficheros: una cuantización Q4_0 completa (unos 20,1 GB), una Q2_K completa (unos 11,7 GB) y un shard parcial con los tensores de expertos enrutados de las capas 0-15 copiados del fichero Q4_0. Este shard no es un modelo autónomo: se carga junto al fichero Q2_K como un nivel de precisión extra en el fork de llama.cpp usado en la reproducción, de modo que una ejecución mixta Q2_K/Q4_0 quepa en la RAM de un teléfono.
 
-El repositorio, de 31,8 GB, incluye dos variantes: Q4_0 (20,06 GB) y Q2_K (11,74 GB). La licencia es Apache-2.0, heredada del modelo base, y los pesos están en formato GGUF para su uso con llama.cpp.
+Es relevante ahora porque documenta de forma reproducible una técnica de despliegue de MoE en dispositivos con memoria muy limitada, y porque expone con transparencia los hashes SHA-256 y los comandos exactos de generación. El autor advierte que no son cuantizaciones de propósito general: para uso diario, una cuantización mixta como Q4_K_M ofrece mejor calidad con el mismo tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; modelo base Qwen3.6-35B-A3B |
-| Parametros totales | 35.505.251.456 |
-| Parametros activos | aproximadamente 3.000 millones (segun sufijo A3B del modelo base) |
+| Arquitectura | MoE (mixture of experts), modelo base Qwen3.6-35B-A3B |
+| Parametros totales | 35.505.251.456 (unos 35,5 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0 y Q2_K (variantes "pure", un solo tipo por tensor) |
+| Tipos de cuantizacion | Q4_0 (todos los tensores cuantizables), Q2_K (todos los tensores cuantizables), shard parcial Q4_0 de expertos de capas 0-15 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-35B-A3B es un transformer con arquitectura Mixture of Experts: de los 35.505 millones de parámetros totales, solo unos 3.000 millones se activan por token, lo que reduce el coste computacional de inferencia manteniendo una capacidad de representación propia de un modelo mucho mayor. Esta publicación no entrena ni afina el modelo; parte de la conversión del checkpoint original a GGUF en bf16 mediante `convert_hf_to_gguf.py` (solo el modelo de texto, sin proyector de visión) y aplica después `llama-quantize --pure` con la release b13132 de llama.cpp (commit `756aea708a097e27c1aa437c4f1a2059c592ab8a`).
+El autor de este repositorio no ha entrenado ningún modelo: los ficheros son cuantizaciones del modelo base Qwen/Qwen3.6-35B-A3B, que según los tags es un MoE. El proceso de generación, documentado en la model card, se realizó con llama.cpp release b13132 (commit 756aea708a097e27c1aa437c4f1a2059c592ab8a) en dos pasos: primero una conversión a GGUF en bf16 con convert_hf_to_gguf.py (solo el modelo de texto, sin proyector de visión) y después una cuantización con llama-quantize usando la opción --pure, que aplica un único tipo a todos los tensores cuantizables.
 
-La innovación técnica del repositorio es el modo `--pure`: se aplica un único tipo de cuantización a todos los tensores cuantizables, sin matriz de importancia ni overrides por tensor. Esto hace que el error de cuantización de cada experto sea exactamente el del tipo nominal (Q4_0 o Q2_K), lo que permite reproducir los experimentos de precisión mixta por experto del paper MixMoMo. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si se aplicaron técnicas de RLHF o DPO.
+La innovación técnica del repositorio no está en el entrenamiento sino en el esquema de despliegue: la cuantización pura garantiza que el error de cuantización de cada experto sea exactamente el del tipo nominal, lo que facilita la reproducibilidad del paper MixMoMo. El shard parcial contiene únicamente los tensores blk.0-15.ffn_{gate,up,down}_exps.weight copiados byte a byte del fichero Q4_0, y se carga junto al Q2_K como un nivel de precisión adicional en el fork de llama.cpp de la reproducción. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base usó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `conversational` del repositorio.
-- Razonamiento y matemáticas: capacidades heredadas del modelo base Qwen3.6, aunque no se documentan en esta ficha.
-- Generación de código: no documentada específicamente en la información disponible.
+- Generación de texto conversacional, según el tag conversational del repositorio.
+- Razonamiento y matemáticas: capacidades heredadas del modelo base; no se detallan en la información disponible.
+- Generación de código: capacidad esperable del modelo base, pero no documentada en este repositorio.
 - Tool calling y function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; el repositorio no declara idiomas.
-- Capacidades especiales (modo thinking, visión, audio): la conversión excluye el proyector de visión, por lo que estas variantes son solo de texto.
+- Capacidades multilingües: no disponible; los idiomas no están declarados en el repositorio.
+- Capacidades especiales (modo thinking, visión, audio): no disponible. La conversión se hizo solo con el modelo de texto, sin proyector de visión.
+- Inferencia en dispositivos de memoria limitada: el esquema Q2_K/Q4_0 mixto está diseñado para caber en la RAM de un teléfono.
 
 ## Casos de uso
 
-- Reproducción de investigación sobre cuantización MoE: los archivos permiten replicar los experimentos del paper MixMoMo comparando el error por experto entre Q4_0 y Q2_K, ya que cada tensor recibe exactamente el tipo nominal.
-- Estudio del impacto de la precisión en modelos MoE: al no haber matriz de importancia ni overrides, se puede aislar la contribución de cada experto al degradado de calidad y medirla con métricas controladas.
-- Inferencia en dispositivos móviles: la variante Q2_K (11,74 GB) está pensada para escenarios de memoria restringida en telefonía, en línea con el objetivo del paper.
-- Evaluación comparativa de cuantizaciones: sirve como línea base "pura" frente a cuantizaciones mixtas como Q4_K_M, permitiendo cuantificar la pérdida de calidad atribuible a la mezcla de tipos.
-- Despliegue local con llama.cpp: ambos GGUF se cargan directamente en llama.cpp para pruebas de latencia y throughput en hardware de gama alta o estaciones de trabajo.
-- Docencia y formación: útiles para explicar cómo funciona la cuantización por tensor en arquitecturas MoE con archivos de tamaño manejable y hashes SHA-256 verificables.
+- Reproducción de investigación del paper MixMoMo: cargar el fichero Q2_K junto con el shard Q4_0 de expertos de capas 0-15 en el fork de llama.cpp indicado para replicar las mediciones de precisión mixta por experto en un teléfono.
+- Estudio de sensibilidad a la cuantización por experto: al ser cuantizaciones puras, permiten medir el error de un tipo concreto (Q2_K o Q4_0) sin la interferencia de overrides por tensor ni matrices de importancia.
+- Despliegue en móviles y dispositivos de gama baja: el tándem Q2_K más shard Q4_0 reduce la huella a unos 11,7 GB más el shard, lo que hace viable un MoE de 35,5 mil millones de parámetros en RAM de teléfono.
+- Evaluación comparativa de esquemas de cuantización: comparar la calidad de Q2_K puro frente a Q4_0 puro y frente a cuantizaciones mixtas como Q4_K_M para cuantificar la pérdida de calidad en cada régimen.
+- Pruebas de integración con llama.cpp: validar el pipeline de conversión y cuantización con una versión concreta de llama.cpp (b13132) y verificar los hashes SHA-256 de los artefactos.
+- Experimentación académica con memoria restringida: usar el esquema de niveles de precisión por capas como banco de pruebas para técnicas de offloading y gestión de memoria en inferencia MoE.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_0 requiere al menos unos 20,1 GB solo para pesos; Q2_K, unos 11,7 GB. Hay que sumar la memoria para KV cache y overhead del runtime, por lo que conviene prever margen adicional.
-- GPU recomendadas: A100 40 GB o H100 para Q4_0 con contexto amplio; RTX 4090 (24 GB) puede alojar Q4_0 con contexto moderado y Q2_K con holgura.
-- GPU de consumo: Q2_K cabe en GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) y Q4_0 en 24 GB (RTX 4090, RTX 3090). En tarjetas de 8-12 GB sería necesario descargar capas a CPU.
-- Opciones de despliegue: llama.cpp (formato nativo, release b13132 o posterior) y cualquier frontend compatible con GGUF; no se documenta soporte para vLLM ni TGI en esta publicación.
-- Latencia y throughput: no disponibles; dependen del hardware y del número de expertos activados por token.
+- VRAM/RAM para Q4_0 puro: unos 20,1 GB de pesos (20.060.898.944 bytes), más overhead de contexto y runtime.
+- VRAM/RAM para Q2_K puro: unos 11,7 GB de pesos (11.744.687.744 bytes), más overhead.
+- Esquema mixto para teléfono: Q2_K completo más el shard Q4_0 de expertos de capas 0-15 (7.247.761.056 bytes), pensado para caber en la RAM de un teléfono según el autor.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, Q4_0 requiere GPUs con 24 GB o más (RTX 4090, A100 40 GB, H100); Q2_K podría caber en GPUs de 16 GB, pero no hay datos oficiales.
+- Consumer GPU: Q2_K es el único tier con opciones realistas en GPUs de consumo de 16 GB; Q4_0 exige 24 GB o más. No confirmado por el autor.
+- Opciones de despliegue: llama.cpp (versión b13132 o el fork de la reproducción para el esquema mixto). No se mencionan vLLM, TGI, Ollama ni otros runtimes.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-pure-GGUF (Q4_0) | 35,5 B | ~3 B | no disponible | Apache-2.0 | GGUF |
-| Qwen3.6-35B-A3B-pure-GGUF (Q2_K) | 35,5 B | ~3 B | no disponible | Apache-2.0 | GGUF |
-| Qwen3.6-35B-A3B (base, bf16) | 35,5 B | ~3 B | no disponible | Apache-2.0 | safetensors |
-| Cuantización mixta Q4_K_M del mismo base | 35,5 B | ~3 B | no disponible | Apache-2.0 | GGUF |
+| Qwen3.6-35B-A3B-pure-GGUF (este) | 35,5 mil millones (MoE) | no disponible | Q4_0 puro, Q2_K puro, shard Q4_0 | Apache-2.0 | Artefactos de investigación para MixMoMo; no aptos para uso general |
+| Qwen/Qwen3.6-35B-A3B (base) | 35,5 mil millones (MoE) | no disponible | bf16 y cuantizaciones comunitarias | Apache-2.0 | Modelo original; referencia de calidad |
+| Cuantizaciones mixtas tipo Q4_K_M del mismo base | 35,5 mil millones (MoE) | no disponible | mixta | Apache-2.0 | Mejor calidad que Q4_0 puro al mismo tamaño, según el propio autor |
 
-La comparación relevante es interna: las variantes "pure" sacrifican calidad frente a una cuantización mixta del mismo tamaño a cambio de reproducibilidad experimental. No se dispone de datos de rendimiento para comparar con alternativas de otros fabricantes.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No son cuantizaciones de uso general: el propio autor advierte de que Q4_K_M ofrece mejor calidad al mismo tamaño; las variantes "pure" están pensadas para investigación.
-- La variante Q2_K aplica 2 bits a todos los tensores cuantizables, lo que produce una degradación de calidad notable frente a Q4_0.
-- Solo modelo de texto: la conversión excluye el proyector de visión, por lo que no hay capacidades multimodales.
-- Sin datos de benchmarks, idiomas ni contexto: no es posible evaluar su comportamiento en producción a partir de la información disponible.
-- Riesgo de alucinación: inherente al modelo base y no cuantificado en esta publicación.
-- Sesgos: no documentados; se heredan los del modelo base Qwen3.6-35B-A3B.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de llama.cpp en la versión utilizada.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria de los archivos.
+- No son cuantizaciones de propósito general: el autor indica explícitamente que son ficheros de investigación y que una cuantización mixta como Q4_K_M da mejor calidad al mismo tamaño.
+- El shard parcial no es un modelo autónomo: solo contiene los tensores de expertos enrutados de capas 0-15 y requiere cargarse junto al fichero Q2_K y un fork específico de llama.cpp.
+- Sin matriz de importancia ni overrides por tensor: la calidad de Q2_K puro puede ser notablemente inferior a la de cuantizaciones mixtas equivalentes en tamaño.
+- Sesgos conocidos: no disponible; dependen del modelo base y no se documentan en este repositorio.
+- Riesgo de alucinación: no cuantificado en la información disponible; previsiblemente mayor en Q2_K puro por el error de cuantización.
+- Idiomas y contexto: no declarados en el repositorio; conviene consultar la model card de Qwen/Qwen3.6-35B-A3B.
+- Sin proyector de visión: la conversión se hizo solo con el modelo de texto, por lo que no hay capacidades multimodales.
+- Restricciones de licencia: Apache-2.0, igual que el modelo base, permite uso comercial; aun así, verificar la licencia del modelo base y de las dependencias de llama.cpp.
+- Dependencia de versión: los artefactos se generaron con llama.cpp b13132; otras versiones pueden no cargar el esquema mixto correctamente.
+- Repositorio con 0 likes y 1103 descargas: ecosistema de validación muy limitado; no hay evidencia comunitaria de calidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/lcooper/Qwen3.6-35B-A3B-pure-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Paper MixMoMo: arXiv 2611.33981 (referenciado en la model card; no se dispone de URL directa)
-- llama.cpp (release b13132, commit `756aea708a097e27c1aa437c4f1a2059c592ab8a`): repositorio oficial de ggml-org/llama.cpp en GitHub
+- Paper MixMoMo: arXiv 2611.33981 (referenciado en la model card; sin URL directa en la información disponible)
+- llama.cpp: repositorio del runtime usado para la conversión y cuantización (release b13132, commit 756aea708a097e27c1aa437c4f1a2059c592ab8a)

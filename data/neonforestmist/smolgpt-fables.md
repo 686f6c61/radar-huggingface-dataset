@@ -2,53 +2,51 @@
 
 ## Resumen
 
-SmolGPT-Fables v1 es un modelo de lenguaje compacto de 1.711.376.384 parámetros (aproximadamente 1,71B) especializado en la generación de historias cortas y fábulas en inglés estructuradas en una a seis escenas numeradas. Lo desarrolla el usuario independiente neonforestmist y parte del modelo base HuggingFaceTB/SmolLM2-1.7B-Instruct, sobre el que se ha realizado un ajuste fino orientado a escritura creativa controlada y seguimiento de instrucciones conversacional.
+SmolGPT-Fables es un modelo de generación de texto de 1.711.376.384 parámetros (aproximadamente 1,71 mil millones) desarrollado por el usuario neonforestmist, especializado en la escritura de relatos cortos y fábulas en inglés estructurados en una a seis escenas numeradas. Se construye como un ajuste fino (fine-tuning) del modelo base HuggingFaceTB/SmolLM2-1.7B-Instruct y se distribuye bajo licencia Apache 2.0. Su propósito es acotado: generar ficción breve controlada, aceptando campos separados de nombre y descripción para cada personaje principal, y tratando de preservar nombres, escenarios, objetos relevantes y desenlaces solicitados.
 
-El modelo resuelve un problema concreto: la generación de narrativa breve con restricciones explícitas de personajes, escenario, objetos y desenlace, manteniendo una estructura de escenas predecible y descargable en Markdown. Acepta campos separados de nombre y descripción para cada personaje principal, lo que permite un control fino sobre el contenido generado sin necesidad de prompts complejos.
+El modelo resulta relevante por su enfoque en generación creativa controlada con un tamaño reducido, lo que permite ejecutarlo en hardware modesto y en dispositivos Apple mediante un paquete Core ML INT4 incluido en el repositorio. Incorpora pesos en safetensors y GGUF, además de compatibilidad con aplicaciones basadas en llama.cpp, lo que facilita su despliegue local y en entornos con recursos limitados.
 
-Es relevante por su tamaño reducido, que lo hace desplegable en hardware de consumo y en dispositivos Apple mediante un paquete Core ML INT4 incluido en el repositorio, además de ofrecer pesos en safetensors y GGUF para transformers y llama.cpp. La licencia Apache 2.0 facilita su uso comercial y su integración en aplicaciones.
+La información pública disponible no detalla la composición exacta del dataset de entrenamiento ni los hiperparámetros empleados; se conoce el dataset asociado (neonforestmist/smolgpt-markdown-stories) y el modelo base, pero no se han publicado resultados de benchmarks. El modelo está orientado exclusivamente al idioma inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de SmolLM2-1.7B-Instruct) |
-| Parametros totales | 1.711.376.384 (1,71B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT4 (paquete Core ML); GGUF (cuantizaciones no especificadas) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, GGUF, Core ML |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B-Instruct) |
+| Parametros totales | 1.711.376.384 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Core ML INT4 incluido; pesos GGUF (cuantizaciones específicas no disponibles) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, GGUF, Core ML |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura de SmolLM2-1.7B-Instruct, un transformer decoder-only de 1,71B parámetros. Sobre esta base se ha realizado un ajuste fino supervisado orientado a la generación de historias en Markdown, utilizando el dataset neonforestmist/smolgpt-markdown-stories como corpus de entrenamiento. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO adicionales.
+El modelo hereda la arquitectura transformer decoder-only de SmolLM2-1.7B-Instruct, un modelo de lenguaje de aproximadamente 1,7 mil millones de parámetros. SmolGPT-Fables se obtiene mediante ajuste fino supervisado sobre el dataset neonforestmist/smolgpt-markdown-stories, compuesto por relatos en formato Markdown con escenas numeradas. No se dispone de información pública sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO adicionales más allá de las ya presentes en el modelo base.
 
-La innovación principal no reside en la arquitectura sino en la especialización: el modelo está condicionado para producir narrativa estructurada en escenas numeradas, respetando nombres de personajes, detalles de escenario, objetos importantes y desenlaces solicitados. El repositorio incluye también un paquete Core ML INT4 para ejecución nativa en aplicaciones Apple (iOS), lo que sugiere una optimización para inferencia en dispositivo.
+La innovación principal no es arquitectónica sino de formato y control: el modelo acepta campos estructurados de nombre y descripción por personaje, y produce salidas en Markdown con escenas numeradas (de una a seis), lo que permite un control explícito sobre nombres, escenarios y desenlaces. Se incluye además un paquete Core ML INT4 para aplicaciones nativas de Apple, lo que constituye una vía de despliegue poco habitual en modelos de este tamaño.
 
 ## Capacidades
 
-- Generación de historias cortas y fábulas en inglés con estructura de 1 a 6 escenas numeradas.
-- Control de personajes mediante campos separados de nombre y descripción ("Name" y "About them").
-- Preservación de nombres solicitados, detalles de escenario, objetos importantes y desenlaces.
-- Seguimiento de instrucciones conversacionales (heredado de SmolLM2-1.7B-Instruct).
-- Generación de salida en formato Markdown, con descarga directa desde el Studio.
-- Ejecución compatible con Transformers, llama.cpp y aplicaciones Core ML en Apple.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés.
-- Capacidades especiales: modo de generación controlada por escenas; no se mencionan modos de razonamiento, visión ni audio.
+- Generación de relatos cortos y fábulas en inglés con estructura de una a seis escenas numeradas.
+- Control de personajes mediante campos separados de nombre y descripción ("About them").
+- Preservación (con resultados variables) de nombres solicitados, escenarios, objetos importantes y desenlaces.
+- Generación de texto en formato Markdown, apta para descarga y publicación directa.
+- Seguimiento de instrucciones conversacionales heredado del modelo base SmolLM2-1.7B-Instruct.
+- Ejecución con Transformers y con aplicaciones compatibles con llama.cpp.
+- Despliegue nativo en Apple mediante el paquete Core ML INT4 incluido.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Generación de fábulas infantiles personalizadas: el modelo permite introducir nombres y descripciones de personajes en campos separados y produce una historia estructurada en escenas, adecuada para aplicaciones de cuentacuentos o contenido educativo.
-- Escritura creativa asistida en aplicaciones móviles: gracias al paquete Core ML INT4, puede integrarse en apps iOS nativas para generar historias sin conexión, con latencia baja y sin depender de servidores externos.
-- Prototipado rápido de narrativa para videojuegos: la estructura en escenas numeradas facilita la conversión de la salida en guiones o diálogos secuenciales para misiones o tramas secundarias.
-- Generación de contenido para blogs o newsletters: el modelo puede producir relatos breves de temática folclórica o fantasía acogedora ("cozy fantasy") con desenlaces controlados, útil para creadores de contenido que necesitan borradores rápidos.
-- Educación y talleres de escritura: sirve como herramienta de demostración de generación controlada, permitiendo a estudiantes experimentar con restricciones de personajes y estructura narrativa.
-- Integración en pipelines de generación de Markdown: la salida en Markdown y la compatibilidad con llama.cpp permiten automatizar la creación de documentos narrativos descargables en flujos de trabajo existentes.
-- Experimentación en investigación sobre modelos pequeños: su tamaño de 1,71B y licencia Apache 2.0 lo hacen adecuado para estudiar ajuste fino, cuantización y despliegue en hardware limitado.
+- Generación de ficción breve para blogs o newsletters: el modelo produce relatos de una a seis escenas en Markdown, listos para publicar, con control sobre nombres y escenarios mediante los campos de personaje.
+- Prototipado rápido de narrativa interactiva: integrado en una aplicación o demo, permite generar escenas numeradas de forma controlada para juegos de texto o experiencias narrativas.
+- Aplicaciones iOS nativas: el paquete Core ML INT4 permite ejecutar el modelo en dispositivo dentro de apps de Apple, útil para herramientas de escritura creativa sin conexión.
+- Educación y talleres de escritura: sirve como generador de fábulas y relatos de ejemplo para ejercicios literarios o demostraciones de IA generativa con recursos limitados.
+- Generación de contenido de ejemplo para pruebas: al ser un modelo pequeño con salida estructurada, resulta útil para poblar entornos de desarrollo con textos ficticios coherentes.
+- Despliegue local con llama.cpp u Ollama: su tamaño de 1,71 mil millones de parámetros permite ejecución en portátiles y equipos sin GPU dedicada para tareas de generación creativa a pequeña escala.
+- Generación de fábulas con personajes predefinidos: el control por campos de nombre y descripción lo hace adecuado para producir historias con personajes recurrentes de forma consistente.
 
 ## Benchmarks y rendimiento
 
@@ -56,42 +54,42 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, aproximadamente 3,4 GB solo para los pesos (1,71B × 2 bytes), más overhead de activaciones y caché KV; en cuantización INT4, alrededor de 0,9-1,2 GB para los pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 pueden ejecutarlo con holgura.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 4 GB o más de VRAM; también en Apple Silicon mediante Core ML INT4.
-- Opciones de despliegue: Transformers, llama.cpp (pesos GGUF), Core ML (paquete INT4 para iOS/macOS), text-generation-inference (según los tags del repositorio).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en precisión completa (fp16) el modelo de 1,71 mil millones de parámetros requiere aproximadamente 3,4 GB solo para los pesos, más overhead de activaciones y caché KV; en cuantización de 8 bits, alrededor de 1,7-2 GB; en 4 bits (incluido el paquete Core ML INT4), en torno a 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para fp16; tarjetas como RTX 3060, RTX 4060 o superiores son suficientes. En entornos de servidor, A100 o H100 no son necesarias para este tamaño, aunque pueden usarse para mayor throughput.
+- Cabe en GPU de consumo: sí, en la mayoría de GPU consumer modernas (RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090, etc.), así como en CPU y en dispositivos Apple mediante Core ML.
+- Opciones de despliegue: Transformers, llama.cpp, aplicaciones compatibles con llama.cpp, Core ML (paquete INT4 incluido), y text-generation-inference según los tags del repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| SmolGPT-Fables v1 | 1,71B | No disponible | Apache 2.0 | Hugging Face, Core ML, GGUF |
-| SmolLM2-1.7B-Instruct (base) | 1,71B | No disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Modelos de escritura creativa de tamaño similar | No disponible | No disponible | No disponible | No disponible |
+| SmolGPT-Fables | 1,71 B | no disponible | Apache 2.0 | Hugging Face, GGUF, Core ML |
+| SmolLM2-1.7B-Instruct (base) | 1,7 B | no disponible | Apache 2.0 | Hugging Face |
+| Modelos de 1-2 B para generación creativa | variable | variable | variable | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparación con alternativas específicas de generación creativa de tamaño similar no está disponible en la información proporcionada. El referente más directo es su modelo base SmolLM2-1.7B-Instruct, del que hereda arquitectura y licencia, diferenciándose por el ajuste fino para relatos estructurados y por los formatos adicionales (GGUF, Core ML).
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se han documentado capacidades en otros idiomas.
-- Especializado en narrativa breve estructurada; su rendimiento en tareas generales de razonamiento, código o matemáticas puede ser limitado en comparación con el modelo base sin ajustar.
-- Riesgo de alucinación inherente a los modelos de lenguaje pequeños, especialmente en la coherencia de detalles a lo largo de historias largas o de seis escenas.
-- La longitud de contexto no está documentada, lo que dificulta planificar usos con prompts extensos o conversaciones multi-turno largas.
-- No se documentan sesgos específicos; al derivar de SmolLM2, puede heredar sesgos presentes en los datos de entrenamiento originales y en el dataset de historias.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base y del dataset de entrenamiento.
-- El modelo tiene 0 likes y un volumen de descargas moderado (1221), lo que sugiere una validación comunitaria limitada; conviene evaluar su calidad en el caso de uso concreto antes de producción.
-- No se especifican mecanismos de seguridad, filtrado de contenido ni moderación; en aplicaciones dirigidas a menores conviene añadir capas de control adicionales.
+- El modelo solo soporta inglés; no se ha entrenado ni evaluado para otros idiomas.
+- Especializado en relatos cortos y fábulas; su rendimiento en otras tareas (código, matemáticas, razonamiento complejo) no está documentado y probablemente sea limitado por su tamaño y ajuste.
+- Riesgo de alucinación y de inconsistencias narrativas: los ejemplos de la model card muestran repeticiones y desviaciones respecto a lo solicitado (por ejemplo, escenas que repiten estructuras o introducen elementos no pedidos).
+- La preservación de nombres, objetos y desenlaces es un objetivo del modelo, no una garantía; puede fallar en instrucciones complejas.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad.
+- Aunque la licencia Apache 2.0 permite uso comercial, no se han publicado evaluaciones de sesgos ni de seguridad; conviene auditar las salidas antes de usarlas en producción.
+- El modelo tiene pocas descargas (1.585) y cero likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- No se dispone de información sobre la longitud de contexto efectiva ni sobre el número de tokens de entrenamiento, lo que dificulta estimar su comportamiento en entradas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/neonforestmist/smolgpt-fables
-- Repositorio de código: https://github.com/neonforestmist/SmolGPT-Fables
-- Aplicación iOS: https://github.com/neonforestmist/SmolGPT-Fables-iOS
-- Studio (demo): https://huggingface.co/spaces/neonforestmist/SmolGPT-Fable-Studio
-- Dataset de entrenamiento: https://huggingface.co/datasets/neonforestmist/smolgpt-markdown-stories
-- Pesos Core ML INT4: https://huggingface.co/neonforestmist/smolgpt-fables/tree/main/coreml
 - Archivos del modelo: https://huggingface.co/neonforestmist/smolgpt-fables/tree/main
+- Paquete Core ML INT4: https://huggingface.co/neonforestmist/smolgpt-fables/tree/main/coreml
+- Dataset de entrenamiento: https://huggingface.co/datasets/neonforestmist/smolgpt-markdown-stories
+- Demo (SmolGPT-Fables Studio): https://huggingface.co/spaces/neonforestmist/SmolGPT-Fable-Studio
+- Repositorio principal: https://github.com/neonforestmist/SmolGPT-Fables
+- Repositorio de la app iOS: https://github.com/neonforestmist/SmolGPT-Fables-iOS
 - Comprobaciones de calidad (CI): https://github.com/neonforestmist/SmolGPT-Fables/actions
 - Licencia: https://github.com/neonforestmist/SmolGPT-Fables/blob/main/LICENSE
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct

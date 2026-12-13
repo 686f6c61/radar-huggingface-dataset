@@ -2,92 +2,90 @@
 
 ## Resumen
 
-Wade-E4B-GGUF es la distribucion en formato GGUF del modelo Wade-E4B, un asistente de IA local orientado a tareas de oficina y gestion de correo electronico, desarrollado por Automation Bodensee. El modelo parte de Gemma 4 E4B (licencia Apache 2.0) y ha sido afinado completamente on-premises sobre un NVIDIA DGX Spark, con un enfoque especifico en el flujo de trabajo de la aplicacion MailSort, aunque segun el autor resulta util fuera de ella.
+Wade E4B es un asistente de IA local orientado a tareas de oficina y gestión de correo electrónico, desarrollado por Automation Bodensee y afinado sobre Gemma 4 E4B (licencia Apache 2.0). El modelo está pensado para integrarse en MailSort, la aplicación de correo del propio fabricante, aunque también puede emplearse como asistente conversacional general. Esta ficha describe la variante GGUF, es decir, la versión cuantizada para inferencia local con llama.cpp, LM Studio u Ollama.
 
-La variante GGUF incluye dos ficheros: el modelo de lenguaje cuantizado en Q8_0 (7.5 GB, descrito como practicamente sin perdida) y un proyector multimodal F16 (0.9 GB) que habilita el procesamiento de imagenes y PDFs escaneados. El pipeline declarado es image-text-to-text y los idiomas soportados son aleman e ingles.
+El modelo combina capacidades de texto e imagen (pipeline image-text-to-text), lo que le permite procesar correos con adjuntos visuales o PDF escaneados mediante un proyector de visión opcional. Cuenta con 7.463.013.674 parámetros reales según los pesos en safetensors del modelo base, y se distribuye en cuantizaciones de 4, 5, 6 y 8 bits, además de un mmproj F16 de 1,0 GB para la torre de visión.
 
-Este build esta pensado para despliegue local con llama.cpp, LM Studio u Ollama, exponiendo un endpoint compatible con OpenAI en el puerto 8080, que es lo que la aplicacion MailSort consume. La ventana de contexto practica configurada es de 32768 tokens, necesaria para resumenes largos de correo.
+Su relevancia actual radica en que ofrece un asistente de correo ejecutable en hardware de consumo (a partir de 8 GB de VRAM con Q5_K_M), con contexto de 32.768 tokens configurable, licencia Apache 2.0 y soporte nativo de alemán e inglés. El entrenamiento se realizó íntegramente on-premises sobre una NVIDIA DGX Spark.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (derivada de Gemma 4 E4B); detalles no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32768 tokens (configuracion recomendada en llama.cpp y Ollama) |
-| Tipos de cuantizacion | Q8_0 (modelo de lenguaje), F16 (proyector de vision mmproj) |
-| Idiomas soportados | aleman (de), ingles (en) |
-| Licencia | Apache 2.0 (sujeta a la licencia de Gemma 4) |
-| Formato de pesos | GGUF (Q8_0 + mmproj F16) |
+| Arquitectura | Transformer multimodal (image-text-to-text) basado en Gemma 4 E4B; pesos en formato GGUF |
+| Parametros totales | 7.463.013.674 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (configurado en los ejemplos de llama.cpp y Ollama) |
+| Tipos de cuantizacion | Q8_0 (8,0 GB), Q6_K (6,2 GB), Q5_K_M (5,7 GB), Q4_K_M (5,3 GB); proyector de visión mmproj F16 (1,0 GB) |
+| Idiomas soportados | Aleman (de) e ingles (en) |
+| Licencia | Apache 2.0 (sujeta ademas a la licencia Gemma 4) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 E4B, una arquitectura transformer multimodal de Google distribuida bajo Apache 2.0. Sobre esa base, Automation Bodensee ha realizado un afinado especifico para tareas de asistencia de oficina y correo electronico. El entrenamiento se ejecuto integramente on-premises sobre un NVIDIA DGX Spark, lo que implica un control completo sobre los datos utilizados, aunque la model card no detalla el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo es un ajuste fino de Gemma 4 E4B, un transformer multimodal de aproximadamente 7,46 mil millones de parámetros. La variante GGUF conserva la arquitectura del modelo base y añade un proyector de visión independiente (mmproj-F16) que habilita la entrada de imágenes y PDF escaneados. No se especifica en la información disponible si emplea atención lineal, decodificación especulativa u otras innovaciones de eficiencia.
 
-La innovacion principal de esta distribucion es el empaquetado en GGUF con soporte de vision mediante un proyector mmproj separado, lo que permite ejecutar tanto el modelo de lenguaje como el procesamiento de imagenes y PDFs escaneados en hardware local. La integracion con llama.cpp incluye la opcion `enable_thinking` en los kwargs de la plantilla de chat, lo que sugiere soporte de etiquetas think para razonamiento explicito, desactivable por defecto.
+El entrenamiento se llevó a cabo íntegramente on-premises sobre una NVIDIA DGX Spark, por parte de Automation Bodensee, con tareas de entrenamiento y evaluación a cargo de @BrainDelay. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo está especializado en clasificación y priorización de correo, detección de phishing y asistencia de oficina, y se distribuye con licencia Apache 2.0 heredada del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y asistencia conversacional orientada a tareas de oficina.
-- Procesamiento de imagenes y PDFs escaneados mediante el proyector multimodal (image-text-to-text).
-- Gestion y clasificacion de correo electronico (integracion nativa con MailSort).
-- Resumenes de correo y visiones generales de bandejas de entrada con contexto largo (hasta 32768 tokens).
-- Soporte de razonamiento explicito mediante etiquetas think, configurable en la plantilla de chat.
-- Capacidades multilingues limitadas a aleman e ingles.
-- Compatibilidad con endpoints OpenAI (servidor llama.cpp, `/v1`), lo que facilita su integracion en herramientas existentes.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno en alemán e inglés.
+- Procesamiento de imágenes y PDF escaneados mediante el proyector de visión opcional.
+- Clasificación y priorización de correos electrónicos (caso de uso central de MailSort).
+- Detección de phishing y correo sospechoso, con matices de precisión según la cuantización.
+- Asistencia de oficina: resumen y organización de bandejas de entrada extensas.
+- Soporte de plantilla de chat con parámetro `enable_thinking` (etiquetas think) desactivable.
+- Compatibilidad con endpoints compatibles con OpenAI (`/v1`) a través de llama.cpp.
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento agéntico multi-paso.
 
 ## Casos de uso
 
-- Clasificacion y enrutado de correo electronico: el modelo puede categorizar mensajes entrantes y dirigirlos a las carpetas o flujos adecuados dentro de MailSort, aprovechando su afinado especifico sobre tareas de correo.
-- Resumen de bandejas de entrada extensas: con 32768 tokens de contexto puede procesar hilos largos y generar visiones generales de la bandeja, que es precisamente el escenario que motiva la advertencia sobre el contexto por defecto de Ollama.
-- Extraccion de datos de PDFs escaneados: el proyector mmproj F16 permite leer facturas, albaranes o formularios en imagen y convertirlos en texto estructurado para su volcado en sistemas de gestion.
-- Asistente de redaccion de respuestas: generacion de borradores de correo en aleman o ingles a partir del contexto del hilo, con tono y formato ajustables.
-- Despliegue en entorno on-premises con requisitos de privacidad: al ejecutarse localmente con llama.cpp u Ollama y no requerir conexion a servicios en la nube, es adecuado para empresas que no pueden enviar correo a APIs externas.
-- Automatizacion de flujos de oficina en aplicaciones de terceros: gracias al endpoint compatible con OpenAI en `http://localhost:8080/v1`, cualquier herramienta que hable el protocolo OpenAI puede consumirlo sin cambios de codigo.
-- Prototipado rapido en LM Studio: la carga conjunta de ambos ficheros en una carpeta permite probar el modelo con vision sin configuracion adicional.
+- Clasificación automática de correo: el modelo puede etiquetar y priorizar mensajes entrantes en MailSort, aprovechando su ajuste específico sobre datos de correo y su contexto de 32.768 tokens para procesar resúmenes de bandeja extensos.
+- Detección de phishing: analiza el contenido del mensaje y adjuntos para señalar correos sospechosos; conviene usar Q8_0 o Q6_K, ya que la model card advierte que Q4_K_M pierde precisión en matices de phishing y prioridad.
+- Resumen de hilos de correo largos: con 32k de contexto puede condensar conversaciones multi-mensaje y extraer acciones pendientes, útil en asistentes de bandeja de entrada.
+- Procesamiento de PDF escaneados y adjuntos de imagen: mediante el mmproj F16 puede extraer información de facturas, albaranes o documentos escaneados adjuntos a correos.
+- Asistente de oficina local y privado: al ejecutarse con llama.cpp, LM Studio u Ollama, permite desplegar un asistente sin enviar datos a la nube, adecuado para entornos con requisitos de confidencialidad.
+- Integración en aplicaciones de escritorio: el endpoint compatible con OpenAI en `http://localhost:8080/v1` facilita conectarlo a clientes o pipelines existentes sin reescribir la capa de integración.
+- Prototipado en hardware de consumo: con Q5_K_M (5,7 GB) cabe en GPUs de 8 GB, lo que permite validar flujos de asistencia de correo en estaciones de trabajo convencionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que todas las mediciones se realizaron con Q8_0 y que las cuantizaciones menores no han sido evaluadas por separado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q8_0 ocupa 7.5 GB y el proyector F16 0.9 GB; se necesita al menos ~9 GB de VRAM para cargar ambos en GPU, mas el espacio de cache KV para el contexto de 32768 tokens.
-- GPU recomendadas: NVIDIA A100, H100 o cualquier GPU con 16 GB o mas de VRAM para el contexto completo. El modelo fue entrenado en un NVIDIA DGX Spark.
-- Cabe en GPU de consumo: si, en tarjetas con 12-16 GB o mas (por ejemplo RTX 4070 Ti Super, RTX 4080, RTX 4090) para contexto completo; con contextos reducidos puede caber en 8-10 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama. La model card proporciona comandos concretos para los tres.
-- Parametros de despliegue recomendados: `-ngl 99` para descargar todas las capas en GPU, `-c 32768` para el contexto, `--jinja` para la plantilla de chat y `--chat-template-kwargs '{"enable_thinking":false}'` para desactivar el razonamiento explicito.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 8,0 GB con Q8_0, 6,2 GB con Q6_K, 5,7 GB con Q5_K_M y 5,3 GB con Q4_K_M; añadir ~1,0 GB si se carga el proyector de visión mmproj F16.
+- GPU recomendadas: no se especifican modelos concretos; el entrenamiento se realizó en una NVIDIA DGX Spark. Para inferencia local se recomienda cualquier GPU con al menos 8 GB de VRAM para Q5_K_M.
+- Cabe en GPU de consumo: sí, con Q5_K_M en GPUs de 8 GB; Q8_0 requiere alrededor de 8 GB o más.
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio y Ollama. La model card proporciona comandos para los tres.
+- Contexto: configurar `num_ctx` a 32768; el valor por defecto de Ollama (2–4k) es insuficiente para resúmenes largos de correo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Wade-E4B-GGUF | no disponible | 32768 | Texto + imagen | Apache 2.0 | GGUF en Hugging Face |
-| Gemma 4 E4B (base) | no disponible | no disponible | Texto + imagen | Apache 2.0 | Pesos originales de Google |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativos en la información proporcionada. A continuación se comparan únicamente parámetros y disponibilidad frente a alternativas genéricas de tamaño similar.
 
-No se dispone de informacion sobre modelos directamente comparables en la documentacion proporcionada. La comparacion natural es con el modelo base Gemma 4 E4B, del que Wade-E4B hereda arquitectura y capacidades multimodales, anadiendo el afinado especifico para correo y oficina.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Wade E4B (esta ficha) | 7,46 B | 32.768 | Apache 2.0 | GGUF | Especializado en correo y oficina; de/en; multimodal |
+| Gemma 4 E4B (base) | ~7,46 B | no disponible | Apache 2.0 | safetensors | Modelo generalista del que deriva |
+| Alternativas generalistas de ~7-8 B | ~7-8 B | variable | variable | safetensors/GGUF | Sin ajuste específico para correo; comparación de rendimiento no disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a aleman e ingles; no se declara soporte de castellano ni de otros idiomas.
-- El contexto por defecto de Ollama (2-4k tokens) es insuficiente para resumenes largos de correo; es imprescindible configurar `num_ctx 32768`.
-- El modelo esta afinado para el dominio de correo y oficina; su rendimiento en tareas generales puede ser inferior al del Gemma 4 E4B base.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fiabilidad ni tasas de error.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- La licencia Apache 2.0 se complementa con la licencia de Gemma 4, cuyos terminos deben revisarse antes de un uso comercial.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy temprana y poca validacion externa.
-- La fecha de creacion indicada (2026-12-10) es futura respecto a la fecha habitual de consulta; conviene verificar la vigencia del repositorio.
-- El soporte de tool calling, agentes y multi-step reasoning no esta documentado y no deberia asumirse en produccion.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de Gemma 4 hereda los sesgos del modelo base.
+- Riesgo de alucinación: no cuantificado; en tareas de clasificación de correo y phishing conviene validar las salidas con reglas adicionales.
+- Idiomas: solo se declaran alemán e inglés; el rendimiento en castellano no está garantizado.
+- Precisión según cuantización: la model card advierte que Q4_K_M es menos preciso en matices de prioridad y phishing; para producción se recomienda Q8_0 o Q6_K.
+- Contexto: es necesario configurar explícitamente 32.768 tokens; los valores por defecto de Ollama son demasiado pequeños para bandejas extensas.
+- Licencia: Apache 2.0, pero sujeta además a la licencia Gemma 4, que puede imponer condiciones adicionales de uso comercial; revisar antes de desplegar en producción.
+- Fecha de creación del repositorio: 2026-12-10, según los metadatos de Hugging Face.
+- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines agénticos complejos.
 
 ## Enlaces
 
-- [Hugging Face: automation-bodensee/Wade-E4B-GGUF](https://huggingface.co/automation-bodensee/Wade-E4B-GGUF)
-- [Modelo base: automation-bodensee/Wade-E4B](https://huggingface.co/automation-bodensee/Wade-E4B)
-- [Licencia de Gemma 4](https://ai.google.dev/gemma/docs/gemma_4_license)
-- [Sitio web de Automation Bodensee](https://automation-bodensee.de)
-- [Perfil del autor de entrenamiento: @BrainDelay](https://huggingface.co/BrainDelay)
+- Hugging Face (GGUF): https://huggingface.co/automation-bodensee/Wade-E4B-GGUF
+- Modelo base: https://huggingface.co/automation-bodensee/Wade-E4B
+- Sitio del desarrollador: https://automation-bodensee.de
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Perfil del autor de entrenamiento: https://huggingface.co/BrainDelay

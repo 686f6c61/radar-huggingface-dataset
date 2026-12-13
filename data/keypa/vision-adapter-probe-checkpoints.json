@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vibe Coding Platform for Building Apps and Websites | Base44",
-      "url": "https://base44.com/",
-      "snippet": "Base44 is a no-code AI development platform that turns builders’ ideas into fully functional apps and websites — no coding required."
-    },
-    {
-      "title": "Base44",
-      "url": "https://app.base44.com/",
-      "snippet": "Build useful apps, fast with Base44."
-    },
-    {
-      "title": "Binance Alpha launches ANON and BEETS",
-      "url": "https://www.binance.com/en/square/post/05-01-2025-binance-alpha-anon-beets-23652736230226",
-      "snippet": "May 1, 2025 · Binance Alpha launches projects HeyAnon (ANON) and Beets (BEETS)."
-    },
-    {
-      "title": "AnnaAnon",
-      "url": "https://annaanon.newgrounds.com/",
-      "snippet": "Dec 4, 2024 · All characters in my work are consenting 18+ adults."
-    },
-    {
-      "title": "Base44",
-      "url": "https://base-44.com/",
-      "snippet": "Base44 is a no-code AI development platform that turns builders’ ideas into fully functional apps and websites — no coding required."
-    }
-  ]
+  "sources": []
 }

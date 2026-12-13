@@ -2,83 +2,89 @@
 
 ## Resumen
 
-Julia-1 (variante `rngd-fxbex`) es un artefacto de clasificación de texto publicado por el usuario `softandsweet` en Hugging Face, derivado del checkpoint original `SupersonicLabs/Julia-1`. No se trata de un modelo de lenguaje generativo completo, sino de un "perfil de decisión" (`decision-model`) empaquetado en formato propietario `fxbx` para su ejecución sobre el stack Furiosa Torch/TCC 2026.4.0, orientado a aceleradores NPU de FuriosaAI. La model card está redactada en coreano y describe un caso de uso muy acotado: clasificar y puntuar opciones en consultas de facturación ("결제 문의의 선택과 확률을 표시합니다", es decir, mostrar la selección y la probabilidad de opciones en consultas de pago).
+Julia-1 RNGD FXBEX es un paquete de despliegue para el modelo de decisión SupersonicLabs/Julia-1, publicado por el usuario softandsweet. No se trata de un modelo de lenguaje generativo al uso, sino de un perfil de decisión acotado: recibe un estado y un conjunto de preguntas con tres opciones y devuelve la elección y sus probabilidades. El paquete está etiquetado como `text-classification`, `decision-model` y `furiosa-rngd`, y su función es ejecutar el modelo base sobre aceleradores NPU de Furiosa mediante el runtime fxbx.
 
-El modelo resuelve una tarea de clasificación de decisión con un contrato de entrada fijo: una pregunta, tres opciones y un total de 40 tokens en precisión FP32. Emplea el tokenizador oficial del checkpoint original Julia-1 y realiza la tokenización y la normalización de probabilidades en el host (CPU), delegando el cómputo al NPU. El repositorio ocupa 0,6 GB y no registra descargas ni interacciones en el momento de la consulta.
+El repositorio no contiene una copia de los pesos. En su lugar incluye un plan de ejecución (`julia.fxbx`) que mapea cada tensor directamente al checkpoint original de SupersonicLabs/Julia-1 (revisión 9c4e0c58), descargándolo desde la caché de Hugging Face y verificando su SHA-256 antes de convertirlo a BF16 y cargarlo en la NPU. Solo se añaden cuatro frecuencias de embeddings posicionales rotatorios que no están en el original.
 
-Su relevancia es limitada fuera del ecosistema Furiosa: se trata de una conversión de pesos más que de un modelo nuevo, con instrucciones de ejecución específicas (`fxbx run`, `fxbx predict`) y dependencias muy concretas (Torch 2.10.0+cpu, Transformers 5.20.2). Para desarrolladores e investigadores resulta útil únicamente como referencia de portabilidad de un clasificador a NPU, no como modelo generalista.
+La relevancia de este paquete es de infraestructura: demuestra una ruta de despliegue de un modelo de decisión sobre hardware NPU con una mejora notable de latencia y número de ejecuciones respecto a la versión FP32 previa. Está pensado para un caso de uso muy concreto (decisiones de atención al cliente con preguntas de opción múltiple) y con un límite estricto de 40 tokens por petición.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del checkpoint original Julia-1; no especificada en la model card) |
+| Arquitectura | no disponible (modelo base de decisión; el paquete es un plan de ejecución NPU) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 40 tokens en total (pregunta + tres opciones, según la model card) |
-| Tipos de cuantizacion | no disponible (el artefacto se distribuye en FP32 según la model card) |
-| Idiomas soportados | no disponible (la model card está en coreano; no se declaran idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.fxbx` (formato propietario del SDK fxbx); no se distribuyen safetensors ni GGUF |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | 40 tokens por petición (límite del perfil de decisión) |
+| Tipos de cuantizacion | BF16 en NPU (conversión desde el checkpoint original); no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (la model card está en coreano, pero no se declaran idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | plan de ejecución `.fxbx` (no incluye pesos; referencia `model.safetensors` del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo base. Lo que sí se especifica es el proceso de conversión: se parte del checkpoint original `SupersonicLabs/Julia-1` (revisión `9c4e0c5870f7841fb74a23033eab723b3fea7bd7`) y de su tokenizador oficial, y se genera un perfil de decisión en FP32 con un presupuesto fijo de 40 tokens. No se indica si el modelo original fue entrenado con RLHF, DPO ni qué composición de datos utilizó; esa información no está disponible en el material proporcionado.
+La información disponible no describe la arquitectura interna del modelo base SupersonicLabs/Julia-1: no se detallan tipo de transformer, número de capas, dimensión oculta ni volumen de datos de entrenamiento. Lo que sí se documenta es el mecanismo de empaquetado: el plan de ejecución `julia.fxbx` enlaza cada peso del checkpoint original por nombre de tensor, incluyendo el rango de filas de las proyecciones q/k/v empaquetadas, y añade únicamente cuatro frecuencias de embeddings posicionales rotatorios ausentes en el original. La tokenización y la normalización de probabilidades se ejecutan en el host, no en la NPU.
 
-La innovación técnica destacable es la ruta de ejecución: el artefacto se ejecuta sobre Furiosa Torch/TCC 2026.4.0 con aceleración NPU. La model card reporta una traza oficial con 2.577 llamadas Runnable y 5.154 tareas NPU, sin ningún fallback a CPU del SDK. La validación numérica se realizó en el "RNGD número 5", donde la salida de facturación coincidió con la referencia de CPU y la diferencia absoluta máxima de probabilidad fue de 0,00000147. La tokenización y la normalización de probabilidades se ejecutan en el host, no en el acelerador. El artefacto incluye un hash SHA-256 de integridad (`f0d220719b0366e3ab301f5fdd8cfe765f2dc76a873e553805cef4e277d0ef43`).
+El paquete incorpora un binario de ejecución fusionado con 144 grupos de operaciones, lo que reduce las invocaciones a la NPU de 2.047 a 162 por lote de prueba. La validación se realizó el 2026-11-19 en un servidor RNGD con fxbx 0.9.4, comparando contra la release FP32 anterior (`2026.4.0-choice40-fxbx1-compat1`) sobre seis consultas: coincidencia total en la opción elegida y diferencia máxima de probabilidad de 0,012, con un error L2 relativo de 0,0115 respecto a la referencia FP32 en CPU.
 
 ## Capacidades
 
-- Clasificación de texto con etiquetas de decisión: dada una pregunta y tres opciones, devuelve la opción seleccionada y su probabilidad.
-- Salida calibrada en probabilidad: la model card reporta coincidencia con la referencia de CPU hasta 1,47e-06 de diferencia absoluta máxima.
-- Ejecución en NPU de FuriosaAI mediante el SDK `fxbx`, con tokenización y normalización en host.
-- Ejecución local desde fichero (`fxbx run ./Julia-1.fxbx`) o mediante predicción con entrada JSON (`fxbx predict ./Julia-1.fxbx --input inputs.json`).
-- Diagnóstico del entorno mediante `fxbx doctor` (comprueba SDK y NPU).
-- No se documentan capacidades de generación de texto libre, razonamiento multi-paso, código, matemáticas, visión, audio, tool calling ni agentes.
-- No se documenta soporte multilingüe explícito; el caso de uso descrito es en coreano.
+- Clasificación de decisión: dado un estado y un conjunto de preguntas con tres opciones, devuelve la opción seleccionada y las probabilidades asociadas.
+- Perfil acotado a 40 tokens por petición, incluyendo estado y opciones.
+- Tokenización y cálculo de probabilidades en el host mediante el adaptador Python incluido.
+- Ejecución sobre NPU Furiosa RNGD a través del runtime fxbx.
+- Servicio HTTP mediante `fxbx serve` con endpoint `/predict` que acepta JSON con `state` y `questions`.
+- Modo de muestreo de ejemplo mediante `fxbx run ... --sample`.
+- No se documentan capacidades de generación libre, razonamiento multi-paso, tool calling, visión ni audio.
 
 ## Casos de uso
 
-- Clasificación de consultas de facturación: el modelo recibe una pregunta y tres opciones predefinidas y devuelve la opción más probable con su puntuación, lo que permite enrutar tickets de pago hacia el flujo correcto. Es el caso descrito literalmente en la model card.
-- Enrutamiento determinista en atención al cliente: al fijar tres opciones por consulta, la salida es acotada y auditable, lo que facilita integrarla en un sistema de triaje con reglas posteriores.
-- Validación de portabilidad a NPU: sirve como banco de pruebas para verificar que un clasificador existente se ejecuta íntegramente en el acelerador (5.154 tareas NPU, cero fallbacks a CPU) antes de migrar cargas mayores.
-- Pruebas de integridad de artefactos: el hash SHA-256 publicado permite verificar la descarga en pipelines de CI antes de desplegar el modelo en producción.
-- Experimentación con el SDK fxbx: útil para equipos que evalúan Furiosa Torch/TCC 2026.4.0 y necesitan un ejemplo mínimo reproducible con dependencias fijadas (Torch 2.10.0+cpu, Transformers 5.20.2).
-- Clasificación de opción única en formularios: con un contrato de 40 tokens, encaja en tareas donde la entrada ya está estructurada como pregunta más alternativas cerradas, sin necesidad de generar texto.
+- Enrutamiento de consultas de atención al cliente: el modelo recibe el estado de la conversación y un conjunto de preguntas de clasificación con tres opciones para decidir la siguiente acción (por ejemplo, derivar a facturación, pedir aclaración o cerrar el caso). El límite de 40 tokens obliga a estados muy compactos.
+- Clasificación de intención en formularios de soporte: con un estado resumido y opciones predefinidas, el modelo devuelve la categoría más probable, apto para preclasificar tickets antes de un agente humano.
+- Triage de incidencias en pipelines internos: integrado vía `/predict`, permite etiquetar automáticamente eventos o mensajes cortos con una de tres categorías.
+- Despliegue en hardware NPU dedicado: adecuado para entornos donde se quiere descargar la CPU y ejecutar la inferencia en aceleradores Furiosa RNGD, con latencias de decenas de milisegundos.
+- Evaluación de modelos de decisión en investigación: sirve como referencia para comparar implementaciones FP32 frente a BF16 en NPU, dado que la model card publica métricas de fidelidad numérica.
+- Prototipado de asistentes de decisión con opciones cerradas: útil cuando el problema se puede formular como elección entre tres alternativas y no requiere generación de texto libre.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la diferencia absoluta máxima de probabilidad frente a la referencia de CPU (0,00000147) y el recuento de la traza de ejecución (2.577 llamadas Runnable, 5.154 tareas NPU, 0 fallbacks a CPU).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card sí incluye métricas de validación de la implementación:
+
+| Metrica | Resultado |
+|---|---|
+| Coincidencia de elección (6 consultas, BF16 NPU vs FP32) | 6 de 6 |
+| Diferencia máxima de probabilidad | 0,012 |
+| Error L2 relativo del plan de ejecución vs FP32 CPU | 0,0115 |
+| Invocaciones a NPU por lote | 162 (antes 2.047) |
+| Tiempo por petición (mediana) | 16,5 ms (antes 245 ms) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el artefacto se ejecuta en NPU de FuriosaAI, no en GPU convencional.
-- GPU recomendadas: no aplica según la model card; el stack declarado es Furiosa Torch/TCC 2026.4.0 con acelerador NPU.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta ruta de ejecución en RTX 4090, A100 ni H100.
-- Acelerador requerido: NPU de FuriosaAI (la validación se hizo en "RNGD número 5"); `fxbx doctor` permite comprobar SDK y NPU.
-- Opciones de despliegue: SDK `fxbx` instalado desde el repositorio Git fijado (`smallstep-zzz/fxbX` en el commit `790106499cc0767e73637e1cbb84ad1c07e8e851`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se reporta el número de tareas NPU por ejecución (5.154), sin medida temporal.
-- Dependencias de software: Python con `fxbx[weights]`, Torch 2.10.0+cpu y Transformers 5.20.2.
+- Acelerador NPU Furiosa RNGD (validado en el servidor RNGD número 5).
+- SDK Furiosa Torch/TCC 2026.4.0 y PyTorch 2.10.0+cpu en el entorno Python del SDK.
+- Paquete `fxbx[weights]>=0.9.4` y `transformers==5.20.2`.
+- Tamaño del repositorio: 1,3 GB (incluye plan de ejecución, binario fusionado y adaptadores; los pesos se descargan aparte desde la caché de Hugging Face).
+- No se documenta despliegue en GPU convencional (A100, H100, RTX 4090) ni en vLLM, llama.cpp, Ollama o TGI; el paquete está atado al runtime fxbx y a la NPU Furiosa.
+- Latencia medida: 16,5 ms de mediana por petición en el servidor de validación.
+- Herramienta de diagnóstico: `fxbx doctor` para verificar SDK y NPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificadores de decisión empaquetados para NPU) ni datos de rendimiento que permitan una comparación rigurosa con alternativas.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (modelos de decisión empaquetados para NPU Furiosa) ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: el contrato de entrada es una pregunta con tres opciones y un total de 40 tokens; entradas más largas requieren recortar la pregunta o las descripciones, según la propia model card.
-- No es un modelo generativo: no produce texto libre, código ni razonamiento; etiquetarlo como "modelo de lenguaje" induciría a error.
-- Dependencia de un formato y SDK propietarios (`.fxbx`, `fxbx`), lo que limita la portabilidad y ata el despliegue a una versión concreta del stack Furiosa.
-- Dependencias de software muy específicas y recientes (Torch 2.10.0+cpu, Transformers 5.20.2, Furiosa Torch/TCC 2026.4.0); cambios de versión pueden romper la ejecución.
-- Idiomas soportados no declarados: no hay garantía de comportamiento fuera del coreano, idioma del caso de uso descrito.
-- Sin datos de entrenamiento, sesgos ni evaluación de alucinación publicados; al ser un clasificador de opciones cerradas, el riesgo de alucinación se limita a una asignación errónea de probabilidad entre las tres alternativas.
-- Licencia Apache 2.0 permite uso comercial, pero la licencia del checkpoint original `SupersonicLabs/Julia-1` debería verificarse por separado antes de un despliegue en producción.
-- Repositorio sin descargas ni interacciones y con autor no verificado (`softandsweet`): no hay evidencia de comunidad ni de mantenimiento.
-- La model card está en coreano y no incluye evaluación independiente; la única validación numérica es la del propio autor.
+- Alcance muy restringido: una pregunta, tres opciones y un máximo de 40 tokens por petición; entradas más largas requieren recortar el estado o las descripciones.
+- No es un modelo generativo: no produce texto libre, razonamiento multi-paso ni código.
+- Dependencia de hardware específico: requiere NPU Furiosa RNGD y el SDK Furiosa Torch/TCC 2026.4.0; no se documenta ejecución en GPU de propósito general.
+- El repositorio no contiene los pesos: la ejecución depende de la disponibilidad del checkpoint original en Hugging Face y de la verificación SHA-256 en la caché.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones al respecto; al ser un clasificador de opciones cerradas, el riesgo se limita a elecciones incorrectas dentro del conjunto de opciones.
+- Idiomas soportados no declarados; la model card está en coreano y no se especifica cobertura multilingüe.
+- Licencia apache-2.0, que permite uso comercial, pero conviene verificar la licencia del modelo base SupersonicLabs/Julia-1 antes de producción.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de adopción ni de mantenimiento continuado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/softandsweet/supersoniclabs-julia-1-rngd-fxbex
-- Checkpoint original: https://huggingface.co/SupersonicLabs/Julia-1/tree/9c4e0c5870f7841fb74a23033eab723b3fea7bd7
-- Repositorio del SDK fxbx: https://github.com/smallstep-zzz/fxbX (commit `790106499cc0767e73637e1cbb84ad1c07e8e851`)
-- Ejemplo de entrada: `sample.json` en el repositorio del modelo
+- Repositorio Hugging Face: https://huggingface.co/softandsweet/supersoniclabs-julia-1-rngd-fxbex
+- Modelo base: https://huggingface.co/SupersonicLabs/Julia-1
+- Revisión del checkpoint original: https://huggingface.co/SupersonicLabs/Julia-1/tree/9c4e0c5870f7841fb74a23033eab723b3fea7bd7

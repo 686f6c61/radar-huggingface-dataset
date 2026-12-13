@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "krmkayabasi/Anka-TTS",
+  "slug": "krmkayabasi-anka-tts",
+  "author": "krmkayabasi",
+  "url": "https://huggingface.co/krmkayabasi/Anka-TTS",
+  "created_at": "2026-09-11T18:50:55.000Z",
+  "updated_at": "2026-12-13T17:39:34.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "f5-tts",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "f5-tts",
+    "safetensors",
+    "voice-cloning",
+    "zero-shot",
+    "turkish",
+    "anka-tts",
+    "text-to-speech",
+    "tr",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 12,
+  "downloads_30d": 2455,
+  "trending_score": 0,
+  "parameters": 337620100,
+  "parameters_human": "337.6M",
+  "storage_bytes": 1352047901,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -32,8 +32,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Neurips-2026-MLIntern-Repro/skillopt-livemath-skill",
+  "renamed_at": "2026-12-13T15:40:02.508Z",
   "benchmarks": [],
   "sources": []
 }

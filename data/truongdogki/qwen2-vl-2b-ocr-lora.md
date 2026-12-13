@@ -2,87 +2,87 @@
 
 ## Resumen
 
-`truongdogki/qwen2-vl-2b-ocr-lora` es un ajuste fino (fine-tuning) del modelo multimodal Qwen2-VL-2B-Instruct, publicado por el usuario truongdogki en Hugging Face. El nombre del repositorio sugiere una especialización en tareas de reconocimiento óptico de caracteres (OCR), aunque la model card no documenta explícitamente el conjunto de datos ni los objetivos de entrenamiento. El modelo base es la versión de 2 mil millones de parámetros de Qwen2-VL en formato cuantizado de 4 bits, distribuida por Unsloth para facilitar el entrenamiento con recursos limitados.
+truongdogki/qwen2-vl-2b-ocr-lora es un adaptador LoRA (PEFT) entrenado mediante SFT sobre el modelo base unsloth/Qwen2-VL-2B-Instruct, segun los metadatos del repositorio. El nombre del repositorio sugiere una especializacion en OCR (reconocimiento optico de caracteres) sobre la variante de 2.000 millones de parametros de la familia Qwen2-VL, aunque la model card publicada por el autor no contiene ninguna descripcion funcional, datos de entrenamiento ni resultados de evaluacion.
 
-Qwen2-VL es la familia de modelos visión-lenguaje de Alibaba Cloud (equipo Qwen), diseñada para procesar imágenes y texto de forma conjunta con soporte de contexto largo y comprensión de documentos. Este ajuste concreto se ha realizado con la librería Unsloth, que acelera el entrenamiento de modelos grandes mediante kernels optimizados y cuantización, y emplea TRL para el bucle de entrenamiento.
+El modelo base Qwen2-VL-2B-Instruct es un transformer multimodal (vision-lenguaje) desarrollado por el equipo Qwen de Alibaba, capaz de procesar imagenes y texto de forma conjunta. El adaptador hereda esa arquitectura, pero el repositorio solo distribuye los pesos LoRA (0,3 GB en safetensors), no el modelo completo, por lo que su uso requiere descargar por separado el modelo base y cargar el adaptador con la libreria PEFT.
 
-La relevancia de esta ficha radica en que ejemplifica el flujo típico de especialización de un VLM pequeño (2B) para una tarea concreta como el OCR, con licencia Apache 2.0 y un tamaño de repositorio de 0,1 GB, lo que lo hace desplegable en hardware modesto. No obstante, la documentación publicada es mínima y no incluye métricas, composición del dataset ni detalles de hiperparámetros.
+La relevancia de esta ficha es limitada: el autor no ha documentado el proceso de entrenamiento, el dataset utilizado, las capacidades reales del adaptador ni sus metricas. Cualquier evaluacion practica debe realizarse por cuenta del usuario, comparando el adaptador contra el modelo base en tareas de OCR antes de considerarlo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje), basada en Qwen2-VL |
-| Parámetros totales | 2 mil millones (modelo base Qwen2-VL-2B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el modelo base Qwen2-VL-2B soporta contexto largo, pero no se confirma en esta ficha) |
-| Tipos de cuantización | el modelo base está en bnb-4bit; el ajuste se distribuye en safetensors (precisión no especificada) |
-| Idiomas soportados | en (inglés, según la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Adaptador LoRA sobre transformer multimodal Qwen2-VL-2B-Instruct (vision-lenguaje) |
+| Parametros totales | No disponible (el adaptador LoRA ocupa 0,3 GB; el modelo base tiene 2.000 millones de parametros segun su nombre) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2-VL-2B-Instruct soporta contexto largo, pero el valor exacto no se detalla) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (el adaptador se distribuye en safetensors; el modelo base admite cuantizaciones habituales como bf16, fp16 o 4/8 bits) |
+| Idiomas soportados | Ingles (segun el campo `language` del repositorio) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2-VL, un transformer multimodal que combina un codificador visual con un modelo de lenguaje para procesar imágenes y texto de forma conjunta. La versión base de 2B parámetros emplea atención estándar y está diseñada para tareas de comprensión de documentos, gráficos e imágenes. El ajuste se ha realizado sobre la variante cuantizada a 4 bits de Unsloth (`unsloth/Qwen2-VL-2B-Instruct-unsloth-bnb-4bit`), lo que permite entrenar con menor huella de memoria.
+El repositorio contiene exclusivamente un adaptador LoRA de tipo PEFT, entrenado con SFT (supervised fine-tuning) usando las librerias transformers, TRL y Unsloth, segun los tags del repositorio. El modelo base es unsloth/Qwen2-VL-2B-Instruct, una version del Qwen2-VL-2B-Instruct de Alibaba distribuida por Unsloth, que combina un encoder visual con un decoder de lenguaje de 2.000 millones de parametros.
 
-Según la model card, el entrenamiento se llevó a cabo con Unsloth, que afirma un entrenamiento "2x más rápido", y con la librería TRL. No se especifican el número de tokens de entrenamiento, la composición del dataset, si se aplicaron técnicas de RLHF o DPO, ni los hiperparámetros empleados. Tampoco se documenta si se congelaron capas del codificador visual o del modelo de lenguaje durante el ajuste. La información disponible es insuficiente para evaluar la calidad o el alcance del fine-tuning.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, la presencia de RLHF/DPO ni los hiperparametros del entrenamiento. La model card incluye unicamente la plantilla por defecto de Hugging Face con marcadores "[More Information Needed]" en todas las secciones. La unica version de framework documentada es PEFT 0.21.2.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: al derivar de Qwen2-VL-2B-Instruct, conserva la capacidad de responder preguntas sobre imágenes.
-- Procesamiento de imágenes y documentos: el nombre del repositorio indica especialización en OCR, aunque no se detalla el alcance exacto.
-- Comprensión de texto en imágenes: potencial extracción de texto de capturas, escaneos o fotografías.
-- Soporte de tool calling / function calling: no confirmado en la información proporcionada (el modelo base Qwen2-VL lo soporta, pero no se verifica en este ajuste).
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingües: la model card declara únicamente inglés (`en`); no se confirma soporte de otros idiomas.
-- Capacidades especiales (thinking mode, visión, audio): visión confirmada por el modelo base; audio no disponible; thinking mode no disponible.
+- Generacion de texto y conversacion multi-turno, heredadas del modelo base Qwen2-VL-2B-Instruct.
+- Procesamiento de imagenes y texto de forma conjunta (modelo vision-lenguaje), presumiblemente orientado a tareas de OCR segun el nombre del repositorio, aunque el autor no lo documenta.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (depende de las capacidades del modelo base, no verificadas para este adaptador).
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: el repositorio declara solo ingles.
+- Capacidades especiales (modo thinking, audio, vision): vision por herencia del modelo base; el resto no disponible.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados: el modelo puede recibir una imagen de un documento y devolver el texto extraído, aprovechando su especialización declarada en OCR. Adecuado para facturas, formularios o tickets en inglés.
-- Extracción de texto de capturas de pantalla: útil en herramientas de accesibilidad o automatización que necesiten convertir imágenes de interfaz en texto editable.
-- Procesamiento de imágenes en pipelines de datos: integrable en flujos que requieran transcribir texto de imágenes antes de un análisis posterior (por ejemplo, indexación de archivos PDF escaneados).
-- Asistencia en la revisión de documentos: el modelo puede leer una imagen y responder preguntas sobre su contenido textual, lo que sirve para tareas de verificación o resumen.
-- Prototipado rápido en investigación: su tamaño de 2B y licencia Apache 2.0 permiten experimentar con OCR multimodal en entornos con GPU de consumo.
-- Automatización de tareas de oficina: conversión de imágenes de notas, pizarras o etiquetas a texto para su inclusión en bases de datos o sistemas de gestión.
-- Educación y accesibilidad: transcripción de material visual a texto para lectores de pantalla o sistemas de apoyo.
+- Extraccion de texto de documentos escaneados: el adaptador, si cumple lo que sugiere su nombre, podria transcribir texto de imagenes de facturas, recibos o formularios. Requiere validacion empirica contra el modelo base antes de usarlo.
+- Digitalizacion de documentos historicos o manuscritos: uso potencial en pipelines de archivo, siempre que el adaptador haya sido entrenado con datos representativos de ese dominio, extremo no documentado.
+- Preprocesamiento en pipelines de RAG sobre documentos fisicos: convertir imagenes de paginas en texto indexable antes de pasarlo a un motor de busqueda vectorial.
+- Automatizacion de entrada de datos: lectura de tickets, etiquetas o formularios en flujos internos de back office, con revision humana posterior.
+- Investigacion sobre fine-tuning multimodal: el adaptador sirve como ejemplo de SFT con LoRA sobre Qwen2-VL-2B usando Unsloth, util para reproducir el flujo de entrenamiento.
+- Prototipado rapido de asistentes visuales: al ser un adaptador ligero (0,3 GB), permite experimentar con vision-lenguaje en hardware modesto, cargando el base en cuantizacion de 4 u 8 bits.
+- Evaluacion comparativa de adaptadores OCR: util como punto de partida para medir la mejora frente al modelo base en tareas de reconocimiento de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion ni metricas de OCR, y el autor no aporta comparaciones con el modelo base ni con otros adaptadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 2B parámetros, en precisión de 16 bits requiere aproximadamente 4-5 GB de VRAM; en cuantización de 4 bits, alrededor de 2-3 GB (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: NVIDIA RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues de mayor throughput.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 6-8 GB de VRAM para cuantizaciones bajas.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag presente), y potencialmente llama.cpp u Ollama si se generan pesos GGUF (no confirmado). Unsloth sugiere compatibilidad con su propio ecosistema.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, el modelo base Qwen2-VL-2B-Instruct en bf16 requiere aproximadamente 4-5 GB de VRAM, a los que se suma el adaptador LoRA (0,3 GB). En cuantizacion de 4 bits el modelo base puede ocupar en torno a 2 GB.
+- GPU recomendadas: no documentadas por el autor. Para el modelo base, una RTX 3090, RTX 4090, A100 o H100 son opciones sobredimensionadas; una GPU consumer con 8 GB o mas deberia ser suficiente en bf16.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, etc.), aunque el dato no esta confirmado por el autor.
+- Opciones de despliegue: transformers con PEFT (metodo documentado implicitamente por los tags), vLLM con soporte de adaptadores LoRA, llama.cpp u Ollama si se convierte el modelo base a GGUF y se fusiona el adaptador.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| truongdogki/qwen2-vl-2b-ocr-lora | 2B | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2-VL-2B-Instruct (base) | 2B | contexto largo (según documentación de Qwen) | Apache 2.0 | Hugging Face |
-| Qwen2-VL-7B-Instruct | 7B | contexto largo | Apache 2.0 | Hugging Face |
-| Otros VLM pequeños (p. ej., Florence-2, PaliGemma) | 0,2-3B | variable | variable | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| truongdogki/qwen2-vl-2b-ocr-lora | Adaptador sobre 2B | No disponible | Apache 2.0 | Hugging Face (43 descargas) | Sin documentacion ni benchmarks |
+| Qwen2-VL-2B-Instruct (base) | 2B | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo oficial de Alibaba, con model card completa |
+| Qwen2-VL-7B-Instruct | 7B | No disponible en esta ficha | Apache 2.0 | Hugging Face | Version mayor de la misma familia, mas capacidad a mayor coste |
+| MiniCPM-V 2.6 | 8B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face | Alternativa multimodal de tamano medio, orientada a OCR y vision |
 
-No se dispone de datos de rendimiento comparativo para este ajuste concreto.
+La comparativa se limita a modelos de la misma categoria (vision-lenguaje de pequeno tamano); no se dispone de datos de rendimiento para establecer una comparacion cuantitativa con el adaptador.
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card no describe el dataset, los hiperparámetros ni las métricas, lo que impide evaluar la calidad real del ajuste.
-- Riesgo de alucinación: como todo modelo generativo, puede inventar texto que no aparece en la imagen, especialmente en documentos con baja calidad o tipografías complejas.
-- Sesgos conocidos: no documentados por el autor; hereda los sesgos del modelo base Qwen2-VL.
-- Limitaciones de idioma: la model card declara solo inglés, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base y de los datos de entrenamiento (no especificados).
-- Caveat para producción: al ser un ajuste con 0 descargas y 0 likes, no hay evidencia de validación por la comunidad; se recomienda evaluar exhaustivamente antes de desplegarlo.
-- El nombre del repositorio incluye "lora", pero no se confirma si los pesos distribuidos son un adaptador LoRA o el modelo fusionado; el tamaño de 0,1 GB sugiere que podría tratarse de un adaptador, lo que requeriría cargar el modelo base.
+- La model card no contiene informacion sustantiva: no hay descripcion, dataset, hiperparametros ni evaluacion. La calidad del adaptador es desconocida.
+- El campo de idiomas declara unicamente ingles; el rendimiento en castellano u otros idiomas no esta documentado y podria ser deficiente.
+- Riesgo de alucinacion inherente a los modelos de lenguaje pequenos (2B) y no mitigado de forma documentada.
+- Posibles sesgos heredados del modelo base Qwen2-VL-2B-Instruct, no analizados por el autor.
+- El adaptador debe cargarse junto al modelo base; no es un modelo autonomo. Un uso incorrecto de la configuracion PEFT puede producir resultados degenerados.
+- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base y de los datos de entrenamiento (no documentados) antes de un uso comercial.
+- No se han publicado resultados que demuestren mejora alguna sobre el modelo base en tareas de OCR; el nombre del repositorio es la unica indicacion de su proposito.
+- El repositorio tiene muy pocas descargas (43) y cero likes, lo que sugiere escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/truongdogki/qwen2-vl-2b-ocr-lora
-- Modelo base: https://huggingface.co/unsloth/Qwen2-VL-2B-Instruct-unsloth-bnb-4bit
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- Qwen2-VL (familia de modelos): no disponible en la información proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/truongdogki/qwen2-vl-2b-ocr-lora
+- Modelo base: https://huggingface.co/unsloth/Qwen2-VL-2B-Instruct
+- Referencia citada en los tags (paper sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact#compute

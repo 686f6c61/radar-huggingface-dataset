@@ -2,103 +2,93 @@
 
 ## Resumen
 
-t1-nsfw-fp32 es un clasificador de imágenes publicado por ECE-Software en Hugging Face, orientado a la detección de contenido NSFW (not safe for work) y gore. Se distribuye como un fichero ONNX en precisión FP32 de 13,14 MB, lo que lo sitúa en la categoría de modelos muy ligeros, aptos para ejecutarse en CPU dentro de un servidor. No es un modelo generativo ni un modelo de lenguaje: es un clasificador de visión por computador con tres clases de salida (NSFL, NSFW y SFW) y un umbral de decisión documentado de 0,5.
+t1-nsfw-fp32 es un clasificador de imagenes para moderacion de contenido, desarrollado por ECE-Software dentro de la coleccion "ECE Connect — T1 Models". El modelo resuelve la deteccion de contenido no seguro en tres clases: NSFL (not safe for life, contenido gore o extremadamente explicito), NSFW (not safe for work, contenido sexual explicito) y SFW (safe for work). Se distribuye como un unico fichero ONNX en precision FP32 de 13,14 MB, lo que lo hace extremadamente ligero y apto para inferencia en CPU.
 
-El modelo se presenta como parte de una arquitectura de moderación por niveles o tiers: t1-nsfw-fp32 corresponde al tier T1, mientras que la model card menciona un modelo T0 en INT8. Según el autor, el modelo se ejecuta en el lado servidor sobre el 100 % de las subidas y detecta las imágenes NSFW que el modelo T0 INT8 dejaba pasar (concretamente, afirma cubrir las 16 imágenes NSFW que T0 no detectó). Esta estrategia de cascada —un filtro rápido en primera línea y un clasificador más costoso en segunda— es habitual en pipelines de moderación a gran escala.
+El modelo forma parte de una arquitectura de moderacion por niveles (tiers) del sistema ECE Connect: segun la model card, se descarga en el arranque del servidor y se ejecuta sobre el 100 % de las subidas de imagenes. Su proposito declarado es complementar a un modelo de nivel T0 en INT8, capturando las 16 imagenes NSFW que aquel no detectaba. La licencia es Apache 2.0.
 
-Su relevancia práctica es doble: por un lado, el tamaño reducido (13,14 MB) y el formato ONNX con licencia Apache-2.0 lo hacen fácilmente desplegable en cualquier infraestructura con onnxruntime; por otro, la ausencia de documentación sobre arquitectura, datos de entrenamiento, métricas y preprocesado limita seriamente su evaluación rigurosa antes de llevarlo a producción. El repositorio muestra 0 descargas y 0 likes, sin evidencia de validación externa.
+La relevancia de este modelo es acotada: no es un modelo generativo ni de proposito general, sino un componente de filtrado binario/multiclase dentro de un pipeline de moderacion concreto. No se publican datos sobre arquitectura interna, datos de entrenamiento ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica si es CNN, ViT u otra) |
-| Parametros totales | no disponible; estimacion a partir del fichero: ~3,4 M de pesos asumiendo 4 bytes por peso en FP32, sin descontar el overhead del grafo ONNX |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificador de imagen de una sola pasada) |
-| Tipos de cuantizacion | FP32 (este repositorio); el autor menciona un modelo T0 en INT8 como parte del mismo sistema |
-| Idiomas soportados | no disponible; no aplica directamente, la entrada es una imagen |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (model.onnx, FP32) |
-| Tarea | Deteccion NSFW/gore (clasificacion de imagen) |
-| Clases de salida | NSFL, NSFW, SFW |
-| Umbral documentado | 0,5 |
+| Arquitectura | no disponible (clasificador de imagenes; estructura interna no publicada) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | FP32 (unica variante publicada en este repo) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (model.onnx) |
 | Tamano del fichero | 13,14 MB |
-| Tier | T1 (moderacion en lado servidor) |
+| Modalidad | imagen |
+| Tarea | deteccion NSFW/gore (clases NSFL, NSFW, SFW) |
+| Umbral de decision | 0,5 |
+| Runtime | ONNX Runtime (CPUExecutionProvider en el ejemplo de la model card) |
 | Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-10-03 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo: la model card no indica si se trata de una red convolucional, un transformer de vision (ViT) o un hibrido. Tampoco se especifica el numero de parametros, la resolucion de entrada esperada, la normalizacion de pixeles ni el preprocesado previo a la inferencia. El unico dato estructural cierto es el formato de serializacion: un grafo ONNX en precision FP32 de 13,14 MB, con tres clases de salida y un umbral de decision de 0,5.
+La model card no documenta la arquitectura interna del clasificador (si es una CNN, un ViT pequeno o un hibrido), ni el numero de parametros, ni la composicion del dataset de entrenamiento, ni si se aplicaron tecnicas de aumento de datos, balanceo de clases o calibracion del umbral. Tampoco se indica el numero de imagenes de entrenamiento ni la procedencia de las etiquetas NSFL/NSFW/SFW.
 
-Tampoco hay informacion sobre el conjunto de entrenamiento: no se documentan el numero de imagenes, la composicion del dataset, el balance entre clases, el origen de las muestras, ni si se aplicaron tecnicas de ajuste como fine-tuning, aumento de datos o calibracion de umbrales. La model card unicamente aporta una nota operativa: el modelo esta pensado para ejecutarse en servidor sobre el 100 % de las subidas y, segun el autor, recupera las 16 imagenes NSFW que el modelo T0 en INT8 no detecto. Se trata de una afirmacion cualitativa sin conjunto de evaluacion descrito, sin particion de test identificada y sin metricas de precision, recall o F1 asociadas.
+El unico dato tecnico relevante es el formato de despliegue: un grafo ONNX en FP32 de 13,14 MB, lo que sugiere un modelo compacto orientado a baja latencia en CPU. La existencia de una variante T0 en INT8 (mencionada en las notas) indica una estrategia de cascada: un primer filtro ligero y otro mas preciso en FP32. No se aporta informacion sobre el proceso de entrenamiento ni sobre evaluacion cuantitativa.
 
 ## Capacidades
 
-- Clasificacion de imagenes en tres categorias: NSFL (contenido extremadamente explicito o gore), NSFW (contenido no apto para entornos laborales) y SFW (contenido seguro).
-- Deteccion de contenido gore ademas de contenido sexual explicito, segun la propia descripcion de la tarea.
-- Inferencia en CPU mediante onnxruntime con el proveedor CPUExecutionProvider, sin necesidad de GPU.
-- Integracion en cascada con un modelo previo de menor coste (T0 INT8) como segunda etapa de filtrado.
-- Ejecucion en servidor sobre la totalidad de las subidas, segun la model card, lo que implica un diseno orientado a throughput.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, capacidades de agente ni modo de pensamiento: es exclusivamente un clasificador de imagen.
-- No se documentan capacidades multimodales adicionales (audio, video, texto) ni soporte de lotes (batching) explicito.
+- Clasificacion de imagenes en tres clases: NSFL, NSFW y SFW.
+- Deteccion de contenido sexual explicito (NSFW) y de contenido gore o extremadamente explicito (NSFL).
+- Umbral de decision fijado en 0,5 sobre la probabilidad de la clase.
+- Inferencia en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Integracion como etapa de moderacion en un pipeline de subida de ficheros (ejecucion sobre el 100 % de las subidas segun la model card).
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un clasificador de imagenes.
 
 ## Casos de uso
 
-- Moderacion de subidas en plataformas de contenido generado por el usuario: el modelo se ejecuta en servidor sobre cada imagen subida y devuelve una de las tres etiquetas; con umbral 0,5 permite bloquear o derivar a revision las muestras marcadas como NSFW o NSFL antes de que se publiquen.
-- Segunda etapa de un pipeline en cascada: colocarlo detras de un clasificador INT8 mas rapido (T0) para revisar unicamente los casos dudosos o las imagenes que el primer filtro aprueba con baja confianza, aprovechando que el coste de un modelo de 13,14 MB es marginal.
-- Pre-filtro previo a la revision humana: en equipos de trust and safety, reducir el volumen de imagenes que llegan a moderadores humanos, priorizando las clasificadas como NSFL o NSFW con alta confianza.
-- Filtrado de corpus de imagenes para entrenamiento: depurar datasets de vision antes de usarlos para entrenar otros modelos, eliminando automaticamente muestras NSFW o gore que degradarian la calidad o introducirian riesgos legales.
-- Revision de creatividades publicitarias: validar automaticamente banners, imagenes de campanas y materiales subidos por anunciantes antes de su publicacion en una plataforma.
-- Moderacion en aplicaciones de mensajeria o comunidades con envio de imagenes: filtrar adjuntos en tiempo casi real en infraestructura sin GPU, gracias a la ejecucion en CPU con onnxruntime.
-- Cumplimiento normativo y auditoria: generar un registro de clasificaciones para demostrar diligencia debida en la aplicacion de politicas de contenido (por ejemplo, obligaciones de moderacion derivadas del DSA europeo), siempre que se documenten previamente las metricas del modelo.
+- Moderacion de subidas de imagenes en plataformas de contenido generado por usuarios: el modelo se ejecuta como etapa sincrona o asincrona tras cada upload para etiquetar la imagen como NSFL, NSFW o SFW antes de publicarla, con un coste de 13,14 MB de pesos y ejecucion en CPU.
+- Cascada de moderacion con un filtro previo ligero: combinado con el modelo T0 en INT8, el T1 FP32 actua como segunda pasada sobre los casos dudosos o sobre el 100 % del trafico para reducir falsos negativos, segun el propio autor captura las 16 imagenes NSFW que el T0 no detecto.
+- Moderacion en despliegues sin GPU: al ser un ONNX pequeno con CPUExecutionProvider, encaja en servidores modestos, contenedores o entornos edge donde no hay acelerador disponible.
+- Pre-filtrado en sistemas de almacenamiento o CDN: interceptar imagenes antes de persistirlas para evitar almacenar material ilegal o no deseado y simplificar el cumplimiento normativo.
+- Clasificacion por lotes de catalogos historicos: procesar un archivo de imagenes ya subidas para reclasificar y purgar contenido NSFL/NSFW con un modelo mas preciso que la version INT8.
+- Etiquetado previo para revision humana: usar la salida de tres clases y el umbral 0,5 para enrutar solo los casos NSFL/NSFW a moderadores humanos, reduciendo la carga de revision manual.
+- Filtrado en aplicaciones moviles o de escritorio con backend propio: el cliente envia la imagen al servidor ECE Connect, que ejecuta el modelo al arrancar; util para apps que delegan la moderacion en un servicio central.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, F1, AUC ni matrices de confusion, ni describe el conjunto de evaluacion utilizado.
-
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| MMLU, HumanEval, GSM8K | no aplica | Modelo de clasificacion de imagen; no es generativo ni textual |
-| Precision / recall en NSFW | no disponible | No se publican metricas ni conjunto de test |
-| Recuperacion frente a T0 INT8 | 16 imagenes NSFW recuperadas (afirmacion del autor) | Sin descripcion del conjunto de evaluacion; no verificable con la informacion disponible |
-| Latencia y throughput | no disponible | La model card no aporta mediciones |
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica cualitativa aportada por el autor es que el modelo "captura las 16 imagenes NSFW que el T0 INT8 no detecto", sin especificar el conjunto de evaluacion, el tamano de la muestra ni las tasas de falsos positivos o negativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB. Un modelo ONNX FP32 de 13,14 MB ocupa un espacio despreciable en memoria; el consumo real dependera del tamano de lote y de la resolucion de entrada, no documentados.
-- GPU recomendadas: no se requiere GPU. Cualquier GPU moderna (RTX 3060 o superior, T4, L4) ejecutaria la inferencia sin dificultad, pero el cuello de botella estaria en el preprocesado de imagen y el transporte de datos, no en el modelo.
-- A100 o H100: sobredimensionadas para este modelo; solo tendrian sentido como parte de una infraestructura compartida que procese lotes masivos.
-- Compatibilidad con GPU de consumo: si, cabe con enorme margen en cualquier GPU de consumo e incluso en CPU. El modelo esta disenado explicitamente para ejecutarse con CPUExecutionProvider.
-- Opciones de despliegue: onnxruntime (CPU, CUDA o TensorRT) es la via documentada en la model card. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje ni un transformer autoregresivo con pesos en safetensors o GGUF.
-- Latencia y throughput estimados: no disponible. La model card no publica mediciones de latencia ni de imagenes por segundo.
+- VRAM: no requiere GPU; el modelo esta pensado para CPU (CPUExecutionProvider en el ejemplo oficial).
+- Memoria RAM estimada: del orden de decenas de MB para cargar el grafo ONNX de 13,14 MB y ejecutar la inferencia; no se publica cifra exacta.
+- GPU recomendadas: no aplica; cualquier GPU es innecesaria para este tamano. En caso de usarse, seria compatible con CUDAExecutionProvider de ONNX Runtime, pero no aporta ventaja practica.
+- Cabe en cualquier GPU de consumo y en entornos sin GPU (Raspberry Pi, contenedores pequenos, funciones serverless).
+- Opciones de despliegue: ONNX Runtime (CPU o CUDA), integracion directa en el servidor ECE Connect, o cualquier runtime compatible con ONNX (por ejemplo, OpenVINO o TensorRT para optimizacion adicional, aunque no documentado por el autor).
+- Latencia y throughput: no disponibles. Por el tamano del modelo se espera latencia de milisegundos por imagen en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre alternativas comparables en el material proporcionado, y la busqueda web realizada no devolvio resultados relacionados con este modelo ni con clasificadores de moderacion de imagen equivalentes. La tabla recoge unicamente los datos confirmados del modelo evaluado.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia de categoria, existirian clasificadores de moderacion de imagenes de codigo abierto, pero no se aportan datos de parametros, contexto ni rendimiento de alternativas, por lo que la comparacion cuantitativa no esta disponible.
 
-| Modelo | Tipo | Tamano | Clases | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| ECE-Software/t1-nsfw-fp32 | Clasificador de imagen ONNX FP32 | 13,14 MB | NSFL / NSFW / SFW | Apache-2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| t1-nsfw-fp32 | no disponible | no aplica | Apache 2.0 | ONNX FP32 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se especifican arquitectura, numero de parametros, resolucion de entrada, preprocesado ni postprocesado, lo que impide reproducir la inferencia con garantias.
-- Sin metricas publicadas: no hay precision, recall, F1, AUC ni curva ROC. No es posible estimar la tasa de falsos positivos y falsos negativos en produccion.
-- Umbral fijo de 0,5: no se documenta si el umbral es calibrado, si varia por clase ni como se comporta con imagenes ambiguas (por ejemplo, desnudos artisticos o contenido medico).
-- Riesgo de sesgo no evaluado: los clasificadores de moderacion tienden a sobrerrepresentar falsos positivos en determinados grupos demograficos, estilos artisticos o contextos culturales. No hay informacion sobre como se ha tratado este riesgo durante el entrenamiento.
-- Etiqueta not-for-all-audiences: el repositorio esta marcado como no apto para todas las audiencias, coherente con que el modelo se ha entrenado sobre contenido sensible.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea con confianza alta, especialmente fuera de la distribucion de entrenamiento.
-- Cero adopcion verificable: 0 descargas y 0 likes. No hay evidencia de uso en produccion ni de validacion por terceros.
-- Fechas de metadatos anomalas: la creacion y actualizacion del repositorio figuran como octubre de 2026, con solo dos segundos de diferencia entre ambas, lo que sugiere una publicacion automatizada o incompleta.
-- Licencia Apache-2.0: permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia. No obstante, el despliegue en produccion debe cumplir la normativa aplicable de moderacion de contenido y proteccion de datos.
-- Metricas del autor no verificables: la afirmacion de haber recuperado 16 imagenes NSFW frente al modelo T0 INT8 no va acompanada de conjunto de evaluacion, particion de test ni metodologia.
-- Idiomas no aplicables: al ser un clasificador de imagen, no hay soporte multilingue que evaluar, pero esto tambien implica que no se puede reutilizar para moderacion de texto.
+- No se documenta la arquitectura, el dataset de entrenamiento ni el proceso de evaluacion, lo que impide auditar sesgos o robustez.
+- Riesgo de falsos positivos y falsos negativos desconocido: el umbral fijo de 0,5 no esta justificado con curvas ROC ni datos de calibracion.
+- La clase NSFL agrupa gore y contenido extremo; la frontera con NSFW puede ser difusa y no se describe como se etiqueto.
+- Posibles sesgos por composicion del dataset de entrenamiento no publicada (demografia, iluminacion, estilos artisticos, ilustracion frente a fotografia).
+- Modelo marcado como "not-for-all-audiences": el propio contenido de moderacion puede resultar sensible; el uso debe restringirse a pipelines de filtrado.
+- Sin soporte de texto ni multilingue: no es un modelo de proposito general.
+- No hay garantia de actualizacion ni mantenimiento: 0 descargas y 0 likes en el momento de la consulta; el repo se actualizo por ultima vez el 2026-10-08.
+- Licencia Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni asume responsabilidad sobre el rendimiento en produccion.
+- El modelo esta disenado para un sistema concreto (ECE Connect) y su uso fuera de ese contexto no esta documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ECE-Software/t1-nsfw-fp32
-- Paper, blog o repositorio asociado: no disponible en la informacion proporcionada
-- Demo o espacio de inferencia: no disponible
-- Resultados de la busqueda web: los unicos resultados obtenidos corresponden a la ECE (Ecole Centrale d'Electronique, escuela de ingenieria francesa) y no guardan relacion con el modelo ni con su autor.
+- Hugging Face: https://huggingface.co/ECE-Software/t1-nsfw-fp32
+- Coleccion ECE Connect — T1 Models: https://huggingface.co/collections/ECE-Software/ece-connect-t1-models-6ac7442819e5aa2b520b0003
+- Paper, blog, repositorio o demo: no disponibles en la informacion proporcionada.

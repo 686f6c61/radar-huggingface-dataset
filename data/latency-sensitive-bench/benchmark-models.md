@@ -2,121 +2,92 @@
 
 ## Resumen
 
-Latency-Sensitive Bench models no es un modelo de lenguaje, sino un repositorio de artefactos de investigación en robótica y aprendizaje por refuerzo publicado por el usuario `latency-sensitive-bench` en Hugging Face. Contiene checkpoints de inferencia listos para usar ("inference-ready teachers and VLA policies") correspondientes a tareas concretas de benchmark: manipulación tipo intercept-grab y equilibrio de humanoides. El repositorio se organiza en rutas que codifican la sensibilidad a la latencia del escenario (`latency-aware` frente a `zero-latency`), la tarea, el tipo de política (`small-policy` o `vla`) y la versión del checkpoint.
+LAGEN es una familia de modelos de visión-lenguaje-acción (VLA) orientada a robótica, publicada por el grupo MLL-Lab bajo el identificador `latency-sensitive-bench/benchmark-models`. El repositorio no es un modelo único, sino una colección de checkpoints de inferencia, configuraciones originales y material de procedencia asociado a una batería de experimentos sobre sensibilidad a la latencia en políticas VLA. El pipeline declarado en Hugging Face es `robotics` y el repositorio usa PyTorch y safetensors.
 
-El contenido combina dos familias de artefactos. Por un lado, profesores de RL entrenados desde cero: PPO para la tarea MIKASA intercept-grab-fast y FastTD3 para HumanoidBench balance-simple. Por otro, políticas VLA (vision-language-action) de inferencia: un checkpoint StarVLA QwenOFT de 5k pasos para MIKASA y un bundle oficial GR00T N1.7 de 10k pasos para balance-simple. El único resultado cuantitativo publicado en la model card es una tasa de éxito del 98,83 % (253/256 episodios) en una evaluación independiente de la política PPO entrenada con el perfil temporal QwenOFT RTX 3090.
+El foco del proyecto es el estudio de cómo la latencia de inferencia degrada el rendimiento de políticas robóticas y cómo distintas formulaciones (historial visual, latencia en el prompt, transferencia de latencia, ventana de contexto, stride de observación) afectan a esa degradación. La model card enlaza una colección de checkpoints en MLL-Lab y varios conjuntos de datos de experimentos, así como los repositorios `LAGEN-datasets` y `LAGEN-profiles`.
 
-Su relevancia actual reside en que aborda explícitamente la latencia de inferencia como variable de primer orden en políticas robóticas, un aspecto crítico cuando el control se ejecuta en hardware de gama de consumo (el perfil temporal hace referencia a una RTX 3090). El repositorio ocupa 291,6 GB, no declara parámetros, contexto ni idiomas, y se distribuye bajo una licencia `other` cuyos términos no se detallan. Los artefactos de Extreme Parkour y HAIC se omiten deliberadamente hasta que sus pipelines VLA superen las puertas de validación documentadas.
+El repositorio es de gran tamaño (aproximadamente 2,29 TB) y contiene múltiples checkpoints, lo que refleja su naturaleza de artefacto de benchmark más que de modelo listo para producción. No se publican en la información disponible los parámetros del modelo, la longitud de contexto en tokens ni los idiomas soportados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se citan politicas PPO y FastTD3, y modelos VLA StarVLA QwenOFT y GR00T N1.7) |
+| Arquitectura | no disponible (modelo de visión-lenguaje-acción, VLA, para robótica) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (la model card menciona un experimento "Context window" sin especificar valor) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 291,6 GB |
-| Tareas cubiertas | mikasa-intercept-grab-fast, humanoidbench-balance-simple |
-| Variantes publicadas | 5 checkpoints (3 de MIKASA, 2 de balance-simple) |
-| Hardware de referencia | perfil temporal RTX 3090 (solo para la variante `ppo-qwenoft-rtx3090-v1`) |
-| Fecha de creacion | 2026-09-03 |
-| Ultima actualizacion | 2026-09-18 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors y PyTorch (librería declarada: pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe los artefactos por su metodo de entrenamiento, no por su arquitectura interna. La variante `latency-aware/mikasa-intercept-grab-fast/small-policy/ppo-qwenoft-rtx3090-v1` es una politica pequeña entrenada desde cero con PPO, incorporando lo que la model card denomina "perfil temporal QwenOFT RTX 3090". La variante `zero-latency/mikasa-intercept-grab-fast/small-policy/ppo-v1` se describe como profesor PPO aceptado, acompanado de evaluacion estricta. Para la tarea de equilibrio se publica `zero-latency/humanoidbench-balance-simple/small-policy/fasttd3-v1`, un profesor FastTD3 aceptado junto con configuraciones portables de entrenamiento y evaluacion.
+La información disponible describe el modelo como un sistema de visión-lenguaje-acción (VLA) para robótica, con checkpoints de inferencia, configuraciones originales y procedencia. No se detalla la arquitectura interna (transformer, MoE, híbrido u otra), el número de parámetros ni la composición del dataset de entrenamiento. La model card organiza el trabajo en torno a experimentos: calibración sim2real con 30 casos retenidos, historial visual, latencia en el prompt, transferencia de latencia, transferencia de tareas, alcance del fine-tuning VLA, entrenamiento con media frente a perfil, stride de observación y ventana de contexto.
 
-Las politicas VLA se publican como checkpoints de inferencia: `zero-latency/mikasa-intercept-grab-fast/vla/starvla-qwenoft-v1` corresponde a un checkpoint StarVLA QwenOFT de 5k pasos con configuracion portable, estadisticas y evaluacion de latencia cero; `zero-latency/humanoidbench-balance-simple/vla/gr00t-n1.7-10k-v1` es el bundle oficial de inferencia GR00T N1.7 de 10k pasos. No se especifican en la informacion proporcionada el numero de tokens o episodios de entrenamiento, la composicion de los datasets, ni si se aplicaron etapas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas mas alla de la propia distincion entre evaluacion `zero-latency` y `latency-aware`.
-
-Se documentan dos revisiones de repositorios fuente historicos, que se mantienen sin cambios: revision del modelo MIKASA `38327e16f9b33cf5f827b54a606cb4c22d4dfbfc` y revision del modelo Balance `734dcedcafbcbffab7f8665d09de42a9c8416d38`.
+En cuanto a innovaciones, el proyecto se centra explícitamente en la sensibilidad a la latencia: el informe de fuentes de degradación por latencia (figura 2) identifica seis checkpoints originales de juegos y seis checkpoints reutilizados de MIKASA, con SHA256 y tamaño originales publicados. También se documenta la consolidación de fuentes y la retención de artefactos: las releases de HAIC y Extreme Parkour están retiradas, y los bundles conservan el checkpoint de evaluación publicado o el más reciente. No se especifican datos sobre RLHF, DPO ni número de tokens de entrenamiento.
 
 ## Capacidades
 
-- Ejecucion de politicas de control para la tarea de manipulacion MIKASA intercept-grab-fast, con un checkpoint PPO y un checkpoint VLA.
-- Ejecucion de politicas de control para la tarea de equilibrio humanoide HumanoidBench balance-simple, con un checkpoint FastTD3 y un bundle GR00T N1.7.
-- Inferencia en regimen de latencia cero (`zero-latency`), segun la nomenclatura de las rutas del repositorio.
-- Inferencia bajo restricciones de latencia explicitas (`latency-aware`), con un perfil temporal asociado a RTX 3090.
-- Uso como profesores para destilacion o generacion de datos: las variantes PPO y FastTD3 se etiquetan como "accepted teacher".
-- Evaluacion reproducible: se publican configuraciones portables, estadisticas y artefactos de evaluacion estricta.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el prefijo VLA implica entrada visual y salida de acciones, pero la model card no lo detalla.
+- Control robótico basado en visión y lenguaje: el pipeline declarado es `robotics` y la etiqueta principal es `vision-language-action`.
+- Políticas de acción condicionadas por observaciones visuales e instrucciones en lenguaje natural, según la formulación VLA.
+- Evaluación de robustez frente a latencia: experimentos de latencia en el prompt, transferencia de latencia y degradación por latencia.
+- Manejo de historial visual y stride de observación como variables de configuración.
+- Calibración sim2real mediante un conjunto de 30 casos retenidos.
+- Transferencia de tareas y estudio del alcance del fine-tuning VLA.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, multilingüismo, modo de razonamiento extendido, visión general, audio ni etiquetas think.
 
 ## Casos de uso
 
-- Reproduccion de baselines en investigacion robotica: el repositorio incluye configuraciones portables de entrenamiento y evaluacion, ademas de estadisticas, lo que permite replicar los resultados de las tareas MIKASA intercept-grab-fast y HumanoidBench balance-simple sin reentrenar desde cero.
-- Destilacion de profesores a politicas mas ligeras: las variantes marcadas como "accepted teacher" (PPO y FastTD3) sirven como fuente de supervision para entrenar politicas de menor coste computacional.
-- Estudio de latencia de inferencia en control robotico: la distincion entre rutas `zero-latency` y `latency-aware`, junto con el perfil temporal RTX 3090, permite medir el impacto del retardo de inferencia en la tasa de exito de la tarea.
-- Evaluacion comparativa RL frente a VLA: el repositorio publica, para la misma tarea (mikasa-intercept-grab-fast), una politica pequena PPO y un checkpoint VLA StarVLA QwenOFT, lo que habilita comparaciones directas entre ambos enfoques bajo las mismas condiciones.
-- Despliegue en hardware de gama de consumo: la existencia de una variante entrenada con perfil temporal RTX 3090 sugiere un objetivo de ejecucion en GPU consumer, util para prototipos de laboratorio sin acceso a clústeres.
-- Validacion de gates de publicacion: la omision deliberada de los artefactos de Extreme Parkour y HAIC hasta superar sus puertas de validacion documentadas ofrece un caso practico de gestion de calidad en pipelines VLA.
-- Banco de pruebas para equilibrio de humanoides: el bundle GR00T N1.7 de 10k pasos permite trabajar sobre control de balance sin necesidad de disponer del pipeline de entrenamiento completo.
+- Evaluación de políticas VLA bajo latencia variable: usar los checkpoints y los conjuntos de experimentos de latencia en el prompt y transferencia de latencia para medir cómo cae el éxito de la tarea al aumentar el retardo de inferencia, lo que permite dimensionar el hardware de control.
+- Calibración sim2real: emplear el conjunto de 30 casos retenidos para ajustar y validar la brecha entre simulación y realidad antes de desplegar una política en un robot físico.
+- Estudio de historial visual: comparar configuraciones con y sin memoria visual para tareas que requieren seguimiento de estado a lo largo del tiempo, usando los bundles del experimento de historial visual.
+- Ajuste de la ventana de contexto y del stride de observación: seleccionar la frecuencia de observación y el horizonte de contexto que maximicen el rendimiento dentro del presupuesto de cómputo del robot.
+- Benchmarking reproducible de políticas robóticas: reutilizar los checkpoints publicados con SHA256 y tamaño verificados para reproducir comparativas entre formulaciones (media frente a perfil de entrenamiento).
+- Fine-tuning acotado de un VLA: usar el experimento de alcance del fine-tuning para decidir qué componentes ajustar y con qué presupuesto, antes de invertir en entrenamiento completo.
+- Análisis de degradación en entornos tipo juego: los seis checkpoints originales de juegos y los seis de MIKASA permiten estudiar la caída de rendimiento por latencia en dominios de control con dinámica rápida.
 
 ## Benchmarks y rendimiento
 
-| Tarea / variante | Metrica | Resultado | Notas |
-|---|---|---|---|
-| mikasa-intercept-grab-fast, `small-policy/ppo-qwenoft-rtx3090-v1` | Tasa de exito final | 98,83 % (253/256) | Evaluacion independiente de 256 episodios; PPO entrenado desde cero con perfil temporal QwenOFT RTX 3090 |
-| mikasa-intercept-grab-fast, `small-policy/ppo-v1` | no disponible | no disponible | Se describe como profesor PPO aceptado con evaluacion estricta, sin cifras publicadas |
-| mikasa-intercept-grab-fast, `vla/starvla-qwenoft-v1` | no disponible | no disponible | Checkpoint de inferencia de 5k pasos; dispone de evaluacion de latencia cero, sin cifras publicadas |
-| humanoidbench-balance-simple, `small-policy/fasttd3-v1` | no disponible | no disponible | Profesor FastTD3 aceptado, sin cifras publicadas |
-| humanoidbench-balance-simple, `vla/gr00t-n1.7-10k-v1` | no disponible | no disponible | Bundle oficial GR00T N1.7 de 10k pasos, sin cifras publicadas |
-
-No se han publicado en la informacion disponible resultados comparativos con MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, dado que se trata de artefactos de control robotico y no de modelos de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia informes de procedencia y experimentos, pero no incluye tablas de métricas (tasa de éxito, MMLU, HumanEval, GSM8K ni equivalentes) en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La model card no publica cifras de memoria para ninguno de los cinco checkpoints.
-- GPU recomendadas: no disponible, salvo la referencia explicita a una RTX 3090 en el nombre del perfil temporal `ppo-qwenoft-rtx3090-v1`, que indica que esa variante se diseno o evaluo en dicho hardware.
-- Compatibilidad con GPU de consumo: no confirmada de forma general; el unico indicio es el perfil RTX 3090 mencionado para la politica pequena de MIKASA.
-- Opciones de despliegue: no disponible. No se mencionan vLLM, llama.cpp, Ollama, TGI ni motores equivalentes.
-- Latencia y throughput estimados: no disponible. El repositorio se centra en latencia, pero no publica valores numericos de latencia ni de frecuencia de inferencia.
-- Almacenamiento: el repositorio completo ocupa 291,6 GB, por lo que su descarga requiere planificar el espacio en disco con margen adicional para la descompresion.
+- VRAM estimada para inferencia: no disponible; depende del tamaño de los checkpoints, que no se especifica.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el repositorio se declara como PyTorch con pesos safetensors.
+- Latencia y throughput estimados: no disponible. El propósito del proyecto es precisamente caracterizar la latencia, pero no se aportan cifras en la información disponible.
+- Almacenamiento: el repositorio ocupa aproximadamente 2,29 TB, por lo que se requiere espacio de disco considerable para descargar todos los checkpoints.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de modelos de terceros comparables en la informacion proporcionada. La unica comparacion posible es interna, entre las variantes del propio repositorio:
-
-| Variante | Enfoque | Tarea | Resultado publicado | Licencia |
-|---|---|---|---|---|
-| `small-policy/ppo-qwenoft-rtx3090-v1` | RL (PPO) con perfil temporal RTX 3090 | mikasa-intercept-grab-fast | 98,83 % (253/256) | other |
-| `small-policy/ppo-v1` | RL (PPO), profesor aceptado | mikasa-intercept-grab-fast | no disponible | other |
-| `vla/starvla-qwenoft-v1` | VLA (StarVLA QwenOFT, 5k pasos) | mikasa-intercept-grab-fast | no disponible | other |
-| `small-policy/fasttd3-v1` | RL (FastTD3), profesor aceptado | humanoidbench-balance-simple | no disponible | other |
-| `vla/gr00t-n1.7-10k-v1` | VLA (GR00T N1.7, 10k pasos) | humanoidbench-balance-simple | no disponible | other |
-
-Para comparaciones frente a alternativas externas de la misma categoria: no disponible.
+No disponible. La información proporcionada no incluye datos de parámetros, contexto ni rendimiento de este modelo ni de alternativas, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, la model card menciona checkpoints reutilizados de MIKASA y checkpoints de juegos, pero sin especificaciones que permitan compararlos.
 
 ## Limitaciones y advertencias
 
-- La licencia se declara como `other`, sin que la model card detalle los terminos concretos. No debe asumirse uso comercial permitido sin verificar la licencia completa en el repositorio.
-- No es un modelo de lenguaje: no genera texto, no responde a prompts conversacionales y no debe evaluarse con benchmarks de NLP.
-- La model card no documenta parametros, contexto, idiomas, cuantizacion ni requisitos de memoria, lo que dificulta planificar un despliegue en produccion.
-- Riesgo de alucinacion: no aplicable en el sentido habitual de modelos generativos de texto; en cambio, existe riesgo de fallo de politica en estados fuera de la distribucion de entrenamiento, no cuantificado en la informacion disponible.
-- El unico resultado de rendimiento publicado (98,83 %, 253/256) corresponde a una unica tarea, una unica variante y una unica evaluacion independiente; no debe generalizarse a otras tareas ni a otras variantes del repositorio.
-- Los artefactos de Extreme Parkour y HAIC no se publican, por lo que esas tareas no son reproducibles con este repositorio en su estado actual.
-- El repositorio completo pesa 291,6 GB, lo que supone un coste de almacenamiento y transferencia elevado para su descarga y versionado.
-- Las politicas VLA dependen de entradas visuales y de convenciones de observacion concretas; la model card remite a un registro de artefactos para los contratos de tarea y comandos de reproduccion, sin detallarlos aqui.
-- Cero descargas y cero likes en el momento de redactar esta ficha: el repositorio no cuenta con validacion externa de la comunidad.
-- Las revisiones de los repositorios fuente (MIKASA `38327e16...`, Balance `734dcedc...`) se mantienen sin cambios, por lo que cualquier discrepancia con versiones posteriores debe resolverse contra esas revisiones concretas.
+- La licencia es "other": es imprescindible revisar los términos exactos antes de cualquier uso comercial, ya que no se detalla su contenido.
+- El repositorio es un artefacto de benchmark con múltiples checkpoints, no un modelo único listo para producción; la selección del checkpoint adecuado es responsabilidad del usuario.
+- No se especifican parámetros, contexto ni idiomas, lo que impide estimar requisitos de hardware y capacidades lingüísticas con antelación.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; en sistemas VLA el riesgo relevante es la ejecución de acciones incorrectas en el robot.
+- La model card advierte de capacidades de runtime no verificadas y de bindings históricos ausentes (por ejemplo, el paso 3000 de Flappy GR00T y dos bindings de OpenVLA sin confirmar), lo que limita la reproducibilidad completa.
+- Las releases de HAIC y Extreme Parkour están retiradas, y no se conservan estados de optimizador ni de recuperación del entrenador.
+- El tamaño del repositorio (unos 2,29 TB) puede dificultar la descarga y el almacenamiento en entornos con recursos limitados.
+- No hay resultados de benchmarks publicados en la información disponible, por lo que no se puede validar el rendimiento de forma independiente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/latency-sensitive-bench/benchmark-models
-- Repositorio fuente MIKASA (revision `38327e16f9b33cf5f827b54a606cb4c22d4dfbfc`): no disponible como URL en la informacion proporcionada.
-- Repositorio fuente Balance (revision `734dcedcafbcbffab7f8665d09de42a9c8416d38`): no disponible como URL en la informacion proporcionada.
-- Registro de artefactos del repositorio (mencionado como referencia para contratos de tarea y comandos de reproduccion): no disponible como URL.
-- Referencias generales sobre el concepto de latencia recuperadas en la busqueda web, sin relacion directa con este modelo:
-  - https://www.cloudflare.com/learning/performance/glossary/what-is-latency/
-  - https://en.wikipedia.org/wiki/Latency_%28engineering%29
-  - https://www.geeksforgeeks.org/computer-networks/what-is-latency/
-  - https://www.ibm.com/think/topics/latency
-  - https://www.testmyspeed.com/insights/what-is-latency
-- Papers, blogs, demos o repositorios adicionales especificos del modelo: no disponibles.
+- Colección LAGEN: https://huggingface.co/collections/MLL-Lab/lagen-6ac750f21139008b8114fff5
+- Conjunto de datos LAGEN-datasets: https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets
+- Calibración sim2real (30 casos retenidos): https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets/tree/50d8f0aef64749a849760fc580ce3efb3c5c5e76/experiments/sim2real-calibration
+- Historial visual: https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets/tree/main/experiments/visual-history
+- Latencia en el prompt: https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets/tree/main/experiments/latency-in-prompt
+- Transferencia de latencia: https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets/tree/main/experiments/latency-transfer
+- Transferencia de tareas: https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets/tree/main/experiments/task-transfer
+- Alcance del fine-tuning VLA: https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets/tree/main/experiments/vla-finetuning-scope
+- Media frente a perfil de entrenamiento: https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets/tree/main/experiments/mean-vs-profile
+- Stride de observación: https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets/tree/main/experiments/observation-stride
+- Ventana de contexto: https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets/tree/main/experiments/context-window
+- Perfiles LAGEN-profiles: https://huggingface.co/datasets/MLL-Lab/LAGEN-profiles
+- Índice de fuentes verificado: https://huggingface.co/datasets/MLL-Lab/LAGEN-datasets/tree/a6e93d4a9a1277c5cd5a7145e0295e3e190374e1/reports/source-repository-retirement-20261008

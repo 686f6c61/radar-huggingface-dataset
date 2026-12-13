@@ -2,95 +2,110 @@
 
 ## Resumen
 
-Sirius PP-OCRv6 replay-encoder es un modelo de reconocimiento óptico de caracteres (OCR) especializado en escritura manuscrita médica, publicado por el usuario mariklolik228 en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo base metrika-labs/PP-OCRv6_medium_rec_cyrillic_safetensors, un reconocedor CTC de PP-OCRv6 orientado a alfabeto cirílico, adaptado durante 240 pasos con supervisión de replay para el dominio concreto de anotaciones clínicas manuscritas.
+Sirius PP-OCRv6 Cyrillic replay-encoder es un modelo de reconocimiento óptico de caracteres (OCR) especializado en texto manuscrito médico en escritura cirílica, desarrollado por el usuario mariklolik228. Se trata de un ajuste fino (fine-tuning) del modelo base metrika-labs/PP-OCRv6_medium_rec_cyrillic_safetensors, un reconocedor de PP-OCRv6 en su variante medium para cirílico, adaptado mediante CTC y supervised replay durante 240 pasos iniciales y posteriormente continuado sobre una colección médica ampliada.
 
-El modelo resuelve la transcripción de recortes rectificados de texto (no páginas completas) mediante un cabezal CTC que emite logits por fotograma. Su relevancia radica en la doble publicación de artefactos: pesos PyTorch (best.pt) y exportaciones ONNX con anchura dinámica, lo que facilita su integración en pipelines de inferencia acelerada con ONNX Runtime o TensorRT. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0.
+El modelo resuelve un problema concreto: el reconocimiento de líneas de texto manuscrito en contextos clínicos, un dominio donde los OCR genéricos rinden deficientemente por la variabilidad caligráfica y la terminología especializada. Opera sobre recortes de texto rectificados (no páginas completas), por lo que requiere un detector PP-OCRv6 separado para procesar documentos completos. La arquitectura subyacente es un reconocedor CTC de PP-OCRv6 en formato ONNX, con exportaciones para inferencia en onnxruntime.
 
-La información publicada es escasa en cuanto a arquitectura interna, composición del dataset y número de parámetros: la model card se centra en los artefactos, el protocolo de entrenamiento y las métricas del pipeline completo, no en las especificaciones del reconocedor. Cualquier dato no presente en la documentación se marca como no disponible.
+La relevancia actual del modelo es limitada y experimental: se publica junto con un estudio de ablación sobre cinco continuaciones de entrenamiento, con métricas de validación y test, y con la advertencia explícita de que el rendimiento varía fuertemente por dominio (el WER en OmniDocBench empeora de 38,77% a 200,44% en un slice de 20 bloques). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño total es de 1,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Reconocedor CTC (familia PP-OCRv6) con cabezal de clasificación por fotograma; detalles internos no disponibles |
+| Arquitectura | Reconocedor CTC de PP-OCRv6 (variante medium), exportado a ONNX |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de imagen: altura 48 px, anchura dinámica, NCHW) |
-| Tipos de cuantizacion | FP32 (ONNX); se menciona ejecución FP16 TensorRT en evaluación; no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible explícitamente; el modelo base es cirílico (PP-OCRv6_medium_rec_cyrillic) |
+| Longitud de contexto | no disponible (modelo de imagen a texto, no de contexto textual) |
+| Tipos de cuantizacion | FP16 (TensorRT), exportaciones ONNX float32; no se detallan otras |
+| Idiomas soportados | Cirílico (por el modelo base); no se detalla la lista completa |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (best.pt), ONNX (replay.onnx, replay-decoded.onnx), CSV de escalares TensorBoard, PNG de curvas, SHA256SUMS |
+| Formato de pesos | PyTorch (best.pt), ONNX (replay.onnx, replay-decoded.onnx, expanded.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor de texto basado en CTC, derivado de PP-OCRv6 en su variante medium para cirílico. La entrada son recortes de texto rectificados en formato tensores RGB de forma NCHW con altura fija de 48 píxeles y anchura dinámica, por lote dinámico. La convención de canales del reconocedor es BGR, por lo que las exportaciones ONNX esperan tensores RGB-shape pero interpretados según esa convención. La salida de replay.onnx son logits CTC de anchura dinámica; replay-decoded.onnx devuelve confianza por fotograma e identificadores de token con sesgo de blank aplicado.
+El modelo es un reconocedor de texto basado en CTC derivado de PP-OCRv6 medium para cirílico. La entrada son tensores RGB de forma float32 en convención de canales BGR del reconocedor, formato NCHW, altura fija de 48 píxeles y anchura dinámica, con batch dinámico. El modelo opera sobre recortes de texto rectificados; las páginas completas requieren un detector PP-OCRv6 independiente. Las exportaciones ONNX producen logits CTC de anchura dinámica (replay.onnx) o confianza por frame e IDs de token con sesgo de blank aplicado (replay-decoded.onnx).
 
-El ajuste se realizó durante 240 pasos con pérdida CTC y "supervised replay", una técnica de entrenamiento que combina datos del dominio objetivo con ejemplos de replay para mitigar el olvido catastrófico del modelo base. El checkpoint PyTorch incluye únicamente el state dict y metadatos de entrenamiento. No se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO (no aplicable en un modelo CTC de OCR). El pipeline completo requiere un detector PP-OCRv6 separado para procesar páginas completas, ya que este modelo solo opera sobre recortes.
+El entrenamiento partió del checkpoint del modelo base y se realizó en dos fases: una primera adaptación de 240 pasos con CTC y supervised replay, y un estudio posterior de cinco continuaciones sobre una colección médica ampliada de 10.827 recortes únicos. La validación seleccionó el checkpoint ponderado por dominio en el paso 4.386. El estudio incluye cuatro checkpoints de comparación con sus historiales completos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF o DPO (no aplicable a un modelo CTC de OCR).
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito en recortes rectificados, orientado a documentación médica.
-- Decodificación CTC con salida de logits por fotograma y variante pre-decodificada con confianza y tokens.
-- Procesamiento por lotes dinámicos y anchura variable, adecuado para recortes de longitud heterogénea.
-- Exportación ONNX para inferencia con ONNX Runtime y TensorRT (incluida FP16).
-- Integración con el detector PP-OCRv6 para construir un pipeline de página completa.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking; es un modelo puramente image-to-text de OCR.
-- Capacidad multilingüe: no disponible explícitamente; hereda el alcance cirílico del modelo base.
+- Reconocimiento de texto manuscrito en escritura cirílica sobre recortes de línea rectificados.
+- Reconocimiento de texto impreso en cirílico (heredado del modelo base PP-OCRv6 medium).
+- Salida de logits CTC y decodificación con confianza por frame y IDs de token.
+- Inferencia con batch dinámico y anchura dinámica, adecuada para líneas de longitud variable.
+- Exportación ONNX compatible con onnxruntime y con TensorRT FP16 para aceleración.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües limitadas al cirílico según el modelo base; no se detalla la lista completa de idiomas.
+- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá del OCR.
 
 ## Casos de uso
 
-- Digitalización de notas clínicas manuscritas: el modelo transcribe recortes de anotaciones médicas con 23,42 % CER y 64,10 % WER sobre 56 recortes anotados, adecuado para pre-rellenar historiales que un humano revisa después.
-- Pipeline de página completa en producción: combinado con el detector PP-OCRv6, procesa páginas a 20,16 páginas/s con detector CUDA y reconocedor TensorRT en A100 40 GB, útil para lotes de escaneos hospitalarios.
-- Procesamiento por lotes de alta throughput: la configuración más rápida medida alcanza 21,64–21,88 páginas/s en A100 40 GB, apropiada para ingesta masiva nocturna de archivos.
-- Despliegue en entornos con ONNX Runtime: las exportaciones ONNX con anchura dinámica permiten servir el reconocedor sin dependencia de PyTorch, integrándose en servicios ya basados en onnxruntime.
-- Aceleración con TensorRT en FP16: la evaluación incluye ejecución FP16 TensorRT, lo que permite reducir latencia en GPUs de inferencia dedicadas.
-- Extracción de campos estructurados en formularios médicos: al devolver replay-decoded.onnx confianza por fotograma, se pueden filtrar transcripciones de baja confianza para revisión manual.
-- Investigación en adaptación de dominio con replay: el paquete incluye curvas de entrenamiento y escalares TensorBoard, útil para reproducir o extender el ajuste supervisado con replay.
+- Digitalización de historiales clínicos manuscritos: el modelo reconoce líneas de texto médico manuscrito en cirílico, lo que permite convertir notas clínicas escaneadas en texto estructurado para su incorporación a sistemas de historia clínica electrónica. Es adecuado por su ajuste específico al dominio médico, aunque con las cautelas de precisión indicadas en los benchmarks.
+- Procesamiento por lotes de recortes de línea: dado que acepta batch dinámico y anchura dinámica, puede procesar grandes volúmenes de recortes de línea en pipelines de digitalización masiva, con un rendimiento medido de 20,86 páginas/s en una pasada caliente sobre 56 páginas con TensorRT FP16 en una asignación A100 7g.40GB.
+- Integración en pipelines OCR de dos etapas: combinado con un detector PP-OCRv6, permite construir un sistema completo de página a texto para documentos médicos, usando el detector para localizar líneas y este modelo para reconocerlas.
+- Extracción de entidades clínicas: el texto reconocido puede alimentar etapas posteriores de extracción de entidades (medicamentos, dosis, diagnósticos) en sistemas de procesamiento de lenguaje natural clínico, siempre que la tasa de error sea aceptable para el caso de uso.
+- Investigación en OCR de escritura manuscrita: el repositorio incluye paper, curvas de entrenamiento, ledger de ediciones y checkpoints de ablación, lo que lo hace útil como material de estudio reproducible para investigar el ajuste fino de reconocedores CTC en dominios especializados.
+- Archivado y búsqueda de documentos históricos médicos: permite indexar y hacer buscable texto manuscrito en cirílico de archivos clínicos históricos, con la advertencia de que el CER del 22,48% en el test médico histórico limita la fiabilidad para búsqueda exacta.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| CER | 23,42 % | 56 recortes médicos anotados |
-| WER | 64,10 % | 56 recortes médicos anotados |
-| Throughput página completa (máximo) | 21,64–21,88 páginas/s | A100 40 GB, configuración más rápida medida |
-| Throughput página completa (recomendado) | 20,16 páginas/s | A100 40 GB, detector CUDA + reconocedor TensorRT |
-| Rendimiento FP16 TensorRT | incluido en la evaluación de 23,42 % CER / 64,10 % WER | 56 recortes médicos anotados |
+Los datos publicados en la model card son los siguientes:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, por no ser aplicables a un modelo OCR. Las páginas completas carecen de referencias completas, según indica el autor.
+| Modelo | Validación Clean Opus (496 líneas), CER / WER de corpus | Test médico histórico (56 recortes), CER / WER de corpus |
+|---|---:|---:|
+| Replay publicado (paso 240) | 39,74% / 67,11% | 23,42% / 64,10% |
+| Expandido, ponderado (paso 4.386) | 30,28% / 60,43% | 22,48% / 60,26% |
+
+La diferencia en el test congelado fue de −0,94 puntos porcentuales en CER (intervalo pareado del 95%: −3,05 a +1,23) y −3,85 puntos en WER (−9,86 a +1,30). El rendimiento varió por dominio: el WER en OmniDocBench aumentó del 38,77% al 200,44% en el slice de 20 bloques. Sistemas anteriores del proyecto alcanzaron un 22,01% de CER en los mismos 56 recortes.
+
+En cuanto a throughput, la exportación ONNX del modelo expandido procesó 20,86 páginas/s en una pasada caliente sobre 56 páginas con detección CUDA y reconocimiento TensorRT FP16 en una asignación A100 7g.40GB; en esa asignación, tres predicciones de recorte difirieron de PyTorch. La configuración de página completa más rápida medida alcanzó 21,64–21,88 páginas/s en A100 40 GB, y la configuración recomendada (detector CUDA y reconocedor TensorRT) rindió a 20,16 páginas/s. No se dispone de referencias completas de las páginas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio pesa 0,2 GB, lo que sugiere un modelo pequeño que probablemente cabe en GPUs de consumo, pero no se confirma.
-- GPU recomendadas: A100 40 GB es la plataforma donde se midió el throughput; se menciona ejecución FP16 TensorRT.
-- GPU de consumo: no se documenta compatibilidad ni rendimiento en RTX 4090 u otras GPU consumer.
-- Opciones de despliegue: ONNX Runtime (librería declarada), TensorRT (FP16), y PyTorch para cargar best.pt; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a OCR).
-- Latencia y throughput: 20,16–21,88 páginas/s en A100 40 GB para página completa con pipeline detector + reconocedor.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo es un reconocedor de tamaño medio (repo de 1,0 GB con múltiples artefactos), por lo que la inferencia de una sola línea es ligera.
+- GPU recomendadas: A100 40 GB (mediciones publicadas), asignación A100 7g.40GB (medición de throughput). No se especifican requisitos mínimos.
+- Cabe en GPU de consumo: muy probablemente sí, dado el tamaño del reconocedor, aunque no se aportan mediciones en GPU de consumo (RTX 4090, etc.).
+- Opciones de despliegue: onnxruntime (librería declarada), TensorRT FP16 para aceleración, exportaciones ONNX (replay.onnx, replay-decoded.onnx, expanded.onnx). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo OCR).
+- Latencia y throughput: 20,86 páginas/s en A100 7g.40GB con TensorRT FP16 (pasada caliente, 56 páginas); 21,64–21,88 páginas/s en A100 40 GB para página completa; 20,16 páginas/s con detector CUDA y reconocedor TensorRT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Sirius PP-OCRv6 replay-encoder | Reconocedor CTC PP-OCRv6 ajustado | Recortes altura 48 px, anchura dinámica | Apache 2.0 | Hugging Face, ONNX + PyTorch |
-| metrika-labs/PP-OCRv6_medium_rec_cyrillic_safetensors (modelo base) | Reconocedor CTC PP-OCRv6 cirílico | Recortes, altura 48 px | no disponible en la información | Hugging Face |
-| PP-OCRv6 detector (requerido para páginas completas) | Detector de texto | Página completa | no disponible en la información | Parte del ecosistema PP-OCRv6 |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad | Rendimiento |
+|---|---|---|---|---|---|
+| Sirius PP-OCRv6 Cyrillic replay-encoder | Reconocedor CTC PP-OCRv6 medium ajustado | Cirílico | Apache 2.0 | Hugging Face (0 descargas) | CER 22,48% en test médico de 56 recortes |
+| metrika-labs/PP-OCRv6_medium_rec_cyrillic_safetensors (modelo base) | Reconocedor CTC PP-OCRv6 medium | Cirílico | no disponible en la información | Hugging Face | no disponible |
+| Sistemas anteriores del mismo proyecto | Reconocedor OCR médico | Cirílico | no disponible | no disponible | CER 22,01% en los mismos 56 recortes |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+No se dispone de datos de otros modelos comparables de la misma categoría (reconocedores OCR cirílicos especializados en manuscrito médico) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo procesa recortes de texto rectificados; las páginas completas requieren un detector PP-OCRv6 separado.
-- El WER de 64,10 % es elevado: la transcripción a nivel de palabra es poco fiable y exige revisión humana en producción.
-- La evaluación se basa en solo 56 recortes anotados, una muestra reducida que limita la generalización de las métricas.
-- Las páginas completas carecen de referencias completas, según el propio autor, por lo que el throughput medido no va acompañado de una evaluación de calidad equivalente.
-- Riesgo de alucinación y errores en escritura manuscrita atípica no cuantificado; no se documentan sesgos específicos.
-- Idiomas soportados no documentados explícitamente; el alcance cirílico se infiere del modelo base.
-- La convención de canales BGR frente a la forma RGB de entrada puede provocar errores de integración si no se respeta.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el detector deben verificarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
+- El modelo solo procesa recortes de texto rectificados; las páginas completas requieren un detector PP-OCRv6 separado, lo que añade complejidad y fuentes de error al pipeline.
+- El rendimiento varía fuertemente por dominio: el WER en OmniDocBench empeoró de 38,77% a 200,44% en el slice de 20 bloques, lo que indica un riesgo alto de degradación fuera del dominio médico de entrenamiento.
+- Las métricas de validación son elevadas (CER 30,28% / WER 60,43% en Clean Opus; CER 22,48% / WER 60,26% en test médico histórico), lo que limita su uso en producción donde se requiera alta fidelidad.
+- La diferencia en el test congelado no es estadísticamente concluyente: el intervalo pareado del 95% para CER incluye el cero (−3,05 a +1,23), por lo que la mejora del modelo expandido sobre el replay publicado no está demostrada con significación.
+- En la asignación A100 7g.40GB, tres predicciones de recorte difirieron entre ONNX y PyTorch, lo que introduce variabilidad según el backend de inferencia.
+- No se dispone de referencias completas de las páginas, lo que limita la evaluación de la precisión a nivel de página completa.
+- No se detalla la lista completa de idiomas soportados más allá del cirílico.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base metrika-labs/PP-OCRv6_medium_rec_cyrillic_safetensors tiene licencia no especificada en la información disponible, lo que conviene verificar antes de un uso comercial.
+- Riesgo de sesgo hacia el dominio médico de entrenamiento (10.827 recortes) y hacia la escritura cirílica; no se documentan sesgos demográficos o caligráficos específicos.
+- Riesgo de alucinación en el sentido de sustituciones y omisiones de caracteres, cuantificado por las tasas de CER y WER publicadas.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (2026-11-19), lo que sugiere un estado experimental y sin validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mariklolik228/sirius-ppocrv6-replay-encoder
-- Modelo base: https://huggingface.co/metrika-labs/PP-OCRv6_medium_rec_cyrillic_safetensors
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- [Hugging Face: mariklolik228/sirius-ppocrv6-replay-encoder](https://huggingface.co/mariklolik228/sirius-ppocrv6-replay-encoder)
+- [Modelo base: metrika-labs/PP-OCRv6_medium_rec_cyrillic_safetensors](https://huggingface.co/metrika-labs/PP-OCRv6_medium_rec_cyrillic_safetensors)
+- [Research paper (PDF)](train/paper.pdf) y [versión texto](train/paper.md) (rutas relativas dentro del repositorio)
+- [Resultados y ablaciones de origen](train/study/results.md)
+- [Curvas de entrenamiento](train/expanded/curves.png)
+- [Ledger de recuento de ediciones](train/study/med56-edits.csv)
+- [Checkpoint PyTorch seleccionado](train/expanded/best.pt)
+- [Checkpoints de ablación y checksums](train/ablations/summary.json)
+- [Exportación ONNX](inference/expanded.onnx)
+- [Visor del dataset médico](https://huggingface.co/datasets/mariklolik228/sirius-ocr-datasets/viewer/mas_medical/train)
+- [Esquema y anotación](data/mas/README.md)
+- [Receta de entrenamiento expandido](train/expanded/README.md)
+- [Inferencia y throughput](inference/README.md)
+- [Proyecto GitHub: Maksim339/bv2026-medical-ocr](https://github.com/Maksim339/bv2026-medical-ocr/tree/f7550d30517e2f049b49c1c11f3ba7fbe9f9a383)

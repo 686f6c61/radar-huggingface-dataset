@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Depth Anything V2 Small para Furiosa RNGD es una conversión del checkpoint `depth-anything/Depth-Anything-V2-Small-hf` de ByteDance a un paquete compilado para la NPU RNGD de Furiosa, publicada por el usuario `softandsweet`. No se trata de un modelo nuevo ni de un fine-tuning sobre datos adicionales: es una reimplementación del grafo de inferencia (atención, convoluciones y redimensionados bilineales) como multiplicaciones de matrices BF16 ejecutadas íntegramente en la NPU, sin fallbacks a CPU.
+Este repositorio contiene un paquete de ejecución optimizado para el acelerador NPU Furiosa RNGD del modelo Depth Anything V2 Small, un estimador de profundidad monocular desarrollado originalmente por el equipo de Depth Anything (ByteDance y universidad asociada) y publicado en Hugging Face bajo licencia Apache-2.0. El paquete, creado por el usuario softandsweet, no incluye los pesos del modelo: contiene únicamente un plan de ejecución compilado (`.fxbx`) que enlaza cada tensor del checkpoint original con su nombre y verifica su integridad mediante SHA-256.
 
-El modelo resuelve estimación de profundidad relativa monocular (monocular depth estimation) a partir de una única imagen RGB de 518×518 ya normalizada, devolviendo un mapa de profundidad de la misma resolución. Su relevancia es fundamentalmente de despliegue: el paquete original de esta conversión ejecutaba 246.669 lanzamientos de NPU por imagen y tardaba 55,9 s; la versión actual con el fichero fusionado reduce la latencia a 32 ms con 268 lanzamientos, manteniendo un error L2 relativo de 0,0041–0,0043 frente a la referencia en PyTorch CPU.
+El modelo base es un transformer de visión de tipo DINOv2 pequeño adaptado a estimación de profundidad relativa, que recibe una imagen RGB normalizada de 518×518 píxeles y devuelve un mapa de profundidad de la misma resolución. La adaptación al hardware Furiosa RNGD convierte las operaciones de atención, convolución y redimensionado bilineal en multiplicaciones de matrices BF16 ejecutadas íntegramente en la NPU, sin fallbacks a CPU.
 
-El repositorio es de 0,1 GB, tiene 0 descargas y 0 likes en el momento de la consulta, y se publicó el 19 de noviembre de 2026. Está pensado para entornos con Furiosa Torch/TCC 2026.4.0, PyTorch 2.10.0+cpu y el SDK `fxbx` 0.9.2 o superior.
+La relevancia de este artefacto es fundamentalmente de despliegue: demuestra cómo ejecutar un modelo de visión densa en un acelerador no convencional con latencias de 32 ms por imagen y un error relativo L2 de 0,0043 frente a la referencia en CPU. Es un caso práctico de portabilidad de modelos de Hugging Face a NPUs especializadas mediante planes de ejecución fusionados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la informacion proporcionada (modelo base: Depth Anything V2 Small, transformer con encoder tipo DINOv2 y decoder de profundidad) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer de visión (DINOv2 Small) con cabecera de estimación de profundidad densa |
+| Parametros totales | no disponible (modelo base Depth Anything V2 Small; el repo no declara el recuento) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada fija de 518×518 píxeles) |
-| Tipos de cuantizacion | BF16 (único formato soportado por el paquete compilado) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Longitud de contexto | no aplica (entrada de imagen fija 518×518) |
+| Tipos de cuantizacion | BF16 en NPU (los pesos originales son FP32 y se convierten a BF16 al cargar) |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.fxbx` (paquete compilado para NPU RNGD) con ficheros `.fxbx.weights` y `.fxbx.merged`; referencia CPU en `expected-0000-000.safetensors` |
+| Formato de pesos | Plan de ejecución `.fxbx` (no contiene pesos); pesos originales en `model.safetensors` del checkpoint base |
+| Entrada | Imagen RGB normalizada, tensor `[1,3,518,518]` en BF16 |
+| Salida | Mapa de profundidad relativa `[1,518,518]` |
+| Tamano del repo | 0,2 GB |
+| Hardware objetivo | Furiosa RNGD (NPU) |
+| SDK requerido | Furiosa Torch/TCC 2026.4.0, PyTorch 2.10.0+cpu, fxbx ≥ 0.9.3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Depth Anything V2 Small es un estimador de profundidad monocular que combina un encoder de vision tipo DINOv2 con un decoder de profundidad ligero; el detalle exacto de capas, dimensiones y datos de entrenamiento no se incluye en la informacion proporcionada. Esta publicacion concreta no reentrena el modelo: parte del checkpoint original de `depth-anything/Depth-Anything-V2-Small-hf` (commit `5426e4f0f36572d16453bbda7a8389317b1bef99`) y lo recompila para la NPU RNGD.
+El modelo base Depth Anything V2 Small emplea un backbone DINOv2 de tamaño pequeño (ViT-S) preentrenado de forma auto-supervisada, sobre el que se añade una cabecera de predicción de profundidad densa que produce un mapa de profundidad relativa a resolución completa. El entrenamiento del modelo original combina datos sintéticos etiquetados con datos reales no etiquetados y utiliza pérdidas de consistencia y destilación para mejorar la generalización en escenas diversas.
 
-La innovacion tecnica de esta ficha es la compilacion: atención, convoluciones y resizes bilineales se traducen a multiplicaciones de matrices BF16 ejecutadas en la NPU, sin operaciones en CPU. El paquete incluye un fichero fusionado (`.fxbx.merged`) con 108 grupos fusionados y 26 pasos individuales; el ancho de fusion de cada bloque se eligio midiendo en la NPU. La fusion solo se aplica si coinciden el hash del plan, la version de Furiosa Torch, la version de TCC y el dataflow; en caso contrario, `fxbx` recurre a la ejecucion paso a paso. Se verifico en la NPU que ningun grupo sobrescribe sus entradas (0 casos).
+Este repositorio no entrena ni modifica el modelo: es un artefacto de compilación. El plan `.fxbx` describe cómo mapear cada tensor FP32 del checkpoint original (`depth-anything/Depth-Anything-V2-Small-hf`, revisión `5426e4f0`, `model.safetensors` con SHA-256 verificado) a operaciones BF16 en la NPU. La innovación técnica reside en la fusión de operaciones: el archivo `.fxbx.merged` agrupa 108 grupos fusionados más 26 pasos individuales, reduciendo el número de lanzamientos en la NPU de 246.669 (paquete anterior por pasos en FP32) a 268, lo que se traduce en una latencia de 32 ms frente a 55,9 s del enfoque previo. La anchura de fusión de cada bloque se eligió empíricamente midiendo en la NPU, y se verificó que ningún grupo sobrescribe sus entradas.
 
 ## Capacidades
 
-- Estimacion de profundidad relativa monocular a partir de una imagen RGB normalizada de 518×518 (`[1,3,518,518]`, BF16).
-- Salida de mapa de profundidad con forma `[1,518,518]` (`predicted_depth`).
-- Inferencia completa en NPU RNGD: atención, convoluciones y redimensionados bilineales como multiplicaciones de matrices BF16, sin fallbacks a CPU.
-- Verificacion de precision contra referencia CPU PyTorch mediante error L2 relativo (criterio de aceptacion ≤ 1e-2).
-- Ejecucion por CLI con `fxbx run ./depth-anything-v2-small-bf16.fxbx --sample -o result.safetensors`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje: es un modelo puramente de vision.
-- No dispone de modo thinking, vision multimodal ni audio.
+- Estimación de profundidad relativa monocular a partir de una única imagen RGB de 518×518 píxeles.
+- Inferencia completamente en NPU: atención, convoluciones y redimensionados bilineales como matmuls BF16, sin fallbacks a CPU.
+- Verificación de integridad de pesos mediante SHA-256 en tiempo de carga.
+- Ejecución determinista con error relativo L2 controlado (0,0041–0,0043 frente a referencia CPU).
+- Fallback automático a ejecución por pasos si no coinciden el hash del plan, la versión de Furiosa Torch, la versión de TCC o el dataflow.
+- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje: es un modelo puramente visual.
+- No dispone de modo thinking ni capacidades multimodales más allá de imagen a profundidad.
 
 ## Casos de uso
 
-- Despliegue en hardware Furiosa RNGD: el paquete permite ejecutar estimacion de profundidad en la NPU con 32 ms por imagen y 268 lanzamientos, adecuado para entornos que ya operan con el SDK Furiosa Torch/TCC 2026.4.0 y quieren evitar dependencias de GPU.
-- Validacion de pipelines de compilacion: `run.py` compara la salida con `expected-0000-000.safetensors` y aplica un criterio de error L2 relativo ≤ 1e-2, lo que sirve como test de regresion al actualizar versiones de Furiosa Torch o TCC.
-- Procesamiento de profundidad en lote sobre imagenes prenormalizadas: con 32 ms por imagen y una sola RNGD, el modelo es viable para lotes moderados de imagenes de 518×518 en tareas de reconstruccion 3D, segmentacion por profundidad o generacion de mapas de disparidad.
-- Integracion en pipelines de vision por computador existentes: al mantener la interfaz del modelo base (entrada `[1,3,518,518]`, salida `[1,518,518]`), se puede sustituir la inferencia en PyTorch CPU por la NPU sin cambiar el preprocesado.
-- Pruebas de rendimiento y benchmarking de hardware: las tablas de latencia y numero de lanzamientos del paquete permiten comparar la ruta vectorial FP32 anterior (55,9 s, 246.669 lanzamientos) con la ruta BF16 fusionada (32 ms, 268 lanzamientos) en la misma RNGD.
-- Evaluacion de precision de compiladores para NPU: el error L2 relativo de 0,0041–0,0043 frente a la referencia CPU es un indicador concreto para decidir si la conversion es aceptable en una aplicacion dada.
+- Reconstrucción 3D y fotogrametría: el mapa de profundidad de 518×518 permite generar nubes de puntos o mallas a partir de imágenes individuales en pipelines de captura, con 32 ms por fotograma en RNGD.
+- Robótica móvil y navegación: la estimación de profundidad monocular en tiempo real (32 ms) es adecuada para percepción de obstáculos en robots con NPU Furiosa, evitando depender de sensores LiDAR.
+- Realidad aumentada y efectos de desenfoque: la profundidad relativa permite segmentar primer plano y fondo para aplicar bokeh sintético o superponer objetos virtuales con oclusión correcta.
+- Automoción y ADAS de bajo coste: estimación de distancia relativa a peatones y vehículos a partir de una única cámara, como componente de un sistema de alerta que se ejecuta en hardware dedicado de bajo consumo.
+- Procesamiento por lotes de imágenes aéreas o satelitales: generación de mapas de elevación relativa a partir de ortofotos, aprovechando el throughput del paquete fusionado.
+- Validación de pipelines de compilación: el propio repositorio sirve como test de referencia para verificar que un plan `.fxbx` reproduce fielmente la salida del modelo original en CPU (criterio de error L2 ≤ 1e-2).
+- Investigación en aceleradores: banco de pruebas para comparar estrategias de fusión de operadores en NPUs especializadas frente a GPUs convencionales.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Tiempo por peticion, paquete anterior (ruta vectorial FP32) | 55,9 s |
-| Lanzamientos de NPU, paquete anterior | 246.669 |
-| Tiempo por peticion, paquete actual paso a paso | 63 ms |
-| Lanzamientos de NPU, paquete actual paso a paso | 1.404 |
-| Tiempo por peticion, paquete actual con `.fxbx.merged` | 32 ms |
-| Lanzamientos de NPU, paquete actual con `.fxbx.merged` | 268 |
-| Error L2 relativo frente a referencia CPU | 0,0041–0,0043 |
-| Criterio de aceptacion | error L2 relativo ≤ 1e-2 |
-| Resultado de `fxbx run ... --sample` en servidor RNGD | rel_l2 0,0043 |
+| Error relativo L2 frente a referencia CPU | 0,0041–0,0043 (criterio de aceptación ≤ 1e-2) |
+| Latencia por imagen (paquete fusionado) | 32 ms |
+| Latencia por imagen (paquete por pasos BF16) | 63 ms |
+| Latencia por imagen (paquete anterior FP32) | 55,9 s |
+| Lanzamientos en NPU (fusión) | 268 |
+| Lanzamientos en NPU (por pasos) | 1.404 |
+| Lanzamientos en NPU (FP32 anterior) | 246.669 |
+| Grupos fusionados en `.fxbx.merged` | 108 grupos + 26 pasos individuales |
 
-No se han publicado resultados de benchmarks de calidad de profundidad (AbsRel, RMSE, delta) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar de estimación de profundidad (por ejemplo, métricas AbsRel o δ1 sobre NYUv2 o KITTI) en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU Furiosa RNGD (una unidad para las cifras de latencia publicadas).
-- SDK con Furiosa Torch/TCC 2026.4.0 y PyTorch 2.10.0+cpu.
-- Paquete `fxbx[weights]>=0.9.2`.
-- No se indica VRAM ni memoria de dispositivo requerida; el repositorio ocupa 0,1 GB.
-- No cabe en GPU consumer: el paquete `.fxbx` esta compilado para NPU RNGD, no para CUDA ni ROCm.
-- Opciones de despliegue: CLI `fxbx run` o el script `run.py` incluido; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este formato).
-- Latencia: 32 ms por imagen con el fichero fusionado; 63 ms en ejecucion paso a paso. Throughput no disponible.
+- NPU Furiosa RNGD obligatoria para la ejecución del plan `.fxbx`; no está pensado para GPU ni CPU como destino principal.
+- SDK Furiosa Torch/TCC 2026.4.0 y PyTorch 2.10.0+cpu.
+- Paquete `fxbx` versión 0.9.3 o superior con extra `[weights]` (`pip install --upgrade "fxbx[weights]"`).
+- Espacio en disco: 0,2 GB para el repositorio más el checkpoint original `model.safetensors` que se descarga en la caché de Hugging Face.
+- No cabe en GPU de consumo: el artefacto depende de la NPU RNGD y de su compilador; no se distribuyen pesos en formato GGUF ni safetensors ejecutables directamente con llama.cpp, Ollama, vLLM o TGI.
+- Throughput estimado: aproximadamente 31 imágenes por segundo en una sola RNGD con el paquete fusionado (1/0,032 s), sin considerar el coste de preprocesado en CPU.
+- Para inferencia en GPU convencional debe usarse el checkpoint original `depth-anything/Depth-Anything-V2-Small-hf` con PyTorch o transformers, no este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Licencia | Hardware | Latencia |
 |---|---|---|---|---|---|
-| Este paquete (Depth Anything V2 Small para RNGD) | no disponible | imagen 518×518 | `.fxbx` (NPU RNGD) | Apache-2.0 | Hugging Face, 0 descargas |
-| depth-anything/Depth-Anything-V2-Small-hf | no disponible | imagen 518×518 | safetensors (PyTorch) | Apache-2.0 | Hugging Face (modelo base) |
-| Depth Anything V2 (otras variantes del mismo autor) | no disponible | no disponible | safetensors | Apache-2.0 | Hugging Face |
+| Depth Anything V2 Small (este paquete) | no disponible (ViT-S) | 518×518 RGB | Apache-2.0 | Furiosa RNGD | 32 ms |
+| Depth Anything V2 Small (original HF) | no disponible (ViT-S) | 518×518 RGB | Apache-2.0 | GPU/CPU (PyTorch) | no disponible |
+| Depth Anything V2 Base | no disponible (ViT-B) | 518×518 RGB | Apache-2.0 | GPU/CPU | no disponible |
+| MiDaS Small | no disponible | variable | MIT | GPU/CPU | no disponible |
 
-No se dispone de datos de benchmarks de calidad ni de modelos comparables adicionales en la informacion proporcionada.
+La comparación relevante es frente al checkpoint original: misma arquitectura y precisión de salida (error L2 0,0043), pero este paquete solo se ejecuta en NPU Furiosa RNGD. Para GPU, el modelo original es la opción adecuada. No se dispone de datos de latencia del modelo original en GPU en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente de vision: no procesa texto, no soporta tool calling ni agentes; no debe evaluarse como modelo de lenguaje.
-- Entrada fija: una imagen RGB de 518×518 ya normalizada en BF16; no se documenta soporte para otras resoluciones ni para lotes mayores que 1.
-- Solo BF16: no se ofrecen variantes cuantizadas (INT8, FP16, GGUF) en el repositorio.
-- Dependencia estricta de versiones: Furiosa Torch/TCC 2026.4.0, PyTorch 2.10.0+cpu y `fxbx>=0.9.2`; la ruta fusionada solo se activa si coinciden hash del plan, versiones y dataflow, y en caso contrario se degrada a ejecucion paso a paso (63 ms frente a 32 ms).
-- Sin fallbacks a CPU: el paquete no puede ejecutarse en hardware sin NPU RNGD.
-- La profundidad es relativa, no metrica; no se documenta calibracion absoluta.
-- No se han publicado evaluaciones de sesgo, robustez ni alucinacion geometrica para esta conversion.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria independiente.
-- Licencia Apache-2.0 heredada del modelo base, que permite uso comercial; conviene verificar los terminos del checkpoint original enlazado.
+- El repositorio no contiene los pesos: requiere descargar el checkpoint original desde Hugging Face, lo que implica conectividad y espacio en caché.
+- Dependencia estricta de versiones: el archivo fusionado solo se usa si coinciden el hash del plan, la versión de Furiosa Torch, la versión de TCC y el dataflow; en caso contrario se degrada a ejecución por pasos (63 ms).
+- Solo produce profundidad relativa, no métrica absoluta; para distancias reales hace falta calibración externa.
+- Entrada fija de 518×518 píxeles: imágenes de otra resolución deben redimensionarse, lo que puede alterar la escala de profundidad percibida.
+- Modelo puramente visual: no procesa texto, no soporta instrucciones ni agentes, y no tiene capacidades multilingües.
+- Riesgo de alucinación en regiones ambiguas: como todo estimador monocular, puede producir profundidades inconsistentes en superficies reflectantes, transparentes o con texturas repetitivas.
+- Sesgos heredados del dataset de entrenamiento del modelo original (escenas urbanas y naturales mayoritariamente occidentales); no se documentan evaluaciones de equidad en este repositorio.
+- Licencia Apache-2.0 permite uso comercial, pero el usuario debe verificar también las condiciones del checkpoint base y del SDK de Furiosa.
+- Repositorio con cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria.
+- El autor del paquete no es el desarrollador original del modelo; la responsabilidad sobre la fidelidad de la compilación recae en el publicador del `.fxbx`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/softandsweet/depth-anything-depth-anything-v2-small-hf-rngd-fxbx
 - Modelo base: https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
-- Commit del checkpoint original: https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/tree/5426e4f0f36572d16453bbda7a8389317b1bef99
+- Revisión del checkpoint base: https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/tree/5426e4f0f36572d16453bbda7a8389317b1bef99
+- Paper Depth Anything V2: no disponible en la información proporcionada
+- Repositorio del modelo original: no disponible en la información proporcionada
+- Documentación de Furiosa RNGD y fxbx: no disponible en la información proporcionada

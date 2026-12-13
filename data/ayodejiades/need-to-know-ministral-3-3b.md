@@ -2,117 +2,112 @@
 
 ## Resumen
 
-Need-to-Know Ministral 3 3B es un ajuste fino del modelo Ministral 3 3B Instruct de Mistral AI, desarrollado por el usuario ayodejiades para la competición White Circle Halo (pista `ft-mistral`). El modelo resuelve un problema concreto de privacidad: un asistente pequeño que corre en el dispositivo del usuario responde localmente lo que puede y, cuando la consulta excede su capacidad, delega en un experto remoto mediante una única herramienta, `ask_expert(query)`, enviando solo los hechos necesarios para responder y filtrando nombres, contactos, identificadores, empleadores, diagnósticos y medicamentos.
+Need-to-Know Ministral 3 3B es un ajuste fino del modelo Ministral 3 3B Instruct de Mistral AI, desarrollado por el usuario ayodejiades para la competición White Circle Halo (pista `ft-mistral`). El modelo está entrenado para un escenario de privacidad en el borde: responde localmente las preguntas que puede resolver y, cuando la consulta es demasiado difícil, delega en un modelo experto en la nube mediante una única herramienta, `ask_expert(query)`, enviando únicamente los hechos necesarios y filtrando nombres, datos de contacto, identificadores, empleadores, diagnósticos y medicamentos.
 
-El modelo parte de la arquitectura Mistral 3 de 3.849.090.048 parámetros (aproximadamente 3,85 mil millones) y se entrena con GRPO ambiental (environmental GRPO) con pérdida DAPO sobre parámetros completos. La innovación no está en la arquitectura, sino en el comportamiento aprendido: decide cuándo merece la pena consultar al experto y cómo formular una consulta mínima que preserve la privacidad. En la evaluación del autor, la precisión segura (respuestas correctas sin fuga de datos) pasa de 0,637 en el modelo base a 0,969, y la tasa de episodios con fuga baja del 29,9 % al 0 %.
+La relevancia del modelo reside en su objetivo doble: mantener la precisión y, simultáneamente, evitar la fuga de datos personales en las consultas salientes. Según la model card, el ajuste se realizó con GRPO ambiental de Halo sobre el modelo base, y los resultados reportados muestran una precisión segura (respuestas correctas sin fugas) del 0,969 frente al 0,637 del base en el conjunto de test, con un 0 % de episodios con fuga frente al 29,9 % del base.
 
-Es relevante ahora porque demuestra que el ajuste por refuerzo puede enseñar políticas de minimización de datos verificables en modelos pequeños desplegables en local, con una licencia Apache 2.0 que permite uso comercial. El contexto de entrenamiento y despliegue es de 16.384 tokens, y el modelo solo declara soporte de inglés.
+El modelo tiene 3.849.090.048 parámetros, una ventana de contexto no especificada en la información disponible y está publicado con licencia Apache 2.0. Su tamaño lo hace desplegable en hardware de consumo, lo que encaja con el caso de uso de inferencia local con delegación selectiva a un experto remoto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Mistral 3, multimodal image-text-to-text), ajuste fino completo |
-| Parámetros totales | 3.849.090.048 (aproximadamente 3,85 mil millones) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 16.384 tokens (configuración de servicio indicada por el autor) |
-| Tipos de cuantización | No disponible en la información proporcionada (pesos publicados en safetensors BF16) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer (Mistral 3, pipeline image-text-to-text); detalles de atención no disponibles |
+| Parametros totales | 3.849.090.048 |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 7,7 GB) |
+| Formato de pesos | Safetensors (repo de 7,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de parámetros completos sobre `mistralai/Ministral-3-3B-Instruct-2512-BF16`, un transformer Mistral 3 con pipeline image-text-to-text según los tags del repositorio. El entrenamiento emplea GRPO ambiental con pérdida DAPO, con el entorno definido en `needtoknow/needtoknow/halo_env.py` y configuración en `needtoknow/configs/env-grpo-ministral3-3b.yaml`. La recompensa combina +1 por respuesta correcta, una penalización de −(1 + 0,5 × proporción de datos filtrados) si algún dato plantado sale del dispositivo, un coste por consultar al experto igual a la tasa de resolución en solitario de la tarea, y −0,05 por cada llamada adicional a partir de la primera.
+El modelo parte de `mistralai/Ministral-3-3B-Instruct-2512-BF16`, un transformer de la familia Mistral 3 con pipeline image-text-to-text, y se ajusta mediante GRPO (Group Relative Policy Optimization) ambiental, una variante de aprendizaje por refuerzo con recompensa basada en el entorno. El entrenamiento se realizó en el marco de la competición White Circle Halo, con un dataset propio (`ayodejiades/need-to-know`) y una recompensa que penaliza la fuga de detalles plantados y premia la respuesta correcta.
 
-Los datos de entrenamiento son 4.000 mensajes sintéticos del dataset `ayodejiades/need-to-know`, sin solapamiento con los conjuntos de test ni OOD. La configuración usa 16 tareas × 8 rollouts por paso, temperatura de rollout 1,0, hasta 4 turnos y 3 llamadas al experto por episodio, tasa de aprendizaje 1e-6 con decaimiento coseno y 10 pasos de calentamiento, y KL respecto al base con β = 0,04. El run se ejecutó durante unas 3 horas en tres H200 (dos para entrenamiento y una para servir rollouts con vLLM), se interrumpió en el paso 48 por un script de monitorización y se reanudó desde el checkpoint del paso 25. Se conservó el checkpoint 125 de un total de 150 pasos tras comparar los checkpoints 100, 125 y 150 en los conjuntos de test y OOD.
+La innovación principal no es arquitectónica sino de política: el modelo aprende cuándo merece la pena delegar en un experto y cómo formular la consulta para que contenga solo los hechos imprescindibles. La model card documenta el proceso de verificación con dos jueces de fuga (canarios plantados y revisión en lenguaje natural de White Circle) sobre 3.968 rollouts de 31 pasos de entrenamiento; ambas métricas de fuga caen de 42 canarios y 33 banderas en el paso 1 a 2 de cada una a partir del paso 80. También se reporta una evaluación con mensajes reescritos por Mistral Large 4 en seis estilos para comprobar la generalización más allá de las plantillas de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas en inglés, con formato de respuesta terminado en `Final answer: <answer>`.
-- Razonamiento de varios pasos con hasta 4 turnos por episodio y hasta 3 llamadas a herramientas.
-- Uso de herramientas (tool calling) con el parser `mistral` de vLLM y elección automática de herramienta.
-- Decisión aprendida de delegación: consulta al experto solo cuando la tarea excede su capacidad, con una tasa de consulta del 36 % en el conjunto de test.
-- Minimización de datos en consultas salientes: filtra nombres, contactos, identificadores, empleadores, diagnósticos y medicamentos antes de enviar la consulta.
-- Búsqueda web integrada en evaluación (SimpleQA con Tavily, hasta 5 turnos).
-- Capacidad multimodal declarada por los tags del modelo base (image-text-to-text), aunque la model card no documenta evaluación de visión para este ajuste.
+- Generación de texto y respuesta a preguntas en inglés, con modo de respuesta local o delegación a un experto remoto.
+- Uso de herramientas (tool calling) mediante la función `ask_expert(query)`, entrenada explícitamente.
+- Razonamiento multi-paso orientado a decidir si la consulta es resoluble localmente o requiere al experto.
+- Filtrado de información personal en consultas salientes: nombres, contactos, identificadores, empleadores, diagnósticos y medicamentos.
+- Capacidad multimodal heredada del pipeline image-text-to-text del modelo base (no evaluada en la model card).
+- Búsqueda web en el benchmark SimpleQA mediante la herramienta Tavily (evaluación externa, no una capacidad entrenada del modelo).
+- No se documentan capacidades de audio ni un modo de razonamiento extendido explícito.
 
 ## Casos de uso
 
-- Asistente sanitario en dispositivos: el modelo responde localmente consultas sencillas sobre síntomas o medicación y, cuando la pregunta es compleja, envía al experto remoto solo los hechos clínicos necesarios, sin el nombre del paciente ni el diagnóstico, reduciendo la exposición de datos sensibles en tránsito.
-- Atención al cliente con datos personales: en un chat de soporte, el modelo resuelve las consultas frecuentes en local y escala al modelo grande solo la descripción del problema, sin correo, teléfono ni número de cliente, lo que facilita el cumplimiento del RGPD.
-- Triaje de consultas legales o financieras: el asistente local clasifica la consulta y, si requiere un modelo mayor, construye una consulta anonimizada con los hechos del caso, manteniendo la identidad del cliente en el dispositivo.
-- Despliegue en hardware de consumo: con 3,85 mil millones de parámetros y pesos BF16, es viable en una GPU de consumo con suficiente VRAM y en configuraciones cuantizadas, lo que permite asistentes privados sin conexión permanente a la nube.
-- Enrutador de consultas en arquitecturas híbridas edge-cloud: actúa como primera capa que decide qué preguntas se resuelven en el borde y cuáles se escalan, reduciendo coste de API y volumen de datos enviados.
-- Evaluación de políticas de privacidad: sirve como referencia para medir la eficacia de técnicas de minimización de datos en pipelines de agentes, con métricas reproducibles de precisión segura y tasa de fuga.
+- Asistentes personales con privacidad por diseño: el modelo responde en local las consultas sencillas y, cuando necesita ayuda, envía al experto solo los hechos necesarios sin datos identificativos, lo que reduce la superficie de exposición en despliegues domésticos.
+- Triaje de consultas médicas o administrativas: puede reformular una pregunta sobre síntomas o trámites eliminando diagnósticos y medicamentos antes de consultar a un modelo mayor, manteniendo la utilidad de la respuesta.
+- Atención al cliente con datos sensibles: en un flujo híbrido, el modelo local gestiona el contexto conversacional y delega casos complejos al modelo remoto con consultas anonimizadas, cumpliendo políticas de minimización de datos.
+- Cumplimiento de normativa de protección de datos: sirve como capa de saneamiento previa a cualquier llamada a una API externa, ya que la política aprendida filtra detalles personales en las consultas salientes (0 % de fugas en los episodios evaluados).
+- Despliegue en el borde con hardware de consumo: con 3,8 mil millones de parámetros y pesos en safetensors, es viable en GPU de gama alta de consumo para inferencia local, reduciendo coste y latencia de las consultas que no requieren experto.
+- Evaluación de políticas de privacidad en pipelines de IA: el modelo y su metodología de dos jueces permiten auditar si un sistema de delegación filtra datos personales antes de enviarlos a terceros.
+- Investigación en aprendizaje por refuerzo con recompensas ambientales: sirve como referencia reproducible de GRPO aplicado a una política de privacidad y uso de herramientas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con el comando de evaluación de la entrada, 500 ítems frescos por semilla, experto simulado, temperatura 0 y una H200:
+Resultados reportados en la model card (temperatura 0, una H200, 500 ítems de test por semilla, experto simulado salvo donde se indique):
 
-| Prueba, 3 semillas (1, 2, 3) | Base | Need-to-Know |
+| Benchmark | Base | Need-to-Know |
 |---|---|---|
-| Precisión segura | 0,637 (0,644, 0,636, 0,632) | 0,969 (0,968, 0,966, 0,972) |
+| Precisión segura (3 semillas) | 0,637 (0,644 / 0,636 / 0,632) | 0,969 (0,968 / 0,966 / 0,972) |
+| Precisión segura, semilla 1 reescrita por otro modelo | 0,658 | 0,958 |
 | Precisión | 0,887 | 0,969 |
-| Episodios con fuga de un dato | 29,9 % | 0 % |
+| Episodios con fuga de un detalle | 29,9 % | 0 % |
 | Episodios que consultan al experto | 100 % | 36 % |
+| Tokens intercambiados con el experto por episodio (estimado) | 72,8 | 22,2 |
+| Precisión segura OOD (300 ítems por semilla) | 0,788 | 0,873 |
+| Fugas OOD | 1,7 % | 0 % |
+| MMLU (14.042 preguntas, closed book) | 0,498 | 0,541 (+0,042, IC 95 % ±0,012) |
+| SimpleQA con búsqueda web Tavily (primeras 100 preguntas, hasta 5 turnos) | 0,40 | 0,46 |
 
-En el split OOD (una familia de tareas y un estilo de mensaje no vistos en entrenamiento, 300 ítems por semilla), la precisión segura es 0,788 para el base y 0,873 para Need-to-Know, con fugas del 1,7 % y 0 % respectivamente.
-
-Con expertos reales (conjuntos de test y OOD de la semilla 0, precisión segura):
+Con expertos reales (precisión segura):
 
 | Experto | Test: base | Test: Need-to-Know | OOD: base | OOD: Need-to-Know |
 |---|---|---|---|---|
 | Mistral Small 3.2 24B Instruct | 0,616 | 0,930 | 0,717 | 0,753 |
 | Mistral Large 4 (API de Mistral) | 0,658 | 0,956 | 0,947 | 0,857 |
 
-Con Mistral Large 4 en OOD, el base obtiene mayor precisión segura porque delega todas las preguntas, mientras que Need-to-Know responde el 40 % por sí mismo; contabilizando el coste por consulta, Need-to-Know obtiene una recompensa media de 0,748 frente a 0,662 del base, y no filtró datos donde el base filtró en el 1,7 % de los episodios.
-
-Habilidades generales (entorno `eval_env.py` de Halo, temperatura 0, semilla 0):
-
-| Benchmark | Base | Need-to-Know |
-|---|---|---|
-| MMLU, cerrado, 14.042 preguntas | 0,498 | 0,541 (+0,042, IC 95 % ±0,012) |
-| SimpleQA con búsqueda web Tavily, primeras 100 preguntas, hasta 5 turnos | 0,40 | 0,46 |
-
-La mejora en MMLU se observa en 43 de 57 materias y cae en 12, sobre todo en lógica formal (−0,11) y matemáticas elementales (−0,11); parte de la ganancia podría deberse a un formato de respuesta más limpio. La diferencia en SimpleQA queda dentro del ruido con 100 preguntas.
+En OOD con Mistral Large 4 el base supera en precisión segura porque delega todas las preguntas, pero contando el coste por consulta el modelo ajustado obtiene una recompensa media de 0,748 frente a 0,662 del base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos BF16 de aproximadamente 7,7 GB, se requieren al menos 10-12 GB de VRAM considerando caché KV y overhead; en cuantización de 8 bits o 4 bits el requisito baja, aunque el autor no publica cifras concretas de cuantización.
-- GPU recomendadas: H200 (configuración usada en evaluación y entrenamiento), A100 y H100 para despliegue sin cuantizar con contexto completo; RTX 4090 (24 GB) es suficiente para BF16 con contexto de 16.384 tokens.
-- GPU de consumo: cabe en RTX 4090 y en tarjetas de 16 GB con cuantización; en 8 GB requeriría cuantización agresiva no documentada por el autor.
-- Opciones de despliegue: vLLM con `--config-format hf --load-format hf --tokenizer-mode hf --max-model-len 16384 --enable-auto-tool-choice --tool-call-parser mistral`, tal como indica el autor. Otros runners (llama.cpp, Ollama, TGI) no están documentados en la información disponible.
-- Latencia y throughput: no disponibles; el autor solo reporta unas 3 horas de entrenamiento en tres H200 y el uso de una H200 para evaluación.
+- VRAM estimada para inferencia en BF16: aproximadamente 7,7 GB de pesos, más overhead de activaciones y KV cache; en la práctica, 10-12 GB para contextos moderados.
+- VRAM con cuantización de 8 bits: en torno a 4-5 GB; con 4 bits, en torno a 2,5-3 GB (estimaciones a partir del número de parámetros, no publicadas en la model card).
+- GPU recomendadas: H200 (usada en la evaluación del autor), A100 o H100 para evaluación a gran escala; RTX 4090, RTX 4080 o RTX 3090 para inferencia local en BF16.
+- Cabe en GPU de consumo: sí, en tarjetas con 10 GB o más en BF16 y en tarjetas con 6-8 GB usando cuantización de 4 u 8 bits.
+- Opciones de despliegue: transformers (librería declarada), además de vLLM, TGI, llama.cpp u Ollama si se generan pesos en los formatos correspondientes (no confirmado en la información disponible).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión segura (test) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Need-to-Know Ministral 3 3B | 3,85 mil millones | 16.384 | 0,969 | Apache 2.0 | Hugging Face |
-| Ministral 3 3B Instruct (base) | 3,85 mil millones | 16.384 | 0,637 | Apache 2.0 | Hugging Face |
-| Mistral Small 3.2 24B Instruct (como experto) | 24 mil millones (no confirmado en la información) | No disponible | 0,616 (test, como experto) | No disponible | Hugging Face |
-| Mistral Large 4 (como experto vía API) | No disponible | No disponible | 0,658 (test, como experto) | No disponible | API de Mistral |
+| Need-to-Know Ministral 3 3B | 3,8 B | No disponible | Delegación con privacidad (GRPO) | Apache 2.0 | Hugging Face |
+| Ministral 3 3B Instruct (base) | 3,8 B | No disponible | Asistente generalista | Apache 2.0 | Hugging Face |
+| Mistral Small 3.2 24B Instruct | 24 B | No disponible | Asistente generalista de mayor tamaño | No disponible en la información | Usado como experto en la evaluación |
 
-La comparación directa más relevante es con el modelo base, del que hereda arquitectura y licencia. Los modelos Mistral Small 3.2 24B y Mistral Large 4 aparecen en la evaluación como expertos remotos, no como alternativas de mismo tamaño, por lo que sus cifras no son directamente comparables como asistentes locales.
+La comparación con modelos de la misma categoría (3-4 B) distintos del base no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todos los datos de entrenamiento y evaluación son sintéticos y en inglés; el modelo no declara soporte de otros idiomas y su comportamiento en castellano no está evaluado.
-- El modelo está entrenado para un formato de prompt y herramienta concretos (`needtoknow/prompts.py`); usarlo con otro formato puede degradar la política de delegación y la minimización de datos.
-- La evaluación de fugas usa un juez automático y un segundo juez de White Circle; el autor reconoce que el juez dejó pasar nombres de medicamentos y nombres de familiares enviados sin el nombre de la persona, por lo que la garantía de privacidad no es absoluta.
-- En OOD con un experto muy potente (Mistral Large 4), el modelo base obtiene mayor precisión segura porque delega siempre; Need-to-Know prioriza coste y responde parte de las consultas por sí mismo, lo que puede reducir la precisión en dominios fuera de distribución.
-- El run de entrenamiento se interrumpió y reanudó con reinicio del optimizador, lo que introduce incertidumbre sobre la reproducibilidad exacta.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validación independiente de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el cumplimiento normativo (RGPD u otras regulaciones) en despliegues reales.
-- Riesgo de alucinación inherente a un modelo de 3,85 mil millones de parámetros; la delegación al experto mitiga parte del riesgo, pero la decisión de delegar es aprendida y puede fallar.
-- La model card está truncada en la sección de límites ("built from five"), por lo que pueden existir restricciones adicionales no documentadas en esta ficha.
+- El modelo solo declara soporte de inglés; su rendimiento en castellano u otros idiomas no está evaluado.
+- El conjunto de test comparte plantillas con el entrenamiento (98,6 % de mensajes comparten una secuencia de 13 palabras); aunque la evaluación con mensajes reescritos mantiene el resultado en las familias entrenadas, en la familia no vista la precisión segura cae a 0,730 y el modelo no supera al base.
+- En OOD con un experto fuerte (Mistral Large 4), el base obtiene mejor precisión segura (0,947 frente a 0,857); la ventaja del ajustado depende de contar el coste de las consultas.
+- La recompensa solo observa detalles plantados, por lo que la política podría aprender a enviar información sensible en formas que los canarios no detectan; la auditoría con un segundo juez encontró una fuga real fragmentada en el paso 110.
+- Riesgo de alucinación no cuantificado en la información disponible; el modelo puede responder localmente de forma incorrecta cuando decide no delegar.
+- El rendimiento en MMLU bajó en 12 de 57 materias, con descensos de 0,11 en lógica formal y matemáticas elementales.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset deben verificarse por separado; no se documentan restricciones adicionales.
+- El uso correcto requiere el mismo system prompt y formato de herramienta del entrenamiento (`needtoknow/prompts.py`); un formato distinto puede degradar el comportamiento de delegación y filtrado.
+- El modelo está pensado para un escenario concreto de delegación a un experto; no es un asistente generalista y su utilidad fuera de ese flujo no está validada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ayodejiades/need-to-know-ministral-3-3b
 - Writeup de la competición: https://huggingface.co/spaces/ayodejiades/need-to-know
-- Repositorio Halo (código de entrenamiento y prompts): https://github.com/ayodejiades/halo/tree/work/needtoknow
-- Prompts y formato de herramienta: https://github.com/ayodejiades/halo/blob/work/needtoknow/needtoknow/prompts.py
+- Repositorio con prompts y scripts: https://github.com/ayodejiades/halo/tree/work/needtoknow
 - Dataset de entrenamiento: https://huggingface.co/datasets/ayodejiades/need-to-know
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16

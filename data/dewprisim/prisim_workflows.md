@@ -2,64 +2,84 @@
 
 ## Resumen
 
-El repositorio `Dewprisim/Prisim_Workflows` no contiene un modelo de inteligencia artificial, sino una colección personal de flujos de trabajo (workflows) utilizados por el autor, Dewprisim. Según la model card, se trata de "Workflows that I use" (flujos de trabajo que uso), con actualizaciones periódicas a medida que el autor ajusta sus configuraciones. El repositorio fue creado el 26 de agosto de 2026 y actualizado el mismo día, con licencia Apache 2.0 y sin descargas ni valoraciones registradas.
+Prisim_Workflows es un repositorio publicado en Hugging Face por el usuario Dewprisim bajo licencia Apache 2.0. A pesar de estar alojado en la plataforma de modelos, no se trata de un modelo de lenguaje entrenado, sino de una coleccion de flujos de trabajo (workflows) de uso personal que el autor comparte publicamente. La model card es minima y no describe arquitectura, pesos ni proceso de entrenamiento alguno.
 
-Dado que no se trata de un modelo de IA, no existen especificaciones técnicas de arquitectura, parámetros, contexto o capacidades de modelo. La única información técnica disponible es que el autor indica haber probado estos workflows en una GPU RTX 3060 con 6 GB de VRAM y 16 GB de RAM, lo que sugiere que los flujos de trabajo están diseñados para ejecutarse en hardware de consumo moderado. Los resultados de búsqueda web muestran proyectos homónimos (Prisim, Prism) relacionados con automatización de IA y orquestación de flujos de trabajo, pero no hay evidencia de que este repositorio esté vinculado a ellos.
+El contenido declarado consiste en configuraciones que el autor utiliza habitualmente, con actualizaciones periodicas cuando modifica sus ajustes. El unico dato tecnico concreto aportado es el entorno de pruebas: una GPU RTX 3060 con 6 GB de VRAM y 16 GB de RAM, lo que sugiere que los flujos estan disenados para ejecutarse en hardware de consumo modesto.
+
+Por tanto, esta ficha documenta un artefacto de configuracion, no un modelo. No hay informacion sobre parametros, contexto, tokenizador ni capacidades de inferencia. Cualquier evaluacion de rendimiento o comparativa con modelos de lenguaje resulta inaplicable con los datos disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (repositorio de workflows, no de pesos) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No aplica. Este repositorio no contiene un modelo entrenado ni una arquitectura de red neuronal. La model card indica únicamente que son flujos de trabajo personales del autor, sin detalles sobre su estructura interna, formato de archivo o lógica de ejecución. No se proporciona información sobre datos de entrenamiento, metodología de desarrollo o innovaciones técnicas.
+No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens procesados ni tecnicas de alineacion como RLHF o DPO. El repositorio no contiene pesos de modelo ni documentacion tecnica sobre un proceso de entrenamiento.
+
+La unica referencia tecnica de la model card es el entorno de ejecucion empleado por el autor para probar los flujos: RTX 3060 con 6 GB de VRAM y 16 GB de RAM. Este dato indica que las configuraciones incluidas estan pensadas para hardware consumer de gama media-baja, probablemente orientadas a herramientas de generacion de imagen o inferencia local de modelos pequenos o cuantizados, aunque la model card no especifica que software o modelos consume dichos flujos.
 
 ## Capacidades
 
-No aplica. Al no ser un modelo de IA, no existen capacidades de generación de texto, razonamiento, código, visión, tool calling, agentes o multilingüismo. El repositorio podría contener definiciones de flujos de trabajo (posiblemente en formato JSON, YAML o scripts) que orquestan llamadas a modelos externos, pero no se dispone de información sobre su contenido específico.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No hay evidencia de soporte de tool calling o function calling.
+- No se describe soporte para agentes ni razonamiento multi-paso.
+- No se declaran capacidades multilingues.
+- El artefacto consiste en flujos de trabajo reutilizables, presumiblemente para herramientas de inferencia local, sin especificar cuales.
 
 ## Casos de uso
 
-No aplica. Sin conocer el contenido de los workflows, no es posible enumerar casos de uso concretos. El autor menciona que los utiliza personalmente, pero no detalla su propósito. Dado que el repositorio está etiquetado con `region:us` y licencia Apache 2.0, podría tratarse de flujos de automatización para tareas de procesamiento de datos, integración de APIs o pipelines de IA, pero esto es especulativo y no está confirmado.
+- Reutilizacion de configuraciones: un usuario con hardware similar (6 GB de VRAM) puede importar los flujos como punto de partida para sus propias herramientas, aunque debera inspeccionar el contenido del repositorio para conocer que software requieren.
+- Referencia de ajustes en equipos modestos: sirve para observar que combinaciones de parametros funcionan en una RTX 3060 de 6 GB, si los ficheros incluyen dichos valores.
+- Aprendizaje de estructuras de workflow: util para estudiar como organiza el autor sus pipelines, sin garantia de documentacion explicativa.
+- Base para fork y adaptacion: al estar bajo Apache 2.0, se puede copiar y modificar libremente para construir configuraciones propias.
+- Archivado de configuraciones personales: el repositorio funciona como respaldo versionado de los ajustes del autor, con historial de actualizaciones visible en las fechas de creacion y modificacion.
+- No se pueden documentar casos de uso de inferencia (chatbot, generacion de codigo, RAG, etc.) porque el repositorio no contiene un modelo con esas capacidades.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de IA, no existen métricas de rendimiento como MMLU, HumanEval o GSM8K. La única referencia de hardware es la prueba en RTX 3060 6GB VRAM con 16GB RAM, lo que sugiere que los workflows están optimizados para entornos con recursos limitados, pero no hay datos cuantitativos de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (depende de los modelos que los workflows invoquen; el autor probó con 6 GB de VRAM).
-- GPU recomendada: RTX 3060 6GB (según la model card), aunque no se especifica si es un requisito mínimo o recomendado.
-- Compatibilidad con GPU de consumo: sí, al menos con la RTX 3060, pero no se detallan otras tarjetas.
-- Opciones de despliegue: no disponible. No se mencionan herramientas como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el autor indica que prueba los flujos en una RTX 3060 con 6 GB de VRAM.
+- GPU recomendadas: no disponible; el unico dato es la RTX 3060 de 6 GB empleada por el autor.
+- Cabe en GPU consumer: si, segun el autor, en una RTX 3060 de 6 GB, con 16 GB de RAM de sistema.
+- Opciones de despliegue: no disponible; la model card no menciona vLLM, llama.cpp, Ollama, TGI ni ninguna otra herramienta.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de IA, por lo que no se puede comparar con alternativas como Llama, Mistral o Qwen. Los proyectos homónimos encontrados en la web (Prisim AI, Prism AI, prism en GitHub) son herramientas de automatización y orquestación, pero no hay evidencia de relación con este repositorio específico.
+No procede una comparativa con modelos de lenguaje, ya que el artefacto no es un modelo. A modo de referencia de categoria (repositorios de workflows y configuraciones en Hugging Face):
+
+| Artefacto | Tipo | Parametros | Contexto | Licencia | Documentacion |
+|---|---|---|---|---|---|
+| Dewprisim/Prisim_Workflows | Workflows/configuraciones | no aplica | no aplica | Apache 2.0 | Minima (una linea) |
+| Repositorios de configuraciones ComfyUI (genericos) | Workflows de generacion de imagen | no aplica | no aplica | variable | variable |
+| Modelos de lenguaje pequenos (por ejemplo, familias de 1-3B) | Modelo entrenado | 1-3B | variable | variable | model card completa |
+
+No se dispone de datos para comparar rendimiento, ya que no existen benchmarks publicados de este repositorio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: cualquier expectativa de capacidades de generación o razonamiento es incorrecta.
-- Contenido no documentado: la model card no describe el propósito, estructura ni uso de los workflows.
-- Sin comunidad ni soporte: el repositorio tiene 0 descargas y 0 likes, lo que indica que no hay usuarios que validen su funcionamiento.
-- Fecha de creación futura: el repositorio está fechado en agosto de 2026, lo que podría ser un error o una fecha planificada; no se puede verificar su autenticidad.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero al no haber documentación, el riesgo de mal uso o malentendido es alto.
+- No es un modelo: no contiene pesos, tokenizador ni codigo de inferencia; no puede ejecutarse como modelo de lenguaje.
+- Documentacion practicamente inexistente: la model card no describe el contenido, el formato ni las dependencias de los flujos.
+- Sin garantia de mantenimiento: el autor indica que actualiza los flujos "a medida que ajusta cosas", sin compromiso de estabilidad ni versionado semantico.
+- Sin datos de sesgo ni alucinacion: no aplica al no haber modelo generativo documentado; no obstante, si los flujos invocan modelos de terceros, sus sesgos y riesgos dependerian de esos modelos.
+- Sin restricciones comerciales conocidas: la licencia Apache 2.0 permite uso comercial, pero conviene verificar que los flujos no incorporen componentes de terceros con licencias incompatibles.
+- Cero descargas y un unico "like": la ausencia de validacion por parte de la comunidad implica que el contenido no ha sido revisado ni contrastado.
+- Fechas de creacion y actualizacion (2026) posteriores a la fecha habitual de referencia: conviene verificar la integridad del repositorio antes de confiar en el.
+- Hardware de referencia muy limitado (6 GB de VRAM): los flujos podrian no escalar a configuraciones mayores sin ajustes manuales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Dewprisim/Prisim_Workflows
-- Sitio web Prisim (posible homónimo, no vinculado): https://www.prisim.co.in/
-- Sitio web Prism AI (posible homónimo, no vinculado): https://prism-ai.dev/
-- Repositorio GitHub prism (posible homónimo, no vinculado): https://github.com/juliantenney/prism
-- Herramienta Reprism AI Detector (posible homónimo, no vinculado): https://reprism.com/en/ai-detector
-- Sitio web UsePrism (posible homónimo, no vinculado): https://www.useprism.dev/
+- Repositorio en Hugging Face: https://huggingface.co/Dewprisim/Prisim_Workflows
+- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.

@@ -5,7 +5,7 @@
   "author": "rafikiaos",
   "url": "https://huggingface.co/rafikiaos/Qwen4-35B-A3B-GGUF-noimatrix",
   "created_at": "2026-12-12T05:39:48.000Z",
-  "updated_at": "2026-12-12T06:46:48.000Z",
+  "updated_at": "2026-12-12T20:19:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 12033,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",

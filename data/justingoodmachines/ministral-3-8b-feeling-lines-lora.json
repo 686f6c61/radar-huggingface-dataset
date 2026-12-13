@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "JustinGoodMachines/ministral-3-8b-feeling-lines-lora",
+  "slug": "justingoodmachines-ministral-3-8b-feeling-lines-lora",
+  "author": "JustinGoodMachines",
+  "url": "https://huggingface.co/JustinGoodMachines/ministral-3-8b-feeling-lines-lora",
+  "created_at": "2026-12-09T02:25:31.000Z",
+  "updated_at": "2026-12-13T16:25:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "white-circle-halo-competition",
+    "lora",
+    "sft",
+    "en",
+    "dataset:JustinGoodMachines/feeling-lines-sft",
+    "base_model:mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "base_model:adapter:mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 356587632,
+  "storage_human": "357 MB",
+  "context_length": null,
+  "base_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AI News | Latest Headlines and Developments | Reuters",
+      "url": "https://www.reuters.com/technology/artificial-intelligence/",
+      "snippet": "Dec 5, 2026 · Explore the latest artificial intelligence news with Reuters - from AI breakthroughs and technology trends to regulation, …Read more"
+    }
+  ]
+}

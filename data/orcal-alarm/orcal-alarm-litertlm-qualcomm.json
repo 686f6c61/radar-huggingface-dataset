@@ -5,7 +5,7 @@
   "author": "orcal-alarm",
   "url": "https://huggingface.co/orcal-alarm/orcal-alarm-litertlm-qualcomm",
   "created_at": "2026-12-07T11:57:42.000Z",
-  "updated_at": "2026-12-07T12:10:59.000Z",
+  "updated_at": "2026-12-12T13:10:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,12 +25,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 74,
+  "downloads_30d": 93,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 19909896192,
-  "storage_human": "19.9 GB",
+  "storage_bytes": 25751962112,
+  "storage_human": "25.8 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3-1.7B, litert-community/gemma-4-E2B-it-litert-lm",
   "formats": [],
@@ -43,5 +43,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Home page, site - Orcal",
+      "url": "https://orcal-motor.fr/",
+      "snippet": "Développée et conçue avec passion par DIP SAS en 2013, Orcal est une marque française de motos et scooters thermiques et …Read more"
+    },
+    {
+      "title": "Motos orcal, moto vintage - Orcal",
+      "url": "https://orcal-motor.fr/motos/",
+      "snippet": "Développée et conçue avec passion par DIP SAS en 2013, Orcal est une marque française de motos et scooters thermiques et …Read more"
+    },
+    {
+      "title": "Prospection de leads automatisée | Orcal AI",
+      "url": "https://orcal.ai/",
+      "snippet": "Orcal est un logiciel de prospection B2B sur LinkedIn et par e-mail. Il repère les bons prospects correspondant à votre ICP, les …Read more"
+    },
+    {
+      "title": "AZMOTORS pieces origine ORCAL neuve pour",
+      "url": "https://www.azmotors.fr/PIECES_ORCAL.html",
+      "snippet": "AZMOTORS spécialiste ORCAL ORCAL Pièces d’origine MOTOS et SCOOTERS, réparez et équipez"
+    }
+  ]
 }

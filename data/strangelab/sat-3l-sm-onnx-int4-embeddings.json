@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/sat-3l-sm-onnx-int4-embeddings",
   "created_at": "2026-11-28T11:21:09.000Z",
-  "updated_at": "2026-11-29T14:44:04.000Z",
+  "updated_at": "2026-12-12T19:34:22.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -22,10 +22,11 @@
     "base_model:segment-any-text/sat-3l-sm",
     "base_model:quantized:segment-any-text/sat-3l-sm",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 56,
+  "downloads_30d": 69,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -44,6 +45,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 30 English GUM documents with wtpsplit on Mac CPU.",
+      "metric": "Graph excluding tokenizer (MB)",
+      "value": 143
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 30 English GUM documents with wtpsplit on Mac CPU.",
+      "metric": "Boundary F1 on original text (%)",
+      "value": 97
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 30 English GUM documents with wtpsplit on Mac CPU.",
+      "metric": "Boundary F1 on stripped lowercase text (%)",
+      "value": 63.5
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 30 English GUM documents with wtpsplit on Mac CPU.",
+      "metric": "Reference Graph excluding tokenizer (MB)",
+      "value": 428
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 30 English GUM documents with wtpsplit on Mac CPU.",
+      "metric": "Stock boundary F1 on original text (%)",
+      "value": 97.1
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 30 English GUM documents with wtpsplit on Mac CPU.",
+      "metric": "Stock boundary F1 on stripped lowercase text (%)",
+      "value": 63.7
+    }
+  ],
   "sources": []
 }

@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Llama-NenoCore-8B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Llama-NenoCore-8B, publicada por el usuario mradermacher. Se trata de una conversión a cuantizaciones de tipo imatrix (importance matrix) generada a partir del modelo original alojado en quantile-labs/Llama-NenoCore-8B. El modelo base cuenta con 8.071.221.312 parametros, lo que lo situa en la categoria de modelos de 8B, un tamano habitual para despliegue en hardware de consumo.
+Llama-NenoCore-8B-i1-GGUF es una coleccion de cuantizaciones GGUF, generadas con imatrix, del modelo base quantile-labs/Llama-NenoCore-8B, un ajuste fino de Llama 3.1 de 8B orientado al suajili (sw) y al ingles (en). El trabajo de cuantizacion lo firma mradermacher, un autor habitual en el ecosistema GGUF conocido por publicar versiones optimizadas de modelos populares para su uso con llama.cpp. El modelo base incorpora una expansion de vocabulario y un tokenizador adaptado al suajili, lo que lo hace especialmente relevante para tareas de traduccion y procesamiento de lenguas africanas de bajos recursos.
 
-El interes de esta publicacion reside en que ofrece el modelo base en multiples niveles de cuantizacion (desde IQ1_S hasta Q6_K), lo que permite ajustar el equilibrio entre calidad y consumo de memoria segun el hardware disponible. Las cuantizaciones i1 emplean matrices de importancia para preservar mejor la calidad en niveles de compresion agresivos, una tecnica habitual en el ecosistema GGUF de llama.cpp.
+El modelo cuenta con 8.071.221.312 parametros totales (un transformer denso de la familia Llama 3.1, sin mezcla de expertos) y hereda la licencia Llama 3.1. Esta publicacion concreta no es un modelo nuevo, sino un conjunto de pesos cuantizados en formato GGUF que abarca desde IQ1_S (2,1 GB) hasta Q6_K (6,7 GB), pasando por las variantes i1-IQ2, i1-IQ3, i1-IQ4, i1-Q4_K_M y i1-Q5_K_M, entre otras. El repositorio ocupa 94,4 GB e incluye tambien el fichero imatrix empleado para generar las cuantizaciones.
 
-No obstante, la informacion publicada es muy limitada: no se detalla la licencia, los idiomas soportados, la arquitectura concreta del modelo base, los datos de entrenamiento ni resultados de benchmarks. La model card se limita a metadatos de la herramienta de cuantizacion (etiqueta "nicoboss", lista de cuantizaciones generadas) y a la referencia al modelo original.
+Su relevancia practica reside en que permite ejecutar un modelo de 8B especializado en suajili en hardware de consumo, algo poco habitual en el ecosistema de modelos abiertos, donde la cobertura de lenguas africanas es limitada. La ficha se centra en la informacion disponible; los detalles de entrenamiento del modelo base no se detallan en la model card proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 8B; presumiblemente transformer, sin confirmar) |
+| Arquitectura | Transformer denso de la familia Llama 3.1 (hereda la arquitectura del modelo base) |
 | Parametros totales | 8.071.221.312 |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base en safetensors |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | suajili (sw) e ingles (en), segun la model card del modelo base |
+| Licencia | Llama 3.1 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Llama-NenoCore-8B en la documentacion proporcionada. El nombre sugiere una base de la familia Llama con 8B de parametros, pero no se confirma ni el tipo de transformer, ni si incorpora atencion lineal, mezcla de expertos u otras variantes. Tampoco se detallan los datos de entrenamiento, el numero de tokens procesados, la composicion del corpus ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo base es un ajuste fino de Llama 3.1 de 8B, por lo que conserva la arquitectura transformer densa de dicha familia, con su esquema de atencion y su tokenizador original modificado mediante una expansion de vocabulario orientada al suajili. La model card del modelo base (quantile-labs/Llama-NenoCore-8B) menciona el uso de los datasets google/smol, openai/gsm8k y databricks/databricks-dolly-15k, lo que sugiere una mezcla de datos conversacionales, de razonamiento matematico y de instrucciones generales. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO.
 
-Lo unico documentado tecnicamente es el proceso de cuantizacion: las cuantizaciones i1 se han generado con matrices de importancia (imatrix) y pesos ponderados, segun los metadatos de la model card. La lista de cuantizaciones incluye tanto formatos K-quant clasicos (Q2_K a Q6_K) como variantes I-quant (IQ1_S a IQ4_XS), lo que permite elegir entre mayor compresion o mayor fidelidad respecto al modelo original.
+La innovacion tecnica destacable es la expansion del vocabulario y la adaptacion del tokenizador al suajili, que reduce la fragmentacion de tokens en esa lengua y mejora la eficiencia y la calidad en tareas de traduccion y generacion. Las cuantizaciones de esta publicacion se han generado con imatrix (weighted/imatrix quants), una tecnica que calibra la cuantizacion con estadisticas de activacion para preservar mejor la calidad en tasas de bits bajas; el fichero imatrix se incluye en el repositorio para que el usuario pueda crear sus propias cuantizaciones. No se detallan en la informacion disponible innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" en los metadatos sugiere un ajuste orientado a dialogo, aunque no se detalla el formato de prompt ni las plantillas de chat.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que el modelo puede servirse mediante infraestructura de inferencia compatible con la API de Hugging Face.
-- Capacidades de razonamiento, codigo, matematicas o vision: no disponible en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto conversacional en suajili e ingles, con especial enfasis en traduccion entre ambas lenguas.
+- Procesamiento de lenguaje natural para suajili gracias a la expansion de vocabulario y al tokenizador adaptado.
+- Razonamiento basico y resolucion de problemas matematicos, segun la presencia de gsm8k en el entrenamiento del modelo base.
+- Seguimiento de instrucciones y respuestas conversacionales, segun el uso de databricks-dolly-15k.
+- Capacidad de ejecucion local en CPU y GPU mediante llama.cpp y formatos GGUF.
+- Compatibilidad con endpoints (tag endpoints_compatible) para su despliegue como servicio.
+- Soporte multilingue limitado a suajili e ingles; no se documentan otras lenguas.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M o Q5_K_M de un modelo de 8B caben en GPUs de consumo con 8-12 GB de VRAM, lo que permite ejecutar el modelo en local con llama.cpp u Ollama para tareas de generacion de texto y prototipado.
-- Experimentacion con cuantizaciones: la amplia lista de niveles (desde IQ1_S hasta Q6_K) permite comparar la degradacion de calidad segun la compresion, util para investigacion sobre tecnicas de cuantizacion con imatrix.
-- Servicio de chat ligero: gracias a la etiqueta conversacional, puede emplearse como backend de un chatbot de bajo coste en entornos con recursos limitados, siempre que se valide previamente la calidad del modelo base.
-- Evaluacion comparativa de modelos 8B: al estar disponible en multiples cuantizaciones, sirve como banco de pruebas para medir throughput y latencia en distintos formatos y hardware.
-- Integracion en pipelines de inferencia compatibles con endpoints: la etiqueta "endpoints_compatible" facilita su despliegue en plataformas que consumen modelos GGUF mediante APIs estandar.
-- Educacion y demostraciones: su tamano y formato lo hacen adecuado para talleres y tutoriales sobre despliegue de LLM en local con llama.cpp.
+- Traduccion suajili-ingles en produccion: el modelo puede traducir textos entre ambas lenguas con un tokenizador adaptado al suajili, lo que reduce la fragmentacion y mejora la fidelidad en comparacion con Llama 3.1 sin ajuste. Se desplegaria con llama.cpp o vLLM sobre el GGUF i1-Q4_K_M.
+- Atencion al cliente en suajili: un asistente conversacional multi-turno para usuarios de Africa Oriental, ejecutado en local con cuantizaciones de 4-5 bits para mantener costes bajos y privacidad de datos.
+- Localizacion de contenidos: traduccion de documentacion, interfases y material educativo al suajili, aprovechando el vocabulario expandido para terminos tecnicos y cotidianos.
+- Procesamiento de corpus en suajili: etiquetado, resumen y normalizacion de textos en suajili en pipelines de NLP para investigacion en lenguas de bajos recursos.
+- Despliegue en hardware de consumo: uso del GGUF i1-IQ2 o i1-Q3 en equipos con 8-16 GB de RAM o VRAM para prototipado y demos sin GPU dedicada.
+- Investigacion comparativa de cuantizaciones: el repositorio incluye el fichero imatrix y multiples variantes, lo que permite evaluar el impacto de cada tasa de bits en la calidad de la traduccion suajili.
+- Generacion de respuestas educativas: asistencia en ingles y suajili para tareas de estudio, apoyandose en la mezcla de datos de instrucciones y matematicas del modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (8B de parametros): aproximadamente 5-6 GB para Q4_K_M, 6-7 GB para Q5_K_M, 7-8 GB para Q6_K, y en torno a 3-4 GB para cuantizaciones IQ2/IQ3.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090; para servidor, A100 o H100 si se busca alto throughput.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas usando cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF y endpoints compatibles con la API de Hugging Face. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan el modelo base en safetensors.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 2,1 GB (i1-IQ1_S) y 6,7 GB (i1-Q6_K) solo para los pesos; anadir 1-2 GB adicionales para el contexto KV cache segun la longitud de contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y GPUs profesionales como A100 o H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU con 8 GB o mas puede ejecutar las cuantizaciones de 4-5 bits; las variantes IQ2 e IQ3 caben en GPUs de 4-6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF) y TGI; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Llama-NenoCore-8B-i1-GGUF | 8,07B | no disponible | no disponible | GGUF (multiples cuantizaciones) | Hugging Face |
-| Modelo base Llama-NenoCore-8B | 8,07B | no disponible | no disponible | safetensors | Hugging Face |
-| Alternativas de 8B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Llama-NenoCore-8B-i1-GGUF | 8,07 B | no disponible | sw, en | Llama 3.1 | GGUF |
+| Llama 3.1 8B Instruct | 8,03 B | 128k | multilingue (incluye sw) | Llama 3.1 | safetensors, GGUF |
+| Qwen2.5 7B Instruct | 7,6 B | 128k | multilingue | Apache 2.0 | safetensors, GGUF |
+| Gemma 2 9B Instruct | 9,2 B | 8k | multilingue | Gemma | safetensors, GGUF |
 
-No se dispone de datos de rendimiento ni de especificaciones del modelo base que permitan una comparativa rigurosa con otras familias de 8B (Llama 3 8B, Mistral 7B, Qwen2.5 7B, etc.).
+La comparativa se limita a parametros, contexto, idiomas, licencia y formato, ya que no hay datos de rendimiento publicados para este modelo. Frente a Llama 3.1 8B Instruct, la diferencia principal es la expansion de vocabulario para suajili y el ajuste fino especifico; frente a Qwen2.5 7B, la licencia es mas restrictiva (Llama 3.1 frente a Apache 2.0), pero la especializacion linguistica es mayor en suajili.
 
 ## Limitaciones y advertencias
 
-- Informacion insuficiente: no se documentan licencia, idiomas, contexto ni datos de entrenamiento, lo que impide evaluar su idoneidad para produccion.
-- Licencia desconocida: al no indicarse la licencia del modelo base ni de la cuantizacion, no puede confirmarse el uso comercial permitido.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks ni evaluaciones publicadas no puede acotarse su fiabilidad.
-- Sesgos: no disponibles; no se ha publicado informacion sobre el corpus de entrenamiento ni sobre mitigaciones de sesgo.
-- Degradacion por cuantizacion: las cuantizaciones de muy baja precision (IQ1_S, IQ2_XXS) pueden degradar notablemente la calidad respecto al modelo original; se recomienda validar cada nivel antes de usarlo.
-- Repo de gran tamano: 82 GB en total, lo que exige planificar el almacenamiento y descargar solo la cuantizacion necesaria.
-- Sin garantias del publicador: el autor de la cuantizacion no es el desarrollador del modelo base; la responsabilidad sobre el comportamiento del modelo recae en el modelo original de quantile-labs.
+- El modelo base no documenta en la informacion disponible los sesgos conocidos; al derivar de Llama 3.1, hereda los sesgos de dicho modelo, especialmente en temas culturales y de representacion de lenguas africanas.
+- Riesgo de alucinacion inherente a los modelos de 8B, agravado en cuantizaciones de muy baja tasa de bits (IQ1, IQ2), donde la calidad se degrada de forma notable.
+- La cobertura linguistica se limita a suajili e ingles; no se garantiza un rendimiento aceptable en otras lenguas.
+- La licencia Llama 3.1 impone restricciones de uso comercial y requiere el cumplimiento de la politica de uso aceptable de Meta; es necesario revisar los terminos antes de un despliegue en produccion.
+- Las cuantizaciones i1-IQ1 e i1-IQ2 estan marcadas por el autor como de calidad baja o "para desesperados"; no se recomiendan para produccion.
+- No se dispone de informacion sobre la longitud de contexto efectiva del modelo base ni sobre su comportamiento en contextos largos.
+- El repositorio incluye unicamente pesos GGUF; para reentrenamiento o ajuste fino seria necesario acudir al modelo base en safetensors.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Llama-NenoCore-8B-i1-GGUF
 - Modelo base: https://huggingface.co/quantile-labs/Llama-NenoCore-8B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Llama-NenoCore-8B-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Llama-NenoCore-8B-i1-GGUF
+- README de referencia de TheBloke sobre GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

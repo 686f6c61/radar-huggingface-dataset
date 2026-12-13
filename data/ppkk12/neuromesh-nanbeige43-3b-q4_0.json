@@ -15,8 +15,8 @@
     "neuromesh",
     "abliterated",
     "uncensored",
-    "base_model:alfiwillianz/Nanbeige4.3-3B-Abliterated",
-    "base_model:finetune:alfiwillianz/Nanbeige4.3-3B-Abliterated",
+    "base_model:shima-ai/Nanbeige4.3-3B-Abliterated",
+    "base_model:finetune:shima-ai/Nanbeige4.3-3B-Abliterated",
     "license:apache-2.0",
     "region:us"
   ],

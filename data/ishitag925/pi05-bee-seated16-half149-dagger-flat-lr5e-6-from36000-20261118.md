@@ -2,86 +2,98 @@
 
 ## Resumen
 
-Pi0.5 bee-frame pickup with DAgger es un checkpoint de política robótica (vision-language-action, VLA) derivado de la familia Pi0.5 de Physical Intelligence, publicado por el usuario ishitag925 en Hugging Face bajo la librería openpi. El modelo resuelve una tarea de manipulación muy concreta: la extracción de un marco ("bee frame") por parte de un brazo robótico Piper-X, incluyendo la aproximación, el agarre y el mantenimiento de la presa durante dos segundos. Se trata de un ajuste fino (fine-tuning) supervisado seguido de rondas de DAgger (Dataset Aggregation), una técnica de aprendizaje por imitación interactivo en la que un experto corrige al aprendiz en los estados donde este falla.
+pi05-bee-seated16-half149-dagger-flat-lr5e-6-from36000-20261118 es un checkpoint de política robótica (policy) derivado de Pi0.5, entrenado mediante ajuste fino supervisado (SFT) combinado con rondas de DAgger (Dataset Aggregation) sobre un conjunto de datos de manipulación de marcos de colmena ("bee frame"). Lo desarrolla el usuario ishitag925 y se publica bajo la librería openpi, el ecosistema de entrenamiento e inferencia de políticas robóticas de Physical Intelligence. El modelo no es un LLM de propósito general: es un controlador visuomotor que mapea observaciones (imágenes de cámara y estado del robot) a secuencias de acciones motoras de 50 pasos para un brazo robótico Piper-X.
 
-El checkpoint publicado corresponde al paso absoluto 36500, obtenido tras un SFT completo que arranca desde el paso 36000 del modelo base `pi05-bee-frame-pickup-yaw7-297-seated16-b64-rtx6000-from7500-20261117`. El conjunto de datos de la ronda DAgger conserva exactamente 149 de los 297 episodios originales y agrega trayectorias reales de toma de control por parte del experto. El repositorio ocupa 12,4 GB, lo que es coherente con un modelo tipo VLA de varios miles de millones de parámetros en precisión completa, aunque el autor no detalla el recuento exacto.
+El interés de esta ficha es doble. Por un lado, documenta un caso realista de iteración DAgger en robótica: el modelo parte del checkpoint 36000 de un modelo base previo, retiene 149 de las 297 episodios originales y agrega trayectorias de "expert takeover" (el planificador/controlador automatizado toma el control cuando el aprendiz falla o se estanca en una extracción parcial del marco). Por otro, muestra el flujo de trabajo de openpi con checkpoints cada 500 actualizaciones, normalización asociada y trazabilidad de commits del dataset. El checkpoint verificado más reciente es el 45000, con 10000 actualizaciones adicionales en cola hasta el paso 46000 a una tasa de aprendizaje plana de 5e-6.
 
-La relevancia de esta ficha es acotada: no es un modelo de propósito general ni un LLM, sino un artefacto de investigación reproducible para un pipeline robótico específico. Su interés radica en la metodología (DAgger sobre Pi0.5 con procedencia trazable por checkpoint, normalización emparejada y verificación de hashes) más que en capacidades lingüísticas o de razonamiento general.
+La relevancia práctica es acotada: es un artefacto de investigación muy específico (tarea de pickup de marcos de colmena con un robot Piper-X), con un repositorio de 223,9 GB y cero descargas en el momento de la consulta. No obstante, para quien entrene políticas robóticas con openpi, sirve como ejemplo documentado de cómo se estructura un pipeline DAgger con checkpoints verificables y provenance de dataset.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) de la familia Pi0.5; detalles internos no disponibles |
+| Arquitectura | Pi0.5 (política visuomotora de openpi); detalles de capas y atención no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (horizonte de acción de 50 pasos por chunk) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo orientado a control robótico, no a texto) |
+| Idiomas soportados | no disponible (modelo robótico, sin interfaz de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | parámetros en `checkpoints/STEP/params` (formato openpi/JAX; no se especifica safetensors ni GGUF) |
+| Formato de pesos | checkpoints en `checkpoints/STEP/params` con activos de normalización (formato de fichero no especificado) |
+| Libreria | openpi |
+| Modelo base | ishitag925/pi05-bee-frame-pickup-yaw7-297-seated16-b64-rtx6000-from7500-20261117 |
+| Dataset | ishitag925/bee-seated16-half149-dagger-from36000-20261118 |
+| Checkpoint verificado | 45000 |
+| Actualizaciones en cola | 10000 hasta el paso 46000 |
+| Tasa de aprendizaje | 5e-6 plana |
+| Batch global | 64 sobre 2 GPUs |
+| Optimizador | AdamW reinicializado en el paso 36000; estado completo retenido localmente |
+| EMA | deshabilitado |
+| Tarea | pickup de marcos de colmena con robot Piper-X |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia Pi0.5, una arquitectura VLA que combina un backbone de visión y lenguaje con una cabeza de política que emite acciones motoras. El autor no documenta en la model card el número de parámetros, la composición del corpus visual o los detalles del backbone; solo se indica que se trata de un ajuste fino completo ("full model fine-tuning") con EMA desactivado y batch global de 64 sobre dos GPUs.
+El modelo se basa en Pi0.5, una política visuomotora de tipo vision-language-action (VLA) del ecosistema openpi. La arquitectura interna (número de capas, dimensiones, mecanismo de atención) no se detalla en la información proporcionada, por lo que no se puede confirmar si emplea atención completa, atención lineal u otro esquema. Lo que sí se especifica es la interfaz de acción: el adaptador lee directamente `expert_action_chunk`, que contiene 50 comandos expertos reales subsecuentes, con padding dentro de cada episodio. Es decir, el modelo predice chunks de 50 acciones motoras a partir de observaciones.
 
-El entrenamiento se estructura en dos fases. Primero, un SFT completo que parte del checkpoint 36000 del modelo base, fijado en el commit `1e27f30700ea4a864627e28e162b639487048c22`. Después, rondas de DAgger: el aprendiz controla cada rollout hasta que se observa un fallo o un levantamiento parcial bloqueado, momento en el que un planificador/controlador automático completa la extracción y mantiene el agarre dos segundos. El adaptador lee directamente `expert_action_chunk`, es decir, 50 comandos expertos reales subsecuentes, con padding dentro de cada episodio. Los prefijos del aprendiz se conservan solo como procedencia, no como señal de entrenamiento. El optimizador es AdamW, reinicializado en el paso 36000, con learning rate plano de 5e-6 y una cola planificada de 10000 actualizaciones hasta el paso absoluto 46000.
+El entrenamiento combina SFT con DAgger. El conjunto de datos retiene exactamente 149 de los 297 episodios originales y agrega trayectorias de takeover experto: el aprendiz controla cada rollout hasta que se observa un fallo o un levantamiento parcial estancado, momento en el que el planificador/controlador automatizado completa la extracción del marco y una sujeción con agarre de dos segundos. El entrenamiento usa las observaciones y acciones registradas bajo control experto; los prefijos del aprendiz quedan solo como provenance. El ajuste es de modelo completo (full fine-tuning) sobre dos GPUs con batch global 64, sin EMA, y con AdamW reinicializado solo en el paso 36000 porque el artefacto origen del Hub contiene parámetros de política; el estado completo del optimizador se conserva localmente y se reanuda entre rondas DAgger. Cada checkpoint de 500 actualizaciones se publica con activos de normalización y un registro de provenance, y cada checkpoint anota el commit exacto del dataset. Los snapshots inmutables locales evitan que la rotación de checkpoints descarte una subida, y se verifican los hashes de los ficheros remotos.
 
 ## Capacidades
 
-- Control robótico de manipulación: genera comandos motores para un brazo Piper-X orientados a la extracción de un marco ("bee frame").
-- Ejecución de una política de agarre con mantenimiento de presa de dos segundos tras la extracción.
-- Aprendizaje por imitación interactivo: el checkpoint incorpora correcciones expertas de rondas DAgger sobre estados de fallo del aprendiz.
-- Reproducibilidad por checkpoint: cada 500 actualizaciones se publica un checkpoint con activos de normalización emparejados y registro de procedencia.
-- Trazabilidad de datos: cada checkpoint registra el commit exacto del dataset utilizado.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes multi-paso, multilingüismo ni modalidades de audio.
+- Control visuomotor para manipulación robótica: genera chunks de 50 acciones motoras para un brazo Piper-X a partir de observaciones de cámara y estado del robot.
+- Ejecución de la tarea de pickup de marcos de colmena ("bee frame"), incluyendo extracción completa del marco y sujeción con agarre de dos segundos.
+- Aprendizaje por imitación con corrección experta: incorpora trayectorias de takeover experto mediante DAgger para corregir fallos y estancamientos del aprendiz.
+- Reanudación de entrenamiento: soporta continuar desde checkpoints concretos (por ejemplo, 36000) conservando el estado del optimizador entre rondas.
+- Trazabilidad de datos: cada checkpoint registra el commit exacto del dataset y verifica hashes remotos.
+- No se documentan capacidades de lenguaje, tool calling, agentes multi-step, visión general, audio ni modo de razonamiento explícito; es una política robótica especializada, no un modelo conversacional.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación interactivo: el checkpoint sirve como punto de partida para nuevas rondas DAgger sobre la misma tarea, ya que el autor indica que cada ronda adicional requiere una nueva instrucción de usuario y el estado del optimizador se conserva localmente.
-- Reproducción de experimentos de VLA: al publicarse cada 500 pasos con normalización y procedencia, permite comparar la evolución de la política entre el paso 36000 y el 46000 planificado.
-- Automatización de una celda de laboratorio concreta: el modelo puede desplegarse en un brazo Piper-X para la extracción repetitiva de marcos en un entorno controlado, siempre que las condiciones visuales coincidan con las del dataset.
-- Evaluación de técnicas de agregación de datos: útil para estudiar cómo afecta retener 149 de 297 episodios y añadir tomas de control expertas al rendimiento final de la política.
-- Docencia y formación en robótica: como ejemplo práctico de pipeline openpi con checkpoints versionados, normalización emparejada y verificación de hashes remotos.
-- Base para transferencia a tareas análogas: el ajuste fino desde este checkpoint podría adaptarse a variantes de agarre o extracción con un nuevo conjunto de demostraciones, aunque no hay evidencia publicada de dicha transferencia.
+- Automatización de la extracción de marcos de colmena en apicultura de investigación: el modelo controla el brazo Piper-X para extraer marcos completos y mantener una sujeción de dos segundos, tarea para la que fue entrenado específicamente con 149 episodios y correcciones DAgger.
+- Iteración DAgger en laboratorio de robótica: sirve como punto de partida para nuevas rondas de corrección experta; el flujo documentado (checkpoints cada 500 pasos, provenance de dataset, reanudación del optimizador) es replicable para otros investigadores que quieran añadir correcciones sin reiniciar el entrenamiento.
+- Referencia de reproducibilidad: al anotar cada checkpoint con el commit exacto del dataset y verificar hashes remotos, el modelo se puede usar como ejemplo de pipeline auditable en publicaciones o informes internos de un grupo de robótica.
+- Evaluación comparativa de políticas VLA: permite comparar el rendimiento de Pi0.5 con y sin DAgger sobre la misma tarea y el mismo robot, midiendo la mejora en tasa de éxito de extracción y en estabilidad del agarre.
+- Base para transferencia a tareas similares de manipulación de objetos planos con agarre: el adaptador que lee `expert_action_chunk` de 50 comandos puede reutilizarse para reentrenar sobre otros objetos con la misma interfaz de acción.
+- Despliegue en banco de pruebas con dos GPUs: el entrenamiento documentado usa batch global 64 sobre dos GPUs, lo que da una referencia de configuración para reproducir el ajuste fino en hardware equivalente (por ejemplo, RTX 6000, según el nombre del modelo base).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de éxito, métricas de agarre, curvas de aprendizaje ni comparaciones cuantitativas con el modelo base o con otros checkpoints de la serie.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de tasa de éxito, error de posición, ni comparaciones numéricas con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 12,4 GB, lo que sugiere pesos en precisión completa o mixta, pero el autor no publica el recuento de parámetros ni requisitos de memoria.
-- GPU recomendadas: no disponible. El entrenamiento se realizó con batch global de 64 sobre dos GPUs, sin especificar modelo; el nombre del modelo base menciona "rtx6000", lo que apunta a NVIDIA RTX 6000 como hardware de referencia en la cadena de entrenamiento.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es openpi; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de política robótica.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (223,9 GB) incluye múltiples checkpoints y activos de normalización, no el peso de un único modelo en memoria.
+- GPU recomendadas: el modelo base se entrenó en configuración de dos GPUs tipo RTX 6000 (según el identificador `rtx6000` del nombre); el ajuste fino documentado usa dos GPUs con batch global 64.
+- ¿Cabe en GPU de consumo? No disponible; no se especifica el tamaño de parámetros ni el formato de pesos, por lo que no se puede confirmar.
+- Opciones de despliegue: librería openpi (entrenamiento e inferencia). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de política robótica.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pi05-bee-seated16-half149-dagger-flat-lr5e-6-from36000-20261118 (este) | no disponible | no disponible | Extracción de marco con Piper-X, DAgger | no disponible | Hugging Face, 0 descargas |
-| pi05-bee-frame-pickup-yaw7-297-seated16-b64-rtx6000-from7500-20261117 (modelo base) | no disponible | no disponible | Extracción de marco con Piper-X, SFT | no disponible | Hugging Face |
-| Pi0.5 (familia original de Physical Intelligence) | no disponible en la información proporcionada | no disponible | VLA de propósito general para manipulación | no disponible | No confirmado en la información proporcionada |
+| pi05-bee-seated16-half149-dagger-flat-lr5e-6-from36000-20261118 | no disponible | no disponible (chunks de 50 acciones) | Pickup de marcos de colmena con Piper-X | no disponible | Hugging Face, 0 descargas |
+| ishitag925/pi05-bee-frame-pickup-yaw7-297-seated16-b64-rtx6000-from7500-20261117 (modelo base) | no disponible | no disponible | Pickup de marcos de colmena con Piper-X | no disponible | Hugging Face |
+| Otras políticas openpi / Pi0.5 públicas | no disponible | no disponible | Manipulación robótica general | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de parámetros para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: la política está entrenada para una única tarea (extracción de marco con un brazo Piper-X) y no se espera que generalice a otros objetos, brazos o entornos sin nuevo ajuste fino.
-- Dataset reducido: solo 149 episodios efectivos, lo que limita la diversidad de estados cubiertos y aumenta el riesgo de sobreajuste a condiciones visuales concretas.
-- Sin métricas publicadas: no hay tasas de éxito ni evaluaciones independientes que permitan estimar la fiabilidad en producción.
-- Licencia no disponible: no se puede confirmar el uso comercial; debe consultarse al autor antes de cualquier despliegue productivo.
-- Idiomas no aplicables: el modelo no procesa texto de usuario de forma convencional, por lo que las consideraciones multilingües no son pertinentes.
-- Riesgo de alucinación en el sentido de acciones erróneas: al ser una política de imitación, puede ejecutar comandos plausibles pero incorrectos en estados fuera de distribución, con riesgo físico asociado en un brazo real.
-- Procedencia dependiente de infraestructura local: el estado completo del optimizador se conserva localmente y no se publica, lo que dificulta la reproducción exacta de las rondas DAgger por terceros.
-- Fecha de creación futura (2026-11-19) y ausencia de descargas o likes: el artefacto no cuenta con validación comunitaria en el momento de redactar esta ficha.
+- Especialización extrema: el modelo está entrenado para una única tarea (pickup de marcos de colmena) con un robot concreto (Piper-X); no es un modelo de propósito general y no se espera que generalice a otros objetos, brazos o entornos sin reentrenamiento.
+- Dataset reducido: solo 149 episodios tras el filtrado de 297 originales, lo que limita la diversidad de escenarios y aumenta el riesgo de sobreajuste a las condiciones de laboratorio.
+- Dependencia del planificador/controlador experto: las trayectorias de takeover provienen de un planificador/controlador automatizado, no de un operador humano; los fallos de ese controlador se propagan al entrenamiento.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución; conviene contactar con el autor antes de cualquier uso en producción.
+- Sin datos de benchmarks: no hay métricas publicadas de tasa de éxito ni de robustez, por lo que no se puede evaluar su rendimiento de forma objetiva sin ejecutarlo.
+- Riesgo de alucinación no aplicable en el sentido de LLM, pero sí riesgo de acciones erróneas o inseguras en el robot; se requiere supervisión y paradas de seguridad en el banco de pruebas.
+- Idiomas no aplicables: el modelo no tiene interfaz de lenguaje; cualquier capa de instrucciones en lenguaje natural requeriría un componente adicional.
+- Repositorio de gran tamaño (223,9 GB): la descarga y el almacenamiento pueden ser costosos; verificar los hashes remotos antes de usar los checkpoints.
+- Checkpoint verificado más reciente: 45000; el 46000 está en cola y puede no estar disponible o estar incompleto en el momento de la consulta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ishitag925/pi05-bee-seated16-half149-dagger-flat-lr5e-6-from36000-20261118
 - Modelo base: https://huggingface.co/ishitag925/pi05-bee-frame-pickup-yaw7-297-seated16-b64-rtx6000-from7500-20261117
 - Dataset: https://huggingface.co/datasets/ishitag925/bee-seated16-half149-dagger-from36000-20261118
-- Commit del checkpoint de partida: `1e27f30700ea4a864627e28e162b639487048c22` (referenciado en la model card, sin URL directa proporcionada)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Librería openpi: no disponible en la información proporcionada (repositorio no enlazado en la model card)
+- Paper de Pi0.5: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

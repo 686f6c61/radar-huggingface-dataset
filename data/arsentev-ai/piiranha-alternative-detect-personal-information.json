@@ -1,0 +1,137 @@
+{
+  "schema": 2,
+  "id": "arsentev-ai/piiranha-alternative-detect-personal-information",
+  "slug": "arsentev-ai-piiranha-alternative-detect-personal-information",
+  "author": "arsentev-ai",
+  "url": "https://huggingface.co/arsentev-ai/piiranha-alternative-detect-personal-information",
+  "created_at": "2026-12-13T13:00:46.000Z",
+  "updated_at": "2026-12-13T13:02:03.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deberta-v2",
+    "token-classification",
+    "pii",
+    "privacy",
+    "personaldata",
+    "redaction",
+    "piidetection",
+    "pii-detection",
+    "pii-redaction",
+    "piiranha",
+    "piiranha-alternative",
+    "data-privacy",
+    "anonymization",
+    "named-entity-recognition",
+    "deberta-v3",
+    "en",
+    "base_model:microsoft/deberta-v3-xsmall",
+    "base_model:finetune:microsoft/deberta-v3-xsmall",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 70689042,
+  "parameters_human": "70.7M",
+  "storage_bytes": 291696564,
+  "storage_human": "292 MB",
+  "context_length": null,
+  "base_model": "microsoft/deberta-v3-xsmall",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "PII detection",
+      "dataset": "NVIDIA Nemotron-PII",
+      "metric": "Personal-data spans hidden",
+      "value": 0.992
+    },
+    {
+      "task": "PII detection",
+      "dataset": "NVIDIA Nemotron-PII",
+      "metric": "PII F1 (character level)",
+      "value": 0.994
+    },
+    {
+      "task": "PII detection",
+      "dataset": "NVIDIA Nemotron-PII",
+      "metric": "Type macro-F1",
+      "value": 0.983
+    },
+    {
+      "task": "PII detection",
+      "dataset": "Gretel PII masking EN v1",
+      "metric": "Personal-data spans hidden",
+      "value": 0.994
+    },
+    {
+      "task": "PII detection",
+      "dataset": "Gretel PII masking EN v1",
+      "metric": "PII F1 (character level)",
+      "value": 0.995
+    },
+    {
+      "task": "PII detection",
+      "dataset": "Gretel PII masking EN v1",
+      "metric": "Type macro-F1",
+      "value": 0.971
+    },
+    {
+      "task": "PII detection",
+      "dataset": "Gretel synthetic PII finance (English)",
+      "metric": "Personal-data spans hidden",
+      "value": 0.919
+    },
+    {
+      "task": "PII detection",
+      "dataset": "Gretel synthetic PII finance (English)",
+      "metric": "PII F1 (character level)",
+      "value": 0.941
+    },
+    {
+      "task": "PII detection",
+      "dataset": "Gretel synthetic PII finance (English)",
+      "metric": "Type macro-F1",
+      "value": 0.907
+    },
+    {
+      "task": "PII detection",
+      "dataset": "ai4privacy pii-masking-400k (English)",
+      "metric": "Personal-data spans hidden",
+      "value": 0.827
+    },
+    {
+      "task": "PII detection",
+      "dataset": "ai4privacy pii-masking-400k (English)",
+      "metric": "PII F1 (character level)",
+      "value": 0.723
+    },
+    {
+      "task": "PII detection",
+      "dataset": "ai4privacy pii-masking-400k (English)",
+      "metric": "Type macro-F1",
+      "value": 0.623
+    }
+  ],
+  "sources": []
+}

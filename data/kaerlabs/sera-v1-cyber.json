@@ -1,0 +1,109 @@
+{
+  "schema": 2,
+  "id": "KaerLabs/Sera-V1-Cyber",
+  "slug": "kaerlabs-sera-v1-cyber",
+  "author": "KaerLabs",
+  "url": "https://huggingface.co/KaerLabs/Sera-V1-Cyber",
+  "created_at": "2026-12-13T18:53:44.000Z",
+  "updated_at": "2026-12-13T18:56:02.000Z",
+  "license": "qwen-research",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "code"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "cybersecurity",
+    "code-security",
+    "appsec",
+    "code",
+    "bfloat16",
+    "kaer-labs",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen2.5-Coder-3B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-Coder-3B-Instruct",
+    "license:other",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 6176413682,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HumanEval",
+      "metric": "pass@1 (greedy, standalone BF16)",
+      "value": 81.71
+    },
+    {
+      "task": null,
+      "dataset": "LiveCodeBench (test6, Jan–May 2025)",
+      "metric": "pass@1 (greedy, standalone BF16)",
+      "value": 14.86
+    },
+    {
+      "task": null,
+      "dataset": "IFBench",
+      "metric": "Prompt-Level Loose Accuracy (official verifier)",
+      "value": 21
+    },
+    {
+      "task": null,
+      "dataset": "IFBench",
+      "metric": "Prompt-Level Strict Accuracy (official verifier)",
+      "value": 18.67
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "0-shot CoT Accuracy (SymPy equivalence)",
+      "value": 39
+    },
+    {
+      "task": null,
+      "dataset": "GPQA Diamond",
+      "metric": "0-shot CoT Accuracy",
+      "value": 21.21
+    },
+    {
+      "task": null,
+      "dataset": "GPQA Diamond",
+      "metric": "0-shot Logprob Accuracy",
+      "value": 26.77
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (Stratified 14-Subject, N=700)",
+      "metric": "0-shot CoT Accuracy",
+      "value": 28.14
+    }
+  ],
+  "sources": []
+}

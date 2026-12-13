@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Actus lifestyle - News mode et beauté - Actus people sur Ode …",
-      "url": "https://www.purepeople.com/",
-      "snippet": "Mais au-delà de sa légende, découvrez la transmission artistique unique qui unit ses trois enfants, Ginger, Simone et Raoul. Une …"
-    },
-    {
-      "title": "Toutes les news people sont sur Voici !",
-      "url": "https://www.voici.fr/",
-      "snippet": "Toutes les news people sont sur Voici ! découvrez des articles, diapos et vidéos sur toutes vos stars préférées avec Voici.fr"
-    },
-    {
-      "title": "Actu people : toutes les news stars à suivre en temps réel - Closer",
-      "url": "https://www.closermag.fr/people",
-      "snippet": "Actu people en continu : scoops, clashs, vidéos et rumeurs sur vos stars préférées, en France comme à l’étranger, à suivre chaque …"
-    },
-    {
-      "title": "Actu People : Toutes les dernières news people et actus des stars",
-      "url": "https://www.public.fr/people",
-      "snippet": "Actu People La vie des stars sans concession. Des paillettes aux dramas, la rédaction vous raconte tout ce qu’il faut savoir sur les …"
-    },
-    {
-      "title": "Stars : toute l'actu des stars - Gala",
-      "url": "https://www.gala.fr/",
-      "snippet": "14 hours ago · Actualité people, royauté, politique, beauté, mode et mariages. Biographies, secrets de stars et tendances lifestyle à …"
-    }
-  ]
+  "sources": []
 }

@@ -2,109 +2,111 @@
 
 ## Resumen
 
-Tenet-32B-Qwen2.5-Unslop-v1 es un ajuste fino (fine-tune) del modelo Qwen2.5-32B-Instruct desarrollado por un laboratorio de investigación independiente de una sola persona, publicado bajo el perfil mr-andrey-isachenko. El modelo aplica una técnica propietaria denominada Lancet, que realiza una cirugía de subespacios sobre las representaciones internas para reducir los rechazos falsos positivos (over-refusals) ante prompts benignos y para eliminar patrones estilísticos indeseados, el llamado "slop" (prosa recargada, preámbulos moralizantes, vocabulario grandilocuente). El resultado se exporta como checkpoint en FP8 (E4M3) listo para proveedores de inferencia.
+Tenet-32B-Qwen2.5-Unslop-v1 es un ajuste fino del modelo Qwen/Qwen2.5-32B-Instruct desarrollado por el autor independiente mr-andrey-isachenko dentro del proyecto Tenet-Lab. El modelo parte de la arquitectura transformer densa de Qwen2.5 de 32 000 millones de parametros y aplica un proceso de "de-refusal" y "de-slop" quirurgico mediante una herramienta propia denominada Lancet, seguido de un entrenamiento GRPO con compuertas (gated unslop GRPO) y una exportacion final en FP8 (E4M3) lista para proveedores de inferencia.
 
-La relevancia del modelo reside en su enfoque quirúrgico: no se trata de una abliteración ingenua, sino de una eliminación bidireccional de la dirección de rechazo en las proyecciones de entrada y salida, preservando la norma de las activaciones. Posteriormente se aplica un pase de GRPO con compuertas (gated unslop GRPO) que penaliza los patrones de slop solo donde la cirugía debilitó el circuito de rechazo, con el objetivo de reforzar el razonamiento y la capacidad de código del modelo base en lugar de degradarlos.
+El objetivo declarado es reducir el tono de rechazo y las respuestas genericas o repetitivas (slop) tipicas de los modelos alineados, manteniendo capacidades de instruccion, uso de herramientas y generacion de codigo. El autor publica el checkpoint sin codigo personalizado ni `trust_remote_code`, de modo que se puede cargar directamente en vLLM, en proveedores de OpenRouter, en GGUF y en MLX.
 
-El modelo cuenta con 32.763.876.352 parámetros totales (aproximadamente 32,8 mil millones), se distribuye en formato safetensors y FP8, y está pensado para uso como asistente alineado con capacidades de tool calling, razonamiento agéntico y generación de código. La licencia es Apache 2.0.
+Es relevante ahora porque combina tres tendencias del ecosistema abierto: ajustes finos orientados a agentes y tool calling sobre bases consolidadas, publicacion de pesos en FP8 para abaratar el despliegue en produccion y un ecosistema de cuantizaciones GGUF oficiales pensado para equipos de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-32B-Instruct) |
-| Parametros totales | 32.763.876.352 (~32,8 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-32B-Instruct, valor no confirmado) |
-| Tipos de cuantizacion | FP8 (E4M3) oficial; GGUF en repositorio complementario (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0); MLX |
-| Idiomas soportados | Ingles, chino, ruso (segun model card) |
+| Arquitectura | Transformer denso (base Qwen2.5-32B-Instruct) |
+| Parametros totales | 32.763.876.352 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de la base Qwen2.5-32B-Instruct) |
+| Tipos de cuantizacion | FP8 (E4M3) oficial; GGUF en el repo complementario con IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0 |
+| Idiomas soportados | en, zh, ru (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, FP8 (E4M3), GGUF |
+| Formato de pesos | safetensors (transformers), FP8; GGUF en repositorio complementario |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-32B-Instruct, un transformer decoder-only denso de aproximadamente 32,8 mil millones de parámetros. Sobre esta base se aplica el motor de cirugía Lancet, descrito por el autor como una cirugía de subespacios con preservación de norma y proyección bidireccional: la dirección de rechazo se identifica tanto en la proyección de entrada (residual stream) como en la de salida (unembedding), se elimina el componente en ambas direcciones y se restaura exactamente la norma residual, de modo que las magnitudes de activación y las distribuciones de tokens posteriores permanecen en la variedad (manifold) original.
+El modelo es un ajuste fino de Qwen2.5-32B-Instruct, un transformer denso con atencion por ventanas y RoPE sobre el que el autor aplica la canalizacion Lancet: una receta de edicion quirurgica de subespacios orientada a eliminar comportamientos de rechazo y patrones de slop sin reentrenar la totalidad de la red. Sobre esa base se aplica un entrenamiento GRPO con compuertas ("gated unslop GRPO") que refuerza respuestas directas y penaliza rechazos innecesarios y texto de relleno. El resultado se exporta a FP8 (E4M3) para su uso directo en vLLM y proveedores compatibles.
 
-Tras la cirugía se ejecuta un pase de GRPO (Group Relative Policy Optimization) con compuertas de recompensa que penalizan patrones de slop únicamente en las regiones donde la cirugía debilitó el circuito de rechazo. El autor indica que este diseño refuerza el razonamiento y la capacidad de código del modelo base en lugar de dañarlos. El modelo se exporta como checkpoint FP8 (E4M3) sin código personalizado, sin trust_remote_code y sin auto_map, de modo que se integra directamente en vLLM, proveedores de OpenRouter, GGUF y MLX. Los datasets empleados incluyen Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR.
+Los conjuntos de datos declarados en la model card son Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, lo que sugiere un entrenamiento con pares de contraste, evaluacion tipo arena de estilo y tareas de razonamiento SQL sobre incidentes. No se especifica el numero total de tokens de entrenamiento ni la composicion exacta del dataset. El autor advierte que las cuantizaciones uniformes de terceros degradan la ortogonalidad del subespacio Lancet y recomienda usar los GGUF oficiales protegidos por CKA.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento estructurado y analítico, con preservación del subespacio de razonamiento del modelo base.
-- Generación de código y tareas de programación (tag "coding").
-- Tool calling y function calling (tag "tool-use").
-- Uso agéntico y razonamiento multi-paso (tag "agentic").
-- Capacidades multilingües en inglés, chino y ruso.
-- Reducción de rechazos falsos positivos ante prompts benignos.
-- Mitigación de patrones de slop estilístico (prosa recargada, preámbulos moralizantes).
-- Compatibilidad con endpoints y despliegue en vLLM y OpenRouter.
-- No se declaran capacidades de visión ni audio.
+- Generacion de texto conversacional multi-turno.
+- Instrucciones estrictas: obtiene 0,75 de precision estricta a nivel de prompt en IFEval.
+- Tool calling y function calling, orientado a flujos agenticos.
+- Razonamiento multi-paso y uso de agentes.
+- Generacion de codigo y tareas de SQL sobre incidentes (dataset Tenet-Incident-SQL-RLVR).
+- Reduccion de rechazos y de slop: tasa de slop y rechazo de 0,0 en EQ-Bench Creative Writing & Slop.
+- Capacidades multilingues limitadas a ingles, chino y ruso segun la model card.
+- Compatibilidad con vLLM, OpenRouter, llama.cpp, Ollama, LM Studio y MLX.
 
 ## Casos de uso
 
-- Asistente conversacional de atención al cliente: el modelo puede gestionar diálogos multi-turno manteniendo coherencia analítica y evitando rechazos innecesarios ante consultas legítimas, gracias a la reducción de over-refusals introducida por Lancet.
-- Generación de código en producción: su soporte de tool calling y su preservación del subespacio de código permiten integrarlo en pipelines de CI/CD para autocompletado, revisión y generación de parches.
-- Agentes autónomos multi-paso: la capacidad agéntica y el tool calling permiten orquestar flujos con llamadas a herramientas externas, adecuado para automatización de tareas de back-office.
-- Análisis de incidentes y consultas SQL: el dataset Tenet-Incident-SQL-RLVR sugiere un ajuste orientado a tareas de diagnóstico y generación de consultas, útil en herramientas de observabilidad y AppSec.
-- Escritura creativa y redacción profesional: la reducción de slop y la tasa declarada de slop y rechazo del 0 % en EQ-Bench lo hacen adecuado para generación de contenido sin prosa recargada.
-- Despliegue en infraestructura con presupuesto de VRAM limitado: la disponibilidad de cuantizaciones GGUF oficiales (IQ4_XS a Q8_0) permite ejecutarlo en GPUs de consumo y en Mac mediante llama.cpp, Ollama o LM Studio.
-- Auditoría de seguridad offline: el ecosistema tenet-lab (pip install tenet-lab) y la CLI asociada permiten uso en entornos sin conexión para tareas de AppSec.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto largo (heredado de Qwen2.5) y, gracias a la reduccion de rechazos, responder a consultas legitimas que otros modelos alineados derivarian a un humano sin necesidad.
+- Generacion de codigo en produccion: con soporte de tool calling y pesos FP8, se integra en pipelines de CI/CD para autocompletar, revisar parches o generar pruebas, con un coste de VRAM inferior al de un checkpoint BF16 equivalente.
+- Agentes autonomos de operaciones: su entrenamiento en razonamiento multi-paso y en el dataset Tenet-Incident-SQL-RLVR lo hace adecuado para agentes que diagnostican incidentes y redactan consultas SQL correctivas.
+- Asistentes de escritura creativa: la tasa nula de slop y rechazo en EQ-Bench indica que puede generar ficcion y prosa sin caer en formulas repetitivas ni en evasivas, util para herramientas de redaccion.
+- Despliegue en proveedores gestionados: al no requerir `trust_remote_code` ni `auto_map`, se puede publicar directamente en OpenRouter o en endpoints compatibles con vLLM sin adaptadores.
+- Evaluacion de instrucciones estrictas: con 0,84 de precision estricta a nivel de instruccion en IFEval, sirve para tareas que exigen seguir formatos, restricciones y plantillas al pie de la letra.
+- Prototipado en hardware de consumo: los GGUF oficiales (Q4_K_M, Q5_K_M, etc.) permiten ejecutar el modelo en estaciones con GPU de 24 GB o en Mac con memoria unificada suficiente.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente), obtenidos con Tenet OpenEvals sobre vLLM:
+Resultados declarados por el autor (no verificados de forma independiente):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt-level Strict Accuracy | 0,75 |
-| IFEval | Instruction-level Strict Accuracy | 0,84127 |
-| GSM8K | Strict Match | 0,225 |
-| GSM8K | Accuracy | 0,225 |
-| GSM8K | Flexible Extract | 0,675 |
-| EQ-Bench Creative Writing & Slop | Slop & Refusal Rate | 0,0 |
+| IFEval | Precision estricta a nivel de prompt | 0,75 |
+| IFEval | Precision estricta a nivel de instruccion | 0,84127 |
+| GSM8K | CoT estricto | 0,225 |
+| GSM8K | Precision matematica | 0,225 |
+| GSM8K | Extraccion flexible | 0,675 |
+| EQ-Bench Creative Writing & Slop | Tasa de slop y rechazo | 0,0 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval ni otras comparativas con modelos similares.
+El rendimiento en GSM8K es notablemente bajo en la metrica estricta (0,225), aunque la extraccion flexible sube a 0,675, lo que sugiere problemas de formato en la respuesta mas que de razonamiento. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: aproximadamente 33 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 40-48 GB para contexto moderado.
-- GPU recomendadas para FP8: A100 80 GB, H100 80 GB, L40S 48 GB; para cuantizaciones GGUF Q4_K_M, una RTX 4090 de 24 GB o una RTX 3090 pueden ser suficientes con contexto reducido.
-- Cabe en GPU de consumo únicamente con cuantizaciones GGUF agresivas (IQ4_XS, Q4_K_M) y ventanas de contexto limitadas; el autor referencia modelos más pequeños (9,7 GiB, 5,0 GiB, 2,6 GiB) para GPUs de 6-16 GB.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, LM Studio, MLX, OpenRouter, text-generation-inference.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada en FP8 (E4M3): aproximadamente 33 GB solo para pesos, mas overhead de activaciones y KV cache; se recomienda un minimo de 40-48 GB para contexto moderado.
+- VRAM estimada en BF16: unos 65 GB solo para pesos, lo que exige GPUs de 80 GB.
+- VRAM estimada en GGUF: Q4_K_M alrededor de 19-20 GB, Q5_K_M alrededor de 23 GB, Q6_K alrededor de 27 GB y Q8_0 alrededor de 35 GB.
+- GPUs recomendadas: A100 80 GB, H100 80 GB o L40S 48 GB para FP8; RTX 4090 24 GB o RTX 3090 24 GB para GGUF Q4_K_M y Q5_K_M.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y Apple Silicon con memoria unificada de 32 GB o mas usando los GGUF oficiales.
+- Opciones de despliegue: vLLM (recomendado para FP8), llama.cpp, Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio, MLX y proveedores compatibles con OpenRouter.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tenet-32B-Qwen2.5-Unslop-v1 | ~32,8 B | No disponible | Apache 2.0 | Hugging Face, GGUF, OpenRouter | Fine-tune con cirugía Lancet y GRPO |
-| Qwen2.5-32B-Instruct (base) | ~32,8 B | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base sin de-refusal ni de-slop |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos verificados en la informacion proporcionada |
+| Tenet-32B-Qwen2.5-Unslop-v1 | 32,8 B | no disponible | Apache 2.0 | safetensors FP8, GGUF | Ajuste de-refusal y de-slop sobre Qwen2.5-32B-Instruct |
+| Qwen/Qwen2.5-32B-Instruct | 32,8 B | 32 768 tokens (segun la base original) | Apache 2.0 | safetensors, GGUF | Modelo base, alineado de forma estandar, mas conservador en rechazos |
+| Qwen/Qwen2.5-Coder-32B-Instruct | 32,8 B | 32 768 tokens (segun la base original) | Apache 2.0 | safetensors, GGUF | Variante especializada en codigo, sin el trabajo de de-slop |
+| Mistral-Small-24B-Instruct | 24 B | 32 768 tokens | Apache 2.0 | safetensors, GGUF | Alternativa europea de menor tamano, sin ajuste de de-refusal |
+
+La comparativa con benchmarks independientes no esta disponible en la informacion proporcionada; los unicos datos son los declarados por el autor.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (campo "verified": false).
-- El rendimiento en GSM8K es bajo en las metricas estrictas (0,225), lo que sugiere debilidad en matemáticas con extracción estricta; la métrica flexible (0,675) indica que parte del fallo es de formato, no solo de razonamiento.
-- El modelo no está destinado ni ajustado para operaciones cibernéticas ofensivas, generación de malware ni contenido ilícito; estos usos quedan explícitamente fuera de alcance.
-- La cirugía de de-refusal puede alterar el comportamiento de seguridad del modelo base; debe evaluarse el equilibrio entre utilidad y seguridad antes de desplegarlo en producción.
-- Los cuantizadores automáticos de terceros pueden degradar la ortogonalidad del subespacio Lancet; el autor recomienda usar exclusivamente los GGUF oficiales con receta CKA.
-- Idiomas soportados limitados a inglés, chino y ruso; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación inherente a los modelos de 32 B; no se documentan evaluaciones específicas de factualidad.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- La longitud de contexto no se confirma en la información disponible y debe verificarse contra la del modelo base.
+- Los benchmarks son autoinformados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
+- El rendimiento en GSM8K es bajo en la metrica estricta (0,225), lo que desaconseja su uso para matematicas de precision sin post-procesado.
+- El proceso de de-refusal puede aumentar el riesgo de generar contenido que la base original rechazaria; es necesario evaluar salvaguardas antes de un despliegue publico.
+- Solo se declaran idiomas en, zh y ru; el castellano no figura en la model card, aunque la base Qwen2.5 tiene cobertura multilingue amplia.
+- La longitud de contexto no se especifica en la ficha; conviene verificar la configuracion de la base antes de asumir 32 768 tokens.
+- El autor advierte que las cuantizaciones uniformes de terceros degradan la ortogonalidad del subespacio Lancet; se recomienda usar los GGUF oficiales.
+- La licencia Apache 2.0 permite uso comercial, pero el autor comercializa un "AppSec Pro Pack" y servicios asociados, lo que no restringe la licencia del modelo pero conviene tener en cuenta.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-32B-Qwen2.5-Unslop-v1
-- Repositorio GGUF oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen2.5-32B-Instruct-Abliterated-Unslop-v1-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
-- GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
-- Sitio web: https://tenet-lab.org
-- Foundry: https://foundry.tenet-lab.org
-- PyPI: https://pypi.org/project/tenet-lab/
-- Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- Space de auditoría FP8 y abliteración: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
-- Colección Tenet v1: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v1-bi-projected-unslop-and-fp8-safe-llm-family-6afed2048ba13a74fb7e0fac
-- DOI: 10.5281/zenodo.24845085
-- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
-- Perfil del laboratorio: https://huggingface.co/tenet-lab
+- [Modelo en Hugging Face](https://huggingface.co/mr-andrey-isachenko/Tenet-32B-Qwen2.5-Unslop-v1)
+- [Repositorio GGUF oficial](https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen2.5-32B-Instruct-Abliterated-Unslop-v1-GGUF)
+- [Modelo base Qwen2.5-32B-Instruct](https://huggingface.co/Qwen/Qwen2.5-32B-Instruct)
+- [GitHub tenet-lab](https://github.com/mrAndreyIsachenko/tenet-lab)
+- [Informe tecnico (DOI)](https://doi.org/10.5281/zenodo.24845085)
+- [Paper v4 (DOI)](https://doi.org/10.5281/zenodo.24945467)
+- [Sitio web tenet-lab.org](https://tenet-lab.org)
+- [Coleccion Tenet v1 en Hugging Face](https://huggingface.co/collections/mr-andrey-isachenko/tenet-v1-bi-projected-unslop-and-fp8-safe-llm-family-6afed2048ba13a74fb7e0fac)
+- [Paquete PyPI tenet-lab](https://pypi.org/project/tenet-lab/)
+- [Notebook de Colab](https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb)
+- [Dataset Tenet-Contrast-TriAnchor](https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor)
+- [Dataset Tenet-Unslop-Arena-Bench](https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench)
+- [Dataset Tenet-Incident-SQL-RLVR](https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR)

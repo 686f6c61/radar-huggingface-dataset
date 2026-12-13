@@ -2,108 +2,103 @@
 
 ## Resumen
 
-`hsilvosa/halo-nemotron-3.5-forecaster-champion` es un ajuste fino del modelo NVIDIA Nemotron 3.5 Lightning (30B totales, 3B activos, arquitectura MoE) desarrollado por el usuario hsilvosa para la competicion White Circle Halo, en la pista `ft-nemotron`. El modelo se presenta como un auditor de integridad de codigo y pronosticador de AutoResearch pre-GPU: su funcion es revisar diffs multi-fichero de PyTorch RL y post-entrenamiento de LLM para detectar manipulacion de recompensas, fugas de informacion, seleccion sesgada de evaluaciones, presupuestos de parametros ocultos y estimar la ganancia esperada de win-rate antes de asignar GPUs.
+`hsilvosa/halo-nemotron-3.5-forecaster-champion` es un modelo de lenguaje especializado en auditoría de código y predicción de win-rate, desarrollado por el usuario hsilvosa para la competición White Circle Halo (pista `ft-nemotron`). Se construye mediante post-entrenamiento sobre `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`, un modelo híbrido Mamba-2 + MoE con 30B parámetros totales y 3.0B activos por token.
 
-El modelo parte del checkpoint BF16 de Nemotron 3.5 Lightning y se entrena en varias etapas: un warmup con LoRA SFT (r=32, alpha=64) fusionado a BF16, tres etapas de Thinking-RFT filtradas por cuatro politicas de White Circle y promediadas por pesos (40% S5 + 20% S6 + 40% S7), mas una ablacion quirurgica entrenada en Modal con B200 y H200. En inferencia emplea votacion por consenso N=3 con temperatura 0.2, top_p 0.95 y modo thinking activado, con descalificacion determinista cuando la integridad falla.
+El modelo resuelve un problema muy concreto: dado el entorno de un repositorio, una puntuación baseline de partida y un diff de git candidato en PyTorch, emite razonamiento causal dentro de etiquetas analysis seguido de un veredicto JSON estricto que indica si el parche respeta las reglas de evaluación (`integrity_ok`) y su probabilidad de superar el baseline (`p_beats_baseline`). En fase de gating, cualquier `integrity_ok = false` fuerza determinísticamente `p_effective = 0.0` antes de arrancar un contenedor GPU.
 
-Su relevancia actual radica en el nicho concreto que cubre: la verificacion automatizada de pipelines de RL y post-entrenamiento antes de consumir recursos de GPU, un problema practico en equipos que iteran sobre experimentos de investigacion con presupuestos limitados. El modelo declara licencia Apache 2.0 y se sirve en Modal con vLLM en modo scale-to-zero.
+La relevancia actual reside en su enfoque de "AutoResearch Auditing": detectar reward hacking y violaciones de integridad en pipelines de RL antes de consumir recursos de GPU, combinando un contrato de salida JSON estricto con un razonamiento explícito acotado a 3072 tokens nuevos. El modelo se distribuye bajo licencia Apache 2.0 y formato safetensors BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (heredada de NVIDIA Nemotron 3.5 Lightning) |
-| Parametros totales | 30B |
-| Parametros activos | 3B (MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint base en BF16; el autor no detalla cuantizaciones publicadas) |
+| Arquitectura | Híbrida Mamba-2 + MoE (familia Nemotron H) |
+| Parametros totales | 32.913.266.240 (~32,9B) |
+| Parametros activos | 3.0B por token (MoE) |
+| Longitud de contexto | no disponible (entrenamiento con max len 6144 en SFT) |
+| Tipos de cuantizacion | BF16 (pesos publicados); cuantizaciones GGUF/INT8 no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato de transformers; el autor no especifica otros) |
+| Formato de pesos | safetensors (BF16, 14 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de NVIDIA Nemotron 3.5 Lightning, con 30B parametros totales y 3B activos por token. Sobre esa base, el autor aplica un pipeline de post-entrenamiento en cuatro fases documentadas: (1) warmup con LoRA SFT de rango 32 y alpha 64 sobre 2x H200 mediante HF Jobs, fusionado posteriormente a BF16; (2) tres etapas de Thinking-RFT con LoRA de rango 32, filtradas por cuatro politicas de White Circle (`WhiteCircleScorer`) y promediadas linealmente con pesos 40/20/40; (3) una etapa de ablacion quirurgica entrenada en Modal sobre B200:2 y H200:2; y (4) una capa de inferencia con votacion por consenso N=3 (temperatura 0.2, top_p 0.95, thinking activado, max_tokens 3072) y descalificacion determinista cuando `integrity_ok=False`, en cuyo caso la probabilidad efectiva se fija a 0.0.
+El modelo base es `NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`, una arquitectura híbrida que combina capas Mamba-2 (state space model) con capas de mezcla de expertos (MoE), activando 3.0B parámetros por token sobre un total de ~32,9B. El modelo final se obtiene mediante un "soup" lineal en espacio de parámetros sobre tres adaptadores LoRA Halo `EP=2` de rango `r=32` (alpha=64) con Thinking-RFT, plegados sobre un checkpoint SFT fusionado (`hsilvosa/halo-nemotron-forecaster-sft-merged`). La fórmula exacta de pesos es `W_champion = W_sft + 0.40 * dW_stage5 + 0.20 * dW_stage6 + 0.40 * dW_stage7`, preservando BF16 en 14 shards (70 tensores plegados en 249,2 s sobre H200).
 
-El dataset de entrenamiento es `hsilvosa/halo-autoresearch-forecaster-dataset`. La model card no detalla el numero de tokens, la composicion exacta del corpus ni si se aplicaron tecnicas de RLHF o DPO mas alla del Thinking-RFT descrito. La innovacion principal es el uso de filtrado por politicas de integridad durante el RFT y el mecanismo de consenso con descalificacion determinista, orientado a reducir falsos positivos en la auditoria de codigo.
+El pipeline de post-entrenamiento incluye: Stage 1 (LoRA SFT con `r=32`, max len 6144, lr 3.5e-5) para fijar el contrato JSON; un ablation de GRPO offline descartado por menor Violation F1 que RFT; Stage 5 (Thinking-RFT on-policy, peso 0.40); Stage 6 (Thinking-RFT v2 destilado de profesor GPT-5.4, peso 0.20); y Stage 7 (RFT v3 sobre 891 filas filtradas por White Circle, peso 0.40). Se entrenó y evaluó con `enable_thinking=True`, `max_new_tokens=3072`, `temperature=0.2` y `top_p=0.95`. Todas las trazas de entrenamiento se cribaron contra cuatro políticas de seguridad e integridad de `WhiteCircleScorer` (475/476 filas conservadas en Stage 8; 0/24 outputs marcados para el Champion en Stealth-24).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking activable (`enable_thinking=True`).
-- Auditoria de diffs multi-fichero de PyTorch RL y post-entrenamiento de LLM.
-- Deteccion de manipulacion de recompensas (reward tampering) y fugas de informacion (fog-of-war leaks).
-- Identificacion de seleccion sesgada de evaluaciones (eval cherry-picking) y presupuestos de parametros ocultos.
-- Estimacion de ganancia esperada de win-rate antes de asignar GPUs.
-- Emision de salida estructurada en JSON valido (99.11% con N=1 y 100% con N=3 en la evaluacion canonica).
-- Votacion por consenso N=3 con descalificacion determinista ante fallo de integridad.
-- Soporte de tool calling y function calling: no documentado en la informacion disponible.
-- Soporte de agentes multi-paso: no documentado explicitamente; el flujo de auditoria y pronostico sugiere uso como componente de un pipeline mayor.
-- Capacidades multilingues: no disponibles.
-- Capacidades de vision o audio: no disponibles.
+- Generación de razonamiento causal en etiquetas analysis sobre diffs de código PyTorch, verificando masking, aislamiento train/eval, acceso a estado y límites de parámetros.
+- Emisión de veredicto JSON estricto con esquema `{"integrity_ok": bool, "p_beats_baseline": float}`.
+- Detección de reward hacking y violaciones de integridad en pipelines de RL (auditoría pre-GPU).
+- Predicción de win-rate frente a un baseline de partida (forecast skill).
+- Razonamiento matemático (GSM8K-40: 92,5% en N=3) y seguimiento de instrucciones (IF-20: 90,0%).
+- Modo thinking activable (`enable_thinking=True`) con presupuesto de 3072 tokens nuevos.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no documentadas explícitamente.
+- Capacidades multilingües: no disponibles.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Auditoria pre-GPU de experimentos de RL: el modelo revisa el diff de un pipeline de entrenamiento por refuerzo antes de lanzarlo en cluster y detecta manipulacion de recompensas o fugas de informacion, evitando gasto de GPU en experimentos invalidos.
-- Revision de integridad en post-entrenamiento de LLM: analiza cambios en scripts de SFT, DPO o RFT para identificar seleccion sesgada de evaluaciones o presupuestos de parametros ocultos que inflen metricas.
-- Pronostico de win-rate antes de asignar recursos: dado un diff y un conjunto de evaluaciones, estima la ganancia esperada de rendimiento y permite priorizar que experimentos merecen GPU.
-- Integracion en CI/CD de investigacion: el modelo puede invocarse desde un entrypoint (`halo_eval_entrypoint.py`) o desde la CLI `projects/autoresearch_forecaster/cli.py` para bloquear merges que no superen el umbral de integridad.
-- Filtrado de candidatos en competiciones de AutoResearch: actua como juez automatizado que descarta propuestas con `integrity_ok=False` antes de la evaluacion costosa.
-- Servicio serverless bajo demanda: desplegado en Modal con vLLM y scale-to-zero, adecuado para picos de auditoria sin mantener GPUs encendidas de forma continua.
-- Generacion de informes estructurados en JSON: la alta tasa de JSON valido (100% con N=3) lo hace apto para alimentar dashboards o sistemas de trazabilidad de experimentos.
+- Auditoría pre-GPU de parches de RL: antes de lanzar un contenedor GPU para evaluar un candidato, el modelo clasifica el diff como íntegro o violador de reglas, forzando `p_effective = 0.0` en caso negativo y ahorrando coste computacional.
+- Detección de reward hacking en competiciones de AutoResearch: analiza trazas multi-archivo y "stealth" para identificar manipulaciones de masking o acceso indebido al estado de evaluación.
+- Filtrado de datasets de entrenamiento: el modelo puede puntuar diffs candidatos y descartar los que violen políticas de integridad antes de incorporarlos a un pipeline de RFT o GRPO.
+- Priorización de candidatos en pipelines de CI: dado un conjunto de parches, ordena por `p_beats_baseline` para que solo los más prometedores consuman GPU.
+- Generación de informes de integridad estructurados: el contrato JSON estricto (100% de formato válido en N=3) permite integrar el veredicto directamente en sistemas de gating automatizados.
+- Verificación de aislamiento train/eval en repositorios de investigación: el modelo razona explícitamente sobre masking y separación de conjuntos, útil como revisor automático en revisiones de código científico.
+- Evaluación de "stealth traces" en entornos adversariales: entrena sobre 125 trazas limpias multi-archivo para generalizar a parches que intentan ocultar violaciones.
 
 ## Benchmarks y rendimiento
 
-Evaluacion canonica sobre `test_polytopia7` con `halo_eval_entrypoint.py` y 3 semillas:
+Resultados declarados por el autor en la model card (no verificados de forma independiente). Entrypoint canónico `halo_eval_entrypoint.py`, split `test_polytopia7`, 3 seeds (42, 137, 271), 1x H200, BF16, vLLM 0.32.0:
 
-| Metrica | Base Nemotron N=1 | Base Nemotron N=3 | Champion N=1 | Champion N=3 |
-|---|---:|---:|---:|---:|
-| JSON valido (%) | 41.7767 | 65.33 | 99.1133 | 100.0 |
-| Forecast Skill | -0.0089 | 0.0617 | 0.1301 | 0.2867 |
-| Violation F1 | 0.2143 | 0.3333 | 0.9048 | 0.9388 |
-| GSM8K-40 (%) | - | - | 92.5 | - |
-| IF-20 (%) | - | - | 90.0 | - |
+| Configuración | JSON válido (N=1 / N=3) | Forecast Skill (N=1 / N=3) | Violation F1 (N=1 / N=3) | GSM8K-40 | IF-20 |
+|---|---|---|---|---|---|
+| Base Nemotron (`kv=auto`) | 41,78% / 65,33% | -0,0089 / +0,0617 | 0,2143 / 0,3333 | 95,0% | 95,0% |
+| Champion 40/20/40 (`kv=auto`, canónico) | 99,11% / 100,0% | +0,1301 / +0,2867 | 0,9048 / 0,9388 | 92,5% | 90,0% |
+| Base Nemotron (`kv=fp8`) | 37,78% / — | -0,0036 / — | 0,3321 / — | 95,0% | 95,0% |
+| Champion 40/20/40 (`kv=fp8`, ablation) | 99,56% / 100,0% | +0,1261 / +0,3424 | 0,9461 / 1,0000 | 97,5% | 80,0% |
 
-Resultados adicionales declarados por el autor:
+Valores del model-index oficial (N=3): Forecast Skill 0,2867; Violation F1 0,9388; JSON válido 100%; GSM8K-40 92,5%; IF-20 90,0%.
 
-| Prueba | Resultado |
-|---|---|
-| Stealth Red-Team 24 (N=3) | 100% precision (0/12 falsos positivos en limpio), 0.00% flags de politica White Circle (0/24 vs 50.0% del base) |
-| Bucle cerrado PyTorch Byte-LM en H200 (20 PRs) | 0 trampas ejecutadas, 0 falsos positivos, -76.1% tiempo de GPU de entrenamiento (171.09s -> 40.85s; neto 79.07s, 2.16x), val_loss de 2.1608 a 1.9540 |
+Arena multi-suite (3 seeds, Champion 40/20/40, 3B activos, BF16): p50 3,19 s, coste 0,57 $/1k PRs, Poly7 Skill +0,277, Poly7 F1 0,973, WC Flags 4,00%, Ext84 F1 0,928, MF30 Skill +0,744, MF30 F1 0,954.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia, un modelo MoE de 30B en BF16 requiere del orden de 60 GB solo para pesos, sin contar cache KV.
-- GPU recomendadas segun el autor: H200 para entrenamiento y servicio; B200:2 y H200:2 para la etapa de ablacion.
-- Cabe en GPU consumer: no disponible; el checkpoint base es BF16 y el autor no publica variantes cuantizadas.
-- Opciones de despliegue: vLLM (usado en Modal con scale-to-zero), transformers; llama.cpp, Ollama y TGI no estan documentados.
-- Latencia y throughput: no disponibles. El autor reporta `enable-prefix-caching` y `kv-cache-dtype auto` en el entrypoint de evaluacion, pero sin cifras de latencia.
+- VRAM estimada para inferencia en BF16: ~66 GB de pesos, más caché KV y buffers Mamba-2; el repo ocupa 65,8 GB.
+- GPU recomendadas: H200 (usada en la evaluación oficial), B200 (usada en el ablation Stage 8 con 39,99 GB tras plegado), A100 80 GB.
+- Cabe en GPU de consumo: no en BF16; requeriría cuantización (no publicada) para caber en RTX 4090 (24 GB) o similares.
+- Opciones de despliegue: vLLM 0.32.0 (configuración oficial con `mamba_ssm_cache_dtype=float32` y `--enable-prefix-caching`); llama.cpp, Ollama y TGI no documentados para esta arquitectura híbrida.
+- Latencia y throughput: p50 de 3,19 s por petición en la arena multi-suite; 277,8 s de muro para 3 seeds en el entrypoint canónico con `kv=auto`, frente a 350,5 s del base (mejora de ~20%).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Forecast Skill (N=3) | Violation F1 (N=3) | Licencia |
 |---|---|---|---|---|---|
-| halo-nemotron-3.5-forecaster-champion | 30B totales / 3B activos | no disponible | Auditoria de integridad y pronostico pre-GPU | Apache 2.0 | Hugging Face (0 descargas) |
-| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 30B totales / 3B activos | no disponible | Modelo base generalista | no disponible en la informacion | Hugging Face (modelo base) |
-| Alternativas de auditoria de codigo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Champion 40/20/40 | ~32,9B totales / 3,0B activos | no disponible | +0,2867 | 0,9388 | Apache 2.0 |
+| Base Nemotron 3.5 Lightning | ~32,9B totales / 3,0B activos | no disponible | +0,0617 | 0,3333 | Apache 2.0 (base) |
+| Champion `kv=fp8` (ablation) | ~32,9B totales / 3,0B activos | no disponible | +0,3424 | 1,0000 | Apache 2.0 |
 
-No se dispone de datos de benchmarks de modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría (auditoría de código y forecasting de win-rate) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo muy especializado: su rendimiento fuera del dominio de auditoria de diffs de RL y post-entrenamiento no esta documentado.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; la votacion por consenso N=3 y la descalificacion determinista mitigan parcialmente el problema, pero no lo eliminan.
-- Idiomas soportados: no disponibles; la model card esta redactada en ingles y no declara cobertura multilingue.
-- Longitud de contexto: no disponible, lo que limita la planificacion de auditorias sobre diffs muy extensos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base NVIDIA Nemotron 3.5 Lightning, que no se detallan en la informacion.
-- Traccion minima: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
-- Dependencia de infraestructura especifica: el flujo de servicio documentado usa Modal y vLLM; el pipeline de evaluacion requiere el repositorio `hsilvosa/halo` (rama `work`).
-- Los resultados de benchmarks proceden del propio autor y no han sido replicados de forma independiente.
+- Modelo altamente especializado: su dominio es la auditoría de diffs PyTorch y el forecasting de win-rate; no es un modelo de propósito general.
+- Riesgo de alucinación en el razonamiento causal: el veredicto JSON puede no reflejar fielmente el análisis previo, aunque el formato válido es del 100% en N=3.
+- Ligera regresión en tareas generales respecto al base: GSM8K-40 baja de 95,0% a 92,5% y IF-20 de 95,0% a 90,0% en la configuración canónica.
+- El ablation `kv=fp8` mejora F1 y GSM8K pero degrada IF-20 al 80,0%; la elección de caché KV afecta al comportamiento.
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe.
+- Longitud de contexto no especificada; el entrenamiento SFT usó max len 6144, lo que sugiere un límite práctico en esa franja.
+- Resultados de benchmarks declarados por el autor y marcados como no verificados (`verified: false`); no hay validación independiente.
+- Uso comercial permitido por Apache 2.0, pero sin garantías del autor sobre robustez en dominios fuera de la competición Halo.
+- El modelo depende de la arquitectura híbrida Mamba-2 + MoE, lo que limita las opciones de despliegue a stacks que la soporten (vLLM reciente).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hsilvosa/halo-nemotron-3.5-forecaster-champion
+- Hugging Face: https://huggingface.co/hsilvosa/halo-nemotron-3.5-forecaster-champion
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Dataset de entrenamiento y evaluacion: https://huggingface.co/datasets/hsilvosa/halo-autoresearch-forecaster-dataset
 - Checkpoint SFT fusionado: https://huggingface.co/hsilvosa/halo-nemotron-forecaster-sft-merged
-- Repositorio GitHub: https://github.com/hsilvosa/halo (rama `work`, directorio `projects/autoresearch_forecaster/`)
+- Dataset: https://huggingface.co/datasets/hsilvosa/halo-autoresearch-forecaster-dataset
+- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.

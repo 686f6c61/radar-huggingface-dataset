@@ -5,7 +5,7 @@
   "author": "munekazu",
   "url": "https://huggingface.co/munekazu/Qwen3.8-Flash-Next-FITQ-4.50bpw-CMP170HX-A100-80GB",
   "created_at": "2026-12-12T03:58:14.000Z",
-  "updated_at": "2026-12-12T04:18:53.000Z",
+  "updated_at": "2026-12-13T01:48:29.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 34,
+  "downloads_30d": 68,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

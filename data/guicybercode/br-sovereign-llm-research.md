@@ -2,97 +2,94 @@
 
 ## Resumen
 
-BR Sovereign LLM es un protocolo de investigación y una implementación de pipeline para entrenar modelos de lenguaje decoder-only en portugués brasileño desde cero, sobre infraestructura de cómputo de alto rendimiento controlada localmente y de carácter nacional. El proyecto, desarrollado por guicybercode (Guilherme Monteiro), no contiene todavía pesos entrenados ni resultados de un supercomputador brasileño; se encuentra en fase de validación de protocolo y pipeline, con afirmaciones no medidas marcadas explícitamente como `not_measured`. Su objetivo principal es verificar si es posible mantener la trazabilidad completa de los datos, la custodia de los checkpoints, la ejecución offline, la portabilidad del planificador y los formatos abiertos de artefactos sin sacrificar la calidad medida del modelo ni la eficiencia operativa.
+BR Sovereign LLM es un proyecto de investigación publicado en Hugging Face por el usuario guicybercode que no contiene pesos entrenados, sino el protocolo, el pipeline de código, las configuraciones y el manuscrito para entrenar un modelo de lenguaje en portugués brasileño desde cero sobre infraestructura local o nacional. El objetivo declarado es la "soberanía operativa": capacidad de entrenar, recuperar, evaluar y servir el modelo sin depender de servicios cloud externos obligatorios, manteniendo trazabilidad legal y técnica de cada artefacto.
 
-La relevancia actual del proyecto se enmarca en el movimiento hacia la soberanía de la IA en Brasil, que incluye la construcción de un supercomputador nacional anunciado en agosto de 2026. El modelo planificado sigue una arquitectura estilo Llama con atención causal, RMSNorm, RoPE, SwiGLU y atención por grupos de consultas (GQA), con una escalera de tamaños que va desde 20-30M hasta 7B parámetros, y una longitud de contexto fija de 2.048 tokens para los experimentos de escalado. El proyecto excluye explícitamente corpus agregados como BrWaC, Carolina, CulturaX, mC4, OSCAR, HPLT o Common Crawl, exigiendo una base de derechos verificable para cada documento.
+El repositorio se organiza en torno a una escalera de escalas de modelo (nano de 20-30M de parámetros hasta stretch de unos 7B), todas basadas en una familia de decoder estilo Llama con atención causal, RMSNorm, RoPE, SwiGLU y grouped-query attention, con contexto fijado en 2.048 tokens para evitar confundir escala de modelo con longitud de contexto en los experimentos de scaling.
+
+Es relevante ahora porque aborda un problema poco tratado en la literatura: la procedencia y los derechos documentales del corpus como requisito de primer nivel, rechazando explícitamente agregados web masivos (Common Crawl, mC4, OSCAR, CulturaX, BrWaC, GigaVerbo) cuya licencia no cubre cada texto subyacente. El estado del proyecto es un manuscrito pre-arXiv versión 1.0.0, sin identificador arXiv asignado y sin métricas de calidad a escala objetivo.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Decoder-only estilo Llama (atención causal, RMSNorm, RoPE, SwiGLU, GQA) |
-| Parametros totales | No disponible (planificados: 20-30M, 100-125M, ~350M, ~1.3B, ~3B, ~7B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens (planificada para experimentos de escalado) |
-| Tipos de cuantizacion | No disponible (no hay pesos publicados) |
+| Arquitectura | Decoder estilo Llama: atención causal, RMSNorm, RoPE, SwiGLU, grouped-query attention |
+| Parámetros totales | Escalera de planificación: 20-30M (nano), 100-125M (micro), ~350M (small), ~1,3B (medium), ~3B (target), ~7B (stretch). Ninguna escala completada |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens en los experimentos de scaling |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | Portugués (pt), con foco en portugués brasileño |
-| Licencia | Apache-2.0 (aplica al código y documentación del proyecto; no a futuros datos de entrenamiento) |
-| Formato de pesos | No disponible (aún no se han publicado pesos) |
+| Licencia | Apache-2.0 para código y documentación del proyecto; los documentos del corpus conservan sus licencias de origen |
+| Formato de pesos | No disponible (el repositorio no contiene pesos entrenados; el proyecto prevé exportación de tokenizer, configuración y pesos en formatos abiertos) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura planificada es un transformer decoder-only de la familia Llama, con atención causal, normalización RMSNorm, incrustaciones posicionales rotatorias (RoPE), activación SwiGLU y atención por grupos de consultas (GQA). Esta elección es deliberadamente conservadora para aislar las variables de interés del estudio, que se centran en la soberanía operativa y no en innovaciones arquitectónicas. El proyecto especifica una escalera de escalas que va desde modelos nano (20-30M) para validación de pipeline y recuperación, hasta un objetivo condicional de ~3B parámetros con ~60B tokens planificados, y un tramo futuro de ~7B. Todos los experimentos de escalado mantienen una ventana de contexto de 2.048 tokens para no confundir la escala del modelo con la longitud del contexto.
+Todas las escalas de la escalera comparten la misma familia de decoder con atención causal, RMSNorm, RoPE, SwiGLU y grouped-query attention. Tokenizers y pesos se inicializan y entrenan dentro del proyecto, sin partir de checkpoints de terceros. Los experimentos de scaling mantienen un contexto de 2.048 tokens de forma deliberada, para no confundir el efecto de la escala del modelo con el de la longitud de contexto.
 
-El entrenamiento se basa en una política de corpus estricta: cada documento debe tener una base de derechos verificable, evidencia de atribución, revisión, hash de contenido e historial de transformaciones. El registro inicial permite la adquisición controlada de fuentes como los dumps oficiales de Wikimedia en portugués, el Portal da OBMEP, actos oficiales brasileños cubiertos por el artículo 8(IV) de la Ley 9.610/1998, recursos ProEdu con licencias CC0, CC BY o CC BY-SA a nivel de ítem, y artículos de SciELO Brasil con licencia CC BY 4.0. El pipeline incluye normalización Unicode, filtrado de PII, control de calidad, deduplicación exacta y aproximada, descontaminación de benchmarks y división determinista de conjuntos con conocimiento de grupos. El tokenizador es entrenado por el propio proyecto a nivel de bytes, y los shards de tokens se almacenan con direccionamiento por contenido.
+El pipeline de datos parte de un registro de fuentes con base de derechos, evidencia, atribución, revisión, hash de contenido e historial de transformación por documento. Las fuentes admitidas inicialmente son dumps de Wikimedia en portugués bajo CC BY-SA, ítems del Portal da OBMEP con cobertura CC BY 3.0 Brasil verificada, leyes y actos oficiales brasileños cubiertos por el artículo 8(IV) de la Ley 9.610/1998, recursos de ProEdu con licencia CC0, CC BY o CC BY-SA a nivel de ítem, y artículos de SciELO Brasil con CC BY 4.0 exacta a nivel de ítem. El pipeline rechaza licencias desconocidas, restricciones no comerciales, cláusulas no-derivadas, evidencia ausente y corpus web agregados ambiguos. El flujo continúa con snapshots crudos inmutables, extracción, normalización Unicode y filtrado de PII e idioma. No se documentan en la información disponible fases de RLHF o DPO, ni el número total de tokens efectivamente procesados.
+
+La contribución metodológica se formula como nueve capacidades de soberanía verificables de forma independiente (linaje de fuentes y derechos, custodia local con verificación de hash, entrenamiento y exportación sin API remota obligatoria, entornos reproducibles, equivalencia de ejecución entre perfiles locales y Slurm, recuperación determinista de checkpoints y cursor de datos, exportación en formatos abiertos, calidad medida en bytes, cómputo y dominio, y divulgación explícita de dependencias de proveedor y jurisdiccionales). Cada capacidad se acompaña de evidencia, objetivo y estado `pass`, `fail` o `not_measured`, sin puntuación agregada de soberanía.
 
 ## Capacidades
 
-Dado que el proyecto no ha publicado pesos entrenados ni resultados medidos, no existen capacidades funcionales verificadas del modelo. Las capacidades que el pipeline pretende habilitar, una vez completado el entrenamiento, son:
-
-- Generación de texto en portugués brasileño con trazabilidad completa de los datos de entrenamiento.
-- Reproducibilidad del entrenamiento mediante entornos deterministas y cadena de suministro de software reconstruible.
-- Ejecución equivalente en perfiles locales y Slurm validados, sin dependencia de API remotas obligatorias.
-- Recuperación determinista de checkpoints y restauración del cursor de datos.
-- Exportación de tokenizador, configuración y pesos en formatos abiertos.
-- Descontaminación de benchmarks y evaluación por bytes, cómputo y dominio.
-- Capacidades de razonamiento, código o tool calling: no disponibles, no especificadas en el protocolo.
+- Generación de texto en portugués brasileño: el proyecto está orientado a text-generation, aunque no se publican pesos con los que ejecutarla.
+- Entrenamiento desde cero reproducible: pipeline completo de registro de fuentes, snapshots inmutables, extracción, normalización Unicode y filtrado de PII e idioma.
+- Ejecución en infraestructura local y en clústeres Slurm, con perfiles de ejecución validados y equivalentes.
+- Recuperación determinista de checkpoints y restauración del cursor de datos, pensada para reanudar entrenamientos interrumpidos sin deriva.
+- Exportación de tokenizer, configuración y pesos en formatos abiertos.
+- Auditoría de procedencia: hash de aserciones de derechos para detección de manipulación y rechazo automático de fuentes sin base legal trazable.
+- Soporte de tool calling, function calling, agentes, visión, audio o modo de razonamiento extendido: no disponible.
 
 ## Casos de uso
 
-Dado que el modelo no está entrenado ni publicado, los casos de uso son hipotéticos y dependen de la finalización del proyecto. Los escenarios que el protocolo pretende habilitar son:
-
-- Investigación en soberanía de datos para LLM: el pipeline permite auditar cada documento desde su origen hasta su inclusión en el conjunto de entrenamiento, lo que resulta útil para instituciones que necesitan demostrar cumplimiento legal y técnico.
-- Entrenamiento en infraestructura nacional de HPC: el proyecto está diseñado para ejecutarse en el supercomputador brasileño planificado, con perfiles Slurm validados y sin dependencia de nubes externas.
-- Evaluación de calidad lingüística del portugués brasileño: los benchmarks y métricas por bytes y dominio permitirían comparar el rendimiento de modelos entrenados con corpus de alta procedencia frente a alternativas que usan agregados web.
-- Desarrollo de modelos de dominio público con licencias claras: al excluir corpus ambiguos, los futuros pesos podrían distribuirse con una cadena de derechos más limpia que la de muchos modelos actuales.
-- Formación de capacidades locales en entrenamiento de LLM: el protocolo sirve como referencia didáctica para equipos que quieran reproducir el proceso de entrenamiento desde cero.
-- Auditoría de terceros: el registro de derechos con hashes de afirmaciones permite verificar la integridad de las decisiones de inclusión de datos, útil para organismos reguladores o financiadores.
+- Diseño de un corpus legalmente auditable: el registro de fuentes con hash de evidencia y atribución por ítem permite construir un conjunto de entrenamiento en portugués donde cada documento tiene base de derechos verificable, algo necesario para instituciones públicas que no pueden asumir el riesgo de un corpus web agregado.
+- Reproducción de experimentos de scaling a pequeña escala: la escalera nano (20-30M) y micro (100-125M) sirve para validar pipeline, sobreajuste y recuperación antes de comprometer recursos en escalas mayores.
+- Entrenamiento en HPC nacional: los perfiles Slurm y la equivalencia de ejecución entre local y clúster permiten usar supercomputación brasileña sin depender de servicios cloud extranjeros.
+- Reanudación fiable de entrenamientos largos: la recuperación determinista de checkpoint y cursor de datos reduce el coste de fallos de nodo en ejecuciones multi-nodo de días de duración.
+- Investigación en gobernanza de datos: el marco de nueve capacidades con estados `pass`/`fail`/`not_measured` es reutilizable como plantilla de evaluación para otros proyectos de modelos soberanos.
+- Auditoría de dependencias de proveedor: la divulgación explícita de dependencias de vendor y jurisdiccionales permite a una institución evaluar qué partes del stack quedan fuera de su control.
+- Base para experimentos de tokenizer y mezcla de datos en portugués: la escala micro está designada específicamente para experimentos de tokenizer, mezcla y semillas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El proyecto especifica hipótesis preregistradas en `docs/research/preregistration.md`, pero no se reportan métricas de MMLU, HumanEval, GSM8K u otros estándares, ni comparaciones con modelos existentes. Toda afirmación de rendimiento está marcada como `not_measured` hasta que se complete el entrenamiento.
+No se han publicado resultados de benchmarks en la información disponible. El manuscrito declara explícitamente que la calidad a escala objetivo, la ejecución en supercomputador brasileño, la energía y la residencia quedan como `not_measured`.
 
 ## Requisitos de hardware
 
-No se dispone de requisitos de hardware medidos, ya que no hay entrenamiento completado. Las estimaciones para los tamaños planificados son orientativas y se basan en prácticas habituales para modelos densos de la familia Llama:
-
-- Modelo nano (20-30M): cabe en cualquier GPU consumer (8-12 GB VRAM) en FP32; cuantizado, incluso en CPU.
-- Modelo micro (100-125M): requiere ~1-2 GB VRAM en FP16; viable en GPUs consumer como RTX 3060 o superiores.
-- Modelo small (~350M): ~2-3 GB VRAM en FP16; cabe en RTX 4090 y GPUs similares.
-- Modelo medium (~1.3B): ~5-8 GB VRAM en FP16; requiere GPUs con 16 GB o más, o cuantización para consumer.
-- Modelo target (~3B): ~12-16 GB VRAM en FP16; requiere GPUs de datacenter o cuantización agresiva.
-- Modelo stretch (~7B): ~28-32 GB VRAM en FP16; requiere A100, H100 o múltiples GPUs.
-
-Para el entrenamiento, el proyecto contempla perfiles locales y Slurm, con checkpoints distribuidos recuperables. El despliegue en inferencia podría usar vLLM, llama.cpp u Ollama, pero no hay configuraciones validadas publicadas.
+- VRAM estimada para inferencia: no disponible, al no existir pesos publicados. Como referencia teórica de la escalera planificada, un modelo de 3B en FP16 requiere del orden de 6 GB de pesos y uno de 7B del orden de 14 GB, antes de caché KV y overhead; son estimaciones de orden de magnitud, no medidas del proyecto.
+- GPU recomendadas: no disponible. El proyecto cita ejecución en infraestructura local y perfiles Slurm, sin especificar modelos de acelerador.
+- Cabe en GPU consumer: no confirmado; las escalas nano, micro y small serían plausibles en GPU consumer por tamaño, pero el proyecto no publica requisitos ni pesos.
+- Opciones de despliegue: no disponible. El proyecto prevé exportación en formatos abiertos, sin especificar vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible. El proyecto menciona throughput medido como criterio de decisión de la escala final, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-El propio proyecto reconoce que ya existen modelos en portugués brasileño, como TeenyTinyLlama, Tucano, Tucano 2 y Sabiá, y descarta cualquier afirmación de novedad amplia como "el primer modelo en portugués". La comparativa es conceptual, ya que no hay datos de rendimiento de BR Sovereign LLM:
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad de pesos | Enfoque |
+|---|---|---|---|---|---|
+| BR Sovereign LLM | Escalera 20M-7B (ninguna completada) | 2.048 | Apache-2.0 (código y docs) | No (solo pipeline y manuscrito) | Protocolo de soberanía operativa y procedencia documental |
+| TeenyTinyLlama | ~460M y ~160M | No disponible en esta ficha | No disponible en esta ficha | Sí | Modelos pequeños en portugués brasileño |
+| Tucano / Tucano 2 | Varias escalas | No disponible en esta ficha | No disponible en esta ficha | Sí | Suite de modelos en portugués |
+| Sabiá | Varias escalas | No disponible en esta ficha | No disponible en esta ficha | Sí | Modelos en portugués |
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| BR Sovereign LLM (planificado) | 20M-7B | 2.048 tokens | Apache-2.0 (código) | Protocolo, sin pesos |
-| TeenyTinyLlama | ~1.1B | 2.048 tokens | Apache-2.0 | Pesos publicados |
-| Tucano | 160M-13B | 4.096 tokens | Apache-2.0 | Pesos publicados |
-| Sabiá | ~1.3B-7B | 2.048-8.192 tokens | No comercial (algunos) | Pesos publicados |
-
-La diferencia clave de BR Sovereign LLM no es el rendimiento, sino la trazabilidad completa de los datos y la ejecución sin dependencia de servicios externos. No hay datos de benchmarks comparativos disponibles.
+La comparación relevante no es de rendimiento, ya que el proyecto no publica pesos ni métricas, sino de planteamiento: TeenyTinyLlama, Tucano, Tucano 2 y Sabiá son modelos entrenados y evaluables, mientras que BR Sovereign LLM es un protocolo de reproducibilidad y linaje legal. El propio autor reconoce que estos proyectos descartan cualquier afirmación de novedad amplia del tipo "primer modelo en portugués".
 
 ## Limitaciones y advertencias
 
-- El proyecto no contiene pesos entrenados ni resultados medidos; cualquier uso en producción es imposible en el estado actual.
-- La licencia Apache-2.0 cubre únicamente el código y la documentación del proyecto, no los futuros datos de entrenamiento, que conservarán sus licencias específicas.
-- El corpus excluye fuentes ampliamente utilizadas (BrWaC, Carolina, CulturaX, mC4, OSCAR, HPLT, Common Crawl, GigaVerbo), lo que puede limitar la cobertura y el rendimiento en dominios no representados por las fuentes permitidas.
-- La longitud de contexto de 2.048 tokens es corta para aplicaciones modernas que requieren ventanas largas.
-- No se han reportado evaluaciones de sesgos, alucinación o robustez; el proyecto no menciona procesos de alineación como RLHF o DPO.
-- El entrenamiento depende de la disponibilidad del supercomputador brasileño y de la asignación de recursos; no hay garantía de que se complete.
-- La verificación de derechos mediante hashes de afirmaciones no constituye prueba legal independiente; la publicación final requiere revisión jurídica.
+- El repositorio no contiene pesos entrenados: es código, configuraciones y un manuscrito. No es utilizable para inferencia.
+- No hay identificador arXiv ni Hugging Face Paper Page asignados; el manuscrito es una versión pre-arXiv 1.0.0.
+- La calidad a escala objetivo, la ejecución en supercomputador brasileño, la energía y la residencia están marcadas como `not_measured`.
+- La escalera de escalas es una planificación condicionada al inventario de tokens únicos con licencia, al throughput medido, a la asignación de aceleradores y a los resultados de scaling; no es una promesa de entrenamiento completado.
+- Los hashes de aserciones de derechos sirven para detección de manipulación, pero no constituyen prueba legal independiente; la publicación final requiere revisión legal.
+- La licencia Apache-2.0 se aplica al código y la documentación del proyecto, no a una futura colección de texto mixta; los documentos del corpus conservan sus licencias de origen, lo que puede imponer condiciones de atribución o compartir-igual en trabajos derivados.
+- El alcance lingüístico es exclusivamente portugués, con foco brasileño; no hay capacidades multilingües declaradas.
+- El contexto de 2.048 tokens limita casos de uso que requieran ventanas largas; el proyecto lo fija así de forma deliberada para los experimentos de scaling.
+- No se documentan evaluaciones de sesgo, alucinación ni seguridad, al no existir modelo entrenado que evaluar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/guicybercode/br-sovereign-llm-research
-- Perfil del autor: https://huggingface.co/guicybercode
-- Artículo sobre supercomputador brasileño (Agência Brasil): https://agenciabrasil.ebc.com.br/en/economia/noticia/2026-08/brazil-get-its-own-ai-supercomputer
-- Informe sobre LLM soberanos (arXiv): https://arxiv.org/abs/2503.04745
-- Versión HTML del informe: https://arxiv.org/html/2503.04745v1
-- Documento de preregistro (referenciado en la model card, no enlazado directamente): `docs/research/preregistration.md`
+- [Modelo en Hugging Face](https://huggingface.co/guicybercode/br-sovereign-llm-research)
+- [Dataset del corpus](https://huggingface.co/datasets/guicybercode/br-sovereign-llm-corpus)
+- Manuscrito: `paper/manuscript.pdf` dentro del repositorio
+- Fuente arXiv determinista: `paper/br-sovereign-llm-arxiv-v1.0.0.tar.gz`
+- Metadatos de envío: `paper/arxiv-metadata.json`
+- Guía de envío del autor: `paper/SUBMISSION.md`
+- Preregistro de la investigación: `docs/research/preregistration.md`

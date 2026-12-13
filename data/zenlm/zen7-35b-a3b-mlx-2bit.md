@@ -2,54 +2,49 @@
 
 ## Resumen
 
-Zen 7 (35B-A3B) es un modelo de lenguaje de tipo mezcla de expertos (MoE) disperso desarrollado por Hanzo AI en colaboración con Zoo Labs Foundation (Zen LM). Se presenta como el modelo insignia de pesos abiertos de la familia Zen y está orientado a razonamiento, codificación agéntica y ejecución de herramientas mediante el protocolo MCP (HIP-0300). La variante documentada aquí es una cuantización MLX de 2 bits, empaquetada en safetensors y pensada para ejecución local en hardware Apple Silicon.
+Zen 7 (35B-A3B) es un modelo de lenguaje de tipo Mixture of Experts (MoE) disperso desarrollado por Hanzo AI y Zoo Labs Foundation (bajo la marca Zen LM). Con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, esta disenado para cargas de razonamiento, codificacion agentica y ejecucion de herramientas MCP en entornos locales y en la nube. La ficha que nos ocupa corresponde a la variante cuantizada a 2 bits en formato MLX, optimizada para Apple Silicon.
 
-El modelo combina una arquitectura híbrida de 40 capas que alterna atención lineal Gated DeltaNet con atención completa dispersa (QSA), sobre una estructura de «Hyper-Connection» de cuatro flujos, e incorpora una recurrencia interna de tres pasadas entre las capas 12 y 27. Declara 35B parámetros totales con aproximadamente 3B activos por token, aunque el recuento real de safetensors asciende a 55.518.000.128 parámetros, discrepancia que conviene tener en cuenta.
+El modelo emplea una arquitectura hibrida de 40 capas que combina atencion lineal Gated DeltaNet con atencion completa dispersa QSA en una proporcion 3:1, sobre una estructura de cuatro flujos Hyper-Connection. Incorpora 256 expertos enrutados con top-8 y un experto denso compartido. Su propuesta diferencial es la integracion nativa de soporte de tool calling sobre 19 herramientas MCP canonicas de Hanzo, junto con un modo de ejecucion minimalista denominado Freehand.
 
-La relevancia de esta ficha radica en que combina un contexto agéntico nativo (soporte de tool calling y de 19 herramientas MCP canónicas) con una huella de memoria reducida gracias a la cuantización de 2 bits, lo que permite desplegarlo en equipos de consumo con memoria unificada. La licencia Apache 2.0 facilita su uso comercial.
+Esta variante MLX 2-bit ocupa 17,73 GB en disco y esta pensada para inferencia en hardware Apple con memoria unificada. La licencia Apache 2.0 facilita su adopcion comercial, aunque el ecosistema de herramientas asociado (hanzo-engine) condiciona buena parte de sus capacidades avanzadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso híbrido: 40 capas (3:1 Gated DeltaNet linear attention + QSA sparse full attention), Hyper-Connection de 4 flujos, recurrencia de 3 pasadas en capas L12..L27 |
-| Parametros totales | 35B declarados por el autor; 55.518.000.128 según safetensors |
-| Parametros activos | ~3B (256 expertos enrutados, top-8 routing + experto compartido denso) |
+| Arquitectura | Transformer MoE hibrido (Gated DeltaNet linear attention + QSA sparse full attention), 40 capas, Hyper-Connection de 4 flujos |
+| Parametros totales | 55.518.000.128 (segun safetensors); la model card declara 35B |
+| Parametros activos | ~3B (256 expertos enrutados, top-8 + experto denso compartido) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2 bits (esta variante MLX); existe variante MLX 4-bit y GGUF en la familia |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX); GGUF disponible en repositorio separado |
+| Tipos de cuantizacion | 2-bit (esta variante MLX); existe variante MLX 4-bit y GGUF |
+| Idiomas soportados | Ingles, chino, multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-Zen 7 emplea una arquitectura MoE dispersa con 256 expertos enrutados y enrutamiento top-8, complementada por un experto compartido denso. El cuerpo del modelo consta de 40 capas híbridas que combinan atención lineal Gated DeltaNet con atención completa dispersa QSA en una proporción 3:1, montadas sobre una vía de Hyper-Connection de cuatro flujos. Además, incorpora un mecanismo de recurrencia interna de tres pasadas aplicado a las capas 12 a 27, materializado en el fichero `zen7_loop_weights.safetensors` y configurable mediante `config.json["zen7_loop"]`.
+Zen 7 combina un esqueleto de 40 capas hibridas que alterna atencion lineal Gated DeltaNet con atencion completa dispersa QSA en proporcion 3:1, montado sobre una via de cuatro flujos Hyper-Connection. La capa MoE cuenta con 256 expertos enrutados con enrutamiento top-8 mas un experto denso compartido, lo que da lugar a unos 3.000 millones de parametros activos por token sobre un total declarado de 35.000 millones. La model card menciona innovaciones como DFlash 2 (decodificacion especulativa por difusion de bloques) y Latent Sparse Attention (LSA), si bien su disponibilidad depende del motor hanzo-engine; las builds MLX ejecutan la red de un solo paso estandar y no soportan el bucle de pases recurrentes.
 
-El autor indica que las capacidades de identidad, alineamiento (con un ajuste denominado `zen7_align` orientado a reducir sobrerrechazos en tareas técnicas y de seguridad benignas) y soporte de herramientas están integradas directamente en los pesos, sin adaptadores externos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se detalla el proceso de cuantización a 2 bits más allá del resultado empaquetado.
-
-Entre las innovaciones técnicas declaradas destacan la decodificación especulativa por difusión de bloques DFlash 2, la atención dispersa latente (LSA) y kernels Metal optimizados mediante DSL en el motor propietario `hanzo-engine`.
+El modelo incorpora alineamiento calibrado de rechazo (zen7_align) orientado a reducir sobrerrechazos en tareas tecnicas y de seguridad benignas, manteniendo la negativa ante peticiones daninas. Tambien incluye identidad nativa sin system prompt y conocimiento del ecosistema Hanzo/Lux/Zoo. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con soporte de modo de razonamiento interno (etiquetas think).
-- Codificación agéntica: soporte nativo de tool calling mediante etiquetas tool_call.
-- Integración con 19 herramientas MCP canónicas de Hanzo (fs, code, exec, git, fetch, workspace, browser, computer, ui, kai, think, plan, memory, tasks, tracker, coding, research, skills, hanzo).
-- Ejecución en modo «Freehand»: arnés mínimo con prompt de ejecución de ~165 palabras, timeouts gestionados por el modelo y contexto autogestionado por turno.
-- Capacidades multilingües en inglés, chino y otros idiomas (categoría multilingual).
-- Identidad nativa sin system prompt y conocimiento del ecosistema Hanzo/Lux/Zoo.
-- Alineamiento calibrado de rechazos (`zen7_align`) para reducir falsos positivos en tareas técnicas y de seguridad.
-- No se declaran capacidades de visión ni de audio en la información disponible.
+- Generacion de texto y razonamiento multi-paso.
+- Codificacion agentica con soporte nativo de tool calling sobre 19 herramientas MCP canonicas (fs, code, exec, git, fetch, workspace, browser, computer, ui, kai, think, plan, memory, tasks, tracker, coding, research, skills, hanzo).
+- Modo Freehand: ejecucion con harness minimo (prompt de runtime de ~165 palabras), timeouts gestionados por el modelo, contexto autogestionado y medidor por turno.
+- Soporte multilingue: ingles, chino y otros idiomas.
+- Identidad nativa sin system prompt y alineamiento calibrado de rechazo.
+- Integracion con hanzo-engine para aceleracion nativa en Metal, CUDA y ROCm, incluyendo decodificacion especulativa DFlash 2 y LSA.
 
 ## Casos de uso
 
-- Asistente de codificación en local: con ~3B parámetros activos y cuantización de 2 bits, puede ejecutarse en un portátil Apple Silicon para autocompletado, refactorización y explicación de código sin conexión a la nube.
-- Agente autónomo de terminal: gracias al soporte nativo de las herramientas exec, fs y git, puede orquestar tareas de mantenimiento de repositorios (crear ramas, aplicar parches, ejecutar tests) dentro de un pipeline controlado.
-- Automatización de navegación web: la herramienta browser y la de fetch permiten construir agentes que consulten documentación, extraigan datos y los resuman en un flujo multi-paso.
-- Gestión de contexto largo en asistentes conversacionales: la atención lineal Gated DeltaNet reduce el coste computacional en secuencias extensas, lo que lo hace adecuado para conversaciones multi-turno con historial amplio (la longitud exacta de contexto no está disponible).
-- Investigación y recuperación de información: las herramientas research y memory permiten construir un asistente que consulte fuentes, guarde hallazgos y mantenga estado entre sesiones.
-- Despliegue en entornos con restricciones de privacidad: al ser Apache 2.0 y ejecutable localmente en MLX, encaja en escenarios donde los datos no pueden salir del dispositivo (sanidad, legal, banca).
-- Prototipado de pipelines MCP: sirve como banco de pruebas para desarrolladores que implementan servidores MCP, ya que el modelo ya conoce el contrato de las 19 herramientas canónicas.
-- Evaluación de alineamiento en tareas de seguridad: el ajuste `zen7_align` lo hace útil para estudiar la calibración de rechazos en tareas técnicas legítimas frente a solicitudes dañinas.
+- Asistente de codificacion en local: con ~3B parametros activos y cuantizacion 2-bit, puede ejecutarse en un Mac con memoria unificada suficiente para tareas de autocompletado y refactorizacion asistida sin depender de la nube.
+- Agente MCP de automatizacion: el soporte nativo de las 19 herramientas canonicas permite construir agentes que ejecuten comandos, gestionen ficheros, consulten git o naveguen la web dentro de un mismo bucle de razonamiento.
+- Pipelines de CI/CD con tool calling: integrable en flujos que requieran invocar herramientas externas (code, exec, git) de forma estructurada mediante etiquetas tool_call.
+- Analisis de repositorios: el modo Freehand, con contexto autogestionado, encaja en tareas de exploracion de codebases donde el modelo decide cuando ampliar o recortar contexto.
+- Atencion tecnica especializada: su alineamiento calibrado reduce rechazos en consultas tecnicas y de seguridad benignas, lo que resulta util en soporte a desarrolladores.
+- Prototipado de agentes de investigacion: combinando las herramientas research, fetch y memory para tareas de recopilacion y sintesis de informacion.
+- Despliegue en hardware Apple: la variante MLX 2-bit (17,73 GB) permite servir el modelo en estaciones de trabajo Mac sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -57,44 +52,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 17,7 GB en cuantización de 2 bits; se necesita al menos esa cantidad de memoria unificada o VRAM, más overhead de ejecución (aproximadamente 18-20 GB en total).
-- GPU recomendadas: Apple Silicon con memoria unificada de 24 GB o superior (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max). Para CUDA, se requiere una GPU con al menos 24 GB de VRAM (RTX 3090/4090, A10G, L4 con 24 GB, A100 40/80 GB, H100) para acomodar los pesos en 2 bits; en 4 bits o precisión superior las necesidades crecen proporcionalmente.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) en 2 bits y en equipos Apple Silicon de 24 GB o más.
-- Opciones de despliegue: `hanzo-engine` (motor nativo con kernels Metal), `mlx-lm` (librería declarada), y variantes GGUF para llama.cpp/Ollama en el repositorio separado.
-- Latencia y throughput: no disponibles. La arquitectura MoE con ~3B activos y la decodificación especulativa DFlash 2 sugieren un throughput superior al de un modelo denso de 35B, pero no se aportan cifras.
+- VRAM/memoria estimada: 17,73 GB para esta variante MLX 2-bit; el repo ocupa 25 GB.
+- GPU recomendadas: no disponibles de forma explicita; la model card menciona aceleracion nativa en Metal, CUDA y ROCm mediante hanzo-engine.
+- Compatibilidad con GPU de consumo: la variante 2-bit esta pensada para Apple Silicon con memoria unificada; no se confirma soporte en GPUs de consumo NVIDIA/AMD para este formato concreto.
+- Opciones de despliegue: hanzo-engine (serve), mlx-lm (mlx_lm.generate); existe variante GGUF para llama.cpp/Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Zen 7 (35B-A3B) MLX 2-bit | 35B / ~3B (55,5B según safetensors) | no disponible | Apache 2.0 | Hugging Face (MLX 2-bit, MLX 4-bit, GGUF) |
-| Qwen3-30B-A3B | 30B / ~3B | 128K (según especificaciones públicas de la familia Qwen3) | Apache 2.0 | Hugging Face |
-| Mixtral 8x7B | 46,7B / ~12,9B | 32K | Apache 2.0 | Hugging Face |
-| DeepSeek-V2-Lite | 15,7B / ~2,4B | 32K | Model license | Hugging Face |
+| Zen 7 35B-A3B (MLX 2-bit) | 35B totales / ~3B activos (55,5B segun safetensors) | no disponible | Apache 2.0 | Hugging Face (MLX, GGUF) |
+| Zen 7 35B-A3B (MLX 4-bit) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Hugging Face |
+| Zen 7 35B-A3B (GGUF) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Hugging Face |
+| Zen 6 Nano (2B/4B/9B) | 2B, 4B, 9B | no disponible | no disponible | Hugging Face (MLX) |
 
-La comparación con Qwen3-30B-A3B es la más directa por tamaño y ratio de activación, aunque no se dispone de datos de benchmarks del modelo Zen 7 para contrastar rendimiento. Mixtral 8x7B y DeepSeek-V2-Lite sirven como referencia de la categoría MoE de tamaño medio, pero sus ratios de activación son distintos.
+No se dispone de datos de rendimiento comparativo con modelos de terceros de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre los 35B declarados y los 55,5B parámetros reales en safetensors: conviene verificar el recuento antes de dimensionar el hardware.
-- No se especifica la longitud de contexto soportada, lo que impide planificar despliegues con requisitos de ventana larga.
-- No hay benchmarks publicados ni evaluaciones independientes; el rendimiento real es desconocido.
-- El modelo está fuertemente orientado al ecosistema Hanzo (herramientas MCP propietarias, identidad nativa, motor `hanzo-engine`); su uso fuera de ese ecosistema puede requerir adaptación.
-- La cuantización de 2 bits implica una pérdida de precisión notable respecto a los pesos originales; puede degradar tareas de razonamiento fino o matemáticas.
-- Riesgo de alucinación no cuantificado; el autor no publica tasas de error.
-- Idiomas declarados limitados a inglés, chino y multilingual genérico; el rendimiento en castellano no está verificado.
-- Aunque la licencia es Apache 2.0, el modelo declara identidad y alineamiento integrados que pueden condicionar respuestas en dominios sensibles.
-- El ajuste `zen7_align` busca reducir sobrerrechazos, pero no se documentan sus límites ni su comportamiento ante solicitudes ambiguas.
+- La model card declara 35B parametros totales, pero los safetensors reportan 55.518.000.128; existe una discrepancia no aclarada.
+- Las capacidades avanzadas (bucle recurrente, DFlash 2, LSA) solo estan disponibles en hanzo-engine; las builds MLX ejecutan la red de un solo paso.
+- La longitud de contexto no se especifica, lo que dificulta planificar cargas con ventanas largas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de fiabilidad.
+- El alineamiento calibrado puede no cubrir todos los dominios sensibles; conviene validar el comportamiento en produccion.
+- La cuantizacion a 2 bits puede degradar la calidad frente a la variante 4-bit o a los pesos originales.
+- El soporte de idiomas declarado se limita a ingles, chino y "multilingue" sin detalle; el rendimiento en castellano no esta documentado.
+- Licencia Apache 2.0 permite uso comercial, pero las herramientas MCP y hanzo-engine tienen sus propias condiciones que conviene revisar.
+- El modelo tiene muy pocas descargas (78) y ningun like, lo que sugiere una adopcion temprana y escasa validacion por la comunidad.
 
 ## Enlaces
 
-- Hugging Face (esta variante): https://huggingface.co/zenlm/zen7-35b-a3b-mlx-2bit
+- Hugging Face: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-2bit
 - Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b
 - Variante GGUF: https://huggingface.co/zenlm/zen7-35b-a3b-GGUF
 - Variante MLX 4-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-4bit
-- Motor Hanzo Engine: https://github.com/hanzoai/engine
-- Repositorio Zen 7: https://github.com/hanzoai/zen7
+- Zen 6 Nano 2B MLX: https://huggingface.co/hanzoai/zen6-nano-2b-mlx
+- Zen 6 Nano 4B MLX: https://huggingface.co/hanzoai/zen6-nano-4b-mlx
+- Zen 6 Nano 9B MLX: https://huggingface.co/hanzoai/zen6-nano-9b-mlx
+- Repositorio hanzo-engine: https://github.com/hanzoai/engine
+- Repositorio zen7: https://github.com/hanzoai/zen7
 - Hanzo AI: https://hanzo.ai
-- HIPs (Hanzo Improvement Proposals): https://hips.hanzo.ai
+- HIPs Hanzo: https://hips.hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
-- ZIPS (Zoo Improvement Proposals): https://zips.zoo.ngo
+- ZIPs Zoo: https://zips.zoo.ngo

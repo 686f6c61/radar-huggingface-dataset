@@ -48,23 +48,29 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Next-word suggestion (model blended with the n-gram pack)",
+      "task": "Next-word suggestion (this model blended with the n-gram pack)",
       "dataset": "Common Voice everyday sentences, first 300 (CC0)",
       "metric": "right word in top 3 (word-level, case-insensitive)",
       "value": 25.04
     },
     {
-      "task": "Next-word suggestion (model blended with the n-gram pack)",
+      "task": "Next-word suggestion (this model blended with the n-gram pack)",
       "dataset": "FineWeb-2 test pages, first 300 sentences",
       "metric": "right word in top 3 (word-level, case-insensitive)",
       "value": 24.22
     },
     {
-      "task": "Next-word suggestion (model blended with the n-gram pack)",
-      "dataset": "Tatoeba held-out tenth (id % 10 == 0), first 300 sentences",
+      "task": "Next-word suggestion (this model blended with the n-gram pack)",
+      "dataset": "Tatoeba held-out tenth, first 300 sentences",
       "metric": "right word in top 3 (word-level, case-insensitive)",
       "value": 31.57
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Subreddit Finder | Discover Reddit Communities by Keyword",
+      "url": "https://www.nicheprowler.com/tools/reddit/subredditList",
+      "snippet": "Discover public Reddit communities that match your niche keyword, then validate them with deeper tools."
+    }
+  ]
 }

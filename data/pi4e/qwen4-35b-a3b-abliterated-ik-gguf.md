@@ -2,81 +2,86 @@
 
 ## Resumen
 
-`pi4e/Qwen4-35B-A3B-abliterated-IK-GGUF` es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario `pi4e` en Hugging Face. El nombre indica que se trata de una variante "abliterated" (es decir, con las direcciones de rechazo parcialmente eliminadas mediante edición de pesos) del modelo Qwen4-35B-A3B, presumiblemente un modelo de arquitectura Mixture of Experts (MoE) con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, según el sufijo A3B. El sufijo "IK" sugiere una cuantización realizada con herramientas de la familia ik_llama.cpp.
+Qwen4-35B-A3B-abliterated-IK-GGUF es una recuantización en formato GGUF de un modelo Qwen4 de 35.000 millones de parámetros con arquitectura MoE (35B totales, 3B activos), publicado por el usuario pi4e. Parte del modelo base SC117/Qwen4-35B-A3B-abliterated-UD-GGUF, que a su vez es una versión "abliterated" (sin los mecanismos de rechazo del alignment original) del Qwen4-35B-A3B de Alibaba. Esta recuantización está pensada específicamente para el runtime ik_llama.cpp, una bifurcación optimizada para CPU de llama.cpp.
 
-La model card publicada es prácticamente vacía: solo contiene la declaración de licencia Apache 2.0, sin descripción, sin especificaciones, sin datos de entrenamiento ni resultados de evaluación. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado el 10 de diciembre de 2026. No se dispone de información verificable sobre el modelo base original, los detalles de la ablación aplicada ni las recetas de cuantización empleadas.
+El interés de esta ficha reside en tres factores: el tamaño total (35B con solo 3B activos por token, lo que reduce el coste computacional en inferencia), la cuantización IQ4_KS aplicada a los expertos enrutados con pesos densos en Q8_0, y el uso de una imatrix específica para cargas agénticas. El resultado es un modelo de 20,4 GB en disco que puede ejecutarse en CPU con un consumo de memoria moderado, aunque a costa de perder los mecanismos de seguridad del modelo original.
 
-Por tanto, esta ficha se limita a documentar lo que es objetivamente constatable a partir de los metadatos del repositorio y a señalar explícitamente los numerosos datos no disponibles. Cualquier uso en producción debería ir precedido de una validación independiente del comportamiento del modelo, dado que la variante abliterated altera el comportamiento de rechazo y la model card no documenta el proceso.
+La licencia declarada es Apache 2.0, lo que permite uso comercial, pero el carácter "abliterated" implica que las salvaguardas del alignment original han sido eliminadas deliberadamente. El autor advierte explícitamente de que la responsabilidad sobre el uso recae en el usuario. No se dispone de información sobre idiomas soportados, datos de entrenamiento ni benchmarks en la documentación proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida del sufijo A3B del nombre); no confirmada en la model card |
-| Parametros totales | 35B (inferido del nombre); no confirmado en la model card |
-| Parametros activos | ~3B (inferido del sufijo A3B); no confirmado |
+| Arquitectura | Transformer MoE (mixture of experts) |
+| Parámetros totales | 35.037.607.040 (35B) |
+| Parámetros activos | 3B (aproximado, según nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
+| Tipos de cuantización | IQ4_KS (expertos enrutados) + Q8_0 (pesos densos); formato GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (compatible con ik_llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No hay información en la model card sobre la arquitectura interna, el proceso de entrenamiento, la composición del dataset, el número de tokens vistos ni las técnicas de alineación empleadas (RLHF, DPO u otras). El nombre del repositorio sugiere una arquitectura Mixture of Experts con 35B parámetros totales y aproximadamente 3B activos, pero este dato no está confirmado por el autor.
+El modelo subyacente es un transformer con arquitectura de mezcla de expertos (MoE): 35.000 millones de parámetros totales de los que aproximadamente 3.000 millones se activan por token. Esta configuración reduce el coste de inferencia respecto a un modelo denso del mismo tamaño, ya que solo una fracción de los expertos se computa en cada paso. La recuantización de pi4e aplica IQ4_KS a los expertos enrutados y Q8_0 a los pesos densos, una combinación que busca preservar la calidad de las capas densas (más sensibles a la cuantización agresiva) mientras comprime los expertos.
 
-El término "abliterated" hace referencia a una técnica de edición de pesos que proyecta fuera del espacio de activaciones la dirección asociada al rechazo de peticiones, de forma que el modelo deja de negarse a responder a ciertos tipos de prompts. El autor no documenta qué método concreto se ha aplicado, sobre qué checkpoint se ha realizado la ablación ni qué evaluación se ha llevado a cabo para medir el impacto en capacidades y seguridad. El sufijo "IK" apunta a una cuantización realizada con ik_llama.cpp, pero tampoco se especifican los niveles de cuantización disponibles.
+El proceso de cuantización utiliza la imatrix de Unsloth como referencia principal y, como alternativa, la "agentic imatrix" de ji-farthing, diseñada para cargas de trabajo agénticas. Los pesos MTP (multi-token prediction) y la tabla engram deben descargarse por separado, por ejemplo desde el repositorio de Unsloth. El modelo base es una versión "abliterated", lo que significa que se ha aplicado una técnica de eliminación de la dirección de rechazo en el espacio de activaciones, suprimiendo los comportamientos de negativa aprendidos durante el alignment. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperada por tratarse de un modelo de lenguaje, aunque no documentada.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking explícito: no disponible.
-- Visión o audio: no disponible.
-- Comportamiento abliterated: por construcción, se espera una reducción de los rechazos ante peticiones que el modelo base rechazaría, sin que el autor documente el alcance ni las consecuencias.
+- Generación de texto conversacional y de formato libre.
+- Razonamiento multi-paso y cadenas de pensamiento (el modelo base Qwen4 soporta etiquetas think, aunque no se detalla en esta ficha).
+- Generación de código y matemáticas (capacidad heredada del Qwen4 base, no verificada en esta recuantización).
+- Soporte de tool calling y function calling (heredado del modelo base, no confirmado en la documentación).
+- Capacidades agénticas: la imatrix alternativa está específicamente orientada a cargas agénticas, lo que sugiere un uso previsto en pipelines de agentes.
+- Modo "uncensored": ausencia deliberada de rechazos de seguridad.
+- Ejecución en CPU mediante ik_llama.cpp.
+- Capacidades multilingües: no disponibles en la documentación.
 
 ## Casos de uso
 
-Dada la ausencia de documentación, los casos de uso solo pueden plantearse como hipótesis que requieren validación previa:
-
-- Inferencia local en hardware de consumo: el formato GGUF y el tamaño activo reducido (~3B) permiten, en teoría, ejecutar el modelo en GPUs consumer con suficiente VRAM, aunque no se dispone de cifras concretas de consumo.
-- Experimentación en investigación sobre alineación y abliteration: el repositorio puede servir para estudiar cómo afecta la eliminación de la dirección de rechazo al comportamiento del modelo, comparándolo con el checkpoint original.
-- Prototipado rápido de aplicaciones de texto: gracias a la cuantización GGUF y a la licencia Apache 2.0, se puede integrar en prototipos sin restricciones comerciales, siempre que se valide su calidad.
-- Despliegue en entornos con recursos limitados: si se confirma el tamaño activo de ~3B, el modelo podría ofrecer un throughput alto en servidores modestos, aunque no hay mediciones publicadas.
-- Evaluación comparativa de cuantizaciones: al ser un GGUF de un modelo MoE, puede usarse para medir la degradación de calidad según el nivel de cuantización.
-- Filtrado y generación de contenido sin restricciones de rechazo: el comportamiento abliterated puede ser útil en tareas donde el modelo base rechaza peticiones legítimas, pero exige revisión humana y salvaguardas externas.
+- Inferencia en CPU sin GPU: el formato GGUF con IQ4_KS y el tamaño de 20,4 GB permiten ejecutar el modelo en servidores sin GPU, usando ik_llama.cpp con memoria RAM suficiente (aproximadamente 24-32 GB recomendados). Adecuado para entornos con restricciones de hardware.
+- Investigación sobre alignment y seguridad: al ser un modelo abliterated, sirve para estudiar qué comportamientos se eliminan y cómo afecta la supresión de la dirección de rechazo a la calidad general y a la calibración del modelo.
+- Generación de contenido sin filtros en entornos controlados: para aplicaciones de escritura creativa, guiones o generación de texto donde los rechazos del modelo original resultan un obstáculo, siempre con revisión humana posterior.
+- Pipelines agénticos en local: la imatrix orientada a agentes sugiere un uso previsto en tareas de razonamiento multi-paso con tool calling, ejecutables en infraestructura propia sin depender de APIs externas.
+- Prototipado y evaluación de MoE en CPU: útil para medir el rendimiento real de una arquitectura 35B-A3B cuantizada a 4 bits en hardware de consumo, comparando latencia y calidad frente a alternativas densas.
+- Fine-tuning y experimentación: al estar en GGUF y ser Apache 2.0, puede servir como base para experimentos de destilación o evaluación comparativa, aunque el fine-tuning directo sobre GGUF requiere conversión previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Como referencia orientativa, un modelo de 35B parámetros en GGUF requiere del orden de 20-40 GB de VRAM según el nivel de cuantización, pero esta cifra no está confirmada para este repositorio.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: probable en el caso de cuantizaciones agresivas y si se confirma el tamaño activo reducido, pero no verificado.
-- Opciones de despliegue: llama.cpp e ik_llama.cpp (por el sufijo IK); compatibilidad con Ollama, vLLM o TGI no confirmada.
+- VRAM/RAM estimada: el repositorio ocupa 20,4 GB; para inferencia en CPU se recomiendan al menos 24-32 GB de RAM para acomodar el modelo, la tabla engram y los pesos MTP descargados por separado.
+- GPU: no se especifican GPU recomendadas; el formato está orientado a ik_llama.cpp en CPU. Podría ejecutarse en GPU con llama.cpp si se dispone de al menos 20-24 GB de VRAM (RTX 3090, RTX 4090, A100, H100), aunque no es el caso de uso principal.
+- GPU de consumo: cabe en RTX 3090 y RTX 4090 (24 GB) si se carga completamente en VRAM, con margen ajustado.
+- Despliegue: ik_llama.cpp (runtime principal), llama.cpp y potencialmente Ollama si acepta el formato GGUF con esta cuantización. No se menciona soporte para vLLM o TGI en formato GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre el modelo base Qwen4-35B-A3B ni sobre variantes abliterated comparables para establecer una comparación rigurosa.
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| pi4e/Qwen4-35B-A3B-abliterated-IK-GGUF | 35B | 3B | no disponible | Apache 2.0 | GGUF (IQ4_KS + Q8_0) | Objeto de esta ficha; recuantización para ik_llama.cpp |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B | 3B | no disponible | Apache 2.0 | GGUF (UD-Q8_K_XL) | Modelo base de esta recuantización; mayor tamaño |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B | 3B | no disponible | Apache 2.0 | GGUF | Versión no abliterated; incluye imatrix y pesos MTP |
+| ji-farthing/Qwen4-35B-A3B-Uncensored-ik-llama-GGUF | 35B | 3B | no disponible | no disponible | GGUF (ik_llama.cpp) | Alternativa uncensored con imatrix agéntica |
 
 ## Limitaciones y advertencias
 
-- La model card está vacía: no hay documentación sobre arquitectura, entrenamiento, evaluación ni uso previsto.
-- El proceso de abliteration elimina parcialmente los mecanismos de rechazo, lo que puede facilitar la generación de contenido dañino, sesgado o inseguro; no se documenta ninguna salvaguarda.
-- Riesgo elevado de alucinación no cuantificado: no hay benchmarks que permitan estimar la fiabilidad factual.
-- No se especifican los idiomas soportados ni la longitud de contexto, lo que impide planificar su uso en aplicaciones multilingües o de contexto largo.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni asume responsabilidad sobre el comportamiento del modelo.
-- El repositorio tiene cero descargas y cero likes, sin evidencia de validación por parte de la comunidad.
-- Se recomienda encarecidamente validar el modelo de forma independiente antes de cualquier despliegue en producción.
+- Modelo abliterated: los mecanismos de rechazo han sido eliminados deliberadamente; puede generar contenido dañino, ofensivo o ilegal sin filtro. El autor declara que la responsabilidad de uso recae exclusivamente en el usuario.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad para esta recuantización; la cuantización IQ4_KS puede degradar ligeramente la precisión respecto al modelo en Q8.
+- Idiomas: no se dispone de información sobre cobertura multilingüe; no asumir soporte más allá del inglés sin verificación.
+- Contexto: no se ha especificado la longitud de contexto soportada; conviene verificar en el modelo base antes de usarlo en tareas de contexto largo.
+- Dependencias externas: los pesos MTP y la tabla engram deben descargarse por separado; sin ellos, el modelo puede no funcionar correctamente en ik_llama.cpp.
+- Licencia Apache 2.0: permite uso comercial, pero el carácter uncensored puede incumplir políticas de plataformas o normativas locales; revisar antes de desplegar en producción.
+- Compatibilidad: el formato está optimizado para ik_llama.cpp; otros runtimes pueden no interpretar correctamente la combinación IQ4_KS + Q8_0.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/pi4e/Qwen4-35B-A3B-abliterated-IK-GGUF
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Hugging Face: https://huggingface.co/pi4e/Qwen4-35B-A3B-abliterated-IK-GGUF
+- Modelo base: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Repositorio de Unsloth (imatrix y pesos MTP): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Imatrix agéntica de ji-farthing: https://huggingface.co/ji-farthing/Qwen4-35B-A3B-Uncensored-ik-llama-GGUF
+- ik_llama.cpp: no disponible en la información proporcionada

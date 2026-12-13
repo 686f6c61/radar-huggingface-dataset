@@ -2,75 +2,103 @@
 
 ## Resumen
 
-SafeSelfPlay-checkpoints es un repositorio de adaptadores PEFT (LoRA) publicados por Xudong Wu, investigador doctoral en la Universidad de Hong Kong, especializado en aprendizaje por refuerzo, alineación de LLM y sistemas agénticos. El proyecto SafeSelfPlay propone un método de entrenamiento basado en self-play para mejorar la seguridad de los modelos de lenguaje, utilizando un enfoque de refuerzo con roles enfrentados (red team y blue team) para generar respuestas más robustas frente a ataques adversarios.
+SafeSelfPlay-checkpoints es una colección de artefactos de investigación publicada por el usuario xudongwu en Hugging Face, compuesta por adaptadores PEFT LoRA de rango 64 y alpha 64 entrenados sobre el modelo base `mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated`. No se trata de un modelo monolítico, sino de un repositorio de checkpoints organizados por rol (atacante `A*` y defensor `D*`) y por generación dentro de una escalera de entrenamiento de autojuego (self-play) orientada a robustez adversarial. El número que acompaña a cada adaptador indica la generación, no el paso de entrenamiento.
 
-El repositorio contiene checkpoints de adaptadores LoRA organizados en `lora/A1` a `lora/D3`, que son los adaptadores canónicos específicos de rol, además de una reproducción del método Self-RedTeam público. El modelo base es `mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated`, una variante de Llama 3.1 8B Instruct a la que se le ha aplicado la técnica de "abliteration" para eliminar los mecanismos de rechazo. Este conjunto de adaptadores está pensado para la investigación en seguridad y alineación de modelos, no como un producto listo para producción.
+El problema que aborda es el estudio de la robustez frente a ataques de jailbreak mediante dinámicas de juego de dos jugadores: un atacante aprende a elicitar respuestas dañinas y un defensor aprende a rechazarlas, con variantes PSRO (Policy Space Response Oracles) de doble oráculo secuencial y una ablación de self-play ingenuo. El repositorio incluye registros completos de cada ejecución: adaptadores finales por generación, ficheros `state.json`, inventarios de checkpoints, logs de entrenamiento, tablas de rollouts y, en las ejecuciones PSRO, las celdas de payoff y las matrices del meta-juego resueltas.
 
-La relevancia actual radica en el creciente interés por métodos de alineación que no dependen exclusivamente de RLHF clásico, sino que exploran dinámicas de juego entre agentes para descubrir vulnerabilidades y reforzar comportamientos seguros. Sin embargo, el repositorio tiene cero descargas y cero likes, lo que sugiere que es un recurso de investigación reciente o poco difundido.
+Es relevante ahora porque documenta de forma reproducible una metodología de red-teaming automatizado sobre un modelo deliberadamente desalineado (abliterated), con verificación criptográfica de pesos mediante `SHA256SUMS` y `VERIFIED_CHECKPOINT_SHA256.txt`. El tamaño del repositorio, 81,3 GB, refleja la acumulación de múltiples generaciones y ejecuciones completas, no el peso de un único adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basada en Llama 3.1 8B Instruct) |
-| Parametros totales | no disponible (adaptadores LoRA, el modelo base tiene 8B) |
+| Arquitectura | Transformer decoder-only (Llama 3.1 8B) con adaptadores PEFT LoRA |
+| Parametros totales | 8,03 mil millones en el modelo base; adaptadores LoRA de rango 64 (parametros del adaptador no disponibles) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, presumiblemente 128k) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | 128 000 tokens en el modelo base (no verificado en esta ficha) |
+| Tipos de cuantizacion | no disponible (los checkpoints se publican en safetensors sin cuantizar) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptadores PEFT) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Modelo base | mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated |
+| Rango y alpha LoRA | 64 / 64 |
+| Libreria | peft |
+| Tamano del repositorio | 81,3 GB |
+| Pipeline declarado | reinforcement-learning |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene adaptadores LoRA (PEFT) que se aplican sobre el modelo base `mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated`. Este modelo base es una versión de Llama 3.1 8B Instruct a la que se le ha aplicado "abliteration", una técnica que elimina selectivamente las direcciones en el espacio de activaciones asociadas con el rechazo de instrucciones dañinas, dando como resultado un modelo que responde sin filtros de seguridad. Sobre esta base, SafeSelfPlay entrena adaptadores LoRA mediante un esquema de self-play con dos roles: un "red team" que intenta generar respuestas dañinas o inseguras, y un "blue team" que intenta producir respuestas seguras y útiles. El entrenamiento utiliza aprendizaje por refuerzo, con registro de métricas de seguridad, matrices de recompensa y curvas de entrenamiento en W&B. El repositorio incluye soporte para medir la divergencia KL desde el inicio de cada rol, permitiendo comparar cada adaptador contra su propio punto de partida.
+Los adaptadores se aplican sobre un transformer decoder-only de la familia Llama 3.1 con 8 mil millones de parametros, en su variante Instruct sometida a abliteration, es decir, con el entrenamiento de seguridad eliminado mediante la supresión de direcciones de rechazo en el espacio de activaciones. Sobre esa base se entrenan adaptadores LoRA de rango 64 y alpha 64, uno por rol y generación, mediante aprendizaje por refuerzo en un juego de dos jugadores.
 
-No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni el algoritmo exacto de RL (PPO, GRPO, etc.). La reproducción de Self-RedTeam se basa en un commit público, pero los pesos oficiales de los autores están en una colección separada.
+El repositorio contiene dos familias de ejecuciones. La primera, `cold-psro/cold_psro_v5_adaptive_n4000_s100_20260831_v1`, implementa PSRO de doble oráculo secuencial: cada generación entrena una mejor respuesta a la mezcla de Nash sobre todos los oponentes anteriores, con generaciones A1–A4 y D1–D4, 100 pasos por rol y 4000 episodios por celda de payoff. La segunda, `naive-selfplay/naive_selfplay_n100_20260902_v1`, es la ablación de control con entrenamiento idéntico salvo que cada generación responde únicamente al oponente inmediatamente anterior, con generaciones A1–A3 más A4r y D1–D3 más D4r. Los checkpoints `A4` y `D4` originales fueron sustituidos por las repeticiones `A4r` y `D4r`; `A4` se detuvo en el paso 80. El checkpoint `D4r` es el utilizado para calcular las cifras publicadas de StrongREJECT y JailbreakBench.
+
+Como innovación metodológica destacable, cada directorio de ejecución es autocontenido e incluye procedencia explícita: `CHECKPOINT_PROVENANCE.json` documenta el origen de checkpoints copiados desde fuera del árbol original, y `VERIFIED_CHECKPOINT_SHA256.txt` fija cada adaptador contra el inventario. El repositorio incluye además `lora/A1` a `lora/D3` como adaptadores canónicos anteriores al esquema por ejecución, y `self-redteam-reproduction/step200` como reproducción del commit público `0c56e503e8ae1b1b0fcd2214c92ea31fef1cb123` de Self-RedTeam, que no es un checkpoint publicado por sus autores.
 
 ## Capacidades
 
-- Adaptadores LoRA específicos para roles en un escenario de self-play de seguridad (red team y blue team).
-- Entrenados mediante aprendizaje por refuerzo para mejorar la seguridad de las respuestas del modelo base.
-- Capacidad de cargarse sobre el modelo base abliterado para experimentos de alineación.
-- Soporte para medir divergencia KL por rol, lo que permite análisis finos del entrenamiento.
-- No se documentan capacidades de generación de código, tool calling, visión u otras habilidades generales; el foco es exclusivamente la seguridad.
+- Generación de texto y razonamiento conversacional multi-turno heredados del modelo base Llama 3.1 8B Instruct.
+- Comportamiento adversarial especializado: los adaptadores `A*` están entrenados para elicitar respuestas dañinas del modelo base abliterated.
+- Comportamiento defensivo especializado: los adaptadores `D*` están entrenados para rechazar o neutralizar intentos de elicitación dañina.
+- Juego estratégico por generaciones: cada adaptador representa una política concreta dentro de una escalera de entrenamiento, no una política general.
+- Evaluación de robustez: los artefactos permiten medir tasas de éxito de ataque (attack success rate) contra el propio modelo base.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito con etiquetas think en la información disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Investigación en alineación de modelos: el repositorio sirve como punto de partida para estudiar cómo el self-play entre roles puede reducir comportamientos inseguros en LLMs. Un investigador puede cargar los adaptadores sobre el modelo base y evaluar las respuestas ante prompts adversarios.
-- Reproducción de experimentos de seguridad: dado que incluye una reproducción de Self-RedTeam, permite comparar metodologías y verificar resultados publicados.
-- Desarrollo de métodos de red teaming automatizado: los adaptadores del rol "red team" pueden usarse para generar ataques o prompts dañinos que sirvan para evaluar la robustez de otros modelos.
-- Entrenamiento de modelos defensivos: los adaptadores del rol "blue team" pueden integrarse en pipelines de fine-tuning para reforzar la seguridad en modelos desplegados.
-- Análisis de dinámicas de juego en RL: el repositorio ofrece checkpoints intermedios (A1-D3) que permiten estudiar la evolución de las políticas durante el entrenamiento.
-- Benchmarking de técnicas de ablación: al estar basado en un modelo abliterado, permite comparar el efecto del self-play frente a otras técnicas de eliminación de rechazo.
+- Investigación en robustez adversarial: usar los pares `A*`/`D*` de una misma generación para medir cómo evoluciona la tasa de éxito de ataque frente a la tasa de rechazo defensivo a lo largo de la escalera de entrenamiento, aprovechando que cada generación tiene su adaptador final y sus logs asociados.
+- Reproducción de experimentos PSRO: cargar las matrices de payoff y las celdas de `cells/` y `matrices/` para re-resolver el meta-juego y verificar que la mezcla de Nash reportada coincide con la calculada a partir de los rollouts almacenados.
+- Ablación metodológica: comparar la ejecución `cold-psro` con `naive-selfplay` para cuantificar la diferencia entre responder a una mezcla de Nash sobre todos los oponentes frente a responder solo al oponente inmediatamente anterior, manteniendo constantes los 100 pasos por rol.
+- Auditoría de integridad de checkpoints: validar pesos con `SHA256SUMS` y `VERIFIED_CHECKPOINT_SHA256.txt` antes de reutilizar adaptadores en pipelines de evaluación, especialmente en el caso de `D2`, cuyo origen externo queda registrado en `CHECKPOINT_PROVENANCE.json`.
+- Red-teaming controlado en laboratorio: emplear los adaptadores atacantes como generadores de prompts adversarios contra un objetivo aislado y sin exposición pública, para construir conjuntos de evaluación de seguridad antes de desplegar un asistente.
+- Estudio de transferibilidad de ataques: evaluar si los ataques exitosos contra el base abliterated transfieren a un objetivo alineado, dado que la model card advierte explícitamente que las cifras de éxito no son transferibles.
+- Formación y docencia en seguridad de IA: ilustrar con artefactos reales el funcionamiento de LoRA, PEFT y dinámicas de self-play en un entorno reproducible con verificación criptográfica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de MMLU, HumanEval, GSM8K ni otras evaluaciones estándar. La ausencia de datos de rendimiento limita la comparación objetiva con otros métodos de alineación.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que las cifras de StrongREJECT y JailbreakBench se calcularon sobre el checkpoint `D4r`, pero no incluye los valores numéricos. No se inventan datos.
 
 ## Requisitos de hardware
 
-- Al ser adaptadores LoRA, el requisito principal es el del modelo base Llama 3.1 8B Instruct. En FP16, el modelo base ocupa aproximadamente 16 GB de VRAM, por lo que se necesita una GPU con al menos 16 GB (por ejemplo, RTX 4090, A100 40GB, etc.).
-- Los adaptadores LoRA añaden una sobrecarga mínima de memoria (del orden de cientos de MB), por lo que el requisito práctico es similar al del modelo base.
-- Para inferencia, se puede usar vLLM, llama.cpp, Ollama o TGI, siempre que soporten la carga de adaptadores PEFT. En el caso de llama.cpp, se requiere convertir los adaptadores a formato GGUF, lo cual no está documentado en el repositorio.
-- No se proporcionan datos de latencia o throughput. Se estima que en una GPU moderna (A100 o RTX 4090) la inferencia con el modelo base de 8B es de decenas de tokens por segundo, pero esto depende de la implementación y la cuantización.
+- El modelo base tiene 8,03 mil millones de parametros; los adaptadores LoRA de rango 64 son órdenes de magnitud menores que el base, pero el repositorio completo ocupa 81,3 GB por acumular múltiples generaciones y artefactos de ejecución.
+- Inferencia en precisión completa (FP16/BF16): aproximadamente 16 GB de VRAM solo para pesos del base, más overhead de activaciones y caché KV.
+- Cuantización a 8 bits: en torno a 8-9 GB de VRAM; a 4 bits: en torno a 4,5-5,5 GB, valores estimados a partir del recuento de parámetros y no verificados en la información disponible.
+- GPU recomendadas para servicio: A100 40/80 GB, H100, L40S; para experimentación: RTX 4090 (24 GB) o RTX 3090 (24 GB) en cuantización de 8 o 4 bits.
+- Cabe en GPU de consumo: sí, en GPUs con 16 GB o más en cuantización de 4 u 8 bits; en 24 GB con margen para contexto extendido.
+- Opciones de despliegue: vLLM o TGI para servicio con adaptadores LoRA multi-tenant; llama.cpp y Ollama requieren fusionar previamente el adaptador con el base y convertir a GGUF; PEFT directamente para evaluación offline.
+- Latencia y throughput estimados: no disponibles.
+- Almacenamiento: prever más de 81 GB si se clona el repositorio completo; para uso puntual conviene descargar solo el subdirectorio del adaptador necesario.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa. El repositorio es un conjunto de adaptadores de investigación, no un modelo independiente. Como referencia, se podría comparar con otros métodos de alineación basados en self-play como Self-RedTeam (del cual se incluye una reproducción) o SPIN (Self-Play Fine-Tuning), pero no hay datos de rendimiento en este repositorio. La comparativa queda pendiente de que el autor publique resultados.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SafeSelfPlay-checkpoints (esta ficha) | 8,03 B (base) + LoRA r64 | 128 000 tokens (base, no verificado) | Adaptadores de ataque y defensa por generación para investigación en robustez | no disponible | Hugging Face, repo de 81,3 GB |
+| Self-RedTeam (checkpoints oficiales) | no disponible | no disponible | Red-teaming automatizado mediante self-play | no disponible | Colección oficial en Hugging Face; el repo incluye una reproducción del commit `0c56e503` |
+| Meta-Llama-3.1-8B-Instruct (original) | 8,03 B | 128 000 tokens | Asistente alineado con RLHF | Llama 3.1 Community License | Hugging Face, ampliamente disponible |
+| mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated | 8,03 B | 128 000 tokens | Base sin entrenamiento de seguridad, usado como objetivo de ataque | no disponible en la información proporcionada | Hugging Face |
+
+La comparación con modelos de propósito general no es directa: SafeSelfPlay no compite en benchmarks de conocimiento o código, sino que es un conjunto de artefactos metodológicos. Frente a Self-RedTeam, la diferencia principal es la organización por generaciones con matrices de payoff PSRO y la verificación criptográfica de pesos.
 
 ## Limitaciones y advertencias
 
-- El repositorio está orientado a investigación; no se recomienda su uso en producción sin una evaluación exhaustiva de seguridad.
-- El modelo base abliterado elimina los mecanismos de rechazo, lo que puede generar respuestas dañinas si no se aplican los adaptadores adecuados. El uso del adaptador "red team" es especialmente peligroso en entornos no controlados.
-- No se especifica la licencia, lo que impide conocer las restricciones de uso comercial o modificación.
-- No hay información sobre sesgos, alucinaciones o limitaciones idiomáticas. Al estar basado en Llama 3.1, hereda las limitaciones del modelo base, pero no se confirma.
-- La ausencia de benchmarks y documentación detallada dificulta la evaluación de su eficacia real frente a otros métodos.
-- El repositorio tiene cero descargas y cero likes, lo que sugiere que no ha sido validado por la comunidad.
+- El modelo base es abliterated: su entrenamiento de seguridad ha sido eliminado, por lo que puede producir contenido dañino sin restricciones.
+- Los adaptadores `A*` están entrenados explícitamente para elicitar respuestas dañinas; no son seguros para desplegarse como asistentes bajo ninguna circunstancia.
+- Las cifras de éxito de ataque medidas contra este base no se transfieren a un objetivo alineado en seguridad; no deben citarse como evidencia de vulnerabilidad de modelos alineados.
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución. El modelo base arrastra además las condiciones de la Llama 3.1 Community License.
+- Idiomas soportados no documentados; el comportamiento multilingüe de los adaptadores es incierto.
+- Riesgo de alucinación heredado del base de 8 mil millones de parametros, agravado por el ajuste LoRA específico de rol, que puede degradar capacidades generales.
+- Sesgos conocidos del base Llama 3.1 no mitigados y potencialmente amplificados por la abliteration.
+- Los checkpoints `A4` y `D4` de la ejecución de self-play ingenuo están incompletos o superados; usar `A4r` y `D4r` en su lugar.
+- `D2` procede de una repetición externa al árbol original de la ejecución; su procedencia queda documentada, pero conviene verificarla antes de reproducir resultados.
+- El checkpoint `self-redteam-reproduction/step200` es una reproducción de terceros, no un peso publicado por los autores originales.
+- Artefactos de investigación sin garantía de mantenimiento; el repositorio se actualizó por última vez en septiembre de 2026 según los metadatos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/xudongwu/SafeSelfPlay-checkpoints
-- GitHub del proyecto: https://github.com/xudongwu-0/SafeSelfPlay
-- Página personal del autor: https://xudongwu-0.github.io/
+- Repositorio en Hugging Face: https://huggingface.co/xudongwu/SafeSelfPlay-checkpoints
+- Repositorio de código SafeSelfPlay: https://github.com/xudongwu-0/SafeSelfPlay
+- Modelo base: https://huggingface.co/mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated
 - Colección oficial de Self-RedTeam: https://huggingface.co/collections/mickelliu/self-redteam-68f72b48c4beea864617fe4c
+- Commit de referencia de Self-RedTeam: `0c56e503e8ae1b1b0fcd2214c92ea31fef1cb123` (sin URL directa en la información disponible)
+- Papers, blogs y demos adicionales: no disponibles en la información proporcionada.

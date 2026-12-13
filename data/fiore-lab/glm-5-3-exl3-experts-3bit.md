@@ -2,107 +2,102 @@
 
 ## Resumen
 
-`fiore-lab/GLM-5.3-EXL3-Experts-3bit` es un banco de expertos enrutados (*routed experts*) del modelo GLM-5.3 de Z.AI (755B parámetros, arquitectura identificada en la model card como `glm_moe_dsa`), cuantizados a 3 bits con EXL3 por Fiore-lab a partir de `zai-org/GLM-5.3-BF16` (revisión `9d2398f`). No es un modelo autónomo: el repositorio contiene únicamente los expertos enrutados de las capas 3 a 77 en 75 ficheros `safetensors`, y necesita los pesos de atención, expertos compartidos, embeddings y capa MTP del checkpoint de la receta (`fiore-lab/GLM-5.3-EXL3-8x-DGX-Sparks` o `fiore-lab/GLM-5.3-EXL3-4x-DGX-Sparks`) para poder ejecutarse.
+GLM-5.3-EXL3-Experts-3bit es un banco de pesos cuantizados de los expertos enrutados (routed experts) del modelo zai-org/GLM-5.3, un transformer MoE de 755.000 millones de parametros con arquitectura `glm_moe_dsa`. Lo publica fiore-lab, un laboratorio independiente que no es el autor original del modelo base, como parte de un sistema de despliegue distribuido sobre estaciones DGX Spark denominado Expert Atlas. No se trata de un modelo autonomo: contiene unicamente los expertos enrutados de las capas 3 a 77, cuantizados a 3 bits con el formato EXL3, y necesita cargarse junto con los pesos Base (atencion, expertos compartidos, embeddings y capa MTP) para funcionar.
 
-Forma parte de un conjunto de cuatro bancos (2, 3, 4 y 5 bits) sobre los que la receta *Expert Atlas* carga cada experto con la anchura que se elija, lo que permite ajustar el compromiso entre memoria y fidelidad sin recuantizar. El interés actual es práctico: hace viable desplegar un MoE de 755B en clústeres pequeños de DGX Spark, un escenario que con pesos BF16 queda fuera de alcance.
+El problema que resuelve es el de servir un modelo de 755B en hardware de gama relativamente asequible (cuatro u ocho DGX Spark) mediante cuantizacion agresiva por experto y paralelismo tensorial precalculado. Cada experto ya viene cortado en ocho particiones tensor-parallel, de modo que el despliegue no requiere recuantizar ni repartir pesos en tiempo de ejecucion. El banco ocupa 277,9 GB (258,8 GiB) y es obligatorio desde la release r3.3-102 de la receta: junto con los pesos Base necesita 299,1 GB de disco por nodo.
 
-El banco ocupa 277,9 GB (258,8 GiB) y está pre-cortado en ocho particiones de paralelismo tensorial, pensadas para cuatro u ocho nodos DGX Spark. La fidelidad declarada frente al modelo original es una divergencia KL de 0,0203, medida sobre cuatro textos de 8.192 tokens.
+Es relevante ahora porque demuestra una via practica para inferir modelos frontera de escala 755B fuera de clusters de datacenter, aceptando una degradacion medible de calidad (divergencia KL de 0,0203 frente al original en BF16/FP32) a cambio de una huella de memoria mucho menor. La cuantizacion a 3 bits se presenta como el punto de equilibrio del sistema: 2 bits degrada demasiado y 5 bits no aporta ganancia medible frente a 4.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `glm_moe_dsa` (MoE con expertos enrutados y expertos compartidos), según la model card del modelo base |
-| Parámetros totales | 755B (modelo base GLM-5.3) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer MoE (`glm_moe_dsa`) del modelo base; este repo contiene solo los expertos enrutados cuantizados |
+| Parametros totales | 755 000 millones (modelo base completo) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3 a 3 bits con codebook `mcg` para los expertos enrutados; bancos hermanos de 2, 4 y 5 bits disponibles por separado |
-| Idiomas soportados | no disponible (la model card existe en inglés, japonés y chino, pero no documenta los idiomas del modelo) |
-| Licencia | GLM-5.3 License (`license: other`, `license_name: glm-5.3`), Copyright (c) 2026 Z.AI; el código de la receta es Apache-2.0 y se licencia por separado |
-| Formato de pesos | `safetensors` (EXL3), 75 ficheros `experts-layer-003` … `experts-layer-077`, más manifiesto `glm53-exl3-experts-3bit.json` con tamaños, cabeceras y sha256 |
+| Tipos de cuantizacion | EXL3 a 3 bits, codebook mcg, con particiones tensor-parallel de 8 vias precalculadas |
+| Idiomas soportados | no disponible |
+| Licencia | GLM-5.3 License (Copyright 2026 Z.AI); el codigo de la receta es Apache-2.0 |
+| Formato de pesos | safetensors (75 ficheros `experts-layer-003` a `077.safetensors`) mas manifiesto JSON |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena nada: es un artefacto de cuantización. Los expertos enrutados del GLM-5.3 en BF16 se convirtieron a EXL3 de 3 bits con codebook `mcg` usando exllamav3 1.6.1 y los datos de calibración por defecto de la herramienta (250 filas de 2.048 tokens). Después, cada experto se cortó en ocho particiones de paralelismo tensorial por baldosas completas, sin recuantización posterior, de modo que el resultado sirve tanto para despliegues de cuatro como de ocho DGX Spark. El manifiesto JSON permite verificar tamaño, cabecera y hash de cada fichero antes de cargar una capa.
+El modelo subyacente es un transformer con mezcla de expertos de 755B parametros. Este repositorio no incluye el modelo completo: solo los expertos enrutados de las capas 3 a 77, cada uno cuantizado a 3 bits con exllamav3 1.6.1 y codebook mcg. La calibracion se hizo con los datos por defecto de exllamav3 (250 filas de 2048 tokens). Posteriormente cada experto se corto en ocho particiones tensor-parallel por tiles completos, sin recuantizacion, para que el reparto entre nodos sea determinista.
 
-La arquitectura subyacente es un transformer disperso por mezcla de expertos (`glm_moe_dsa`) con expertos compartidos, capa MTP y atención propia del GLM-5.3; los detalles de composición del dataset de preentrenamiento, número de tokens, uso de RLHF/DPO y cualquier innovación de atención del modelo base no están disponibles en la información proporcionada. La innovación documentada aquí es la *Expert Atlas*: cargar cada experto a una anchura distinta en función de su sensibilidad, en lugar de aplicar una cuantización uniforme.
+El resto de componentes (atencion, expertos compartidos, embeddings y capa MTP de prediccion multi-token) provienen de los pesos Base de la receta, no de este banco. El manifiesto `glm53-exl3-experts-3bit.json` registra tamano, cabecera y sha256 de cada fichero, y la herramienta `tf-glm53 verify-banks 3` los comprueba en cada nodo antes de cargar una capa. No se dispone de informacion sobre el dataset de preentrenamiento, el numero de tokens ni las etapas de RLHF o DPO del modelo original.
 
 ## Capacidades
 
-- El repositorio no añade capacidades: hereda las del checkpoint GLM-5.3 con el desplazamiento de distribución medido (KL 0,0203 frente al original en FP32).
-- Generación de texto, razonamiento, código y matemáticas: no disponible en la información proporcionada (no se documentan evaluaciones de capacidad del modelo base).
-- Soporte de *tool calling* / *function calling*: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo *thinking*, visión, audio): no disponible.
-- Capacidad operativa específica: permite seleccionar la anchura de cuantización por experto en tiempo de despliegue mediante la receta, con verificación criptográfica de los ficheros cargados.
+- Generacion de texto y razonamiento: heredadas del modelo base GLM-5.3, aunque la ficha del banco no las detalla.
+- Codigo: la evaluacion de divergencia KL incluye dos textos de codigo, lo que indica uso previsto en ese dominio.
+- Prediccion multi-token: el modelo base incluye una capa MTP, que suele emplearse para decodificacion especulativa.
+- Despliegue distribuido: soporte nativo de paralelismo tensorial de 8 vias por experto, pensado para cuatro u ocho DGX Spark.
+- Mezcla de anchos por experto: el sistema Expert Atlas permite cargar cada experto a 2, 3, 4 o 5 bits combinando bancos.
+- No disponible: soporte de tool calling, capacidades de agente, vision, audio, modo thinking o cobertura multilingue no se documentan en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue on-premise de un MoE de 755B en un clúster de cuatro u ocho DGX Spark: el banco está pre-cortado en ocho particiones tensoriales y la receta `tf-glm53` lo distribuye y verifica nodo a nodo, lo que evita tener que shardear manualmente 277,9 GB de expertos.
-- Investigación sobre cuantización de MoE: comparar la fidelidad de 2, 3, 4 y 5 bits con el mismo *harness* (divergencias KL de 0,0517 / 0,0203 / 0,0127 / 0,0114) para estudiar qué expertos toleran menos bits.
-- Experimentos de asignación mixta de anchura: la receta permite fijar anchuras distintas por experto al mismo presupuesto de memoria; la model card documenta que las mezclas con expertos a 2 bits se alejan un 13-30 % más de la referencia.
-- Entornos con requisitos de soberanía del dato o air-gapped: al ser pesos descargables y verificables por sha256, el despliegue puede hacerse sin dependencia de APIs externas, siempre que se cumpla la licencia GLM-5.3.
-- Evaluación de infraestructura de inferencia: medir latencia y throughput de exllamav3 sobre clústeres DGX Spark con un modelo de 755B, usando los bancos como variable de control de memoria.
-- Reproducibilidad de artefactos: el manifiesto con hash por fichero permite auditar que los pesos servidos en producción son exactamente los publicados, algo relevante en pipelines regulados.
-- Servicio de inferencia en producción: solo si el stack utiliza exllamav3 (formato EXL3); no se documenta compatibilidad con otros motores.
+- Inferencia de un modelo de 755B en hardware de sobremesa distribuido: cuatro u ocho DGX Spark con 299,1 GB de disco por nodo permiten servir GLM-5.3 sin acceso a un cluster de datacenter, gracias a los expertos a 3 bits y a las particiones tensor-parallel precalculadas.
+- Experimentacion academica con modelos frontera: investigadores sin presupuesto de GPU de gama alta pueden reproducir el banco desde los pesos BF16 con las herramientas de la receta y estudiar el efecto de la cuantizacion por experto.
+- Evaluacion de tecnicas de cuantizacion: el banco publica divergencias KL por ancho (2, 3, 4 y 5 bits), lo que permite comparar estrategias de mezcla de anchos con una metrica objetiva.
+- Generacion de codigo asistida: los textos de calibracion y evaluacion incluyen codigo, y el modelo base esta orientado a tareas de programacion; el despliegue en DGX Spark facilita un entorno de desarrollo local con modelos de gran escala.
+- Procesamiento de documentos largos: la ventana de contexto del modelo base (no disponible en esta ficha) y la capa MTP favorecen tareas de resumen y extraccion sobre corpus extensos, siempre que el hardware lo soporte.
+- Servicio interno de chat y razonamiento: equipos que ya dispongan de estaciones DGX Spark pueden montar un endpoint interno con `tf-glm53 deploy` y el panel de control de la receta, manteniendo los datos fuera de la nube.
+- Investigacion sobre degradacion por cuantizacion: el banco permite medir como afecta el ancho de los expertos a la distribucion de salida, con un punto de referencia claro (BF16 en FP32) y una linea base de error de 0,009.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de calidad es la divergencia KL frente a las distribuciones del modelo original en BF16 ejecutado en FP32 por la implementación oficial (transformers), sobre cuatro textos de 8.192 tokens (dos en inglés, dos de código), posiciones 6.144 a 8.190, con todos los expertos enrutados a una misma anchura y el resto de pesos de la receta, en cuatro DGX Spark (el valor de 5 bits, en ocho):
+La model card no publica benchmarks convencionales (MMLU, HumanEval, GSM8K). El unico dato de calidad es la divergencia KL frente a las distribuciones de salida del modelo original en BF16 ejecutado en FP32, medida sobre cuatro textos de 8192 tokens (dos en ingles, dos de codigo), posiciones 6144 a 8190, en cuatro DGX Spark (asterisco indica ocho):
 
-| Anchura de expertos enrutados | Divergencia KL |
+| Ancho de expertos enrutados | Divergencia KL |
 |---|---|
 | Todos a 2 bits | 0,0517 |
 | Todos a 3 bits (este banco) | 0,0203 |
 | Todos a 4 bits | 0,0127 |
-| Todos a 5 bits | 0,0114 (medido en ocho Sparks) |
-| Referencia: pesos BF16 oficiales calculados en BF16 en lugar de FP32 | ≈ 0,009 |
+| Todos a 5 bits | 0,0114 * |
+
+Como referencia, los pesos oficiales en BF16 calculados en BF16 en lugar de FP32 se desvian del mismo referencia en aproximadamente 0,009. Mezclar anchos con expertos a 2 bits resulto entre un 13 % y un 30 % peor que una mezcla sin ellos; subir expertos a 5 bits compensando con otros a 3 bits no aporto ganancia medible.
 
 ## Requisitos de hardware
 
-- Almacenamiento y memoria: el banco de expertos ocupa por sí solo 277,9 GB (258,8 GiB); hay que sumar atención, expertos compartidos, embeddings y capa MTP del checkpoint de la receta, por lo que el peso total en memoria supera esa cifra.
-- GPU: el caso documentado es un clúster de cuatro u ocho NVIDIA DGX Spark (memoria unificada por nodo), con las particiones tensoriales ya preparadas para ambos tamaños. No cabe en ninguna GPU de consumo ni en una A100/H100 de 80 GB por sí sola.
-- GPU de consumo: no viable con este banco; requeriría los bancos de menor anchura combinados con un subconjunto del modelo, algo que la model card no documenta.
-- Opciones de despliegue: exllamav3 1.6.1 o superior y la receta `fiore-labo/fiore-glm5.3` (release r3-102 o posterior) con `tf-glm53 deploy`, `tf-glm53 verify-banks 3` y el panel de control. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Verificación: `tf-glm53 verify-banks 3` comprueba cada fichero contra el manifiesto en cada nodo; tarda minutos y se ejecuta a baja prioridad.
-- Latencia y throughput: no disponible.
+- Disco: 277,9 GB (258,8 GiB) para este banco; 299,1 GB por nodo junto con los pesos Base.
+- Nodos: cuatro u ocho DGX Spark, con el banco descargado en cada nodo.
+- VRAM: no disponible de forma explicita; el diseno asume reparto tensor-parallel de 8 vias entre los nodos.
+- GPU consumer: no cabe en una GPU consumer individual; el sistema esta pensado para el SoC GB10 de DGX Spark.
+- Despliegue: herramientas propias de la receta Expert Atlas-GLM5.3 (`tf-glm53 deploy`, `tf-glm53 verify-banks`, panel de control); requiere exllamav3 1.6.1 o compatible y la release r3-102 o posterior.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks que permitan comparar con modelos de otras familias. La comparación relevante es interna al conjunto de bancos y al modelo original:
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM-5.3-EXL3-Experts-3bit (este) | 755B (solo expertos) | no disponible | EXL3 3 bits | GLM-5.3 License | Hugging Face, requiere pesos Base |
+| zai-org/GLM-5.3 (BF16) | 755B | no disponible | BF16 | GLM-5.3 License | Hugging Face |
+| fiore-lab/GLM-5.3-EXL3-Experts-2bit | 755B (solo expertos) | no disponible | EXL3 2 bits | GLM-5.3 License | Hugging Face |
+| fiore-lab/GLM-5.3-EXL3-Experts-4bit | 755B (solo expertos) | no disponible | EXL3 4 bits | GLM-5.3 License | Hugging Face |
 
-| Artefacto | Formato / bits de expertos | Divergencia KL | Tamaño | Licencia |
-|---|---|---|---|---|
-| `zai-org/GLM-5.3-BF16` (original) | BF16, sin cuantizar | referencia (≈ 0,009 de ruido BF16 vs FP32) | no disponible | GLM-5.3 License |
-| `fiore-lab/GLM-5.3-EXL3-Experts-2bit` | EXL3, 2 bits | 0,0517 | no disponible | GLM-5.3 License |
-| Este repositorio | EXL3, 3 bits | 0,0203 | 277,9 GB | GLM-5.3 License |
-| Banco de 4 bits | EXL3, 4 bits | 0,0127 | no disponible | GLM-5.3 License |
-| Banco de 5 bits | EXL3, 5 bits | 0,0114 | no disponible | GLM-5.3 License |
-| `fiore-lab/GLM-5.3-EXL3-8x-DGX-Sparks` | EXL3, checkpoint completo para ocho Sparks | no disponible | no disponible | GLM-5.3 License |
-| `fiore-lab/GLM-5.3-EXL3-4x-DGX-Sparks` | EXL3, checkpoint completo para cuatro Sparks | no disponible | no disponible | GLM-5.3 License |
-
-Según la model card, bajar expertos a 2 bits para compensar memoria empeora la fidelidad entre un 13 % y un 30 %, y subir a 5 bits desplazando otros a 3 bits no aporta mejora medible, mientras que sí incrementa la memoria necesaria.
+No se dispone de datos para comparar con modelos de otras familias (por ejemplo, alternativas MoE de escala similar) porque la informacion proporcionada no los menciona.
 
 ## Limitaciones y advertencias
 
-- No es un modelo ejecutable por sí solo: sin el checkpoint de la receta (atención, expertos compartidos, embeddings y MTP) no produce inferencia.
-- Solo contiene las capas 3 a 77 de expertos enrutados; las capas fuera de ese rango y el resto de componentes dependen del checkpoint complementario.
-- La licencia es GLM-5.3 License (`other`), no Apache ni MIT: las condiciones de uso comercial deben consultarse en el fichero `LICENSE` y en la model card del checkpoint de la receta; no se detallan en la información disponible.
-- La cuantización introduce un sesgo medible: KL 0,0203 frente a ≈ 0,009 del propio redondeo BF16, es decir, más del doble de desviación que el ruido numérico de referencia. No se documenta el impacto en tareas concretas (código, matemáticas, multilingüe).
-- La medición de KL se hizo sobre cuatro textos de 8.192 tokens en inglés y código: no cubre otros idiomas ni dominios, y el resultado de 5 bits se obtuvo en una configuración de hardware distinta (ocho Sparks).
-- Riesgo de alucinación y sesgos: no evaluado en la información proporcionada; debe asumirse el comportamiento del modelo base más el desplazamiento por cuantización.
-- Idiomas y longitud de contexto no documentados: no se puede garantizar soporte multilingüe ni ventanas largas sin verificación empírica.
-- Dependencia fuerte de un stack concreto: exllamav3 y la receta `fiore-glm5.3` (r3-102 o posterior); no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI.
-- Volumen de descarga muy alto (277,9 GB por nodo) y verificación por hash en cada nodo antes de arrancar; un despliegue mal planificado falla antes de iniciar, por diseño.
-- Adopción nula y validación externa inexistente: 0 descargas y 0 *likes* en el momento de la consulta; la búsqueda web realizada no devolvió resultados técnicos relevantes sobre este repositorio.
+- No es un modelo autonomo: sin los pesos Base de fiore-lab el banco no puede cargarse ni ejecutarse.
+- Dependencia de una receta concreta: requiere Expert Atlas-GLM5.3 r3-102 o posterior y una version compatible de exllamav3; no funciona con vLLM, llama.cpp u Ollama de forma directa.
+- Degradacion medible: la divergencia KL de 0,0203 es mas del doble que el ruido de referencia de BF16 (0,009), por lo que puede haber diferencias en tareas sensibles a la precision.
+- Calibracion limitada: solo 250 filas de 2048 tokens con los datos por defecto de exllamav3, lo que puede sesgar el comportamiento en dominios alejados de esa distribucion.
+- Licencia restrictiva: la GLM-5.3 License no es una licencia open source estandar; hay que revisar sus terminos para uso comercial.
+- Idiomas y sesgos: no se documentan los idiomas soportados ni los sesgos conocidos del modelo base.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Madurez: el repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que sugiere una adopcion muy temprana.
+- Hardware especifico: el diseno asume DGX Spark; no se documenta soporte para otras plataformas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fiore-lab/GLM-5.3-EXL3-Experts-3bit
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3
-- Pesos BF16 de origen: https://huggingface.co/zai-org/GLM-5.3-BF16
-- Receta y código (Apache-2.0): https://github.com/fiore-labo/fiore-glm5.3
-- Checkpoint complementario para 8 DGX Spark: https://huggingface.co/fiore-lab/GLM-5.3-EXL3-8x-DGX-Sparks
-- Checkpoint complementario para 4 DGX Spark: https://huggingface.co/fiore-lab/GLM-5.3-EXL3-4x-DGX-Sparks
-- No se han encontrado papers, blogs ni demos adicionales en la búsqueda web realizada.
+- Pesos BF16 del modelo base: https://huggingface.co/zai-org/GLM-5.3-BF16
+- Pesos Base de la receta: https://huggingface.co/fiore-lab/GLM-5.3-EXL3-Base
+- Checkpoint completo 8x DGX Spark: https://huggingface.co/fiore-lab/GLM-5.3-EXL3-8x-DGX-Sparks
+- Checkpoint completo 4x DGX Spark: https://huggingface.co/fiore-lab/GLM-5.3-EXL3-4x-DGX-Sparks
+- Repositorio de la receta: https://github.com/fiore-labo/ExpertAtlas-GLM5.3
+- Guia de generacion de pesos: https://github.com/fiore-labo/ExpertAtlas-GLM5.3/blob/main/glm53/weights/README.md

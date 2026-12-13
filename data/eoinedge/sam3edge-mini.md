@@ -2,99 +2,116 @@
 
 ## Resumen
 
-sam3edge-mini (publicado por eoinedge) es una conversión a ONNX y cuantización a 8 bits del modelo SAM 3 de Meta (facebook/sam3), orientada a ejecución en CPU ARM y NPU Hexagon de placas Qualcomm como la Rubik Pi 3 (QCS6490) o la QCS8300. No entrena pesos nuevos: toma los pesos originales de SAM 3 y los encoders destilados de EfficientSAM3, los exporta a grafos ONNX, los cuantiza y los reempaqueta en dos niveles de calidad (quality tier y fast tier) para que quepan y corran en placas sin GPU.
+sam3edge-mini es una versión destilada y cuantizada a int8 del detector con prompts de texto de SAM 3 (facebook/sam3), empaquetada en ONNX para ejecutarse sin PyTorch en placas ARM, CPUs x86, GPUs NVIDIA y NPUs Hexagon de Qualcomm. El modelo recibe una imagen y una frase nominal corta ("red bus", "person wearing a helmet") y devuelve cajas, puntuaciones y, opcionalmente, máscaras de instancia para cada objeto detectado. Lo publica el usuario eoinedge y no entrena nada nuevo: convierte, cuantiza y empaqueta los pesos originales de SAM 3 junto con los encoders destilados de EfficientSAM3.
 
-El modelo resuelve detección y segmentación de instancias guiada por texto ("open-vocabulary"): se le pasa una imagen y una frase nominal corta ("red bus", "person wearing a helmet") y devuelve caja, puntuación y máscara por instancia, con el codificador de texto ejecutándose en la propia placa. El repositorio contiene 524.435.764 parámetros en safetensors y ocupa 3,1 GB, con variantes de 336 px y 672 px para el nivel de calidad y 1008 px para el nivel rápido.
+Su relevancia está en el despliegue: reduce los 860M parámetros de SAM 3 a 524M (445M de ellos en 8 bits) en los bundles de calidad, o a 93M en el bundle rápido, con un consumo de memoria de entre 0,7 GB y 1,9 GB y un peso en disco de 0,4 GB a 0,8 GB. Eso permite segmentación abierta de vocabulario y detección zero-shot en hardware sin GPU, con latencias de 1,4 s a 4,3 s en una Rubik Pi 3 (Qualcomm QCS6490) para la primera frase de una imagen.
 
-Es relevante porque la mayoría de las 34 conversiones cuantizadas de SAM 3 en Hugging Face son el modelo completo de 848 M de parámetros a 1008 px, pensadas para GPU, móvil o Apple Silicon. sam3edge-mini apunta explícitamente a CPU ARM y NPU Qualcomm, un nicho con pocas alternativas publicadas y con cifras de latencia y memoria medidas en placa.
+La arquitectura subyacente es la de SAM 3: un encoder de imagen, un encoder de texto y un decodificador que produce cajas y máscaras. El proyecto ofrece tres bundles (quality-672, quality-336 y fast-1008) con distintos compromisos entre resolución, precisión y velocidad, y una API mínima en Python sobre ONNX Runtime, numpy y Pillow.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de segmentación (SAM 3) con encoder de imagen EfficientViT-B1 destilado en el nivel rápido; exportado a grafos ONNX |
-| Parámetros totales | 524.435.764 |
+| Arquitectura | SAM 3 (encoder de imagen + encoder de texto + decodificador de detección/segmentación), exportado a ONNX |
+| Parámetros totales | 524.435.764 (bundles de calidad); 93M en el bundle rápido |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; resolución de entrada 336 px, 672 px o 1008 px según variante) |
-| Tipos de cuantización | Pesos de 8 bits (int8) en el encoder de imagen del nivel de calidad; encoder de imagen en float y una variante de punto fijo para NPU Hexagon en el nivel rápido; detector en float |
-| Idiomas soportados | no disponible (prompts de texto libre en el codificador de texto) |
-| Licencia | sam-license (licencia SAM de Meta, marcada como "other") |
-| Formato de pesos | ONNX (grafos), safetensors y .pt (pesos que PyTorch sigue usando) |
+| Longitud de contexto | no disponible (modelo de visión; no aplica ventana de texto) |
+| Tipos de cuantización | int8 (8-bit) para los bundles de calidad; encoder de imagen fp32 adicional en quality-672; encoder de imagen de punto fijo para NPU Hexagon en fast-1008 |
+| Idiomas soportados | en (inglés) |
+| Licencia | sam-license (licencia de SAM, uso comercial sujeto a sus términos) |
+| Formato de pesos | ONNX (safetensors en el repo como artefacto auxiliar); runtime sin PyTorch |
+| Resolución de entrada | 672 px (quality-672), 336 px (quality-336), 1008 px con 36x36 tokens (fast-1008) |
+| Tamaño del repo | 4,9 GB |
+| Memoria necesaria | 1,9 GB (quality-672), 1,0 GB (quality-336), 0,76 GB (fast-1008) |
+| Ficheros del bundle | 0,77 GB (quality), 0,39 GB (fast) |
+| Proveedores de ejecución | CPU (onnxruntime), CUDA (onnxruntime-gpu), NPU Hexagon (onnxruntime-qnn) |
+| Modelo base | facebook/sam3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión, no un entrenamiento: los pesos proceden de facebook/sam3 y de los encoders destilados de EfficientSAM3, convertidos a grafos ONNX, cuantizados y reempaquetados. Se ofrecen dos niveles. El quality tier (sam3-litetext) usa el encoder de imagen propio de SAM 3 con pesos de 8 bits, a 336 px o 672 px, y mantiene en PyTorch el codificador de texto, el codificador de prompts y la cabeza de máscaras (sam3-litetext-light.pt). El fast tier (efficientvit-m) usa un encoder de imagen EfficientViT-B1 destilado a 1008 px sobre una rejilla de 36 x 36 tokens, con encoder en float y una variante de punto fijo que puede ejecutarse en la NPU Hexagon; sus pesos restantes están en efficientvit-m-light.pt.
+El modelo hereda la arquitectura de SAM 3, que combina un encoder de imagen con un encoder de texto que procesa la frase nominal de consulta y un decodificador que genera cajas, puntuaciones y máscaras por instancia. En los bundles de calidad se usa el encoder de imagen propio de SAM 3 con pesos en 8 bits; en el bundle rápido se sustituye por un EfficientViT-B1 destilado de EfficientSAM3, que produce 36x36 tokens a 1008 px de entrada. El encoder de texto va incluido en el bundle, de modo que cualquier frase nominal funciona sin lista cerrada de conceptos (a diferencia de sam3edge-micro, que limita a 104 conceptos fijos).
 
-Los grafos del quality tier se publican como sam3-litetext-r336-g24-* y sam3-litetext-r672-g48-*, y los del fast tier como efficientvit-m-r1008-g36-*. No se documentan en la información disponible los datos de entrenamiento originales, el número de tokens, la composición del dataset ni si hubo RLHF o DPO; esos detalles corresponden a la model card de facebook/sam3, no a esta conversión.
+No hay entrenamiento propio por parte del autor: los pesos son los de SAM 3 y los encoders destilados de EfficientSAM3, únicamente convertidos, cuantizados y empaquetados con un runtime ligero. La model card no detalla el dataset de entrenamiento original de SAM 3, el número de tokens ni si hubo RLHF o DPO, por lo que esos datos no están disponibles en la información proporcionada. La innovación técnica del proyecto es de ingeniería de despliegue: cuantización int8 del encoder y del decodificador, exportación ONNX con variantes fp32 y de punto fijo para distintos backends, y una comprobación de memoria libre que impide cargar un bundle si la placa no tiene RAM suficiente (con opción `--force`).
 
 ## Capacidades
 
-- Detección de instancias guiada por texto (open-vocabulary): acepta frases nominales libres y devuelve caja, puntuación y máscara por instancia.
-- Segmentación de instancias con máscaras por objeto, no solo cajas delimitadoras.
-- Detección zero-shot sin lista fija de conceptos: el codificador de texto se ejecuta en la propia placa.
-- Procesamiento de múltiples conceptos por imagen: tras el primer concepto, cada concepto adicional cuesta 0,15 s (336 px) o 0,68 s (672 px) en CPU de portátil.
-- Procesamiento fotograma a fotograma de vídeo, sin tracker incorporado: cada fotograma se responde de forma independiente.
-- Ejecución en CPU ARM y en NPU Hexagon (variante de punto fijo del encoder del fast tier).
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo de visión, no un LLM.
+- Detección de objetos open-vocabulary con prompts de texto libre en inglés (frases nominales cortas).
+- Segmentación de instancias: devuelve máscaras booleanas del tamaño de la imagen cuando se solicita `masks=True`.
+- Detección zero-shot sin entrenamiento específico por clase.
+- Reutilización del pase de imagen: `encode_image` se calcula una vez y se reutiliza para múltiples frases sobre la misma imagen.
+- Ejecución sin PyTorch: solo ONNX Runtime, numpy y Pillow.
+- Soporte de backend CPU, GPU NVIDIA (CUDA) y NPU Hexagon de Qualcomm.
+- API de línea de comandos (`detect`, `bench`, `info`) y API de Python (`Mini`).
+- No soporta tool calling, agentes ni razonamiento multi-step: es un modelo puramente perceptivo de visión.
+- Capacidad multilingüe limitada al inglés en los prompts.
 
 ## Casos de uso
 
-- Inspección visual en placa sin GPU: desplegar sam3edge-mini en una Rubik Pi 3 (QCS6490) o QCS8300 para detectar y segmentar objetos descritos por texto en tiempo casi interactivo, con 0,74 s para el primer concepto en el fast tier.
-- Vigilancia y conteo en vídeo: procesar fotogramas de una cámara IP en la propia placa con prompts como "persona" o "vehículo", aceptando que el conteo varía entre fotogramas al no haber tracker.
-- Control de calidad industrial: inspeccionar piezas o productos con prompts ad hoc ("tornillo suelto", "etiqueta rasgada") sin reentrenar, aprovechando el vocabulario abierto.
-- Análisis de imágenes médicas o científicas asistido: segmentar regiones descritas por texto en entornos con CPU y sin acelerador, usando el quality tier a 672 px para mayor precisión (F1 0,70 frente a 0,73 del SAM 3 completo).
-- Automatización de inventario o logística: detectar y contar bultos, cajas o palés en imágenes capturadas por dispositivos de bajo consumo, con memoria pico de 1,2-2,3 GB.
-- Prototipado rápido en el borde: validar pipelines de segmentación guiada por texto en hardware ARM antes de escalar a GPU, gracias a los grafos ONNX y a ONNX Runtime.
-- Anotación asistida de datasets: generar máscaras iniciales por concepto sobre lotes de imágenes en CPU, reduciendo el trabajo manual de etiquetado.
+- Vigilancia y analítica de vídeo en placas ARM: procesar fotogramas de una cámara IP en una Rubik Pi 3 con el bundle quality-336, reutilizando el encoder de imagen por fotograma y consultando varias frases ("person", "car", "backpack") con 1,0 GB de memoria.
+- Control de calidad industrial en línea: detectar y segmentar defectos o piezas concretas con prompts como "scratch" o "bolt" en una CPU x86, sin dependencia de PyTorch en el entorno de planta.
+- Automatización de inventario en comercio: contar y segmentar productos ("paper bag", "bottle") sobre imágenes de estantería, usando las máscaras para medir áreas ocupadas.
+- Asistencia a la conducción de bajo coste: detección de peatones, vehículos y bicicletas en tiempo casi real en hardware embebido, con el bundle fast-1008 y NPU Hexagon para objetos grandes y claros.
+- Anotación semiautomática de datasets: generar cajas y máscaras preliminares para revisión humana, acelerando el etiquetado de imágenes con prompts específicos por clase.
+- Robótica de manipulación: localizar y segmentar objetos sobre una mesa ("cup", "red block") para alimentar un pipeline de agarre, con el pase de imagen compartido entre varias consultas.
+- Procesado de documentos y escenas: detección de elementos concretos ("sign", "helmet") en imágenes de campo para aplicaciones de seguridad laboral.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en CPU de portátil con ONNX Runtime (2026-11-19), comparando con el SAM 3 completo cuantizado a 8 bits a 1008 px (tepirale/sam3-ONNX) sobre la misma muestra de 60 imágenes COCO:
+Resultados declarados por el autor (no verificados) sobre una muestra sembrada de 60 imágenes de COCO val2017, tarea de detección con prompt de texto:
 
-| Modelo / variante | Ficheros | Primer concepto | Cada concepto adicional | Memoria pico | F1 en muestra COCO |
-|---|---|---|---|---|---|
-| SAM 3 completo, 8 bits, 1008 px | 1,06 GB | 18,5 s | 2,73 s | 6,4 GB | 0,73 |
-| Quality tier, 672 px | 0,88 GB | 7,65 s | 0,68 s | 2,3 GB | 0,70 |
-| Quality tier, 336 px | 0,88 GB | 1,80 s | 0,15 s | 1,4 GB | 0,41 |
-| Fast tier, 1008 px / rejilla 36 | 0,48 GB | 0,74 s | 0,32 s | 1,2 GB | 0,42 (umbral 0,3) |
+| Bundle | Resolución | F1 a IoU 0,5 | Verificado |
+|---|---|---|---|
+| quality-672 | 672 px | 0,698 | No |
+| quality-336 | 336 px | 0,408 | No |
+| fast-1008 | 1008 px | 0,385 | No |
 
-El quality tier a 672 px es 2,4 veces más rápido que el SAM 3 completo con un 36 % de la memoria, a costa de 0,03 de F1: misma precisión (0,68 frente a 0,67) y menor recall (0,72 frente a 0,80) por ver la imagen a menor resolución. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no ser un modelo de lenguaje.
+El autor indica que un SAM 3 completo en 8 bits obtiene 0,73 de F1 en la misma muestra, frente a 0,70 del bundle quality-672. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo de visión.
+
+Latencias declaradas por el autor para la primera frase sobre una imagen:
+
+| Plataforma | Rango de latencia |
+|---|---|
+| Rubik Pi 3 (QCS6490) | 1,4 s a 4,3 s |
+| CPU de portátil | 0,7 s a 6,6 s |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 1,2 GB de memoria pico para el fast tier, 1,4 GB para el quality tier a 336 px y 2,3 GB para el quality tier a 672 px (mediciones en CPU de portátil).
-- GPU recomendadas: no aplica; el modelo está diseñado para CPU ARM y NPU Hexagon. El autor indica que no usa GPU y que otras conversiones son mucho más rápidas en GPU.
-- Cabe en placas consumer de borde: Rubik Pi 3 (Qualcomm QCS6490) y QCS8300, con 4 GB o más de RAM; para placas de 4 GB existe una variante más restringida (eoinedge/sam3micro) sin PyTorch, con lista fija de conceptos y solo cajas.
-- Opciones de despliegue: ONNX Runtime (backend principal), PyTorch en CPU para los pesos ligeros (text encoder, prompt encoder, mask head), y NPU Hexagon mediante la variante de punto fijo del encoder del fast tier.
-- Latencia y throughput: 0,74 s para el primer concepto en el fast tier; 1,80 s a 336 px y 7,65 s a 672 px en el quality tier (CPU de portátil). En vídeo, el quality tier a 336 px procesa un fotograma de 1280 x 720 en 1,8 s por fotograma en CPU de portátil.
+- VRAM/RAM estimada: 1,9 GB (quality-672), 1,0 GB (quality-336), 0,76 GB (fast-1008). El runtime rechaza la carga si la memoria libre es inferior a la requerida, salvo con `--force`.
+- GPU recomendadas: cualquier GPU NVIDIA compatible con CUDA y cuDNN mediante `onnxruntime-gpu`; el bundle quality-672 incluye un encoder de imagen fp32 (1,8 GB) porque las GPU no ejecutan la forma int8.
+- Cabe en GPU de consumo: sí, con el encoder fp32 de quality-672 o con los bundles de 336 px y fast-1008; no se especifican modelos concretos de GPU de consumo en la información disponible.
+- Placas embebidas: Rubik Pi 3 (Qualcomm QCS6490) y otras placas ARM; NPU Hexagon con `onnxruntime-qnn` y el bundle fast-1008 (encoder de punto fijo `image-npu.onnx`).
+- Opciones de despliegue: ONNX Runtime en CPU, CUDA o QNN; API Python `Mini` y CLI `python -m sam3edge_mini`; no requiere vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
+- Latencia y throughput: ver tabla de benchmarks; el pase de imagen es el coste dominante y se amortiza entre varias frases sobre la misma imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| sam3edge-mini (quality tier 672 px) | 524 M | 672 px | no disponible | F1 0,70; 7,65 s primer concepto; 2,3 GB | sam-license | Hugging Face (ONNX) |
-| SAM 3 completo cuantizado 8 bits (tepirale/sam3-ONNX y similares) | 848 M | 1008 px | no disponible | F1 0,73; 18,5 s primer concepto; 6,4 GB | sam-license | Hugging Face |
-| eoinedge/sam3micro | no disponible | no disponible | no disponible | no disponible | sam-license | Hugging Face (para placas de 4 GB, sin PyTorch, solo cajas) |
-| EfficientSAM3 (encoders destilados) | no disponible | no disponible | no disponible | no disponible | no disponible | GitHub |
+| Modelo | Parámetros | Resolución | F1 (COCO, muestra) | Licencia | Despliegue sin GPU |
+|---|---|---|---|---|---|
+| sam3edge-mini (quality-672) | 524M (445M en int8) | 672 px | 0,698 | sam-license | Sí |
+| facebook/sam3 (8 bits, referencia del autor) | 860M | no disponible | 0,73 | sam-license | No indicado |
+| sam3edge-micro | no disponible | no disponible | no disponible | sam-license | Sí (placas de 4 GB) |
+| sam3edge-nano | no disponible | no disponible | no disponible | no disponible | Planeado, no publicado |
 
-Hugging Face lista 34 conversiones cuantizadas de facebook/sam3; todas son el modelo completo de 848 M de parámetros, casi todas a 1008 px y orientadas a GPU, móvil o Apple Silicon. Ninguna de las fichas revisadas por el autor reporta tiempos en CPU de placa ARM ni ejecución en NPU Qualcomm.
+La comparativa con otros modelos de segmentación open-vocabulary (por ejemplo, variantes de SAM 2 o Grounding DINO) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El quality tier a 672 px tiene menor recall que el SAM 3 completo (0,72 frente a 0,80) por procesar la imagen a menor resolución; el modelo completo es más preciso.
-- El fast tier comete errores documentados: falla al detectar el camión y duda con las bolsas en las imágenes de prueba de SAM 3, y responde "persona" sobre el autobús y los coches en imágenes COCO.
-- El quality tier a 336 px baja a F1 0,41 en la muestra COCO, muy por debajo del 0,70 a 672 px.
-- No hay tracker: en vídeo cada fotograma se responde de forma independiente, el conteo cambia entre fotogramas y no se mantiene la identidad de los objetos.
-- El código del repositorio (github.com/eoinjordan/sam3-edge) es privado en el momento de la publicación, por lo que los comandos de uso requieren acceso; solo sam3micro funciona de forma autónoma desde su propio repositorio.
-- La licencia sam-license (licencia SAM de Meta) impone restricciones que deben revisarse antes de cualquier uso comercial; la ficha la marca como "other".
-- No se documentan sesgos, riesgos de alucinación ni cobertura idiomática del codificador de texto en la información disponible.
-- El modelo no es un LLM: no soporta tool calling, agentes ni razonamiento multi-paso.
-- Las mediciones de rendimiento proceden de una CPU de portátil y de una muestra de 60 imágenes COCO; el rendimiento en placa ARM o NPU Hexagon no se cuantifica en la información disponible.
+- Solo acepta prompts en inglés; no hay soporte multilingüe declarado.
+- El bundle fast-1008 pierde precisión en objetos pequeños o ambiguos: la model card documenta que falla en un camión y duda con bolsas que los bundles de calidad sí detectan.
+- El bundle quality-336 reduce notablemente la precisión (F1 0,408 frente a 0,698 a 672 px) y no resuelve figuras pequeñas que sí aparecen a 672 px.
+- Los benchmarks son una muestra de 60 imágenes de COCO, declarados por el autor y no verificados; no deben tomarse como evaluación exhaustiva.
+- Riesgo de falsos positivos y negativos en escenas con oclusiones, objetos pequeños o prompts ambiguos; se recomienda validación propia antes de producción.
+- La licencia sam-license impone condiciones al uso comercial; es necesario revisar sus términos antes de desplegar en producto.
+- El runtime bloquea la carga si falta memoria libre, lo que puede impedir el arranque en placas con poca RAM; `--force` puede provocar bloqueos por falta de swap.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
+- El proyecto no entrena pesos propios; la calidad final depende de SAM 3 y de los encoders destilados de EfficientSAM3, con las limitaciones de estos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eoinedge/sam3edge-mini
-- Variante para placas de 4 GB: https://huggingface.co/eoinedge/sam3micro
-- Repositorio de código (privado en el momento de la publicación): https://github.com/eoinjordan/sam3-edge
+- Demo en el navegador: https://huggingface.co/spaces/eoinedge/sam3edge-mini-demo
+- Modelo hermano sam3edge-micro: https://huggingface.co/eoinedge/sam3edge-micro
+- Modelo base facebook/sam3: https://huggingface.co/facebook/sam3
 - EfficientSAM3 (encoders destilados): https://github.com/SimonZeng7108/efficientsam3
-- Modelo base: https://huggingface.co/facebook/sam3
+- Script de validación: https://huggingface.co/eoinedge/sam3edge-mini/blob/main/validate/README.md
+- Paper de referencia (arXiv:2511.16719): https://arxiv.org/abs/2511.16719

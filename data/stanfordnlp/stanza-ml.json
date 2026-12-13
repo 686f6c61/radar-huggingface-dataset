@@ -5,7 +5,7 @@
   "author": "stanfordnlp",
   "url": "https://huggingface.co/stanfordnlp/stanza-ml",
   "created_at": "2022-10-04T07:53:42.000Z",
-  "updated_at": "2026-12-06T18:39:25.000Z",
+  "updated_at": "2026-12-10T00:44:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

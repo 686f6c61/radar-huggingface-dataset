@@ -2,104 +2,90 @@
 
 ## Resumen
 
-Plastic es un modelo publicado por el usuario dmontgomery40 en Hugging Face bajo el identificador `dmountgomery40/plastic`. Segun la informacion disponible, se trata de un modelo de investigacion (tag `research`) construido sobre una arquitectura de modelo de espacio de estados (tag `state-space-model`) e incorpora tecnicas de aprendizaje en tiempo de test (tag `test-time-learning`). El repositorio esta etiquetado como de acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos.
+Plastic es un modelo de investigación publicado por el usuario dmontgomery40 en Hugging Face, etiquetado como state-space-model (SSM) y orientado a test-time learning. El repositorio, de 17,4 GB, contiene pesos en safetensors y está pensado para experimentación académica más que para despliegue en producción. La model card no proporciona información sobre el número de parámetros, la longitud de contexto ni los datos de entrenamiento, por lo que muchos datos técnicos quedan como no disponibles.
 
-El tamano del repositorio es de aproximadamente 0,1 GB, lo que sugiere un modelo de parametros reducidos o un repositorio que no contiene la totalidad de los pesos en un unico formato. No se ha publicado informacion sobre el numero de parametros, la longitud de contexto, el dataset de entrenamiento ni resultados de benchmarks, y la busqueda web realizada no ha devuelto documentacion tecnica asociada al modelo.
+La relevancia del modelo reside en su enfoque: la combinación de arquitectura de espacio de estados con aprendizaje en tiempo de inferencia (test-time learning) es una línea de investigación activa que busca superar las limitaciones de los transformers en contextos muy largos y en adaptación dinámica. El repositorio referencia un número elevado de papers en arXiv, lo que sugiere que el modelo es una implementación o reproducción de ideas de la literatura reciente más que un modelo entrenado a gran escala.
 
-Su relevancia potencial reside en la combinacion de dos lineas de investigacion activas: los modelos de espacio de estados como alternativa a la atencion cuadratica de los transformers, y el aprendizaje en tiempo de test como mecanismo de adaptacion en inferencia sin reentrenamiento. No obstante, dado que no hay paper, informe tecnico ni ficha de modelo publicada, cualquier evaluacion seria debe esperar a que el autor publique detalles de arquitectura y entrenamiento.
+El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos. La licencia es MIT con restricción de uso comercial, lo que limita su aplicación directa en productos. Con cero descargas y cero likes en el momento de la consulta, se trata de un artefacto de investigación de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de espacio de estados (state-space-model), segun los tags del repositorio; detalle concreto no disponible |
+| Arquitectura | state-space-model (SSM) con test-time learning |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | mit-with-commercial-use-restriction (el tag del repositorio indica `license:other`; restriccion de uso comercial explicita) |
-| Formato de pesos | no disponible (el repositorio ocupa 0,1 GB en total) |
-| Framework declarado | pytorch |
-| Tamano del repositorio | 0,1 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-09-22 |
-| Ultima actualizacion | 2026-09-23 |
-| Descargas / likes | 0 / 0 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF no publicadas) |
+| Idiomas soportados | inglés (en) |
+| Licencia | MIT con restricción de uso comercial (mit-with-commercial-use-restriction) |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-Los unicos indicios sobre la arquitectura provienen de los tags del repositorio: `state-space-model` y `test-time-learning`, junto con el framework `pytorch`. Los modelos de espacio de estados sustituyen total o parcialmente la atencion por recurrencias lineales con parametros aprendidos, lo que reduce el coste computacional a O(n) en la longitud de secuencia y permite manejar secuencias largas con memoria constante por token. El tag `test-time-learning` apunta a algun mecanismo de adaptacion de los parametros o del estado interno durante la inferencia, un area de investigacion habitual en modelos recurrentes y SSM.
+La etiqueta principal del repositorio es state-space-model, lo que sitúa a Plastic en la familia de modelos de espacio de estados (tipo Mamba o S4) en lugar de la atención cuadrática clásica de los transformers. La segunda etiqueta destacada es test-time-learning, es decir, mecanismos de adaptación de los pesos o del estado interno durante la inferencia. No se detalla en la información disponible si se trata de una SSM pura, de una arquitectura híbrida con capas de atención, ni cómo se implementa exactamente el aprendizaje en tiempo de test.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones concretas como decodificacion especulativa, atencion lineal hibrida o variantes de la ecuacion de recurrencia. Tampoco se ha localizado un informe tecnico o paper que describa el entrenamiento. Todo ello debe considerarse no disponible.
+No hay información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado. El repositorio incluye referencias a un conjunto amplio de papers de arXiv (entre ellos 2411.12537, 2502.10297 y 2306.09306), lo que apunta a que el modelo implementa o combina técnicas descritas en esa literatura, pero la model card no explicita la correspondencia entre cada paper y cada componente del modelo. Tampoco se documentan innovaciones concretas como decodificación especulativa o atención lineal más allá de lo que implica la propia etiqueta SSM.
 
 ## Capacidades
 
-- Generacion de texto en ingles: unica capacidad verificable a partir del tag de idioma `en`.
-- Modelado de secuencias con mecanica de espacio de estados: adecuado en principio para dependencias de largo alcance con coste lineal, aunque no hay mediciones publicadas que lo confirmen.
-- Aprendizaje en tiempo de test: el modelo declara capacidad de adaptacion durante la inferencia. El alcance real (adaptacion por prompt, por estado recurrente o actualizacion de pesos) no esta documentado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun los metadatos; no hay evidencia de soporte de otros idiomas.
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo de razonamiento explicito (thinking mode): no disponible.
+- Generación de texto en inglés, según el campo de idiomas del repositorio.
+- Modelado de secuencias mediante arquitectura de espacio de estados, potencialmente adecuado para dependencias de largo alcance.
+- Aprendizaje en tiempo de test (test-time learning): capacidad declarada por las etiquetas, aunque sin documentación sobre el mecanismo exacto ni sobre cómo activarlo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-Dado que no hay informacion publica sobre rendimiento, contexto o calidad de salida, los siguientes casos deben considerarse escenarios de evaluacion, no recomendaciones de produccion.
-
-- Investigacion en modelos de espacio de estados: reproducir la arquitectura y comparar curvas de perplejidad frente a baselines transformer del mismo presupuesto de computo. El tag `state-space-model` lo situa directamente en esta linea de trabajo.
-- Experimentos de aprendizaje en tiempo de test: utilizar el modelo como banco de pruebas para medir si la adaptacion en inferencia mejora tareas de secuencia larga (copia selectiva, agregacion, recuperacion de informacion) sin reentrenamiento.
-- Prototipado de inferencia con memoria constante: si la implementacion es puramente recurrente, permite desplegar generacion token a token con estado de tamano fijo, interesante para streaming de secuencias largas.
-- Evaluacion de eficiencia frente a atencion cuadratica: medir latencia y memoria a longitudes de 4k, 16k y 32k tokens para cuantificar la ventaja teorica de los SSM. Requiere conocer primero la longitud de contexto soportada, dato no disponible.
-- Estudio de licencias y modelos gated en el ecosistema abierto: el modelo combina acceso restringido y licencia MIT con restriccion de uso comercial, un caso util para analizar como afectan estas condiciones a la reproducibilidad academica.
-- Filtrado y analisis de texto en ingles en pipelines internos: uso generico de generacion o puntuacion de texto, siempre que la evaluacion previa confirme calidad suficiente; no hay evidencia publicada al respecto.
-- Docencia y formacion: ejemplo practico de arquitectura no transformer para explicar diferencias entre recurrencia lineal y atencion, dado el reducido tamano del repositorio.
+- Investigación en arquitecturas de espacio de estados: el modelo sirve como base para reproducir experimentos con SSM y comparar su comportamiento frente a transformers en tareas de modelado de secuencias largas.
+- Experimentación con test-time learning: útil para estudiar cómo se comporta un modelo que adapta su estado interno durante la inferencia en tareas de streaming o dominios que cambian con el tiempo.
+- Prototipado académico de adaptación continua: en entornos de investigación donde se quiere evaluar si el ajuste en tiempo de test mejora la perplejidad en corpus específicos sin reentrenamiento completo.
+- Análisis de eficiencia computacional: al ser una SSM, puede emplearse para medir coste de memoria y latencia en secuencias largas frente a alternativas transformer, siempre en un contexto de laboratorio.
+- Estudio de licencias y gobernanza de modelos: dado su esquema MIT con restricción comercial y acceso gated, es un caso práctico para analizar flujos de aceptación de condiciones y cumplimiento en entornos corporativos.
+- Reproducción de resultados de papers: los múltiples identificadores arXiv del repositorio permiten usar Plastic como implementación de referencia para verificar hallazgos publicados, con la cautela de que no se documenta qué paper corresponde a qué componente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No hay datos de MMLU, HumanEval, GSM8K, MT-Bench, perplejidad ni metricas de eficiencia (tokens por segundo, latencia) asociados a este modelo. Los resultados de la busqueda web realizada no contienen documentacion tecnica relacionada con `dmountgomery40/plastic`.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Numero de parametros no divulgado: no es posible calcular la VRAM necesaria para este modelo concreto.
-- Regla general de estimacion (no especifica de este modelo): en FP16 se requieren aproximadamente 2 GB de VRAM por cada 1000 millones de parametros, mas el coste de la cache de estados; en cuantizacion de 4 bits, aproximadamente 0,55-0,7 GB por cada 1000 millones de parametros.
-- El repositorio ocupa 0,1 GB, lo que en la practica descarta pesos en FP16 para modelos de mas de unos 50 millones de parametros; es probable que el repositorio contenga pesos parciales, en un formato comprimido o solo codigo y configuracion.
-- GPU recomendadas: no disponible. Si el modelo resulta ser de menos de 3000 millones de parametros, seria desplegable en GPU de consumo (RTX 3060 12 GB, RTX 4070, RTX 4090); si es mayor, requeriria A100 40/80 GB o H100. Esta afirmacion es condicional y no una especificacion confirmada.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponibles. No hay pesos en GGUF confirmados (llama.cpp u Ollama), ni configuracion de vLLM, TGI o TensorRT-LLM documentada. El unico framework declarado es PyTorch.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio pesa 17,4 GB en safetensors, lo que da una cota inferior orientativa del orden de esa cifra para cargar los pesos en precisión original, más memoria para activaciones y estado.
+- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del repositorio, una GPU con 24 GB o más (RTX 4090, A100, H100) sería el punto de partida razonable, aunque no está confirmado.
+- Compatibilidad con GPU de consumo: incierta; probablemente requiere cuantización para caber en tarjetas de 16 GB o menos, pero no se publican pesos GGUF ni recetas de cuantización.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de investigación con arquitectura SSM, es posible que no sea compatible con los runners estándar de transformers sin código específico.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible comparar cifras concretas porque se desconocen los parametros, el contexto y el rendimiento de Plastic. La tabla siguiente situa el modelo frente a familias comparables por categoria (espacio de estados y recurrencia lineal), usando datos publicos de cada familia. Los valores de este modelo figuran como no disponibles.
-
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dmontgomery40/plastic | State-space model + test-time learning | no disponible | no disponible | MIT con restriccion de uso comercial | Repositorio gated, 0 descargas |
-| Mamba-2 (familia publicada por su equipo) | SSM/state-space duality | 2,7 B en el checkpoint mayor difundido | no disponible de forma fiable | Apache 2.0 | Pesos abiertos en Hugging Face |
-| RWKV (familia) | RNN lineal con formulacion tipo transformer | Multiples tamanos publicados | no disponible de forma fiable | Apache 2.0 en las versiones recientes | Pesos abiertos en Hugging Face |
-| Transformers densos de 1-7 B (Llama, Qwen, Mistral) | Transformer con atencion completa | 1-7 B | 8k-128k segun version | Licencias comunitarias variadas | Amplia disponibilidad y ecosistema maduro |
+| Plastic (dmontgomery40) | SSM con test-time learning | no disponible | no disponible | MIT con restricción comercial | gated, 0 descargas |
+| Mamba (referencia de la familia SSM) | SSM selectiva | 130M–2.8B según variante | hasta 1M en configuraciones largas | Apache 2.0 | pública |
+| Jamba (AI21) | híbrida Mamba-transformer MoE | ~52B totales | 256K | Jamba Open Model License | pública |
+| Falcon Mamba 7B (TII) | SSM pura | 7B | 1M+ | Apache 2.0 | pública |
 
-Conviene verificar los datos de las familias comparadas en su documentacion oficial antes de citarlos, ya que aqui solo se recogen como referencia de categoria.
+La comparación es orientativa: no hay datos de rendimiento de Plastic que permitan situarlo frente a estas alternativas, y sus parámetros se desconocen. Las filas de Mamba, Jamba y Falcon Mamba se incluyen como referencia de la categoría, no como equivalentes funcionales verificados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay paper, informe tecnico, model card detallada ni resultados de evaluacion publicados. No se puede validar ninguna afirmacion de rendimiento.
-- Datos fundamentales no disponibles: parametros, contexto, formato de pesos y datos de entrenamiento. Esto impide planificar despliegue, coste y capacidad.
-- Acceso restringido: el repositorio es gated, por lo que la descarga exige aceptar condiciones en Hugging Face, incluso para uso de investigacion.
-- Licencia con matices: aunque la etiqueta sea MIT, la denominacion `mit-with-commercial-use-restriction` anade una restriccion explicita de uso comercial. Es imprescindible revisar el texto completo de la licencia antes de cualquier uso en produccion o en servicios de pago.
-- Idioma: solo ingles declarado. No hay evidencia de soporte de castellano ni de otros idiomas.
-- Riesgo de alucinacion: no evaluado ni documentado. Al ser un modelo de investigacion sin evaluaciones publicadas, debe asumirse un riesgo alto en tareas factuales.
-- Sesgos: no evaluados. No hay informacion sobre la composicion del dataset, por lo que no se pueden caracterizar sesgos demograficos, ideologicos o de dominio.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, con actualizacion un dia despues de la publicacion. No hay senales de mantenimiento, soporte ni comunidad.
-- Resultados de busqueda no concluyentes: las consultas web realizadas no han devuelto ninguna fuente tecnica sobre el modelo; los resultados obtenidos no guardan relacion con el tema.
-- Aprendizaje en tiempo de test: este tipo de mecanica puede inducir comportamiento no determinista entre ejecuciones si modifica estado o parametros durante la inferencia. Este extremo no esta confirmado ni desmentido.
+- Ausencia total de documentación técnica: sin parámetros, contexto, dataset ni receta de entrenamiento, es imposible evaluar su calidad de forma rigurosa.
+- Licencia restrictiva para uso comercial: aunque se presenta como MIT, incorpora una restricción de uso comercial que debe revisarse antes de cualquier despliegue en producto.
+- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que añade fricción para automatizaciones y pipelines.
+- Solo inglés: no hay soporte multilingüe declarado.
+- Riesgo de alucinación: no cuantificado; al no haber benchmarks ni evaluaciones publicadas, no puede estimarse.
+- Sesgos: no documentados; sin información sobre la composición del dataset no es posible evaluar sesgos de género, raza o dominio.
+- Compatibilidad de despliegue incierta: al ser una SSM, es probable que no funcione con los runners estándar sin adaptaciones, y no se publican cuantizaciones.
+- Madurez: cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Fechas de creación y actualización del repositorio (2026) posteriores a la mayoría de los papers referenciados: conviene verificar la correspondencia real entre el código y las publicaciones citadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dmontgomery40/plastic
-- No se han encontrado papers, blogs tecnicos, repositorios de codigo ni demos asociados al modelo en la busqueda web realizada.
+- Modelo en Hugging Face: https://huggingface.co/dmontgomery40/plastic
+- Paper arXiv 2411.12537: https://arxiv.org/abs/2411.12537
+- Paper arXiv 2502.10297: https://arxiv.org/abs/2502.10297
+- Paper arXiv 2306.09306: https://arxiv.org/abs/2306.09306
+- Repositorio de referencia Mamba: https://github.com/state-spaces/mamba
+- Repositorio de referencia Falcon Mamba: https://huggingface.co/tiiuae/falcon-mamba-7b

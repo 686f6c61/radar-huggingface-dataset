@@ -2,107 +2,102 @@
 
 ## Resumen
 
-`circuit-audio-7b` es un adaptador LoRA de tipo "modelo de decisión" (System One) desarrollado por el usuario jbarney dentro de la familia *circuit* y publicado bajo licencia Apache 2.0. Se construye sobre el modelo de lenguaje de `Qwen/Qwen2-Audio-7B-Instruct`, cuyo encoder de audio permanece congelado, y añade una cabeza de lectura por punteros (*pointer readout head*). El modelo no transcribe ni genera texto libre: recibe un estado compuesto por un clip de audio (voz o no) y un texto opcional, junto con una pregunta tipada, y devuelve en una única pasada directa una distribución de probabilidad calibrada sobre las opciones de respuesta.
+`circuit-audio-7b` es un adaptador LoRA sobre el modelo de lenguaje de Qwen2-Audio-7B-Instruct, desarrollado por el autor independiente jbarney dentro de la familia "circuit" (junto a circuit-1.7b, circuit-8b y circuit-vl-4b). No es un modelo generativo: es un clasificador de decisión de tipo "System One" que recibe un clip de audio (voz o sonido) y, opcionalmente, texto, junto con una pregunta de elección tipada, y devuelve una distribución de probabilidad calibrada sobre las opciones en un único forward pass, sin transcripción intermedia.
 
-La innovación principal es el formato de decisión: cada opción se envuelve entre tokens delimitadores y la secuencia termina con un token *decide*; la cabeza puntúa el delimitador de cierre de cada opción contra ese token y aplica softmax. Como el vocabulario de Qwen2-Audio carece de los tokens de caja que usan los modelos de texto de la familia, se reutilizan tres tokens de marca temporal sin uso como delimitadores (registrados en `config.json` como `pointer_tokens`). El resultado es un clasificador de audio con probabilidades calibradas, pensado para decidir, no para conversar.
+La arquitectura combina el encoder de audio congelado de Qwen2-Audio con un LoRA de rango 16 (alpha 32, unos 40M de parámetros) aplicado solo a las proyecciones de atención y MLP del modelo de lenguaje, más una cabeza de lectura por punteros ("pointer readout head") de dos mapas lineales de 4096x256. Cada opción se envuelve en tokens delimitadores y la secuencia termina en un token "decide"; la cabeza puntúa el delimitador de cierre de cada opción contra ese token y aplica softmax. Como el vocabulario de Qwen2-Audio carece de los tokens de caja que usan los modelos de texto de la familia, se reutilizan tres tokens de timestamp no usados como delimitadores.
 
-Es relevante ahora porque ataca un problema habitual en pipelines de voz: sustituir la cadena ASR + razonamiento textual por una decisión directa sobre el audio, con buena calibración y un coste de inferencia de una sola pasada. Sus resultados en la rejilla de evaluación propia mejoran de forma notable a la base sin ajustar (90,0 % frente a 68,7 % de exactitud sobre 300 clips). Conviene subrayar que se trata de un artefacto de investigación con 0 descargas y 0 *likes* en el momento de la consulta, entrenado íntegramente con voz sintética.
+La relevancia del modelo está en su enfoque: sustituye la generación de texto libre por una decisión calibrada y verificable, con una mejora sustancial frente al modelo base en el grid de evaluación del autor (94,5% de accuracy y ECE 0,039 en clips decidibles, frente a 73,2% y 0,199 del base). La versión 1.2 (22 de septiembre de 2026) añade estabilidad al orden de las opciones, reduciendo del 11,7% al 2,9% las respuestas que cambian al reordenarlas. El modelo es solo para inglés y está pensado para investigación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre el modelo de lenguaje de Qwen2-Audio-7B-Instruct (encoder de audio congelado) más cabeza de lectura por punteros; no es MoE ni SSM |
-| Parametros totales | 40M en el adaptador LoRA (rank 16, alpha 32, solo proyecciones de atención y MLP del LM) + ~2,1M en la cabeza (dos mapas lineales de 4096 x 256); el recuento exacto del modelo base no se detalla en la información disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la información proporcionada; el entrenamiento usó un máximo de 1024 tokens y los clips se remuestrean a 16 kHz mono |
-| Tipos de cuantizacion | No disponible; el repositorio publica el adaptador PEFT y la cabeza sin versiones cuantizadas |
-| Idiomas soportados | Inglés (en), con voz de entrenamiento exclusivamente sintética |
-| Licencia | Apache 2.0 (adaptador y cabeza); el modelo base Qwen2-Audio también es Apache 2.0 |
-| Formato de pesos | `adapter/` (PEFT LoRA en safetensors), `head.pt` (PyTorch, claves `q.weight` y `k.weight`) y `config.json`; tamano del repo 0,2 GB |
+| Arquitectura | LoRA sobre el LLM de Qwen2-Audio-7B-Instruct (encoder de audio congelado) + cabeza de lectura por punteros |
+| Parametros totales | no disponible (el adaptador LoRA suma unos 40M; el modelo base Qwen2-Audio-7B es de 7B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el entrenamiento usó máximo 1.024 tokens) |
+| Tipos de cuantizacion | no disponible (adaptador PEFT en bf16; no se publican GGUF ni cuantizaciones) |
+| Idiomas soportados | inglés |
+| Licencia | Apache 2.0 (adaptador y cabeza); modelo base Apache 2.0 |
+| Formato de pesos | PEFT/safetensors (`adapter/`) + `head.pt` (claves `q.weight`, `k.weight`) + `config.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina tres piezas: el encoder de audio de Qwen2-Audio (congelado), el modelo de lenguaje de Qwen2-Audio-7B-Instruct con un adaptador LoRA de rank 16 y alpha 32 aplicado únicamente a las proyecciones de atención y MLP, y una cabeza de lectura por punteros formada por dos mapas lineales de 4096 x 256. El mecanismo de decisión envuelve cada opción candidata entre tokens delimitadores, cierra la secuencia con un token *decide* y puntúa el delimitador de cada opción contra dicho token antes de aplicar softmax, lo que produce una distribución de probabilidad sobre las alternativas en una sola pasada directa.
+El modelo reutiliza el encoder de audio y el LLM de Qwen2-Audio-7B-Instruct, ambos congelados, y entrena únicamente un adaptador LoRA de rango 16 y alpha 32 sobre las proyecciones de atención y MLP del modelo de lenguaje, junto con la cabeza de punteros (dos lineales de 4096x256). La decisión se formula como una comparación entre el token delimitador de cierre de cada opción y un token "decide" al final de la secuencia, seguida de softmax; esto produce una distribución calibrada directamente, sin decodificación autoregresiva. En la versión 1.2 las opciones se codifican en paralelo (`"parallel_options": true` en `config.json`), lo que hace que la respuesta no dependa del orden en que se listan.
 
-El entrenamiento usó la rejilla de audio del repositorio `circuit` (comando `python -m s1proto.data.audio_grid`): 1.000 clips, 10 celdas y aproximadamente un 8 % renderizado como ambiguo con etiquetas suaves, sin salidas de modelo maestro. Se realizó una época con batch 2, máximo de 1.024 tokens, aprendizaje de 1e-4 para el LoRA y 1e-3 para la cabeza, precisión bf16 y entropía cruzada con objetivos suaves, con parada temprana sobre la ECE de validación (mejor punto en el paso 400: ECE 0,082 y exactitud 88,3 %). El coste declarado es de unos 35 minutos en la GPU de un portátil Apple, sin hardware alquilado. Las operaciones cubiertas por la rejilla son clasificar, extraer, contar, comparar, consistencia y negación.
+Los datos de entrenamiento son el "audio grid v2": 1.400 clips en 14 celdas, con aproximadamente un 8% de ítems ambiguos etiquetados de forma suave. Incluye voz sintética de Kokoro-82M (Apache 2.0), grabaciones reales de LibriSpeech dev-clean (CC BY 4.0) y el Free Spoken Digit Dataset (CC BY-SA 4.0), además de pitidos, ruido y silencio generados. No se usaron salidas de modelos profesor. El entrenamiento fue de una época, batch 2, máximo 1.024 tokens, learning rate 1e-4 para el LoRA y 1e-3 para la cabeza, en bf16, con entropía cruzada sobre objetivos suaves y parada temprana según el ECE de validación (mejor en el paso 300: ECE 0,052, accuracy 84,2%). Duró unos 55 minutos en la GPU de un portátil Apple, sin hardware alquilado.
 
 ## Capacidades
 
-- Clasificación de audio binaria y multiclase mediante preguntas tipadas (por ejemplo, distinguir voz de no voz o etiquetar el tipo de clip).
-- Extracción de campos hablados: importes y números de cuenta, con rendimiento cercano al 100 % ya en el modelo base.
-- Recuento de eventos sonoros (pitidos) y de elementos enumerados en una locución, la mejora más acusada del ajuste fino.
-- Comparación de magnitudes ("¿el importe de este mes es mayor?") con respuesta calibrada.
-- Comprobaciones de consistencia y de negación ("¿falta X en la lista?").
-- Salida de distribuciones de probabilidad calibradas (ECE 0,072 en los clips decidibles), aptas para umbrales de confianza y triaje.
-- Inferencia en una sola pasada directa, sin transcripción intermedia ni generación autoregresiva de texto.
-- No dispone de *tool calling*, ni de capacidad de agente, ni de modo *thinking*; tampoco genera texto libre ni mantiene conversaciones multiturno.
+- Clasificación de audio con salida calibrada: devuelve una distribución de probabilidad sobre opciones tipadas, no texto libre.
+- Preguntas de elección sobre el contenido del clip: clasificar llamadas y sonidos, contar elementos de una lista, verificar si el hablante dice una palabra concreta, identificar qué frase se ha leído, comparar dos cantidades habladas y manejar negaciones y consistencia.
+- Entrada multimodal de estado: clip de audio (remuestreado a 16 kHz mono) más texto opcional.
+- Estabilidad frente al orden de las opciones: solo el 2,9% de las respuestas cambian al reordenarlas (frente al 11,7% en v1.1).
+- Calibración de la confianza: ECE de 0,039 en clips decidibles y 0,073 sobre el total de 420.
+- Reconocimiento de casos ambiguos: en clips deliberadamente indecidibles la confianza media baja a 0,54 (el base queda en 0,69), aunque no llega a la distribución plana ideal.
+- Sin transcripción: una sola pasada forward por clip.
+- No soporta generación de texto, tool calling, agentes ni otras capacidades generativas; el modelo base las tiene, pero este adaptador está especializado en decisión.
 
 ## Casos de uso
 
-- Triaje de llamadas de soporte: el modelo decide si un clip contiene habla y clasifica la operación solicitada en una sola pasada, de modo que un sistema de atención al cliente puede enrutar sin ejecutar un ASR completo. Su ECE de 0,072 permite fijar umbrales de derivación a un humano.
-- Extracción de datos dictados: capturar importes y números de cuenta hablados directamente desde el audio, ya que la extracción de un importe o un número de cuenta está cerca del 100 % incluso en el modelo base.
-- Verificación de lecturas en voz alta: comprobar que una persona ha leído correctamente una lista o una cifra (lectura de contadores, inventarios, verificación de pedidos), comparando la locución con el valor esperado mediante la operación de consistencia.
-- Detección de omisiones en listas: validar que una locución enumera todos los elementos obligatorios ("¿falta X en la lista?"), tarea que pasa del 55 % al 100 % de acierto con el ajuste fino, útil en protocolos de verificación y *checklists*.
-- Comparación de magnitudes en informes hablados: responder a preguntas del tipo "¿el importe de este mes es mayor?" sobre notas de voz, con una mejora del 46 % al 89 %, aplicable a resúmenes financieros o de consumo.
-- Recuento de eventos acústicos en entornos controlados: contar pitidos o señales de un dispositivo en grabaciones cortas; es la celda más débil (67 %) y exige validación previa con audio real.
-- Evaluación comparativa de pipelines de voz: servir de referencia en experimentos que midan si merece la pena una decisión directa sobre audio frente a la cadena ASR más razonamiento textual, dado que comparte base y coste por clip con Qwen2-Audio-7B-Instruct.
-- Investigación sobre calibración: estudiar el comportamiento de las probabilidades en entradas ambiguas, donde el modelo declara una confianza media de 0,63 (0,27 en preguntas de conteo enmascaradas por ruido), frente al 0,67 de la base.
+- Enrutamiento de llamadas en atención al cliente: dado un clip de una llamada, decidir entre categorías (reclamación, consulta de saldo, cancelación) con una probabilidad calibrada que permita fijar umbrales de derivación a un humano.
+- Verificación de lectura de datos numéricos: comprobar si un hablante ha leído correctamente un número de cuenta o un importe, comparando la cantidad hablada con la esperada, útil en validación de procesos de identificación por voz.
+- Control de calidad de locuciones sintéticas: clasificar clips generados por TTS (por ejemplo, Kokoro) para detectar errores de pronunciación, silencios o ruido antes de publicar un lote de audios.
+- Moderación y triaje de audio: distinguir voz de sonido ambiental, ruido o silencio, y decidir si un clip es apto para procesamiento posterior.
+- Evaluación de sistemas ASR: usar preguntas de elección ("¿el hablante dice la palabra X?", "¿qué frase se ha leído?") para medir de forma automática la calidad de transcripciones sobre grabaciones reales.
+- Investigación en calibración: banco de pruebas para estudiar ECE, abstención y estabilidad al reordenar opciones en modelos de decisión multimodales, con una receta reproducible y de bajo coste (55 minutos en portátil).
+- Detección de ambigüedad en pipelines de voz: marcar clips con baja confianza (cortados, con ruido, con cantidades iguales) para revisión manual en lugar de forzar una decisión.
 
 ## Benchmarks y rendimiento
 
-Rejilla de generalización sobre audio: llamadas de soporte sintetizadas, listas habladas y lectura de números, además de pitidos, ruido y silencio generados, con cada etiqueta calculada por el código que produjo el clip. Se evalúan 300 clips reservados con exactitud y ECE (15 bins).
+Grid de generalización de audio v2, 420 clips retenidos, accuracy / ECE (15 bins), según la model card del autor:
 
-| Modelo | Clips decidibles (279): exactitud / ECE | Los 300 clips: exactitud / ECE | ms por clip (portátil serie M) |
+| Modelo | Clips decidibles (385) | Todos (420) | ms por clip (portátil M-series) |
 |---|---|---|---|
-| Qwen2-Audio-7B-Instruct, sin ajustar, logits de letras | 72,0 % / 0,188 | 68,7 % / 0,214 | 1.180 |
-| circuit-audio-7b | 93,5 % / 0,072 | 90,0 % / 0,109 | 1.180 |
+| Qwen2-Audio-7B-Instruct, crudo, logits de letras | 73,2% / 0,199 | 68,1% / 0,232 | 1.260 |
+| circuit-audio-7b | 94,5% / 0,039 | 88,8% / 0,073 | 1.220 |
 
-Mejoras por celda frente a la base sin ajustar: conteo de pitidos (15 % a 67 %), conteo de elementos enumerados (63 % a 89 %), "¿falta X en la lista?" (55 % a 100 %) y "¿el importe de este mes es mayor?" (46 % a 89 %). La extracción de un importe o un número de cuenta hablado ya estaba cerca del 100 % sin ajuste. En los 21 clips convertidos en indecidibles (habla ahogada por ruido, corte antes de las palabras clave, dos importes iguales) la confianza media del ajuste fino es de 0,63 frente a 0,67 de la base; en preguntas de conteo con ruido cae a 0,27. El autor lo describe como el miembro menos sobreconfiado de la familia en entradas ambiguas, aunque todavía lejos de la distribución plana que exigiría la etiqueta. En validación, el mejor punto se alcanza en el paso 400 con ECE 0,082 y exactitud 88,3 %.
+Resultados por celda del fine-tune: 100% en clasificación de llamadas y sonidos, conteo de elementos listados, "¿dice el hablante la palabra X?", "¿qué frase se ha leído?" y todas las celdas de negación y consistencia; 96% en dígitos hablados reales; 89% en orden de palabras y en comparación de dos cantidades habladas. El modelo base queda entre el 39% y el 85% en la mayoría de esas celdas. La celda débil es el conteo de pitidos: 44% (base: 8%). En los 35 clips indecidibles, la confianza media del fine-tune es 0,54 frente a 0,69 del base. Estos datos proceden del grid del propio autor, con voz sintética y prosa de audiolibro, no llamadas telefónicas reales.
 
 ## Requisitos de hardware
 
-- El adaptador y la cabeza ocupan 0,2 GB, pero la inferencia requiere cargar el modelo base Qwen2-Audio-7B-Instruct completo.
-- VRAM estimada (no publicada por el autor, derivada del tamano del modelo base): en torno a 16-17 GB en bf16, unos 9-10 GB en cuantización de 8 bits y unos 5-6 GB en 4 bits, más el *overhead* de activaciones y del encoder de audio.
-- GPU recomendadas: A100, H100 o L40S para bf16 con margen; RTX 4090 (24 GB) o RTX 3090 para bf16 ajustado o 8 bits.
-- Cabe en GPU de consumo con cuantización de 8 o 4 bits (RTX 4090, 3090, 4080 de 16 GB en 4 bits), aunque la información disponible no documenta configuraciones de cuantización probadas.
-- Despliegue: `transformers` + PEFT para cargar el adaptador y `head.pt`, y el evaluador propio del repositorio `circuit` (`uv run python scripts/eval_audio.py data/audio/grid/eval.jsonl --lora runs/circuit-audio-7b --out results/agrid.json`). vLLM es una vía razonable por su soporte de Qwen2-Audio, pero no está confirmada en la documentación del modelo.
-- No se publican versiones GGUF, ni integración con Ollama o llama.cpp, ni plantillas de TGI.
-- Latencia declarada: 1.180 ms por clip en la GPU de un portátil de la serie M, idéntica a la del modelo base sin ajustar. No se publica *throughput* en lote ni latencia en GPU de datacenter.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base Qwen2-Audio-7B en bf16 requiere del orden de 16 GB, y el adaptador añade unos 40M de parámetros más la cabeza.
+- GPU recomendadas: no especificadas por el autor; por tamaño del base, encajan GPU de 24 GB o más (RTX 4090, A100, H100). El entrenamiento se hizo en la GPU de un portátil Apple.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en bf16; no hay datos publicados de cuantización para GPUs de 8-16 GB.
+- Opciones de despliegue: el adaptador se sirve con el scorer del repositorio `circuit` (script `scripts/eval_audio.py`); también está disponible en `api.decisioncircuits.com` con `"model": "circuit-audio-7b"`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 1.220 ms por clip en un portátil Apple M-series, según la model card; sin datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parámetros | Contexto | Rendimiento en la rejilla del autor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| circuit-audio-7b | Qwen2-Audio-7B-Instruct | 40M de LoRA + ~2,1M de cabeza sobre base de 7B | No disponible (entrenamiento a 1.024 tokens) | 93,5 % / ECE 0,072 en 279 clips decidibles | Apache 2.0 | Adaptador y cabeza en Hugging Face; 0 descargas |
-| Qwen2-Audio-7B-Instruct (base sin ajustar) | - | 7B (no detallado) | No disponible en la información proporcionada | 72,0 % / ECE 0,188 en 279 clips decidibles | Apache 2.0 | Modelo completo publicado |
-| circuit-8b | No detallado | No disponible | No disponible | No disponible | No disponible | Adaptador en Hugging Face |
-| circuit-vl-4b | No detallado | No disponible | No disponible | No disponible | No disponible | Adaptador en Hugging Face |
-| circuit-1.7b | No detallado | No disponible | No disponible | No disponible | No disponible | Adaptador en Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento en el grid del autor | Licencia |
+|---|---|---|---|---|---|
+| circuit-audio-7b | Adaptador LoRA de decisión sobre Qwen2-Audio | ~40M de adaptador sobre base de 7B | no disponible | 94,5% / ECE 0,039 (decidibles) | Apache 2.0 |
+| Qwen2-Audio-7B-Instruct (base) | LLM multimodal generativo | 7B | no disponible | 73,2% / ECE 0,199 (decidibles) | Apache 2.0 |
+| circuit-vl-4b | Modelo de decisión de la misma familia, modalidad visión-lenguaje | no disponible | no disponible | no disponible en la información proporcionada | no disponible |
+| circuit-8b | Modelo de decisión de la misma familia, texto | no disponible | no disponible | no disponible en la información proporcionada | no disponible |
 
-Los tres modelos *circuit* restantes pertenecen a la misma familia y comparten el esquema de decisión y la cabeza de punteros, pero la información proporcionada no incluye sus especificaciones ni sus resultados, por lo que no es posible compararlos numéricamente.
+La comparación con alternativas externas de clasificación de audio no está disponible en la información proporcionada; los únicos datos cuantitativos son los del grid del propio autor.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que no es un sistema de producción para decisiones que afecten a personas; su uso previsto es la investigación y la evaluación de modelos de decisión calibrados.
-- Solo inglés, y todo el habla de entrenamiento es sintética (voces de macOS). Cabe esperar una caída de rendimiento en grabaciones reales hasta que se incorpore audio real al conjunto de datos.
-- La rejilla de evaluación es pequeña: 1.000 clips de entrenamiento, 10 celdas y 300 clips de prueba, generados por el propio autor, lo que limita la generalización de las cifras.
-- El conteo de pitidos sigue siendo la celda más débil, con un 67 % de acierto incluso tras el ajuste.
-- En entradas ambiguas el modelo sigue siendo sobreconfiado: confianza media de 0,63 (0,27 en conteo con ruido), lejos de la distribución plana ideal.
-- Riesgo de alucinación y de respuestas forzadas: al tratarse de un clasificador con softmax sobre opciones cerradas, siempre devuelve una distribución, incluso cuando el clip es indecidible.
-- No se documentan sesgos concretos, pero al derivar de Qwen2-Audio-7B-Instruct y entrenarse con voces sintéticas, hereda los sesgos del modelo base y la distribución acústica de los sintetizadores usados.
-- Restricciones de licencia: Apache 2.0 tanto en adaptador y cabeza como en el modelo base, lo que permite uso comercial, pero el aviso de uso previsto del autor desaconseja aplicaciones con impacto sobre personas.
-- El repositorio tiene 0 descargas y 0 *likes*, y no se han publicado versiones cuantizadas, informes de seguridad ni evaluaciones por terceros.
-- El soporte por HTTP del estado de audio se describe como el siguiente paso, de modo que la integración como servicio todavía no está resuelta.
+- Solo inglés; no se ha evaluado en otros idiomas.
+- El grid de evaluación es del propio autor, la voz sintética está generada y la voz real es prosa de audiolibro, no llamadas telefónicas; se espera una caída en audio de llamadas reales hasta que se incluyan en el entrenamiento.
+- La calibración en clips ambiguos no es perfecta: confianza media de 0,54 frente a la distribución plana que sería deseable.
+- El conteo de pitidos es la celda más débil (44%), muy por debajo del resto.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de decisiones erróneas con confianza alta fuera de la distribución de entrenamiento.
+- No es un sistema de producción para decisiones que afecten a personas, según el propio autor; su uso previsto es investigación y evaluación.
+- Requiere servir el adaptador con el scorer del repositorio `circuit`, que aplica la máscara de opciones paralelas; un uso con herramientas genéricas de PEFT puede dar resultados incorrectos.
+- Restricciones de licencia: adaptador y cabeza en Apache 2.0, base en Apache 2.0; los datos de entrenamiento incluyen LibriSpeech (CC BY 4.0) y FSDD (CC BY-SA 4.0), cuyas condiciones conviene revisar si se redistribuyen derivados.
+- Sin datos publicados de cuantización, contexto máximo ni comportamiento en GPU de consumo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jbarney/circuit-audio-7b
 - Modelo base: https://huggingface.co/Qwen/Qwen2-Audio-7B-Instruct
-- Sitio del proyecto decision-circuits: https://decisioncircuits.com
-- Repositorio de código `circuit`: https://github.com/Barneyjm/circuit
-- Miembro de la familia circuit-1.7b: https://huggingface.co/jbarney/circuit-1.7b
-- Miembro de la familia circuit-8b: https://huggingface.co/jbarney/circuit-8b
-- Miembro de la familia circuit-vl-4b: https://huggingface.co/jbarney/circuit-vl-4b
-
-Nota: la búsqueda web realizada no devolvió enlaces relevantes sobre este modelo; los resultados obtenidos correspondían a páginas de soporte de Microsoft ajenas al tema.
+- Familia circuit: https://huggingface.co/jbarney/circuit-1.7b, https://huggingface.co/jbarney/circuit-8b, https://huggingface.co/jbarney/circuit-vl-4b
+- Repositorio de código: https://github.com/Barneyjm/circuit
+- Sitio del proyecto: https://decisioncircuits.com
+- API: https://api.decisioncircuits.com
+- Kokoro-82M (datos de voz sintética): https://huggingface.co/hexgrad/Kokoro-82M
+- LibriSpeech (CC BY 4.0): no disponible enlace directo en la información proporcionada
+- Free Spoken Digit Dataset (CC BY-SA 4.0): no disponible enlace directo en la información proporcionada

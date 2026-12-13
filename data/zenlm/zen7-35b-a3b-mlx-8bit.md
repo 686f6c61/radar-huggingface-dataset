@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Zen 7 (35B-A3B) es el modelo insignia de pesos abiertos de Hanzo AI y Zoo Labs Foundation (Zen LM). Se distribuye aquí en formato MLX cuantizado a 8 bits, una variante pensada para ejecución local sobre silicio Apple mediante la librería MLX. El modelo resuelve el problema del razonamiento y la codificación agéntica en entornos locales: combina una arquitectura MoE dispersa con un total de 55.518.000.128 parámetros según los safetensors del repositorio, de los cuales aproximadamente 3.000 millones se activan por token.
+Zen 7 (35B-A3B) es el modelo insignia de pesos abiertos de Hanzo AI y Zoo Labs Foundation (Zen LM), publicado bajo licencia Apache 2.0. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) dispersa con 35B parametros totales y aproximadamente 3B activos por token, disenado especificamente para razonamiento, generacion de codigo agentico e integracion nativa con herramientas MCP (Model Context Protocol). Esta ficha cubre la variante MLX de 8 bits, orientada a ejecucion en hardware Apple Silicon.
 
-La arquitectura es un transformer híbrido de 40 capas que alterna atención lineal Gated DeltaNet con atención completa dispersa QSA en proporción 3:1, sobre una autopista de Hyper-Connection de 4 flujos, e incorpora una recurrencia central de tres pasadas embebida en las capas L12..27. El modelo integra de forma nativa identidad sin system prompt, alineamiento calibrado de rechazo y soporte de tool calling sobre los 19 tools canónicos del protocolo MCP de Hanzo.
+La relevancia del modelo reside en su enfoque "todo en los pesos": identidad nativa sin system prompt, alineacion de rechazo calibrada y soporte de tool calling para 19 herramientas canonicas de Hanzo MCP, sin necesidad de adaptadores externos. Su arquitectura combina atencion lineal Gated DeltaNet con atencion dispersa QSA en 40 capas hibridas, lo que reduce el coste computacional en contextos largos.
 
-Es relevante ahora porque representa una de las primeras propuestas de modelo frontera abierto con capacidades agénticas y de codificación integradas en los pesos, sin adaptadores externos, y con un ecosistema de ejecución propio (hanzo-engine) que incluye kernels Metal, decodificación especulativa por difusión de bloques DFlash 2 y atención dispersa latente. La licencia Apache 2.0 facilita su adopción comercial.
+El repositorio MLX 8-bit ocupa 77,3 GB y declara 55.518.000.128 parametros en los ficheros safetensors, un dato que no coincide con los 35B anunciados en la model card; esta discrepancia debe tenerse en cuenta al planificar el despliegue. La longitud de contexto no se especifica en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE dispersa: 40 capas (3:1 Gated DeltaNet linear attention + QSA sparse full attention), Hyper-Connection de 4 flujos, recurrencia central de 3 pasadas en L12..27 |
-| Parametros totales | 55.518.000.128 (según safetensors) |
-| Parametros activos | ~3B (MoE con 256 expertos enrutados, top-8 routing + experto compartido denso) |
+| Arquitectura | Transformer MoE dispersa hibrida: 40 capas (3:1 Gated DeltaNet linear attention + QSA sparse full attention), 4-stream Hyper-Connection |
+| Parametros totales | 35B declarados en model card; 55.518.000.128 en safetensors (dato discrepante) |
+| Parametros activos | ~3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (esta variante MLX); existe variante MLX 4-bit y GGUF en el ecosistema |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX, 8-bit); tamaño del repo 59,1 GB |
+| Tipos de cuantizacion | 8 bits (esta variante MLX); existe variante MLX 4-bit y GGUF |
+| Idiomas soportados | Ingles, chino, multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-Zen 7 emplea una arquitectura MoE dispersa con 256 expertos enrutados y enrutamiento top-8 más un experto compartido denso, lo que da unos 3.000 millones de parámetros activos por token sobre un total de 55.518.000.128. Las 40 capas son híbridas: combinan atención lineal Gated DeltaNet con atención completa dispersa QSA en proporción 3:1, montadas sobre una autopista de Hyper-Connection de 4 flujos. Además, incorpora una recurrencia central de tres pasadas embebida en las capas L12..27, materializada en `zen7_loop_weights.safetensors` y configurada en `config.json["zen7_loop"]`.
+Zen 7 emplea una MoE dispersa con 256 expertos enrutados, enrutamiento top-8 mas un experto compartido denso. Las 40 capas hibridas alternan atencion lineal Gated DeltaNet con atencion completa dispersa QSA en una proporcion 3:1, montadas sobre una via de Hyper-Connection de 4 flujos. Esta combinacion busca reducir el coste cuadratico de la atencion en secuencias largas manteniendo capacidad de recuperacion exacta.
 
-El modelo integra en los pesos la identidad Zen 7 sin system prompt, conocimiento del ecosistema Hanzo/Lux/Zoo y un alineamiento de rechazo calibrado (`zen7_align`) que reduce los rechazos excesivos en tareas técnicas y de seguridad benignas manteniendo la seguridad estricta ante peticiones dañinas. La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO; esos datos no están disponibles. Como innovaciones técnicas destacan el soporte nativo de `<tool_call>` sobre los 19 tools MCP canónicos, el modo Freehand de ejecución con harness mínimo (~165 palabras de prompt de runtime, timeouts fijados por el modelo, contexto autogestionado y medidor por turno) y la ejecución nativa en hanzo-engine con kernels Metal, prefill MoE con binning por GPU, decodificación especulativa por difusión de bloques DFlash 2 y Latent Sparse Attention (LSA).
+El modelo incorpora innovaciones de inferencia propias del ecosistema Hanzo: decodificacion especulativa por difusion de bloques DFlash 2, Latent Sparse Attention (LSA) y kernels Metal generados por DSL en `hanzo-engine`. La model card menciona "loop" de pasadas recurrentes disponible solo en Hanzo Engine; las builds MLX ejecutan la red de una sola pasada. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron RLHF o DPO. La alineacion se describe como "calibrada" (`zen7_align`) para reducir rechazos excesivos en tareas tecnicas benignas.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso.
-- Codificación agéntica con soporte nativo de `<tool_call>` sobre 19 tools MCP canónicos: fs, code, exec, git, fetch, workspace, browser, computer, ui, kai, think, plan, memory, tasks, tracker, coding, research, skills y hanzo.
-- Ejecución en modo Freehand con harness mínimo y gestión autónoma de contexto y timeouts.
-- Identidad nativa sin system prompt y conocimiento del ecosistema Hanzo/Lux/Zoo.
-- Alineamiento de rechazo calibrado para tareas técnicas y de seguridad benignas.
-- Capacidades multilingües en inglés, chino y otros idiomas.
-- Razonamiento y planificación mediante los tools think y plan.
-- Memoria y gestión de tareas a través de los tools memory y tasks.
-- No se documentan capacidades de visión, audio ni modo thinking explícito en la información disponible.
+- Generacion de texto, razonamiento y codigo agentico.
+- Tool calling nativo con etiquetas tool_call sobre 19 herramientas MCP canonicas: fs, code, exec, git, fetch, workspace, browser, computer, ui, kai, think, plan, memory, tasks, tracker, coding, research, skills y hanzo.
+- Ejecucion "Freehand" con harness minimo: prompt de runtime de ~165 palabras, timeouts fijados por el modelo, gestion autonoma de contexto y medidor por turno.
+- Identidad nativa Zen 7 sin system prompt y conocimiento del ecosistema Hanzo/Lux/Zoo.
+- Alineacion de rechazo calibrada para tareas tecnicas y de seguridad.
+- Multilingue con soporte declarado de ingles, chino y otros idiomas.
+- Integracion con `hanzo-engine` para aceleracion nativa Metal, CUDA y ROCm.
 
 ## Casos de uso
 
-- Agente de codificación en local: el modelo puede operar sobre repositorios mediante los tools fs, code, git y exec, ejecutando ciclos de edición y prueba en una máquina Apple con MLX, sin depender de la nube.
-- Automatización de pipelines de CI/CD: con soporte nativo de tool calling puede invocar comandos de shell, inspeccionar diffs y proponer correcciones dentro de un flujo de integración continua.
-- Asistente de investigación técnica: el tool research combinado con fetch y browser permite recopilar y sintetizar información de fuentes web manteniendo el contexto de la tarea.
-- Gestión de tareas y planificación: los tools plan, tasks y tracker permiten descomponer objetivos complejos en pasos y hacer seguimiento del progreso en un agente autónomo.
-- Atención al cliente multilingüe: el soporte de inglés, chino y otros idiomas, junto con la identidad nativa sin system prompt, permite desplegar conversaciones multi-turno con contexto gestionado por el propio modelo en modo Freehand.
-- Ejecución local con privacidad de datos: la variante MLX 8-bit permite correr el modelo en hardware Apple sin enviar información sensible a servicios externos, adecuado para entornos con requisitos de confidencialidad.
-- Desarrollo de herramientas MCP: sirve como banco de pruebas para integraciones con el protocolo MCP de Hanzo, validando los 19 tools canónicos en escenarios reales.
+- Agente de codigo en terminal: el modelo puede encadenar lecturas de ficheros (fs), ediciones (code) y ejecucion (exec) mediante tool calling nativo, con gestion autonoma de contexto en modo Freehand, lo que lo hace adecuado para tareas de refactorizacion multi-paso.
+- Automatizacion de repositorios Git: a traves de la herramienta git puede inspeccionar historial, crear ramas y generar mensajes de commit, integrandose en pipelines de CI/CD.
+- Investigacion web asistida: las herramientas fetch, browser y research permiten construir flujos de recopilacion y sintesis de informacion con trazabilidad por turno.
+- Orquestacion de tareas y planificacion: las herramientas plan, tasks y tracker habilitan agentes que descomponen objetivos en subtareas y monitorizan su progreso.
+- Asistencia tecnica multilingue: con soporte de ingles y chino puede atender consultas tecnicas en ambos idiomas, util para equipos distribuidos.
+- Ejecucion local en Apple Silicon: la variante MLX 8-bit permite desplegar el modelo en estaciones de trabajo Mac con memoria unificada amplia, sin depender de servicios en la nube.
+- Desarrollo de skills y memoria persistente: las herramientas skills y memory permiten agentes que acumulan conocimiento entre sesiones.
 
 ## Benchmarks y rendimiento
 
@@ -55,47 +53,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio MLX 8-bit ocupa 59,1 GB, por lo que se requiere memoria unificada o VRAM de al menos ~60 GB para cargar los pesos completos; la variante MLX 4-bit reduce el requisito aproximadamente a la mitad.
-- GPU recomendadas: el formato MLX está diseñado para silicio Apple (memoria unificada de chips M-series con 64 GB o más); la model card menciona ejecución nativa en hanzo-engine con soporte Metal, CUDA y ROCm, pero esta variante concreta es MLX.
-- Cabe en GPU de consumo: no en tarjetas con 24 GB o menos en formato 8-bit; la variante 4-bit podría aproximarse en equipos con 32 GB de memoria unificada, aunque no se confirma en la información disponible.
-- Opciones de despliegue: hanzo-engine (`hanzo-engine serve -m zenlm/zen7-35b-a3b-mlx-8bit --port 36900`), mlx-lm (`mlx_lm.generate`), y variantes GGUF para llama.cpp u Ollama en el ecosistema Zen 7.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria unificada estimada: el repo MLX 8-bit ocupa 77,3 GB, por lo que se requiere al menos esa cantidad de memoria unificada en Apple Silicon (configuraciones de 96 GB o 128 GB).
+- GPU recomendadas: no se especifican en la informacion disponible; la variante MLX esta pensada para Apple Silicon. Para CUDA/ROCm se indica compatibilidad con `hanzo-engine`, sin modelos de GPU concretos.
+- Cabe en GPU de consumo: no confirmado; el tamano de 77,3 GB descarta GPUs consumer de 24 GB en esta cuantizacion. La variante MLX 4-bit o el GGUF podrian reducir el requisito, pero no se aportan cifras.
+- Opciones de despliegue: `hanzo-engine serve`, `mlx_lm.generate`, y presumiblemente llama.cpp/Ollama via el repo GGUF (no confirmado en la informacion).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la información proporcionada. La propia model card sitúa a Zen 7 frente a sus hermanos de familia (zen6-nano de 2B/4B/9B para edge, zen7-coder como especialista en codificación y zen7-max de 2T+ en roadmap), pero no ofrece comparaciones cuantitativas con modelos de terceros.
+No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la informacion proporcionada. La propia model card referencia otros miembros de la familia Zen (zen6-nano 2B/4B/9B, zen7-coder proximamente, zen7-max en hoja de ruta), pero sin cifras comparativas.
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Zen 7 (35B-A3B) | 55.518.000.128 totales / ~3B activos | no disponible | apache-2.0 | MLX 8-bit, MLX 4-bit, GGUF |
-| zen6-nano (2B/4B/9B) | 2B / 4B / 9B | no disponible | no disponible | MLX |
-| zen7-coder | no disponible | no disponible | no disponible | próximamente |
-| zen7-max | 2T+ | no disponible | no disponible | roadmap |
+| Zen 7 35B-A3B (MLX 8-bit) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Hugging Face |
+| zen6-nano 2B/4B/9B | 2B-9B | no disponible | no disponible | Hugging Face |
+| zen7-coder | no disponible | no disponible | no disponible | proximamente |
+| zen7-max | 2T+ | no disponible | no disponible | hoja de ruta |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos ni evaluaciones de sesgo en la información disponible.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se aportan métricas de fidelidad ni de tasas de alucinación.
-- La longitud de contexto no está especificada, lo que dificulta planificar despliegues con ventanas largas.
-- El soporte idiomático declarado se limita a inglés, chino y multilingüe sin detalle de cobertura; el rendimiento en castellano no está verificado.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene revisar las condiciones del ecosistema hanzo-engine y de los tools MCP asociados antes de integrarlos en producción.
-- El formato MLX 8-bit está orientado a hardware Apple; el despliegue en GPU NVIDIA o AMD requiere otras variantes (GGUF u otras) no incluidas en este repositorio.
-- El alineamiento de rechazo calibrado reduce falsos rechazos, pero no elimina el riesgo de respuestas inseguras ni de sobre-rechazo en casos límite.
-- El modelo depende de un ecosistema propietario (hanzo-engine, protocolo MCP de Hanzo) para aprovechar al máximo sus capacidades agénticas; fuera de él, el rendimiento puede diferir.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria disponible.
+- Discrepancia de parametros: la model card declara 35B totales pero los safetensors contienen 55.518.000.128 parametros; verificar antes de dimensionar infraestructura.
+- Longitud de contexto no documentada, lo que impide garantizar comportamiento en ventanas largas.
+- Idiomas: solo ingles y chino declarados explicitamente; el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados que permitan estimarlo.
+- La alineacion "calibrada" reduce rechazos, lo que puede aumentar la exposicion a contenido sensible en tareas de seguridad; requiere validacion propia.
+- El modo de pasadas recurrentes ("loop") solo esta disponible en Hanzo Engine; las builds MLX ejecutan una sola pasada, con posible perdida de capacidades.
+- Dependencia de herramientas MCP propietarias del ecosistema Hanzo para explotar el tool calling completo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar terminos de las herramientas MCP asociadas.
+- Modelo reciente (creado en diciembre de 2026) con solo 58 descargas y 0 likes: ecosistema y validacion externa muy limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit
+- Repositorio Hugging Face: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit
 - Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b
 - Variante GGUF: https://huggingface.co/zenlm/zen7-35b-a3b-GGUF
 - Variante MLX 4-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-4bit
 - zen6-nano 2B MLX: https://huggingface.co/hanzoai/zen6-nano-2b-mlx
 - zen6-nano 4B MLX: https://huggingface.co/hanzoai/zen6-nano-4b-mlx
 - zen6-nano 9B MLX: https://huggingface.co/hanzoai/zen6-nano-9b-mlx
-- Repositorio hanzo-engine: https://github.com/hanzoai/engine
-- Repositorio zen7: https://github.com/hanzoai/zen7
+- Repositorio zen7-coder: https://github.com/hanzoai/zen7
+- Hanzo Engine: https://github.com/hanzoai/engine
 - Hanzo AI: https://hanzo.ai
 - Hanzo HIPs: https://hips.hanzo.ai
+- Zoo Labs ZIPs: https://zips.zoo.ngo
 - Zoo Labs Foundation: https://zoo.ngo
-- Zoo ZIPs: https://zips.zoo.ngo

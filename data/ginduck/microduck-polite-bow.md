@@ -2,102 +2,105 @@
 
 ## Resumen
 
-`GinDuck/microduck-polite-bow` es una política de control (policy) entrenada para el robot cuadrúpedo Microduck de Pollen Robotics. No es un modelo de lenguaje: es una red neuronal exportada en formato ONNX que genera comandos motores para ejecutar una reverencia ("polite bow"): el robot se inclina desde una postura de dos patas, mantiene la inclinación medio segundo y vuelve a erguirse, entregando el control a la red de equilibrio oficial antes de que termine el ciclo.
+`GinDuck/microduck-polite-bow` es una política de control motriz entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo de sobremesa Microduck, desarrollado por Pollen Robotics. No se trata de un modelo de lenguaje, sino de una red neuronal empaquetada en formato ONNX que genera comandos de articulación (pitch del tronco, altura, pitch del cuello y pitch de la cabeza) para ejecutar una reverencia: el robot baja desde una postura de dos apoyos, mantiene la pose medio segundo y vuelve a subir, quedándose quieto antes de devolver el control a la red de equilibrio oficial.
 
-El modelo se distribuye como un artefacto de comportamiento episódico (`kind:episodic`) que ocupa el slot `ground_pick` del software `robotctl`, sustituyendo temporalmente la política original de esa ranura. Está diseñado específicamente para el ciclo de 4,0 s del conjunto oficial, con entrega de control en la fase 0,7 (es decir, a los 2,8 s), de modo que la red de stand `alpha_stand.onnx` recibe un robot ya estabilizado.
+El modelo resuelve un problema muy concreto dentro del ecosistema Microduck: insertar una animación expresiva predecible en una ranura de política existente (el slot `ground_pick`) sin romper la estabilidad del robot. Está diseñado para el modo de marcha y se ejecuta con una periodicidad fija de 4,0 s, cediendo el control a la red `alpha_stand.onnx` en la fase 0,7 (es decir, a los 2,8 s), de modo que la reverencia encaja con la temporización oficial del sistema.
 
-Es relevante como ejemplo de política de movimiento expresivo entrenada con aprendizaje por refuerzo sobre un robot de bajo coste, y como muestra del ecosistema de políticas comunitarias que se acoplan a un stack de control existente. El autor es GinDuck, con apoyo de iMundo, y el modelo no es una política oficial de Pollen Robotics. El repositorio tiene un tamaño declarado de 0,0 GB, lo que sugiere un artefacto de pesos muy pequeño (red de política compacta), aunque el tamaño exacto no está disponible.
+Es relevante ahora porque forma parte de un ecosistema incipiente de políticas de movimiento intercambiables para robots de bajo coste, donde el formato ONNX y una interfaz de carga sencilla (`robotctl policy load`) permiten a desarrolladores e investigadores probar comportamientos motrices sin reentrenar desde cero. El autor es GinDuck, en colaboración con iMundo, y no es una política oficial de Pollen Robotics. El repositorio ocupa 0,0 GB según Hugging Face y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de política neuronal para control motor, exportada en ONNX (arquitectura interna no disponible) |
+| Arquitectura | Red neuronal de política para control motriz, exportada a ONNX (detalles de capas no disponibles) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de control episódica, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (formato ONNX, sin variantes de cuantización publicadas) |
-| Idiomas soportados | no aplica (no genera texto) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de control motriz) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Checkpoint | 1750 de la ejecución `bow-2` (3000 iteraciones, 4096 ducks) |
+| Periodo de ejecución | 4,0 s; cesión de control en fase 0,7 (2,8 s) |
+| Slot de política | `ground_pick` (modo marcha) |
+| Entorno de prueba | Solo simulación; no probado en robot físico |
 
 ## Arquitectura y entrenamiento
 
-La política se entrenó con aprendizaje por refuerzo sobre la rama `expressive-motions` del repositorio `pollen-robotics/microduck_rl`, con una definición de movimiento `BOW_R2` que especifica componentes de pitch del tronco (0,18 rad), desplazamiento vertical `dz` (-0,006), pitch de cuello (-0,30 rad) y pitch de cabeza (0,40 rad), con ventanas temporales concretas (0,15 a 0,95 s de bajada, 0,95 a 1,45 s de mantenimiento, 1,45 a 2,35 s de subida) y `settle_from=0.62`. El checkpoint publicado es el 1750 de la ejecución `bow-2`, tras 3000 iteraciones con 4096 "ducks" (entornos paralelos de simulación).
+La política se entrenó con el framework `pollen-robotics/microduck_rl`, en concreto sobre la rama `expressive-motions`, añadiendo una definición de movimiento `BOW_R2` que especifica componentes de pitch del tronco (0,18 rad), desplazamiento vertical `dz` (-0,006), pitch del cuello (-0,30 rad) y pitch de la cabeza (0,40 rad), con ventanas temporales de interpolación entre 0,15 y 2,35 s y un `settle_from` de 0,62. El entrenamiento consistió en 3000 iteraciones sobre 4096 instancias del robot simulado, con física aleatorizada, y el checkpoint publicado corresponde a la iteración 1750.
 
-La validación se hizo íntegramente en simulación con física aleatorizada: cada duck ejecuta la reverencia durante 2,8 s, se le entrega a `alpha_stand.onnx` y se observa hasta los 8 s. Sin empujones, 256 ducks, 0 caídas, inclinación máxima de 7,4° tras la entrega y deslizamiento de pata de hasta 1,7 mm (95 % de los ducks). Con empujones, 96 ducks, 2 caídas, inclinación máxima de 9,1° en los que se mantuvieron de pie y deslizamiento de pata de hasta 35,0 mm. La pose mantenida se midió frente al objetivo: tronco 10,3°/10,3°, cuello -17,2°/-14,8°, barbilla 22,9°/22,8°.
+La arquitectura interna de la red no se detalla en la model card: se describe como una política ONNX consumida por el runtime `robotctl`, pero no se especifican número de capas, dimensión de las observaciones ni parámetros totales. La innovación técnica destacable no está en la red en sí, sino en el diseño de la interfaz temporal: la política se ejecuta como movimiento guiado por fase, se integra en una ranura del planificador oficial y devuelve el control a la red de equilibrio `alpha_stand.onnx` en un instante fijo, lo que permite encadenar animaciones expresivas con el comportamiento de marcha sin conflictos de control.
 
 ## Capacidades
 
-- Ejecución de una reverencia episódica completa: bajada, mantenimiento de medio segundo y subida, con temporización fija alineada al ciclo de 4,0 s del stack oficial.
-- Entrega controlada del control a la red de stand (`alpha_stand.onnx`) en la fase 0,7 del ciclo, dejando al robot estable antes de la transferencia.
-- Integración con el sistema `robotctl` mediante carga en el slot `ground_pick` y activación con `robotctl robot do ground_pick`.
-- Restauración de la política original del slot mediante `sudo robotctl policy reset ground_pick`.
-- Funcionamiento exclusivo en modo de marcha (walking mode).
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es una política de control motor.
+- Ejecución de una reverencia completa: descenso (0,15–0,95 s), mantenimiento de la pose (0,95–1,45 s), subida (1,45–2,35 s) y estabilización hasta los 2,8 s.
+- Control coordinado de cuatro grados de libertad: pitch del tronco, altura, pitch del cuello y pitch de la cabeza.
+- Cesión limpia del control a la red de equilibrio oficial en la fase 0,7 del ciclo de 4,0 s.
+- Estabilización previa a la entrega: a partir de ~2,64 s el robot queda quieto con las patas recogidas en postura de apoyo.
+- Integración con el runtime `robotctl` mediante carga de política en el slot `ground_pick` y restauración con `policy reset`.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es exclusivamente una política motriz.
 
 ## Casos de uso
 
-- Demostraciones de robot social: usar la reverencia como gesto de cortesía al inicio o al cierre de una interacción con personas, aprovechando que el robot queda estable al entregar el control a la red de stand.
-- Vídeos y material de marketing del Microduck: el movimiento tiene una coreografía definida y medible (bajada, pausa, subida) que facilita la grabación reproducible de tomas.
-- Pruebas de integración del stack `robotctl`: sirve como política de ejemplo para validar la carga, activación y reset de slots `ground_pick` en pipelines de desarrollo.
-- Investigación en aprendizaje por refuerzo para robótica de bajo coste: el movimiento `BOW_R2` y la configuración de entrenamiento documentada permiten reproducir el experimento y comparar variantes.
-- Validación de transferencia sim-to-real: al estar probado solo en simulación, es un caso práctico para medir cuánto degrada el comportamiento al pasar al robot físico con física real.
-- Educación y talleres: como ejemplo didáctico de cómo se define un movimiento compuesto (`Comp` de pitch, `dz`, `neck_pitch`, `head_pitch`) y se entrena una política que lo ejecute.
-- Benchmark interno de estabilidad: comparar la tasa de caídas de esta política frente a la red de stand sola en pruebas con empujones.
+- Demostraciones interactivas de robótica de sobremesa: la reverencia sirve como gesto de saludo o cierre en ferias y presentaciones, ya que el movimiento es corto (2,8 s) y termina con el robot estable, lo que facilita encadenar otras acciones.
+- Pruebas de integración de políticas en `microduck_rl`: sirve como ejemplo de referencia para desarrolladores que quieran añadir movimientos expresivos con temporización fija y cesión de control a la red de equilibrio.
+- Investigación en aprendizaje por refuerzo aplicado a robótica de bajo coste: el checkpoint y la definición del movimiento permiten reproducir el entrenamiento y comparar variantes de física aleatorizada.
+- Evaluación de robustez ante perturbaciones: la model card reporta pruebas con empujes (96 ducks, 2 caídas), lo que permite usar la política como banco de pruebas de estabilidad tras la entrega de control.
+- Educación y divulgación: el movimiento es visualmente claro y seguro en simulación, adecuado para talleres sobre control motriz y RL.
+- Prototipado de animaciones expresivas: la estructura de componentes (`pitch`, `dz`, `neck_pitch`, `head_pitch`) con ventanas temporales sirve de plantilla para diseñar otros gestos.
+- Validación de pipelines de despliegue ONNX en robótica: permite probar el flujo `robotctl policy load` y la restauración de políticas por defecto antes de llevar otras políticas a hardware real.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación en simulación publicados en la model card:
+Los datos disponibles son pruebas de estabilidad en simulación, no benchmarks estándar de NLP:
 
-| Condicion | Ducks | Caidas | Inclinacion maxima tras entrega | Deslizamiento de pata (95 % de ducks) |
+| Condición | Ducks | Caídas | Inclinación máxima tras la entrega | Deslizamiento del pie (95 % de los ducks) |
 |---|---|---|---|---|
-| Sin empujones | 256 | 0 | 7,4° | 1,7 mm |
-| Con empujones | 96 | 2 | 9,1° (ducks que se mantuvieron de pie) | 35,0 mm |
+| Sin empujes | 256 | 0 | 7,4° | 1,7 mm |
+| Con empujes | 96 | 2 | 9,1° (solo los que se mantuvieron en pie) | 35,0 mm |
 
-| Pose mantenida | Objetivo | Medido |
+Las dos caídas con empujes ocurrieron 1,2 s y 2,4 s después de la entrega de control. La red de equilibrio sola cayó una vez en 96 ducks en una prueba similar, por lo que el autor indica que la muestra es demasiado pequeña para separar ambos comportamientos.
+
+Precisión de la pose durante el mantenimiento:
+
+| Articulación | Objetivo | Medido |
 |---|---|---|
 | Tronco | 10,3° | 10,3° |
 | Cuello | -17,2° | -14,8° |
 | Barbilla | 22,9° | 22,8° |
 
-Las dos caídas con empujones ocurrieron 1,2 s y 2,4 s después de la entrega de control. El autor indica que la red de stand sola cayó una vez en 96 ducks en una prueba similar, por lo que la muestra es demasiado pequeña para separar estadísticamente ambas políticas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,0 GB, lo que sugiere un artefacto ONNX de tamaño reducido apto para ejecución en CPU.
-- GPU recomendadas: no disponibles; al ser una política de control en ONNX, lo habitual es ejecutarla en la CPU del propio robot o en un equipo embebido.
-- Compatibilidad con GPU de consumo: previsiblemente sí (RTX 4090 y similares no son necesarias), pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: el stack `robotctl` de Microduck, que carga la política en el slot `ground_pick`; el runtime ONNX concreto no está especificado en la información disponible.
-- Latencia y throughput: no disponibles; la temporización relevante es la del ciclo de 4,0 s con entrega en fase 0,7, no una métrica de tokens por segundo.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 0,0 GB y no se documentan parámetros, por lo que la huella es presumiblemente mínima (política ONNX de control).
+- GPU recomendadas: no especificadas; al ejecutarse en el robot o en su simulador, el requisito real es el hardware del Microduck o del entorno de simulación, no una GPU de inferencia de gran formato.
+- ¿Cabe en GPU de consumo? No se documenta, pero por la naturaleza del artefacto (política ONNX para un robot de sobremesa) es razonable esperar que sí; el autor no aporta cifras.
+- Opciones de despliegue: runtime `robotctl` (carga mediante `robotctl policy load ground_pick GinDuck/microduck-polite-bow`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican.
+- Latencia y throughput: no disponibles; la temporización relevante es la del ciclo de control (periodo de 4,0 s, entrega en fase 0,7), no métricas de inferencia de lenguaje.
+- Requisito operativo: solo probado en simulación; el autor recomienda probarlo en el suelo, con espacio alrededor y una mano cerca del robot.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GinDuck/microduck-polite-bow | Política de control ONNX (episódica) | no disponible | no aplica | Apache 2.0 | Hugging Face |
-| pollen-robotics `alpha_stand.onnx` | Política de control ONNX (equilibrio) | no disponible | no aplica | no disponible en la información proporcionada | Stack oficial Microduck |
-| Política original del slot `ground_pick` | Política de control ONNX | no disponible | no aplica | no disponible en la información proporcionada | Stack oficial Microduck |
-
-No se dispone de datos de benchmarks ni de especificaciones de parámetros de las alternativas como para establecer una comparación cuantitativa; la comparación se limita al rol funcional dentro del stack de control.
+No disponible. La información proporcionada no incluye otras políticas comparables del ecosistema Microduck ni datos de modelos alternativos de la misma categoría (control motriz para robots de sobremesa). El único elemento de comparación mencionado es la red de equilibrio oficial `alpha_stand.onnx`, usada como referencia de estabilidad tras la entrega de control, pero no se aportan sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- Probado únicamente en simulación: no se ha ejecutado en un Microduck físico, según declara el propio autor.
-- La temporización se leyó del código fuente de `pollen-robotics/microduck` en el commit `b2b0d21` (2026-10-30); otra versión del software del robot puede comportarse de forma distinta.
-- Solo funciona en modo de marcha y ocupa el slot `ground_pick`, sustituyendo la política original hasta que se ejecute un reset.
-- La muestra de pruebas con empujones (96 ducks, 2 caídas) es demasiado pequeña para separar su estabilidad de la red de stand sola.
-- El deslizamiento de pata con empujones llega a 35,0 mm en el 95 % de los ducks, muy superior a los 1,7 mm sin empujones, lo que indica degradación del agarre bajo perturbaciones.
-- La pose de cuello medida (-14,8°) no alcanza exactamente el objetivo (-17,2°), un error de seguimiento de aproximadamente 2,4°.
-- Licencia Apache 2.0 para la red y el código de entrenamiento; el vídeo de previsualización usa el modelo 3D del Microduck bajo CC BY-NC-SA 4.0 y es una adaptación bajo la misma licencia, por lo que su uso comercial está restringido.
-- No es una política oficial de Pollen Robotics; el soporte y la garantía de compatibilidad futura no están asegurados.
-- Recomendación del autor: probar en el suelo, con espacio alrededor y con una mano cerca del robot.
+- Solo probado en simulación: no se ha ejecutado en un Microduck físico, por lo que el comportamiento real puede diferir.
+- Dependencia de versión: la temporización se leyó del código de `pollen-robotics/microduck` en el commit `b2b0d21` (2026-10-30); otra versión del software del robot puede comportarse de forma distinta.
+- Ocupa y reemplaza el slot `ground_pick` hasta que se restablece con `sudo robotctl policy reset ground_pick`.
+- Solo válido en modo de marcha; no está pensado para otros modos de operación.
+- Robustez limitada ante empujes: 2 caídas en 96 ducks con perturbaciones, con deslizamiento del pie de hasta 35,0 mm en el 95 % de los casos.
+- No es una política oficial de Pollen Robotics; el soporte y la validación corren a cargo del autor.
+- La licencia del modelo y del código de entrenamiento es Apache 2.0, pero el vídeo de previsualización usa el modelo 3D del Microduck de Pollen Robotics bajo CC BY-NC-SA 4.0, lo que restringe su uso comercial.
+- No aplica a tareas de lenguaje, visión ni agentes; no debe evaluarse con métricas de NLP.
+- Sin descargas ni likes registrados en Hugging Face en el momento de la consulta, lo que limita la validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GinDuck/microduck-polite-bow
-- Repositorio del robot: https://github.com/pollen-robotics/microduck
-- Repositorio de entrenamiento RL: https://github.com/pollen-robotics/microduck_rl
+- Repositorio del robot Microduck: https://github.com/pollen-robotics/microduck
+- Framework de entrenamiento: https://github.com/pollen-robotics/microduck_rl (rama `expressive-motions`)
 - Licencia CC BY-NC-SA 4.0 del modelo 3D: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Microduck Arena / QuackPack (iMundo): https://www.imundo.ch/quackpack/
 - iMundo: https://imundo.ch
-- Vídeo de previsualización: `media/preview.mp4` dentro del repositorio de Hugging Face

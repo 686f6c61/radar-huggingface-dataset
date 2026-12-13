@@ -2,106 +2,97 @@
 
 ## Resumen
 
-Word-Embeddings-Repository-for-Turkish es un repositorio de embeddings de palabras para el turco desarrollado originalmente por el colectivo Turkish-Word-Embeddings y archivado en Hugging Face por VeriPazarı. No es un modelo generativo ni un transformer de gran escala: se trata de un conjunto de utilidades, scripts y recursos (corpus, vectores y datasets de evaluación) para construir y evaluar embeddings estáticos y contextuales en turco. El proyecto se describe en el paper arXiv:2405.07778.
+El repositorio `veripazari/Word-Embeddings-Repository-for-Turkish` es un archivo de documentación en turco de un proyecto de embeddings de palabras para el idioma turco, originalmente desarrollado por el colectivo Turkish-Word-Embeddings y reempaquetado por la plataforma VeriPazarı. No se trata de un modelo de lenguaje generativo, sino de un repositorio de vectores estáticos (word2vec, GloVe, fastText) y de recursos asociados (corpus, conjuntos de evaluación intrínseca y extrínseca) para tareas de procesamiento del lenguaje natural en turco.
 
-El objetivo del proyecto es cubrir la ausencia de recursos estandarizados de embeddings para el turco. Incluye implementaciones para Word2Vec, GloVe y FastText (embeddings estáticos), con planes de extender a métodos contextuales como BERT y ELMo. Cada método se aplica con distintos corpus y dimensiones, y se evalúa tanto de forma intrínseca (analogías y similitud) como extrínseca (análisis de sentimiento, NER y PoS tagging).
+El proyecto busca construir un depósito completo de vectores de palabras para el turco aplicando cada método de vectorización sobre distintos corpus y dimensiones, y evaluándolos en tareas de analogía, similitud, análisis de sentimiento, reconocimiento de entidades y etiquetado morfosintáctico. La model card cita el artículo arXiv 2405.07778 como referencia principal del trabajo.
 
-Es relevante para investigadores de PLN en lenguas túrquicas y para desarrolladores que necesiten representaciones léxicas ligeras sin depender de modelos neuronales grandes. El repositorio en Hugging Face tiene un tamaño de 0.0 GB y 0 descargas, lo que sugiere que el contenido pesado (vectores y corpus) reside en los releases de GitHub, no en el propio repo de Hugging Face.
+Es relevante ahora porque centraliza corpus abiertos en turco (BOUN Web Corpus, HuaweiCorpus, Turkish CoNLL17) y conjuntos de evaluación estandarizados, lo que facilita la reproducibilidad en una lengua con recursos comparativamente escasos. El repositorio de Hugging Face tiene 0 descargas, 0 likes y un tamaño de 0.0 GB, por lo que los pesos no parecen estar alojados en esta réplica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Embeddings de palabras estáticos (Word2Vec, GloVe, FastText); contextuales planificados (BERT, ELMo) |
-| Parametros totales | no disponible (depende de la dimensión y del método; no se especifica) |
+| Arquitectura | Embeddings de palabras estáticos (word2vec, GloVe, fastText) y contextuales previstos (BERT, ELMo) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (embeddings de palabra, no modelo generativo) |
+| Longitud de contexto | no disponible (no es un modelo generativo) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Turco (tr) |
+| Idiomas soportados | turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (los releases de GitHub incluyen vectores y corpus; el repo de HF no contiene pesos) |
+| Formato de pesos | no disponible en esta réplica (el repo pesa 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El proyecto implementa métodos clásicos de embeddings de palabras. Word2Vec (arquitecturas CBOW y skip-gram, según las referencias arXiv:1310.4546 y arXiv:1301.3781), GloVe (basado en coocurrencia global) y FastText (que incorpora información de subpalabras, relevante para la morfología aglutinante del turco). Cada método se entrena sobre distintos corpus abiertos: Boun Web Corpus, HuaweiCorpus y Turkish CoNLL17 Corpus. Se contemplan variaciones de parámetros como el corpus y la dimensión del embedding.
+El proyecto no define una arquitectura única, sino un marco comparativo. En una primera fase se generan vectores con tres métodos estáticos: word2vec (en sus variantes skip-gram y CBOW, según las referencias 1310.4546 y 1301.3781), GloVe y fastText (1607.04606). En fases posteriores se contemplan métodos contextuales como BERT (1810.04805) y ELMo (1802.05365). Cada método se aplica con distintos corpus y distintas dimensiones de vector, y se evalúa en tareas de analogía y similitud.
 
-El entrenamiento se realiza mediante scripts de Python y notebooks incluidos en el repositorio, con dependencias fijadas (gensim 4.3.1, py7zr 0.20.5, pandas 2.0.0, matplotlib 3.7.1, entre otras). La evaluación intrínseca emplea datasets de analogía sintáctica (Güngör et al., 29.364 instancias), analogía semántica (Kurt, 3.296 instancias), similitud sintáctica (WordSimTr, 140 pares) y similitud semántica (AnlamVer, 500 pares). La evaluación extrínseca cubre análisis de sentimiento, NER y PoS tagging con datasets turcos específicos. No se documenta uso de RLHF, DPO ni técnicas de alineación, ya que no es un modelo generativo.
+Los corpus de entrenamiento citados son el BOUN Web Corpus, el HuaweiCorpus y el Turkish CoNLL17 Corpus. No se especifica en la información disponible el número de tokens, la composición exacta del dataset ni si hubo ajuste fino con RLHF o DPO (no aplicable a embeddings estáticos). La innovación principal es la estandarización de recursos de evaluación: conjuntos intrínsecos como el de Güngör et al. (29.364 ejemplos de analogía sintáctica), el de Kurt (3.296 ejemplos de analogía semántica), WordSimTr (140 pares) y AnlamVer (500 pares), además de conjuntos extrínsecos para análisis de sentimiento, NER y PoS.
 
 ## Capacidades
 
-- Generación de embeddings de palabras estáticos para vocabulario turco mediante Word2Vec, GloVe y FastText.
-- Representación de palabras con información subléxica (FastText), útil para palabras fuera de vocabulario y morfología aglutinante.
-- Evaluación intrínseca de embeddings: tareas de analogía sintáctica y semántica, y similitud de pares de palabras.
-- Evaluación extrínseca en tareas downstream: análisis de sentimiento, reconocimiento de entidades nombradas (NER) y etiquetado morfosintáctico (PoS tagging).
-- Provisión de corpus abiertos en turco para entrenamiento (Boun Web Corpus, HuaweiCorpus, CoNLL17).
-- Provisión de datasets de evaluación empaquetados para reproducibilidad.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: no es un modelo de lenguaje generativo.
-- Capacidad multilingüe: no, exclusivamente turco.
+- Generación de representaciones vectoriales de palabras en turco mediante word2vec, GloVe y fastText.
+- Soporte previsto para representaciones contextuales con BERT y ELMo (según la hoja de ruta del proyecto).
+- Evaluación de analogías sintácticas y semánticas sobre conjuntos estandarizados.
+- Evaluación de similitud semántica con WordSimTr y AnlamVer.
+- Evaluación extrínseca en análisis de sentimiento (tres datasets), reconocimiento de entidades nombradas y etiquetado PoS.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo generativo.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Investigación en PLN para turco: el repositorio permite reproducir experimentos de embeddings con distintos corpus y dimensiones, comparando Word2Vec, GloVe y FastText sobre las mismas tareas de evaluación.
-- Análisis de similitud léxica en turco: uso de los vectores para calcular similitud entre palabras en aplicaciones de búsqueda semántica ligera o expansión de consultas, aprovechando los datasets WordSimTr y AnlamVer para calibrar.
-- Clasificación de sentimiento en redes sociales y medios turcos: los embeddings sirven como capa de entrada para clasificadores supervisados, con datasets de entrenamiento y test ya definidos (Turkish Movie Dataset, Turkish Twitter Dataset, Turkish Sentiment Analysis Dataset).
-- Reconocimiento de entidades nombradas en prensa turca: representaciones léxicas para alimentar modelos de NER sobre el corpus de periódicos nacionales anotado (28.468 frases de entrenamiento, 2.915 de test).
-- Etiquetado PoS sobre UD BOUN Treebank: uso de los embeddings como features para taggers morfosintácticos en turco (8.782 frases de entrenamiento, 979 de test).
-- Análisis de analogías morfológicas: estudio de la capacidad de FastText para capturar relaciones de sufijación y derivación en turco, gracias a la información de subpalabras.
-- Baseline para comparación con modelos contextuales: servir como referencia clásica frente a BERT y ELMo en experimentos de PLN en turco.
+- Análisis de sentimiento en turco: los embeddings sirven como capa de entrada para clasificadores entrenados sobre los datasets Turkish Movie, Turkish Sentiment Analysis y Turkish Twitter, con volúmenes de 16.100, 286.854 y 1.055 frases de entrenamiento respectivamente.
+- Reconocimiento de entidades nombradas: se pueden usar como características para modelos secuenciales sobre el corpus de periódicos nacionales turcos con etiquetas NER (28.468 frases de entrenamiento).
+- Etiquetado morfosintáctico (PoS): útiles como representación de entrada para taggers entrenados sobre UD BOUN Treebank (8.782 frases de entrenamiento).
+- Búsqueda semántica y similitud léxica: los vectores permiten calcular distancias entre palabras para sistemas de recuperación de información o expansión de consultas en turco.
+- Resolución de analogías léxicas: evaluación y uso en tareas que requieren relaciones morfológicas del turco, gracias al conjunto de analogía sintáctica de Güngör et al.
+- Investigación en lingüística computacional: comparación sistemática de métodos de vectorización (word2vec, GloVe, fastText, BERT, ELMo) sobre una misma lengua y corpus, facilitando estudios de reproducibilidad.
+- Preprocesamiento para pipelines de NLP en turco: los embeddings pueden alimentar modelos posteriores de clasificación, clustering o deduplicación de textos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio describe las tareas y datasets de evaluación, pero no incluye en la información proporcionada cifras concretas de precisión, F1 ni correlaciones de similitud para los distintos métodos y configuraciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe los conjuntos de evaluación y las metodologías, pero no incluye tablas con métricas numéricas (precisión, recall, F1, correlación de Spearman) para los modelos entrenados.
 
 ## Requisitos de hardware
 
-- Al no ser un modelo generativo, no requiere VRAM de GPU para inferencia; los embeddings se cargan en memoria RAM.
-- El consumo de RAM depende del vocabulario y de la dimensión del embedding; para vocabularios turcos grandes con dimensiones típicas (100-300) el uso es del orden de cientos de MB a pocos GB.
-- CPU suficiente para cargar y consultar vectores; GPU no necesaria para uso en inferencia.
-- El entrenamiento de embeddings con gensim es viable en CPU; corpus grandes pueden beneficiarse de más núcleos y RAM, pero no requieren GPU dedicada.
-- Despliegue: scripts de Python con gensim; no aplican vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
-- Latencia y throughput: no disponibles; para búsquedas de similitud sobre vocabulario completo se recomienda indexación vectorial (por ejemplo, FAISS) aunque no se documenta en el repositorio.
+- VRAM estimada para inferencia: no disponible; al tratarse de embeddings estáticos, el coste depende de la dimensión del vector y del tamaño del vocabulario, no de parámetros de un transformer.
+- GPU recomendadas: no disponible; los embeddings estáticos suelen ejecutarse en CPU sin problemas.
+- Compatibilidad con GPU de consumo: previsiblemente sí para los métodos estáticos (word2vec, GloVe, fastText), aunque no se aportan cifras concretas.
+- Opciones de despliegue: la model card menciona `gensim==4.3.1` para word2vec, `tensorflow==2.10` para la implementación de word2vec en TensorFlow y `elmoformanylangs==0.0.4` para ELMo. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Word-Embeddings-Repository-for-Turkish | Embeddings estáticos (Word2Vec, GloVe, FastText) | Turco | no disponible | no aplica | MIT | Hugging Face + GitHub |
-| fastText preentrenado turco (Facebook) | Embeddings estáticos | Turco y multilingüe | no disponible | no aplica | MIT | Disponible en fasttext.cc |
-| BERTurk (dbmdz) | Transformer encoder | Turco | ~110M (base) | 512 tokens | MIT | Hugging Face |
-| Turkish CoNLL17 vectors (NLPL) | Embeddings estáticos | Turco | no disponible | no aplica | no disponible | vectors.nlpl.eu |
-
-La comparativa se limita a alternativas de la misma categoría (representaciones léxicas en turco) y a un encoder contextual de referencia. No se dispone de cifras comparativas de rendimiento en la información proporcionada.
+No disponible. La información proporcionada no incluye comparaciones con otros repositorios de embeddings para turco ni métricas que permitan establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona ni soporta tool calling; su uso se limita a representaciones léxicas.
-- Los embeddings estáticos no capturan polisemia ni contexto; palabras con múltiples significados comparten un único vector.
-- El repositorio de Hugging Face tiene 0.0 GB y 0 descargas; el contenido pesado (vectores, corpus) se distribuye mediante releases de GitHub, por lo que su disponibilidad depende de esos enlaces externos.
-- El proyecto está archivado por VeriPazarı y no mantenido por los autores originales en Hugging Face; puede no recibir actualizaciones.
-- Cobertura exclusiva del turco; no apto para otros idiomas.
-- Los métodos contextuales (BERT, ELMo) están planificados pero no consta que estén implementados en la información disponible.
-- Riesgo de sesgos presentes en los corpus de origen (prensa, redes sociales, web), que pueden reflejar sesgos sociales o de dominio.
-- Aunque la licencia es MIT, conviene verificar las licencias de los corpus subyacentes (Boun, Huawei, CoNLL17) antes de uso comercial.
-- No hay benchmarks publicados en la información disponible, lo que dificulta evaluar su calidad frente a alternativas.
+- Esta réplica en Hugging Face tiene un tamaño de 0.0 GB, por lo que no contiene los pesos ni los vectores; solo documentación. Es necesario acudir al repositorio original de GitHub para obtener los artefactos.
+- Es un repositorio de embeddings, no un modelo de lenguaje: no genera texto ni mantiene conversaciones.
+- Los sesgos de los corpus subyacentes (BOUN Web Corpus, HuaweiCorpus, CoNLL17) pueden reflejar sesgos sociales o de dominio presentes en los textos turcos recopilados.
+- La cobertura lingüística se limita al turco; no se contemplan otros idiomas.
+- La licencia MIT permite uso comercial, pero conviene verificar las licencias de los corpus y datasets de evaluación enlazados, que pueden tener condiciones distintas.
+- La documentación está en turco y ha sido traducida por VeriPazarı; pueden existir discrepancias con la fuente original.
+- No se especifican dimensiones de vector, tamaños de vocabulario ni hiperparámetros concretos en la información disponible, lo que dificulta la reproducibilidad sin consultar el repositorio original.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/veripazari/Word-Embeddings-Repository-for-Turkish
-- Paper: https://arxiv.org/abs/2405.07778
+- Repositorio en Hugging Face: https://huggingface.co/veripazari/Word-Embeddings-Repository-for-Turkish
 - Repositorio original en GitHub: https://github.com/Turkish-Word-Embeddings/Word-Embeddings-Repository-for-Turkish
 - Wiki del proyecto: https://github.com/Turkish-Word-Embeddings/Word-Embeddings-Repository-for-Turkish/wiki
-- Release v1.0.0 (vectores, corpus y dataset de evaluación): https://github.com/Turkish-Word-Embeddings/Word-Embeddings-Repository-for-Turkish/releases/tag/v1.0.0
-- VeriPazarı: https://veripazari.com.tr
-- Boun Web Corpus: https://tulap.cmpe.boun.edu.tr/entities/corpus/c9f404aa-64da-4be5-a173-99b141bde7bd
+- Release v1.0.0: https://github.com/Turkish-Word-Embeddings/Word-Embeddings-Repository-for-Turkish/releases/tag/v1.0.0
+- Artículo principal: https://arxiv.org/abs/2405.07778
+- Plataforma VeriPazarı: https://veripazari.com.tr
+- BOUN Web Corpus: https://tulap.cmpe.boun.edu.tr/entities/corpus/c9f404aa-64da-4be5-a173-99b141bde7bd
 - HuaweiCorpus: https://github.com/onurgu/linguistic-features-in-turkish-word-representations/releases/tag/v1.0
 - Turkish CoNLL17 Corpus: http://vectors.nlpl.eu/repository/
-- Word2Vec (arXiv:1310.4546): https://arxiv.org/abs/1310.4546
-- Word2Vec (arXiv:1301.3781): https://arxiv.org/abs/1301.3781
-- GloVe: https://nlp.stanford.edu/pubs/glove.pdf
-- FastText (arXiv:1607.04606): https://arxiv.org/abs/1607.04606
-- BERT (arXiv:1810.04805): https://arxiv.org/abs/1810.04805
-- ELMo (arXiv:1802.05365): https://arxiv.org/abs/1802.05365
-- UD BOUN Treebank (arXiv:2002.10416): https://arxiv.org/abs/2002.10416
-- Dataset de analogía de Kurt: https://github.com/bunyamink/word-embedding-models/tree/master/datasets/analogy
+- Referencia word2vec (1310.4546): https://arxiv.org/abs/1310.4546
+- Referencia word2vec (1301.3781): https://arxiv.org/abs/1301.3781
+- Referencia GloVe: https://nlp.stanford.edu/pubs/glove.pdf
+- Referencia fastText (1607.04606): https://arxiv.org/abs/1607.04606
+- Referencia BERT (1810.04805): https://arxiv.org/abs/1810.04805
+- Referencia ELMo (1802.05365): https://arxiv.org/abs/1802.05365
+- Referencia UD BOUN Treebank (2002.10416): https://arxiv.org/abs/2002.10416
+- Conjunto de analogía de Kurt: https://github.com/bunyamink/word-embedding-models/tree/master/datasets/analogy
+- WordSimTr: https://wlv.openrepository.com/handle/2436/623576
 - AnlamVer: https://aclanthology.org/C18-1323/
-- Turkish National Newspapers con NER: https://aclanthology.org/C18-1177/
+- Dataset de sentimiento en Hugging Face: https://huggingface.co/datasets/winvoker/turkish-sentiment-analysis-dataset
+- Issue de elmoformanylangs: https://github.com/HIT-SCIR/ELMoForManyLangs/issues/100

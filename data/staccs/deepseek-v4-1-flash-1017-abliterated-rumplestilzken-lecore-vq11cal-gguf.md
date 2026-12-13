@@ -2,109 +2,101 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-abliterated-rumplestilzken-lecore-vq11cal-GGUF es una cuantizacion GGUF de un solo archivo del modelo rumplestilzken/DeepSeek-V4.1-Flash-1017-abliterated, que a su vez es una version "abliterated" (con los mecanismos de rechazo suprimidos) del DeepSeek-V4.1-Flash-1017 de DeepSeek. El autor de esta ficha, staccs, no entrena nada: solo recomprime los pesos originales mediante cuantizacion vectorial (VQ) de 11 bits con calibracion por activaciones, aplicada a los expertos enrutados de la arquitectura MoE.
+DeepSeek-V4.1-Flash-1017-abliterated-rumplestilzken-lecore-vq11cal-GGUF es una cuantizacion GGUF del modelo base `rumplestilzken/DeepSeek-V4.1-Flash-1017-abliterated`, publicada por el usuario staccs. Se trata de una variante "abliterated" (sin los mecanismos de rechazo alineados) de un modelo de la familia DeepSeek con arquitectura MoE, distribuida en un unico fichero de pesos de 103,43 GB (96,32 GiB) bajo la etiqueta de cuantizacion propietaria `lecore-vq11cal`.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 106.804.403.562 parametros totales segun los safetensors del repositorio, del cual 557.000 millones corresponden a expertos enrutados segun la model card (dato internamente inconsistente con el recuento de safetensors, ver limitaciones). El resultado es un unico archivo de 103,43 GB (96,3 GiB) que, junto con sidecars (torre de vision, drafter especulativo DSpark, esqueleto denso) y las tablas Engram originales de DeepSeek (~203 GB adicionales), permite servir el modelo.
+La relevancia de esta publicacion es limitada y muy especifica: no es un modelo oficial de DeepSeek ni una cuantizacion estandar (no es GGUF convencional compatible con llama.cpp), sino un artefacto experimental que requiere un servidor parcheado (`ds4-server` del repositorio `staccs/ds4-winhip`) y unos shards adicionales de aproximadamente 203 GB denominados "Engram". El autor indica explicitamente que los loaders para ROCm, MLX y MPS estan en pull requests abiertos y que todavia no se ha generado ningun token desde esos checkpoints.
 
-Su relevancia es doble: por un lado demuestra una tecnica de compresion agresiva (1,39 bits por peso en los expertos enrutados, frente a los ~4,5 bpw de un q4_K convencional) con perdida medida de fidelidad respecto al profesor; por otro, su naturaleza abliterated y "uncensored" lo situa en el terreno de los modelos sin alineamiento de seguridad, con las implicaciones que ello conlleva. No es un modelo para produccion generalista: solo funciona con el servidor propietario ds4-server y no con llama.cpp estandar.
+El modelo cuenta con 106.804.403.562 parametros totales segun los safetensors del modelo base. La model card no documenta la longitud de contexto nativa, el numero de parametros activos ni la composicion del dataset de entrenamiento. La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion lineal en capas gated, torre de vision y tablas Engram n-gram |
-| Parametros totales | 106.804.403.562 (safetensors); la model card cita 557B en expertos enrutados (dato no reconciliado) |
+| Arquitectura | MoE (segun tags del repositorio); detalles no disponibles |
+| Parametros totales | 106.804.403.562 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible de forma explicita; la evaluacion cubre 2k y 16k tokens; KV fp16 a 8.192 tokens = 0,62 GiB |
-| Tipos de cuantizacion | lecore-vq11cal: VQ 11 bits (2048 entradas) en expertos enrutados y compartidos; q4_K en esqueleto denso, embeddings y cabeza de salida; fp8 en engram_wkv |
-| Idiomas soportados | en (segun la model card) |
+| Longitud de contexto | no disponible (evaluado a 2k y 16k en la model card) |
+| Tipos de cuantizacion | lecore-vq11cal (vector quantization propietaria); tamano 96,32 GiB de pesos, 96,95 GiB totales |
+| Idiomas soportados | en (segun model card) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (un unico archivo de 103,43 GB); sidecars en GGUF; tablas Engram en safetensors |
+| Formato de pesos | GGUF (no compatible con llama.cpp estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del DeepSeek-V4.1-Flash-1017: un transformer MoE con atencion lineal en determinadas capas (el config original expone estado de atencion lineal no contabilizado en el calculo de KV), expertos compartidos mas expertos enrutados, un modulo MTP (multi-token prediction) con proyeccion principal, un indexer de atencion en capas gated y tablas Engram de n-gramas de gran tamano (~203 GB en dos shards de 101,5 GB cada uno) que actuan como memoria asociativa externa. Incorpora ademas una torre de vision para entrada de imagenes y un drafter especulativo DSpark.
+La model card etiqueta el modelo como MoE, pero no proporciona detalles sobre el numero de expertos, el enrutamiento, la dimension oculta ni el numero de capas. El modelo base es una variante "abliterated" de DeepSeek-V4.1-Flash-1017, es decir, una version en la que se han eliminado (ablated) las direcciones de activacion asociadas al rechazo, producida por el usuario rumplestilzken. No se documenta el proceso de entrenamiento original de DeepSeek-V4.1-Flash ni el dataset utilizado.
 
-El entrenamiento original (no documentado en esta ficha) corresponde a DeepSeek; el proceso de abliteration lo realizo rumplestilzken, y la cuantizacion la realizo staccs. La innovacion tecnica de esta build es la cuantizacion vectorial calibrada por activaciones: k-means ponderado por activacion sobre 65.536 tokens de calibracion, codebooks de 11 bits con 2048 entradas, alcanzando 1,39 bits por peso en los expertos enrutados con un coseno ponderado de 0,909; los expertos compartidos usan VQ11 con coseno 0,910. El esqueleto denso (q_a, q_b, kv, output_a, output_b, FFN de expertos compartidos, indexer.attn_q_b, MTP main_proj y cabeza de salida) se reemite como q4_K para aprovechar la ruta GEMV soportada por AMD. Se realizo comprobacion de paridad de decodificacion contra los pesos fuente y un escaneo de tipos de archivo, ambos superados.
+La innovacion tecnica de esta publicacion concreta es el esquema de cuantizacion `lecore-vq11cal`, una vector quantization calibrada que el autor compara con una version anterior sin calibrar (`lecore-vq10sh12`). Segun la model card, la calibracion mejora la perplejidad de 3,615 a 2,821 y la concordancia top-1 con el modelo fuente de 74,5% a 80,5% a contexto de 2k. El autor menciona ademas un fichero `model-qwencoin-circuits.safetensors` sin manifiesto asociado y un estado de "bake" abierto, lo que indica que el artefacto no se considera finalizado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles.
-- Razonamiento de multiples pasos y concatenacion de cadenas de pensamiento (hereda la capacidad del modelo base DeepSeek-V4.1-Flash).
-- Entrada de imagenes a traves de la torre de vision sidecar (DeepSeek-V4.1-Flash.vision.gguf, 0,90 GiB).
-- Decodificacion especulativa mediante el drafter DSpark (5,05 MiB), con tasa de aceptacion dependiente de la coherencia entre drafter y pesos.
-- Memoria asociativa de n-gramas via tablas Engram, que actuan como recuperacion externa sin entrenamiento adicional.
-- Supresion de rechazos (abliterated): el modelo no aplica las capas de rechazo del modelo original, lo que permite generar contenido que el base rechazaria.
-- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible de forma explicita.
-- Capacidades multilingues: solo en, segun la model card.
+- Generacion de texto en ingles (unico idioma declarado).
+- Razonamiento y modo thinking: la model card menciona etiquetas think y recomienda desactivar el razonamiento (`reasoning_effort: "none"` o `thinking: {"type":"disabled"}`) para uso con agentes.
+- Uso como agente: la model card incluye configuracion para Hermes Agent con API compatible con OpenAI en `http://127.0.0.1:8008/v1`.
+- Tool calling: implicito por la integracion con frameworks de agentes y la advertencia sobre bucles en turnos largos de herramientas; no se detalla el formato.
+- Capacidades multilingues: no disponibles; solo se declara ingles.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre cuantizacion extrema: el modelo sirve como caso de estudio reproducible de VQ calibrada por activaciones a 1,39 bpw en un MoE de gran tamano, con metricas de fidelidad (KL, top-1, masa basura) publicadas para comparar tecnicas de compresion.
-- Evaluacion de seguridad y red-teaming: al ser abliterated, permite estudiar el comportamiento de un modelo sin capas de rechazo en entornos controlados de investigacion sobre alineamiento y robustez.
-- Experimentacion con memoria Engram: las tablas n-gram originales de DeepSeek se usan sin modificar, lo que permite investigar recuperacion asociativa externa en tareas de completado y conocimiento factual.
-- Pruebas de decodificacion especulativa: el drafter DSpark y el esqueleto denso sidecar permiten medir tasas de aceptacion y aceleracion en un MoE de este tamano en hardware de gama alta.
-- Analisis de fidelidad de cuantizacion en contextos largos: con evaluacion a 2k y 16k tokens, es util para estudiar como degrada la VQ al aumentar la ventana (PPL 2,821 a 2,950).
-- Despliegue en hardware de gran memoria (128 GB Strix Halo): segun la model card, el quant encaja en el pool HIP medido de 107,87 GiB con 96,95 GiB totales a 8.192 tokens de contexto, lo que permite ejecucion local en una estacion de trabajo con GPU integrada AMD.
-- Vision por computador en local: con la torre de vision sidecar se pueden procesar imagenes en un entorno sin conexion, util para prototipos de analisis documental o descripcion de imagenes.
+- Experimentacion con cuantizacion extrema: investigadores que quieran evaluar el esquema `lecore-vq11cal` frente a la version sin calibrar pueden reproducir las metricas de perplejidad y KL publicadas usando WikiText-2.
+- Investigacion sobre modelos abliterated: el modelo permite estudiar el comportamiento de un modelo sin mecanismos de rechazo en tareas de generacion libre, con las cautelas eticas correspondientes.
+- Despliegue local en hardware de gran memoria: con 128 GB de memoria unificada (por ejemplo, Strix Halo con Radeon 8060S) el autor reporta que el modelo cabe y funciona mediante `ds4-server`.
+- Pruebas de agentes en local: la configuracion de Hermes Agent con endpoint compatible con OpenAI permite montar un agente multi-turno sin depender de la nube, aunque con throughput bajo (14-17 tok/s de decodificacion).
+- Evaluacion de estabilidad de sampling: util para estudiar el efecto de temperatura, top_p y min_p en modelos MoE cuantizados con tokens reservados en el tokenizador.
+- Reproduccion de investigacion sobre cuantizacion vectorial: el repositorio incluye metricas detalladas (junk mass, escape mass, Jaccard top-p) que sirven como referencia para comparar futuros esquemas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de fidelidad de la cuantizacion frente al modelo profesor (rumplestilzken/DeepSeek-V4.1-Flash-1017-abliterated), sobre WikiText-2 test set, con la misma pasada forward oficial:
+La model card incluye metricas de fidelidad frente al modelo fuente (teacher) sobre WikiText-2, no benchmarks de tareas estandar:
 
 | Metrica | 2k contexto | 16k contexto |
 |---|---:|---:|
 | Perplejidad | 2,821 | 2,950 |
 | KL media vs fuente | 0,592 | 0,591 |
 | KL mediana vs fuente | 0,046 | 0,093 |
-| Acuerdo top-1 con fuente | 80,5% | 78,4% |
+| Concordancia top-1 con fuente | 80,5% | 78,4% |
 | Masa basura en ids reservados (media) | 1,91e-07 | 2,46e-07 |
 | Masa basura en ids reservados (max) | 8,34e-05 | 8,92e-05 |
-| Masa de escape fuera del top-50 fuente | 0,0340 | 0,0315 |
+| Masa de escape fuera del top-50 de la fuente | 0,0340 | 0,0315 |
+| Jaccard del conjunto top-p 0,95 vs fuente | 0,683 | 0,624 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las cifras anteriores miden fidelidad de cuantizacion, no capacidad del modelo.
+Como referencia, la version sin calibrar `lecore-vq10sh12` obtenia PPL 3,615, KL media 0,797, KL mediana 0,195 y top-1 74,5% a 2k. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 96,95 GiB totales con el quant lecore-vq11cal a 8.192 tokens de contexto (96,32 GiB de pesos + 0,62 GiB de KV fp16); el estado de atencion lineal no esta contabilizado.
-- No cabe en GPU de 24 GB ni de 36 GB (segun la tabla de encaje de la model card).
-- Cabe en 128 GB Strix Halo (pool HIP medido de 107,87 GiB).
-- GPU recomendadas: no disponibles de forma explicita; por el perfil de memoria se requiere hardware de clase H100/H200/B200 o estaciones con memoria unificada de 128 GB o mas.
-- Opciones de despliegue: exclusivamente ds4-server (staccs/ds4-winhip). No funciona con llama.cpp estandar. Los loaders de TensorFold para ROCm, MLX y MPS estan en PRs abiertos (#4, #5, #6) y, segun la model card, ningun checkpoint ha generado tokens todavia.
-- Requiere ademas los sidecars de staccs/ds41-sidecars (vision 0,90 GiB, drafter 5,05 MiB, esqueleto denso 605,8 MiB) y los dos shards Engram de DeepSeek (~203 GB) pasados con `--engram-dir`.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria: 96,95 GiB totales para la cuantizacion `lecore-vq11cal`; no cabe en GPU de 24 GB ni de 36 GB; si cabe en 128 GB de memoria unificada (Strix Halo, Radeon 8060S).
+- GPU recomendadas: el autor solo reporta mediciones en Radeon 8060S (gfx1151) con HIP SDK 7.2 y 128 GB de memoria unificada. No hay datos para A100, H100 ni RTX 4090.
+- GPU de consumo: no cabe en ninguna GPU de consumo actual con menos de 96 GB de VRAM; requiere memoria unificada de 128 GB o superior.
+- Software de despliegue: exclusivamente `ds4-server` del repositorio `staccs/ds4-winhip`; no funciona con llama.cpp estandar. Los loaders para ROCm, MLX y MPS estan en pull requests abiertos y sin validar.
+- Requisitos adicionales: aproximadamente 203 GB de shards "Engram" adicionales; `DS4_CUDA_COPY_MODEL=1` requiere un limite de commit de Windows superior a unos 100 GB.
+- Latencia y throughput: medidos en la build anterior vq10sh12 sobre Radeon 8060S: prefill 135-190 tok/s, decodificacion 14-17 tok/s. El arranque tarda unos 6 minutos hasta la primera respuesta (copia de pesos mas 110 s de warm-up de kernels). Se sirve una peticion a la vez.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Este modelo (lecore-vq11cal) | 106,8B (safetensors) | 2k-16k evaluado | VQ 11 bits + q4_K | MIT | ds4-server unicamente |
-| rumplestilzken/DeepSeek-V4.1-Flash-1017-abliterated (fuente) | 106,8B | no disponible | fp8/fp16 original | MIT | llama.cpp / vLLM / TGI (no confirmado) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | 106,8B | no disponible | original | MIT | ecosistema DeepSeek |
-| Q4_K_M convencional de un MoE de ~107B | ~107B | depende del runtime | q4_K_M (~4,5 bpw) | depende | llama.cpp, Ollama, vLLM |
+| Este modelo (lecore-vq11cal) | 106,8B | no disponible | lecore-vq11cal, 96,95 GiB | MIT | ds4-server unicamente |
+| rumplestilzken/DeepSeek-V4.1-Flash-1017-abliterated | 106,8B | no disponible | fp8 / sin cuantizar | MIT | segun modelo base |
+| staccs/DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF | 106,8B | no disponible | lecore-vq10sh12 | MIT | ds4-server |
 
-La comparativa con alternativas de la misma categoria (mismo tamano o misma tarea) no esta disponible en la informacion proporcionada; los unicos puntos de referencia son el modelo fuente y el base, sin datos publicos de rendimiento en tareas.
+No se dispone de datos sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia de parametros: los safetensors declaran 106.804.403.562 parametros totales, mientras la model card cita 557B en expertos enrutados; el dato de parametros activos no esta disponible. Conviene tratar las cifras de tamano con cautela.
-- Naturaleza abliterated y "uncensored": el modelo no aplica los mecanismos de rechazo del base, por lo que puede generar contenido danino, sesgado o ilegal. No es apto para aplicaciones de cara al publico sin filtros externos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la cuantizacion introduce ademas una divergencia del 19,5% en top-1 a 2k y del 21,6% a 16k respecto al profesor.
-- Solo ingles: la model card declara exclusivamente en; no hay soporte multilingue documentado.
-- Dependencia de runtime propietario: solo funciona con ds4-server; no es compatible con llama.cpp estandar, Ollama ni vLLM. Los loaders de TensorFold para ROCm, MLX y MPS estan en PRs abiertos y no han generado tokens.
-- Dependencia de sidecars y tablas Engram: el archivo de 103 GB no es autosuficiente; requiere ~203 GB adicionales de tablas Engram y tres sidecars para servir el modelo completo.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias y la responsabilidad sobre el contenido generado recae en el usuario.
-- Fecha de creacion futura (2026-10-24) y actualizacion (2026-12-09): metadatos anomales que sugieren que el repositorio puede ser experimental o sintetico; verificar la integridad de los pesos antes de usarlo en produccion.
-- Solo 1 like y 2.250 descargas: escasa validacion comunitaria; no hay evidencia independiente de calidad mas alla de la evaluacion del propio autor.
+- Modelo abliterated: se ha eliminado el comportamiento de rechazo, por lo que puede generar contenido inapropiado o danino sin filtros; requiere evaluacion etica y legal antes de cualquier uso.
+- No es compatible con llama.cpp estandar ni con la mayoria de herramientas GGUF; depende de un servidor parcheado y de shards adicionales de ~203 GB.
+- Los loaders para ROCm, MLX y MPS no han generado ningun token todavia segun el autor.
+- Estado "bake open": el artefacto no se considera finalizado y el fichero `model-qwencoin-circuits.safetensors` no tiene manifiesto asociado.
+- Riesgo de alucinacion y de degeneracion: con temperatura 1,0 sin truncar y prompts de 14k o mas se produce "word salad" con tokens reservados; se recomienda temperatura 0 o 0,6-0,7 con top_p 0,95 y min_p 0,05.
+- Bucles de repeticion en turnos largos de herramientas si no se fija un limite de tokens de salida (se observo un bucle de 19,5k tokens y 22 minutos).
+- Solo se declara soporte de ingles; no hay datos sobre otros idiomas.
+- La licencia MIT se aplica al artefacto publicado, pero el modelo base y los datos de entrenamiento originales pueden tener condiciones adicionales no documentadas aqui.
+- Un unico likes y 3168 descargas indican una validacion comunitaria muy limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/staccs/DeepSeek-V4.1-Flash-1017-abliterated-rumplestilzken-lecore-vq11cal-GGUF
-- Modelo base (abliterated): https://huggingface.co/rumplestilzken/DeepSeek-V4.1-Flash-1017-abliterated
-- Modelo original de DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Sidecars (vision, drafter, esqueleto denso): https://huggingface.co/staccs/ds41-sidecars
-- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
-- PR TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- Hugging Face: https://huggingface.co/staccs/DeepSeek-V4.1-Flash-1017-abliterated-rumplestilzken-lecore-vq11cal-GGUF
+- Modelo base: https://huggingface.co/rumplestilzken/DeepSeek-V4.1-Flash-1017-abliterated
+- Build anterior sin calibrar: https://huggingface.co/staccs/DeepSeek-V4.1-Flash-1017-lecore-vq10sh12-GGUF
+- Servidor de inferencia: https://huggingface.co/staccs/ds4-winhip
+- Pull requests de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6

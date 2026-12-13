@@ -1,0 +1,147 @@
+{
+  "schema": 2,
+  "id": "strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4",
+  "slug": "strangelab-cohere-transcribe-2-0-audio-cpp-gguf-q4",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4",
+  "created_at": "2026-12-13T16:09:17.000Z",
+  "updated_at": "2026-12-13T16:12:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "gguf",
+  "languages": [
+    "ar",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "vi",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "audio.cpp",
+    "cohere-transcribe",
+    "speech-recognition",
+    "transcription",
+    "apple-silicon",
+    "audio",
+    "automatic-speech-recognition",
+    "ar",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "vi",
+    "zh",
+    "base_model:CohereLabs/cohere-transcribe-2.0",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1245481824,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "Q4_K file size (bytes)",
+      "value": 1245481824
+    },
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "File reduction from 2B Q8_0 (%)",
+      "value": 47.4
+    },
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "Number of recordings",
+      "value": 108
+    },
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "Reference words",
+      "value": 3008
+    },
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "Q4_K word error rate (%)",
+      "value": 6.85
+    },
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "2B Q8_0 word error rate (%)",
+      "value": 6.95
+    },
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "Clips matching 2B Q8 normalized words",
+      "value": 102
+    },
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "Clips with fewer edits than 2B Q8",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "Clips with more edits than 2B Q8",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "Q4_K median CLI seconds per clip",
+      "value": 1.15
+    },
+    {
+      "task": null,
+      "dataset": "24 MLS and 84 VoxPopuli clips, French, English, German and Spanish on audio.cpp 0.9.8 M4 Metal",
+      "metric": "2B Q8 median CLI seconds per clip",
+      "value": 1.163
+    }
+  ],
+  "sources": []
+}

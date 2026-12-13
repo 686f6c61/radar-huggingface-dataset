@@ -2,85 +2,94 @@
 
 ## Resumen
 
-`warpstead/enhance-models` es un repositorio de pesos en formato ONNX publicado por el usuario warpstead en Hugging Face. El paquete ocupa 0,3 GB y se distribuye bajo una licencia mixta que combina Apache 2.0 y BSD 3-Clause, declarada en el campo `license: other` con el identificador `mixed-apache-2.0-bsd-3-clause`. En el momento de la consulta el repositorio registra 0 descargas y 0 likes, y no tiene pipeline asignado.
+Warpstead enhance models es una coleccion de seis archivos ONNX (mas las partes del VAE asociadas) que el equipo de Warpstead ha convertido y empaquetado para su aplicacion de escritorio de edicion de imagen. No es un modelo unico ni un modelo de lenguaje: es un conjunto de modelos de vision de proposito especifico para superresolucion, eliminacion de artefactos JPEG, inpainting y eliminacion de objetos. La app descarga cada archivo la primera vez que se necesita, verifica su SHA-256 y lo ejecuta en local con ONNX Runtime, usando DirectML sobre la GPU cuando esta disponible.
 
-La model card publicada es prácticamente vacía: solo contiene el bloque de metadatos de licencia, sin descripción del modelo, arquitectura, datos de entrenamiento ni instrucciones de uso. El nombre del repositorio sugiere modelos de "enhancement" (mejora o realce, posiblemente de imagen o audio), pero esta interpretación no está confirmada por ninguna documentación del autor y debe tratarse como hipótesis, no como dato.
+Los modelos subyacentes son pesos oficiales de terceros reconvertidos a ONNX: FBCNN para la limpieza de artefactos de compresion, Real-ESRGAN x4plus y Real-ESRGAN general x4v3 (en tres intensidades de denoising) para escalado, SwinIR-M para un escalado mas fiel y el UNet de inpainting de Moebius junto al VAE de PixelHacker para la herramienta de pincel de borrado. El repositorio pesa 1,5 GB y esta pensado como fuente de artefactos binarios versionados por commit, no como un modelo entrenado por el autor.
 
-Por tanto, esta ficha recoge únicamente lo verificable en los metadatos y marca de forma explícita como "no disponible" todo aquello que el autor no documenta. La relevancia actual del repositorio es limitada: se trata de un artefacto sin documentación, sin métricas publicadas y sin tracción de la comunidad, lo que impide evaluar su calidad o adecuación para producción sin una inspección directa del grafo ONNX y de los tensores de pesos.
+Su relevancia practica esta en el empaquetado: conversiones ONNX listas para ejecucion en Windows con DirectML, con reescritura de nodos en el UNet de Moebius (Einsum a MatMul y formas de entrada fijas) para acelerar la inferencia sin alterar el resultado numerico. La licencia es mixta, con componentes Apache-2.0, BSD-3-Clause y MIT segun el archivo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no hay evidencia de arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible; el repositorio contiene pesos ONNX sin variantes cuantizadas documentadas |
-| Idiomas soportados | no disponible |
-| Licencia | mixta: Apache 2.0 + BSD 3-Clause (`license: other`, `license_name: mixed-apache-2.0-bsd-3-clause`) |
+| Arquitectura | CNN (FBCNN, Real-ESRGAN), transformer (SwinIR-M), UNet + VAE (Moebius) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelos de imagen) |
+| Tipos de cuantizacion | no disponible (se distribuye ONNX; realesrgan-x4plus en fp32) |
+| Idiomas soportados | no aplica (entrada y salida de imagen) |
+| Licencia | mixta: Apache-2.0, BSD-3-Clause y MIT segun el archivo |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | 0,3 GB |
-| Pipeline declarado | no disponible |
-| Etiquetas | `onnx`, `license:other`, `region:us` |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-10-22T16:59:12Z |
-| Última actualización | 2026-10-22T17:05:10Z |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, CNN, MoE, SSM u otra), ni el número de parámetros, ni la composición del dataset de entrenamiento, ni si se aplicaron técnicas de alineación como RLHF, DPO o similares. El único dato técnico objetivo es el formato de serialización: pesos en ONNX, un formato de intercambio orientado a inferencia portable (ONNX Runtime, TensorRT, OpenVINO), no a entrenamiento.
+El repositorio agrupa modelos con arquitecturas distintas, cada uno orientado a una tarea. FBCNN es una red convolucional para eliminacion de artefactos JPEG con control de calidad ajustable. Real-ESRGAN x4plus y general x4v3 son redes de superresolucion basadas en ESRGAN con factor de escala x4; las tres variantes `realesr-general` mezclan los dos pesos oficiales en una intensidad de denoising fija (dn0, dn50, dn100). SwinIR-M es un transformer de ventana deslizante para restauracion de imagen, en su variante clasica x4 con entrada fija de 64x64 pixeles. Moebius es un UNet de inpainting que trabaja junto a un VAE (encoder y decoder) tomado de PixelHacker.
 
-El nombre del repositorio, "enhance-models", y el tamaño del paquete (0,3 GB) son compatibles con un modelo pequeño o con un conjunto de varios modelos especializados en tareas de realce (superresolución, denoising, restauración). Sin embargo, no hay información publicada que confirme la tarea, el dominio (imagen, vídeo, audio, texto) ni las dimensiones de entrada y salida esperadas. Cualquier afirmación al respecto sería especulativa.
+No se dispone de informacion sobre el entrenamiento original de estos modelos en la documentacion proporcionada: ni numero de tokens, ni composicion del dataset, ni si hubo RLHF o DPO (no aplica en modelos de vision de este tipo). La innovacion tecnica documentada es de ingenieria de despliegue: las conversiones a ONNX son obra de los desarrolladores de Warpstead, y en el UNet de Moebius se reescribieron los nodos de cross-attention Einsum como MatMul y se fijaron las formas de entrada para que DirectML lo ejecute con rapidez, manteniendo los mismos numeros. Los archivos de Moebius parten del export ONNX de Simon Willison (`simonw/Moebius-ONNX`).
 
 ## Capacidades
 
-- No hay capacidades documentadas por el autor en la información disponible.
-- El formato ONNX permite inferencia portable en CPU y GPU mediante ONNX Runtime, TensorRT u OpenVINO, pero esto es una propiedad del formato, no una capacidad declarada del modelo.
-- No consta soporte de tool calling, function calling ni comportamiento agéntico.
-- No consta soporte multilingüe ni modo de razonamiento (thinking mode).
-- No consta capacidad de visión, audio o generación de texto; el pipeline no está declarado.
+- Superresolucion de imagen con factor x4 (Real-ESRGAN x4plus y general x4v3, SwinIR-M x4).
+- Eliminacion de artefactos de compresion JPEG (FBCNN, variante color).
+- Reduccion de ruido con tres intensidades seleccionables en la rama de escalado rapido (dn0, dn50, dn100).
+- Inpainting y eliminacion de objetos mediante pincel (UNet de Moebius con VAE de PixelHacker).
+- Ejecucion local en el PC del usuario: ninguna imagen sale del equipo.
+- Aceleracion por GPU mediante DirectML en Windows; fallback a CPU con ONNX Runtime.
+- Verificacion de integridad por SHA-256 de cada archivo descargado.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-Los siguientes escenarios son plausibles únicamente si la inspección del grafo ONNX confirma que el paquete implementa tareas de realce; se listan como vías de evaluación, no como usos validados.
-
-- Despliegue en CPU sin GPU: al tratarse de un paquete ONNX de 0,3 GB, es viable ejecutarlo con ONNX Runtime en entornos sin acelerador, algo útil para preprocesado por lotes en servidores modestos. Requiere verificar latencia real y resolución de entrada.
-- Integración en pipelines de preprocesado de imagen: si el modelo realiza superresolución o denoising, podría encadenarse antes de un modelo de visión mayor para normalizar la entrada. La ausencia de documentación obliga a caracterizar el rango de valores y las dimensiones esperadas.
-- Prototipado rápido en aplicaciones de escritorio: el formato ONNX se integra con facilidad en aplicaciones Windows y macOS mediante ONNX Runtime, lo que permitiría un despliegue local sin dependencias de nube.
-- Validación comparativa antes de adoptar un modelo mayor: sirve como referencia de línea base para medir si un modelo de realce más grande aporta mejoras que justifiquen su coste computacional.
-- Investigación sobre empaquetado ONNX: el repositorio puede usarse como ejemplo de estructura de artefacto (pesos + licencia mixta) para estudiar prácticas de publicación, dado lo mínimo de su model card.
-- Evaluación de licencias en entornos corporativos: la combinación Apache 2.0 y BSD 3-Clause es permisiva y compatible con uso comercial, por lo que el paquete podría pasar auditorías de licencia con facilidad, a falta de revisar el fichero LICENSE real.
+- Restauracion de fotos antiguas o escaneadas: aplicar Real-ESRGAN x4plus para cuadruplicar la resolucion y recuperar detalle en caras y texturas, con la ventaja de que el proceso ocurre en local y no expone imagenes privadas.
+- Limpieza de imagenes comprimidas: FBCNN elimina el ringing y los bloques de compresion JPEG antes de un reescalado, lo que evita amplificar artefactos al usar despues un modelo de superresolucion.
+- Eliminacion de objetos no deseados en fotografia: el pincel de borrado con Moebius permite quitar personas, cables o marcas de agua de una imagen y rellenar el hueco de forma coherente, integrado en el flujo de la app de escritorio.
+- Preparacion de material grafico para impresion o publicacion: la rama "Faithful" con SwinIR-M ofrece un escalado mas conservador sobre recortes de 64x64, util cuando se prioriza fidelidad frente a creatividad del modelo.
+- Procesado por lotes en un equipo de sobremesa: al ejecutarse con ONNX Runtime sobre DirectML, se puede automatizar el escalado de catalogos de imagenes en una GPU consumer sin depender de servicios en la nube.
+- Reduccion de ruido previa a analisis de imagen: las variantes dn50 y dn100 de Real-ESRGAN general sirven como paso de denoising controlado antes de tareas de vision por computador o de OCR.
+- Integracion en aplicaciones de terceros: los archivos ONNX pueden cargarse directamente con ONNX Runtime en otros proyectos, siempre que se respeten las licencias de cada componente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Como referencia de orden de magnitud, un artefacto de 0,3 GB puede residir en memoria muy modesta, pero el consumo real depende de la arquitectura, la resolución de entrada y el tamaño de las activaciones, datos no publicados.
-- GPU recomendadas: no disponibles. Para un paquete de este tamaño, cualquier GPU con soporte CUDA (por ejemplo, gama RTX) sería suficiente en términos de memoria; la idoneidad depende de la latencia objetivo.
-- GPU de consumo: previsiblemente viable en GPU de consumo por el reducido tamaño del artefacto, si bien no hay cifras verificadas de rendimiento.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT, OpenVINO y otros runtimes compatibles con ONNX. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje y no encajan con un artefacto de esta naturaleza.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los modelos (repo de 1,5 GB con varios archivos) y el uso de entrada fija de 64x64 en SwinIR-M, el consumo es moderado para una GPU de escritorio, pero no se aportan cifras.
+- GPU recomendadas: no disponible. El diseno apunta a GPUs de PC con soporte DirectML en Windows.
+- Cabe en GPU consumer: si, el objetivo declarado es ejecucion en la tarjeta grafica del PC del usuario mediante DirectML; no se especifican modelos concretos.
+- Opciones de despliegue: ONNX Runtime con DirectML (Windows) o CPU; los archivos ONNX son compatibles con otros runtimes ONNX, aunque las optimizaciones estan pensadas para DirectML.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no permite identificar la tarea ni la familia del modelo, por lo que no es posible establecer comparaciones fundamentadas con alternativas de la misma categoría.
+| Modelo | Tipo | Escala | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Warpstead enhance models | Coleccion ONNX (FBCNN, Real-ESRGAN, SwinIR, Moebius) | x4 y fija 64x64 | ONNX | Mixta Apache-2.0/BSD-3-Clause/MIT | Hugging Face, 0 descargas |
+| Real-ESRGAN (xinntao) | Superresolucion | x4 | PyTorch, ONNX no oficial | BSD-3-Clause | GitHub y pesos oficiales |
+| SwinIR (JingyunLiang) | Restauracion con transformer | x4 | PyTorch | Apache-2.0 | GitHub y pesos oficiales |
+| Moebius / PixelHacker (hustvl) | Inpainting | no aplica | PyTorch, ONNX via simonw | Apache-2.0 / MIT | Hugging Face |
+
+La diferencia principal frente a los originales es el empaquetado ONNX optimizado para DirectML y la verificacion por hash, no una mejora de calidad. Para quien ya use PyTorch, los repositorios oficiales ofrecen mas variantes y control; para despliegue en Windows sin Python, este repositorio simplifica la integracion.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card solo contiene metadatos de licencia; no hay descripción, instrucciones de uso ni ejemplos.
-- Imposibilidad de verificar la tarea: no se puede confirmar qué hace el modelo ni con qué tipos de datos trabaja sin inspeccionar el grafo ONNX.
-- Riesgo de alucinación y sesgos: no evaluables al no conocerse la naturaleza del modelo.
-- Licencia mixta: requiere revisar el fichero LICENSE del repositorio para determinar qué componentes quedan bajo Apache 2.0 y cuáles bajo BSD 3-Clause antes de un uso comercial.
-- Sin validación comunitaria: 0 descargas y 0 likes implican ausencia de pruebas independientes y de informes de errores.
-- Metadatos anómalos: las fechas de creación y actualización registradas (2026-10-22) son posteriores a la fecha habitual de consulta, lo que conviene contrastar antes de citar el repositorio.
-- Sin garantías de mantenimiento: el autor no ha publicado hoja de ruta, versionado semántico ni canal de soporte.
-- Si el modelo se usa en producción, debe caracterizarse empíricamente (dominio de entrada, rangos de valores, precisión numérica en fp32 frente a fp16) y establecerse un plan de contingencia ante fallos silenciosos.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones en lenguaje natural.
+- La licencia es mixta y cada archivo tiene la suya; es obligatorio revisar `LICENSE` antes de redistribuir o usar comercialmente un componente concreto.
+- Las variantes `realesr-general` son mezclas de pesos oficiales creadas por Warpstead, no pesos oficiales publicados por el autor original.
+- SwinIR-M tiene entrada fija de 64x64, lo que limita su uso directo a recortes de ese tamano y requiere troceado para imagenes mayores.
+- El UNet de Moebius esta reescrito para DirectML; su comportamiento en otros runtimes ONNX no esta garantizado.
+- Riesgo de artefactos y alucinacion visual: los modelos de superresolucion e inpainting pueden inventar detalle inexistente, especialmente en caras y texto.
+- No se documentan sesgos, composicion del dataset ni evaluaciones de calidad en la informacion disponible.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- Warpstead fija cada descarga a un commit concreto; cambiar de version requiere actualizar la referencia y verificar el nuevo hash.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/warpstead/enhance-models
-- Fichero de licencia referenciado en la model card: `LICENSE` dentro del repositorio (no se ha podido verificar su contenido)
-- Resultados de búsqueda web: no contienen información sobre este modelo; las entradas recuperadas corresponden a ChatGPT y GPT-4 de OpenAI y no guardan relación con `warpstead/enhance-models`.
+- Sitio de Warpstead: https://warpstead.com
+- FBCNN: https://github.com/jiaxi-jiang/FBCNN
+- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
+- SwinIR: https://github.com/JingyunLiang/SwinIR
+- Moebius: https://github.com/hustvl/Moebius
+- PixelHacker (VAE): https://huggingface.co/hustvl/PixelHacker
+- Export ONNX de Moebius por Simon Willison: https://huggingface.co/simonw/Moebius-ONNX

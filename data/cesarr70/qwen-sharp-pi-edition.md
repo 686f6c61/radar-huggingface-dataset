@@ -2,55 +2,51 @@
 
 ## Resumen
 
-CesarR70/Qwen-Sharp-Pi-Edition es un repositorio publicado en Hugging Face cuyo contenido principal no es un conjunto de pesos de un modelo de lenguaje, sino una plantilla de chat (`chat_template.jinja`) para modelos de la familia Qwen. El autor la presenta como una extension de la plantilla Qwen-Sharp desarrollada por Peculiar-Ragdoll y Frogeric (variante `qwen3.8-froggeric-v22.5.0`), a la que anade consciencia del arnes "Pi" para el enrutado de herramientas, el uso de servidores MCP y la escritura en modo Codemode.
+Qwen-Sharp-Pi-Edition es un repositorio de plantilla de chat (chat template) para modelos de la familia Qwen, no un modelo de lenguaje con pesos propios. Lo publica el usuario CesarR70 como un fork de la plantilla Qwen-Sharp-Chat-Templates de peculiar-ragdoll, que a su vez deriva del trabajo de Froggeric. La versión empaquetada es `qwen3.8-froggeric-v22.5.0-PiEnhanced`, una revisión de la `v22.5.0` que añade conciencia del harness Pi, un entorno de ejecución de agentes con servidores MCP y scripting en Codemode.
 
-El problema que aborda es concreto: los modelos pequenos confunden las herramientas MCP con funciones normales declaradas en la lista `<tools>`, y fallan al invocarlas. La plantilla inyecta instrucciones explicitas en el system prompt, detecta patrones de error propios del arnes Pi y devuelve pistas contextuales para que el modelo se autocorrija en el siguiente turno. No se publican pesos, parametros ni contexto: el repositorio es un artefacto de plantilla, no un modelo entrenado.
+El problema que resuelve es concreto: los modelos pequeños que operan dentro de Pi tienden a invocar herramientas MCP como si fueran funciones normales, lo que provoca fallos de enrutamiento repetidos. Esta plantilla inyecta instrucciones explícitas de enrutamiento, detecta patrones de error específicos del harness y añade pistas contextuales de recuperación, creando un bucle de autocorrección.
 
-Por tanto, esta ficha describe el artefacto tal como se ha publicado. Cualquier dato sobre arquitectura, tamano o rendimiento del modelo subyacente (el base_model `peculiar-ragdoll/Qwen-Sharp-Chat-Templates`) no esta disponible en la informacion proporcionada.
+Es relevante para desarrolladores que despliegan Qwen 3.5 a 3.8 con tool calling y MCP en entornos tipo agente, porque mejora la fiabilidad sin requerir cambios en el motor de inferencia ni configuración adicional. El repositorio no incluye pesos del modelo base; solo el archivo `chat_template.jinja` y metadatos asociados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene una plantilla de chat Jinja, no pesos de modelo) |
+| Arquitectura | no disponible (el repositorio contiene una plantilla de chat, no un modelo con pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun la model card) |
+| Longitud de contexto | no disponible (depende del modelo Qwen subyacente) |
+| Tipos de cuantizacion | no disponible (aplicable cualquier cuantizacion del modelo base: GGUF, MLX, etc.) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible; el artefacto entregado es `chat_template.jinja` |
+| Formato de pesos | no disponible (artefacto principal: `chat_template.jinja`; etiquetas de libreria: mlx, llama.cpp, lm-studio, vllm) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado. El artefacto es una plantilla Jinja de chat (`chat_template.jinja`) que se coloca en el directorio de plantillas del modelo y se referencia mediante `chat_template_path`. La plantilla base es la variante Qwen-Sharp de Peculiar-Ragdoll y Frogeric, identificada como `qwen3.8-froggeric-v22.5.0`, que ya cubria tool calling y razonamiento (thinking). Esta edicion anade deteccion en tiempo de ejecucion del arnes Pi.
+No se trata de un modelo entrenado, sino de una plantilla Jinja que se renderiza en tiempo de inferencia para construir el prompt de sistema y los turnos de conversación. La plantilla detecta en tiempo de ejecución si hay herramientas disponibles (`_has_tools`) y si existen servidores MCP marcados como codemode (`_pi_mcp_codemode`), e inyecta una sección `# Calling MCP servers` solo cuando ambas señales están presentes. Respeta los kwargs existentes de la plantilla original: `terse`, `tool_call_format` (xml/json), `enable_thinking`, `auto_disable_thinking_with_tools`, `max_tool_arg_chars` y `max_tool_response_chars`.
 
-Las innovaciones tecnicas declaradas en la model card son cuatro. Primero, el enrutado de servidores MCP: cuando el arnes inyecta servidores bajo `<mcp_servers>` y alguno esta marcado `(codemode)`, la plantilla inserta una seccion `# Calling MCP servers` con instrucciones paso a paso (no llamar `mcp__<server>` como funcion, usar `describeNamespace`, `searchTools`, `describeTool` y `ALL_TOOLS` como globales, invocar con `await tools.mcp__<server>__<tool>({...})` y agrupar llamadas independientes con `Promise.all`). Segundo, deteccion de errores especificos de Pi (`tool ... not found`, `command exited with code N`, `could not edit file`, `operation aborted`) que tienen prioridad sobre la heuristica generica de codigo/grep. Tercero, pistas inline en la respuesta de la herramienta fallida segun el tipo de error. Cuarto, comportamiento "drag-and-drop" sin configuracion: la plantilla detecta `_has_tools` y `_pi_mcp_codemode` y solo inyecta la guia MCP cuando todas las senales estan presentes.
-
-No se documenta ningun proceso de entrenamiento, dataset, RLHF ni DPO, porque no existe: el artefacto es logica de plantilla, no un ajuste de pesos.
+La innovación principal es la detección de errores específicos de Pi que la plantilla original clasificaría mal: `tool ... not found` con prefijo `mcp__`, `does not exist` combinado con `all_tools lists every tool`, `command exited with code N` con N distinto de cero, `could not edit file` y `operation aborted`. Estos marcadores evitan la heurística de código/grep de la plantilla base y activan pistas contextuales que indican al modelo ejecutar `describeNamespace("mcp__<server>")`, recordar que `searchTools`, `describeTool`, `describeNamespace` y `ALL_TOOLS` son globales y no miembros de `tools.`, y respetar la convención de doble guion bajo en los nombres de herramientas MCP. No hay datos sobre entrenamiento, tokens o RLHF porque no aplica.
 
 ## Capacidades
 
-- Formateo de conversaciones multi-turno para modelos Qwen mediante plantilla Jinja.
-- Soporte de tool calling en dos formatos: `xml` y `json`, seleccionables con el kwarg `tool_call_format`.
-- Enrutado guiado de herramientas MCP en modo Codemode, con instrucciones explicitas en el system prompt.
-- Deteccion de errores propios del arnes Pi y clasificacion autoritativa frente a heuristicas genericas.
-- Inyeccion de pistas contextuales (HINT) tras un fallo de herramienta para favorecer la autocorreccion.
-- Control del modo de razonamiento mediante `enable_thinking` y `auto_disable_thinking_with_tools`.
-- Modo `terse` para respuestas concisas.
-- Limites configurables de longitud de argumentos y respuestas de herramienta (`max_tool_arg_chars`, `max_tool_response_chars`).
-- Avisos de fallos consecutivos, heredados de la plantilla original y ampliados con logica Pi.
-- Idioma: ingles (unico declarado).
+- Construcción de prompts de sistema para tool calling con formato XML o JSON configurable.
+- Enrutamiento guiado de herramientas MCP mediante la sección `# Calling MCP servers`, con instrucciones paso a paso.
+- Detección de errores de enrutamiento MCP y de acceso incorrecto a miembros de Codemode.
+- Inyección de pistas contextuales (HINT) en las respuestas de herramienta fallidas para favorecer la autocorrección.
+- Soporte de modo thinking mediante etiquetas think, con opción de desactivarlo automáticamente cuando hay herramientas (`auto_disable_thinking_with_tools`).
+- Limitación configurable de tamaño de argumentos y respuestas de herramienta (`max_tool_arg_chars`, `max_tool_response_chars`).
+- Compatibilidad con endpoints que no usan Pi: la plantilla es un superconjunto y solo altera el comportamiento cuando detecta señales del harness.
+- Soporte de llamadas por lotes con `Promise.all` en el scripting de Codemode.
+- Idioma de la plantilla: inglés.
 
 ## Casos de uso
 
-- Agentes con servidores MCP en modo Codemode: la plantilla ensena al modelo a invocar herramientas mediante `tools.mcp__<server>__<tool>` en lugar de tratarlas como funciones, lo que reduce el error mas frecuente en modelos pequenos.
-- Pipelines de agentes con autocorreccion: ante un fallo de herramienta, la pista inline indica el patron correcto y el modelo reintenta en el siguiente turno, evitando bucles de error.
-- Despliegue rapido en el arnes Pi: al ser drag-and-drop y sin configuracion, se puede incorporar a una sesion existente colocando el fichero y apuntando `chat_template_path`.
-- Ejecucion de comandos Bash dentro de agentes: la deteccion de `command exited with code N` permite distinguir fallos de shell de errores de codigo y actuar en consecuencia.
-- Edicion de ficheros asistida: la deteccion de `could not edit file` permite al agente reformular la operacion de edicion en lugar de repetirla a ciegas.
-- Control de coste y latencia en produccion: los kwargs `terse`, `max_tool_arg_chars` y `max_tool_response_chars` permiten acotar la longitud de las interacciones.
-- Integracion en entornos con tool calling en XML o JSON: la plantilla se adapta al formato exigido por el runtime sin cambios de codigo.
+- Despliegue de agentes Qwen con servidores MCP en Pi: la plantilla guía al modelo a usar `describeNamespace` antes de invocar herramientas, reduciendo llamadas fallidas en producción.
+- Integración de Qwen 3.5–3.8 en LM Studio, vLLM o llama.cpp sin romper flujos existentes: se sustituye el `chat_template.jinja` y se reinicia el motor, sin más cambios.
+- Depuración de pipelines de tool calling: los marcadores de error de Pi permiten identificar si el fallo es de enrutamiento MCP, de acceso a miembros de Codemode o de ejecución bash.
+- Automatización de tareas con scripting Codemode: las instrucciones sobre globales y la convención de doble guion bajo evitan errores típicos de modelos pequeños al escribir código de orquestación.
+- Evaluación comparativa de plantillas: al ser un superconjunto de la Ragdoll/Froggeric, permite medir la mejora en tasa de éxito de herramientas sin cambiar el modelo subyacente.
+- Prototipado rápido de asistentes con MCP en entornos de investigación: la detección en tiempo de ejecución elimina la necesidad de configurar kwargs específicos del harness.
 
 ## Benchmarks y rendimiento
 
@@ -58,38 +54,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: cualquier runtime que acepte una plantilla Jinja de chat para modelos Qwen (por ejemplo, servidores de inferencia que carguen `chat_template.jinja` mediante `chat_template_path`). No se especifican vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no aplica a la plantilla en sí; depende del modelo Qwen subyacente sobre el que se aplique.
+- GPU recomendadas: no disponible; condicionado por el modelo base y su cuantización.
+- Cabe en consumer GPU: no disponible por la misma razón; la plantilla no añade coste computacional medible más allá del prompt ligeramente más largo.
+- Opciones de despliegue: MLX, llama.cpp, LM Studio y vLLM, según las etiquetas del repositorio; también cualquier motor que acepte un `chat_template.jinja` personalizado.
+- Latencia y throughput estimados: no disponible; el impacto se limita al incremento de tokens del prompt de sistema cuando se activan las secciones MCP.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Funcion principal | Soporte MCP/Codemode | Licencia |
+| Plantilla | Enfoque | Conciencia de Pi/MCP | Configuracion | Licencia |
 |---|---|---|---|---|
-| CesarR70/Qwen-Sharp-Pi-Edition | Plantilla de chat Jinja | Tool calling y MCP con consciencia del arnes Pi | Si, autoinyectado | apache-2.0 |
-| peculiar-ragdoll/Qwen-Sharp-Chat-Templates (original) | Plantilla de chat Jinja | Tool calling y thinking para Qwen | No | no disponible |
-| Plantilla de chat por defecto de Qwen | Plantilla de chat Jinja | Formateo de conversaciones | No | segun el modelo Qwen |
-
-La comparativa se limita al tipo de artefacto, ya que no hay pesos ni benchmarks asociados a ninguno de los tres en la informacion disponible.
+| CesarR70/Qwen-Sharp-Pi-Edition | Fork con enrutamiento MCP y recuperación de errores | Sí, detección en tiempo de ejecución | Ninguna requerida | apache-2.0 |
+| peculiar-ragdoll/Qwen-Sharp-Chat-Templates | Plantilla base con tool calling y thinking | No | Kwargs estándar | no disponible en la informacion |
+| froggeric/Qwen-Fixed-Chat-Templates | Plantilla original de corrección de chat Qwen | No | Kwargs estándar | no disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, no se puede cargar con `from_pretrained` para inferencia directa y no tiene parametros, contexto ni cuantizaciones propias.
-- La model card esta redactada en ingles y el unico idioma declarado es `en`; no hay garantia de comportamiento correcto en castellano u otros idiomas.
-- El comportamiento depende por completo del modelo subyacente al que se aplique la plantilla; no se documenta cual es ni como rinde.
-- La logica de deteccion se basa en patrones de cadena (`tool ... not found`, `command exited with code N`, etc.) que pueden coincidir con texto no relacionado y provocar clasificaciones erroneas.
-- El soporte esta disenado especificamente para el arnes Pi; fuera de ese entorno, las secciones de MCP y Codemode no se activan y el valor anadido se reduce a la plantilla base.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion por terceros.
-- Riesgo de alucinacion y sesgos: no evaluables sin el modelo subyacente; no se han publicado analisis.
-- Licencia apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base sobre el que se aplique la plantilla.
-- La fecha de creacion indicada (2026-11-20) es posterior a la fecha habitual de publicacion de modelos Qwen3; conviene tratar los metadatos con cautela.
+- El repositorio no contiene pesos de modelo; no puede usarse de forma autónoma, requiere un modelo Qwen 3.5–3.8 compatible con `chat_template.jinja`.
+- La plantilla está redactada en inglés y las instrucciones inyectadas también; el soporte multilingüe depende del modelo subyacente.
+- Las pistas de recuperación añaden tokens al prompt de sistema, lo que puede reducir el contexto efectivo disponible para la conversación.
+- La detección de errores se basa en coincidencias de cadenas específicas de Pi; cambios en los mensajes del harness podrían degradar la clasificación.
+- No hay benchmarks publicados que cuantifiquen la mejora en tasa de éxito de herramientas; la evidencia es cualitativa.
+- Riesgo de alucinación y sesgos: heredados del modelo Qwen subyacente, no mitigados por la plantilla.
+- La licencia apache-2.0 cubre la plantilla, pero el uso comercial del modelo base queda sujeto a la licencia de dicho modelo.
+- El repositorio registra cero descargas en el momento de la consulta, por lo que la validación comunitaria es mínima.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/CesarR70/Qwen-Sharp-Pi-Edition
-- Modelo base: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
-- Repositorio Qwen (referenciado en la model card): https://github.com/QwenLM/Qwen
-- Perfil de Peculiar-Ragdoll: https://github.com/Peculiar-Ragdoll
-- Perfil de Frogeric: https://github.com/Frogeric
+- Repositorio Hugging Face: https://huggingface.co/CesarR70/Qwen-Sharp-Pi-Edition
+- Plantilla base: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
+- Plantilla original de Froggeric: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates

@@ -2,58 +2,75 @@
 
 ## Resumen
 
-El repositorio `Al00f/Sentinel` alojado en Hugging Face es un espacio publicado por el usuario Al00f bajo licencia Apache 2.0. Según la información disponible, no se ha incluido ninguna documentación técnica en la model card, ni se especifican arquitectura, parámetros, contexto, idiomas o capacidades. El repositorio tiene un tamaño de 0,7 GB, lo que sugiere que podría contener pesos de un modelo, pero no hay confirmación. No se registran descargas ni interacciones en la fecha de consulta.
+Sentinel es un modelo publicado en Hugging Face por el usuario Al00f bajo licencia Apache 2.0. La model card asociada es practicamente vacia: unicamente declara la licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni casos de uso previstos. El repositorio ocupa 0,8 GB, un tamano compatible con pesos en precision reducida de un modelo de escala pequena o media, pero el dato por si solo no permite determinar el numero de parametros ni el tipo de arquitectura.
 
-Este repositorio carece de cualquier dato técnico verificable, por lo que no es posible evaluar su utilidad o características. Se recomienda precaución a quien quiera usarlo, ya que no hay evidencia de su contenido ni de su rendimiento. La búsqueda web devuelve otros proyectos llamados SENTINEL (un modelo de control humanoide, un detector de texto generado por IA y una plataforma de SIEM de Microsoft), pero ninguno coincide con este repositorio específico.
+En el momento de redactar esta ficha el modelo no registra descargas ni likes, y no esta asociado a ningun pipeline declarado en Hugging Face. Tampoco se especifican idiomas soportados. Esto implica que no existe informacion publica verificable sobre sus capacidades, su rendimiento o su proceso de entrenamiento.
 
-## Especificaciones técnicas
+La relevancia actual de Sentinel es, por tanto, limitada y dificil de evaluar: se trata de un artefacto sin documentacion tecnica, sin benchmarks y sin comunidad, por lo que cualquier evaluacion rigurosa exigiria inspeccionar directamente los archivos del repositorio y ejecutar pruebas propias. Esta ficha recoge lo que se puede afirmar con certeza y marca explicitamente como no disponible todo lo que la informacion proporcionada no cubre.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica si es MoE) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio contiene 0,8 GB de datos, formato no especificado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura, el proceso de entrenamiento, los datos utilizados o las técnicas de optimización. El repositorio no incluye una model card con descripciones, ni enlaces a papers o documentación técnica. El único dato concreto es el tamaño del repositorio (0,7 GB), que podría corresponder a pesos de un modelo de tamaño pequeño o mediano, pero no puede confirmarse.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni si incorpora mecanismos como atencion lineal o decodificacion especulativa.
+
+Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, el uso de tecnicas de alineacion como RLHF o DPO, ni el proceso de ajuste fino. El unico metadato tecnico disponible es el tamano del repositorio (0,8 GB), que sugiere pesos de un modelo relativamente pequeno, pero sin confirmacion por parte del autor.
 
 ## Capacidades
 
-No hay información disponible sobre las capacidades del modelo. No se especifica si es capaz de generar texto, código, razonamiento, visión, tool calling o cualquier otra funcionalidad. No se han documentado habilidades multilingües ni soporte para agentes.
+- No se han documentado capacidades especificas en la informacion disponible.
+- No consta soporte de tool calling ni de function calling.
+- No consta soporte para flujos de agentes o razonamiento multi-paso.
+- No se especifican capacidades multilingues ni idiomas cubiertos.
+- No se declara ningun modo especial (thinking mode, vision, audio, etc.).
+- El pipeline de Hugging Face no esta definido, por lo que no se puede confirmar la tarea principal del modelo.
 
 ## Casos de uso
 
-Dado que no existe documentación técnica ni ejemplos de uso, no se pueden recomendar casos de uso concretos. El repositorio no ofrece información que permita evaluar su aplicabilidad en escenarios como atención al cliente, generación de código, análisis de datos, etc. Cualquier uso sería especulativo y sin garantías.
+- Evaluacion interna de modelos desconocidos: dado que no hay documentacion, un equipo podria descargar el repositorio e inspeccionar los pesos y la configuracion para determinar la arquitectura y el tamano real antes de plantear cualquier uso.
+- Pruebas de inferencia exploratorias: ejecutar el modelo con prompts controlados en un entorno aislado para medir calidad de generacion, coherencia y latencia, como paso previo a una decision de adopcion.
+- Prototipado de bajo riesgo: usar el modelo en cuadernos de experimentacion o demos internas donde los fallos no tengan consecuencias en produccion.
+- Investigacion sobre artefactos sin documentar: analizar como se publican modelos sin model card y que implicaciones tiene para la reproducibilidad y la trazabilidad en el ecosistema open source.
+- Base para un ajuste fino propio: si la inspeccion de los pesos confirma una arquitectura estandar y una licencia compatible, el modelo podria servir como punto de partida para un fine-tuning con datos propios, siempre tras validar el origen de los pesos.
+- Verificacion de licencia en pipelines corporativos: el hecho de que la licencia sea Apache 2.0 permite, en principio, su uso comercial, pero un equipo legal deberia confirmar la procedencia de los pesos antes de integrarlo en un producto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existe ninguna tabla de rendimiento, ni comparativas con otros modelos, ni indicadores de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de datos sobre requisitos de hardware. No se conoce la VRAM necesaria, ni las GPU recomendadas, ni si es compatible con tarjetas de consumo. No se mencionan opciones de despliegue como vLLM, llama.cpp u Ollama.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,8 GB) sugiere que los pesos podrian caber en GPUs de consumo con 8 GB o menos de VRAM, pero esto es una inferencia a partir del tamano del fichero y no un dato confirmado.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; probablemente si, dado el tamano del repositorio, pero requiere verificacion.
+- Opciones de despliegue: no se especifican. Habria que comprobar si los pesos estan en safetensors, GGUF u otro formato para determinar si es viable con llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa porque no se dispone de información técnica del modelo. No se conocen parámetros, contexto, rendimiento ni licencia (aunque la licencia es Apache 2.0, pero no se sabe si el modelo es usable). No se puede comparar con alternativas como Llama, Mistral, Qwen u otros.
+No disponible. Al no conocerse el tamano, la arquitectura ni la tarea del modelo, no es posible identificar alternativas comparables de forma fundamentada.
 
 ## Limitaciones y advertencias
 
-- El repositorio carece de documentación técnica, por lo que es imposible evaluar su comportamiento.
-- No se conocen sesgos, riesgos de alucinación, ni limitaciones de contexto o idioma.
-- La licencia Apache 2.0 permite uso comercial, pero sin información sobre el contenido real del modelo, no se puede garantizar su funcionamiento.
-- No hay evidencia de que el repositorio contenga un modelo funcional; podría tratarse de un archivo incompleto, un experimento abandonado o un repositorio de prueba.
-- No se recomienda su uso en producción sin una verificación exhaustiva del contenido y de los pesos.
+- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento, datos ni sesgos, lo que impide una evaluacion tecnica rigurosa.
+- Riesgo de alucinacion: desconocido, pero al no haber datos de alineacion ni evaluaciones publicadas no se puede descartar un comportamiento deficiente.
+- Sesgos conocidos: no documentados; la falta de informacion sobre el corpus de entrenamiento impide estimar sesgos de genero, idioma o dominio.
+- Idiomas: no se especifica ningun idioma soportado, por lo que el rendimiento en castellano es incierto.
+- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no aporta garantias sobre la procedencia de los pesos ni sobre posibles reclamaciones de terceros.
+- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, sin senales de mantenimiento o soporte por parte del autor.
+- Para produccion: no se recomienda su uso sin una auditoria previa de los archivos, una evaluacion empirica propia y una verificacion legal de la licencia y el origen de los datos.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/Al00f/Sentinel
-- Dataset asociado (sin información adicional): https://huggingface.co/datasets/Al00f/sentinelData
-
-Nota: los enlaces a otros proyectos llamados SENTINEL (arXiv, Stanford, Microsoft) no están relacionados con este repositorio y se citan únicamente como contexto de la búsqueda.
+- Hugging Face: https://huggingface.co/Al00f/Sentinel

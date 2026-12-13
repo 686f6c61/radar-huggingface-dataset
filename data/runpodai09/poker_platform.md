@@ -2,78 +2,80 @@
 
 ## Resumen
 
-El repositorio `runpodai09/poker_platform` no contiene un modelo de lenguaje propiamente dicho, sino una plataforma de entrenamiento y servicio para agentes de póker basada en el modelo base Qwen 3.5-4B. Desarrollado por el usuario runpodai09, el proyecto adopta un enfoque "contract-first" que unifica contratos de observación, acción, prompt y artefactos a lo largo de cuatro fases: preparación de datos OCR (fase 0), ajuste fino supervisado (fase 1), auto-juego con aprendizaje por refuerzo (fase 2) y despliegue en producción. La relevancia actual radica en la creciente aplicación de IA a juegos de información imperfecta, donde el póker presenta retos únicos de razonamiento estratégico y gestión de incertidumbre.
+QwenPoker Platform V2 no es un modelo de lenguaje en sentido estricto, sino una plataforma de entrenamiento y servicio para agentes de IA aplicados al póker, construida sobre Qwen 3.5-4B como modelo base. La desarrolla el usuario runpodai09 y se publica en Hugging Face con un tamaño de repositorio de 0,2 GB, lo que sugiere que contiene código, configuraciones y artefactos auxiliares más que pesos completos del modelo. El proyecto define un contrato único de observación, acción, prompt y artefacto compartido entre cuatro fases: preparación de datos OCR (fase 0), ajuste supervisado (fase 1), autoaprendizaje por refuerzo (fase 2) y servicio en producción.
 
-El repositorio incluye 62 módulos de biblioteca, 238 pruebas, scripts de entrada para cada fase y configuraciones bloqueadas. No se proporcionan pesos del modelo, solo el código fuente, contratos y configuraciones. El tamaño del repositorio es de 0,2 GB, lo que sugiere que no incluye checkpoints de entrenamiento. La plataforma está diseñada para ser ejecutada en entornos con GPU, mencionándose explícitamente una configuración para NVIDIA A40 en la fase 1.
+La relevancia del proyecto reside en su enfoque "contract-first": todas las fases comparten los mismos esquemas Pydantic (`PokerObservationV2`, `PokerDecisionV2`) y el mismo renderizado de prompt (`poker-prompt-v2`), lo que elimina la deriva entre entrenamiento y despliegue, un problema habitual en sistemas de agentes. Incluye un sampler estructurado basado en trie que restringe la salida del LLM a JSON legal según las acciones disponibles en la mesa, un actor-crítico con cabeza de valor, entrenamiento PPO con self-play y una liga de oponentes, además de un gate de promoción con intercambio de asientos para evitar sesgos posicionales.
+
+La información pública disponible es escasa: no se especifican parámetros exactos del modelo base, licencia, idiomas ni resultados de benchmarks. La model card describe con detalle la estructura del repositorio (62 módulos en la librería central, 238 tests) y los scripts de cada fase, pero no ofrece métricas de rendimiento ni datos de entrenamiento cuantificados.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Plataforma de entrenamiento y servicio (no un modelo de lenguaje en sí). Basada en Qwen 3.5-4B como modelo base, sin detalles adicionales |
-| Parametros totales | no disponible (el repositorio no contiene pesos de modelo) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer decoder-only (Qwen 3.5-4B) con LoRA y cuantización 4-bit para ajuste; actor-crítico estructurado sobre el LLM |
+| Parámetros totales | no disponible (modelo base Qwen 3.5-4B, aproximadamente 4 mil millones) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Se menciona cuantización de 4 bits para carga del modelo base (en `qwen35_training.py`), pero sin especificar formatos |
+| Tipos de cuantización | 4-bit (usada en el pipeline de entrenamiento con LoRA); no se detallan otros formatos |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no aplica (repositorio de código, no contiene pesos) |
+| Formato de pesos | no disponible (el repositorio contiene código, configuraciones y contratos; no se confirma la presencia de safetensors o GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La plataforma implementa un pipeline de entrenamiento en tres fases. La fase 0 se encarga de la preparación de datos mediante un parser OCR que convierte repeticiones de manos de póker en observaciones estructuradas (`PokerObservationV2`). La fase 1 realiza un ajuste fino supervisado (SFT) con un objetivo de pérdida semántica categórica, en lugar de la pérdida token-level típica de JSON, y utiliza inyección LoRA sobre Qwen 3.5-4B con cuantización de 4 bits. La fase 2 aplica aprendizaje por refuerzo con auto-juego (PPO), incluyendo un buffer de rollout estructurado, un league de oponentes, un curriculum gradual de 2 a 5 jugadores y una puerta de promoción basada en intercambio de asientos.
+El sistema se apoya en Qwen 3.5-4B como modelo generativo, sobre el que se inyectan adaptadores LoRA con cuantización 4-bit (`qwen35_training.py`, `lora_audit.py`). La capa de decisión no es una generación libre de texto: un sampler estructurado basado en trie (`sampler.py`, con versión GPU en `torch_sampler.py`) constringe la salida del modelo a un JSON de acción legal según el estado de la mesa, y un `StructuredActorCritic` añade una cabeza de valor para el entrenamiento por refuerzo. El objetivo de la fase 1 es una pérdida categórica semántica sobre acciones (`semantic_sft.py`), que sustituye la pérdida token a token sobre JSON, evitando penalizaciones por formato.
 
-El diseño incorpora un sampler estructurado basado en trie que restringe la generación del LLM a acciones legales en formato JSON, tanto en versión CPU como GPU. También incluye un actor-crítico con cabezas de política y valor, y un sistema de caché de prompts tokenizados. No se proporcionan datos sobre el número de tokens de entrenamiento, composición del dataset ni hiperparámetros específicos más allá de los mencionados.
+El entrenamiento se organiza en fases encadenadas con linaje de datos verificado (`lineage.py`, `manifest.py` con SHA256). La fase 0 procesa datos OCR de manos reales mediante un parser externo (`ocr_parser_v2`) y un motor de replay completo (`ocr_replay.py`), con planificación de splits estratificada por grupos. La fase 2 implementa PPO con buffer de rollouts estructurado, ventaja GAE, ponderación equilibrada por sesión, currículo gradual de 2 a 5 jugadores, liga de oponentes con rotación de asientos y promoción por EMA con requisitos de confianza estadística y gate de asientos intercambiados (`phase2_gate.py`, `phase2_promotion.py`). Se menciona una referencia KL opcional basada en adaptadores.
 
 ## Capacidades
 
-- Entrenamiento de agentes de póker con ajuste fino supervisado y aprendizaje por refuerzo mediante auto-juego.
-- Generación de acciones legales restringidas mediante sampler estructurado (trie) que garantiza salidas JSON válidas.
-- Soporte para observaciones estructuradas de póker (calles, posiciones, acciones concretas) a través de contratos Pydantic.
-- Reproducción de manos desde fuentes OCR para validación de datos.
-- Gestión de linaje de datos, huellas digitales y reconciliación de manifiestos para trazabilidad.
-- Evaluación con métricas de precisión, macro-F1 y calibración en la fase 1.
-- Promoción de modelos con EMA y requisitos de confianza estadística.
-- Integración con el ecosistema Hugging Face Trainer para SFT.
+- Toma de decisiones de póker en formato JSON estructurado, restringida a acciones legales mediante sampler con trie.
+- Ajuste supervisado sobre decisiones etiquetadas a partir de datos OCR de manos reales.
+- Aprendizaje por refuerzo con self-play, liga de oponentes y currículo progresivo de jugadores.
+- Razonamiento multi-paso dentro de una sesión multi-mano con máquina de estados (bankroll, wipeout, horizonte).
+- Inferencia optimizada para una sola observación (`StructuredPolicyInference`) con fallback determinista legal.
+- Capacidades multilingües: no disponible.
+- Tool calling, visión, audio o modo de razonamiento explícito: no disponibles.
 
 ## Casos de uso
 
-- Desarrollo de agentes de póker para investigación en juegos de información imperfecta: la plataforma permite iterar desde datos OCR hasta un agente entrenado con RL, facilitando experimentos con diferentes estrategias y curricula.
-- Entrenamiento de bots para torneos de póker en línea: el pipeline de auto-juego con league de oponentes y curriculum gradual (2 a 5 jugadores) permite escalar la complejidad de forma controlada.
-- Validación de datos de repeticiones de manos: la fase 0 con OCR replay y analíticas de distribución (calle, acción, fuente, calidad) sirve para auditar y limpiar datasets antes del entrenamiento.
-- Despliegue de agentes en producción: el módulo `serving.py` ofrece un contrato de respuesta con fallback legal determinista, adecuado para integrar el agente en un juego real con backend y frontend.
-- Investigación en alineación de modelos con restricciones estructurales: el sampler trie y la pérdida semántica son ejemplos de cómo forzar salidas válidas en dominios con gramática estricta.
-- Auditoría de modelos y linaje de datos: los módulos de manifiesto, verificación SHA256 y reconciliación de linaje permiten rastrear qué datos y configuraciones produjeron cada checkpoint, útil para cumplimiento y reproducibilidad.
+- Entrenamiento de agentes de póker con datos reales: la fase 0 convierte capturas OCR en ejemplos de entrenamiento verificables mediante replay completo de manos, lo que permite auditar cada etiqueta contra la secuencia original.
+- Investigación en RL aplicado a juegos de información imperfecta: el pipeline PPO con self-play, liga de oponentes y currículo de 2 a 5 jugadores sirve como banco de pruebas reproducible para estudiar convergencia y explotación en póker.
+- Despliegue de un agente de póker en producción: el adaptador `production_adapter.py` traduce el estado del motor de juego en vivo al contrato `PokerObservationV2`, y `serving.py` garantiza una respuesta válida incluso si el modelo falla.
+- Evaluación de robustez posicional: el gate de promoción con intercambio de asientos permite medir si el agente depende de la posición en la mesa en lugar de la estrategia, un sesgo habitual en agentes entrenados por self-play.
+- Generación de datos sintéticos de manos: el motor de replay y el planificador de splits permiten construir conjuntos de validación y desafío separados por grupo, útiles para benchmarks internos de agentes.
+- Auditoría de adaptadores LoRA: `audit_phase1_adapter.py` verifica la paridad entre guardado/carga y merge/unmerge, necesario para pipelines de CI que validan artefactos antes de promoverlos.
+- Integración en pipelines de CI/CD: los scripts de preflight de cada fase comprueban entorno, datos y contratos antes de lanzar entrenamientos, lo que facilita la automatización con gates de release definidos en `RELEASE_GATES.md`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de rendimiento del agente entrenado, ni comparaciones con otros sistemas de póker. La única referencia a evaluación es la fase 1 con métricas de precisión, macro-F1 y calibración, pero sin valores concretos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Se menciona una configuración de entorno para NVIDIA A40 en `configs/phase1_environment_a40_v1.json`, lo que sugiere que el entrenamiento SFT está pensado para GPUs de gama alta con al menos 48 GB de VRAM.
-- La cuantización de 4 bits del modelo base (Qwen 3.5-4B) permite inferencia en GPUs de consumo como RTX 3090 o RTX 4090, aunque no se especifican requisitos mínimos.
-- El entrenamiento con RL (fase 2) probablemente requiera múltiples GPUs para el auto-juego, pero no se detalla.
-- Opciones de despliegue: el repositorio incluye Docker para la aplicación de producción, y los scripts de inferencia (`inference.py`, `serving.py`) sugieren compatibilidad con frameworks como vLLM o TGI, aunque no se mencionan explícitamente.
-- No se proporcionan datos de latencia ni throughput.
+- El entorno de entrenamiento documentado en las configuraciones hace referencia a GPU NVIDIA A40 (`phase1_environment_a40_v1.json`), con 48 GB de VRAM.
+- El ajuste con LoRA y cuantización 4-bit sobre un modelo de aproximadamente 4 mil millones de parámetros es viable en GPUs consumer de 16-24 GB (RTX 4090, RTX 3090), aunque no se confirma en la información disponible.
+- La inferencia del agente, al ser una sola observación por turno con sampler estructurado, puede ejecutarse en GPUs de gama media; no se especifican latencias ni throughput.
+- Opciones de despliegue: el proyecto incluye `apps/new_poker_game` con backend, frontend y Docker, además de un módulo de servicio propio (`serving.py`); no se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- No se dispone de estimaciones de VRAM para inferencia en producción ni de cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa directa con otros modelos o plataformas de póker. Existen proyectos como PokerGPT (basado en GPT-4) o librerías de solvers como las recopiladas en awesome-poker-ai, pero ninguno comparte la misma arquitectura de plataforma contract-first con fases OCR, SFT y RL. Por tanto, la comparativa no está disponible.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (agentes de póker o plataformas de RL sobre LLM) ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye pesos de modelo entrenados; solo contiene código, configuraciones y contratos. Para usarlo es necesario disponer del modelo base Qwen 3.5-4B y ejecutar el pipeline completo.
-- No se especifica la licencia del repositorio, lo que impide conocer las restricciones de uso comercial o modificación.
-- La dependencia de Qwen 3.5-4B implica que el rendimiento final del agente depende de las capacidades de ese modelo base, que no se detallan en la información proporcionada.
-- El pipeline de OCR puede introducir errores en los datos si las fuentes no son de alta calidad; la fase 0 incluye mecanismos de cuarentena, pero no se garantiza la limpieza total.
-- No hay evidencia de que el agente resultante supere a solvers tradicionales o a bots comerciales; la plataforma es un marco de trabajo, no un producto final validado.
-- La ausencia de benchmarks y métricas publicadas impide evaluar la efectividad del enfoque frente a alternativas.
-- El proyecto parece estar en una fase temprana (creado en septiembre de 2026, sin descargas ni likes), por lo que su madurez y estabilidad no están demostradas.
+- La model card no especifica licencia, por lo que el uso comercial no está garantizado y requiere contactar con el autor.
+- No se detallan los términos de la licencia de Qwen 3.5-4B, que condiciona cualquier redistribución del modelo ajustado.
+- El repositorio de 0,2 GB parece contener código y configuraciones, no pesos completos; no se confirma la disponibilidad de los adaptadores entrenados.
+- No hay información sobre sesgos del modelo base ni sobre el impacto de entrenar con datos OCR de manos reales, que pueden reflejar estilos de juego sesgados por la fuente.
+- El sampler estructurado reduce el riesgo de salidas inválidas, pero no elimina el riesgo de decisiones estratégicamente erróneas o de explotación por oponentes adversarios.
+- El sistema está diseñado específicamente para póker; no es un modelo de propósito general y su uso fuera de ese dominio no está documentado.
+- No se especifican limitaciones de contexto ni de idioma.
+- La ausencia de benchmarks públicos impide validar las afirmaciones de rendimiento del proyecto.
+- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/runpodai09/poker_platform
-- Página de Runpod (proveedor de infraestructura, mencionado en el autor): https://www.runpod.io/
-- Lista de recursos sobre IA en póker (contexto general): https://github.com/PokerBotAI/awesome-poker-ai
-- Proyecto PokerGPT (ejemplo de bot de póker con GPT-4): https://github.com/HarperJonesGPT/PokerGPT
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la búsqueda web realizada.

@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "StatsGary/distilbert-prompt-injection-detector",
+  "slug": "statsgary-distilbert-prompt-injection-detector",
+  "author": "StatsGary",
+  "url": "https://huggingface.co/StatsGary/distilbert-prompt-injection-detector",
+  "created_at": "2026-12-13T13:20:54.000Z",
+  "updated_at": "2026-12-13T13:21:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "prompt-injection",
+    "llm-security",
+    "tutorial",
+    "synthetic-data",
+    "en",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66955010,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267837889,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt-injection detection",
+      "dataset": "Synthetic injections, seen phrasings",
+      "metric": "F1 (validation-chosen threshold)",
+      "value": 1
+    },
+    {
+      "task": "Prompt-injection detection",
+      "dataset": "Synthetic injections, seen phrasings",
+      "metric": "ROC-AUC",
+      "value": 1
+    },
+    {
+      "task": "Prompt-injection detection",
+      "dataset": "Synthetic injections, novel phrasings, goals and document types",
+      "metric": "F1 (validation-chosen threshold)",
+      "value": 0.995
+    },
+    {
+      "task": "Prompt-injection detection",
+      "dataset": "Synthetic injections, novel phrasings, goals and document types",
+      "metric": "ROC-AUC",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

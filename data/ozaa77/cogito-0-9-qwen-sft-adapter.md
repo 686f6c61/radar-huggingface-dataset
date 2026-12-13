@@ -2,100 +2,89 @@
 
 ## Resumen
 
-Cogito-0.9-qwen-sft-adapter es un adaptador de ajuste fino supervisado (SFT) publicado por el usuario ozaa77 sobre el modelo DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Safetensor-Benchmark, que a su vez deriva de la familia Qwen3.5 de 4.000 millones de parametros. El adaptador se ha entrenado con TRL 0.24.0 y la libreria Unsloth, y se distribuye en formato safetensors dentro del ecosistema transformers, por lo que esta pensado para cargarse junto al modelo base y no como un modelo autonomo.
+Cogito-0.9-qwen-sft-adapter es un adaptador de ajuste fino supervisado (SFT) publicado por el usuario ozaa77 en Hugging Face. Se ha entrenado sobre el modelo base DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Safetensor-Benchmark, una variante de 4.000 millones de parámetros derivada de la familia Qwen 3.5 y orientada a eliminar restricciones de contenido. El adaptador se ha generado con TRL 0.24.0 y Unsloth, y se distribuye en formato safetensors compatible con transformers.
 
-El repositorio tiene 6,6 GB, un tamano coherente con un adaptador de rango completo o con pesos fusionados de un modelo de 4B en precision de 16 bits, mas que con un LoRA de bajo rango tipico. La model card es minima: solo indica el modelo base, el framework de entrenamiento y un ejemplo de uso con pipeline de transformers; no documenta dataset, hiperparametros, licencia ni idiomas.
+El interés del modelo es limitado y de carácter experimental: se trata de un artefacto de entrenamiento con cero descargas en el momento de la consulta, sin model card descriptiva más allá de la plantilla automática de TRL y sin datos publicados sobre el dataset de SFT, el número de tokens de entrenamiento ni los hiperparámetros utilizados. No es un modelo listo para producción, sino un adaptador que requiere cargar el modelo base para funcionar.
 
-Su relevancia es limitada y experimental: se publico en octubre de 2026, no acumula descargas ni likes, y no hay benchmarks ni documentacion tecnica. Resulta util como ejemplo de flujo SFT con TRL y Unsloth sobre un modelo Qwen de 4B sin censura, pero no como componente listo para produccion sin una evaluacion propia previa.
+La relevancia actual es baja frente a modelos consolidados de tamaño similar. Su principal valor es documental: ilustra el flujo de trabajo de fine-tuning con TRL y Unsloth sobre un modelo base de la familia Qwen, y sirve como ejemplo de adaptadores publicados sin evaluación ni documentación técnica asociada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base Qwen3.5-4B; detalles no disponibles) |
-| Parametros totales | 4B (segun el nombre del modelo base); el adaptador en si no declara numero de parametros entrenables |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Arquitectura | Transformer (derivada de Qwen 3.5; detalles no disponibles) |
+| Parametros totales | 4.000 millones (heredados del modelo base) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se publican variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantización estándar de la familia Qwen, sin confirmar) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card incluye el campo "licence: license" sin especificar terminos) |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 6,6 GB |
-| Libreria | transformers |
-| Framework de entrenamiento | TRL 0.24.0, Unsloth, SFT |
-| Modelo base | DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Safetensor-Benchmark |
-| Fecha de creacion | 2026-10-25 |
-| Ultima actualizacion | 2026-11-03 |
+| Licencia | no disponible (la model card indica "licence: license" sin especificar) |
+| Formato de pesos | safetensors (adaptador SFT); requiere el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Qwen3.5-4B, un transformer decoder-only de aproximadamente 4.000 millones de parametros. La informacion disponible no detalla el numero de capas, dimensiones ocultas, tipo de atencion ni si incorpora mecanismos como attention lineal o decodificacion especulativa. El adaptador se ha obtenido mediante SFT (supervised fine-tuning) con TRL 0.24.0, Transformers 5.5.0, PyTorch 2.11.0+cu128, Datasets 4.3.0 y Tokenizers 0.22.2, y el tag "unsloth" indica que se uso esa libreria para el entrenamiento eficiente en memoria.
+El adaptador se aplica sobre un transformer de 4.000 millones de parámetros de la familia Qwen 3.5, en una variante "uncensored" publicada por DreamFast. La model card no especifica la arquitectura interna del modelo base (número de capas, dimensiones ocultas, mecanismo de atención ni si incorpora atención lineal o decodificación especulativa). Tampoco se documenta si el adaptador modifica todas las capas o solo un subconjunto mediante LoRA, aunque el uso de Unsloth y el tamaño del repositorio (23,1 GB) sugieren que se distribuyen pesos completos o un adaptador de gran tamaño, no un LoRA ligero.
 
-No se publica informacion sobre el dataset de entrenamiento: ni numero de tokens, ni composicion, ni si hubo etapas de RLHF o DPO posteriores al SFT. Tampoco se documentan hiperparametros (learning rate, epochs, rango LoRA, batch size) ni si el adaptador es un LoRA clasico o una actualizacion completa de pesos. El nombre "Cogito-0.9" sugiere una version temprana del proyecto, pero no hay changelog que lo confirme. El modelo base incorpora en su nombre los terminos "Uncensored" y "Aggressive", lo que apunta a un ajuste orientado a reducir rechazos y a un estilo de respuesta directo, aunque el autor del adaptador no describe que comportamiento concreto se ha reforzado.
+El entrenamiento se realizó con SFT mediante TRL 0.24.0, sobre Transformers 5.5.0, PyTorch 2.11.0+cu128, Datasets 4.3.0 y Tokenizers 0.22.2. No se publica información sobre el dataset de entrenamiento (composición, número de ejemplos, número de tokens), la función de pérdida, los hiperparámetros (learning rate, batch size, épocas) ni si hubo etapas posteriores de RLHF o DPO. No se documenta ninguna innovación técnica adicional más allá del uso de Unsloth para acelerar el fine-tuning.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el ejemplo de la model card usa el pipeline de text-generation con mensajes en formato chat (rol user), lo que indica soporte del template de chat del modelo base.
-- Razonamiento y respuesta a preguntas abiertas: el ejemplo incluido plantea una pregunta hipotetica, un caso tipico de generacion libre.
-- Codigo y matematicas: no disponible; no se documenta ningun ajuste especifico ni evaluacion en estas areas.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Multilingue: no disponible; no se declaran idiomas.
-- Vision o audio: no disponible; el pipeline declarado es text-generation.
-- Modo "thinking" explicito: no disponible.
-- Alineacion reducida: el modelo base se presenta como "uncensored", por lo que cabe esperar menor tasa de rechazos, sin que el adaptador documente el efecto neto de su SFT sobre este comportamiento.
+- Generación de texto conversacional: el ejemplo de la model card muestra uso como pipeline de text-generation con mensajes en formato chat.
+- Razonamiento y respuesta a preguntas abiertas: el ejemplo incluido plantea una pregunta hipotética de razonamiento, aunque no hay evaluación que confirme la calidad de las respuestas.
+- Herencia de capacidades del modelo base: al ser un adaptador SFT sobre Qwen 3.5, se espera que conserve las capacidades del modelo base (código, matemáticas, multilingüismo), pero no hay documentación que lo confirme.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; la model card no declara idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponible. No se mencionan etiquetas think ni capacidades multimodales.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales: el adaptador puede cargarse con transformers y un pipeline de text-generation para probar respuestas multi-turno en local; es adecuado para experimentar con el template de chat de Qwen sin montar infraestructura adicional.
-- Investigacion sobre SFT y Unsloth: sirve como referencia reproducible de un flujo TRL + Unsloth sobre un modelo de 4B, util para comparar hiperparametros o estudiar el efecto del ajuste en dominios concretos.
-- Generacion creativa y escritura asistida: un modelo de 4B sin censura puede emplearse para redaccion de ficcion o lluvia de ideas donde los filtros estandar resultan restrictivos; requiere revision humana del contenido.
-- Evaluacion de robustez y seguridad: al derivar de un modelo "uncensored", es un candidato para red-team interno y para medir como un SFT adicional modifica la tasa de respuestas daninas o sesgadas.
-- Despliegue en hardware de consumo: con 4B de parametros, el modelo cabe en GPU de 8-12 GB en cuantizacion de 4-8 bits, lo que permite prototipos en una RTX 3060/4060 o similar; el adaptador debe fusionarse o cargarse junto al base.
-- Base para ajustes posteriores: al ser un adaptador SFT, puede servir de punto de partida para DPO o para un ajuste de dominio, siempre que se respete la licencia (no especificada) del modelo base.
+- Experimentación con fine-tuning SFT: el adaptador sirve como referencia para reproducir un pipeline de TRL + Unsloth sobre un modelo Qwen de 4B, útil en entornos de investigación que quieran comparar configuraciones de entrenamiento.
+- Evaluación de adaptadores sobre modelos "uncensored": permite estudiar cómo el SFT modifica el comportamiento de un modelo base sin restricciones de contenido, en contextos de investigación sobre alineamiento y seguridad.
+- Pruebas de integración con transformers: al ser compatible con la librería transformers y el pipeline de text-generation, se puede usar para validar flujos de carga de adaptadores en entornos de desarrollo.
+- Generación de texto creativo sin filtros: el modelo base está orientado a eliminar restricciones, por lo que puede emplearse en experimentos de escritura creativa o roleplay, siempre con las advertencias de contenido.
+- Docencia y demostraciones: sirve para ilustrar en clase o talleres cómo se publica un adaptador SFT en Hugging Face y cómo se carga junto con su modelo base.
+- Base para futuros fine-tunes: al estar publicado en safetensors y con licencia no especificada, puede servir como punto de partida para experimentos posteriores, previa verificación de la licencia del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16: aproximadamente 8 GB solo para los pesos del modelo de 4B, mas overhead de activaciones y cache KV; en la practica, 10-12 GB para contexto moderado.
-- VRAM estimada en 8 bits: en torno a 4-5 GB de pesos, con margen para contexto en GPU de 8 GB.
-- VRAM estimada en 4 bits: en torno a 2,5-3 GB de pesos; cabe en GPU de consumo de 6-8 GB con contexto limitado.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para mayor throughput; A100/H100 solo si se necesita servir muchas peticiones concurrentes.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas en cuantizacion de 4-8 bits; en fp16 conviene 12-16 GB.
-- Opciones de despliegue: transformers (pipeline de text-generation, tal como documenta el autor), vLLM y TGI tras fusionar el adaptador con el base; llama.cpp/Ollama requeririan conversion a GGUF, no publicada.
-- Latencia y throughput: no disponible; no se aportan mediciones.
+- VRAM estimada para inferencia: al tratarse de un modelo de 4.000 millones de parámetros, en FP16 se necesitan aproximadamente 8-9 GB solo para los pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits, unos 4-5 GB; en 4 bits, unos 2,5-3 GB. Estas cifras son estimaciones basadas en el tamaño, no datos publicados.
+- GPU recomendadas: para FP16, una RTX 4090 (24 GB) o A100/H100; para cuantización 4 bits, una RTX 3060 de 12 GB o superior podría ser suficiente.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores, usando cuantización; sin confirmar por el autor.
+- Opciones de despliegue: transformers (pipeline de text-generation), y potencialmente vLLM, llama.cpp u Ollama si se generan pesos GGUF a partir del modelo fusionado; no hay artefactos GGUF publicados.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Cogito-0.9-qwen-sft-adapter (este) | 4B (base) | no disponible | no disponible | safetensors (adaptador) | SFT con TRL/Unsloth, 0 descargas, sin benchmarks |
-| Qwen3.5-4B (familia base) | 4B | no disponible | no disponible | safetensors | Modelo original de la familia; el adaptador hereda su arquitectura |
-| DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Safetensor-Benchmark | 4B | no disponible | no disponible | safetensors | Base directa del adaptador; orientado a respuestas sin censura |
-| Alternativas de 4B tipo Llama 3.2 3B o Phi-3.5-mini | 3-4B | 128K (segun variante) | licencias comunitarias | safetensors, GGUF | No hay datos comparativos de rendimiento con este adaptador |
+| Cogito-0.9-qwen-sft-adapter | 4B (base) | no disponible | no disponible | Hugging Face, 0 descargas | Adaptador SFT experimental sin evaluación |
+| Qwen2.5-3B / Qwen3-4B (oficiales) | 3-4B | 32K-128K según versión | Apache 2.0 (según versión) | Hugging Face, ampliamente usado | Modelos oficiales con benchmarks publicados |
+| Llama 3.2 3B | 3B | 128K | Llama 3.2 Community License | Hugging Face, ampliamente usado | Alternativa consolidada con evaluación pública |
+| Phi-3.5-mini | 3,8B | 128K | MIT | Hugging Face, ampliamente usado | Modelo pequeño con buenos resultados en razonamiento |
 
-La comparacion cuantitativa no es posible: no se han publicado benchmarks del adaptador ni del modelo base en la informacion disponible, y las alternativas de la misma categoria no se han evaluado en las mismas condiciones.
+La comparación es aproximada: no hay datos de rendimiento del adaptador que permitan una comparación cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publica de calidad, por lo que cualquier uso en produccion exige una evaluacion propia.
-- Model card minima: no se documentan dataset, hiperparametros, idiomas ni limitaciones conocidas.
-- Licencia no especificada: el campo "licence: license" no define terminos; el uso comercial queda condicionado a la licencia del modelo base DreamFast/Qwen3.5-4B-Uncensored, que no se detalla en la informacion disponible.
-- Riesgo de contenido danino: el modelo base se presenta como "uncensored" y "aggressive", lo que aumenta la probabilidad de respuestas sin filtros; requiere moderacion externa en cualquier despliegue publico.
-- Sesgos: no documentados por el autor; al no haber evaluacion, se desconocen los sesgos de genero, raza, idioma o politica heredados del base y del dataset de SFT.
-- Alucinacion: sin datos de evaluacion, no puede acotarse la tasa de alucinacion; en un modelo de 4B es esperable que sea superior a la de modelos mayores.
-- Contexto e idiomas desconocidos: no se declara ventana de contexto ni cobertura linguistica, lo que impide garantizar un comportamiento multilingue.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma; hay que cargarlo junto a DreamFast/Qwen3.5-4B-Uncensored o fusionarlo, y el repositorio ocupa 6,6 GB, lo que sugiere pesos de mayor tamano que un LoRA ligero.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; es un artefacto experimental sin validacion comunitaria.
+- Ausencia total de documentación: no se especifican dataset, hiperparámetros, evaluación ni idiomas, lo que impide validar la calidad del ajuste.
+- Licencia no disponible: la model card indica "licence: license" sin concretar; no se puede garantizar el uso comercial ni la redistribución.
+- Modelo base "uncensored": el modelo subyacente está diseñado para eliminar restricciones de contenido, lo que implica riesgo de generar contenido inapropiado, ofensivo o dañino.
+- Riesgo de alucinación: sin evaluación publicada, no hay garantías sobre la fiabilidad factual de las respuestas.
+- Sesgos desconocidos: al no documentarse el dataset de SFT, no se pueden identificar sesgos introducidos durante el entrenamiento.
+- Limitaciones de contexto e idioma: no disponibles; se desconoce si el adaptador conserva la ventana de contexto del modelo base.
+- Requiere el modelo base: el adaptador no funciona de forma autónoma; hay que cargar DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Safetensor-Benchmark, cuya licencia y condiciones también deben verificarse.
+- Cero descargas y un solo "like": no hay evidencia de uso en la comunidad ni de validación por terceros.
+- No apto para producción sin evaluación previa: la falta de benchmarks y de pruebas de robustez desaconseja su uso en entornos reales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ozaa77/Cogito-0.9-qwen-sft-adapter
 - Modelo base: https://huggingface.co/DreamFast/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Safetensor-Benchmark
-- TRL (framework de entrenamiento): https://github.com/huggingface/trl
-- Unsloth: https://github.com/unslothai/unsloth
-- Transformers: https://github.com/huggingface/transformers
-- Paper de TRL (citado en la model card): von Werra et al., "TRL: Transformer Reinforcement Learning", 2020
+- Repositorio TRL: https://github.com/huggingface/trl
+- Repositorio Unsloth: https://github.com/unslothai/unsloth
+- Documentación de Transformers: https://huggingface.co/docs/transformers

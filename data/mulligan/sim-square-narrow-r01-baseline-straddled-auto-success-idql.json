@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "On s'est perdu de vue ou On s'est perdus de vue - Le Figaro",
-      "url": "https://forum.lefigaro.fr/forum/affich-19554-on-s-est-perdu-de-vue-ou-on-s-est-perdus-de-vue",
-      "snippet": "Jan 12, 2022 · Meilleure réponse: Bonjour Edouardo On s’est perdus (ou perdues) de vue. On est un pronom indéfini, de la 3e …"
-    },
-    {
-      "title": "Forum Figaro",
-      "url": "https://forum.lefigaro.fr/forum/",
-      "snippet": "Forum Le Figaro Bonjour, J'ai comme un doute en écrivant ce début de phrase :\"Tant de rêves au-dedans de la tête qu'il en coule …"
-    },
-    {
-      "title": "Forum Figaro - Discussions résolues",
-      "url": "https://forum.lefigaro.fr/forum/solved",
-      "snippet": "Forum Le Figaro Salut à tous, je suis en train d’écrire un texte et je bute sur l’orthographe. J’ai toujours du mal avec les accents et je …"
-    },
-    {
-      "title": "Forum LeFigaro",
-      "url": "https://forum.lefigaro.fr/contact/",
-      "snippet": "Forum Le Figaro Vous souhaitez rentrer en contact avec un représentant de Figaro pour une des raisons suivantes :"
-    },
-    {
-      "title": "Accord avec \"avoir l'air' - Forum Orthographe",
-      "url": "https://forum.lefigaro.fr/forum/affich-21596-accord-avec-avoir-l-air",
-      "snippet": "Sep 29, 2022 · Bonjour, Ecrit-on \"ils ont l'air sympa\" ou \"ils ont l'air sympas\" ? Merci pour votre attention, Titouan..."
-    }
-  ]
+  "sources": []
 }

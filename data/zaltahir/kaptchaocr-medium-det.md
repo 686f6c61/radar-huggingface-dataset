@@ -2,105 +2,108 @@
 
 ## Resumen
 
-KaptchaOCR ft-medium-det es un detector de glifos (glyph-level text detection) basado en la arquitectura DB (Differentiable Binarization) de PP-OCRv6 en su variante medium. Lo desarrolla el autor zaltahir como parte del proyecto KaptchaOCR, una biblioteca y servidor en Rust orientado especificamente a la resolucion de CAPTCHA de clic. El modelo no realiza deteccion de objetos generica: su unica funcion es localizar las cajas de caracteres individuales que el usuario debe seleccionar en un CAPTCHA, devolviendo un mapa de probabilidad que se postprocesa a poligonos y cajas.
+KaptchaOCR `ft-medium-det` es un modelo de deteccion de glifos disenado especificamente para resolver CAPTCHAs de tipo "click", en los que se dispersan caracteres sobre una imagen y se pide al usuario que los pulse en un orden determinado. El modelo no realiza deteccion de objetos generica: su unica funcion es localizar un cuadro delimitador alrededor de cada caracter individual, de modo que un modelo lector posterior pueda reconocer cada glifo y ordenar los clics correctamente. Lo desarrolla el autor `zaltahir` dentro del proyecto KaptchaOCR y se distribuye como un fichero ONNX de 59 MB bajo licencia Apache-2.0.
 
-El repositorio contiene exclusivamente el fichero `medium_det.onnx` (59 MB), exportado para ejecucion con ONNX Runtime. Se distribuye como uno de los cinco modelos afinados del ecosistema KaptchaOCR y esta pensado para integrarse en el binario `kaptchaocr` mediante un manifiesto JSON, o bien invocarse directamente pasando la ruta al fichero ONNX.
+Tecnicamente es un fine-tune del detector mediano de PP-OCRv6 de PaddleOCR, que emplea la tecnica DB (differentiable binarization) para producir un mapa de probabilidad por pixel de "esto es texto", que luego se umbraliza para extraer cajas. El modelo parte de 20.000 imagenes sinteticas de 320x160 con caracteres en ingles y chino en disposicion dispersa, y se publica como un componente de un pipeline mayor (KaptchaOCR) que combina deteccion y reconocimiento.
 
-Su relevancia es acotada pero concreta: cubre un nicho (deteccion de glifos en CAPTCHA de clic) con un modelo pequeno, licencia permisiva Apache-2.0 y un benchmark propio publicado. No es un modelo de lenguaje ni un detector de objetos de proposito general, por lo que su evaluacion debe hacerse dentro de ese dominio especifico.
+Su relevancia es acotada pero concreta: frente al detector pequeno de la misma familia, ofrece cajas mucho mas ajustadas al glifo (F1@0.75 del 63,1 % frente al 50,5 %), a costa de unas cinco veces mas latencia. Es una pieza de infraestructura para automatizacion de CAPTCHAs, no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DB (Differentiable Binarization) sobre PP-OCRv6 medium detection |
+| Arquitectura | DB (differentiable binarization) sobre detector PP-OCRv6 medium de PaddleOCR |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | ingles y chino (en los datos de entrenamiento sinteticos) |
+| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (se distribuye un unico fichero ONNX) |
+| Idiomas soportados | Ingles y chino (caracteres en el conjunto de entrenamiento) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`medium_det.onnx`) |
-| Tamano del fichero | 59 MB |
-| Entrada | imagen RGB, con padding a cuadrado |
-| Salida | mapa de probabilidad convertido a cajas de caracteres |
-| Libreria | onnxruntime |
+| Formato de pesos | ONNX (`medium_det.onnx`), 59 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura DB de deteccion de texto, la misma familia que utiliza PP-OCRv6 en su modulo de deteccion. La red produce un mapa de probabilidad por pixel que, tras umbralizacion y expansion de poligonos (parametros `thresh`, `box_thresh`, `unclip_ratio`), se convierte en cajas delimitadoras de cada glifo. El modelo parte del detector PP-OCRv6 medium (PaddleOCR, Apache-2.0) y se ha afinado para el dominio de CAPTCHA de clic.
+El modelo sigue el esquema DB de deteccion de texto: una red convolucional produce un mapa de probabilidad por pixel que indica si cada punto pertenece a texto; el pipeline de KaptchaOCR umbraliza ese mapa (con `thresh` 0,2 y `box_thresh` 0,4), aplica `unclip_ratio` 1,4 para expandir las regiones, filtra candidatos (`max_candidates` 3000, `nms_thr` 0,3, `score_thr` 0,1) y convierte cada region en una caja. La entrada es una imagen RGB con relleno hasta forma cuadrada.
 
-El entrenamiento se realizo sobre 20.000 imagenes sinteticas de 320x160 con disposicion dispersa (scatter layout), combinando caracteres en ingles y chino, con semilla 11. La validacion se hizo sobre dos conjuntos de 200 imagenes (`val` y `val2`). No se documenta el numero de tokens ni si hubo etapas de RLHF o DPO, algo que no aplica a un detector de vision. La innovacion principal es el ajuste fino del detector generico de PP-OCRv6 al dominio de glifos de CAPTCHA, con umbrales calibrados en el manifiesto (`thresh: 0.2`, `box_thresh: 0.4`, `unclip_ratio: 1.4`, `max_candidates: 3000`, `nms_thr: 0.3`, `score_thr: 0.1`).
+El entrenamiento se realizo sobre el dataset `zaltahir/kaptchaocr-det`, compuesto por 20.000 imagenes sinteticas de 320x160 con caracteres ingleses y chinos en disposicion dispersa. La validacion se hizo sobre dos conjuntos (`val` y `val2`) de 200 imagenes cada uno. No se detalla en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO, algo que en un modelo de deteccion no resulta aplicable.
 
 ## Capacidades
 
-- Deteccion de glifos a nivel de caracter en imagenes de CAPTCHA de clic.
-- Generacion de mapa de probabilidad y conversion a cajas/poligonos de caracteres.
-- Soporte de caracteres en ingles y chino en los datos de entrenamiento.
-- Entrada de imagen RGB con padding a cuadrado.
-- Ejecucion mediante ONNX Runtime, con integracion en el binario Rust `kaptchaocr`.
-- Configuracion de umbrales y postprocesado mediante entrada de manifiesto JSON.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No dispone de modo thinking, vision general, audio ni capacidades multimodales mas alla de la deteccion de glifos.
+- Deteccion de glifos individuales: localiza una caja por caracter en imagenes de CAPTCHA de tipo click con caracteres dispersos.
+- Soporte de caracteres latinos y chinos, segun el conjunto de entrenamiento.
+- Salida de cajas con umbrales configurables (DB) que permiten ajustar precision y recall.
+- Integracion como componente de deteccion dentro del pipeline KaptchaOCR, junto con un modelo lector (`rec`).
+- Ejecucion via ONNX Runtime, con despliegue en CPU o GPU segun el runtime.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un detector de vision.
 
 ## Casos de uso
 
-- Resolucion de CAPTCHA de clic en pipelines de automatizacion: el modelo localiza las cajas de cada caracter para que el sistema seleccione las coordenadas correctas, aprovechando su salida de mapa de probabilidad y la configuracion de umbrales del manifiesto.
-- Integracion en el servidor KaptchaOCR en Rust: se invoca con `kaptchaocr --ocr --det --manifest model/models.json --det-model ft-medium-det` para encadenar deteccion y OCR dentro del mismo binario.
-- Procesamiento de imagenes sinteticas de 320x160 con layout disperso: adecuado para entornos de prueba y generacion de datos donde el formato coincide con el de entrenamiento.
-- Deteccion de glifos en escenarios con mezcla de caracteres ingleses y chinos: el entrenamiento bilingue permite cubrir CAPTCHA que combinan ambos alfabetos.
-- Despliegue ligero en CPU: al ser un ONNX de 59 MB ejecutable con ONNX Runtime, puede integrarse en servicios sin GPU dedicada, aunque la latencia medida es alta (1.315 ms de media).
-- Modulo de preprocesado en sistemas de OCR de CAPTCHA: la salida de cajas puede alimentar un reconocedor posterior para tareas de lectura de caracteres.
-- Evaluacion y ajuste de umbrales en investigacion sobre deteccion de texto: los parametros `thresh`, `box_thresh` y `unclip_ratio` permiten experimentar con el postprocesado sin reentrenar.
+- Automatizacion de pruebas de accesibilidad: detectar los glifos de un CAPTCHA click para verificar que el componente de la aplicacion los renderiza y posiciona correctamente, sin intervencion manual en cada ejecucion.
+- Investigacion sobre robustez de CAPTCHAs: usar el modelo como atacante de referencia para medir la resistencia de un esquema de CAPTCHA click propio y comparar variantes de diseno.
+- Pipeline de resolucion de CAPTCHAs click: combinado con un modelo lector (`ft-small`), permite localizar cada caracter, reconocerlo y ordenar los clics; el modelo mediano se elige cuando la precision de la caja importa mas que la latencia.
+- Extraccion de caracteres dispersos en imagenes sinteticas: cualquier tarea donde los glifos esten diseminados y un detector de lineas de texto (como PP-OCRv6 estandar) falle por agrupar toda la linea en una sola caja.
+- Benchmarking de detectores: servir como referencia cuantitativa (F1@0.5, F1@0.75, IoU medio) frente a detectores genericos en tareas de glifos aislados.
+- Procesamiento por lotes en servidor: al ejecutarse como ONNX, puede desplegarse en un servicio que reciba imagenes y devuelva cajas, con la latencia conocida (1.315 ms por imagen) para dimensionar la infraestructura.
 
 ## Benchmarks y rendimiento
 
-Benchmark sobre conjunto sintetico nuevo: 400 imagenes, 1.800 cajas de glifos, layout disperso, ingles y chino, semilla 20261103, ground truth a nivel de glifo con emparejamiento greedy de poligonos.
+Evaluado sobre 400 imagenes sinteticas recien generadas con 1.800 caracteres (ingles y chino, disposicion dispersa):
 
 | Metrica | Valor |
-|---|---:|
-| F1@0.5 | 95,7% |
-| F1@0.75 | 63,1% |
-| Precision@0.5 | 93,5% |
-| Recall@0.5 | 97,9% |
-| Mean IoU | 0,769 |
-| Latencia media | 1.315 ms |
+|---|---|
+| Recall@0.5 | 97,9 % |
+| Precision@0.5 | 93,5 % |
+| F1@0.5 | 95,7 % |
+| F1@0.75 | 63,1 % |
+| IoU medio | 0,769 |
+| Latencia media | 1.315 ms por imagen |
 
-El propio autor advierte que el benchmark de deteccion es un proxy sintetico y que no se incluyen datos reales de CAPTCHA de clic.
+Comparativa con el modelo pequeno de la misma familia y con detectores genericos:
+
+| Modelo | Tamano | F1@0.5 | F1@0.75 | Tiempo por imagen |
+|---|---:|---:|---:|---:|
+| `ft-small-det` | 9,5 MB | 95,8 % | 50,5 % | 270 ms |
+| `ft-medium-det` (este) | 59 MB | 95,7 % | 63,1 % | 1.315 ms |
+| PP-OCRv6 estandar (detectores) | no disponible | 12-32 % | no disponible | no disponible |
+| ddddocr | no disponible | 57,5 % | no disponible | no disponible |
+
+Advertencia del autor: las imagenes de prueba son sinteticas y del mismo generador que los datos de entrenamiento; en CAPTCHAs click reales cabe esperar cifras inferiores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo es un ONNX de 59 MB y puede ejecutarse en CPU.
-- GPU recomendadas: no disponible; no se documentan requisitos de GPU especificos.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido del fichero, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: ONNX Runtime (libreria declarada), binario Rust `kaptchaocr` con manifiesto JSON o ruta directa (`--det-path medium_det.onnx`).
-- Latencia: 1.315 ms de media en el benchmark publicado; no se documenta throughput.
+- VRAM estimada: no disponible; el fichero ONNX ocupa 59 MB, por lo que la huella de memoria es reducida y cabe en GPU de gama baja o incluso en CPU.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3060 en adelante) deberia bastar, aunque no hay datos de rendimiento por GPU.
+- Cabe en GPU de consumo: si, dado el tamano del modelo; la latencia reportada (1.315 ms) no indica la GPU empleada.
+- Opciones de despliegue: ONNX Runtime (libreria declarada), servidor y CLI de KaptchaOCR (`kaptchaocr --det --det-path medium_det.onnx`).
+- Latencia y throughput: 1.315 ms por imagen segun el autor; el throughput no se detalla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tamano | Tarea | Licencia | Benchmark publicado |
-|---|---|---|---|---|---|
-| KaptchaOCR ft-medium-det | PP-OCRv6 medium detection | 59 MB | Deteccion de glifos en CAPTCHA | Apache-2.0 | F1@0.5 95,7% (sintetico) |
-| PP-OCRv6 medium detection | PaddleOCR | no disponible | Deteccion de texto general | Apache-2.0 | no disponible en esta ficha |
-| Otros modelos KaptchaOCR | PP-OCRv6 (variantes) | no disponible | Deteccion/OCR de CAPTCHA | Apache-2.0 | no disponible en esta ficha |
+| Modelo | Tamano | Tipo | F1@0.5 | F1@0.75 | Licencia |
+|---|---:|---|---:|---:|---|
+| `ft-medium-det` | 59 MB | DB sobre PP-OCRv6 medium | 95,7 % | 63,1 % | Apache-2.0 |
+| `ft-small-det` | 9,5 MB | DB sobre PP-OCRv6 small | 95,8 % | 50,5 % | Apache-2.0 |
+| PP-OCRv6 estandar | no disponible | Detector de lineas de texto | 12-32 % | no disponible | Apache-2.0 |
+| ddddocr | no disponible | OCR/CAPTCHA generico | 57,5 % | no disponible | no disponible |
 
-No se dispone de datos comparativos adicionales con alternativas de la misma categoria en la informacion proporcionada.
+La comparativa se limita a los datos publicados por el autor; no hay cifras de otros detectores especializados en glifos dispersos.
 
 ## Limitaciones y advertencias
 
-- No es un detector de objetos general: solo localiza glifos de CAPTCHA; no detecta coches, personas u otros objetos.
-- El benchmark se basa en datos sinteticos; no se incluyen datos reales de CAPTCHA de clic, por lo que el rendimiento en produccion puede diferir.
-- La validacion se realizo sobre conjuntos de 200 imagenes, un tamano reducido.
-- El entrenamiento cubre solo ingles y chino; otros alfabetos no estan documentados.
-- La latencia media de 1.315 ms puede ser limitante en escenarios de alta concurrencia.
-- Riesgo de alucinacion no aplica (no genera texto), pero si de falsos positivos/negativos en la deteccion de cajas, con F1@0.75 del 63,1%.
-- Sesgos conocidos: no documentados; el entrenamiento sintetico con layout disperso puede no generalizar a otros layouts de CAPTCHA.
-- Licencia Apache-2.0 permisiva para uso comercial, con obligacion de mantener avisos de licencia y atribucion.
-- El repositorio contiene unicamente el detector; para un pipeline completo de OCR se requiere combinarlo con otros modelos del ecosistema KaptchaOCR.
+- Entrenado y evaluado exclusivamente con imagenes sinteticas del mismo generador; el rendimiento en CAPTCHAs click reales sera previsiblemente inferior.
+- No es un detector de objetos generico: no localiza coches, autobuses ni semaforos, pese a la etiqueta `object-detection`.
+- La deteccion es solo la mitad del pipeline: en el flujo completo, aproximadamente el 88 % de los caracteres latinos y el 78 % de los chinos se leen correctamente despues de la deteccion (sin prompt; con prompt mejora).
+- Cobertura limitada a caracteres ingleses y chinos del conjunto de entrenamiento; otros alfabetos no estan garantizados.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo deriva de PP-OCRv6 (PaddleOCR, Apache-2.0); conviene revisar las condiciones de la obra derivada.
+- Riesgo de alucinacion no aplica en sentido textual, pero si de falsos positivos (cajas sobre regiones que no son caracteres, con precision@0.5 del 93,5 %) y de falsos negativos (recall@0.5 del 97,9 %).
+- Sin datos publicados sobre sesgos, cuantizacion ni rendimiento fuera del dominio sintetico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zaltahir/kaptchaocr-medium-det
-- GitHub del proyecto: https://github.com/ozalt/kaptchaocr
-- Coleccion de modelos KaptchaOCR: https://huggingface.co/collections/zaltahir/kaptchaocr
-- Benchmarks: https://github.com/ozalt/kaptchaocr/blob/main/benchmarks/README.md
-- PaddleOCR (base PP-OCRv6): https://github.com/PaddlePaddle/PaddleOCR
+- Modelo en Hugging Face: https://huggingface.co/zaltahir/kaptchaocr-medium-det
+- Modelo pequeno de la familia: https://huggingface.co/zaltahir/kaptchaocr-small-det
+- Dataset de entrenamiento: https://huggingface.co/datasets/zaltahir/kaptchaocr-det
+- Repositorio KaptchaOCR (libreria, servidor, CLI y cliente Python): https://github.com/ozalt/kaptchaocr
+- Coleccion de modelos y datasets KaptchaOCR: https://huggingface.co/collections/zaltahir/kaptchaocr
+- Benchmark completo (metodo, tablas, graficas): https://github.com/ozalt/kaptchaocr/blob/main/benchmarks/README.md
+- PaddleOCR (modelo base PP-OCRv6): https://github.com/PaddlePaddle/PaddleOCR

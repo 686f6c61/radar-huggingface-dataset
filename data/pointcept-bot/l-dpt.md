@@ -2,98 +2,105 @@
 
 ## Resumen
 
-L-DPT (Latent DPT) es un modelo de estimacion de profundidad relativa que combina un codificador DINOv3 ViT-7B/16 congelado con un decodificador DPT latente entrenable de 271M de parametros. Lo desarrolla un equipo academico liderado por Xiaoyang Wu (Pointcept) y se presenta en un articulo aceptado en ECCV 2026. El modelo resuelve el problema de la prediccion densa a resolucion nativa de imagen: aunque el decodificador se entrena exclusivamente con recortes de 768 px, en inferencia puede procesar fotografias de hasta 100 megapixeles sin datos de entrenamiento de alta resolucion.
+L-DPT (Latent DPT) es un modelo de estimación de profundidad relativa y segmentación semántica presentado en ECCV 2026 por el equipo de Pointcept. Su propuesta central es un decodificador latente ligero (271M parámetros para profundidad, 772M para segmentación) que opera sobre el grid de parches de un codificador DINOv3 ViT-7B/16 congelado, lo que permite predecir profundidad a la resolución nativa de la fotografía, hasta 100 megapíxeles, pese a haberse entrenado únicamente con recortes de 768 x 768 píxeles.
 
-La relevancia del modelo reside en su estrategia de "latent decoding": el decodificador opera sobre los tokens latentes del codificador con atencion sobre la rejilla de parches (RoPE 2D) y un cabezal de salida exponencial, lo que permite escalar a resoluciones muy altas manteniendo coherencia en la profundidad. El repositorio de Hugging Face contiene unicamente los pesos del decodificador (1.08 GB en fp32); el codificador DINOv3 debe descargarse por separado desde Meta bajo su propia licencia.
+El modelo no incluye el codificador DINOv3: los pesos publicados en este repositorio contienen solo el decodificador en fp32 y su configuración. El codificador es propiedad de Meta y debe solicitarse por separado (27 GB), lo que condiciona el despliegue. El repositorio aloja tres variantes: profundidad zero-shot (entrenada solo con datos sintéticos y multi-vista), profundidad mixta (añade los splits de entrenamiento de NYUv2, KITTI y DIODE) y segmentación COCO-Stuff con 171 clases.
 
-Se distribuyen dos variantes de pesos: una zero-shot, entrenada solo con datos sinteticos y multivista, y otra "mixed", que anade los conjuntos de entrenamiento de NYUv2, KITTI y DIODE. La salida es profundidad relativa positiva (mayor valor indica mayor distancia), definida salvo escala y desplazamiento por imagen.
+La relevancia actual del modelo reside en su capacidad de generalización a resoluciones muy superiores a las de entrenamiento mediante decodificación latente y ventanas solapadas en el codificador, un enfoque que reduce el coste computacional frente a procesar imágenes completas de alta resolución con un ViT de 7B parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador DINOv3 ViT-7B/16 congelado + decodificador DPT latente (transformer) |
-| Parametros totales | 271M en el decodificador; el codificador ViT-7B no se incluye en el repo |
+| Arquitectura | DINOv3 ViT-7B/16 congelado + decodificador DPT latente |
+| Parametros totales | 7B (codificador, no incluido) + 271M (decodificador de profundidad) / 772M (decodificador de segmentación) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa imagenes a resolucion nativa, hasta 100 MP) |
-| Tipos de cuantizacion | no disponible (pesos del decodificador en fp32; inferencia en bf16) |
-| Idiomas soportados | no disponible (tarea de vision, sin procesamiento de lenguaje) |
-| Licencia | "other" con license_name "tbd"; el codificador DINOv3 esta bajo la DINOv3 License de Meta |
-| Formato de pesos | .pth (PyTorch); cada fichero incluye solo el decodificador y su configuracion |
+| Longitud de contexto | no aplica (modelo de visión); ventana de entrenamiento 768 x 768 px, inferencia hasta 100 MP |
+| Tipos de cuantizacion | no disponible (pesos del decodificador en fp32; decodificador ejecutado en bf16) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades de texto) |
+| Licencia | CC-BY-NC-4.0 (decodificador); codificador DINOv3 bajo DINOv3 License de Meta |
+| Formato de pesos | .pth (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema encoder-decoder. El codificador es el DINOv3 ViT-7B/16 (LVD-1689M) de Meta, que permanece congelado y del que se extraen caracteristicas tras los bloques 10, 20, 30 y 40 (el ultimo). El decodificador es un DPT latente con anchura 1024, 16 cabezas de atencion y 4 etapas de 4 bloques transformer cada una, con RoPE 2D sobre la rejilla de parches, un readout 3x3 y un cabezal de salida exponencial. Se ejecuta en bf16, salvo la atencion de la ultima etapa en fp32, con un limite de 1000 sobre los logits de atencion.
+El codificador es un DINOv3 ViT-7B/16 congelado, del que se extraen características tras los bloques 10, 20, 30 y 40 de un total de 40. El decodificador de profundidad es un DPT latente que opera sobre el grid de parches del codificador: 1024 canales, 16 cabezas de atención, 4 etapas de 4 bloques transformer con RoPE 2D, 271M parámetros ejecutados en bf16. La lectura a píxeles se realiza con una convolución 3x3 y pixel shuffle. La atención de la última etapa se ejecuta en fp32 y cada logit de atención del decodificador está acotado a 1000. La salida es una cabeza exponencial de profundidad relativa positiva (mayor valor = más lejos), definida salvo escala y desplazamiento por imagen.
 
-El entrenamiento del decodificador se realiza exclusivamente sobre recortes de 768 px. La variante zero-shot usa 506.790 muestras de ocho conjuntos sinteticos y multivista: Hypersim, Virtual KITTI 2, Structured3D, TartanAir, BlendedMVS (tres releases) e IRS. La variante mixed anade los conjuntos de entrenamiento de NYUv2, KITTI y DIODE (interior y exterior), alcanzando 579.637 muestras; los pesos liberados son la media uniforme de dos checkpoints de esta receta. No se documenta en la informacion disponible el uso de RLHF/DPO ni el numero de tokens de entrenamiento.
+El decodificador de segmentación mantiene el mismo codificador con un decodificador latente de 772M parámetros (2048 canales, 16 cabezas, 4 etapas de 2 bloques, atención a 1024 canales con QK-norm, BatchNorm en cada capa del codificador muestreada), características de píxel de 64 canales y un clasificador 1x1 sobre las 171 clases de COCO-Stuff.
 
-La innovacion tecnica principal es la decodificacion latente que permite inferencia a resolucion nativa (hasta 100 MP) sin entrenamiento a alta resolucion, con opciones de memoria para imagenes de decenas de megapixeles mediante `selection_impl="stream"` y `chunk_tokens=32768`.
+El entrenamiento se realizó exclusivamente con recortes de 768 x 768 píxeles, sin datos de alta resolución. La variante zero-shot usa 506.790 muestras de Hypersim, Virtual KITTI 2, Structured3D, TartanAir, BlendedMVS, BlendedMVS+, BlendedMVS++ e IRS. La variante mixta usa 579.637 muestras añadiendo los splits de entrenamiento de NYUv2, KITTI y DIODE (interior y exterior). No se documenta en la información disponible el uso de RLHF o DPO (no aplica a un modelo de visión).
 
 ## Capacidades
 
-- Estimacion de profundidad relativa densa a partir de imagenes RGB (HxWx3 uint8) con salida HxW float32.
-- Inferencia a resolucion nativa de la imagen, hasta 100 megapixeles, sin datos de alta resolucion en entrenamiento.
-- Redimensionado configurable del lado corto (768 px por defecto, otro valor o `None` para resolucion nativa).
-- Procesamiento por streaming para imagenes de gran tamano con control del pico de memoria GPU.
-- Separacion de primer plano fino (follaje, ramas) respecto al fondo en fotografias del mundo real (variante zero-shot).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision.
+- Estimación de profundidad relativa a resolución nativa de la imagen, hasta 100 megapíxeles.
+- Inferencia a lado corto 768 (por defecto) o a resolución nativa con `size=None`.
+- Procesamiento de imágenes grandes mediante ventanas solapadas de 3072 px en el codificador y decodificación del grid latente completo en una sola pasada.
+- Segmentación semántica densa con 171 clases (modelo COCO-Stuff).
+- Generalización zero-shot a fotografías reales pese al entrenamiento con datos sintéticos y multi-vista.
+- Conversión a profundidad métrica ajustando escala y desplazamiento por imagen.
+- No soporta tool calling, agentes, texto ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Reconstruccion 3D y fotogrametria: el modelo genera mapas de profundidad relativa densos a resolucion nativa que pueden alimentar pipelines de estructura desde movimiento (SfM) o multi-view stereo, aprovechando que la variante zero-shot generaliza a escenas no vistas.
-- Edicion fotografica y efecto bokeh: la profundidad relativa por pixel permite segmentar primer plano y fondo para desenfoque selectivo, incluso en imagenes de decenas de megapixeles gracias a la inferencia a resolucion nativa.
-- Robotica y navegacion: la estimacion de profundidad monocular a partir de una sola camara RGB sirve como senal auxiliar para evitacion de obstaculos y planificacion de trayectorias en robots con recursos limitados de sensores.
-- Realidad aumentada: la profundidad relativa permite ocluir objetos virtuales tras elementos reales de la escena, con la ventaja de funcionar en imagenes de alta resolucion de camaras moviles.
-- Analisis de escenas de interior y conduccion: la variante mixed, entrenada con NYUv2, KITTI y DIODE, ofrece mejores resultados en dominios de interior y exterior de conduccion, util para segmentacion semantica asistida o analisis de escenas.
-- Procesamiento de imagenes satelitales o aereas de gran formato: la capacidad de procesar hasta 100 MP con opciones de streaming permite generar mapas de elevacion relativa a partir de ortofotos de alta resolucion.
-- Generacion de datos de entrenamiento: los mapas de profundidad pueden usarse como pseudoetiquetas para entrenar modelos de profundidad mas ligeros o para aumentar datasets de vision.
+- Reconstrucción 3D y fotogrametría: la profundidad relativa a resolución nativa permite generar mapas de disparidad densos en fotografías de alta resolución sin reescalar, útiles como entrada para pipelines de estructura desde movimiento.
+- Realce de retratos y fotografía computacional: el modelo zero-shot procesa fotos de 60-100 MP en una sola pasada, lo que permite aplicar desenfoque de profundidad o segmentación de sujeto en resolución completa.
+- Automoción y robótica: la variante mixta, entrenada con KITTI y DIODE, ofrece menor error en escenas de conducción y exteriores, adecuada para percepción monocular.
+- Interiorismo y realidad aumentada: la variante mixta con NYUv2 proporciona profundidad consistente en escenas de interior para colocación de objetos virtuales.
+- Etiquetado semántico automatizado: el modelo COCO-Stuff genera máscaras densas de 171 clases para preanotar datasets de imagen.
+- Análisis de imágenes satelitales o aéreas: la ventana deslizante de 3072 px y la decodificación latente permiten procesar ortomosaicos de gran tamaño con memoria acotada.
+- Investigación en visión densa: sirve como baseline reproducible para estudiar decodificación latente sobre codificadores congelados de gran escala.
 
 ## Benchmarks y rendimiento
 
-Profundidad relativa, AbsRel (%, menor es mejor) / delta1 (%, mayor es mejor); lado corto 768, TTA con flip horizontal y ajuste de escala y desplazamiento por imagen a la verdad de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta tiempos y memoria de inferencia:
 
-| Modelo | NYUv2 | KITTI | ETH3D | DIODE |
-|---|---|---|---|---|
-| `l-dpt_large_depth_zeroshot.pth` | 3.55 / 98.30 | 5.98 / 97.85 | 3.75 / 99.01 | 19.34 / 85.65 |
-| `l-dpt_large_depth_mixed.pth` | 2.89 / 99.08 | 5.39 / 98.38 | 3.57 / 98.94 | 14.98 / 88.17 |
+| Foto, resolucion nativa | Memoria GPU pico | RTX PRO 6000 Blackwell |
+|---|---|---|
+| 2 MP | 15 GiB | 0,64 s |
+| 8 MP | 19 GiB | 7,6 s |
+| 32 MP | 21 GiB | 39 s |
+| 60 MP | 24 GiB | 106 s |
+| 100 MP | 33 GiB | 205 s |
 
-NYUv2, KITTI y DIODE son zero-shot para el modelo zero-shot y en dominio para el mixed. No se han publicado en la informacion disponible comparaciones con otros modelos de profundidad.
+Medido con el modelo zero-shot, un modelo cargado y caliente, sin pasada espejada, PyTorch 2.8.
 
 ## Requisitos de hardware
 
-- El codificador ViT-7B domina el coste: 13,5 GiB de VRAM solo para sus pesos.
-- Pico de memoria GPU con opciones de streaming (bf16): 15 GiB a 2 MP, 19 GiB a 8 MP, 24 GiB a 32 MP y 43 GiB a 100 MP.
-- Una NVIDIA GB200 tarda aproximadamente 5 minutos en procesar una imagen de 100 MP.
-- El tiempo de inferencia crece aproximadamente con el cuadrado del numero de pixeles.
-- GPU recomendadas: NVIDIA GB200 para imagenes de gran formato; para resoluciones moderadas se requiere una GPU con al menos ~16 GiB de VRAM (por ejemplo A100 40 GB, H100 o RTX 4090 de 24 GB) por el peso del codificador.
-- No cabe en GPUs de consumo con menos de 16 GiB de VRAM.
-- Despliegue mediante el paquete `ldpt` del release de codigo (PyTorch); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision).
-- Latencia y throughput: no disponibles salvo el dato de ~5 minutos por imagen de 100 MP en GB200.
+- Los pesos del decodificador ocupan 13,5 GiB de memoria GPU; el codificador DINOv3 ViT-7B/16 debe obtenerse aparte (27 GB en disco).
+- VRAM pico de inferencia: 15 GiB para 2 MP, 19 GiB para 8 MP, 21 GiB para 32 MP, 24 GiB para 60 MP y 33 GiB para 100 MP (34 GiB reservados con `expandable_segments:True` en 100 MP).
+- No cabe en GPUs de consumo de 24 GB para imágenes grandes; sí para 2 MP en una RTX 4090 (24 GB) con margen ajustado.
+- GPU recomendadas: RTX PRO 6000 Blackwell (referencia de tiempos), A100 40/80 GB, H100 para lotes grandes.
+- Despliegue mediante el código oficial de L-DPT (`pip install -e ".[demo]"`), con `LDPT_DINOV3` apuntando a los pesos del codificador; también disponible como demo en Hugging Face Spaces ejecutable en GPU propia.
+- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de visión con codificador de 7B).
+- Throughput de referencia: 0,64 s por foto de 2 MP y 205 s por foto de 100 MP en RTX PRO 6000.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de resultados de benchmarks de modelos alternativos de estimacion de profundidad (por ejemplo Depth Anything, MiDaS o Metric3D), por lo que no es posible establecer una comparativa cuantitativa fiable.
+| Modelo | Parametros | Resolucion de inferencia | Contexto de entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| L-DPT Large | 7B (codificador) + 271M (decodificador) | hasta 100 MP | 768 x 768 | CC-BY-NC-4.0 + DINOv3 License | Pesos del decodificador en HF; codificador solicitado a Meta |
+| Depth Anything V2 | ~1,3B (ViT-L) | resolución variable, típicamente hasta ~1 MP | múltiples escalas | Apache 2.0 / CC-BY-NC-4.0 según variante | Público en HF |
+| MiDaS / DPT | ~0,3-1,4B | resolución variable | múltiples datasets | MIT / CC-BY-NC-4.0 según variante | Público en HF |
 
-| Modelo | Parametros | Contexto/resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| L-DPT (este modelo) | 271M decodificador + ViT-7B congelado | hasta 100 MP a resolucion nativa | tbd (codificador DINOv3 License) | Hugging Face (solo decodificador) |
-| Alternativas de profundidad monocular | no disponible | no disponible | no disponible | no disponible |
+La comparación cuantitativa de error de profundidad no está disponible en la información proporcionada; los datos de la tabla para los modelos alternativos son orientativos y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Solo produce profundidad relativa: no hay escala metrica ni intrinsecos de camara; para uso metrico debe ajustarse una escala y un desplazamiento por imagen.
-- El codificador de 7B domina el coste computacional y de memoria (13,5 GiB solo en pesos) y el tiempo crece con el cuadrado del numero de pixeles.
-- Entrenado con datos sinteticos y multivista (mas tres conjuntos reales en la variante mixed): puede fallar en regiones reflectantes, transparentes, cielo y estadisticas de imagen inusuales.
-- La licencia esta por anunciar ("tbd"), lo que impide confirmar condiciones de uso comercial; el codificador DINOv3 se rige por la DINOv3 License de Meta, con posibles restricciones adicionales.
-- El repositorio no incluye el codificador: es necesario descargarlo por separado (fichero original de Meta o repo gated en Hugging Face).
-- El codigo y la demo estan anunciados como "coming"; la API `ldpt` puede no estar disponible publicamente en el momento de la consulta.
-- Riesgo de alucinacion no aplicable en el sentido de lenguaje, pero si de artefactos en la prediccion de profundidad en escenas fuera de distribucion.
-- No dispone de capacidades de texto, tool calling ni agentes.
+- La licencia CC-BY-NC-4.0 prohíbe el uso comercial del decodificador; el codificador DINOv3 tiene además su propia licencia de Meta, lo que añade restricciones.
+- El codificador no se distribuye con el modelo: sin acceso aprobado a los pesos de DINOv3 ViT-7B/16 el modelo no es utilizable.
+- La profundidad es relativa y está definida salvo escala y desplazamiento; para uso métrico hay que ajustar ambos parámetros por imagen.
+- El entrenamiento se realizó solo con recortes de 768 x 768; el comportamiento en resoluciones nativas muy altas se apoya en ventanas solapadas y puede introducir artefactos en las costuras.
+- Riesgo de sesgo en los datos sintéticos y multi-vista (Hypersim, Virtual KITTI, TartanAir, etc.), que pueden no representar escenas reales diversas.
+- No hay información sobre sesgos demográficos ni geográficos en la model card.
+- El modelo no procesa texto ni idiomas: cualquier uso que requiera comprensión lingüística queda fuera de su alcance.
+- El consumo de memoria crece con la resolución (33 GiB a 100 MP), lo que limita el despliegue en GPUs de consumo.
+- La fecha de creación del repositorio (2026) y la ausencia de descargas y likes indican un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pointcept-bot/L-DPT
-- Pagina del proyecto: https://xywu.me/l-dpt
-- Codificador DINOv3 ViT-7B/16 (gated): https://huggingface.co/facebook/dinov3-vit7b16-pretrain-lvd1689m
-- Articulo: Wu, Lao, Wang, Yang, Zhang, Zhao, "Scaling Dense Prediction with Latent Decoding", ECCV 2026 (referencia bibtex en la model card; sin URL de paper en la informacion disponible)
-- Codigo y demo: anunciados como "coming" en la model card, sin URL disponible
+- Hugging Face: https://huggingface.co/pointcept-bot/L-DPT
+- Proyecto: https://xywu.me/l-dpt
+- Código: https://github.com/Pointcept/L-DPT
+- Demo: https://huggingface.co/spaces/pointcept-bot/L-DPT
+- Datos de entrenamiento: https://huggingface.co/datasets/pointcept-bot/DepthHybrid
+- DINOv3 (release de Meta): https://github.com/facebookresearch/dinov3
+- DINOv3 ViT-7B/16 en Hugging Face: https://huggingface.co/facebook/dinov3-vit7b16-pretrain-lvd1689m

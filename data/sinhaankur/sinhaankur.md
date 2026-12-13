@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El repositorio identificado como `sinhaankur/sinhaankur` no es una ficha de modelo de IA, sino una página de perfil o portafolio personal alojada en Hugging Face. Su contenido (el README) describe al autor, Ankur Sinha, y los proyectos que desarrolla, pero no documenta ningún artefacto de pesos, arquitectura ni proceso de entrenamiento asociado a este identificador concreto.
+El repositorio `sinhaankur/sinhaankur` no contiene un modelo de inteligencia artificial, sino la model card de perfil del desarrollador Ankur Sinha, publicada en Hugging Face. El contenido describe su actividad profesional en torno a sistemas de IA que se ejecutan en local (on-device), herramientas de datos espaciales y proyectos de ingenieria abierta, pero no incluye pesos, configuracion de arquitectura ni artefactos de inferencia. Por tanto, no es un modelo evaluable ni desplegable.
 
-El texto disponible enumera iniciativas del autor: el motor de satélites y sistema solar "The Universe / Satellite Engine", el asistente on-device "Vera", el proyecto de inferencia distribuida "Unhosted", un motor RAG local llamado "rag-engine" y, como referencia externa, un modelo destilado denominado `helmsman-4b` (QLoRA sobre Qwen3-4B) cuyos pesos no son públicos. Ninguno de estos elementos constituye el objeto del repositorio `sinhaankur/sinhaankur`.
+El autor se presenta como ingeniero y disenador que construye sistemas reales a partir de datos reales: un motor de sistema solar y orbitas de satelites basado en datos de NASA, JPL, ESA y CelesTrak; un asistente personal privado llamado Vera; un gemelo cognitivo para programacion llamado Helmsman; y Unhosted, una iniciativa para agrupar hardware propio en un cluster de inferencia privado. La model card actua como indice de su ecosistema de repositorios, no como documentacion tecnica de un modelo.
 
-Por tanto, esta ficha se limita a registrar la ausencia de especificaciones técnicas verificables. No hay datos de arquitectura, número de parámetros, ventana de contexto, dataset de entrenamiento ni benchmarks publicados en la información proporcionada. Cualquier cifra que se añadiese sería inventada, por lo que se marca explícitamente como "no disponible" en cada campo.
+Dado que no hay informacion sobre arquitectura, parametros, contexto, licencia ni formato de pesos, esta ficha documenta la ausencia de esos datos y recoge las referencias a los proyectos que el autor si publica por separado, como `helmsman-4b`, `cognitive-twin`, `delta-agent-prompt` y `stockmonitor`. Cualquier evaluacion tecnica del modelo debe realizarse sobre esos repositorios concretos, no sobre este.
 
 ## Especificaciones tecnicas
 
@@ -23,72 +23,75 @@ Por tanto, esta ficha se limita a registrar la ausencia de especificaciones téc
 
 ## Arquitectura y entrenamiento
 
-No se describe ninguna arquitectura en la información proporcionada. El repositorio `sinhaankur/sinhaankur` no contiene una especificación de modelo (transformer, MoE, SSM ni híbrida), ni pesos, ni detalles de tokenización.
+No disponible. La model card no describe arquitectura de red, composicion del dataset de entrenamiento, numero de tokens, ni tecnicas de alineacion como RLHF o DPO. El repositorio no expone pesos ni ficheros de configuracion, por lo que no es posible determinar si se trata de un transformer, un modelo MoE o una arquitectura hibrida.
 
-Tampoco se documenta ningún proceso de entrenamiento: no hay número de tokens, composición del dataset, ni técnicas de alineación como RLHF, DPO o SFT. La única referencia a entrenamiento aparece de forma indirecta, al mencionar que `helmsman-4b` se obtuvo mediante QLoRA sobre Qwen3-4B, pero ese es un repositorio distinto y sus pesos son privados, por lo que no puede auditarse a partir de esta ficha.
+El unico dato con relevancia tecnica indirecta es la mencion a `helmsman-4b`, descrito como un modelo de 4B parametros afinado con QLoRA sobre Qwen3-4B para QA fundamentado en documentos y ejecucion on-device, con aproximadamente un 71% en prompts de validacion reservados. Esa informacion corresponde a otro repositorio y no al presente.
 
 ## Capacidades
 
-- No se puede atribuir ninguna capacidad funcional al repositorio `sinhaankur/sinhaankur`, ya que no es un modelo ejecutable.
-- Generación de texto, razonamiento, código, matemáticas o visión: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multietapa: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas o vision para este repositorio.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- No se documentan modos especiales como thinking mode, vision o audio.
+- La model card si menciona, a nivel de ecosistema del autor, funciones de prompt y function calling en `cognitive-twin`, y esquemas de herramientas en `delta-agent-prompt`, pero son artefactos separados.
 
 ## Casos de uso
 
-No procede definir casos de uso de inferencia para este repositorio, porque no contiene un modelo desplegable. A modo de orientación sobre lo que el README sí menciona como proyectos del autor (no como usos de este artefacto):
-
-- Sistema solar y seguimiento de satélites: "The Universe / Satellite Engine" se presenta como una aplicación de datos reales de NASA, JPL, ESA y CelesTrak; es una aplicación web, no un uso del modelo.
-- Asistente on-device "Vera": descrito como un gemelo digital local con LLM privado, memoria en el dispositivo y voz local; el modelo subyacente no se especifica.
-- Clúster de inferencia privado "Unhosted": agregación de hardware propio; tampoco se detalla el modelo que lo alimenta.
-- Motor RAG local "rag-engine": pipeline de chunk → embed → retrieve → generate con degradación controlada.
-- Modelo especialista "helmsman-4b": destilado sobre Qwen3-4B para uso on-device, con un ~71% de rendimiento en prompts reservados según el autor (pesos privados).
-- Dataset "my-personal-codex-data": sesiones de programación asistida publicadas de forma abierta.
+- Evaluacion de ecosistema: usar la model card como indice para localizar los repositorios reales del autor (`helmsman-4b`, `cognitive-twin`, `delta-agent-prompt`, `stockmonitor`) antes de iniciar cualquier prueba tecnica.
+- Investigacion de IA on-device: revisar los principios declarados (privacidad por diseno, sin telemetria, sin cuentas) como marco de referencia para disenar despliegues locales, sin implicar que este repositorio aporte codigo reutilizable.
+- Analisis de datos geoespaciales: consultar el proyecto Celestial Engine, construido con datos de NASA, JPL, ESA y CelesTrak, como caso de estudio de integracion de fuentes cientificas en una aplicacion web.
+- RAG local: estudiar el planteamiento de `rag-engine` (chunk, embed, retrieve, generate) con degradacion controlada para responder siempre desde documentos reales del usuario.
+- Agentes de navegador con privacidad: examinar `delta-agent-prompt` como ejemplo de definicion de system prompt y esquemas de herramientas para un agente que opera con un modelo local del propio usuario.
+- Monitorizacion de cadena de suministro: revisar `stockmonitor` como ejemplo de capa LLM local sobre datos de minerales criticos y seguridad energetica.
+- Formacion y divulgacion: emplear la estructura de la model card como plantilla de documentacion de proyectos abiertos con separacion explicita entre hechos medidos e inferencias.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El único dato numérico mencionado es un ~71% en prompts reservados para `helmsman-4b`, pero corresponde a otro repositorio, no se indica la métrica exacta y no se aporta la metodología de evaluación, por lo que no es comparable ni verificable en el marco de esta ficha.
+El unico dato numerico de rendimiento aparece asociado a otro repositorio: `helmsman-4b` reporta aproximadamente un 71% en prompts de validacion reservados. No es aplicable a este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
+- VRAM estimada para inferencia: no disponible, al no existir pesos ni parametros publicados.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Opciones de despliegue: no disponible para este repositorio. La model card menciona Ollama y LM Studio en el contexto del proyecto `cognitive-twin`, no como opciones de despliegue de este artefacto.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe un modelo en este repositorio que pueda compararse con alternativas de la misma categoría. A título informativo, el README menciona `helmsman-4b` como destilado de Qwen3-4B, pero al no publicarse pesos ni configuración no es posible contrastarlo con otros modelos de 4B.
+No procede. El repositorio no contiene un modelo, por lo que no existe una categoria tecnica con la que compararlo en parametros, contexto, rendimiento o licencia.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sinhaankur/sinhaankur | no disponible | no disponible | no disponible | no es un modelo |
-| helmsman-4b (referenciado) | ~4B (base Qwen3-4B) | no disponible | no disponible | pesos privados |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Criterio | `sinhaankur/sinhaankur` | Modelo de referencia |
+|---|---|---|
+| Tipo de artefacto | Model card de perfil | Pesos y configuracion de modelo |
+| Parametros | no disponible | no disponible |
+| Contexto | no disponible | no disponible |
+| Licencia | no disponible | no disponible |
+| Despliegue | no aplicable | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio `sinhaankur/sinhaankur` no constituye un modelo de IA utilizable: es una página de perfil.
-- No hay licencia declarada, por lo que no puede asumirse ningún permiso de uso comercial o de redistribución.
-- No se especifican idiomas soportados; no puede afirmarse cobertura multilingüe.
-- No existen benchmarks, métricas ni evaluaciones reproducibles asociadas a este identificador.
-- Las fechas del repositorio (creación y actualización en 2026) resultan anómalas y no permiten inferir su estado real de mantenimiento.
-- Los resultados de la búsqueda web proporcionados (ayuda de YouTube TV, hilos de Zhihu y una página de marco de UX) no guardan relación con el repositorio y no aportan información técnica válida.
-- Cualquier uso en producción requeriría localizar el modelo real subyacente; este identificador no lo proporciona.
+- El repositorio no contiene un modelo ejecutable: no hay pesos, tokenizador, configuracion ni pipeline declarado.
+- Ausencia total de licencia explicita, lo que impide determinar condiciones de uso comercial incluso si en el futuro se anadieran artefactos.
+- Cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- La model card es material promocional y de indice personal; no debe interpretarse como documentacion tecnica verificable.
+- Las afirmaciones de rendimiento citadas pertenecen a otros repositorios y no han sido verificadas de forma independiente en la informacion disponible.
+- Riesgo de confusion: un identificador de repositorio que coincide con el nombre de usuario puede llevar a error al buscar un modelo real.
+- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de contexto e idioma porque no hay modelo que evaluar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sinhaankur/sinhaankur
-- Sitio personal del autor: https://www.sinhaankur.com
-- Perfil de GitHub: https://github.com/sinhaankur
-- Perfil de LinkedIn: https://www.linkedin.com/in/sinhaankur
-- Organización Unhosted AI: https://github.com/unhosted-ai
-- Proyecto celestial: https://www.sinhaankur.com/lab/celestial
-- Modelo referenciado helmsman-4b: https://huggingface.co/sinhaankur/helmsman-4b
-- Dataset referenciado: https://huggingface.co/datasets/sinhaankur/my-personal-codex-data
-- Marco de experiencia de usuario: https://www.sinhaankur.com/framework/
+- Sitio personal: https://www.sinhaankur.com
+- GitHub del autor: https://github.com/sinhaankur
+- LinkedIn: https://www.linkedin.com/in/sinhaankur
+- Organizacion Unhosted AI en GitHub: https://github.com/unhosted-ai
+- Proyecto Celestial Engine: https://www.sinhaankur.com/lab/celestial
+- Modelo helmsman-4b: https://huggingface.co/sinhaankur/helmsman-4b
+- Especificacion cognitive-twin: https://huggingface.co/sinhaankur/cognitive-twin
+- Prompt de agente delta-agent-prompt: https://huggingface.co/sinhaankur/delta-agent-prompt
+- Proyecto stockmonitor: https://huggingface.co/sinhaankur/stockmonitor
+- Dataset my-personal-codex-data: https://huggingface.co/datasets/sinhaankur/my-personal-codex-data

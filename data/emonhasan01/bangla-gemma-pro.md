@@ -2,113 +2,95 @@
 
 ## Resumen
 
-bangla-gemma-pro es un ajuste fino completo (full fine-tune, no LoRA ni adaptadores) del modelo google/gemma-3-1b-it, desarrollado por el usuario emonHasan01, orientado a generar texto de calidad en bengali (bangla). El objetivo declarado es construir un modelo pequeno, abierto y genuinamente centrado en bangla que cualquiera pueda ejecutar en hardware de consumo. Se entreno sobre 32.037 pares de instrucciones escritos nativamente en bangla procedentes del dataset md-nishat-008/Bangla-Instruct, actualizando todos los pesos del modelo base.
+Bangla-Gemma-Pro es un ajuste fino mediante QLoRA del modelo base Qwen/Qwen3.5-0.8B, publicado por el desarrollador independiente emonHasan01 en Hugging Face. A pesar del nombre, no deriva de la familia Gemma: se trata de un adaptador PEFT sobre la torre de texto de un transformer de 0,87 mil millones de parametros, entrenado con el conjunto de datos Bangla-Instruct para generacion de texto en bengali e ingles.
 
-La relevancia del proyecto reside en dos puntos concretos medidos por el autor: por un lado, el tokenizador de Gemma-3 procesa bangla con una eficiencia poco habitual (1,42 tokens por palabra frente a 1,30 en ingles), lo que reduce el coste en contexto y latencia frente a otros modelos multilingues; por otro, demuestra que un full fine-tune de 1B parametros cabe en una GPU gratuita de Kaggle (T4, 15 GB) con un pico de 14,90 GB y 150 minutos de entrenamiento. El modelo tiene 1.301.875.840 parametros segun los safetensors publicados, aunque la model card del autor cita 999.885.952, una discrepancia que conviene tener en cuenta.
+Su relevancia no reside en el rendimiento, sino en su caracter documentado de resultado negativo. El propio autor advierte en la model card que el ajuste no produjo generacion utilizable en bengali: las respuestas son gramaticalmente incorrectas, inventan hechos y los benchmarks se situan en el nivel del azar. Se publica como registro metodologico de lo que se intento, como se midio y por que no funciono, no como un modelo para desplegar.
 
-Se distribuye bajo licencia Gemma, con soporte de bengali e ingles, arquitectura gemma3_text y pesos en safetensors. El autor lo presenta explicitamente como la v1 de un esfuerzo en curso y publica tanto los resultados favorables (perplejidad en held-out) como los desfavorables (caida en bangla-mmlu).
+El modelo resulta util, por tanto, como caso de estudio sobre los limites del ajuste fino en modelos de menos de mil millones de parametros cuando el idioma objetivo esta poco representado en los datos de preentrenamiento, y como referencia para disenar evaluaciones mas adecuadas en escenarios de bajo recursos linguisticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (gemma3_text), heredada de google/gemma-3-1b-it |
-| Parametros totales | 1.301.875.840 (segun safetensors); la model card del autor menciona 999.885.952 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no se especifica; la hereda del modelo base google/gemma-3-1b-it) |
-| Tipos de cuantizacion | No se publican variantes GGUF ni cuantizaciones de 8/4 bits. Pesos en safetensors; el ejemplo de uso carga en float32 y el tamano del repo (2,6 GB) es coherente con pesos de 16 bits |
-| Idiomas soportados | bengali (bn) e ingles (en) |
-| Licencia | Gemma (licencia Gemma de Google) |
-| Formato de pesos | safetensors |
-| Modelo base | google/gemma-3-1b-it (relacion: finetune) |
-| Dataset de entrenamiento | md-nishat-008/Bangla-Instruct (32.037 pares de instrucciones en bangla) |
-| Vocabulario del tokenizador | 262.000 tokens |
-| Tamano del repositorio | 2,6 GB |
+| Arquitectura | Transformer decoder-only (Qwen3.5), adaptadores LoRA sobre la torre de texto |
+| Parametros totales | 873.438.784 (base: 865.765.440; adaptadores entrenables: 12.779.520, 1,48 %) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (ventana de entrenamiento filtrada a 512 tokens) |
+| Tipos de cuantizacion | Base en 4 bits NF4 durante el entrenamiento; no se documentan otras cuantizaciones publicadas |
+| Idiomas soportados | Bengali (bn) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptadores PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura gemma3_text de google/gemma-3-1b-it: un transformer decoder-only de aproximadamente 1B parametros (1,3B contando todos los tensores publicados). No introduce cambios estructurales; la intervencion es exclusivamente de ajuste de pesos. El entrenamiento fue un full fine-tune supervisado (SFT) sobre 32.037 pares de instrucciones en bangla nativo del dataset Bangla-Instruct, actualizando la totalidad de los parametros y no un subconjunto LoRA.
+El modelo es un adaptador QLoRA sobre Qwen/Qwen3.5-0.8B, un transformer decoder-only de 865.765.440 parametros. El entrenamiento se realizo con Unsloth, con la base cuantizada en 4 bits NF4 y adaptadores de rango 32, alpha 64 y dropout 0 sobre los modulos q, k, v, o, gate, up y down. Se entrenaron 12.779.520 parametros, un 1,48 % del total.
 
-Tecnicamente, la ejecucion se realizo en una unica GPU T4 gratuita de Kaggle con 15 GB de VRAM, alcanzando un pico de 14,90 GB (el 99,3 por ciento de la capacidad de la tarjeta) en 150 minutos. Las tecnicas que lo hicieron viable fueron el optimizador adamw_8bit, que mantiene el estado del optimizador cerca de 2 GB en lugar de los 8 GB de AdamW estandar, y el gradient checkpointing, que absorbe las activaciones. Un hallazgo destacable del autor es la eficiencia del tokenizador de Gemma-3 sobre bangla (1,42 tokens por palabra frente a 1,30 en ingles), con un coste relativo de solo 1,1x respecto al ingles. Tambien se observa que el ajuste modifica el registro de salida: el modelo tiende a responder con encabezados y pasos numerados, reflejando el estilo de los datos de instruccion. No se documentan fases de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El conjunto de datos fue md-nishat-008/Bangla-Instruct, con 342.391 pares y una longitud mediana de 729 tokens. El filtrado a una ventana de 512 tokens descarto el 97 % de los ejemplos y dejo 10.700; 400 pasos con un tamano de lote efectivo de 16 vieron aproximadamente 6.400 de ellos. Ademas, la plantilla de chat de Qwen3.5 inyectaba un par vacio de etiquetas think en cada turno del asistente, de modo que los 10.700 ejemplos ensenaron al modelo a emitir un bloque de razonamiento vacio antes de responder. El entrenamiento se ejecuto en fp32 porque Unsloth no pudo usar la ruta fp16 en esta arquitectura.
 
 ## Capacidades
 
-- Generacion de texto conversacional en bengali e ingles, con formato de chat mediante `apply_chat_template`.
-- Modelo instruction-tuned: responde a instrucciones directas en bangla y adopta estructuras formateadas (encabezados, listas y pasos numerados) propias de sus datos de entrenamiento.
-- Generacion de textos explicativos y narrativos: el autor incluye ejemplos de explicaciones (por que hierve el agua) y de relatos cortos (un campesino esperando la lluvia).
-- Mejora en comprension de eleccion multiple medida en piqa-bn (0,510 a 0,563).
-- Capacidad multilingue limitada a bengali e ingles; no se declaran otros idiomas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explicito de agentes, razonamiento multi-paso estructurado, vision, audio ni modo de pensamiento (thinking mode).
-- Acepta un system prompt en bangla; el autor indica que las salidas se degradan sin el.
+- Generacion de texto conversacional en bengali e ingles, con calidad no fiable segun el propio autor.
+- Ajuste para instrucciones mediante QLoRA sobre un modelo base ya alineado.
+- Soporte de plantilla de chat de Qwen3.5, con su par de etiquetas think (que en este ajuste se emitia vacio).
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio.
+- Capacidad multilingue limitada a los dos idiomas declarados; el rendimiento real en bengali esta por debajo del umbral de utilidad.
 
 ## Casos de uso
 
-- Asistentes conversacionales en bengali: el modelo gestiona dialogos multi-turno con un system prompt en bangla y responde con un registro estructurado, adecuado para interfaces de atencion al usuario en ese idioma.
-- Generacion de contenido editorial en bangla: redaccion de articulos, resumenes y textos divulgativos donde el formato con encabezados y listas numeradas aporta claridad.
-- Educacion y material didactico: explicaciones paso a paso de conceptos (el autor muestra el ejemplo de la ebullicion del agua) aprovechando la tendencia del modelo a estructurar las respuestas en pasos.
-- Creacion literaria breve: redaccion de relatos y microficciones en bengali, segun los ejemplos de generacion incluidos en la model card.
-- Prototipado e investigacion de bajo coste: al ser un full fine-tune abierto de 1B que cabe en hardware de consumo, sirve como base reproducible para experimentar con ajuste de instrucciones en lenguas de bajos recursos.
-- Despliegue local sobre GPU de consumo: su tamano (repo de 2,6 GB) permite ejecutarlo en equipos con GPU modesta para tareas de generacion de texto en bengali sin depender de servicios en la nube.
-- Clasificacion mediante log-verosimilitud: el propio autor evalua con puntuacion de log-probabilidad normalizada por longitud en tareas de eleccion multiple, un uso replicable para tareas de seleccion de opciones en bangla.
-- Integracion en pipelines de traduccion o post-edicion ingles-bengali: el modelo maneja ambos idiomas, aunque no se documenta entrenamiento especifico de traduccion.
+- Estudio de resultados negativos en ajuste fino: sirve como referencia documentada de como un QLoRA sobre un modelo de 0,8B no instala competencia linguistica en un idioma poco cubierto, con datos concretos de configuracion y evaluacion.
+- Diseno de pipelines de evaluacion para lenguas de bajos recursos: el autor documenta que tres de cinco benchmarks bengali no cargaron y que la perplejidad no se midio, lo que ilustra los fallos tipicos de los arneses de evaluacion.
+- Analisis del impacto de la plantilla de chat: permite reproducir como la inyeccion de etiquetas think vacias degrada el aprendizaje en ajustes con Qwen3.5.
+- Docencia sobre filtrado de datos: el caso del descarte del 97 % de los ejemplos por una ventana de 512 tokens es un ejemplo practico de como el tokenizado del bengali penaliza ventanas dimensionadas para ingles.
+- Comparacion de estrategias de cuantizacion: el registro de la caida a fp32 por incompatibilidad de Unsloth con fp16 en qwen3_5 es util para planificar entrenamientos con restricciones de memoria.
+- Referencia para decidir escalar de tamano: el propio autor recomienda usar modelos mayores para generacion en bengali, lo que convierte esta ficha en un punto de partida para justificar esa decision.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados; el campo `verified` de la model card es `false`). La evaluacion de los benchmarks de eleccion multiple usa log-verosimilitud normalizada por longitud; no hay generacion ni juez.
+| Benchmark | Opciones | Azar | Qwen3.5-0.8B | Este modelo | Delta |
+|---|---|---|---|---|---|
+| bangla-mmlu | 4 | 0,250 | 0,283 | 0,240 | -0,043 |
+| piqa-bn | 2 | 0,500 | 0,500 | 0,530 | +0,030 |
+| Media | | | 0,392 | 0,385 | -0,007 |
 
-Perplejidad en 200 respuestas en bangla fuera del conjunto de entrenamiento (held-out):
-
-| Modelo | Perplejidad |
-|---|---|
-| gemma-3-1b-it | 24,30 |
-| bangla-gemma-pro | 12,70 |
-
-Benchmarks de eleccion multiple en bangla (tres de los cinco planificados cargaron):
-
-| Benchmark | Azar | gemma-3-1b-it | bangla-gemma-pro | Delta |
-|---|---|---|---|---|
-| bangla-mmlu | 0,25 | 0,317 | 0,283 | -0,033 |
-| piqa-bn | 0,50 | 0,510 | 0,563 | +0,053 |
-| boolq-bn | 0,50 | 0,547 | 0,523 | -0,023 |
-| Media | — | 0,458 | 0,457 | -0,001 |
-
-El model-index declara una precision media (mean accuracy) de 0,4566 sobre el conjunto hishab/bangla-mmlu, coincidente con la media anterior. El autor advierte que a escala de 0,8B-1B estos benchmarks apenas separan modelos y que tanto el modelo como su base quedan cerca del azar en varios de ellos.
+Tres benchmarks planificados no cargaron: hishab/commonsenseqa-bn, hishab/openbookqa-bn e hishab/boolq_bn. La perplejidad no se midio porque csebuetnlp/xlsum es un dataset basado en scripts y las versiones recientes de datasets ya no los ejecutan. El autor senala que la columna del azar es la clave de la tabla: ambos modelos estan en el suelo y la diferencia media de -0,007 no aporta informacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimaciones a partir del recuento de parametros, no cifras publicadas): en float32, en torno a 5,2 GB solo de pesos mas overhead (aproximadamente 6-7 GB); en 16 bits, alrededor de 2,6 GB de pesos mas cache KV y activaciones; en 8 bits, aproximadamente 1,4 GB; en 4 bits, del orden de 0,8 GB. Estas cifras de cuantizacion son estimaciones propias, ya que el repositorio no publica variantes cuantizadas.
-- GPU recomendadas: no se especifican. El modelo base es pequeno (1B), por lo que cabe en GPUs de consumo.
-- Cabe en GPU de consumo: si. Por tamano es viable en tarjetas como RTX 3060 12 GB, RTX 4060/4070/4080/4090, e incluso en GPU con 8 GB en 16 bits. El unico dato de consumo real documentado es el de entrenamiento: pico de 14,90 GB en una T4 de 15 GB.
-- Opciones de despliegue: transformers (uso documentado), text-generation-inference (el modelo incluye la etiqueta text-generation-inference) y endpoints compatibles (etiqueta endpoints_compatible). No se publican pesos GGUF, por lo que llama.cpp y Ollama no son utilizables sin conversion previa.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el adaptador pesa 1,8 GB en el repositorio; con la base en 4 bits el conjunto cabe en torno a 1-2 GB, y en fp16 alrededor de 2 GB solo para los pesos del modelo base.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente para la base cuantizada; para fp16 se recomienda al menos 4-6 GB.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060 o superiores.
+- Opciones de despliegue: PEFT con transformers para cargar el adaptador sobre la base; llama.cpp u Ollama si se fusionan y convierten los pesos; vLLM y TGI para servir la base con adaptadores.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Perplejidad (held-out bangla) | bangla-mmlu | piqa-bn | boolq-bn | Licencia |
-|---|---|---|---|---|---|---|---|
-| bangla-gemma-pro | 1,3B (safetensors) | bn, en | 12,70 | 0,283 | 0,563 | 0,523 | Gemma |
-| google/gemma-3-1b-it (base) | ~1B | multilingue (incluye bn, en) | 24,30 | 0,317 | 0,510 | 0,547 | Gemma |
+| Modelo | Parametros | Contexto | Bengali | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Bangla-Gemma-Pro | 873 M (12,8 M entrenables) | no disponible | Rendimiento a nivel de azar | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B (base) | 865 M | no disponible | Debil, respuestas corruptas | Apache 2.0 | Hugging Face |
+| TituLLM | Orden de magnitud mayor (segun la model card) | no disponible | Evaluado con benchmarks bengali | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de datos de otros modelos comparables ajustados especificamente para bangla, por lo que la comparativa se limita al modelo base. La unica diferencia medida sistematicamente es la caida de perplejidad (de 24,30 a 12,70) y la mejora en piqa-bn, con retrocesos en bangla-mmlu y boolq-bn y una media practicamente identica.
+El autor menciona TituLLM como referencia de evaluacion, pero no aporta sus cifras ni su licencia; la comparativa con alternativas concretas de la misma categoria no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan analisis de sesgo. Al entrenarse sobre un unico dataset en bangla, puede heredar los sesgos de composicion de Bangla-Instruct.
-- Riesgo de alucinacion: elevado. El propio autor incluye un ejemplo donde el modelo situa el inicio de la guerra de liberacion de Bangladesh el 23 de agosto de 1952, cuando historicamente comenzo en 1971. En modelos de 1B este tipo de errores factuales es frecuente.
-- Rendimiento cercano al azar en varias tareas: en bangla-mmlu el modelo (0,283) queda por debajo del base (0,317) y de uma referencia de azar de 0,25. En boolq-bn tambien retrocede (0,547 a 0,523). La media (0,457 frente a 0,458) es plana.
-- Limitaciones de idioma: soporte declarado unicamente de bengali e ingles. No se garantiza comportamiento en otros idiomas.
-- Requisito de system prompt en bangla: el autor advierte que el prompt de sistema en bengali estaba presente en todos los ejemplos de entrenamiento y que la calidad de salida se degrada sin el.
-- Bucle en decodificacion greedy: se recomienda mantener `repetition_penalty=1.1` porque la decodificacion greedy ocasionalmente entra en bucles.
-- Discrepancia en el recuento de parametros: la model card cita 999.885.952 mientras que los safetensors declaran 1.301.875.840. Conviene verificar antes de dimensionar el despliegue.
-- Licencia: Gemma. El uso comercial queda sujeto a los terminos de la licencia Gemma de Google; no es una licencia permisiva tipo Apache o MIT.
-- Madurez del proyecto: 0 descargas y 0 likes en el momento de la ficha, sin validacion externa. El autor lo etiqueta como v1 de un esfuerzo en curso y las metricas declaradas no estan verificadas (`verified: false`).
-- Formatos de despliegue limitados: sin pesos GGUF publicados, no es directamente ejecutable en llama.cpp u Ollama.
+- El ajuste no produce generacion bengali utilizable: texto fluido en apariencia pero agramatical y con hechos inventados.
+- En la pregunta de prueba sobre Rabindranath Tagore, cuatro configuraciones de decodificacion generaron cuatro anos de fallecimiento falsos distintos, ninguno el correcto (1941).
+- La decodificacion greedy entra en bucles de repeticion; las penalizaciones sustituyen el bucle por pseudopalabras.
+- Los benchmarks se situan en el nivel del azar, por lo que no discriminan entre este modelo y su base.
+- La plantilla de chat inyecta bloques de razonamiento vacios, lo que puede degradar cualquier uso conversacional.
+- El 97 % de los datos de entrenamiento se descarto por una ventana de 512 tokens inadecuada para bengali.
+- El entrenamiento en fp32 reduce el beneficio esperado de la cuantizacion 4-bit.
+- Licencia Apache 2.0 permite uso comercial, pero el autor desaconseja explicitamente el despliegue.
+- Riesgo alto de alucinacion factual y de sesgos derivados de los datos de instrucciones no verificados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/emonHasan01/bangla-gemma-pro
-- Modelo base: https://huggingface.co/google/gemma-3-1b-it
+- Perfil del autor en Hugging Face: https://huggingface.co/emonHasan01
+- GitHub del autor: https://github.com/Md-Emon-Hasan
+- LinkedIn del autor: https://www.linkedin.com/in/md-emon-hasan-695483237/
+- WhatsApp del autor: https://wa.me/8801834363533
+- Portfolio: https://emonlabs-ai.hitechparks.com/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Dataset de entrenamiento: https://huggingface.co/datasets/md-nishat-008/Bangla-Instruct
-- Benchmark citado (bangla-mmlu): https://huggingface.co/datasets/hishab/bangla-mmlu
-- Etiqueta de despliegue text-generation-inference: https://huggingface.co/docs/text-generation-inference

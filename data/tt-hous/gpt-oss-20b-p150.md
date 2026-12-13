@@ -2,107 +2,112 @@
 
 ## Resumen
 
-`tt-hous/gpt-oss-20b-p150` es un paquete contenedor (tt-model container) desarrollado por `tt-hous` que permite servir el modelo `openai/gpt-oss-20b` en hardware Tenstorrent. El paquete se distribuye como imagen Docker e incluye toda la pila de servido (tt-metal, vLLM y un plugin específico), de modo que el usuario solo necesita Docker y una tarjeta Tenstorrent, sin instalar dependencias en el host. Resuelve el problema de desplegar GPT-OSS en aceleradores Tenstorrent de forma simple y reproducible.
+`tt-hous/gpt-oss-20b-p150` es un paquete de despliegue publicado por el usuario tt-hous que empaqueta el modelo `openai/gpt-oss-20b` de OpenAI para su ejecución sobre aceleradores Tenstorrent de la familia Blackhole (p150, p150x2 y p150x4). No se trata de un modelo nuevo ni de un fine-tune con pesos propios: el repositorio contiene la configuración, perfiles de servicio y manifiesto necesarios para servir los pesos originales de OpenAI mediante vLLM con el plugin de Tenstorrent. El modelo base es un transformer de mezcla de expertos (MoE) de 21.000 millones de parámetros totales y 3.600 millones activos, orientado a razonamiento, chat y llamada a funciones.
 
-El modelo subyacente, `openai/gpt-oss-20b`, es un modelo de pesos abiertos de 20 mil millones de parámetros, con una ventana de contexto completa de 131,072 tokens. Según la documentación del paquete, soporta razonamiento GPT-OSS, llamadas a herramientas en formato OpenAI y el contexto completo de 131k. El paquete ofrece dos perfiles de servido: `p150` (un chip P150) y `p150x2` (dos chips P150 en una placa P300C), con rendimiento de decodificación medido de 17 y 29 tokens por segundo por usuario, respectivamente.
+La relevancia de este paquete es de infraestructura, no de investigación: permite ejecutar un modelo de razonamiento de OpenAI sobre hardware no convencional (ASICs de Tenstorrent) con una API compatible con OpenAI, perfiles de servicio diferenciados para interactividad y throughput, y soporte de contexto completo de 131.072 tokens. Resulta útil para equipos que ya disponen de tarjetas p150 y quieren evaluar el rendimiento real de gpt-oss-20b en esa plataforma sin montar manualmente el stack de vLLM y el plugin correspondiente.
+
+El paquete se publica con licencia Apache 2.0, con el modelo base fijado a la revisión `6cee5e81`, y se gestiona mediante `tt-model-manager` 0.1.0 con esquema de manifiesto 5.1. El tamaño del repositorio es de 2,6 GB, ya que los pesos no se incluyen en la imagen Docker: se descargan desde el repositorio original de OpenAI en el primer arranque.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) según la mención de "expert decode path"; no se especifican detalles adicionales |
-| Parametros totales | 20B (según la denominación del modelo y la documentación de OpenAI) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131,072 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (los pesos se descargan a la caché de Hugging Face en tiempo de ejecución; no se especifica el formato) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), modelo base `openai/gpt-oss-20b` |
+| Parametros totales | 21.000 millones (modelo base) |
+| Parametros activos | 3.600 millones (modelo base) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | no disponible (el paquete sirve los pesos del modelo base; no se detallan formatos) |
+| Idiomas soportados | inglés (uso previsto declarado: chat, razonamiento y function calling en inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | pesos descargados del repositorio `openai/gpt-oss-20b` en la revisión `6cee5e81`; formato concreto no disponible |
 
 ## Arquitectura y entrenamiento
 
-El paquete sirve el modelo `openai/gpt-oss-20b`, que según la documentación del contenedor utiliza una ruta de decodificación por expertos ("expert decode path"), lo que sugiere una arquitectura de mezcla de expertos (MoE). No se proporcionan detalles adicionales sobre la arquitectura interna, el número de parámetros activos ni la composición del dataset de entrenamiento. Tampoco se indica si se aplicaron técnicas de alineación como RLHF o DPO.
+Este repositorio no entrena ni modifica el modelo: hereda íntegramente la arquitectura y el entrenamiento de `openai/gpt-oss-20b`, un transformer de mezcla de expertos con 21.000 millones de parámetros totales y 3.600 millones activos por token. El paquete aporta la capa de servicio: perfiles de despliegue para mallas P150, P150x2 y P150x4, integración con vLLM mediante plugin de Tenstorrent y un manifiesto de `tt-model-manager` que describe cómo compilar kernels y arrancar el servidor. La primera ejecución compila kernels específicos para el dispositivo, un proceso que tarda varios minutos.
 
-Desde el punto de vista del paquete, la arquitectura de servido se basa en un contenedor Docker que integra `tt-metal` (compilador de kernels de Tenstorrent), `vllm` y un plugin específico para hardware Blackhole. En la primera ejecución se compilan los kernels y se convierten los tensores del modelo a una caché persistente, lo que reduce el tiempo de arranque en ejecuciones posteriores.
+En el plano del servicio, el paquete incorpora decisiones técnicas relevantes: los perfiles `-throughput` hacen prefill en pasos de 32.768 tokens y pausan el decode de todas las peticiones mientras se procesa un prompt largo, mientras que los perfiles interactivos (`p150`, `p150x2`, `p150x4`) usan pasos de prefill de 8.192 tokens con 8 pasos de decode intercalados. El muestreo greedy y el muestreo con `top_k` igual o inferior a 32 se ejecutan en el dispositivo; otros campos de la petición fuerzan muestreo en host. El razonamiento se devuelve separado de la respuesta en `message.reasoning`, y el servidor reserva `clamp(max_tokens // 8, 128, 1024)` tokens para la respuesta final en peticiones de chat con `max_tokens` de 256 o más, de modo que una petición que agota el presupuesto durante el razonamiento sigue devolviendo contenido con `finish_reason: "length"`. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, fases de RLHF o DPO).
 
 ## Capacidades
 
-- Generación de texto con soporte de razonamiento GPT-OSS (el modelo separa el contenido de razonamiento del contenido final).
-- Llamadas a herramientas (tool calling) en formato OpenAI, compatible con agentes y flujos de trabajo automatizados.
-- Ventana de contexto completa de 131,072 tokens, lo que permite procesar documentos largos y conversaciones extensas.
-- Endpoint compatible con la API de OpenAI, lo que facilita la integración con clientes existentes.
-- Soporte para servido en dos configuraciones de hardware: un chip P150 o dos chips P150 (P150x2) en una placa P300C.
-- Validación de contexto exacto: se probó una entrada de 131,071 tokens más un token de salida, confirmando el soporte del contexto completo.
-- Comparación de 30 tokens con el modelo de referencia de Hugging Face: 100% de coincidencia top-1 y top-5 en modo teacher-forced.
+- Generación de texto conversacional mediante API compatible con OpenAI (`chat completions`, `completions` y `/v1/models`).
+- Razonamiento explícito con modo de pensamiento separado de la respuesta final, accesible en `message.reasoning`.
+- Control de esfuerzo de razonamiento mediante `reasoning_effort` con valores `low`, `medium` y `high`, con contabilidad de tokens de razonamiento en `usage.completion_tokens_details.reasoning_tokens`.
+- Llamada a funciones y herramientas: el parser `openai` está habilitado y una petición con `tools` devuelve `tool_calls` con `finish_reason: tool_calls`.
+- Soporte de contexto largo de hasta 131.072 tokens en todos los perfiles de servicio.
+- Atención a cargas de batch y de interactividad mediante perfiles diferenciados de prefill y decode.
+- Capacidades multilingües: no disponibles más allá del inglés declarado como uso previsto.
+- No se declaran capacidades de visión ni de audio en la información disponible.
 
 ## Casos de uso
 
-- Despliegue de asistentes de IA en infraestructura on-premise con hardware Tenstorrent: el paquete elimina la necesidad de configurar manualmente tt-metal y vLLM, reduciendo el tiempo de puesta en producción.
-- Agentes autónomos con llamadas a herramientas: gracias al soporte de tool calling en formato OpenAI, el modelo puede integrarse en pipelines que requieren ejecutar funciones externas, consultar bases de datos o interactuar con APIs.
-- Procesamiento de documentos extensos: la ventana de contexto de 131,072 tokens permite analizar contratos, informes técnicos o logs de gran tamaño sin necesidad de dividirlos en fragmentos.
-- Razonamiento paso a paso en aplicaciones de análisis: el modo de razonamiento GPT-OSS es útil para tareas que requieren cadenas de deducción, como resolución de problemas complejos o generación de explicaciones.
-- Servicio de chat con contexto largo: el endpoint compatible con OpenAI se puede conectar a frontends existentes (por ejemplo, interfaces de chat) sin cambios en el código del cliente.
-- Evaluación y pruebas de modelos en hardware Tenstorrent: el paquete permite a investigadores y desarrolladores probar GPT-OSS-20b en aceleradores Blackhole con perfiles de rendimiento documentados.
+- Evaluación de hardware Tenstorrent: el paquete permite medir latencia, throughput y calidad de gpt-oss-20b sobre p150, p150x2 y p150x4 con una única orden (`tt serve tt-hous/gpt-oss-20b`), sin montar manualmente vLLM ni el plugin, lo que facilita comparativas frente a GPU convencionales.
+- Asistentes conversacionales con contexto largo: con 131.072 tokens de ventana y el perfil interactivo, se pueden mantener conversaciones multi-turno con documentos extensos adjuntos sin truncar el historial.
+- Agentes con llamada a herramientas: el soporte de `tool_calls` y el razonamiento separado permiten construir pipelines de agente que consultan APIs externas, con control del esfuerzo de razonamiento según la complejidad del paso.
+- Procesamiento por lotes de prompts largos: los perfiles `-throughput` con prefill en pasos de 32.768 tokens están pensados para trabajos de batch donde prima el rendimiento agregado sobre la latencia interactiva.
+- Razonamiento matemático y resolución de problemas: el modelo base obtiene un 86,4 % de exact match en GSM8K zero-shot en el perfil P150, adecuado para tareas de cálculo y verificación en pipelines internos.
+- Cumplimiento de instrucciones en inglés: los resultados de IFEval (81,1 % estricto a nivel de prompt en P150) lo hacen utilizable para tareas de extracción, formateo y transformación de texto guiadas por instrucciones.
+- Servicio interno con API compatible con OpenAI: al exponer el endpoint en `/v1` con el identificador `openai/gpt-oss-20b`, se puede integrar como backend en aplicaciones existentes que ya consumen la API de OpenAI sin cambiar el cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los siguientes datos corresponden a rendimiento de inferencia medido con `vllm bench serve` sobre el paquete empaquetado, con concurrencia 1, muestreo greedy y longitudes de entrada/salida exactas. Los valores son p50.
+Resultados publicados en la model card del paquete, evaluados con lm-evaluation-harness 0.4.10.dev0 a través de la API de chat, `reasoning_effort` medium, greedy, presupuesto de salida de 4.096 tokens, semilla 42 y 32 peticiones concurrentes, sobre el perfil de throughput de cada malla:
 
-**Perfil P150 (un chip):**
-
-| ISL | OSL | concurrency | decode t/s/u | TTFT (ms) | E2EL (ms) |
+| Evaluación | P150 | P150x2 | P150x4 | Referencia (frozebench, gpt-oss-20b) | Prompts |
 |---|---:|---:|---:|---:|---:|
-| 128 | 128 | 1 | 17.34 | 545.5 | 7,870.8 |
-| 512 | 128 | 1 | 17.26 | 4,284.0 | 11,641.9 |
-| 1,024 | 128 | 1 | 17.19 | 4,285.2 | 11,673.3 |
-| 2,048 | 128 | 1 | 17.16 | 8,572.4 | 15,973.8 |
-| 4,096 | 128 | 1 | 17.01 | 17,131.8 | 24,599.0 |
-| 8,192 | 128 | 1 | 16.93 | 34,289.6 | 41,794.7 |
-| 8,192 | 1,024 | 1 | 16.95 | 34,294.1 | 94,660.3 |
-| 16,384 | 128 | 1 | 16.72 | 68,808.9 | 76,406.4 |
-| 32,768 | 128 | 1 | 16.45 | 138,597.6 | 146,317.1 |
+| IFEval, prompt-level strict | 81,1 % | 80,6 % | 81,0 % | 60,4 % | 541 |
+| IFEval, prompt-level loose | 82,6 % | 83,0 % | 83,4 % | 63,8 % | 541 |
+| IFEval, instruction-level strict / loose | 86,0 % / 87,1 % | 85,9 % / 87,8 % | 86,1 % / 87,6 % | 68,5 % / 71,8 % | 834 instrucciones |
+| GSM8K, exact match, flexible extract | 86,4 % | 86,8 % | 86,1 % | 88,9 % | 1.319 |
 
-**Perfil P150x2 (dos chips):**
+La columna de referencia corresponde a una ejecución de `openai/gpt-oss-20b` con lm-eval, plantilla de chat y presupuesto de 4.096 tokens del 17 de octubre de 2025 en frozebench. La model card de OpenAI no publica ninguno de los dos benchmarks.
 
-| ISL | OSL | concurrency | decode t/s/u | TTFT (ms) | E2EL (ms) |
-|---|---:|---:|---:|---:|---:|
-| 128 | 128 | 1 | 29.91 | 307.5 | 4,552.6 |
-| 512 | 128 | 1 | 29.68 | 2,267.7 | 6,546.8 |
-| 1,024 | 128 | 1 | 29.74 | 2,270.1 | 6,542.0 |
-| 2,048 | 128 | 1 | 29.58 | 4,562.4 | 8,855.7 |
-| 4,096 | 128 | 1 | 29.40 | 9,110.6 | 13,430.4 |
-| 8,192 | 128 | 1 | 29.23 | 18,237.3 | 22,582.6 |
-| 8,192 | 1,024 | 1 | 29.26 | 18,239.3 | 53,205.0 |
-| 16,384 | 128 | 1 | 29.01 | 36,576.9 | 40,954.7 |
-| 32,768 | 128 | 1 | 28.97 | 73,654.7 | 78,038.3 |
+Datos de rendimiento de servicio publicados parcialmente en la model card (la tabla se corta en la información disponible):
 
-El perfil P150x2 sostiene aproximadamente 29 tokens de decodificación por segundo por usuario, frente a 17 en P150, y reduce la latencia de prefill largo en aproximadamente un 47%. Los tiempos de arranque medidos fueron de 228 segundos en frío y 65.5 segundos en caliente para P150, y de 207.6 segundos en frío y 52.3 segundos en caliente para P150x2.
+| Perfil | ISL | OSL | Concurrencia | N | TTFT (ms) | Prefill tok/s/u | Decode tok/s/u | E2EL (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| p150-throughput | 128 | 128 | 1 | 1 | 209 | 613 | 48,5 | 2,83 |
+
+No se dispone del resto de filas de la tabla de rendimiento en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Hardware requerido: tarjeta Tenstorrent P150 (un chip) o placa P300C con dos chips P150 (perfil P150x2). No se especifica compatibilidad con otros aceleradores.
-- VRAM: no disponible (la memoria es on-chip del acelerador Tenstorrent; no se especifica la capacidad).
-- Se requiere Docker para ejecutar el contenedor. No es necesario instalar tt-metal, vLLM ni entornos virtuales en el host.
-- Opciones de despliegue: el comando `tt-model serve` con perfiles `p150` o `p150x2`. El perfil por defecto es `p150x2`.
-- `max_num_seqs` está fijado a 1 en ambos perfiles, ya que la ruta de decodificación de expertos de GPT-OSS es batch-one. Esto limita el rendimiento en escenarios de alta concurrencia.
-- Latencia y throughput: ver tablas de rendimiento en la sección anterior. El perfil P150x2 ofrece mejor throughput y menor latencia de prefill.
+- Hardware obligatorio: aceleradores Tenstorrent Blackhole en configuración p150, p150x2 o p150x4. No es ejecutable sobre GPU convencional a través de este paquete.
+- En p150x2, los dispositivos 0 y 1 deben ser los dos ASIC de una misma placa P300C.
+- Requiere Docker y, opcionalmente, la CLI de Tenstorrent (`uv tool install tenstorrent`) o `tt-model` directamente.
+- Memoria: el paquete ocupa 2,6 GB en el repositorio, pero los pesos se descargan aparte desde `openai/gpt-oss-20b`; la VRAM o memoria de dispositivo necesaria no está especificada en la información disponible.
+- Despliegue: servidor vLLM con plugin de Tenstorrent, gestionado por `tt-model-manager` 0.1.0; el servidor escucha en el puerto 20000 o el siguiente libre.
+- Arranque: la primera ejecución compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
+- Perfiles disponibles: `p150`, `p150-throughput`, `p150x2` (por defecto `p150x2-throughput`), `p150x2-throughput`, `p150x4` y `p150x4-throughput`, todos con `max_num_seqs` de 32 y `max_model_len` de 131.072.
+- Latencia y throughput: únicamente se publica el dato de p150-throughput con ISL/OSL de 128, concurrencia 1, TTFT de 209 ms, prefill de 613 tok/s/usuario, decode de 48,5 tok/s/usuario y E2EL de 2,83 s. El resto de combinaciones no está disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparación con modelos similares en la información proporcionada. El paquete sirve el modelo `openai/gpt-oss-20b`, y una comparación natural sería con otros runtimes de servido del mismo modelo (por ejemplo, vLLM estándar en GPUs NVIDIA), pero no se han publicado resultados de comparación en la documentación disponible.
+| Modelo | Parámetros | Contexto | Licencia | Plataforma | Notas |
+|---|---|---|---|---|---|
+| tt-hous/gpt-oss-20b-p150 (este paquete) | 21B totales / 3,6B activos | 131.072 | Apache 2.0 | Tenstorrent p150, p150x2, p150x4 | Paquete de despliegue; hereda pesos de OpenAI |
+| openai/gpt-oss-20b | 21B totales / 3,6B activos | 131.072 | Apache 2.0 | GPU convencional (vLLM, etc.) | Modelo base original; sin perfiles específicos de Tenstorrent |
+| openai/gpt-oss-120b | 120B totales (activos no disponibles en la información) | no disponible | Apache 2.0 | GPU convencional | Alternativa de mayor tamaño de la misma familia; datos de rendimiento en esta plataforma no disponibles |
+
+No se dispone de datos comparativos de rendimiento entre este paquete y otros backends de servicio sobre el mismo modelo base en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia del paquete y del modelo subyacente no está especificada en la información proporcionada. Antes de usar en producción, es necesario verificar la licencia de `openai/gpt-oss-20b` y las condiciones de uso comercial.
-- Los idiomas soportados no están documentados. El rendimiento en idiomas distintos del inglés no puede evaluarse a partir de la información disponible.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.), por lo que no es posible comparar el rendimiento del modelo con otros modelos de referencia.
-- El rendimiento de decodificación está limitado a `max_num_seqs=1`, lo que significa que el servido no está optimizado para peticiones concurrentes. En escenarios de alta concurrencia, el throughput puede ser insuficiente.
-- El paquete requiere hardware Tenstorrent específico (P150/P150x2). No se puede ejecutar en infraestructura GPU estándar, lo que limita su portabilidad.
-- Como todo modelo generativo, existe riesgo de alucinación y de generar contenido incorrecto o sesgado. No se han publicado evaluaciones de sesgos en la información disponible.
-- El tiempo de primera ejecución es elevado (228 segundos en frío para P150), debido a la compilación de kernels y conversión de tensores. Es necesario planificar el arranque en entornos de producción.
+- El paquete está atado a hardware Tenstorrent Blackhole; no es portable a GPU NVIDIA o AMD sin usar el repositorio original de OpenAI.
+- El uso previsto declarado se limita a chat, razonamiento y llamada a funciones en inglés; el rendimiento en otros idiomas no está documentado.
+- Los benchmarks publicados se evalúan solo sobre la respuesta final, no sobre la calidad del razonamiento intermedio.
+- El muestreo en dispositivo solo cubre peticiones greedy y `top_k` de 32 o inferior; otros campos de la petición desplazan el lote a muestreo en host, con impacto potencial en latencia.
+- La reserva de tokens para la respuesta final (`clamp(max_tokens // 8, 128, 1024)`) puede reducir el espacio disponible para razonamiento en peticiones con presupuestos ajustados; se puede desactivar con `VLLM_HARMONY_FINAL_RESERVE_TOKENS=-1`, a costa de riesgo de respuestas vacías por agotamiento del presupuesto.
+- Los perfiles `-throughput` pausan el decode de todas las peticiones durante el prefill de prompts largos, lo que degrada la latencia interactiva en cargas mixtas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- Riesgo de alucinación y sesgos: no documentados específicamente en la información disponible; deben evaluarse sobre el modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de las dependencias (vLLM, plugin de Tenstorrent, `tt-model-manager`) antes de desplegar.
 
 ## Enlaces
 
-- https://huggingface.co/tt-hous/gpt-oss-20b-p150
-- https://huggingface.co/openai/gpt-oss-20b
-- https://developers.openai.com/api/docs/models/gpt-oss-20b
+- Repositorio del paquete: https://huggingface.co/tt-hous/gpt-oss-20b-p150
+- Modelo base: https://huggingface.co/openai/gpt-oss-20b
+- Gestor de paquetes: https://github.com/tenstorrent/tt-model-manager
+- CLI de Tenstorrent y prerrequisitos: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Ejecución de referencia IFEval en frozebench: https://frozebench.com/runs/openai-mirror%2Fgpt-oss-20b__ifeval__2025-10-17T06-14-37.488415
+- Ejecución de referencia GSM8K en frozebench: https://frozebench.com/runs/openai-mirror%2Fgpt-oss-20b__gsm8k__2025-10-17T06-06-30.679612
+- Leaderboard de frozebench: https://frozebench.com/leaderboard

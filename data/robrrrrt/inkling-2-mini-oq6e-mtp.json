@@ -5,7 +5,7 @@
   "author": "robrrrrt",
   "url": "https://huggingface.co/robrrrrt/Inkling-2-Mini-oQ6e-mtp",
   "created_at": "2026-12-12T08:55:18.000Z",
-  "updated_at": "2026-12-12T16:30:11.000Z",
+  "updated_at": "2026-12-12T16:52:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 26070390272,
   "parameters_human": "26.07B",

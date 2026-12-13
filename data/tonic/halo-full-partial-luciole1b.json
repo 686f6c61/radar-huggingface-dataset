@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "Tonic/halo-full-partial-luciole1b",
+  "slug": "tonic-halo-full-partial-luciole1b",
+  "author": "Tonic",
+  "url": "https://huggingface.co/Tonic/halo-full-partial-luciole1b",
+  "created_at": "2026-12-13T13:48:20.000Z",
+  "updated_at": "2026-12-13T17:38:51.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "nemotron",
+    "text-generation",
+    "conversational",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1319309312,
+  "parameters_human": "1.32B",
+  "storage_bytes": 2638646576,
+  "storage_human": "2.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Eau tonique — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
+      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …"
+    },
+    {
+      "title": "Tonic App - France",
+      "url": "https://tonicapp.fr/",
+      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …"
+    },
+    {
+      "title": "Tonic water - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tonic_water",
+      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …"
+    },
+    {
+      "title": "Tonic Movies",
+      "url": "http://www.tonicmovies.mobi/",
+      "snippet": "Tonic Movies is a free tube site featuring large collection of free porn: Mom, Milf, Lesbian, Japanese, Anal, Teen, Mature, Indian, …"
+    },
+    {
+      "title": "Tonic : origine, bienfaits et idées pour le savourer autrement",
+      "url": "https://www.hysope.co/blog/tonic-origine-bienfaits-et-cocktails/",
+      "snippet": "Jul 29, 2025 · Découvrez les origines du tonic, ses bienfaits naturels et comment le déguster en Gin Tonic ou autrement. Un mixer …"
+    }
+  ]
+}

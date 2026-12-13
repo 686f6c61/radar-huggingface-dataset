@@ -2,110 +2,110 @@
 
 ## Resumen
 
-Oído streaming (oido-ctc-small-stream-int8) es un modelo de reconocimiento automatico del habla en ingles, derivado de nvidia/stt_en_conformer_ctc_small, ajustado para funcionar en modo streaming sobre audio que llega en tiempo real y cuantizado a int8 para ejecutarse en un microcontrolador ESP32-S3 sin acelerador neuronal. Lo desarrolla lokutor-ai y su problema objetivo es claro: llevar ASR de baja latencia a hardware de 240 MHz con 8 MB de PSRAM y 16 MB de flash, donde no cabe un modelo convencional en punto flotante.
+Oído streaming es la variante de baja latencia del proyecto Oído, desarrollada por lokutor-ai. Se trata de un ajuste fino del modelo `nvidia/stt_en_conformer_ctc_small` (13 millones de parámetros, arquitectura Conformer con cabecera CTC) orientado a reconocimiento automático del habla en inglés directamente sobre un microcontrolador ESP32-S3, sin acelerador neuronal. El modelo procesa el audio a medida que llega en fragmentos de 1,28 s (32 frames) con 5 s de contexto izquierdo, de modo que el texto parcial aparece mientras el usuario habla y solo queda por computar el último fragmento al terminar.
 
-El modelo parte de los pesos de NVIDIA (13 millones de parametros, arquitectura Conformer con cabecera CTC) y anade atencion auto-regresiva troceada en chunks de 8 a 32 frames, convolucion depthwise limitada por chunk y normalizacion global fija de caracteristicas. El encoder consume fragmentos de 1,28 s (32 frames) manteniendo 5 s de contexto izquierdo, de modo que al terminar de hablar solo queda por calcular el ultimo chunk parcial y el texto parcial aparece mientras el usuario habla.
+La relevancia del modelo reside en su objetivo de despliegue: inferencia int8 sobre un chip de 240 MHz de doble núcleo con 8 MB de PSRAM y 16 MB de flash. En placa alcanza un factor de tiempo real de 1,96x en modo streaming (es decir, va por detrás del habla), con una espera de 4,1 a 11,1 s para el texto final en clips de 3,6 a 10,6 s. El autor reconoce que el modo de doble núcleo aún no funciona correctamente sobre silicio, lo que explica que el chip sea más lento que el tiempo real.
 
-Es relevante porque demuestra que un CTC Conformer pequeno, bien ajustado y cuantizado, supera en precision al reconocedor propietario de Espressif en el mismo chip (6,27 frente a 8,5 de WER en test-clean) y se acerca a Whisper tiny.en en fp32 sobre portatil, con un modelo de 14 MB que cabe en flash. Publicado el 2 de octubre de 2026, el propio autor advierte que las cifras de velocidad son estimadas y que faltan mediciones en placa fisica.
+El modelo se distribuye como pesos cuantizados a int8 en formato `.tnm` para el firmware del proyecto, con licencia CC-BY-SA-4.0, y cuenta con un artículo asociado (arXiv 2610.13447) y un repositorio en GitHub con el código del firmware y las herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer con cabecera CTC, ajustado para streaming con atencion troceada |
-| Parametros totales | 13 millones (heredados de nvidia/stt_en_conformer_ctc_small) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 5 s de contexto izquierdo por chunk; chunks por defecto de 32 frames (1,28 s) |
+| Arquitectura | Conformer con cabecera CTC (derivada de nvidia/stt_en_conformer_ctc_small) |
+| Parametros totales | 13 M (modelo base); tamano del artefacto 14,0 MB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 5 s de contexto izquierdo en streaming; modo full-context disponible |
 | Tipos de cuantizacion | int8 (aritmetica int8 en chip) |
 | Idiomas soportados | en (ingles) |
-| Licencia | CC-BY-SA-4.0 (modelo); motor y firmware GPLv3, con licencias comerciales de Lokutor |
-| Formato de pesos | TNM1 (oido_stream.tnm, 14,0 MB); tokenizer SentencePiece de 1024 piezas BPE |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | `.tnm` (formato propio del firmware Oído); no disponible en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La base es un Conformer CTC de NVIDIA de 13 millones de parametros, reimplementado en PyTorch y modificado en dos sentidos. Primero, la atencion se trocea: el encoder trabaja con chunks cuyo tamano se muestrea entre 8 y 32 frames, ademas de contexto completo, y la convolucion depthwise queda limitada al chunk. Segundo, se fija la normalizacion global de caracteristicas, lo que permite procesar audio por fragmentos sin recalcular estadisticas sobre toda la senal. El chunk por defecto en inferencia es de 32 frames con 128 frames de contexto izquierdo.
+El modelo parte de `nvidia/stt_en_conformer_ctc_small`, un Conformer de 13 M de parámetros con cabecera CTC entrenado por NVIDIA para ASR en inglés. El ajuste fino de lokutor-ai adapta el encoder para operar en modo streaming: procesa fragmentos de 1,28 s (32 frames) con 5 s de contexto izquierdo, de forma que la decodificación es incremental y el texto parcial se emite durante el habla. El mismo artefacto puede ejecutarse en modo full-context (utterance), con mayor precisión pero mayor latencia.
 
-El ajuste consta de dos etapas y 23.000 pasos en total (script train/train_nemo_stream.py del repositorio). Los datos de entrenamiento combinan LibriSpeech, Common Voice 17 en ingles, VoxPopuli en ingles, Multilingual LibriSpeech en ingles, AMI, VCTK, People's Speech (con transcripciones regeneradas por parakeet-tdt-0.6b-v2), OpenSLR 70 y OpenSLR 83. La segunda etapa anade ruido, musica y babble de MUSAN junto con reverberacion simulada, lo que explica la robustez declarada en condiciones adversas.
+El entrenamiento utilizó los datasets LibriSpeech, Common Voice 17.0, Multilingual LibriSpeech y People's Speech, con aumentación de ruido, música, babble y reverberación para conservar la robustez del modelo original. La cuantización a int8 se realizó para que la aritmética se ejecute en el ESP32-S3 sin acelerador neuronal. No se detalla en la información disponible el número exacto de tokens de audio ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a un modelo CTC).
 
 ## Capacidades
 
-- Reconocimiento de voz en ingles en modo streaming, con emision de texto parcial mientras se habla.
-- Modo de contexto completo (no streaming) para maxima precision, con la misma arquitectura y pesos.
-- Integracion opcional con un modelo de lenguaje externo (nemo_lm.tlm) para rescoring, lo que reduce el WER de forma notable.
-- Ejecucion on-device en microcontrolador ESP32-S3 sin acelerador neuronal, con 14 MB de pesos int8 en flash.
-- Tokenizacion SentencePiece de 1024 piezas BPE, compatible con la del modelo original de NVIDIA.
-- No dispone de tool calling, function calling, capacidades de agente, vision ni audio mas alla del propio ASR.
-- No hay capacidades multilingues: el modelo es exclusivamente en ingles.
+- Reconocimiento automático del habla en inglés con salida CTC.
+- Modo streaming con emisión de texto parcial durante el habla (fragmentos de 32 frames).
+- Modo full-context (utterance) para mayor precisión cuando la latencia no es crítica.
+- Decodificación greedy y decodificación con modelo de lenguaje externo (1,3 MB adicionales) que reduce el WER.
+- Robustez ante ruido, música, babble y reverberación gracias a la aumentación de entrenamiento.
+- Ejecución on-device en ESP32-S3 sin conexión a red ni acelerador neuronal.
+- No soporta tool calling, function calling, agentes, visión, audio de salida ni capacidades multimodales.
 
 ## Casos de uso
 
-- Interfaces de voz embebidas en dispositivos de bajo coste: el modelo corre entero en un ESP32-S3 de 8 MB de PSRAM, de modo que un electrodomestico o un wearable puede transcribir comandos sin enviar audio a la nube, con latencia de 1,1 a 1,4 s tras el fin del habla.
-- Comandos por voz con texto parcial: al procesar chunks de 1,28 s con 5 s de contexto izquierdo, la interfaz puede mostrar palabras conforme se pronuncian y confirmar la accion cuando el usuario hace una pausa de 0,8 s.
-- Domotica y asistentes de habitacion sin conectividad: al no requerir GPU ni servicio externo, permite reconocimiento local en viviendas con red intermitente o requisitos de privacidad estrictos.
-- Juguetes y dispositivos educativos interactivos: el coste de hardware se limita a un modulo ESP32-S3-DevKitC-1 y un microfono INMP441, y el firmware se flashea directamente con esp32/tools/flash.sh.
-- Etiquetado y prototipado de ASR en escritorio: el build de host (esp32/host) reutiliza el mismo codigo C e int8 que el firmware, por lo que sirve para validar el pipeline completo antes de tocar el hardware.
-- Reconocimiento robusto en entornos ruidosos: el ajuste con MUSAN y reverberacion simulada esta pensado para salas reales, y el autor reporta 8,96 de WER medio en streaming sobre 14 condiciones de ruido y reverberacion de 300 frases cada una (6,22 en modo contexto completo).
-- Investigacion en TinyML y cuantizacion extrema: el repositorio publica el motor en C, los scripts de entrenamiento y las herramientas de empaquetado TNM1, utiles para estudiar el equilibrio entre troceado de atencion y precision.
+- Comandos de voz en dispositivos empotrados: el modelo permite reconocer órdenes cortas en un ESP32-S3 sin conexión, con un WER de 6,27 en LibriSpeech clean y texto parcial durante el habla, adecuado para interfaces de voz de bajo coste.
+- Domótica y electrodomésticos: integración en placas de 8 MB de PSRAM para activar funciones por voz local, evitando enviar audio a la nube y reduciendo coste y latencia de red.
+- Subtitulado en directo de baja latencia en hardware barato: el modo streaming emite texto parcial mientras se habla, útil para pantallas o displays conectados a microcontroladores.
+- Transcripción de notas de voz en dispositivos portátiles: el modo full-context ofrece mayor precisión (WER 4,07 en clean) cuando el audio se procesa tras la grabación.
+- Investigación en TinyML y ASR en el borde: sirve como referencia reproducible para estudiar cuantización int8 y decodificación CTC en microcontroladores, con paper, firmware y muestras de audio publicados.
+- Prototipado de asistentes por voz de bajo consumo: el modelo corre en un único núcleo del ESP32-S3 y permite validar pipelines de captura, inferencia y decodificación con LM antes de migrar a la variante v2 en tiempo real.
+- Educación y demos: el `live_demo.py` del repositorio permite probar el modelo en host con el mismo código C del firmware, facilitando la docencia sobre ASR empotrado.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card. Todos los WER estan expresados en porcentaje; las cifras del modelo no estan verificadas de forma independiente.
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Configuracion | LibriSpeech test-clean | LibriSpeech test-other |
+| Benchmark | Metrica | Resultado |
 |---|---|---|
-| Este modelo, streaming (chunks de 32 frames), greedy | 6,27 | 13,06 |
-| Este modelo, streaming (chunks de 32 frames) + modelo de lenguaje | 4,86 | 11,03 |
-| Este modelo, contexto completo, greedy | 4,07 | 8,97 |
-| Este modelo, contexto completo + modelo de lenguaje | 3,43 | 7,78 |
-| Oido int8, modo utterance (sin streaming) | 3,70 | 8,23 |
-| Espressif MultiNet7 en el mismo chip (benchmark ESP-SR) | 8,5 | 21,3 |
-| Whisper tiny.en, fp32 en portatil (subconjuntos de 500 frases) | 6,3 | 15,9 |
+| LibriSpeech test-clean | WER streaming (32 frames), greedy | 6,27 % |
+| LibriSpeech test-other | WER streaming (32 frames), greedy | 13,06 % |
+| LibriSpeech test-clean | WER streaming + LM | 4,86 % |
+| LibriSpeech test-other | WER streaming + LM | 11,03 % |
+| LibriSpeech test-clean | WER full-context, greedy | 4,07 % |
+| LibriSpeech test-other | WER full-context, greedy | 8,97 % |
+| LibriSpeech test-clean | WER full-context + LM | 3,43 % |
+| LibriSpeech test-other | WER full-context + LM | 7,78 % |
+| 14 condiciones de ruido y reverberacion (300 frases) | WER medio con LM | 8,96 streaming / 6,22 full-context |
 
-WER medio sobre 14 condiciones de ruido y reverberacion (300 frases por condicion, ruido DEMAND, babble y salas simuladas, con modelo de lenguaje): 8,96 en streaming y 6,22 en contexto completo, frente a 7,45 del Oido en modo utterance y 12,1 de Whisper tiny.en.
-
-Latencia estimada: el texto final llega entre 1,1 y 1,4 s despues de dejar de hablar (0,8 s de pausa de fin de habla mas 0,25-0,6 s de computo del ultimo chunk), frente a unos 3 s del modo utterance para un comando de 2 a 4 s. Factor de tiempo real estimado mientras se habla: 0,80-1,00 con chunks de 32 frames.
+Comparativas citadas en la model card: Oído int8 en modo utterance obtiene 3,70 / 8,23; Espressif MultiNet7 en el mismo chip, 8,5 / 21,3; Whisper tiny.en en fp32 sobre portátil, 6,3 / 15,9 (subconjuntos de 500 utterances). En las 14 condiciones de ruido, Whisper tiny.en obtiene 12,1 de WER medio.
 
 ## Requisitos de hardware
 
-- Objetivo principal: ESP32-S3 a 240 MHz de doble nucleo, con 8 MB de PSRAM y 16 MB de flash, sin acelerador neuronal. Placa de referencia: ESP32-S3-DevKitC-1 N16R8 con microfono INMP441.
-- Huella de disco: 14,0 MB de pesos int8 en formato TNM1, mas el tokenizer SentencePiece y el modelo de lenguaje opcional nemo_lm.tlm.
-- GPU: no aplica para el despliegue objetivo; el modelo esta disenado para no necesitar GPU. Para construir o reconvertir pesos, el autor no especifica requisitos de GPU.
-- Cabe en GPU de consumo y en portatil en el sentido trivial de que el build de host se ejecuta en CPU; no se publican cifras de VRAM porque la inferencia de referencia no usa GPU.
-- Opciones de despliegue: compilacion de host propia (cd esp32/host && make) con live_demo.py para microfono de portatil, y flasheo del firmware con esp32/tools/flash.sh. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Throughput y latencia: factor de tiempo real estimado de 0,80-1,00 durante el habla. El autor advierte que la velocidad es estimada, no medida en placa: los recuentos de instrucciones son exactos, pero el chip esta limitado por el ancho de banda de flash y PSRAM, y el procesado por chunks relee los pesos en cada fragmento.
+- Inferencia objetivo: ESP32-S3 (240 MHz doble núcleo, 8 MB PSRAM, 16 MB flash, sin acelerador neuronal); placa de referencia ESP32-S3-WROOM-1-N16R8.
+- Artefacto de 14,0 MB en int8; el modelo de lenguaje opcional añade 1,3 MB.
+- VRAM estimada para inferencia en GPU: no disponible (el modelo está pensado para microcontrolador; no se publican requisitos de GPU).
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no aplica; el destino es un microcontrolador.
+- Opciones de despliegue: firmware propio del repositorio `lokutor-ai/oido` (carpeta `esp32/host`), `live_demo.py` en host y modo micrófono del firmware. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos en placa (un núcleo): factor de tiempo real 1,96x en streaming y 2,04x en utterance; el texto final aparece 4,1–11,1 s tras la última muestra en clips de 3,6–10,6 s (unos 4 s para un comando de 3,7 s); el paso tras el último fragmento tarda 1,1 s de media (0,8–1,6 s) cuando el chip ha seguido el ritmo. Se suma una espera de 0,8 s de fin de habla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / modo | WER test-clean | WER test-other | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| oido-ctc-small-stream-int8 | 13 M | streaming, 5 s de contexto izquierdo, chunks de 32 frames | 6,27 | 13,06 | CC-BY-SA-4.0 | Hugging Face, 0 descargas |
-| oido-ctc-small-int8 (mismo autor) | 13 M | modo utterance, sin streaming | 3,70 | 8,23 | no disponible en la informacion proporcionada | Hugging Face |
-| Espressif MultiNet7 | no disponible | reconocedor propio del chip, benchmark ESP-SR | 8,5 | 21,3 | no disponible en la informacion proporcionada | integrado en ESP-SR |
-| Whisper tiny.en | no disponible | fp32 en portatil, subconjuntos de 500 frases | 6,3 | 15,9 | no disponible en la informacion proporcionada | Hugging Face |
-| nvidia/stt_en_conformer_ctc_small | 13 M | contexto completo, modelo base original | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | CC-BY-4.0 | Hugging Face |
+| Modelo | Parametros | Contexto | WER LibriSpeech clean/other | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| oido-ctc-small-stream-int8 | 13 M | 5 s contexto izq. (streaming) | 6,27 / 13,06 (streaming, greedy) | CC-BY-SA-4.0 | Hugging Face + firmware GPLv3 |
+| oido-ctc-small-int8 | 13 M | full-context | 3,70 / 8,23 (utterance) | CC-BY-4.0 | Hugging Face |
+| oido-ctc-small-int4 | 13 M | full-context | no disponible | CC-BY-SA-4.0 | Hugging Face |
+| Espressif MultiNet7 | no disponible | no disponible | 8,5 / 21,3 | no disponible | ESP-SR |
+| Whisper tiny.en | 39 M | 30 s | 6,3 / 15,9 (fp32, subconjuntos) | MIT | OpenAI / Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no hay soporte multilingue, y el propio autor etiqueta el modelo con language: en.
-- Los WER declarados no estan verificados de forma independiente (verified: false en el model-index) y proceden del build de host del motor, con la misma aritmetica int8, no de mediciones en placa fisica.
-- La velocidad es estimada, no medida: los recuentos de instrucciones son exactos, pero el rendimiento real depende del ancho de banda de flash y PSRAM. El firmware en streaming bajo el emulador QEMU de Espressif produjo transcripciones identicas al build de host en los clips comparados, pero no sustituye a una placa real.
-- El procesado por chunks relee los pesos en cada fragmento, lo que penaliza el throughput en hardware con memoria limitada.
-- Penalizacion clara de precision en streaming frente a contexto completo: 6,27 frente a 4,07 en test-clean y 13,06 frente a 8,97 en test-other con decodificacion greedy.
-- Licencia CC-BY-SA-4.0 por herencia de corpus share-alike (People's Speech, OpenSLR 70 y 83): impone obligaciones de atribucion y de compartir bajo la misma licencia, algo a revisar antes de integrarlo en un producto propietario.
-- El motor y el firmware son GPLv3, con licencias comerciales disponibles a traves de Lokutor; el uso comercial del conjunto requiere revisar esa via.
-- Riesgo de alucinacion propio de los modelos CTC con modelo de lenguaje externo: el rescoring mejora el WER pero puede introducir sustituciones plausibles en audio ambiguo o ruidoso.
-- El repositorio figura con 0 descargas, 0 likes y un tamano declarado de 0,0 GB, lo que sugiere que el modelo es muy reciente y carece de validacion por parte de la comunidad.
-- El tokenizer esta limitado a 1024 piezas BPE, lo que restringe el vocabulario efectivo comparado con tokenizadores de mayor tamano.
+- Solo inglés; no soporta otros idiomas (existe una variante separada en español con otra licencia).
+- En placa, el modelo va más lento que el tiempo real (factor 1,96x), por lo que la cola de audio pendiente crece con la duración del habla y la latencia final puede superar los 10 s en clips largos.
+- El modo de doble núcleo no funciona correctamente sobre silicio según el autor; los resultados en placa igualan al host en 12 de 12 clips en utterance y 10 de 12 en streaming.
+- Los WER publicados proceden de la compilación host del motor del firmware (mismo código C y aritmética int8), no de mediciones verificadas de forma independiente.
+- Riesgo de alucinación y errores de transcripción en condiciones de ruido, acentos no representados en el entrenamiento o vocabulario fuera de dominio; el WER sube a 13,06 en test-other sin LM.
+- Licencia CC-BY-SA-4.0: obliga a compartir bajo la misma licencia las obras derivadas; el código del firmware es GPLv3 con licencias comerciales disponibles por separado. Revisar compatibilidad antes de uso comercial.
+- El formato `.tnm` es propio del proyecto; no hay pesos en safetensors ni GGUF, lo que limita su uso fuera del ecosistema Oído.
+- El modelo base original es de NVIDIA; conviene verificar las condiciones de la licencia del modelo base para usos derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lokutor-ai/oido-ctc-small-stream-int8
-- Modelo base: https://huggingface.co/nvidia/stt_en_conformer_ctc_small
-- Variante sin streaming (incluye el modelo de lenguaje nemo_lm.tlm): https://huggingface.co/lokutor-ai/oido-ctc-small-int8
-- Repositorio de codigo, firmware y herramientas (GPLv3): https://github.com/lokutor-ai/oido
+- Paper: https://huggingface.co/papers/2610.13447
+- Repositorio de código y firmware: https://github.com/lokutor-ai/oido
 - Muestras de audio: https://lokutor-ai.github.io/oido/
-- Licencias comerciales de Lokutor: https://lokutor.com
-- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
-- Dataset Common Voice 17.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
-- Dataset Multilingual LibriSpeech: https://huggingface.co/datasets/facebook/multilingual_librispeech
-- Dataset People's Speech: https://huggingface.co/datasets/MLCommons/peoples_speech
+- Variante v2 en tiempo real: https://huggingface.co/lokutor-ai/oido-v2-realtime-int4
+- Demo en navegador: https://huggingface.co/spaces/lokutor-ai/oido-demo
+- Variante en español: https://huggingface.co/lokutor-ai/oido-es-ctc-small-int8
+- Variante utterance int8: https://huggingface.co/lokutor-ai/oido-ctc-small-int8
+- Variante int4: https://huggingface.co/lokutor-ai/oido-ctc-small-int4
+- Modelo base: https://huggingface.co/nvidia/stt_en_conformer_ctc_small
+- Detalles del modo streaming: https://github.com/lokutor-ai/oido#low-latency-streaming-mode

@@ -2,120 +2,109 @@
 
 ## Resumen
 
-TensorCode Investigator (cognitive experimental 001) es un artefacto de investigacion publicado por el usuario jacob-valdez que implementa el componente "Investigator" de un chatbot basado en evidencia construido sobre la libreria TensorCode. No es un modelo generativo monolitico: agrupa generacion de hipotesis, verificacion de fuentes, ranking de documentos y recuperacion de frases sobre varios modelos base encadenados. El repositorio ocupa 1,0 GB y contiene 259.627.940 parametros en formato safetensors, con configuracion de tokenizer incluida y sin codigo Python propio ejecutado desde el Hub.
+TensorCode investigator cognitive experimental 001 es un componente de un sistema de respuesta a preguntas condicionada por evidencia (evidence-conditioned question answering), desarrollado por el usuario jacob-valdez y publicado bajo la libreria propietaria TensorCode. No es un modelo de lenguaje generalista, sino una pieza extraida del chatbot experimental `tensorcode-chatbot-cognitive-experimental-001`: contiene el generador de hipotesis, el verificador de fuentes, las operaciones de ranking, el espacio de trabajo (workspace) y el codificador de recuperacion. El modelo real de realizacion de respuestas (el realizer) no esta incluido; pertenece al Chatbot.
 
-El propio autor lo describe como un artefacto experimental de investigacion y no como un asistente de razonamiento fiable. En la evaluacion del Chatbot completo sobre 32 preguntas fijas de HotpotQA con pasajes de soporte oracle se obtuvieron 30 abstenciones, una respuesta correcta revisada manualmente y una respuesta circular que no respondia a la pregunta formulada; el exact match literal de respuesta corta fue cero porque la respuesta correcta se expreso como frase completa.
+El checkpoint suma 259.627.940 parametros (647 tensores) y se distribuye en safetensors con un tamano de repositorio de 2,1 GB. La revision `main` usa una actualizacion de workspace acotada (`memory_update="relative_rms_bounded"`) y solo carga con TensorCode 0.4.0a4 (commit fuente `090ebc4`); la revision anterior `a5ee35f6...` requiere el commit `6607a8b`. La evidencia debe proporcionarla explicitamente el llamador y las afirmaciones generadas son hipotesis, no hechos verificados.
 
-Su relevancia actual es metodologica: documenta de forma reproducible los limites de un pipeline de razonamiento con recuperacion y verificacion (hashes congelados antes de la seleccion final de datos, controles de omision y de reemplazo de evidencia, calibracion explicita del verificador) y hace explicito que el soporte de una fuente no garantiza verdad, relevancia ni completitud de la respuesta.
+Su relevancia es acotada y experimental: sirve como referencia para arquitecturas de QA con verificacion por NLI y abstencion, pero no dispone de benchmark independiente propio ni de licencia declarada. El unico idioma indicado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema compuesto sobre la libreria TensorCode: recuperacion de frases (all-MiniLM-L6-v2), ranking documental (Electra-small), verificacion NLI (nli-deberta-v3-small) y generacion (flan-t5-small). No es un unico transformer |
+| Arquitectura | Pipeline de componentes: generador flan-t5-small adaptado, verificador NLI DeBERTa-v3-small, ranker Electra y codificador de recuperacion MiniLM; workspace con actualizacion acotada (`relative_rms_bounded`) |
 | Parametros totales | 259.627.940 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible. El codificador de recuperacion tiene un limite de 256 tokens; la politica de memoria usa capacidad 256 y top-k 5, y el registro cognitivo del Chatbot tiene capacidad 1024 |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | No disponible en la ficha del Hub. La implementacion TensorCode es MIT; el material SQuAD es CC-BY-SA-4.0 y se mantienen las licencias y terminos de datos de los modelos base |
-| Formato de pesos | safetensors (artefacto nativo de datos con pesos tensoriales propios completos y configuracion de tokenizer; sin codigo Python personalizado en el Hub) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | no disponible (las licencias de los modelos base y datasets siguen aplicando: SQuAD CC-BY-SA-4.0, espejo QA2D MIT) |
+| Formato de pesos | safetensors (647 tensores; sha256 `dce1d1b77d7eb2a0004cda91d7cedf64645e1ea727af65e55524a1367e18c697`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un pipeline de cuatro componentes. El generador es google/flan-t5-small (commit `0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab`), adaptado durante 3 epocas sobre 1.024 declaraciones QA2D humanas; solo las preguntas originales y los parrafos de SQuAD entran en la entrada del generador, y los targets quedan excluidos. La coincidencia de declaracion en test articulo-disjunto mejora de 1/128 a 30/128, aunque persisten errores factuales. El ranking usa el ranker documental previo de TensorCode basado en Electra-small sobre HotpotQA, cuyas etiquetas se refieren a relevancia de documento y no a calidad de propuesta. El verificador es cross-encoder/nli-deberta-v3-small (commit `fa2804872c3b4bd748f38c0185cc85775361e735`), ajustado con 1.024 pares SNLI, 256 pares separados para ajuste de temperatura y 256 pares de test, con temperatura 1.9768, precision de fine-tuning de 92,58% a 92,19%, NLL calibrado 0.2420 y ECE 0.0286. La recuperacion usa sentence-transformers/all-MiniLM-L6-v2 (commit `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`) con pesos preentrenados sin cambios, pooling medio enmascarado, normalizacion L2 y limite de 256 tokens.
+El modelo no es un transformer unico, sino un conjunto de componentes acoplados. El generador de propuestas parte de `google/flan-t5-small` (revision `0fc9ddf7...`) y se adapto sobre 1024 declaraciones humanas QA2D enlazadas a contextos originales de SQuAD, con una tasa de aprendizaje base de 5e-5 (la revision anterior usaba 3e-5). El verificador es `cross-encoder/nli-deberta-v3-small` (revision `fa2804...`) con adaptacion a SNLI y calibracion de temperatura sobre datos retenidos; el ranker es `jacob-valdez/tensorcode-investigator-hotpot-001` y el codificador de recuperacion es `sentence-transformers/all-MiniLM-L6-v2` con pooling de media enmascarada y normalizacion L2, ambos reutilizados sin cambios byte a byte.
 
-La politica de soporte es autoria propia: soporte >= 0.7, contradiccion <= 0.2, desconocido <= 0.3, con vetos por truncamiento. Los pesos del modelo estan separados del estado de sesion de la aplicacion, y las propuestas generadas y las respuestas del asistente nunca se convierten automaticamente en observaciones. Las operaciones simbolicas de grafo siguen sin implementarse y los resultados no demuestran un beneficio consistente del espacio de trabajo recurrente. El Chatbot completo que envuelve a este Investigator anade un realizer google/flan-t5-base (commit `7bcac572ce56db69c1ea7c8af255c5d7c9672fc2`), adaptado 3 epocas sobre 256 declaraciones humanas seleccionadas, que alcanza un 100% de coincidencia normalizada de declaracion (96,875% verbatim) en 64 ejemplos de desarrollo articulo-disjuntos; segun el autor se trata de renderizado fiel y no de QA ciego al target. Todos los hashes de modelo, configuracion y componentes se congelaron antes de la seleccion final de datos (`final-freeze.json`), y los datos finales son HotpotQA distractor validation[272:304] (revision `1908d6afbbead072334abe2965f91bd2709910ab`).
+La innovacion principal es el workspace acotado con actualizacion `relative_rms_bounded`, que sustituye la actualizacion no acotada de la revision previa. El checkpoint se genero con `bot.investigator.save_pretrained(...)` sobre el Chatbot de reemplazo congelado, sin entrenamiento separado. La verificacion es por NLI fuente a fuente, con umbrales definidos por el autor; la calibracion SNLI no establece probabilidades de verdad calibradas para QA sobre evidencia. No se documentan fases de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de hipotesis a partir de una pregunta y un conjunto de evidencias suministradas.
-- Verificacion de soporte mediante un cross-encoder NLI calibrado, con politica de soporte, contradiccion y desconocido.
-- Ranking de documentos con el ranker Electra-small heredado de TensorCode.
-- Recuperacion de frases con all-MiniLM-L6-v2: rank 1 en las 32 consultas del corpus oracle de pasajes empleado.
-- Mecanismo de abstencion explicito: en la evaluacion, 30 de 32 preguntas de HotpotQA terminaron en abstencion.
-- Persistencia de evidencia real de documentacion de desarrollo a traves de episodios y de guardado/carga de sesion.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso autonomo: no disponible; las operaciones simbolicas de grafo estan sin implementar.
-- Capacidades multilingues: no disponibles; el modelo esta declarado unicamente para ingles.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de hipotesis de respuesta a partir de una pregunta y un conjunto de evidencias aportadas por el llamador.
+- Verificacion de soporte por fuente mediante NLI (puntuaciones source-wise).
+- Ranking de candidatos con el ranker Electra incluido.
+- Recuperacion sobre un corpus de evidencias mediante el codificador MiniLM (pooling de media enmascarada, normalizacion L2).
+- Espacio de trabajo (workspace) con memoria de actualizacion acotada entre pasos.
+- Capacidad de abstencion: el sistema puede no responder cuando la evidencia no soporta una conclusion.
+- Interfaz programatica `investigate(...)` que devuelve propuestas y puntuaciones NLI por fuente.
+- No incluye realizacion de respuestas finales (el realizer pertenece al Chatbot).
+- No soporta tool calling ni function calling de forma nativa segun la informacion disponible.
+- No se documentan capacidades de vision, audio ni modo thinking.
+- Multilingue: solo ingles.
 
 ## Casos de uso
 
-- Investigacion sobre pipelines evidence-grounded: sirve como punto de partida reproducible para estudiar como se comporta un sistema de recuperacion, ranking y verificacion cuando se le exige abstenerse ante evidencia insuficiente, gracias a los controles de omision y reemplazo documentados.
-- Recuperacion de frases en corpus pequenos o cerrados: el encoder MiniLM integrado obtiene rank 1 en 32/32 consultas sobre un corpus oracle de pasajes, por lo que es util para prototipos de busqueda semantica acotada, siempre que no se espere rendimiento de benchmark open-domain.
-- Ranking documental en tareas tipo HotpotQA: el ranker Electra-small heredado permite ordenar pasajes candidatos por relevancia de documento dentro de una etapa de pre-filtrado.
-- Verificacion NLI calibrada como componente independiente: con temperatura 1.9768, NLL 0.2420 y ECE 0.0286, el verificador puede emplearse para medir soporte textual en flujos donde se necesite una senal probabilistica calibrada, asumiendo que la calibracion no se transfiere automaticamente a todos los dominios.
-- Normalizacion pregunta-a-declaracion (QA2D): el generador adaptado convierte preguntas en declaraciones con una mejora de coincidencia de 1/128 a 30/128 en test articulo-disjunto, util para preprocesado de datasets de QA.
-- Estudio de calibracion y de tasas de abstencion: el artefacto incluye `evaluation.json` con textos fuente, salidas, puntuaciones, IDs de split y controles, lo que permite auditar el comportamiento en abierto y en abstenido.
-- Docencia e ingenieria de sistemas multi-componente: ilustra como separar generacion, recuperacion, ranking y verificacion, y como congelar hashes de componentes antes de la seleccion final de datos.
+- Verificacion de afirmaciones contra fuentes documentales: se pasa una pregunta y un conjunto de pasajes con `source_id` y el modelo devuelve propuestas con puntuaciones NLI por fuente, util para auditar respuestas generadas por otro sistema antes de publicarlas.
+- QA con evidencia cerrada en dominios regulados: en entornos donde cada respuesta debe estar respaldada por un documento concreto, el componente permite registrar que fuente soporta cada hipotesis y descartar las no soportadas.
+- Deteccion de omisiones y sustituciones de fuente: los controles de omision y reemplazo de fuente del autor abstenian en los 16 casos, lo que sugiere su uso como filtro de integridad documental en pipelines de extraccion.
+- Recuperacion de pasajes relevantes: el codificador MiniLM incluido alcanzo 100 % top-1 y top-5 sobre 64 pasajes oracle, adecuado para prefiltrar evidencia en un sistema de busqueda documental interno.
+- Generacion de declaraciones a partir de contextos: el generador rinde 36/128 declaraciones exactas y F1 de tokens 0,8414 en QA2D/SQuAD, util para convertir pares pregunta-respuesta en afirmaciones verificables en tareas de curacion de datos.
+- Investigacion reproducible en arquitecturas cognitivas: al fijar el hash de commit y usar `local_files_only`, sirve como banco de pruebas para estudiar abstencion, calibracion NLI y actualizacion de memoria acotada sin depender de proveedores de inferencia alojados.
+- Filtro previo en pipelines RAG: integrado antes de un modelo generativo mayor, puede rechazar respuestas sin soporte documental y reducir alucinaciones en atencion al cliente o soporte tecnico, siempre que la evidencia se aporte de forma explicita.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado |
-|---|---|
-| Chatbot completo en 32 preguntas fijas de HotpotQA con pasajes de soporte oracle | 30 abstenciones, 1 respuesta correcta revisada por fuente, 1 respuesta circular no valida |
-| Exact match literal de respuesta corta (mismas 32 preguntas) | 0 (la respuesta correcta se expreso como frase completa) |
-| Respuesta circular | Supero el NLI pese a no aportar la edad solicitada |
-| Controles de omision de evidencia (8) | Todas abstenciones |
-| Controles de reemplazo de evidencia (8) | Todas abstenciones |
-| Recuperacion de pasaje de soporte (MiniLM, corpus oracle) | Rank 1 en 32/32; baseline lexico 31/32; rank 5: 32/32 en ambos |
-| Generador flan-t5-small, coincidencia de declaracion en test articulo-disjunto | 1/128 antes, 30/128 despues del ajuste |
-| Verificador nli-deberta-v3-small, precision de fine-tuning | 92,58% a 92,19%; NLL calibrado 0.2420; ECE 0.0286; temperatura 1.9768 |
-| Realizer flan-t5-base, coincidencia normalizada de declaracion (64 ejemplos de desarrollo articulo-disjuntos) | 100% (96,875% verbatim) |
+El autor declara explicitamente que no existe un benchmark independiente del Investigator; la evaluacion de pipeline corresponde al Chatbot contenedor.
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) para este artefacto.
+| Prueba | Resultado |
+|---|---|
+| Igualdad del state dict con el componente del Chatbot | Bit a bit igual (647 tensores) |
+| Receipts de `investigate()` frente al componente del Chatbot | Iguales en los 32 casos de evaluacion |
+| Round-trip `save_pretrained` / `from_pretrained` | State dict bit a bit igual, configuracion y receipts identicos |
+| Chatbot contenedor, 32 preguntas HotpotQA distractor-validation con pasajes oracle | 3 respondidas, 29 abstenidas; 2 correctas, 1 incorrecta |
+| Controles de omision de fuente (8) y reemplazo de fuente (8) | 16/16 abstenidos |
+| Recuperacion MiniLM sobre 64 pasajes oracle | 100 % top-1 y top-5 |
+| Generador en QA2D/SQuAD document-disjoint | 36/128 declaraciones exactas, F1 de tokens 0,8414 (revision previa: 30/128, 0,8292) |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Parametros totales: 259.627.940; tamano del repositorio 1,0 GB.
-- VRAM estimada: aproximadamente 1,04 GB solo para los pesos en fp32 (259.627.940 x 4 bytes) y en torno a 0,5 GB en fp16/bf16; con el overhead de varios encoders cargados a la vez, se recomienda reservar entre 2 GB y 4 GB.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con 4 GB o mas (GTX 1650, RTX 3050, RTX 3060, RTX 4060, RTX 4090), aunque el dato no esta confirmado en la informacion disponible.
-- GPU de datacenter: no se documenta ninguna recomendacion especifica (A100, H100 u otras).
-- Nota relevante: el autor indica que todo el entrenamiento sustancial y la inferencia con modelos reales de esta release se ejecutaron en una GB10 conectada, no en el equipo de desarrollo.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni formatos GGUF. El artefacto se carga mediante la libreria TensorCode, instalada desde el commit fuente (`python -m pip install -e '.[tools]'`, commit `b26785d`, TensorCode 0.3.0a1) y con `Investigator.from_pretrained(...)` fijando un commit del Hub para reproducibilidad.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 259,6 M de parametros, en fp32 el peso ronda 1,0 GB y en fp16 unos 0,5 GB, a lo que hay que sumar los modelos base (flan-t5-small, DeBERTa-v3-small, MiniLM y el ranker).
+- GPU recomendadas: el autor valido el componente en una NVIDIA GB10; por tamano, cualquier GPU consumer con 8 GB o mas deberia ser suficiente, aunque no se documentan pruebas en RTX 4090, A100 o H100.
+- Cabe en GPU consumer: si, segun el recuento de parametros, aunque la informacion no lo confirma con medidas.
+- Opciones de despliegue: exclusivamente mediante la libreria TensorCode (`Investigator.from_pretrained(...)`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el modelo no llama a un proveedor de inferencia alojado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se ha identificado en la informacion disponible un modelo comparable de la misma categoria, ya que este artefacto no es un modelo generativo unico sino un componente de investigacion extraido de un chatbot. La comparacion mas informativa es contra el propio Chatbot completo y contra los modelos base que lo componen.
-
-| Sistema o componente | Rol | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tensorcode-investigator-cognitive-experimental-001 | Artefacto completo (Investigador sin realizer) | 259.627.940 | no disponible (recuperacion limitada a 256 tokens) | no disponible en el Hub | Hub, 0 descargas, 0 likes |
-| Chatbot completo (no publicado como artefacto independiente) | Investigador mas realizer; produce respuesta final | no disponible | no disponible | no disponible | descrito en la model card |
-| google/flan-t5-small | Generador interno, adaptado 3 epocas sobre 1.024 declaraciones QA2D | no disponible | no disponible | no disponible | Hub |
-| cross-encoder/nli-deberta-v3-small | Verificador NLI calibrado | no disponible | no disponible | no disponible | Hub |
-| sentence-transformers/all-MiniLM-L6-v2 | Encoder de recuperacion de frases | no disponible | 256 tokens | no disponible | Hub |
-| google/flan-t5-base | Realizer del Chatbot (no incluido en este artefacto) | no disponible | no disponible | no disponible | Hub |
+| tensorcode-investigator-cognitive-experimental-001 | 259,6 M (componente) | no disponible | QA con evidencia, NLI y abstencion | no disponible | Hugging Face, requiere TensorCode 0.4.0a4 |
+| tensorcode-chatbot-cognitive-experimental-001 | no disponible | no disponible | Chatbot completo que incluye realizer y politica de seleccion | no disponible | Hugging Face |
+| flan-t5-small (base del generador) | ~77 M | 512 tokens (tipico en T5) | Seq2seq generalista | Apache 2.0 | Hugging Face, transformers |
+| cross-encoder/nli-deberta-v3-small (base del verificador) | ~184 M | 512 tokens (tipico) | Clasificacion NLI | no verificada en esta ficha | Hugging Face |
+
+No se dispone de comparativas de rendimiento con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor lo declara explicitamente como un artefacto experimental de investigacion, no como un asistente de razonamiento fiable.
-- Tasa de abstencion muy alta: 30 de 32 preguntas de la evaluacion principal acabaron sin respuesta.
-- Exact match literal de respuesta corta igual a cero en esa evaluacion.
-- El verificador NLI puede validar respuestas circulares que no satisfacen la peticion original (caso documentado en la propia evaluacion).
-- Los controles de omision y reemplazo de evidencia solo produjeron abstenciones; dado el alto nivel de abstencion con evidencia original, no se demuestra razonamiento contrafactual.
-- La generacion y la verificacion heredan las capacidades falibles de sus modelos base; el soporte de una fuente no implica verdad, relevancia ni completitud de la respuesta.
-- El generador presenta errores factuales persistentes tras el ajuste, pese a la mejora de coincidencia de declaraciones (1/128 a 30/128).
-- La calibracion del verificador no se transfiere automaticamente a todos los dominios: la mayoria de las declaraciones QA2D humanas no superan la politica de soporte aplicada incluso sin truncamiento.
-- Las operaciones simbolicas de grafo no estan implementadas y no se demuestra un beneficio consistente del espacio de trabajo recurrente.
-- Idiomas: unicamente ingles.
-- Licencia del modelo no especificada en la ficha del Hub; antes de un uso comercial deben revisarse la licencia MIT de la implementacion TensorCode, la CC-BY-SA-4.0 del material SQuAD (con atribucion obligatoria) y las licencias de los modelos base y de los datasets utilizados.
-- Exposicion de preentrenamiento de los modelos base desconocida, lo que limita la trazabilidad de datos.
-- El particionado de validacion previo (validation[256:272]) se uso para diagnostico y cambios de componentes, por lo que no puede tratarse como test intacto.
-- Las propuestas generadas y las respuestas del asistente nunca se consideran observaciones automaticas; el estado de sesion es independiente de los pesos.
-- Sin benchmark end-to-end propio para el Investigador aislado, ya que excluye el realizer externo.
+- No establece cognicion general, razonamiento multi-hop fiable ni garantias factuales, segun el propio autor.
+- El NLI fuente a fuente puede rechazar conclusiones validas que cruzan varias fuentes y aceptar afirmaciones erroneas o irrelevantes; en la evaluacion acepto una respuesta incorrecta sobre EgyptAir 990.
+- Las puntuaciones y el cribado definido por el autor no son verdad de referencia.
+- Las evaluaciones de QA con evidencia y de recuperacion episodica usan corpus oracle pequenos; las revisiones las hicieron asistentes, no anotadores humanos independientes.
+- No hay benchmark independiente del Investigator; los resultados de pipeline pertenecen al Chatbot contenedor.
+- Solo soporta ingles.
+- La licencia no esta declarada; antes de uso comercial deben revisarse las licencias de los modelos base y de los datasets (SQuAD CC-BY-SA-4.0, espejo QA2D MIT).
+- Dependencia estricta de la version de TensorCode: `main` solo carga con 0.4.0a4 (commit `090ebc4`) y la revision previa solo con el commit `6607a8b`; conviene fijar el hash de commit para reproducibilidad.
+- No incluye el realizer, por lo que no produce respuestas finales por si mismo.
+- Las afirmaciones generadas son hipotesis y requieren verificacion externa antes de usarse en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jacob-valdez/tensorcode-investigator-cognitive-experimental-001
-- Codigo TensorCode (repositorio, commit `b26785d`, version 0.3.0a1): https://github.com/TensaCo/tensacode-py
-- Modelo base del generador: https://huggingface.co/google/flan-t5-small (commit `0fc9ddf78a1e988dac52e2dac162b0ede4fd74ab`)
-- Modelo base del verificador: https://huggingface.co/cross-encoder/nli-deberta-v3-small (commit `fa2804872c3b4bd748f38c0185cc85775361e735`)
-- Modelo base del encoder de recuperacion: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2 (commit `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`)
-- Modelo base del realizer del Chatbot: https://huggingface.co/google/flan-t5-base (commit `7bcac572ce56db69c1ea7c8af255c5d7c9672fc2`)
-- Dataset QA2D: https://huggingface.co/datasets/domenicrosati/QA2D (revision `d38d3f42978e72c8c3ccc5dca0d3a2ac745f1fcf`)
-- Dataset SQuAD-explorer: https://huggingface.co/datasets/rajpurkar/SQuAD-explorer (revision `eee5fdbf62f8613a7812b03419e6b29617b74fd1`, licencia CC-BY-SA-4.0)
-- Dataset HotpotQA (distractor validation[272:304], revision `1908d6afbbead072334abe2965f91bd2709910ab`): https://huggingface.co/datasets/hotpotqa/hotpot_qa
-- Artefactos de evaluacion citados por el autor: `evaluation.json` y `final-freeze.json` en el repositorio del modelo.
+- Chatbot contenedor: https://huggingface.co/jacob-valdez/tensorcode-chatbot-cognitive-experimental-001
+- Ranker: https://huggingface.co/jacob-valdez/tensorcode-investigator-hotpot-001
+- Generador base: https://huggingface.co/google/flan-t5-small
+- Verificador base: https://huggingface.co/cross-encoder/nli-deberta-v3-small
+- Codificador de recuperacion: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.

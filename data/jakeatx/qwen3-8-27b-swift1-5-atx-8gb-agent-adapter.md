@@ -2,93 +2,88 @@
 
 ## Resumen
 
-Este repositorio no contiene pesos de modelo: es un paquete de configuracion listo para usar que conecta agentes de codificacion locales (pi, OpenCode y Hermes Agent) con el modelo `jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI2-8GB` servido mediante llamAmpere, un fork de llama.cpp. El autor, jakeatx, publica los scripts de arranque del servidor, las entradas de proveedor y los ajustes de muestreo necesarios para que estos agentes funcionen con el modelo sin configuracion manual. La relevancia practica esta en que el modelo base usa tipos de tensor propios de llamAmpere, de modo que las entradas de un clic de llama.cpp y pi en Hugging Face, que arrancan llama.cpp estandar, no pueden cargarlo; este repositorio resuelve ese problema de integracion.
+Este repositorio no contiene pesos de modelo, sino un conjunto de ajustes y scripts listos para usar que conectan agentes de programación locales con el modelo `jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI2-8GB`, servido mediante `llama-server` de [llamAmpere](https://github.com/JakeATX/llamAmpere). Lo publica el usuario jakeatx y su función es eliminar la fricción de configuración: instala el modelo, arranca el servidor con el preset adecuado para tarjetas de 8 GB y registra el proveedor en herramientas como pi, OpenCode y Hermes Agent.
 
-El modelo base se presenta como un Qwen3.8-27B afinado (27 000 millones de parametros, segun la nomenclatura del autor) con contexto declarado de 204 800 tokens y un preset `8dense` que, segun la model card, permite servir esa ventana completa en una tarjeta grafica de 8 GB. El adaptador anade mapeo de niveles de razonamiento (`off`, `minimal`/`low`, `medium`, `high`/`xhigh`), formato OpenAI de tool calling traducido por la plantilla de chat al formato nativo del modelo, y ajustes de muestreo recomendados (temperatura 1.0, top-p 0.95, top-k 20, min-p 0).
+El modelo subyacente es un Qwen3.8 de 27.000 millones de parámetros afinado por el mismo autor (variante "Swift 1.5", sin censura, ATX AI2), orientado a tareas de agente de código. El adaptador define una ventana de contexto de 204.800 tokens y hasta 188.416 tokens de salida por respuesta, con niveles de razonamiento mapeados a esfuerzo (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`).
 
-La informacion disponible procede casi por completo de la model card del autor y de los metadatos de Hugging Face; no hay resultados de benchmarks publicos ni documentacion independiente sobre el modelo base. Debe tratarse, por tanto, como una ficha de integracion para agentes de codificacion, no como una evaluacion de capacidades del modelo subyacente.
+Su relevancia actual radica en que demuestra un caso poco habitual: ejecutar un modelo de 27B con contexto de 200K en una GPU consumer de 8 GB (RTX 30-series) gracias a los tipos de tensor propios de llamAmpere y al preset `8dense`. La licencia es MIT y el repositorio es de código y configuración, no de pesos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base derivado de la familia Qwen3; el repositorio solo contiene configuracion de agente) |
-| Parametros totales | 27 000 millones (segun la nomenclatura del modelo base, "27b") |
-| Parametros activos | no disponible |
-| Longitud de contexto | 204 800 tokens (preset `8dense`); hasta 188 416 tokens de salida por respuesta (204 800 − 16 384) |
-| Tipos de cuantizacion | no disponible para el adaptador; el modelo base usa tipos de tensor propios de llamAmpere, no compatibles con llama.cpp estandar |
+| Arquitectura | no disponible (modelo base Qwen3.8 de 27B; el adaptador no la detalla) |
+| Parámetros totales | 27.000 millones (según el nombre del modelo base) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 204.800 tokens (preset `8dense` en 8 GB) |
+| Tipos de cuantización | no disponible (usa tipos de tensor propios de llamAmpere; no se especifican bits) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT para los archivos del repositorio; el modelo base usa Swift Open License 1.0 |
-| Formato de pesos | ninguno en este repositorio (solo scripts, JSON y YAML); los pesos estan en el repo del modelo base |
+| Licencia | MIT |
+| Formato de pesos | no disponible en este repositorio (no contiene pesos); el modelo base se sirve con `llama-server` de llamAmpere |
 
 ## Arquitectura y entrenamiento
 
-El repositorio es un adaptador de integracion, no un modelo entrenado: no hay pesos, ni datos de entrenamiento, ni proceso de RLHF/DPO documentado. Lo que define tecnicamente el paquete es la capa de servicio: llamAmpere v0.7.1 (release candidate para tarjetas de 8 GB; `PRESET=10dense` funciona tambien en v0.7.0.1) arranca `llama-server` con el preset `8dense`, la plantilla de chat del modelo y la salida de razonamiento separada de la respuesta final. El servidor escucha en `http://127.0.0.1:8080/v1` y expone el modelo como `atx-swift-27b-8gb`.
+Este repositorio es un adaptador de configuración, no un modelo entrenado. No documenta la arquitectura interna del modelo base ni su proceso de entrenamiento (número de tokens, composición del dataset, RLHF/DPO). Lo que sí detalla es la capa de integración: scripts `serve-8gb.sh` y `serve-8gb.ps1` que arrancan `llama-server` con el preset `8dense` (204.800 tokens de contexto en 8 GB), la plantilla de chat del modelo y el razonamiento devuelto por separado.
 
-La innovacion destacable es el preset `8dense`: segun el autor, permite 204 800 tokens de contexto en una tarjeta de 8 GB mediante los tipos de tensor propios de llamAmpere, algo que llama.cpp estandar no puede cargar. El adaptador tambien normaliza la interfaz: las llamadas de herramienta en formato OpenAI se convierten en la plantilla de chat al formato nativo del modelo, y los niveles de pensamiento de pi se mapean a los niveles de esfuerzo de razonamiento del modelo. El autor advierte que las entradas de OpenCode y Hermes Agent no han sido probadas; solo la de pi lo ha sido.
+La innovación técnica destacable es el uso de los tipos de tensor propios de llamAmpere, que impiden cargar el modelo con llama.cpp estándar (las entradas de un clic de llama.cpp y pi en Hugging Face no funcionan con este modelo). Requiere llamAmpere v0.7.1 o superior para tarjetas de 8 GB (el preset `10dense` también funciona en v0.7.0.1). El build de Linux corre en Ubuntu 22.04 o superior con driver NVIDIA R550 o superior e incluye sus propias bibliotecas de CUDA y C++.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento configurable en cinco niveles efectivos (`off`, `low`, `medium`, `xhigh`; `minimal` se mapea a `low`).
-- Tool calling en formato OpenAI estandar, traduzido por la plantilla de chat del servidor al formato nativo del modelo.
-- Flujo de agente multi-paso: el modelo puede encadenar llamadas de herramienta, leer resultados y corregir errores, segun las tres tareas de prueba documentadas.
-- Codificacion asistida: edicion multi-archivo, refactorizacion (renombrado de funciones en codigo, tests y README), anadido de type hints y escritura de tests.
-- Contexto largo: ventana de 204 800 tokens con hasta 188 416 tokens de salida por respuesta, con reduccion automatica del limite de respuesta por parte de pi a medida que se llena el contexto.
-- Integracion con agentes: entradas de proveedor listas para pi (version 1.5 o superior), OpenCode y Hermes Agent.
-- Capacidades multilingues, vision y audio: no disponible en la informacion proporcionada.
+- Agente de programación: configuración lista para pi, OpenCode y Hermes Agent mediante entradas de proveedor en `models.json`, `opencode.json` y `config.yaml`.
+- Razonamiento con esfuerzo configurable: niveles `off`, `minimal`, `low`, `medium`, `high` y `xhigh`, mapeados desde los niveles de pensamiento de pi.
+- Tool calling: usa el formato estándar de herramientas de OpenAI; la plantilla de chat del servidor lo convierte al formato nativo del modelo.
+- Contexto largo: 204.800 tokens de ventana y hasta 188.416 tokens de salida por respuesta (204.800 − 16.384, reservando espacio para pensamiento largo y llamada a herramienta).
+- Servidor compatible con API OpenAI en `http://127.0.0.1:8080/v1`, con el modelo expuesto como `atx-swift-27b-8gb`.
+- Muestreo recomendado: temperatura 1.0, top-p 0.95, top-k 20, min-p 0.
+- Capacidades multilingües, de visión o de audio: no disponible.
 
 ## Casos de uso
 
-- Reparacion de bugs en proyectos Python: el modelo, servido con `--preset 8dense` y thinking `medium`, puede recorrer varios archivos, ejecutar tests y aplicar parches; en la prueba documentada resolvio 6 de 6 tests ocultos con 10 llamadas de herramienta y 0 llamadas malformadas.
-- Refactorizacion global de simbolos: renombrar una funcion en codigo, tests y documentacion con thinking desactivado; la prueba registrada dejo 0 referencias al nombre antiguo, con 12 llamadas de herramienta y 0 malformadas.
-- Escritura de modulos y tests desde cero: generacion de una cache LRU en Node.js con sus tests, usando thinking `xhigh`; la prueba oculta paso, con recuperacion correcta de 3 resultados de herramienta erroneos.
-- Agentes de codificacion en local sobre hardware modesto: con una RTX 3070 de 8 GB se puede mantener una ventana de contexto de 100 000 tokens a unos 42 tokens/s, segun la model card, lo que permite sesiones largas sin depender de la nube.
-- Pipelines de CI/CD asistidos: al exponer el servidor en `127.0.0.1:8080/v1` con interfaz compatible con OpenAI, se puede integrar en scripts de automatizacion que lancen tareas de codificacion acotadas con thinking `low` o `off` para reducir latencia.
-- Entornos con requisitos de privacidad: al ejecutarse integramente en local con llamAmpere, el codigo y los prompts no salen de la maquina, lo que encaja en auditorias o repositorios con restricciones de confidencialidad.
-- Prototipado de agentes con pi, OpenCode o Hermes Agent: las entradas de proveedor permiten seleccionar `llamampere/atx-swift-27b-8gb` y ajustar el esfuerzo de razonamiento con `/thinking` o `--thinking` sin reescribir la configuracion.
+- Agente de código local en GPU consumer: con una RTX 3070 de 8 GB se puede arrancar el servidor con `atx-serve` y trabajar con `pi` en el proyecto, sin depender de APIs en la nube; el preset `8dense` mantiene 204.800 tokens de contexto.
+- Asistencia en refactorizaciones de repositorios grandes: la ventana de 200K permite cargar varios ficheros y el historial de conversación, útil para tareas multi-paso sobre código existente.
+- Automatización con tool calling: integrar el endpoint compatible con OpenAI en pipelines internos que necesiten ejecutar herramientas (lectura de ficheros, comandos, tests) mediante el formato estándar de OpenAI.
+- Configuración reproducible de entornos de agente: el instalador de un comando (`install.sh` / `install.ps1`) verifica la tarjeta RTX 30-series, descarga el modelo y el adaptador y crea los lanzadores `atx-serve` y `atx-pi-add`, útil para equipos que quieran estandarizar su setup.
+- Uso con OpenCode o Hermes Agent: fusionando `opencode/opencode.json` o `hermes/config.yaml` se selecciona `llamampere/atx-swift-27b-8gb`; conviene arrancar el servidor con `--chat-template-kwargs '{"reasoning_effort":"medium"}'` para turnos más rápidos, ya que estas herramientas no eligen esfuerzo de razonamiento.
+- Experimentación con modelos sin censura en local: el modelo base es la variante "Uncensored", adecuada para investigación sobre comportamiento del modelo en entornos controlados y aislados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye pruebas funcionales del adaptador con pi 1.5.2 sobre llamAmpere v0.7.1 (release candidate) en una RTX 3090 (24 GB, usada como sustituta de una de 8 GB; el servidor consumio 7 646 MiB):
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Tarea | Thinking | Llamadas de herramienta | Llamadas malformadas | Resultado | Velocidad de escritura (contexto alcanzado) |
-|---|---|---|---|---|---|
-| Corregir bug y anadir funcionalidad en 3 archivos Python, con tests | medium | 10 | 0 | tests ocultos 6/6 | 110 tokens/s (4 150) |
-| Renombrar funcion en codigo, tests y README, anadir type hints | off | 12 | 0 | sin rastro del nombre antiguo; tests y app funcionan | 124 tokens/s (3 632) |
-| Modulo de cache LRU y tests en Node.js | high (xhigh) | 11 | 0 | test oculto superado | 102 tokens/s (16 670) |
+## Requisitos de hardware
 
-En la tercera tarea, 3 resultados de herramienta fueron errores (2 ejecuciones de tests fallidas y 1 edicion cuyo texto no coincidia); el agente se recupero de todos. Ninguna respuesta alcanzo el limite de salida ni entro en bucle. Las velocidades son medias sobre todas las respuestas de la tarea, con contexto corto en la RTX 3090; en una RTX 3070 de 8 GB el autor estima unos 42 tokens/s con 100 000 tokens ya en contexto.
+- VRAM: el preset `8dense` está pensado para tarjetas de 8 GB; el preset `10dense` para tarjetas de 10 GB.
+- GPU: NVIDIA RTX 30-series (el instalador comprueba la tarjeta). El build de Linux requiere Ubuntu 22.04 o superior y driver NVIDIA R550 o superior.
+- Consumer GPU: sí, cabe en una RTX 3070 de 8 GB (probado en una instancia alquilada con Ubuntu 22.04 y pi 1.5.2).
+- Software: llamAmpere v0.7.1 o superior para 8 GB (v0.7.0.1 admite `10dense`). Si se compila a mano, definir `LLAMA_SERVER=/path/to/llama-server` en `~/.config/atx-8gb/env`.
+- Despliegue: `llama-server` de llamAmpere; no es compatible con llama.cpp estándar. Endpoint en `http://127.0.0.1:8080/v1`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qwen3.8-27b-Swift1.5-ATX-8GB-agent-adapter (este) | 27 000 millones (modelo base) | 204 800 tokens | Pruebas funcionales de agente documentadas; sin benchmarks publicos | MIT (archivos); Swift Open License 1.0 (modelo) | Hugging Face; requiere llamAmpere v0.7.1 |
-| qwen3.8-27b-Swift1.5-Uncensored-ATX-AI2-8GB (modelo base) | 27 000 millones | 204 800 tokens (preset `8dense`) | No disponible | Swift Open License 1.0 | Hugging Face |
-| llama.cpp estandar con modelos Qwen de 27B | ~27 000 millones | Depende de la cuantizacion y de la VRAM | No disponible en esta informacion | MIT (herramienta) | Amplia; no puede cargar los tipos de tensor de llamAmpere |
-| Alternativas de agente de codificacion local de 27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| qwen3.8-27b-Swift1.5-ATX-8GB-agent-adapter (este) | 27B (base) | 204.800 tokens | MIT | Hugging Face; requiere llamAmpere |
+| Modelo base jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI2-8GB | 27B | no disponible | no disponible | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con modelos de la misma categoria queda limitada por la ausencia de datos publicos sobre el modelo base; las filas marcadas "no disponible" reflejan esa falta de informacion, no una equivalencia funcional.
+No se dispone de datos de rendimiento de alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: descargarlo por si solo no permite ejecutar el modelo; hace falta tambien el repo del modelo base.
-- El modelo base usa tipos de tensor propios de llamAmpere; las entradas de un clic de llama.cpp y pi en Hugging Face no pueden cargarlo.
-- llamAmpere v0.7.1 esta en release candidate y, segun la model card, aun no publicado en el momento de escribirla; `PRESET=10dense` funciona en v0.7.0.1.
-- Las entradas de OpenCode y Hermes Agent no han sido probadas por el autor; solo la de pi lo ha sido.
-- OpenCode no elige un esfuerzo de razonamiento y usa el valor por defecto (`xhigh`), lo que ralentiza los turnos de agente; el autor recomienda arrancar el servidor con `--chat-template-kwargs '{"reasoning_effort":"medium"}'`.
-- Versiones antiguas de pi (se cita la 0.73) limitaban cada respuesta a 32 000 tokens, lo que puede truncar razonamientos largos en el nivel `xhigh`; se requiere pi 1.5 o superior.
-- El modelo base esta marcado como "Uncensored"; no hay informacion sobre sesgos, filtros de seguridad ni tasas de alucinacion, por lo que su uso en produccion requiere evaluacion propia.
-- Idiomas soportados no disponibles; no se documenta cobertura multilingue.
-- La licencia del modelo base es Swift Open License 1.0, distinta de la MIT de los archivos de este repositorio; debe revisarse antes de uso comercial.
-- Las cifras de rendimiento provienen de tres tareas cortas en una RTX 3090; no constituyen una evaluacion representativa de cargas de produccion.
+- Este repositorio no contiene pesos: es solo configuración y scripts; el modelo debe descargarse aparte.
+- No funciona con llama.cpp estándar ni con las integraciones de un clic de Hugging Face; requiere llamAmpere v0.7.1 o superior.
+- Las entradas de OpenCode y Hermes Agent no han sido probadas por el autor; solo la de pi está verificada.
+- Versiones antiguas de pi (se observó en 0.73) limitaban cada respuesta a 32.000 tokens, lo que puede truncar razonamientos largos en el nivel más alto; se recomienda actualizar.
+- El modelo base es una variante "Uncensored": puede producir contenido sin los filtros habituales; conviene evaluar riesgos antes de usarlo en producción.
+- Sesgos conocidos, riesgo de alucinación y limitaciones de idioma: no disponible.
+- Licencia MIT, que permite uso comercial, pero sin garantías explícitas sobre el comportamiento del modelo base.
 
 ## Enlaces
 
 - Repositorio del adaptador: https://huggingface.co/jakeatx/qwen3.8-27b-Swift1.5-ATX-8GB-agent-adapter
 - Modelo base: https://huggingface.co/jakeatx/qwen3.8-27b-Swift1.5-Uncensored-ATX-AI2-8GB
-- llamAmpere (fork de llama.cpp): https://github.com/JakeATX/llamAmpere
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- llamAmpere: https://github.com/JakeATX/llamAmpere
 - pi: https://pi.dev
 - OpenCode: https://opencode.ai
 - Hermes Agent: https://hermes-agent.nousresearch.com/

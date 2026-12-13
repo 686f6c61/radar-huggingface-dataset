@@ -5,28 +5,33 @@
   "author": "shiqianyan",
   "url": "https://huggingface.co/shiqianyan/SafetyRAISE-MainAgent-Exp",
   "created_at": "2026-11-04T17:00:14.000Z",
-  "updated_at": "2026-11-04T19:12:50.000Z",
+  "updated_at": "2026-12-12T14:11:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
-  "library": null,
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
   "languages": [
     "zh"
   ],
   "tags": [
-    "gguf",
     "llama.cpp",
+    "gguf",
     "experimental",
+    "traffic-accident",
+    "safetyraise",
+    "mtp",
+    "weight-editing",
+    "quantized",
+    "text-generation",
     "zh",
     "base_model:Qwen/Qwen3.8-27B",
-    "base_model:quantized:Qwen/Qwen3.8-27B",
+    "base_model:finetune:Qwen/Qwen3.8-27B",
     "license:apache-2.0",
-    "endpoints_compatible",
     "region:us",
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 454,
+  "downloads_30d": 918,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -46,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "shiqianyan/SafetyRAISE-MainAgent-Exp · Hugging Face",
-      "url": "https://huggingface.co/shiqianyan/SafetyRAISE-MainAgent-Exp",
-      "snippet": "Machine learning model with 27B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "shiqianyan/SafetyRAISE-MainAgent-Exp at main - Hugging Face",
-      "url": "https://huggingface.co/shiqianyan/SafetyRAISE-MainAgent-Exp/tree/main",
-      "snippet": "Instructions to use shiqianyan/SafetyRAISE-MainAgent-Exp with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Notebooks Google Colab Kaggle Local AppsSettings llama.cpp How to use shiqianyan/SafetyRAISE-MainAgent-Exp with llama.cpp: Install (macOS, Linux)"
-    }
-  ]
+  "sources": []
 }

@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wikipedia, la enciclopedia libre",
-      "url": "https://es.wikipedia.org/wiki/Wikipedia:Portada",
-      "snippet": "Wikipedia es uno de los proyectos Wikimedia, de contenido libre y administrados técnicamente por la Fundación Wikimedia, una …"
-    },
-    {
-      "title": "Wikipédia, l'encyclopédie libre",
-      "url": "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal",
-      "snippet": "Article labellisé du jour Une page du Codex Atlanticus sur des systèmes d'irrigation, rédigé et dessiné par Léonard de Vinci entre …"
-    },
-    {
-      "title": "Wikipedia",
-      "url": "https://www.wikipedia.org/",
-      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
-    },
-    {
-      "title": "Wikipédia, a enciclopédia livre",
-      "url": "https://pt.wikipedia.org/wiki/Wikip%C3%A9dia:P%C3%A1gina_principal",
-      "snippet": "Rio Grande do Sul é uma das 27 unidades federativas do Brasil. Encontra-se situado na região Sul do país. Tem como limites: ao …"
-    },
-    {
-      "title": "Wikipedia – Die freie Enzyklopädie",
-      "url": "https://de.wikipedia.org/wiki/Wikipedia:Hauptseite",
-      "snippet": "Wikipedia ist ein Projekt zum Aufbau einer Enzyklopädie aus freien Inhalten, zu denen du sehr gern beitragen kannst. Seit März 2001 …"
-    }
-  ]
+  "sources": []
 }

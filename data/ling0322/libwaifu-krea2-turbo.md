@@ -2,131 +2,98 @@
 
 ## Resumen
 
-`ling0322/libwaifu-krea2-turbo` es una redistribucion del modelo de generacion de imagenes **Krea 2 Turbo** (original de Krea, `krea/Krea-2-Turbo`) convertida al formato de paquete que consume la herramienta [libwaifu](https://github.com/ling0322/libwaifu). No es un modelo nuevo ni un reentrenamiento: es el mismo conjunto de pesos con otro empaquetado de ficheros y una precision mas estrecha. El repositorio ocupa 51,1 GB e incluye dos paquetes alternativos, uno en float16 (33,8 GB) y otro con las matrices cuantizadas a FP8 E4M3 (17,3 GB); cada uno de ellos es autosuficiente y contiene el denoiser, la mitad de lenguaje del codificador de texto Qwen3-VL, el autoencoder de Qwen-Image y el tokenizer.
+libwaifu-krea2-turbo es una conversión del modelo de generación de imágenes Krea 2 Turbo (desarrollado por Krea) al formato de paquete que consume la librería libwaifu, escrita en Rust por el autor ling0322. No se trata de un modelo nuevo ni de un reentrenamiento: son los mismos pesos de Krea 2 Turbo reorganizados en un manifiesto YAML con sus partes asociadas, de modo que el denoiser, el codificador de texto (la mitad lingüística de Qwen3-VL), el autoencoder de Qwen-Image y el tokenizador viajan juntos y no requieren descargas adicionales para generar imágenes.
 
-El modelo resuelve generacion de imagenes a partir de texto en ingles con un regimen de muestreo muy concreto: esta destilado para **ocho pasos sin guidance**. Esto lo aleja de las recetas habituales de SDXL (30 pasos con escala de guidance 5), que segun la model card producen una imagen "quemada" con cuatro veces mas computo. El interes practico del repositorio esta en el formato de despliegue: la CLI `waifu draw` y el crate de Rust `Krea2` permiten ejecutar inferencia en CUDA sin depender del stack de diffusers, y el paquete FP8 reduce a la mitad el espacio en disco y la VRAM a cambio de un error medible y documentado.
+El modelo subyacente es un text-to-image destilado para ocho pasos de muestreo sin guidance, lo que lo sitúa en la categoría de difusión rápida orientada a producción. El paquete se ofrece en dos variantes: una en float16 de unos 33,8 GB en disco y otra con las matrices en E4M3 (fp8) de unos 17,3 GB, lo que reduce a la mitad el espacio necesario a cambio de un error medible en la trayectoria de muestreo.
 
-Es relevante como caso de estudio de empaquetado y cuantizacion verificable: la model card publica tablas de desviacion numerica frente a la implementacion de referencia (`Krea2Pipeline` de diffusers) en lugar de cifras de calidad subjetiva. En el momento de la consulta el repositorio no tiene descargas ni likes, y el autor advierte explicitamente de que es una copia modificada, no un producto oficial de Krea y sin respaldo de la compania.
+Su relevancia es doble: por un lado, da acceso a Krea 2 Turbo desde un stack nativo en Rust sin depender de diffusers; por otro, documenta de forma cuantitativa la fidelidad numérica frente a la implementación de referencia, algo poco habitual en conversiones de pesos. La licencia es la Krea 2 Community License, con umbral de ingresos para uso comercial y obligación de filtrado de contenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card solo detalla los componentes: denoiser, mitad de lenguaje del codificador de texto Qwen3-VL, autoencoder de Qwen-Image y tokenizer) |
+| Arquitectura | Modelo de difusión text-to-image (denoiser) con codificador de texto Qwen3-VL (mitad lingüística) y autoencoder de Qwen-Image; detalles internos de bloques no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float16 (paquete completo en fp16) y FP8 E4M3 con una escala por canal de salida en las matrices, resto en float16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | krea-2-community-license (etiquetada como `other`); requiere aceptar el Krea 2 Community License Agreement y la Acceptable Use Policy |
-| Formato de pesos | paquete libwaifu: manifiesto YAML (`krea2-turbo.yaml`, `krea2-turbo-fp8.yaml`) mas sus partes de tensores; no se distribuye en safetensors ni GGUF |
-
-Datos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| ID en Hugging Face | ling0322/libwaifu-krea2-turbo |
-| Autor | ling0322 |
-| Modelo base | krea/Krea-2-Turbo |
-| Pipeline declarado | text-to-image |
-| Tamano del repositorio | 51,1 GB |
-| Paquete float16 en disco | 33,8 GB (aproximadamente 34 GB en la model card) |
-| Paquete FP8 en disco | 17,3 GB (aproximadamente 18 GB en la model card) |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-09-19 |
-| Ultima actualizacion | 2026-09-19 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; no se documenta ventana de texto) |
+| Tipos de cuantizacion | float16 (paquete completo) y fp8 E4M3 con una escala por tensor (matrices), resto en float16 |
+| Idiomas soportados | en |
+| Licencia | krea-2-community-license (Krea 2 Community License Agreement) |
+| Formato de pesos | paquete libwaifu: manifiesto YAML más partes de pesos; no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del denoiser ni el procedimiento de entrenamiento o destilacion de Krea 2 Turbo; solo se enumeran los bloques que viajan dentro del paquete: el denoiser, la mitad de lenguaje del codificador de texto Qwen3-VL, el autoencoder de Qwen-Image y el tokenizer. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o similares. Tampoco se indica el numero de parametros ni el tipo de bloque del denoiser (transformer de difusion u otra variante). Todo eso queda como "no disponible".
+La información disponible no detalla la arquitectura interna del denoiser (número de bloques, tipo de atención, dimensión latente). Lo que sí se especifica es la composición del paquete: un denoiser de difusión, un codificador de texto basado en la mitad lingüística de Qwen3-VL, un autoencoder heredado de Qwen-Image y el tokenizador correspondiente. El modelo está destilado para ocho pasos de muestreo sin guidance; el propio paquete declara esta configuración en su bloque `suggested`, y la model card advierte que treinta pasos con guidance cinco (la configuración típica de SDXL) producen una imagen quemada con cuatro veces más coste computacional.
 
-Lo que si esta documentado es la innovacion de empaquetado de esta copia. El paquete float16 mantiene todos los pesos en coma flotante de 16 bits; el paquete FP8 convierte las matrices a E4M3 con una unica escala por canal de salida y deja el resto de tensores en float16. El autoencoder no se cuantiza en ningun caso. El autor mide la desviacion respecto a `Krea2Pipeline` de diffusers partiendo de una trayectoria real de ocho pasos (no de `torch.randn`), y separa el error atribuible al formato numerico del error propio del port: en el paquete float16, la propia diferencia entre float16 y bfloat16 en la referencia mueve un paso de denoising 3,51e-2, mientras que el autoencoder a anchura completa coincide con la referencia en 1,9e-6. El modo de muestreo prescrito esta destilado a ocho pasos y sin guidance, y asi aparece en el bloque `suggested:` del manifiesto.
+No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; al ser un modelo de difusión, esos términos no aplican directamente. La innovación destacable de esta ficha no está en el entrenamiento sino en la conversión: la model card incluye una comparación numérica frente a `Krea2Pipeline` de diffusers sobre la misma trayectoria real de ocho pasos, con estados del codificador, un paso de denoising, la decodificación del autoencoder y el resultado extremo a extremo. Para el paquete float16, el error observado se atribuye principalmente a la diferencia entre tipos float más que a la conversión en sí.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales en ingles (`text-to-image`).
-- Inferencia destilada en ocho pasos de denoising y sin escala de guidance; no requiere la receta de 30 pasos con CFG de SDXL.
-- Empaquetado autocontenido: cada paquete incluye denoiser, codificador de texto, autoencoder y tokenizer, sin descargas adicionales para generar una imagen.
-- Ejecucion mediante CLI (`waifu draw -m krea2-turbo.yaml`).
-- Integracion programatica desde Rust: `Manifest::open`, `Krea2::from_manifest(Device::Cuda, Residency::Device, &manifest)` y `model.generate(...)`.
-- Seleccion de precision en el despliegue: float16 para maxima fidelidad, FP8 para restriccion de memoria o disco.
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo de generacion de imagenes).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
-- Capacidades multilingues: no; el idioma declarado es unicamente ingles.
-- Capacidad especial: ninguna adicional declarada (sin modo de razonamiento, sin vision de entrada, sin audio).
+- Generación de imágenes a partir de prompts de texto en inglés.
+- Muestreo destilado en ocho pasos sin guidance, lo que reduce el coste por imagen frente a pipelines de 20-30 pasos.
+- Paquete autocontenido: denoiser, codificador de texto, autoencoder y tokenizador en un único manifiesto, sin dependencias externas de pesos.
+- Dos variantes de precisión intercambiables (float16 y fp8) con el mismo código de carga.
+- Integración nativa con la librería libwaifu en Rust, con API de manifiesto y generación (`Manifest::open`, `Krea2::from_manifest`, `model.generate`).
+- Uso desde línea de comandos mediante `waifu draw -m krea2-turbo.yaml`.
+- No se documentan capacidades de tool calling, agentes, visión de entrada, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Generacion de ilustraciones en pipelines de Rust: el modelo se integra como crate nativo (`Krea2::from_manifest`) y evita depender de Python y diffusers en produccion, lo que simplifica el despliegue en servicios ya escritos en Rust.
-- Prototipado rapido desde linea de comandos: `waifu draw -m krea2-turbo.yaml` permite obtener una imagen en ocho pasos sin escribir codigo, util para validar prompts o comparar los dos paquetes antes de integrar nada.
-- Despliegue en GPUs con VRAM limitada: el paquete FP8 de 17,3 GB permite ejecutar el modelo en tarjetas de 24 GB, donde el paquete float16 de 33,8 GB no cabria sin recurrir a offload.
-- Servicios de generacion de imagenes bajo cuota de disco: alojar el paquete FP8 reduce el almacenamiento a la mitad (17,3 GB frente a 33,8 GB) y facilita el escalado horizontal con varias copias del modelo.
-- Verificacion de fidelidad numerica en portes y cuantizaciones: las tablas de desviacion por etapa (estados del codificador, paso de denoising, decodificacion, trayectoria completa) sirven como base para validar portes propios a otros runtimes o backends.
-- Investigacion sobre destilacion y regimen de muestreo: el modelo permite estudiar el comportamiento de una destilacion a ocho pasos sin guidance frente a la receta clasica con CFG, comparando resultado y coste computacional.
-- Cadena de post-produccion artistica: dado que el paquete FP8 produce "la misma escena dibujada algo distinta", puede usarse para exploracion de variaciones antes de fijar una semilla y regenerar en float16.
-- Escenarios de uso comercial condicionados: solo son validos por debajo del umbral de ingresos de la seccion 2.3 de la licencia y con filtrado de contenido desplegado segun la seccion 4.2.
+- Generación de ilustraciones para prototipado rápido: con ocho pasos sin guidance, el modelo permite iterar sobre prompts en segundos y evaluar composiciones antes de comprometerse a un render de mayor calidad con otro pipeline.
+- Integración en aplicaciones de escritorio o herramientas nativas en Rust: al exponer una API de manifiesto y carga en dispositivo (CUDA), encaja en software que no quiere arrastrar un stack de Python y diffusers.
+- Servicios de generación de imágenes con restricciones de almacenamiento: la variante fp8 de 17,3 GB reduce el espacio en disco y la huella de memoria a costa de un error de trayectoria mayor, adecuada cuando el hardware es el límite y no la fidelidad pixel a pixel.
+- Generación de arte conceptual y variaciones de personaje: el modelo base Krea 2 Turbo está orientado a ilustración; este paquete permite producir borradores de personajes y escenas para revisión humana.
+- Investigación sobre conversión de pesos y fidelidad numérica: la model card publica errores medidos frente a diffusers, lo que lo convierte en un caso de estudio para validar conversiones float16/fp8 en modelos de difusión.
+- Pipelines de contenido con filtrado obligatorio: la licencia exige despliegue con content filtering, de modo que encaja en entornos donde ya existe una capa de moderación de prompts y salidas.
+- Pruebas de regresión visual en CI: al ser determinista en su configuración recomendada y estar empaquetado con todas sus partes, puede usarse para comparar salidas entre versiones de la librería o del hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (ni FID, ni CLIP score, ni metricas MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo). Lo unico cuantificable que aporta la model card es la desviacion numerica frente a la implementacion de referencia de diffusers, medida sobre una trayectoria real de ocho pasos:
+No se han publicado resultados de benchmarks en la información disponible. La model card sí incluye una tabla de fidelidad numérica frente a la implementación de referencia de diffusers, medida sobre una trayectoria real de ocho pasos:
 
-| Etapa medida | Paquete float16 | Paquete FP8 |
+| Metrica | Paquete float16 | Paquete fp8 |
 |---|---|---|
-| Los doce estados capturados del codificador | 1,06e-2 | 4,39e-2 |
-| Un paso de denoising | 3,60e-2 | 5,62e-2 |
-| Decodificacion del autoencoder | 1,72e-3 | igual (no esta cuantizado) |
-| Ocho pasos, extremo a extremo | 9,94e-2 | 3,40e-1 |
+| Doce estados del codificador muestreados | 1,06e-2 | 4,93e-2 |
+| Un paso de denoising | 3,60e-2 | 5,02e-2 |
+| Decodificacion del autoencoder | 1,72e-3 | igual (no cuantizado) |
+| Ocho pasos, extremo a extremo | 9,94e-2 | 3,51e-1 |
 
-Controles de referencia citados en la model card:
-
-| Medida de control | Valor |
-|---|---|
-| Desviacion de un paso de denoising entre float16 y bfloat16 en la referencia | 3,51e-2 |
-| Coincidencia del autoencoder a anchura completa en el procesador frente a la referencia | 1,9e-6 |
+Como control, la propia ejecución float16 frente a bfloat16 de la referencia mueve el mismo paso de denoising 3,51e-2, y el autoencoder a ancho completo coincide con la referencia hasta 1,9e-6.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el paquete float16: aproximadamente 34 GB solo de pesos, por lo que se necesita una GPU de 40 GB o mas para mantener todo residente en dispositivo. Estimacion derivada del tamano en disco; la model card no publica cifras de VRAM.
-- VRAM estimada para el paquete FP8: aproximadamente 18 GB solo de pesos, lo que deja margen en GPUs de 24 GB. Estimacion derivada del tamano en disco.
-- GPUs recomendadas para float16: A100 40 GB/80 GB, H100, A6000 48 GB, RTX 6000 Ada 48 GB o superiores.
-- GPUs recomendadas para FP8: RTX 4090 24 GB, RTX 5090, L40S 48 GB, L4 y cualquier tarjeta con soporte de CUDA y al menos 24 GB.
-- Cabe en GPU de consumo: si, con el paquete FP8 en tarjetas de 24 GB; el paquete float16 no cabe en GPU de consumo de 24 GB o menos sin tecnicas adicionales de gestion de memoria.
-- Opciones de despliegue: libwaifu (CLI `waifu draw` y crate de Rust con `Device::Cuda`); `Krea2Pipeline` de diffusers se menciona como implementacion de referencia para comparar. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que ademas no son aplicables a un modelo de difusion de imagenes.
-- Latencia y throughput: no disponibles. El unico dato de coste indirecto es el numero de pasos de muestreo (ocho, sin guidance) al que esta destilado el modelo.
-- Almacenamiento: 33,8 GB para el paquete float16 y 17,3 GB para el FP8; el repositorio completo ocupa 51,1 GB.
+- VRAM estimada: no disponible de forma explícita. Como referencia de orden de magnitud, el paquete float16 ocupa 33,8 GB en disco y el fp8 17,3 GB; la carga completa en dispositivo requiere memoria al menos del orden del tamaño del paquete, más el espacio de activaciones y latentes.
+- GPU recomendadas: la model card solo menciona `Device::Cuda` en el ejemplo de Rust; no se especifican modelos concretos (A100, H100, RTX 4090) ni cantidades de memoria.
+- GPU de consumo: no confirmado. El paquete fp8 de 17,3 GB podría situarse en el rango de GPUs de consumo de 24 GB, pero la información disponible no lo garantiza.
+- Opciones de despliegue: librería libwaifu (Rust) y su CLI `waifu draw`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de difusión de este formato.
+- Latencia y throughput: no disponibles. Solo se indica que la configuración de ocho pasos sin guidance es aproximadamente cuatro veces más barata que treinta pasos con guidance cinco.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relacion | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ling0322/libwaifu-krea2-turbo (float16) | Este repositorio, paquete de 33,8 GB | no disponible | no disponible | Desviacion extremo a extremo de 9,94e-2 frente a la referencia | krea-2-community-license (other) | Hugging Face, 0 descargas |
-| ling0322/libwaifu-krea2-turbo (FP8) | Este repositorio, paquete de 17,3 GB | no disponible | no disponible | Desviacion extremo a extremo de 3,40e-1 | krea-2-community-license (other) | Hugging Face, 0 descargas |
-| krea/Krea-2-Turbo | Pesos originales de los que deriva esta copia | no disponible | no disponible | Referencia de comparacion (`Krea2Pipeline` de diffusers) | krea-2-community-license | Hugging Face, repositorio oficial de Krea |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| libwaifu-krea2-turbo (este) | no disponible | no disponible | ocho pasos sin guidance; error extremo a extremo 9,94e-2 (fp16) frente a diffusers | Krea 2 Community License | Hugging Face, formato libwaifu |
+| krea/Krea-2-Turbo (original) | no disponible | no disponible | referencia de diffusers | Krea 2 Community License | Hugging Face, pesos originales |
+| SDXL (referencia de la model card) | no disponible en esta ficha | no disponible | requiere ~30 pasos con guidance 5 | licencia abierta de Stability | amplia |
 
-No se dispone de datos de benchmarks ni de parametros de terceros (por ejemplo alternativas de generacion de imagen de la misma categoria) en la informacion proporcionada, por lo que no se puede establecer una comparativa cuantitativa con modelos externos.
+La model card solo establece comparaciones cualitativas con SDXL (configuración de muestreo) y cuantitativas con la implementación de diffusers de Krea 2 Turbo. No se dispone de datos de otros modelos de difusión rápida para una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que esta copia esta modificada, no es un producto oficial de Krea y no cuenta con el respaldo de Krea.
-- El repositorio figura con 0 descargas y 0 likes, por lo que no hay evidencia de uso en produccion ni mantenimiento por parte de terceros.
-- Licencia restrictiva: el uso comercial solo se permite por debajo del umbral de ingresos de la seccion 2.3 del Krea 2 Community License Agreement.
-- La seccion 4.2 de la licencia exige que cualquier despliegue de estos pesos incorpore filtrado de contenido; obviarlo incumple las condiciones.
-- El paquete FP8 no sale gratis: multiplica por cuatro el error en el codificador de texto y altera de forma medible la trayectoria de ocho pasos. La propia model card recomienda usarlo solo cuando la limitacion es de memoria o de tarjeta grafica.
-- El autoencoder no se cuantiza en el paquete FP8, por lo que no hay ahorro de error por esa via.
-- Riesgo de alucinacion: no disponible como metrica; en generacion de imagenes el fenomeno equivalente es la deriva semantica respecto al prompt, y no se publican evaluaciones al respecto.
-- Limitacion de idioma: los prompts deben ir en ingles; el modelo declara unicamente `en`.
-- Regimen de muestreo estrecho: la receta habitual de 30 pasos con guidance 5 produce, segun el autor, una imagen "quemada" con cuatro veces mas trabajo.
-- No se publican parametros totales, longitud de contexto del codificador de texto, ni cifras de VRAM, latencia o throughput; cualquier planificacion de capacidad debe hacerse por medicion propia.
-- No apto para tareas de texto, razonamiento, codigo, tool calling ni agentes; esas capacidades simplemente no existen en este modelo.
-- Los resultados de la busqueda web realizados no contienen informacion relevante sobre este modelo (las entradas devueltas tratan de temas ajenos), por lo que no se puede contrastar la informacion de la model card con fuentes independientes.
+- Es una copia modificada de los pesos originales: no es un producto oficial de Krea ni está respaldado por Krea.
+- La licencia Krea 2 Community License permite uso comercial solo por debajo del umbral de ingresos de la sección 2.3, y la sección 4.2 exige que todo despliegue de estos pesos incluya filtrado de contenido.
+- Solo soporta inglés; no se documentan otros idiomas.
+- El paquete fp8 introduce un error notablemente mayor: aproximadamente cinco veces más error en el codificador de texto y una trayectoria de ocho pasos mediblemente distinta (3,51e-1 frente a 9,94e-2). No debe elegirse cuando la fidelidad visual sea prioritaria.
+- Usar la configuración de SDXL (treinta pasos, guidance cinco) produce imágenes quemadas; hay que respetar los ocho pasos sin guidance.
+- No se documentan sesgos del modelo base ni tasas de alucinación; al ser un generador de imágenes, el riesgo relevante es la generación de contenido inapropiado, mitigado por el filtrado exigido por licencia.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, y el autor no ofrece garantías de mantenimiento.
+- No hay información sobre requisitos mínimos de VRAM ni sobre latencia real en hardware concreto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ling0322/libwaifu-krea2-turbo
-- Modelo base oficial: https://huggingface.co/krea/Krea-2-Turbo
-- Repositorio libwaifu: https://github.com/ling0322/libwaifu
-- Documentacion tecnica de la arquitectura (`docs/krea2.md`): https://github.com/ling0322/libwaifu/blob/main/docs/krea2.md (ruta indicada en la model card)
-- Licencia Krea 2 Community: https://krea.ai/krea-2-licensing
-- Politica de uso aceptable: https://www.krea.ai/krea-2-use-policy
-- Ficheros de licencia y aviso incluidos en el repositorio: `LICENSE.pdf` y `NOTICE`
+- Modelo base original: https://huggingface.co/krea/Krea-2-Turbo
+- Repositorio de libwaifu: https://github.com/ling0322/libwaifu
+- Documentación de la arquitectura Krea 2 en libwaifu: `docs/krea2.md` del repositorio anterior
+- Licencia Krea 2: https://krea.ai/krea-2-licensing
+- Política de uso aceptable: https://www.krea.ai/krea-2-use-policy

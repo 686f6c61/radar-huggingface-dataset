@@ -2,87 +2,87 @@
 
 ## Resumen
 
-`ivanajanickova/synpred` es un repositorio alojado en Hugging Face por la usuaria ivanajanickova, publicado el 8 de octubre de 2026. La model card se limita a declarar la licencia MIT y no incluye ningún dato técnico: no hay pipeline declarado, no se especifican idiomas, no se detalla arquitectura, número de parámetros, formato de pesos ni procedimiento de entrenamiento. El repositorio acumula 0 descargas y 0 "likes" en el momento de la consulta, por lo que no hay evidencia pública de uso ni de validación por parte de terceros.
+SYNPRED es un modelo de aprendizaje multimodal basado en un VAE (autoencoder variacional) diseñado para predicción clínica, concretamente para predecir respuesta patológica completa (pCR) en cáncer de mama a partir de imágenes DCE-MRI y datos de expresión génica. Lo desarrolla ivanajanickova y se publica bajo licencia MIT. No es un modelo de lenguaje: es un modelo de investigación clínica con pesos entrenados sobre las cohortes BreastDCEDL e I-SPY2.
 
-El nombre del repositorio coincide con SYNPRED, un marco de aprendizaje multimodal presentado en un artículo de MICCAI 2026 por los mismos responsables de la cuenta. Ese trabajo describe un modelo generativo basado en un VAE multimodal que aprende representaciones latentes estructuradas y desenlazadas para predicción clínica: separa características compartidas entre modalidades, características complementarias específicas de cada modalidad y características residuales independientes del objetivo de predicción. Es importante subrayar que la vinculación entre el repositorio de Hugging Face y ese artículo no está confirmada en la propia model card; se trata de una inferencia basada en la coincidencia de nombre y autoría.
+La innovación principal es la partición del espacio latente de cada modalidad en tres componentes: latentes compartidos relevantes para la tarea (fusion), latentes específicos de modalidad relevantes para la tarea (uni) e latentes específicos de instancia (inst). Con la configuración del paper (z_dim=256, z_cls_dim=16), esos componentes son 16 + 16 + 224 dimensiones. Para la predicción, las posteriores relevantes para la tarea se combinan mediante producto de expertos, de forma que un mismo clasificador funciona con entrada solo de imagen, solo de RNA o multimodal.
 
-Existe además una colisión de nombres con SynPred, una herramienta registrada en bio.tools orientada a la predicción de efectos de combinaciones de fármacos en cáncer mediante ensembles de aprendizaje automático y profundo. Se trata de un proyecto distinto, con otro dominio de aplicación, y no debe confundirse con el repositorio aquí descrito.
+El repositorio (2,3 GB) contiene código de entrenamiento, evaluación y fine-tuning, checkpoints preentrenados para cinco semillas (rep_0 a rep_4) y un notebook de demostración. El modelo es relevante para investigadores que trabajan en fusión multimodal con datos clínicos heterogéneos y con cohorts de tamaño limitado, donde el manejo explícito de modalidades ausentes es un requisito práctico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el articulo asociado describe un VAE multimodal, sin confirmar que corresponda a este repositorio) |
+| Arquitectura | VAE multimodal con espacio latente particionado (fusion / uni / inst) y producto de expertos para predicción |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo no generativo de texto) |
+| Tipos de cuantizacion | no disponible (pesos en formato PyTorch .pt) |
+| Idiomas soportados | no aplica |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se listan archivos de pesos en la informacion proporcionada) |
+| Formato de pesos | PyTorch (.pt: model_best_auc.pt, model.pt) |
+| Dimension latente total (z_dim) | 256 |
+| Dimension latente de clase (z_cls_dim) | 16 (16 fusion + 16 uni + 224 inst) |
+| Entradas | DCE-MRI (proyecciones MIP T0 early y late, 256x256, escala [0,1]) y expresión génica RNA (GEO GSE194040, 990 genes) |
+| Salida | Probabilidad de pCR (clasificación binaria) |
+| Cohorte | BreastDCEDL / I-SPY2 (I-SPY1 y Duke para la rama de imagen) |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio no aporta información sobre arquitectura, datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO. Tampoco se declara el framework utilizado (PyTorch, TensorFlow, JAX) ni si el repositorio contiene pesos, código de entrenamiento o únicamente artefactos auxiliares.
+SYNPRED es un VAE multimodal en el que cada modalidad dispone de un encoder que devuelve `(mu, logvar)` y un decoder que reconstruye a partir de un tensor latente. El espacio latente se divide en tres bloques: latentes compartidos relevantes para la tarea (fusion), que se combinan entre modalidades mediante una mezcla de expertos; latentes específicos de modalidad relevantes para la tarea (uni); e latentes específicos de instancia (inst). La predicción se realiza combinando las posteriores relevantes para la tarea con un producto de expertos, lo que permite reutilizar el mismo clasificador con imagen sola, RNA solo o ambas modalidades.
 
-El artículo de MICCAI 2026 titulado "SYNPRED: A Synergistic Approach to Multimodal Learning for Clinical Prediction" describe un marco generativo multimodal que aprende representaciones latentes estructuradas para predicción clínica. El modelo desenlaza de forma explícita tres bloques de características: (1) compartidas entre modalidades, (2) complementarias o específicas de cada modalidad y (3) residuales, independientes del objetivo de predicción. Esta separación busca mejorar la interpretabilidad y la transferibilidad frente a enfoques que solo modelan la información común. No se dispone de detalles adicionales sobre el volumen de datos, la estrategia de optimización ni el tipo de modalidades médicas empleadas, y no hay confirmación de que este repositorio contenga dicho modelo.
+El preentrenamiento se ejecuta durante 300 épocas por semilla y la selección de checkpoint se hace por AUROC de validación de una sonda lineal multimodal, seguida de una evaluación congelada sobre el test. Después se hace fine-tuning con cabezas MLP para predicción multimodal, solo imagen y solo RNA. El RNA se carga desde el fichero de expresión génica de GEO GSE194040, se transpone una vez, se imputan valores ausentes por media y se aplica log1p y z-scoring. Los pacientes sin RNA (I-SPY1 y Duke) se marcan con `rna_missing=True` y se usan solo en la rama de imagen. El repositorio incluye además una interfaz genérica (`generic/`) para entrenar con cualquier encoder/decoder de PyTorch que siga el contrato `(mu, logvar)`.
 
 ## Capacidades
 
-- No se declara ninguna capacidad en la información disponible. El repositorio no especifica pipeline de Hugging Face, por lo que no puede confirmarse que sea un modelo de lenguaje, un modelo de visión, un modelo multimodal ni una librería de inferencia.
-- No hay evidencia de soporte de *tool calling* ni *function calling*.
-- No hay evidencia de soporte de agentes ni de razonamiento multi-paso.
-- No se especifican capacidades multilingües.
-- Si el repositorio se correspondiera con el marco SYNPRED del artículo de MICCAI, su función sería la predicción clínica a partir de representaciones multimodales desenlazadas, no la generación de texto. Esta correspondencia no está verificada.
+- Predicción binaria de respuesta patológica completa (pCR) en cáncer de mama a partir de imagen DCE-MRI y/o expresión génica.
+- Fusión multimodal con manejo explícito de modalidades ausentes: el mismo clasificador opera con imagen sola, RNA solo o ambas.
+- Extracción de representaciones latentes desentangled (compartidas, específicas de modalidad y específicas de instancia) útiles para análisis y ablaciones.
+- Reconstrucción de entradas a través del decoder del VAE.
+- Evaluación congelada mediante sonda lineal sobre el espacio latente.
+- Fine-tuning de cabezas MLP específicas por configuración de modalidad.
+- Interfaz genérica para adaptar la arquitectura a otros encoders/decoders de PyTorch y otras tareas de clasificación.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-Los casos siguientes son hipotéticos y se derivan exclusivamente del artículo asociado al nombre SYNPRED. No deben darse por válidos sin verificar previamente el contenido real del repositorio.
-
-- Predicción de variables clínicas a partir de datos multimodales (por ejemplo, combinaciones de imagen médica y variables tabulares): el marco descrito desenlaza características compartidas y específicas de cada modalidad, lo que permitiría aislar qué señal aporta cada fuente de datos a la predicción.
-- Investigación en interpretabilidad de modelos clínicos: al separar características residuales independientes del objetivo, el modelo facilitaría el análisis de qué componentes latentes son informativos y cuáles actúan como ruido respecto a la tarea.
-- Integración en estudios de validación retrospectiva sobre cohortes hospitalarias, siempre que se disponga de acceso a los datos y de los pesos del modelo, que no están confirmados en el repositorio.
-- Reproducción de resultados académicos: un investigador podría partir del repositorio para replicar los experimentos del artículo, si finalmente contiene el código o los pesos necesarios.
-- Transferencia a nuevas modalidades médicas: la separación entre información compartida y específica facilitaría adaptar el modelo a una modalidad adicional sin degradar las representaciones ya aprendidas, según la motivación del artículo.
-- Punto de partida para *benchmarking* interno de modelos de predicción clínica multimodal frente a alternativas supervisadas clásicas.
+- Predicción de pCR en ensayos clínicos: dado un paciente con DCE-MRI y perfil de expresión génica, el modelo estima la probabilidad de respuesta patológica completa antes del tratamiento, lo que puede apoyar la estratificación de cohortes en estudios de neoadyuvancia.
+- Investigación en fusión multimodal con cohorts pequeñas: el diseño de latentes compartidos y específicos permite estudiar cuánta información aporta cada modalidad y qué parte de la señal es común, mediante las ablaciones de `model.latents` (style_cls, mm_cls, style_mm, none).
+- Análisis de pacientes con modalidad incompleta: en cohortes donde el RNA no está disponible (I-SPY1, Duke), la rama de imagen con `rna_missing=True` permite obtener predicciones sin descartar pacientes.
+- Reproducción de resultados académicos: los scripts `pretrain.py`, `evaluate.py`, `finetune.py` y `summarize.py` permiten reproducir la Tabla 1 del paper con cinco semillas y obtener intervalos de confianza bootstrap sobre AUROC.
+- Desarrollo de pipelines de investigación clínica: el notebook `demo_breastdcedl.ipynb` sirve como plantilla para inspeccionar dataloaders, reconstrucciones, curvas ROC y predicciones sobre imágenes de test.
+- Adaptación a otras tareas de clasificación clínica: la interfaz `generic/` permite reutilizar el esquema de latentes particionados con otros encoders (por ejemplo, MLP sobre variables tabulares) y otras etiquetas binarias.
+- Evaluación comparativa de checkpoints: la selección por AUROC de validación y la evaluación congelada facilitan comparar el checkpoint de mejor AUROC frente al de última época con un protocolo fijo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la Tabla 1 (AUROC medio de test con intervalo de confianza bootstrap al 95 % sobre cinco semillas) y la Tabla 2 (ablaciones de latentes), pero no incluye los valores numéricos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se especifica el tamaño del modelo ni el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. No puede determinarse sin conocer el número de parámetros.
-- Opciones de despliegue: no disponible. El repositorio no declara pipeline de Hugging Face ni integración con vLLM, llama.cpp, Ollama o TGI. Si el proyecto correspondiera al marco de investigación descrito en el artículo, el despliegue típico sería mediante scripts de PyTorch en un entorno de experimentación, no mediante un servidor de inferencia de propósito general.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El modelo opera sobre proyecciones 2D de 256x256 y vectores de expresión de 990 genes, por lo que la huella es muy inferior a la de un modelo de lenguaje; el tamaño del repo (2,3 GB) incluye checkpoints de cinco semillas, no un único modelo.
+- GPU recomendadas: no especificadas por el autor. Dado el tamaño de las entradas, una GPU consumer con suficiente memoria para PyTorch debería bastar; el autor no publica requisitos mínimos.
+- Cabe en GPU consumer: previsiblemente sí, aunque no hay confirmación explícita en la documentación.
+- Opciones de despliegue: scripts de PyTorch del propio repositorio (`pretrain.py`, `evaluate.py`, `finetune.py`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. El autor incluye un modo de comprobación rápida del entorno con `--epochs 2 --device cpu`.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada, dado que el repositorio no define una tarea, un tamaño ni una arquitectura verificables. La única comparación posible es aclaratoria, entre proyectos que comparten el nombre SynPred y que no deben confundirse:
-
-| Proyecto | Naturaleza | Dominio | Estado en la informacion disponible |
-|---|---|---|---|
-| ivanajanickova/synpred (Hugging Face) | Repositorio sin model card técnica; contenido no verificado | No determinado | 0 descargas, 0 likes, licencia MIT |
-| SYNPRED (articulo MICCAI 2026) | VAE multimodal con representaciones latentes desenlazadas | Prediccion clinica | Publicado como articulo cientifico; vinculacion con el repositorio no confirmada |
-| SynPred (bio.tools) | Ensembles de ML y DL para sinergia de farmacos | Oncologia / farmacologia | Herramienta registrada; proyecto independiente |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (VAE multimodal para predicción clínica con DCE-MRI y expresión génica) ni datos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía de contenido técnico: no permite evaluar el modelo, reproducirlo ni integrarlo en producción con garantías.
-- No se confirma que el repositorio contenga pesos utilizables. Podría tratarse de un repositorio de prueba, un marcador de posición o un contenedor sin artefactos publicados.
-- Cero descargas y cero interacciones: no existe validación comunitaria, informes de errores ni evidencia de mantenimiento.
-- Riesgo de confusión con la herramienta SynPred de bio.tools, que pertenece a otro dominio y tiene otro propósito. Citar una por otra invalidaría cualquier evaluación técnica.
-- La licencia MIT es permisiva y permite uso comercial, pero se aplica al contenido publicado, que es prácticamente inexistente. No hay declaración de licencia sobre datos de entrenamiento ni sobre modelos derivados.
-- Si el proyecto se corresponde con el marco de predicción clínica del artículo, cualquier aplicación en entorno sanitario requeriría validación regulatoria y clínica independiente, además de cumplimiento de normativa de protección de datos de salud (RGPD y normativa aplicable). No se declara ninguna de estas garantías.
-- No se especifican sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas porque no se dispone de información sobre el comportamiento del modelo.
-- La fecha de creación y actualización es el 8 de octubre de 2026, sin actualizaciones posteriores registradas.
+- Modelo de investigación clínica: no está validado para uso diagnóstico ni para toma de decisiones clínicas; requiere validación externa antes de cualquier aplicación real.
+- Los datos de pacientes no se redistribuyen; es necesario obtenerlos bajo los términos de uso aplicables (BreastDCEDL / I-SPY2, GEO GSE194040), lo que condiciona la reproducibilidad.
+- Dependencia de la correspondencia de identificadores de paciente: si los IDs de RNA no coinciden con los de imagen, el número de pacientes con RNA por split puede ser 0 y el entrenamiento multimodal queda inválido; el propio autor advierte de este fallo silencioso.
+- El RNA se imputa por media y se normaliza con log1p y z-scoring, lo que introduce supuestos sobre la distribución de los datos y puede sesgar la rama génica en cohortes con valores ausentes.
+- Cohorte limitada y heterogénea (I-SPY2 con RNA; I-SPY1 y Duke solo imagen), lo que restringe la generalización a otras poblaciones y protocolos de adquisición.
+- Riesgo de sobreajuste en cohorts pequeñas: el autor usa cinco semillas e intervalos bootstrap precisamente por la variabilidad entre ejecuciones.
+- No es un modelo generativo de texto: no dispone de capacidades de razonamiento lingüístico, tool calling ni agentes, y no debe evaluarse con benchmarks de lenguaje.
+- Licencia MIT para el código y los pesos, sin restricciones comerciales explícitas en la documentación, pero el uso sobre datos clínicos queda sujeto a la normativa aplicable de protección de datos y a los términos de las cohorts originales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ivanajanickova/synpred
-- Articulo SYNPRED en MICCAI 2026 (PDF): https://papers.miccai.org/miccai-2026/paper/2011_paper.pdf
-- Articulo SYNPRED en Springer (PDF): https://link.springer.com/content/pdf/10.1007/978-3-032-38172-9_56.pdf
-- Perfil de GitHub de la autora: https://github.com/ivanajanickova
-- SynPred en bio.tools (proyecto distinto, colision de nombre): https://bio.tools/synpred
+- Hugging Face: https://huggingface.co/ivanajanickova/synpred
+- Repositorio de código y checkpoints: incluido en el propio repo de Hugging Face (carpetas `scripts/`, `configs/`, `splits/`, `generic/`, `examples/`, `pretrained_checkpoints/`, notebook `demo_breastdcedl.ipynb`)
+- Dataset de expresión génica: GEO GSE194040 (https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE194040)
+- Cohorte BreastDCEDL / I-SPY2: no disponible en la información proporcionada (el autor remite a los términos de uso de los datos originales)

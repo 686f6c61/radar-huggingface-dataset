@@ -48,7 +48,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 47,
+  "downloads_30d": 50,
   "trending_score": 0,
   "parameters": 5104297504,
   "parameters_human": "5.10B",
@@ -69,10 +69,40 @@
   "renamed_at": null,
   "benchmarks": [
     {
+      "task": "Multimodal GUI Grounding",
+      "dataset": "ScreenSpot-v2 Stratified (n=200, 100 macOS)",
+      "metric": "Overall Point-in-BBox Accuracy",
+      "value": 62.5
+    },
+    {
+      "task": "Multimodal GUI Grounding",
+      "dataset": "ScreenSpot-v2 Stratified (n=200, 100 macOS)",
+      "metric": "macOS Point-in-BBox Accuracy",
+      "value": 65
+    },
+    {
+      "task": "Multimodal GUI Grounding",
+      "dataset": "ScreenSpot-v2 Stratified (n=200, 100 macOS)",
+      "metric": "Windows Point-in-BBox Accuracy",
+      "value": 67.5
+    },
+    {
+      "task": "Multimodal GUI Grounding",
+      "dataset": "ScreenSpot-v2 Stratified (n=200, 100 macOS)",
+      "metric": "Web Point-in-BBox Accuracy",
+      "value": 55
+    },
+    {
+      "task": "Multimodal GUI Grounding",
+      "dataset": "ScreenSpot-v2 Stratified (n=200, 100 macOS)",
+      "metric": "Mobile Point-in-BBox Accuracy",
+      "value": 55
+    },
+    {
       "task": "Multimodal Browser Automation",
       "dataset": "Multimodal-Mind2Web (test_task + test_website, n=120)",
       "metric": "Step Success Rate",
-      "value": 80
+      "value": 79.17
     },
     {
       "task": "Multimodal Browser Automation",
@@ -90,25 +120,25 @@
       "task": "Agentic Function Calling",
       "dataset": "BFCL v3 (simple + multiple, n=150)",
       "metric": "AST Accuracy",
-      "value": 89.33
+      "value": 86.67
     },
     {
       "task": "Agentic Function Calling",
       "dataset": "BFCL v3 (simple + multiple, n=150)",
       "metric": "Function Name Accuracy",
-      "value": 99.33
+      "value": 98.67
     },
     {
       "task": "Unix/Bash Command Generation",
       "dataset": "NL2SH-ALFA Test (n=225)",
       "metric": "Token F1",
-      "value": 59.33
+      "value": 60.96
     },
     {
       "task": "Unix/Bash Command Generation",
       "dataset": "NL2SH-ALFA Test (n=225)",
       "metric": "Primary Command Match",
-      "value": 67.11
+      "value": 72.89
     },
     {
       "task": "Unix/Bash Command Generation",
@@ -120,31 +150,19 @@
       "task": "macOS Automation (AppleScript + Native CLI)",
       "dataset": "macOS Automation Held-Out Suite (n=60)",
       "metric": "Overall Token F1",
-      "value": 64.43
+      "value": 63.37
     },
     {
       "task": "macOS Automation (AppleScript + Native CLI)",
       "dataset": "macOS Automation Held-Out Suite (n=60)",
       "metric": "AppleScript Token F1",
-      "value": 63.87
+      "value": 62.55
     },
     {
       "task": "macOS Automation (AppleScript + Native CLI)",
       "dataset": "macOS Automation Held-Out Suite (n=60)",
       "metric": "Primary Command Match",
-      "value": 76.67
-    },
-    {
-      "task": "Multimodal GUI Grounding",
-      "dataset": "ScreenSpot-v2 Stratified (n=200, 100 macOS)",
-      "metric": "Overall Point-in-BBox Accuracy",
-      "value": 7
-    },
-    {
-      "task": "Multimodal GUI Grounding",
-      "dataset": "ScreenSpot-v2 Stratified (n=200, 100 macOS)",
-      "metric": "macOS Point-in-BBox Accuracy",
-      "value": 8
+      "value": 73.33
     }
   ],
   "sources": []

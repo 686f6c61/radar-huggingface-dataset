@@ -2,83 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-PaxOptima es un modelo publicado en Hugging Face por el usuario Austriani bajo licencia Apache 2.0. Por la nomenclatura del identificador, se trata presumiblemente de un derivado o ajuste fino de la familia Qwen, con una arquitectura de mezcla de expertos (MoE) de 35 mil millones de parametros totales y aproximadamente 3 mil millones de parametros activos por token. El sufijo "Unbound-PaxOptima" sugiere una variante afinada o modificada por el autor, aunque la model card no aporta ninguna descripcion tecnica al respecto.
+Qwen4-35B-A3B-Unbound-PaxOptima es una cuantizacion GGUF del modelo Qwen4-35B-A3B-Unbound, publicada por el usuario Austriani bajo licencia Apache 2.0. Se trata de una variante afinada del modelo base nokeepai/Qwen4-35B-A3B-Unbound, que a su vez deriva de la familia Qwen4 con arquitectura de mezcla de expertos (MoE). El modelo combina atencion lineal hibrida con Gated DeltaNet, atencion dispersa y un esquema de 256 expertos del que se activan 8 enrutados mas uno compartido por token.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye informacion sobre arquitectura, datos de entrenamiento, capacidades, idiomas soportados ni resultados de benchmarks. La model card publicada se reduce a la declaracion de licencia Apache 2.0, sin texto descriptivo adicional. El modelo acumula cero descargas y cero likes en el momento de la consulta, lo que indica que no ha sido validado ni utilizado por la comunidad.
+La publicacion se centra en la cuantizacion optimizada para ik_llama.cpp mediante tecnicas iqk, trellis-quant e imatrix, con el objetivo declarado de liderar en divergencia KL (kld-leader) frente a otras cuantizaciones del mismo modelo. El repositorio ocupa 33,4 GB y acumula 888 descargas, lo que indica un interes moderado pero real dentro de la comunidad de inferencia local.
 
-Esta ficha se redacta con caracter informativo y con advertencias explicitas sobre la ausencia de datos verificables. Cualquier evaluacion de calidad, rendimiento o idoneidad para produccion debe considerarse no disponible hasta que el autor publique documentacion tecnica o artefactos de evaluacion.
+Es relevante ahora porque ofrece una via para ejecutar un modelo MoE de gran contexto (hasta 1M de tokens segun las etiquetas) en hardware de consumo mediante cuantizacion agresiva, algo que las versiones en precision completa no permiten. No obstante, conviene senalar que la model card esta dominada por contenido de estilo y no incluye datos tecnicos verificables sobre entrenamiento o evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere transformer MoE) |
-| Parametros totales | 35B (segun el identificador del repositorio; no confirmado en la model card) |
-| Parametros activos | 3B (segun el identificador del repositorio; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con atencion lineal hibrida (Gated DeltaNet), atencion dispersa y gated residual |
+| Parametros totales | 56.376.690.560 (56,4 mil millones, segun safetensors) |
+| Parametros activos | 8 expertos enrutados mas 1 compartido por token (total de 256 expertos); numero exacto de parametros activos no disponible |
+| Longitud de contexto | Hasta 1M de tokens (segun etiquetas de la model card) |
+| Tipos de cuantizacion | GGUF con esquemas iqk, trellis-quant e imatrix (variantes concretas no detalladas) |
+| Idiomas soportados | Ingles y multilingue (segun metadatos); lista completa no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (libreria ik_llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador "Qwen4-35B-A3B" apunta a un modelo de la familia Qwen con arquitectura de mezcla de expertos, con 35B parametros totales y 3B activos, un patron habitual en las variantes eficientes de esa familia. Sin embargo, no hay confirmacion oficial en el repositorio, ni datos sobre el numero de expertos, el enrutador, la dimension oculta o el numero de capas.
+La arquitectura declarada combina atencion lineal hibrida basada en Gated DeltaNet con atencion dispersa, un diseno orientado a reducir el coste computacional en contextos muy largos frente a la atencion cuadratica clasica. El componente MoE emplea 256 expertos con activacion de 8 enrutados mas uno compartido por token, lo que mantiene el coste de inferencia acotado pese al elevado numero total de parametros. Se anaden innovaciones como gated residual, embeddings n-gram y prediccion multi-token (MTP), habituales en las arquitecturas recientes de Qwen.
 
-Tampoco se dispone de informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o ajuste supervisado. El sufijo "Unbound-PaxOptima" no viene acompanado de explicacion alguna en la model card, por lo que no es posible determinar que modificaciones introduce respecto al modelo base del que derive.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La model card del autor se limita a etiquetas y estilos visuales, sin detallar el proceso de cuantizacion mas alla de mencionar el uso de imatrix y los esquemas iqk y trellis-quant. Tampoco se documenta el proceso de "abliteration" que sugiere la etiqueta abliterated, ni el ajuste que da lugar al sufijo Unbound.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay confirmacion de soporte de tool calling ni function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de idiomas soportados.
-- No hay confirmacion de modo de razonamiento extendido, vision, audio ni otras modalidades.
-- No hay confirmacion de capacidades de generacion de codigo o matematicas.
+- Generacion de texto conversacional y multilingue, con enfasis en ingles.
+- Razonamiento multi-paso y cadenas de pensamiento (etiquetas think segun las etiquetas del modelo).
+- Procesamiento de contexto largo, con soporte declarado de hasta 1M de tokens.
+- Capacidades de codigo y matematicas inferidas de la familia Qwen4, aunque no verificadas en la informacion disponible.
+- Soporte de tool calling y function calling no confirmado en la documentacion proporcionada.
+- Capacidad de agente y razonamiento multi-paso no confirmada explicitamente.
+- Modo "uncensored" y "abliterated": el autor indica que se han eliminado restricciones de rechazo, lo que afecta al comportamiento en temas sensibles.
+- Prediccion multi-token (MTP) como mecanismo de decodificacion.
 
 ## Casos de uso
 
-- Evaluacion exploratoria en entornos de investigacion: el modelo puede descargarse y probarse en un sandbox para determinar empiricamente sus capacidades, dado que no existe documentacion publica al respecto.
-- Pruebas de integracion con frameworks de inferencia: util para verificar si los pesos cargan correctamente en vLLM, llama.cpp o TGI, aunque se desconoce el formato de pesos disponible.
-- Comparacion de variantes de la familia Qwen: si se confirma que deriva de un modelo Qwen MoE, podria emplearse en estudios comparativos frente al modelo base, siempre que se validen los resultados con benchmarks propios.
-- Prototipado interno sin requisitos de produccion: al estar bajo Apache 2.0, permite experimentacion sin restricciones de uso comercial, aunque la falta de evaluacion desaconseja su despliegue en entornos reales.
-- Ajuste fino adicional: si los pesos son compatibles con las herramientas estandar, podria servir como punto de partida para un fine-tuning propio, previa verificacion de la arquitectura real.
-- Docencia y formacion: puede utilizarse como ejemplo de repositorio con documentacion insuficiente para ilustrar buenas practicas de publicacion de modelos.
+- Inferencia local en estaciones de trabajo: la cuantizacion GGUF permite ejecutar un MoE de 56,4 mil millones de parametros totales en GPUs de consumo, algo inviable con pesos en precision completa.
+- Procesamiento de documentos extensos: el contexto declarado de hasta 1M de tokens facilita el analisis de libros, expedientes o bases de codigo completas en una sola pasada.
+- Generacion de codigo asistida: la arquitectura MoE con activacion dispersa reduce el coste por token, adecuada para autocompletado y refactorizacion en entornos con recursos limitados.
+- Experimentacion con tecnicas de cuantizacion: el modelo sirve como banco de pruebas para comparar esquemas iqk, trellis-quant e imatrix en terminos de divergencia KL.
+- Chat conversacional sin filtros: la variante abliterated esta pensada para escenarios de investigacion donde se requiere ausencia de rechazos, siempre con las cautelas legales oportunas.
+- Despliegue en ik_llama.cpp: integracion directa con dicha libreria para servidores de inferencia ligeros y compatibles con endpoints.
+- Evaluacion comparativa de cuantizaciones: util para medir el impacto de la cuantizacion en la calidad frente al modelo base Unbound.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la etiqueta kld-leader, que sugiere un buen comportamiento en divergencia KL frente a otras cuantizaciones, pero no se aportan cifras concretas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa para un modelo de 35B parametros totales, en cuantizacion de 4 bits se requeririan aproximadamente 18-20 GB, y en 8 bits en torno a 35-38 GB, aunque estos calculos no estan confirmados por el autor ni por artefactos de cuantizacion publicados.
-- GPU recomendadas: no disponible. Para un modelo de este tamano en precision completa (bf16), serian necesarias del orden de 70 GB de VRAM, lo que implica GPUs de clase A100 80GB o H100.
-- Compatibilidad con GPU de consumo: no confirmada. Si se publicasen cuantizaciones GGUF de 4 bits, podria caber en una RTX 4090 (24 GB) o en una RTX 3090, pero no hay artefactos de este tipo en el repositorio.
-- Opciones de despliegue: no disponible. No se especifica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repositorio GGUF ocupa 33,4 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos cuantizados, mas overhead de contexto y KV cache.
+- GPU recomendadas: A100 40 GB o H100 para contexto largo sin cuantizacion adicional; RTX 4090 (24 GB) queda por debajo del tamano del repo y requeriria variantes mas agresivas o descarga parcial a RAM.
+- GPU de consumo: posible en RTX 3090/4090 solo con cuantizaciones mas pequenas que las publicadas o mediante offloading a memoria del sistema.
+- Opciones de despliegue: ik_llama.cpp (libreria principal), llama.cpp y potencialmente Ollama si acepta el formato GGUF generado.
+- Latencia y throughput: no disponibles. La activacion de 8+1 expertos por token deberia mantener el coste por token por debajo de un modelo denso de 56B, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Austriani/Qwen4-35B-A3B-Unbound-PaxOptima | 35B totales / 3B activos (segun identificador) | no disponible | Apache 2.0 | Hugging Face, sin documentacion |
-| Modelo base Qwen de referencia (MoE de ~30B) | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound-PaxOptima | 56,4B (MoE, 8+1 activos) | 1M (declarado) | Apache 2.0 | GGUF | Hugging Face |
+| Qwen4-35B-A3B-Unbound (base) | 56,4B (MoE) | 1M (declarado) | Apache 2.0 | safetensors | Hugging Face |
+| Otras cuantizaciones del mismo modelo | 56,4B (MoE) | 1M (declarado) | Apache 2.0 | GGUF | Hugging Face |
 
-No es posible establecer una comparativa rigurosa con modelos alternativos porque no se dispone de datos verificables sobre arquitectura, contexto ni rendimiento de este repositorio. Se recomienda consultar las fichas oficiales de la familia Qwen para obtener referencias reales.
+No se dispone de datos de rendimiento comparativo entre estas variantes, por lo que la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card no describe arquitectura, entrenamiento, datos ni capacidades, lo que impide cualquier evaluacion previa al despliegue.
-- Cero descargas y cero likes: el modelo no ha sido validado por la comunidad, por lo que no existen reportes independientes de calidad o comportamiento.
-- Riesgo elevado de alucinacion y comportamiento impredecible: sin informacion sobre alineacion, no es posible estimar la fiabilidad de las respuestas.
-- Sesgos desconocidos: al no documentarse la composicion del dataset de entrenamiento, no se pueden identificar sesgos de genero, idioma, cultura o dominio.
-- Idiomas no confirmados: se desconoce si el modelo soporta castellano u otros idiomas distintos del ingles.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias sobre los pesos ni sobre su procedencia; conviene verificar que el modelo base del que derive tenga una licencia compatible.
-- Nombre potencialmente enganoso: el identificador sugiere una variante de la familia Qwen, pero no hay confirmacion de que los pesos correspondan realmente a esa arquitectura; cargarlos en frameworks que esperen esa estructura podria fallar.
-- No apto para produccion sin evaluacion previa: cualquier uso en entornos reales requiere una bateria de pruebas propia que cubra calidad, latencia, seguridad y sesgos.
+- La model card no aporta informacion tecnica verificable sobre entrenamiento, evaluacion ni proceso de cuantizacion; gran parte del contenido es estilo visual.
+- El modelo esta marcado como abliterated y uncensored, lo que implica ausencia de filtros de rechazo y riesgos legales y eticos en produccion.
+- La etiqueta not-for-all-audiences y nsfw indica contenido potencialmente inapropiado; no apto para entornos sin moderacion.
+- Riesgo de alucinacion no cuantificado; al no haber benchmarks, no puede estimarse su fiabilidad.
+- El contexto de 1M de tokens es una declaracion del autor sin verificacion independiente; el rendimiento real en contextos extremos puede degradarse.
+- La licencia Apache 2.0 permite uso comercial, pero la naturaleza abliterated puede contravenir politicas de proveedores cloud o plataformas.
+- El modelo base Qwen4-35B-A3B-Unbound no esta documentado en la informacion proporcionada, lo que impide conocer su procedencia exacta y sus sesgos.
+- El uso de ik_llama.cpp limita la portabilidad frente a llama.cpp estandar u otras librerias.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Austriani/Qwen4-35B-A3B-Unbound-PaxOptima
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados a este modelo en la informacion disponible.
+- Hugging Face: https://huggingface.co/Austriani/Qwen4-35B-A3B-Unbound-PaxOptima
+- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio ik_llama.cpp: no disponible en la informacion proporcionada

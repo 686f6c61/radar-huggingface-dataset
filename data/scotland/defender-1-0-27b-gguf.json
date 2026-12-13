@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "Scotland/Defender-1.0-27B-GGUF",
+  "slug": "scotland-defender-1-0-27b-gguf",
+  "author": "Scotland",
+  "url": "https://huggingface.co/Scotland/Defender-1.0-27B-GGUF",
+  "created_at": "2026-12-13T20:06:21.000Z",
+  "updated_at": "2026-12-13T20:21:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "cybersecurity",
+    "defensive-security",
+    "vulnerability-reproduction",
+    "tool-use",
+    "agent",
+    "sft",
+    "dpo",
+    "qwen3",
+    "qwen35",
+    "llama-cpp",
+    "quantized",
+    "llmrs",
+    "text-generation",
+    "base_model:blackboxai-org/defender-1.0-27b",
+    "base_model:quantized:blackboxai-org/defender-1.0-27b",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26895998464,
+  "parameters_human": "26.90B",
+  "storage_bytes": 102611149268,
+  "storage_human": "102.6 GB",
+  "context_length": 262144,
+  "base_model": "blackboxai-org/defender-1.0-27b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Scotland - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Scotland",
+      "snippet": "[20] The mainland of Scotland is broadly divided into three regions: the Highlands, a mountainous region in the north and north-west; …"
+    },
+    {
+      "title": "Scotland | History, Capital, Map, Flag, Population, & Facts | Britannica",
+      "url": "https://www.britannica.com/place/Scotland",
+      "snippet": "1 day ago · Scotland is the most northerly of the four parts of the United Kingdom, occupying about one-third of the island of Great …"
+    },
+    {
+      "title": "VisitScotland - Scotland's National Tourist Organisation",
+      "url": "https://www.visitscotland.com/",
+      "snippet": "Get all the information you need for your trip to Scotland! Discover new places to visit, find amazing things to do, pick your ideal …"
+    },
+    {
+      "title": "Geography of Scotland - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Geography_of_Scotland",
+      "snippet": "Scotland has an incomparable variety of geology for an area of its size. The oldest rocks of Scotland are the Lewisian gneisses, …"
+    },
+    {
+      "title": "The Official Gateway to Scotland | Scotland.org",
+      "url": "https://www.scotland.org/",
+      "snippet": "The official gateway to Scotland provides information on Scottish culture and living, working, studying, visiting, and doing business in …"
+    }
+  ]
+}

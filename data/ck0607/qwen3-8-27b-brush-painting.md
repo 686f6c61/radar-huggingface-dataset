@@ -2,92 +2,86 @@
 
 ## Resumen
 
-CK0607/qwen3.8-27b-brush-painting es un conjunto de adaptadores LoRA de rango 16 publicados por el usuario CK0607 sobre el modelo base Qwen/Qwen3.8-27B. Se distribuye exclusivamente como adaptadores PEFT (no incluye los pesos del modelo base ni el estado del optimizador) y esta etiquetado con la pipeline `image-text-to-text`, es decir, esta pensado para tareas de entrada multimodal imagen + texto con salida de texto. La model card del autor lo describe como "reference painting adapters", checkpoints experimentales orientados a un dominio artistico concreto (pintura), con hashes verificados y revision base fijada en `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`.
+Qwen3.8-27B-brush-painting es un conjunto de adaptadores LoRA de rango 16 publicados por el usuario CK0607 sobre el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo completo, sino de checkpoints de tipo PEFT (Parameter-Efficient Fine-Tuning) que modifican el comportamiento del modelo base para tareas de generacion de imagen a texto, segun declara la etiqueta de pipeline del repositorio. El autor lo presenta explicitamente como un trabajo experimental y advierte que la evaluacion es de desarrollo y no establece una calidad general equiparable a la de un artista humano.
 
-El interes tecnico del repositorio es limitado pero claro: sirve como ejemplo de adaptacion ligera de un modelo multimodal grande a un dominio visual especifico sin reentrenar el modelo completo, y como artefacto reproducible (revision base fijada, hashes verificados, ausencia de estado de optimizador). El propio autor advierte de que la evaluacion es "developmental" y que no establece calidad de nivel profesional.
+El interes de esta ficha es limitado pero relevante para quien investigue el ecosistema de adaptadores sobre la familia Qwen3.8: el repositorio ocupa 35,3 GB, un tamano desproporcionado para un LoRA de rango 16, lo que sugiere que puede contener los pesos del modelo base o artefactos adicionales junto a los adaptadores. La model card es extremadamente escueta y no aporta informacion sobre datos de entrenamiento, hiperparametros, composicion del dataset ni resultados de evaluacion.
 
-La informacion publica es muy escasa: el repositorio acumula 0 descargas y 0 likes, no declara idiomas soportados, no publica resultados de benchmarks y no detalla el dataset de entrenamiento ni la composicion del mismo. Cualquier dato sobre la arquitectura interna del modelo base, su ventana de contexto o su rendimiento debe consultarse en la ficha del modelo base, que no forma parte de este repositorio.
+La licencia declarada es Apache 2.0, lo que facilita su reutilizacion comercial, aunque al depender del modelo base Qwen/Qwen3.8-27B conviene verificar la licencia de este ultimo. No se dispone de informacion sobre idiomas soportados ni sobre el rendimiento real del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) de rango 16 sobre el modelo base Qwen/Qwen3.8-27B; arquitectura interna del modelo base no disponible |
-| Parametros totales | No disponible (el repositorio, de 4,4 GB, contiene unicamente adaptadores; no se especifica el numero de parametros del modelo base fusionado) |
+| Arquitectura | Adaptadores LoRA (rango 16) sobre transformer Qwen3.8-27B; arquitectura del base no disponible en la informacion proporcionada |
+| Parametros totales | No disponible (adaptadores PEFT; el base es de 27B segun su denominacion) |
+| Parametros activos | No aplica (no se indica que el base sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors sin cuantizar; la cuantizacion aplicable depende del modelo base) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
-| Revision del modelo base | `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0` |
-| Rango de LoRA | 16 |
-| Estado del optimizador incluido | No |
-| Pipeline declarada | image-text-to-text |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT); repo de 35,3 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base Qwen/Qwen3.8-27B ni sobre el procedimiento de entrenamiento de estos adaptadores. Los unicos datos verificables en la informacion proporcionada son: se trata de checkpoints LoRA de rango 16, se han publicado como adaptadores PEFT independientes (sin estado del optimizador), la revision base esta fijada explicitamente y cada checkpoint incluye hashes verificados y su identidad de modelo.
+El artefacto es un conjunto de checkpoints LoRA de rango 16, tal y como declara el autor en la model card. Se aplican sobre la revision 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0 del modelo Qwen/Qwen3.8-27B. Los adaptadores son de tipo "adapter-only": no incluyen estado del optimizador, lo que reduce el peso respecto a un checkpoint de entrenamiento completo, pero complica la reanudacion de un entrenamiento.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset (mas alla de la referencia generica a "painting" en el nombre y la descripcion), ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. Tampoco se documentan innovaciones tecnicas de inferencia (decodificacion especulativa, atencion lineal, etc.). El propio autor califica la evaluacion como "developmental" y aclara que no establece calidad de nivel de artista profesional, lo que sugiere un proceso de validacion limitado o interno.
+No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El autor indica que cada checkpoint tiene hashes verificados e identidad de modelo comprobada, y que la evaluacion es de desarrollo. La etiqueta de pipeline image-text-to-text sugiere que el adaptador se entrena para tareas multimodales de entrada de imagen y salida de texto, aunque no se detalla la tarea concreta ni el formato de los datos.
 
 ## Capacidades
 
-- Generacion de texto a partir de entradas multimodales (imagen + texto), segun la pipeline declarada `image-text-to-text`.
-- Adaptacion de dominio al ambito de la pintura: el nombre del repositorio y la descripcion "reference painting adapters" indican un ajuste orientado a contenido pictorico.
-- Capacidad de carga como adaptador PEFT sobre un modelo base concreto, con revision fijada y hashes verificados (reproducibilidad del artefacto).
-- Comportamiento especifico heredado del modelo base: no documentado en este repositorio.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Modo "thinking", vision adicional, audio u otras capacidades especiales: no disponible. La unica capacidad confirmada por metadatos es la entrada de imagen y texto.
+- Generacion de texto condicionada por imagen, segun la etiqueta de pipeline image-text-to-text del repositorio.
+- Especializacion tematica orientada a pintura ("brush painting"), aunque el autor no describe el alcance exacto ni la calidad esperada.
+- Aplicable sobre el modelo base Qwen3.8-27B mediante carga de adaptadores PEFT.
+- Soporte de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Analisis y catalogacion de obras pictoricas: dado que el adaptador esta entrenado sobre referencias de pintura, puede emplearse para generar descripciones textuales estructuradas de imagenes de cuadros en flujos de digitalizacion de colecciones o archivos artisticos, siempre que se valide previamente su calidad sobre el corpus concreto.
-- Asistencia a artistas y estudiantes de bellas artes: uso como copiloto que comenta composicion, paleta o estilo a partir de una imagen de referencia, aprovechando la especializacion de dominio del adaptador.
-- Accesibilidad de contenido visual artistico: generacion de descripciones en texto para personas con discapacidad visual en museos, catalogos digitales o aplicaciones de visitas guiadas, sujeto a revision humana por el riesgo de alucinacion.
-- Etiquetado y enriquecimiento de datasets artisticos: preanotacion de metadatos (estilo, tematica, tecnica aparente) en pipelines de curación de datos, con validacion posterior.
-- Experimentacion en investigacion sobre adaptacion eficiente: el repositorio sirve como caso de estudio reproducible de LoRA de rango 16 sobre un modelo multimodal grande, con revision base y hashes fijados, para comparar estrategias de fine-tuning ligero.
-- Prototipado de producto en el sector cultural: pruebas de concepto para asistentes conversacionales que responden a fotografias de obras enviadas por el usuario, antes de invertir en un fine-tuning a mayor escala.
-- Investigacion sobre sesgos en modelos multimodales aplicados al arte: analisis de como un adaptador de dominio modifica las descripciones generadas segun escuela, epoca o procedencia de la obra.
-
-En todos los casos hay que tener en cuenta que no existe evaluacion publica de calidad y que el modelo base debe obtenerse por separado.
+- Prototipado de adaptadores multimodales: usar estos checkpoints como punto de partida para experimentar con LoRA de rango 16 sobre Qwen3.8-27B en tareas de imagen a texto, aprovechando que son adapter-only y se pueden cargar sobre el base sin duplicar pesos.
+- Investigacion sobre estilos artisticos: evaluar si el adaptador modifica el estilo de las descripciones generadas a partir de imagenes de pintura, comparando salidas con y sin adaptador sobre el mismo base.
+- Reproducibilidad de experimentos: los hashes verificados y la revision fijada del base permiten replicar exactamente el entorno de inferencia en un laboratorio.
+- Base para fine-tuning adicional: al ser adaptadores de rango bajo, se pueden combinar o seguir entrenando con nuevos datos sin reentrenar el modelo completo, aunque la falta de estado del optimizador obliga a reiniciar el entrenamiento.
+- Evaluacion comparativa de tecnicas PEFT: sirve como ejemplo de publicacion de adaptadores con identidad verificada, util para estudiar buenas practicas de empaquetado y trazabilidad.
+- Docencia y formacion: ilustra como se estructura un repositorio PEFT sobre un modelo grande y que metadatos conviene incluir (base_model, revision, hashes) para que otros puedan reutilizarlo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la evaluacion es de caracter "developmental" y que no establece calidad de nivel de artista general. No se proporcionan cifras de MMLU, HumanEval, GSM8K ni de metricas especificas de tareas imagen-texto (por ejemplo, VQAv2, MMMU o similares).
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la evaluacion es de desarrollo y que no establece una calidad general equiparable a la de un artista.
 
 ## Requisitos de hardware
 
-Las cifras de esta seccion son estimaciones derivadas del tamano indicado en el nombre del modelo base (27B) y del tamano del repositorio (4,4 GB de adaptadores); no proceden de documentacion oficial del autor.
-
-- VRAM para el adaptador: despreciable en terminos relativos (4,4 GB en disco); el coste real lo determina el modelo base.
-- VRAM estimada para el modelo base a 27B: aproximadamente 54 GB en bf16/fp16, en torno a 27 GB en int8 y entre 14 y 18 GB en cuantizacion de 4 bits (estimacion orientativa, no confirmada).
-- GPU recomendadas para precision completa: A100 80 GB, H100 80 GB o configuraciones multi-GPU equivalentes.
-- GPU de consumo: con cuantizacion de 4 bits podria caber en una RTX 4090 (24 GB) o RTX 3090 (24 GB) de forma ajustada; no hay confirmacion de que el modelo base soporte estas cuantizaciones.
-- Opciones de despliegue: vLLM o TGI para servir el modelo base fusionado con el adaptador; llama.cpp y Ollama solo si existen pesos GGUF del modelo base, no disponibles en este repositorio. La carga del adaptador requiere PEFT y la revision base indicada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible para el adaptador. Para el modelo base de 27B, en cuantizacion de 4 bits se necesitarian aproximadamente 14-16 GB, y en 16 bits alrededor de 54 GB, como estimacion orientativa; no confirmado en la informacion proporcionada.
+- GPU recomendadas: no disponible. Para el base de 27B en precision completa se requeririan GPU de 80 GB (A100, H100); en cuantizacion podria caber en RTX 4090 (24 GB) o RTX 3090.
+- Compatibilidad con GPU de consumo: no confirmada para este adaptador; depende del base y de la cuantizacion elegida.
+- Opciones de despliegue: carga mediante la libreria PEFT sobre el base; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no estan confirmadas para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion verificable sobre el modelo base Qwen/Qwen3.8-27B (parametros efectivos, contexto, benchmarks, licencia del base), por lo que no es posible establecer una comparacion rigurosa con alternativas de la misma categoria. Tampoco se conocen otros adaptadores publicos directamente comparables (mismo modelo base, mismo dominio pictorico) a partir de la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| CK0607/qwen3.8-27b-brush-painting | LoRA rango 16 sobre base de 27B | No disponible | Apache 2.0 | Hugging Face | Experimental, sin benchmarks |
+| Qwen/Qwen3.8-27B (base) | 27B | No disponible | No disponible | Hugging Face | Modelo completo sin especializar |
+| Otros adaptadores LoRA sobre Qwen | Variable | Depende del base | Variable | Hugging Face | No se dispone de comparaciones directas |
+
+No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el autor califica la evaluacion como "developmental" y advierte de que no establece calidad de nivel profesional. No debe usarse en produccion sin una evaluacion propia.
-- Artefacto incompleto por diseno: contiene solo adaptadores LoRA; requiere descargar el modelo base Qwen/Qwen3.8-27B en la revision `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0` para poder ejecutarse.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta; no hay informes independientes de calidad ni de fallos.
-- Dataset de entrenamiento no documentado: se desconoce la procedencia de las imagenes de pintura usadas, lo que impide evaluar sesgos de estilo, epoca, escuela artistica o procedencia geografica.
-- Riesgo de alucinacion: al tratarse de un modelo generativo de texto sobre imagenes, puede inventar detalles sobre autorias, tecnicas, fechas o iconografia. En aplicaciones de catalogacion o divulgacion exige revision humana.
-- Idioma: no se declaran idiomas soportados; no hay garantia de calidad en castellano.
-- Contexto: longitud de contexto no disponible, lo que impide planificar conversaciones multi-turno largas o entradas con muchas imagenes.
-- Licencia de los adaptadores: apache-2.0, permisiva para uso comercial, pero la licencia del modelo base es independiente y no se especifica en la informacion disponible; hay que verificarla antes de cualquier uso comercial.
-- Ausencia de benchmarks: no hay ninguna cifra publicada que permita justificar decisiones de adopcion.
+- Model card muy escueta: no documenta datos de entrenamiento, hiperparametros ni metodologia de evaluacion.
+- El autor reconoce que la evaluacion es de desarrollo y no garantiza calidad a nivel de artista.
+- Riesgo de alucinacion inherente al modelo base; no cuantificado para este adaptador.
+- Sesgos conocidos: no documentados.
+- Idiomas soportados: no disponibles, lo que impide garantizar un comportamiento correcto en castellano u otros idiomas.
+- Licencia Apache 2.0 declarada para el adaptador, pero el uso comercial depende tambien de la licencia del modelo base Qwen/Qwen3.8-27B, que debe verificarse por separado.
+- El tamano del repositorio (35,3 GB) es anomalo para un LoRA de rango 16 y puede incluir artefactos no documentados; conviene inspeccionar los ficheros antes de descargarlo.
+- Al ser adapter-only sin estado del optimizador, no se puede reanudar un entrenamiento previo de forma directa.
+- No hay garantia de compatibilidad con versiones futuras del base distintas de la revision indicada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/CK0607/qwen3.8-27b-brush-painting
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Paper o documentacion tecnica: no disponible
-- Repositorio de codigo o demo: no disponible
-- La busqueda web realizada no devolvio enlaces relevantes sobre este modelo ni sobre su modelo base (los resultados obtenidos correspondian a sitios de reserva de vuelos y no guardan relacion con el contenido de esta ficha).
+- Documentacion de PEFT: https://huggingface.co/docs/peft
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

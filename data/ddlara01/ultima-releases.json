@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ddlara01/ultima-releases · Hugging Face",
-      "url": "https://huggingface.co/ddlara01/ultima-releases",
-      "snippet": "ddlara01 / ultima-releases like 0 License:other Model card FilesFiles and versions xet Community Copy to bucket new Ultima — instaladores (beta) v0.2.0"
-    },
-    {
-      "title": "AI Model Release Tracker - Latest Releases | LM Market Cap",
-      "url": "https://lmmarketcap.com/tools/model-release-tracker",
-      "snippet": "Track the latest AI model releases from OpenAI, Anthropic, Google, Meta, DeepSeek and more. New model launches, version updates, and feature additions."
-    },
-    {
-      "title": "Latest AI Model Releases — August 2026",
-      "url": "https://aireleasetracker.com/latest",
-      "snippet": "The newest AI model releases as of August 2026. Most recent: Qwen3.8-27B by Qwen on Aug 14 2026. Track every new frontier model from OpenAI, Anthropic, Google DeepMind, Meta, SpaceXAI, DeepSeek, Mistral, and Moonshot AI — updated continuously."
-    },
-    {
-      "title": "AI Model Releases Timeline: Latest Launches with Dates",
-      "url": "https://www.promptzone.com/ai-model-releases",
-      "snippet": "AI Model Releases Timeline: Latest Launches with Dates AI Model Releases 2026 Timeline A chronological timeline of major AI model releases across 2025 and 2026 — LLMs, reasoning models, open-weights families, and image & video generators, each with its date, why it mattered, and the official announcement. Newest model launches — live"
-    },
-    {
-      "title": "AI Model Release Tracker — Evertune",
-      "url": "https://models.evertune.ai/",
-      "snippet": "Track every major AI model release from OpenAI, Anthropic, Google, Meta, DeepSeek, and more. Updated daily with release dates, descriptions, and official announcements."
-    }
-  ]
+  "sources": []
 }

@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Metamask Launches New Routes Via Connext as Cross-Chain",
-      "url": "https://beincrypto.com/metamask-launches-new-routes-via-connext/",
-      "snippet": "Jun 17, 2023 · Metamask has introduced new cross-chain bridges, made possible through the implementation of the Connext …Read more"
-    }
-  ]
+  "sources": []
 }

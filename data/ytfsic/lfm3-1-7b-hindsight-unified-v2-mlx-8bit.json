@@ -5,7 +5,7 @@
   "author": "ytfsic",
   "url": "https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-MLX-8bit",
   "created_at": "2026-12-12T19:48:23.000Z",
-  "updated_at": "2026-12-12T20:03:49.000Z",
+  "updated_at": "2026-12-12T21:57:01.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 1728801536,
   "parameters_human": "1.73B",

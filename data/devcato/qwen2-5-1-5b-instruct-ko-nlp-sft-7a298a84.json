@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Devcato/qwen2.5-1.5b-instruct-ko-nlp-sft-7a298a84",
+  "slug": "devcato-qwen2-5-1-5b-instruct-ko-nlp-sft-7a298a84",
+  "author": "Devcato",
+  "url": "https://huggingface.co/Devcato/qwen2.5-1.5b-instruct-ko-nlp-sft-7a298a84",
+  "created_at": "2026-12-13T19:06:41.000Z",
+  "updated_at": "2026-12-13T19:07:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "lora",
+    "text-generation",
+    "ko",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3103360755,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Supported Models and Datasets — swift 4.7.0.dev0 documentation",
+      "url": "http://go/v1/AcD1hCNoyT1hax7s1AFs3UUYzeQdXeudHhohBInkg7bFVXfnQrmWQsquKT4k3jrAefQ7wAAkaK6p2Mys10Dw2miVn2MpIVij2KWXuzAjscjAjrDgdtg32V45kXJYghQ5oUFgvIxqSZiUqbU_if8TU53AOIh80docdB4bVz7TbK8F2siGGdvAfLWgZENx0sWPrzKEwCFgmYfkrBhFTr0c7d5PHOE9m0DuCjwYlwhbxOfN9FGW0HPV9id_aF3sDA-LZvZsXeLq_gs",
+      "snippet": "Qwen/Qwen2.5-1.5B-Instruct · qwen2 · qwen2_5 · hermes · transformers>=4.37 · ✓ · - · Qwen/Qwen2.5-1.5B-Instruct"
+    }
+  ]
+}

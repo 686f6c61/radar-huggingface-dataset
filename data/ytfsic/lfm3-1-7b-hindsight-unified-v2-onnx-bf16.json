@@ -5,7 +5,7 @@
   "author": "ytfsic",
   "url": "https://huggingface.co/ytfsic/LFM3-1.7B-Hindsight-Unified-v2-ONNX-BF16",
   "created_at": "2026-12-12T19:49:09.000Z",
-  "updated_at": "2026-12-12T20:03:53.000Z",
+  "updated_at": "2026-12-12T21:57:04.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 158,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

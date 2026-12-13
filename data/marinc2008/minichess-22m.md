@@ -2,100 +2,96 @@
 
 ## Resumen
 
-MiniChess-22M es un modelo transformer de ajedrez de 21,78 millones de parámetros entrenado desde cero por el desarrollador independiente Marinc2008 (Michele Progetto). El modelo predice movimientos y evaluación de posiciones a partir de representaciones 2D del tablero, incorporando sesgo posicional relativo y una variante del mecanismo Smolgen de Lc0 (Leela Chess Zero). Se distribuye como pesos PyTorch, ONNX y safetensors, y se acompaña de un motor UCI propio escrito en C++20 sobre ONNX Runtime con CUDA Graph.
+MiniChess-22M (denominado internamente MiniChessFormer-2D v2.5) es un transformer de ajedrez de 21,78 millones de parámetros entrenado desde cero por el desarrollador independiente Marinc2008. No es un modelo de lenguaje: es un modelo de política (policy) que recibe una posición de ajedrez codificada en 2D y predice el siguiente movimiento, pensado para integrarse en un motor UCI propio escrito en C++20 con ONNX Runtime y búsqueda MCTS. Su relevancia radica en que demuestra que un transformer pequeño, entrenado en una única GPU de portátil (RTX 5050, 8 GB de VRAM, con un pico de 3,67 GB), puede alcanzar un nivel de juego competitivo cuando se combina con búsqueda y tablas de finales Syzygy de 5 piezas.
 
-La relevancia del proyecto está en su escala de entrenamiento: se entrenó íntegramente en una única GPU de portátil (RTX 5050 Laptop, 8 GB de VRAM, con un pico de 3,67 GB) sobre un dataset de 30 millones de posiciones. A pesar de ese tamaño reducido, la versión v2.1 alcanza un 70,04 % de acierto en 10 000 puzles de Lichess en modo solo política (Elo estimado 1798) y un 96,80 % con búsqueda MCTS de 800 nodos (Elo 2694), lo que lo convierte en un caso de estudio interesante sobre eficiencia en modelos especializados pequeños.
+El modelo emplea un sesgo posicional relativo 2D y un mecanismo de atención estilo Smolgen (inspirado en Leela Chess Zero), lo que supone una evolución respecto a la versión 1D anterior. Sobre un mismo dataset de 30 millones de posiciones, la v2.5 mejora la precisión top-1 frente a Stockfish del 24,89 % al 31,20 % y eleva el rendimiento en puzles de Lichess del 26,90 % (Elo 1043) al 70,04 % (Elo 1798) en modo solo política.
 
-El modelo no es un modelo de lenguaje general: no procesa texto libre ni mantiene conversaciones. Su dominio es exclusivamente el ajedrez, y su uso previsto es como motor de ajedrez o como componente de evaluación/política dentro de pipelines de búsqueda.
+La ficha se centra en el uso del modelo como componente de un motor de ajedrez, no como generador de texto: no procesa lenguaje natural ni tiene capacidades conversacionales. Los pesos se distribuyen en formato safetensors y ONNX, con soporte para TensorRT, y la licencia es MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con sesgo posicional relativo 2D y Smolgen estilo Lc0 |
-| Parámetros totales | 21,78 M (v2.1); 22,19 M (v1) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (se distribuyen pesos completos en safetensors, ONNX y PyTorch) |
-| Idiomas soportados | no disponible (dominio ajedrez, sin procesamiento de lenguaje natural) |
+| Arquitectura | Transformer con sesgo posicional relativo 2D y atención estilo Smolgen (Lc0) |
+| Parametros totales | 21,78 M (v2.5); 22,19 M en la v1 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada = una posición de ajedrez, no secuencia de texto) |
+| Tipos de cuantizacion | FP16 en TensorRT; FP8/INT8 evaluados y descartados por caída de precisión por debajo del 99 % top-1 |
+| Idiomas soportados | no aplica (modelo de ajedrez, sin procesamiento de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX, PyTorch (checkpoint) |
+| Formato de pesos | safetensors, ONNX; también PyTorch y TensorRT |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder especializado en ajedrez. La versión v2.1 (`MiniChessFormer-2D`) sustituye la codificación 1D de la v1 por un sesgo posicional relativo 2D sobre el tablero, complementado con una implementación del mecanismo Smolgen de Leela Chess Zero, que genera sesgos de atención dependientes de la posición. El modelo produce dos cabezas: una política (distribución sobre movimientos legales) y una evaluación de posición, siguiendo el esquema habitual de AlphaZero/Lc0.
+El modelo es un transformer codificador que opera sobre una representación 2D del tablero, con sesgos de posición relativa en dos dimensiones y un módulo de atención global tipo Smolgen que genera los sesgos de atención a partir de un embedding de la posición. Esta combinación permite capturar relaciones espaciales entre casillas sin depender de una secuencia lineal de 64 tokens, que era el enfoque de la versión 1D anterior.
 
-El entrenamiento se realizó desde cero sobre un dataset de 30 millones de posiciones (el mismo para v1 y v2.1, lo que permite una comparación controlada). No se documentan en la información disponible detalles sobre composición del dataset, uso de RLHF/DPO (no aplicable en este dominio) ni número exacto de tokens o pasos. La innovación técnica destacable es la viabilidad del entrenamiento completo en una GPU de consumo con 8 GB de VRAM, con un pico de 3,67 GB, lo que sugiere un diseño cuidadoso de memoria (batch pequeño, posiblemente gradient checkpointing o precisión mixta).
+El entrenamiento se realizó desde cero sobre un dataset de 30 millones de posiciones etiquetadas con movimientos de Stockfish, en una única RTX 5050 Laptop con 8 GB de VRAM (pico de 3,67 GB). No se documenta en la información disponible el uso de RLHF, DPO ni fine-tuning con datos humanos; el objetivo es una pérdida de entropía cruzada supervisada sobre el movimiento jugado por el profesor. La innovación destacable es la eficiencia: un modelo de 21,78 M de parámetros que cabe en GPUs de consumo y que, combinado con MCTS de 800 a 1600 nodos, alcanza Elo estimados de 2694 a 2810 en puzles de Lichess.
 
 ## Capacidades
 
-- Predicción de política: distribución de probabilidad sobre movimientos legales en una posición dada.
-- Evaluación de posición: estimación de valor de la posición para cada bando.
-- Integración con búsqueda MCTS: el motor C++20 implementa MCTS con c_puct dinámico estilo Lc0, resolución exacta de mate y parada temprana inteligente.
-- Motor UCI: el repositorio incluye un motor compatible con UCI que usa ONNX Runtime con CUDA Graph.
-- Inferencia en CPU y GPU: los pesos ONNX permiten despliegue sin CUDA.
-- Resolución de puzles de táctica: capacidad demostrada en el conjunto de puzles de Lichess.
-- Sin soporte de tool calling, agentes, visión, audio ni capacidades multilingües: es un modelo de dominio único.
+- Predicción de movimiento (policy) dada una posición de ajedrez codificada en 2D.
+- Evaluación implícita de posiciones a través de la distribución de probabilidad sobre movimientos legales.
+- Integración con búsqueda MCTS en un motor UCI en C++20 con ONNX Runtime y CUDA Graph.
+- Soporte de tablas de finales Syzygy de 5 piezas mediante Fathom.
+- Gestión de tiempo UCI (parámetros wtime/btime).
+- Exportación a ONNX y TensorRT, con inferencia FP16 validada.
+- Rendimiento de generación de movimientos (Perft) de 185 M NPS en el motor asociado.
+- No soporta tool calling, agentes, razonamiento multi-paso en lenguaje natural ni capacidades multilingües.
 
 ## Casos de uso
 
-- Motor de ajedrez local: desplegar el motor UCI incluido en el repositorio para análisis de partidas o juego contra humanos, aprovechando su bajo consumo de VRAM (3,67 GB en entrenamiento, previsiblemente menos en inferencia).
-- Análisis de partidas y comentario automático: usar la cabeza de evaluación para puntuar posiciones y la política para señalar movimientos candidatos, integrándolo en herramientas de análisis tipo GUI de ajedrez.
-- Entrenamiento de jugadores: generar puzles y soluciones con la política y verificar con MCTS, útil para crear sets de práctica personalizados.
-- Investigación en eficiencia de transformers: servir como banco de pruebas para estudiar sesgos posicionales 2D y Smolgen en modelos pequeños, dado que el autor publica JSONs crudos y registro de fallos.
-- Benchmarking de motores: comparar el rendimiento de MCTS con distintos números de nodos (800 frente a 1600) sobre el mismo modelo para estudiar la curva de escalado de búsqueda.
-- Despliegue en entornos con recursos limitados: al caber en GPUs de consumo y ofrecer ONNX, puede ejecutarse en portátiles o servidores modestos para servicios de análisis de ajedrez.
-- Educación y divulgación: el repositorio incluye interfaz web y código C++20, lo que facilita su uso en talleres sobre AlphaZero y MCTS.
+- Motor de ajedrez de escritorio: el modelo se integra en el binario UCI del proyecto para jugar partidas contra humanos o motores, con gestión de reloj y tablas de finales; su tamaño reducido permite distribuirlo como ejecutable de Windows.
+- Análisis de partidas y puzles: con MCTS de 800 nodos alcanza un 96,80 % de acierto en los 10 000 puzles de Lichess, lo que lo hace útil para entrenadores o plataformas que necesiten sugerir movimientos con justificación de búsqueda.
+- Entrenamiento de ajedrecistas: al ejecutarse en GPUs de consumo (RTX 5050, 8 GB), puede desplegarse localmente en portátiles para sesiones de práctica sin conexión.
+- Investigación en IA para juegos: sirve como banco de pruebas reproducible para estudiar sesgos posicionales 2D frente a codificaciones 1D, con código y registro de fallos publicados.
+- Despliegue en entornos con recursos limitados: los 3,67 GB de pico de VRAM y la exportación a TensorRT FP16 (6,99k NPS con batch 32) permiten servir el motor en GPUs de gama media.
+- Comparación de motores y benchmarking: el proyecto incluye scripts de `fastchess` a reloj igualado contra Stockfish 3000 y 3150, útil para validar variantes de arquitectura o cuantización.
+- Aplicaciones educativas y web: el repositorio incluye una interfaz web que puede usarse para demostraciones interactivas del motor.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (mismo dataset de 30 M para v1 y v2.1):
-
-| Métrica | v1 (1D) | v2.1 (2D) |
+| Métrica | v1 (1D, 6H) | v2.5 (MiniChessFormer-2D) |
 |---|---|---|
 | Parámetros / VRAM pico | 22,19 M / 4,10 GB | 21,78 M / 3,67 GB |
-| Val loss / precisión top-1 frente a Stockfish | 5,2474 / 24,89 % | 4,7487 / 31,20 % |
+| Val Loss / Top-1 Stockfish Acc | 5,2474 / 24,89 % | 4,7487 / 31,20 % |
 | Puzles Lichess 10k (solo política, 0 nodos) | 26,90 % (Elo 1043) | 70,04 % (Elo 1798) |
-| Puzles Lichess + MCTS 800 nodos (500 puzles) | — | 96,80 % (Elo 2694) |
-| Puzles Lichess + MCTS 1600 nodos (500 puzles) | — | 98,00 % (Elo 2810) |
-| Contra Stockfish 2400–2700 (30 partidas, 5000 sims) | 18,5/30 (Elo MLE 2643) | 29,5/30 (10-0 contra 2700) |
-| Contra Stockfish 3000 / 3150 / 3190 (30 partidas, 5000 sims) | — | 17,0/30 (Elo MLE 3163 ± 129; 5,0/10 contra 3190) |
-
-No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es un modelo de lenguaje.
+| Puzles Lichess + MCTS C++20 (800 nodos) | no disponible | 96,80 % (Elo 2694) |
+| Puzles Lichess + MCTS C++20 (1600 nodos) | no disponible | 98,00 % (490/500, Elo 2810) |
+| Nodos fijos vs Stockfish (5k sims vs 50 ms, 30 partidas) | 2643 MLE | 3163 ± 129 MLE (5,0/10 vs SF 3190) |
+| `fastchess` a reloj igualado (60s+0,6s, Syzygy) | no disponible | resultados contra SF 3000 y SF 3150 marcados como `[SCORE_SF3000]` y `[SCORE_SF3150]` en la model card (valores no publicados) |
+| TensorRT 11.5 Blackwell sm_120 (B=32) | no disponible | FP16: 6,99k NPS (99,7 % top-1); FP8/INT8 rechazados (<99 %) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento usó 3,67 GB de pico, por lo que la inferencia debería requerir bastante menos (probablemente por debajo de 1–2 GB en FP32 con los 21,78 M de parámetros, más el estado de MCTS).
-- GPU recomendadas: cualquier GPU con soporte CUDA para el motor ONNX Runtime con CUDA Graph; el autor entrenó en una RTX 5050 Laptop (8 GB).
-- Cabe en GPU de consumo: sí, con margen amplio; también es viable en CPU mediante ONNX Runtime.
-- Opciones de despliegue: el motor UCI propio en C++20 con ONNX Runtime; los pesos PyTorch y safetensors permiten integración en scripts Python personalizados. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este dominio).
-- Latencia y throughput: el motor reporta 184,9 M NPS en Perft; no se publican cifras de latencia por movimiento ni de throughput de inferencia.
+- VRAM estimada para inferencia: 3,67 GB de pico en entrenamiento; en inferencia FP16 con batch pequeño el consumo es inferior, aunque no se publica una cifra exacta.
+- GPU recomendadas: RTX 5050 Laptop (8 GB) validada por el autor; cualquier GPU con soporte CUDA y al menos 4 GB de VRAM debería bastar para inferencia FP16.
+- Cabe en GPU de consumo: sí, el entrenamiento se completó en una RTX 5050 Laptop de 8 GB.
+- Opciones de despliegue: ONNX Runtime con CUDA Graph (motor C++20 propio), TensorRT 11.5 (sm_120, FP16), PyTorch para carga de pesos safetensors. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 6,99k NPS en TensorRT FP16 con batch 32 en Blackwell sm_120; 185 M NPS de Perft en el motor C++20 (métrica del motor, no del modelo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / búsqueda | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniChess-22M (v2.1) | 21,78 M | MCTS 800–1600 nodos | 96,80–98,00 % puzles Lichess; Elo MLE 3163 ± 129 | MIT | Hugging Face + GitHub |
-| Leela Chess Zero (redes pequeñas) | variable (redes de decenas de M) | MCTS con c_puct dinámico | no disponible en la información | GPL (motor) / varias | lczero.org |
-| Stockfish (referencia) | no disponible | búsqueda alfa-beta | Elo > 3500 en versiones recientes | GPLv3 | stockfishchess.org |
-| AlphaZero (referencia) | no disponible | MCTS | no disponible | no disponible | paper |
+| MiniChess-22M v2.5 | 21,78 M | posición 2D de ajedrez | Elo 2694-2810 con MCTS en puzles Lichess | MIT | Hugging Face + GitHub |
+| Leela Chess Zero (redes pequeñas) | del orden de millones a decenas de millones según red | posición de ajedrez | Elo de nivel maestro con búsqueda | GPL/otras según red | lczero.org |
+| Stockfish (NNUE) | red NNUE de tamaño moderado | posición de ajedrez | Elo > 3500 en condiciones de torneo | GPLv3 | stockfishchess.org |
 
-No se dispone de datos comparativos directos con otras redes de ajedrez de tamaño similar en la información proporcionada; los valores de Elo de referencia de Stockfish son orientativos y no proceden de la model card.
+La comparación con Leela Chess Zero y Stockfish es aproximada: no se dispone en la información proporcionada de una tabla directa de parámetros y Elo de redes equivalentes. Stockfish no es un transformer y su evaluación NNUE está altamente optimizada, por lo que la comparación debe interpretarse como referencia de nivel de juego, no de arquitectura.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: solo ajedrez; no procesa lenguaje natural, no responde preguntas ni genera texto.
-- Sesgos: al entrenarse sobre un dataset de 30 M de posiciones no documentado, puede heredar sesgos de ese conjunto (posiciones sobrerrepresentadas, aperturas concretas).
-- Riesgo de alucinación: en este contexto, el equivalente es proponer movimientos ilegales o evaluaciones erróneas; la política debe filtrarse con generación de movimientos legales y validarse con búsqueda.
-- Limitaciones de contexto o idioma: no aplica, pero la ausencia de documentación sobre el dataset impide evaluar cobertura de aperturas, finales o variantes.
-- Restricciones de licencia: licencia MIT, permite uso comercial con atribución; conviene revisar la licencia de las dependencias (ONNX Runtime, PyTorch) y del dataset de entrenamiento, no documentada.
-- Caveats para producción: el proyecto es de un autor individual, con 60 descargas y 1 like en el momento de la ficha; no hay garantías de mantenimiento. Los benchmarks son autoinformados y con muestras pequeñas (500 puzles, 30 partidas), por lo que la varianza es alta. No se documentan pruebas de robustez ni de reproducibilidad externa.
-- El repositorio ocupa 0,4 GB, lo que sugiere pesos en varios formatos; verificar la integridad de los ficheros antes de desplegar.
+- Modelo específico de ajedrez: no procesa lenguaje natural, no responde preguntas ni genera texto; cualquier uso fuera del dominio del ajedrez no es válido.
+- El rendimiento Elo reportado depende críticamente de la búsqueda MCTS y de las tablas Syzygy; en modo solo política el Elo cae a 1798.
+- Los resultados de `fastchess` a reloj igualado contra Stockfish 3000 y 3150 aparecen en la model card con marcadores sin sustituir (`[SCORE_SF3000]`, `[SCORE_SF3150]`), por lo que no pueden verificarse.
+- Riesgo de alucinación en el sentido de movimientos legales inválidos: la decodificación debe enmascarar movimientos ilegales; no se documenta el mecanismo exacto en la información disponible.
+- Sesgos de entrenamiento: al entrenarse sobre etiquetas de Stockfish, hereda el estilo y las preferencias del profesor, no las de jugadores humanos.
+- Licencia MIT: permite uso comercial, pero el proyecto depende de componentes de terceros (Syzygy/Fathom, ONNX Runtime, TensorRT) cuyas licencias deben revisarse por separado.
+- No se documentan idiomas ni sesgos sociales, al no ser un modelo de lenguaje.
+- El repositorio tiene pocas descargas (77) y un solo like, por lo que la validación externa es escasa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Marinc2008/minichess-22m
-- GitHub (código, motor C++20, interfaz web, JSONs crudos y registro de fallos): https://github.com/micheleprogetto1-commits/minichess-22m
-- Leela Chess Zero (referencia del mecanismo Smolgen): https://lczero.org
-- Stockfish (referencia de comparación): https://stockfishchess.org
-- Lichess (conjunto de puzles usado en los benchmarks): https://lichess.org
+- GitHub (código, motor C++20, binario Windows, interfaz web y registro de fallos): https://github.com/micheleprogetto1-commits/minichess-22m
+- No se han encontrado en la información disponible otros enlaces a papers, blogs o demos.

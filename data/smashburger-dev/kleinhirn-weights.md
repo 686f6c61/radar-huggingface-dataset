@@ -2,95 +2,117 @@
 
 ## Resumen
 
-`smashburger-dev/kleinhirn-weights` no es un modelo entrenado desde cero, sino una conversion de pesos del modelo `fastino/gliner2.5-small-v1` (GLiNER2.5-small, de Fastino) al formato que carga el motor kleinhirn. GLiNER2.5-small es un clasificador de texto zero-shot orientado a extraccion de entidades y clasificacion con etiquetas definidas en tiempo de inferencia; su encoder es DeBERTa-v3-xsmall de Microsoft (licencia MIT). El repositorio contiene unicamente los tensores reorganizados, el tokenizer sin modificar y los manifiestos de verificacion, no un checkpoint compatible con Transformers.
+`smashburger-dev/kleinhirn-weights` no es un modelo único, sino un repositorio de pesos convertidos para el motor [kleinhirn](https://github.com/smashburger-dev/kleinhirn), un runtime que ejecuta modelos encoder pequeños directamente en el navegador mediante WebGPU, con un fallback WASM-SIMD en CPU. El repositorio empaqueta diez modelos encoder de terceros (embeddings, clasificación de secuencias, reranking, clasificación zero-shot con GLiNER y una cabeza de decisión) en un formato propio binario con manifiestos y checksums, pensado para ser consumido por ese motor y no por Transformers.
 
-La funcion del repositorio es permitir que el motor kleinhirn ejecute este clasificador directamente en el navegador mediante WebGPU, con una ruta de respaldo WASM-SIMD sobre CPU. Para ello se publican dos variantes de precision: `small-upstream/f32/` (pesos completos, usados por la ruta f32 de WebGPU y por la ruta WASM) y `small-upstream/f16/` (media precision, para la ruta f16 de WebGPU, que exige la extension `shader-f16`). El repositorio completo ocupa 0,5 GB, lo que situa al modelo en la categoria de encoders pequenos aptos para inferencia en cliente.
+El modelo base declarado en los metadatos de Hugging Face es `fastino/gliner2.5-small-v1`, pero el contenido real del repositorio es una colección de conversiones de modelos como all-MiniLM-L6-v2, DistilBERT SST-2, DeBERTa-v3 prompt-injection, los GLiNER 2.5 (small, base y multi) y Granite Embedding Small English R2, entre otros. El tamaño total del repositorio es de 8,1 GB, repartido entre las carpetas `f16` (WebGPU con `shader-f16`) y `f32` (WebGPU f32 y WASM) de cada modelo.
 
-Su relevancia es de tipo practico mas que de investigacion: cubre el caso de clasificacion zero-shot y extraccion de entidades sin salida a red, es decir, con los datos del usuario permaneciendo en el dispositivo. En el momento de redactar esta ficha el repositorio registra 0 descargas y 0 likes, y las fechas de creacion y actualizacion declaradas (2026-09-29) son posteriores a la fecha de consulta, por lo que los metadatos deben tratarse con cautela.
+Su relevancia es práctica: permite desplegar tareas de NLP clásicas (embeddings, sentimiento, detección de prompt injection, NER zero-shot) íntegramente en el cliente, sin backend, con verificación criptográfica de los pesos y carga parcial por rangos HTTP. No es un modelo generativo ni un checkpoint estándar: es infraestructura de distribución de pesos para inferencia en navegador.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer DeBERTa-v3-xsmall (Microsoft) con la cabeza de clasificacion zero-shot de GLiNER2.5; la model card indica que no es un checkpoint Transformers estandar |
-| Parametros totales | No disponible (la model card no publica recuento de parametros) |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Colección de encoders transformer (BERT, RoBERTa, DistilBERT, DeBERTa-v3, MiniLM, GLiNER 2.5); no es un modelo único |
+| Parámetros totales | No disponible (depende de cada modelo incluido; el repo pesa 8,1 GB en total) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | f32 (32 bits) y f16 (16 bits; la ruta f16 requiere `shader-f16` en WebGPU). No se documentan formatos INT8 ni INT4 |
-| Idiomas soportados | No disponible (la model card no declara idiomas y los metadatos de Hugging Face no listan ninguno) |
-| Licencia | Apache-2.0 (modelo original y conversion); el encoder DeBERTa-v3-xsmall es MIT |
-| Formato de pesos | Shards binarios `weights-*.bin` acompanados de `manifest.json` (layout de tensores, tamanos de shard y sha256) y `tokenizer.json`, en `small-upstream/f32/` y `small-upstream/f16/`. No es safetensors, no es GGUF y no es un checkpoint Transformers |
+| Tipos de cuantización | Dos precisiones: `f16` (WebGPU con `shader-f16`) y `f32` (WebGPU f32 y WASM) |
+| Idiomas soportados | No disponible (depende de cada modelo; varios son solo inglés, `gliner2.5-multi-v1` y `mmarco-mMiniLMv2` son multilingües) |
+| Licencia | `other` con `license_name: per-model`: cada modelo conserva su licencia (mayoritariamente Apache 2.0, una CC-BY-4.0); el `LICENSE` raíz es Apache 2.0 |
+| Formato de pesos | Formato propietario del motor: `manifest.json`, `tokenizer.bin`, `shard-*.bin`, `words.bin` (no es safetensors ni GGUF) |
+
+Modelos incluidos y tamaños (MB, suma de tokenizer, shards y `words.bin`):
+
+| Carpeta | Modelo origen | Tarea | Licencia | f16 MB | f32 MB |
+|---|---|---|---|---|---|
+| `sentence-transformers/all-MiniLM-L6-v2/` | all-MiniLM-L6-v2 | embeddings | apache-2.0 | 45,4 | 90,5 |
+| `cardiffnlp/twitter-roberta-base-sentiment-latest/` | twitter-roberta-base-sentiment-latest | sequence-classification | cc-by-4.0 | 249,9 | 499,2 |
+| `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1/` | mmarco-mMiniLMv2-L12-H384-v1 | reranking | apache-2.0 | 238,3 | 473,6 |
+| `distilbert/distilbert-base-uncased-finetuned-sst-2-english/` | distilbert-base-uncased-finetuned-sst-2-english | sequence-classification | apache-2.0 | 134,2 | 268,1 |
+| `protectai/deberta-v3-base-prompt-injection-v2/` | deberta-v3-base-prompt-injection-v2 | sequence-classification | apache-2.0 | 388,3 | 775,3 |
+| `ibm-granite/granite-embedding-small-english-r2/` | granite-embedding-small-english-r2 | embeddings | apache-2.0 | 95,9 | 191,2 |
+| `fastino/gliner2.5-small-v1/` | gliner2.5-small-v1 | gliner2-classification | apache-2.0 | 152,6 | 303,9 |
+| `fastino/gliner2.5-base-v1/` | gliner2.5-base-v1 | gliner2-classification | apache-2.0 | 390,0 | 778,8 |
+| `fastino/gliner2.5-multi-v1/` | gliner2.5-multi-v1 | gliner2-classification | apache-2.0 | 578,9 | 1155,2 |
+| `SupersonicLabs/Julia-1/` | Julia-1 | julia-decision | apache-2.0 | 293,3 | 581,9 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de GLiNER2.5-small: un encoder transformer DeBERTa-v3-xsmall de Microsoft al que se anade una cabeza de clasificacion zero-shot. El enfoque GLiNER permite definir las etiquetas en el momento de la inferencia en lugar de fijarlas durante el entrenamiento, de modo que el mismo modelo puede extraer tipos de entidad arbitrarios (personas, organizaciones, importes, referencias legales, etc.) sin reentrenamiento. La model card de este repositorio no aporta detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO; esa informacion corresponderia a la documentacion de `fastino/gliner2.5-small-v1`.
+El repositorio no entrena ningún modelo: es un proceso de conversión de checkpoints upstream a un formato binario propio. Cada carpeta replica la estructura del modelo origen y contiene un `manifest.json` con el layout de tensores, tamaños de archivo, sha256 de cada fichero y la revisión exacta del modelo fuente; un `tokenizer.bin` con el `tokenizer.json` upstream serializado en secciones binarias que se decodifica al objeto idéntico; los shards de tensores `shard-*.bin`; y `words.bin`, una tabla de embeddings de palabras con un checksum de 32 bits tras cada fila.
 
-Lo unico que hace este repositorio es convertir el layout de tensores y castear los pesos a fp16. La conversion se realizo desde `fastino/gliner2.5-small-v1` en la revision `7e6f537f10337497069276892a5ef435028252ce` mediante el script `convert/export_weights.py` del repositorio kleinhirn. El tokenizer se mantiene sin cambios respecto al upstream. Como mecanismo de integridad, el motor verifica cada shard contra el sha256 declarado en `manifest.json`, lo que permite detectar descargas corruptas o manipuladas. Existe una discrepancia documental: la etiqueta de Hugging Face indica `deberta-v2`, mientras que la model card especifica DeBERTa-v3-xsmall; conviene tratar la model card como fuente mas fiable.
+La innovación técnica está en el runtime, no en los pesos: el motor kleinhirn ejecuta estos encoders sobre WebGPU con soporte de `shader-f16` o sobre WASM-SIMD en CPU. Verifica cada archivo contra el sha256 del manifiesto y, con la opción `words: 'rows'`, descarga únicamente las filas de los tokens presentes en un texto mediante HTTP Range, comprobando el checksum de cada fila. Esto reduce el ancho de banda inicial a costa de revelar al host qué tokens contiene el texto. No hay información sobre datos de entrenamiento, RLHF ni DPO, ya que corresponde a cada modelo upstream.
 
 ## Capacidades
 
-- Clasificacion de texto zero-shot: permite definir las categorias en tiempo de ejecucion sin reentrenar el modelo.
-- Extraccion de entidades nombradas (NER) con tipologia abierta, incluyendo entidades definidas por el usuario.
-- Ejecucion en navegador sobre WebGPU, con respaldo WASM-SIMD en CPU cuando no hay GPU disponible.
-- Inferencia local sin envio de texto a servidores externos, adecuada para datos personales o confidenciales.
-- Verificacion de integridad de pesos mediante sha256 en el manifiesto.
-- Seleccion de precision en tiempo de carga (f32 o f16) segun las capacidades del dispositivo.
-- No se documentan capacidades de generacion de texto, razonamiento multi-paso, tool calling, agentes, vision ni audio.
-- Los idiomas soportados no estan declarados en la informacion disponible.
+- Embeddings de frases y texto para búsqueda semántica y similitud (all-MiniLM-L6-v2, granite-embedding-small-english-r2).
+- Clasificación de sentimiento en tres clases sobre texto tipo Twitter (twitter-roberta-base-sentiment-latest).
+- Clasificación binaria de sentimiento (distilbert SST-2).
+- Reranking de pares consulta-documento multilingüe (mmarco-mMiniLMv2-L12-H384-v1).
+- Detección de prompt injection (deberta-v3-base-prompt-injection-v2).
+- Extracción de entidades y clasificación zero-shot guiada por etiquetas (GLiNER 2.5 small, base y multi).
+- Tarea propietaria `julia-decision` (SupersonicLabs/Julia-1), sin más detalle en la información disponible.
+- Extracción de features a nivel de encoder (tag `feature-extraction`).
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: son encoders, no modelos generativos.
+- Ejecución en cliente sin backend: WebGPU o WASM-SIMD, con verificación de integridad de pesos.
 
 ## Casos de uso
 
-- Anonimizacion previa a APIs de terceros: el modelo detecta nombres, direcciones, identificadores fiscales o numeros de tarjeta en el propio navegador y el texto se enmascara antes de salir del dispositivo. Es adecuado porque la inferencia ocurre en cliente y evita enviar el contenido original a un servidor.
-- Extension de navegador para investigacion OSINT: resaltado en vivo de entidades (personas, organizaciones, ubicaciones) sobre paginas web mientras se navega, sin coste de servidor ni latencia de red.
-- Etiquetado asistido de datasets: pre-anotacion masiva de corpus con esquemas de etiquetas que cambian por proyecto, reduciendo el trabajo manual del equipo de anotacion antes de la revision humana.
-- Triaje de tickets de soporte en aplicaciones web: clasificacion de la consulta entrante por categoria o urgencia definida por el equipo, ejecutada en el cliente para evitar enviar el contenido del ticket a un clasificador remoto.
-- Formularios inteligentes: extraccion de campos estructurados (importes, fechas, referencias) a partir de texto libre pegado por el usuario, para autocompletar el formulario sin backend.
-- Aplicaciones PWA y escenarios sin conexion: clasificacion y extraccion en dispositivos sin red o con conectividad intermitente, apoyandose en la ruta WASM-SIMD cuando no hay WebGPU.
-- Moderacion o enrutado de contenido en el borde: decision previa en el navegador sobre si un texto debe enviarse a un modelo mayor o descartarse, reduciendo coste de inferencia en servidor.
-- Medicion de prestaciones por dispositivo: la pagina de benchmark del proyecto kleinhirn carga estos manifiestos para medir el rendimiento del motor en hardware concreto, con lo que el repositorio tambien sirve como artefacto de evaluacion.
+- Búsqueda semántica en el navegador: usar all-MiniLM-L6-v2 (45,4 MB en f16) para indexar y consultar documentos locales sin enviar datos a un servidor, con latencia baja gracias al tamaño reducido del encoder.
+- Moderación de sentimiento en redes sociales: twitter-roberta-base-sentiment-latest clasifica en positivo, neutro y negativo texto informal; puede ejecutarse en el cliente para prefiltrar antes de enviar a un backend.
+- Filtro de prompt injection en aplicaciones LLM: deberta-v3-base-prompt-injection-v2 (388,3 MB en f16) actúa como primera barrera en el navegador o en el edge antes de reenviar la entrada a un modelo generativo.
+- Reranking multilingüe en buscadores: mmarco-mMiniLMv2-L12-H384-v1 reordena los resultados de recuperación para consultas en varios idiomas, con 238,3 MB en f16 aptos para WASM.
+- Extracción de entidades zero-shot: los GLiNER 2.5 permiten definir etiquetas en tiempo de inferencia (por ejemplo, "medicamento", "dosis") sin reentrenar, útil en pipelines de extracción de datos clínicos o financieros en el cliente.
+- Clasificación de texto offline en aplicaciones de escritorio o extensiones: el fallback WASM-SIMD permite ejecutar DistilBERT SST-2 (134,2 MB en f16) sin GPU dedicada.
+- Verificación de integridad de modelos en despliegues distribuidos: el manifiesto con sha256 por archivo y checksum por fila en `words.bin` permite auditar que los pesos servidos por CDN no han sido manipulados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, F1, MMLU, HumanEval ni equivalentes, y los resultados de busqueda web obtenidos no guardan relacion con el modelo. El proyecto kleinhirn dispone de una pagina de benchmark de dispositivo que mide el rendimiento del motor (no la calidad del modelo), pero no se han proporcionado cifras concretas de latencia ni de throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta tamaños de archivo por modelo y precisión, no métricas de calidad ni de latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia, el repositorio completo ocupa 0,5 GB e incluye las dos precisiones; la variante f16 ocupa aproximadamente la mitad que la f32. Estas cifras son estimaciones basadas en el tamano de los ficheros, no datos publicados.
-- GPU recomendadas: cualquier GPU con soporte WebGPU. La ruta f16 exige la extension `shader-f16`, disponible en navegadores Chromium recientes sobre hardware compatible. Para la ruta f32 basta con WebGPU estandar.
-- GPU de consumo: si, el modelo esta pensado para ejecutarse en el navegador, incluidas GPU integradas y portatiles. No requiere GPUs de centro de datos como A100 o H100; de hecho esas plataformas no son el objetivo del motor.
-- Respaldo en CPU: ruta WASM-SIMD con los pesos f32, sin necesidad de GPU.
-- Opciones de despliegue: el unico motor documentado es kleinhirn, apuntando a una URL de manifiesto como `small-upstream/f16/manifest.json`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, y el propio autor advierte que estos ficheros no son un checkpoint Transformers.
-- Latencia y throughput: no disponibles. Dependen del dispositivo y pueden medirse con la pagina de benchmark del proyecto kleinhirn.
+- No requiere GPU dedicada: el motor funciona sobre WebGPU (con o sin `shader-f16`) o sobre WASM-SIMD en CPU.
+- VRAM estimada: proporcional al tamaño del modelo elegido; en f16, desde 45,4 MB (all-MiniLM-L6-v2) hasta 578,9 MB (gliner2.5-multi-v1); en f32, desde 90,5 MB hasta 1155,2 MB.
+- Cabe en cualquier GPU de consumo con WebGPU (integrada o dedicada) para los modelos pequeños; los GLiNER base y multi en f32 requieren alrededor de 1 GB de memoria gráfica.
+- Despliegue: exclusivamente mediante el motor kleinhirn apuntando a `<org>/<name>/f16/manifest.json` en una revisión fijada, no a `main`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| smashburger-dev/kleinhirn-weights | No disponible | No disponible | Shards `.bin` + `manifest.json` para kleinhirn (f32/f16) | Apache-2.0 | WebGPU y WASM-SIMD via kleinhirn |
-| fastino/gliner2.5-small-v1 (upstream) | No disponible en la informacion | No disponible | No disponible en la informacion (checkpoint Transformers) | Apache-2.0 | Transformers; puede convertirse a otros formatos |
-| Otros clasificadores zero-shot basados en DeBERTa-v3-xsmall | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Aspecto | kleinhirn-weights | ONNX Runtime Web | Transformers.js | TensorFlow.js |
+|---|---|---|---|---|
+| Tipo | Repositorio de pesos convertidos | Runtime de inferencia | Runtime de inferencia | Runtime de inferencia |
+| Modelos incluidos | 10 encoders concretos | Depende del usuario | Amplio catálogo | Amplio catálogo |
+| Backend | WebGPU + WASM-SIMD | WebGPU, WASM, WebGL | WebGPU, WASM | WebGL, WASM |
+| Formato de pesos | Propietario con manifiesto y sha256 | ONNX | ONNX / safetensors | TF SavedModel / GraphModel |
+| Carga parcial por filas | Sí (`words: 'rows'` con HTTP Range) | No documentado | No documentado | No documentado |
+| Licencia | Per-model (mayoría Apache 2.0) | MIT | Apache 2.0 | Apache 2.0 |
 
-La comparacion relevante es contra el modelo upstream: mismo encoder y misma cabeza, con la diferencia de que este repositorio reorganiza los tensores y anade una copia en fp16 para consumo del motor kleinhirn. No se dispone de datos de rendimiento de ninguno de los dos, por lo que no es posible establecer cual es mejor en calidad; la diferencia es exclusivamente de formato y de destino de ejecucion.
+La comparación es estructural: kleinhirn es un formato y motor cerrado a su propio catálogo, mientras que las alternativas son runtimes genéricos. No hay datos de rendimiento para comparar calidad ni velocidad.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint Transformers: no puede cargarse con `transformers`, ONNX Runtime ni servidores de inferencia habituales sin escribir una conversion propia.
-- Compatibilidad restringida a kleinhirn: fuera de ese motor los ficheros no son directamente utilizables.
-- Idiomas no declarados: no hay garantia documentada de cobertura multilingue ni del comportamiento fuera del idioma o idiomas de entrenamiento del modelo original.
-- Longitud de contexto no documentada: los textos largos pueden truncarse sin aviso dependiendo de la configuracion del motor.
-- Fechas de metadatos anomalas (creacion y actualizacion en 2026-09-29) y 0 descargas: no hay evidencia de uso en produccion ni validacion por terceros.
-- Discrepancia entre la etiqueta `deberta-v2` del repositorio y la mencion a DeBERTa-v3-xsmall en la model card; conviene verificar antes de depender de cualquiera de las dos afirmaciones.
-- Riesgo de falsos positivos en la extraccion de entidades: al ser un clasificador, el modo de fallo tipico es etiquetar texto irrelevante, por lo que se recomienda calibrar umbrales de confianza sobre datos propios.
-- Sesgos: la model card no documenta analisis de sesgos ni composicion del dataset de entrenamiento del modelo original.
-- Licencia: Apache-2.0 permite uso comercial, pero exige conservar `LICENSE` y `NOTICE` y mantener la atribucion a Fastino (GLiNER2.5-small) y a Microsoft (encoder DeBERTa-v3-xsmall, MIT).
-- Verificacion de integridad obligatoria: el motor valida cada shard contra el sha256 del manifiesto; alterar los ficheros rompe la carga.
-- La busqueda web realizada no arroja informacion tecnica relevante sobre el modelo, por lo que no hay fuentes independientes que confirmen sus prestaciones.
+- No es un checkpoint de Transformers: no puede cargarse con `AutoModel` ni con bibliotecas estándar; requiere el motor kleinhirn.
+- El modelo base declarado en los metadatos (`fastino/gliner2.5-small-v1`) no representa el contenido completo del repositorio, que incluye diez modelos distintos.
+- Licencia `other` con `license_name: per-model`: el uso comercial depende de la licencia de cada modelo; `twitter-roberta-base-sentiment-latest` es CC-BY-4.0 y exige atribución, el resto es Apache 2.0. Revisar el `NOTICE` de cada carpeta.
+- Con `words: 'rows'`, las peticiones HTTP Range revelan al host qué tokens contiene cada texto, lo que puede ser un problema de privacidad.
+- Varios modelos son solo en inglés (DistilBERT SST-2, Granite Embedding Small English R2, prompt-injection v2); el soporte multilingüe se limita a `mmarco-mMiniLMv2` y `gliner2.5-multi-v1`.
+- Al ser encoders de clasificación y extracción, no generan texto y pueden producir falsos positivos o negativos en tareas como detección de prompt injection o sentimiento.
+- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni evidencia de uso en producción.
+- Fijar siempre una revisión concreta: la model card advierte explícitamente de no apuntar a `main`.
+- No disponible información sobre sesgos específicos, límites de longitud de contexto ni rendimiento real medido.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/smashburger-dev/kleinhirn-weights
-- Repositorio del motor kleinhirn: https://github.com/smashburger-dev/kleinhirn
-- Modelo base: https://huggingface.co/fastino/gliner2.5-small-v1
-- Encoder de referencia: https://huggingface.co/microsoft/deberta-v3-xsmall
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Nota: los resultados de busqueda web disponibles corresponden a establecimientos de hosteleria y no contienen informacion relevante sobre este modelo; no se han encontrado papers, blogs ni demos adicionales.
+- Motor kleinhirn: https://github.com/smashburger-dev/kleinhirn
+- Modelo base declarado: https://huggingface.co/fastino/gliner2.5-small-v1
+- all-MiniLM-L6-v2: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- twitter-roberta-base-sentiment-latest: https://huggingface.co/cardiffnlp/twitter-roberta-base-sentiment-latest
+- mmarco-mMiniLMv2-L12-H384-v1: https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+- distilbert-base-uncased-finetuned-sst-2-english: https://huggingface.co/distilbert/distilbert-base-uncased-finetuned-sst-2-english
+- deberta-v3-base-prompt-injection-v2: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2
+- granite-embedding-small-english-r2: https://huggingface.co/ibm-granite/granite-embedding-small-english-r2
+- gliner2.5-base-v1: https://huggingface.co/fastino/gliner2.5-base-v1
+- gliner2.5-multi-v1: https://huggingface.co/fastino/gliner2.5-multi-v1
+- SupersonicLabs/Julia-1: https://huggingface.co/SupersonicLabs/Julia-1

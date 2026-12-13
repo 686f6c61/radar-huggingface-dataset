@@ -2,89 +2,97 @@
 
 ## Resumen
 
-Este repositorio contiene una version cuantizada a int8 del modelo `kandinskylab/Kandinsky-6.0-Pro-distill-5s-Diffusers`, publicada por el usuario DmitryDB y empaquetada especificamente para su uso en ComfyUI. La pipeline declarada es image-to-video, por lo que se trata de un modelo de generacion de video a partir de una imagen de entrada, no de un modelo de lenguaje. El nombre del repositorio indica que la cuantizacion emplea una tecnica denominada "convrot" y que el modelo base es la variante "Pro distill 5s" de Kandinsky 6.0.
+Kandinsky 6 Pro Distill 5s ComfyUI Quants es un conjunto de conversiones comunitarias del checkpoint destilado Pro de Kandinsky 6.0, publicado originalmente por Kandinsky Lab en formato Diffusers. El modelo base es un sistema generativo de vídeo a partir de imagen (image-to-video) que combina un transformer de difusión, un text encoder Qwen2.5-VL de 7B y un VAE de vídeo derivado de HunyuanVideo. Esta ficha cubre exclusivamente las conversiones cuantizadas publicadas por el usuario DmitryDB, no el modelo original.
 
-El interes de esta publicacion es practico: la cuantizacion a int8 busca reducir el footprint de memoria del modelo base para hacer viable su inferencia en hardware mas modesto dentro de un flujo de trabajo de ComfyUI. Al ser una version derivada, no introduce entrenamiento nuevo ni capacidades adicionales respecto al modelo original; su aportacion es exclusivamente de eficiencia y de formato de despliegue.
+El interés de esta publicacion reside en que reduce el peso del transformer a 34,91 GB mediante cuantizacion INT8 con la tecnica ConvRot, manteniendo 2.743 tensores en BF16, y ofrece variantes del text encoder Qwen en BF16 e INT8. El autor documenta una ejecucion local en una RTX 4090 de 24 GB usando offload dinamico de CPU/RAM en ComfyUI, lo que abre la puerta a inferencia en hardware de consumo. No obstante, el propio autor califica el estado como experimental y limita explicitamente el alcance de la validacion realizada.
 
-El repositorio es experimental y, en el momento de la consulta, registra 0 descargas y 0 "likes", ademas de no incluir documentacion propia (ni model card detallada, ni especificaciones de calibracion, ni ejemplos). Esto limita considerablemente la reproducibilidad: la mayor parte de datos tecnicos del modelo base y del proceso de cuantizacion no estan disponibles en la informacion proporcionada.
+La relevancia es doble: por un lado, demuestra que un modelo de video de gran tamano puede ejecutarse en una GPU consumer con las tecnicas adecuadas de cuantizacion y offload; por otro, evidencia las limitaciones de estas conversiones comunitarias, que no constituyen un directorio Diffusers listo para `from_pretrained` ni incluyen todos los componentes del repositorio fuente (tokenizer, scheduler, audio-VAE, vocoder).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para generacion de video (pipeline image-to-video declarada). Arquitectura interna detallada: no disponible |
+| Arquitectura | Transformer de difusion (DiT) para video, con text encoder Qwen2.5-VL-7B y CLIP-L, y VAE de video HunyuanVideo |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE); no disponible |
-| Longitud de contexto | no disponible (no es un parametro aplicable en el sentido de los LLM; la ventana del codificador de texto asociado no se documenta) |
-| Tipos de cuantizacion | int8 (etiqueta `int8`), con tecnica `convrot` (etiqueta `convrot`); detalles del esquema de calibracion: no disponibles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 ConvRot (transformer y text encoder Qwen); BF16 (variante heretic); NVFP4 (variante trimmed, no verificada); FP32 (VAE) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT segun la etiqueta del repositorio; el campo de licencia de la ficha aparece como no disponible |
-| Formato de pesos | Pesos preparados para ComfyUI; no se especifica si el contenedor es safetensors, GGUF u otro |
+| Licencia | Mixta MIT / Apache-2.0 (modelo base MIT; conversiones del text encoder heretic bajo Apache-2.0) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado desde cero, sino de una cuantizacion post-entrenamiento del modelo base `kandinskylab/Kandinsky-6.0-Pro-distill-5s-Diffusers`. La unica informacion disponible sobre el procedimiento es el conjunto de etiquetas del repositorio: `int8` y `convrot`. La etiqueta "convrot" apunta a una tecnica de rotacion/transformacion aplicada antes de la cuantizacion para mejorar la precision numerica, pero no hay documentacion en el repositorio que describa el metodo, el conjunto de calibracion, el error introducido ni las capas afectadas.
+El modelo base Kandinsky 6.0 Pro Distill 5s es un sistema de generacion de video image-to-video construido sobre un transformer de difusion que procesa latentes de video, condicionado por un text encoder Qwen2.5-VL-7B (para condicionamiento de texto plano, sin torre visual) y un CLIP-L secundario. El VAE de video proviene de HunyuanVideo y se conserva en FP32 en esta conversion. La variante "Distill 5s" indica un checkpoint destilado orientado a generar clips de aproximadamente cinco segundos con un numero reducido de pasos de inferencia (la extension de ComfyUI recomienda 10 pasos con CFG 1 bajo la politica Pro-distilled PiFlow).
 
-Respecto al modelo base, el sufijo "distill-5s" sugiere una variante destilada orientada a generar clips de unos 5 segundos, y "Pro" una version de mayor capacidad dentro de la familia Kandinsky 6.0. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron etapas de ajuste por preferencias (RLHF/DPO) o de destilacion por difusion. Tampoco se documenta la arquitectura concreta del difusor ni del codificador de texto asociado. Toda esta seccion queda, por tanto, marcada como no disponible.
+Sobre el entrenamiento del modelo original no se proporciona informacion en la documentacion disponible: no se detalla el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO. Esta publicacion no realiza entrenamiento ni fine-tuning; es exclusivamente una conversion de pesos. La innovacion tecnica destacable es el uso de cuantizacion INT8 ConvRot sobre 1.728 pesos lineales 2D elegibles del transformer, conservando 2.743 tensores en BF16, lo que reduce el peso del transformer a 34,91 GB. El text encoder Qwen2.5-VL se convierte a partir de los cinco shards originales, con 324 pesos en INT8 ConvRot (9,58 GB). Las variantes "heretic" derivan de un Qwen2.5-VL-7B-Instruct abliterado de terceros, con la torre visual y la cabeza del modelo de lenguaje eliminadas para condicionamiento de texto plano.
 
 ## Capacidades
 
-- Generacion de video a partir de una imagen de entrada (image-to-video), segun la pipeline declarada en el repositorio.
-- Integracion en flujos de trabajo de ComfyUI: el repositorio esta etiquetado con `comfyui` y la libreria declarada es ComfyUI.
-- Ejecucion con pesos cuantizados a int8, orientada a reducir el uso de memoria frente al modelo base en precision completa.
-- Generacion de clips de corta duracion: el sufijo "5s" del modelo base sugiere clips de aproximadamente 5 segundos, aunque no se confirma en la documentacion disponible.
-- Condicionamiento por texto: no confirmado en la informacion proporcionada.
-- Tool calling, function calling, agentes, razonamiento multi-paso y capacidades multilingues: no aplica (no es un modelo de lenguaje); no disponible.
-- Capacidades adicionales (audio, vision mas alla de la imagen de entrada, modo "thinking"): no disponibles.
+- Generacion de video a partir de imagen (image-to-video) con resoluciones como 384x608 y duraciones de 49 a 121 frames a 24 fps.
+- Generacion de video con pista de audio en las variantes que combinan el text encoder heretic INT8 con el transformer INT8 (49 frames con audio; 121 frames con audio usando el transformer INT8 completo).
+- Condicionamiento por texto mediante Qwen2.5-VL-7B (texto plano) y CLIP-L.
+- Inferencia en ComfyUI con offload dinamico de CPU/RAM, permitiendo ejecutar el transformer de 34,91 GB en una GPU de 24 GB.
+- Soporte de la politica de muestreo Pro-distilled PiFlow (10 pasos, CFG 1).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni multilingues para este pipeline.
 
 ## Casos de uso
 
-- Prototipado de animacion a partir de una imagen fija: el modelo permite convertir un fotograma o ilustracion en un clip breve dentro de ComfyUI, lo que resulta util para validar una idea de animacion antes de invertir en produccion.
-- Previsualizacion de storyboards: en preproduccion audiovisual se puede generar un video aproximado a partir de un frame clave para evaluar ritmo, encuadre y movimiento antes del rodaje o del renderizado final.
-- Generacion de clips cortos para redes sociales: la orientacion a clips de unos 5 segundos encaja con formatos verticales y publicaciones breves, con iteracion rapida en un grafo de ComfyUI.
-- Efectos de movimiento en postproduccion: aplicar movimiento sutil a una imagen fija (fotografia, ilustracion o render) para insertarla en un montaje sin grabar metraje adicional.
-- Aumento de datos para entrenar modelos de video: generar variaciones de imagen a video a partir de un conjunto de imagenes etiquetadas, siempre que se respeten los terminos de licencia del modelo base.
-- Investigacion sobre cuantizacion: comparar la calidad de salida de esta version int8 con la del modelo base en fp16 para medir el impacto de la tecnica `convrot` en la fidelidad temporal y espacial.
-- Despliegue local en estaciones de trabajo con VRAM limitada: al reducir la precision a int8, el modelo busca hacer viable la generacion de video en GPU de gama alta de consumo, algo inviable con el modelo sin cuantizar si su tamano es elevado (la cifra exacta no esta disponible).
-- Demos interactivas en entornos ComfyUI: integrar el modelo en una interfaz de nodos para experimentacion con distintos prompts o imagenes de entrada, dado el caracter experimental del repositorio.
+- Prototipado de image-to-video en hardware de consumo: un desarrollador con una RTX 4090 puede generar clips de 49 frames a 384x608 en aproximadamente 81,90 segundos usando el transformer INT8 con offload, lo que permite iterar sobre prompts e imagenes sin acceso a GPUs de datacenter.
+- Evaluacion de cuantizacion INT8 ConvRot: investigadores que estudien el impacto de la cuantizacion en modelos de difusion de video pueden comparar las variantes INT8, BF16 y NVFP4 (esta ultima no verificada) sobre el mismo checkpoint base.
+- Integracion en flujos ComfyUI existentes: el modelo se instala en las carpetas estandar de ComfyUI (`models/diffusion_models/Kandinsky6/`, `models/text_encoders/`, `models/vae/Kandinsky6/`) y se usa con la extension oficial Kandinsky 6, lo que facilita incorporarlo a pipelines de generacion ya montados.
+- Generacion de clips cortos con audio para pruebas de concepto: las variantes heretic INT8 con transformer INT8 completo han producido 121 frames con audio, util para validar pipelines de video con sonido antes de invertir en hardware mayor.
+- Investigacion sobre text encoders alternativos: las variantes heretic (BF16 e INT8) permiten estudiar como un Qwen abliterado afecta al condicionamiento de un modelo de video, comparandolo con el Qwen original de Kandinsky.
+- Despliegue con restricciones de VRAM: el offload dinamico CPU/RAM documentado en RTX 4090 sirve como referencia para configurar servidores con GPUs de 24 GB o menos en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de calidad de video (FVD, CLIP-score, similitud temporal), ni comparaciones numericas frente al modelo base en precision completa. Tampoco se documentan mediciones de latencia o throughput.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, VBench u otros) en la informacion disponible. El unico dato de rendimiento documentado es una prueba local de humo:
+
+| Prueba | Configuracion | Resultado |
+|---|---|---|
+| Image-to-video, 384x608, 49 frames, 24 fps, 10 pasos, CFG 1 | Transformer INT8 ConvRot + VAE + CLIP-L + Qwen2.5-VL 7B BF16 separado, RTX 4090 24 GB con offload | 81,90 s; 49 frames no en blanco (2,04 s de video) |
+| Image-to-video, 49 frames con audio | Heretic INT8 + transformer INT8 trimmed | Completado |
+| Image-to-video, 121 frames con audio | Heretic INT8 + transformer INT8 completo | Completado |
+| Image-to-video, 49 frames | Heretic BF16 text encoder | Completado |
+
+El autor advierte que la prueba de 81,90 s no valido audio ni inferencia completa de cinco segundos, y que las imagenes y clips de prueba no se han publicado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se publican cifras de consumo de memoria ni el tamano del modelo base, por lo que no es posible estimar el ahorro real de la cuantizacion int8.
-- GPU recomendadas: no disponible por parte del autor. Al tratarse de generacion de video, en terminos generales se requiere una GPU con soporte CUDA y suficiente memoria para el modelo completo mas las activaciones; la cuantizacion int8 apunta a acercar el modelo a GPU de consumo, pero no se confirma ninguna gama concreta.
-- Compatibilidad con GPU de consumo: no confirmada. El objetivo declarado de la cuantizacion es reducir el footprint, pero sin cifras no se puede garantizar que quepa en una RTX 3060, 4070 o 4090.
-- Opciones de despliegue: ComfyUI es el destino declarado (etiqueta `comfyui` y libreria ComfyUI). El modelo base esta publicado en formato Diffusers, por lo que una conversion a Diffusers podria ser posible, pero esta version concreta no documenta compatibilidad con vLLM, TGI, llama.cpp u Ollama (ninguno de ellos aplica de forma nativa a modelos de difusion de video).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el transformer INT8 ocupa 34,91 GB, pero con offload dinamico CPU/RAM se ejecuta en una RTX 4090 de 24 GB. El text encoder Qwen INT8 ocupa 9,58 GB; el CLIP-L, 0,49 GB; el VAE FP32, 0,99 GB.
+- GPU recomendadas: RTX 4090 (24 GB) es la unica configuracion verificada por el autor con offload. GPUs con mas VRAM (A100 40/80 GB, H100) permitirian mantener mas pesos en GPU, aunque no se documentan pruebas.
+- Cabe en GPU consumer: si, en RTX 4090 con offload dinamico; no se garantiza en GPUs con menos VRAM ni en otras configuraciones.
+- Opciones de despliegue: ComfyUI 0.38.0 o superior con la extension Kandinsky 6. Los archivos no son un directorio Diffusers listo para `from_pretrained`.
+- Latencia y throughput: 81,90 s para 49 frames a 384x608 en RTX 4090 con offload (prueba unica documentada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DmitryDB/Kandinsky-6-Pro-Distill-5s-ComfyUI-Quants | Difusion de video cuantizada int8 para ComfyUI | no disponible | no aplica | MIT (segun etiqueta) | Hugging Face, libreria ComfyUI |
-| kandinskylab/Kandinsky-6.0-Pro-distill-5s-Diffusers | Difusion de video (modelo base, sin cuantizar) | no disponible | no aplica | no disponible en la informacion proporcionada | Hugging Face, formato Diffusers |
-| Otras alternativas de generacion image-to-video | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Kandinsky 6 Pro Distill 5s (original, Diffusers) | no disponible | no disponible | Diffusers | MIT | Hugging Face (kandinskylab) |
+| Esta conversion (INT8 ConvRot) | no disponible (transformer 34,91 GB) | no disponible | safetensors para ComfyUI | Mixta MIT/Apache-2.0 | Hugging Face (DmitryDB) |
+| HunyuanVideo (VAE reutilizado) | no disponible | no disponible | safetensors | no disponible en esta ficha | Hugging Face |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos alternativos de la misma categoria. El unico contraste fiable es el que existe entre este repositorio y su modelo base: mismo modelo subyacente, distinta precision (int8 frente a la precision original) y distinto formato de despliegue (ComfyUI frente a Diffusers).
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion propia: el repositorio no incluye model card descriptiva, ejemplos, instrucciones de uso ni detalles del proceso de cuantizacion.
-- Modelo experimental: la etiqueta `experimental` advierte de que el comportamiento puede no estar validado y de que pueden aparecer artefactos de generacion.
-- Degradacion por cuantizacion: la conversion a int8 puede introducir perdida de calidad respecto al modelo base, especialmente en coherencia temporal del video. No se han publicado mediciones de esta degradacion.
-- Riesgo de alucinacion visual: como todo modelo generativo, puede producir contenido incoherente, deformaciones anatomicas o movimientos fisicamente implausibles, especialmente en escenas complejas o clips largos.
-- Sesgos conocidos: no disponibles. No se documenta la composicion del dataset de entrenamiento del modelo base ni sus sesgos demograficos, culturales o estilisticos.
-- Limitaciones de idioma: no disponible. No se especifica que idiomas admite el condicionamiento por texto ni si existe soporte para castellano.
-- Restricciones de licencia: la etiqueta indica MIT, pero el campo de licencia de la ficha figura como no disponible. Antes de un uso comercial es imprescindible verificar la licencia efectiva tanto de este repositorio como del modelo base, ya que el autor de la cuantizacion no puede otorgar permisos mas amplios que los del modelo original.
-- Ausencia de soporte y mantenimiento: con 0 descargas y 0 interacciones, y sin actualizaciones registradas desde su creacion, es probable que el repositorio no reciba mantenimiento ni correcciones.
-- Riesgo de reproducibilidad: sin datos de calibracion ni de versiones de librerias, replicar exactamente esta cuantizacion no es posible.
-- Uso en produccion: no recomendado sin una evaluacion propia de calidad, latencia y estabilidad sobre el caso de uso concreto.
+- Estado experimental: el autor no realiza validacion amplia de calidad; las pruebas son ejecuciones locales puntuales.
+- No es un drop-in de Diffusers: los archivos estan pensados para ComfyUI y requieren la extension Kandinsky 6 (version 0.38.0 o superior).
+- Componentes ausentes: el repositorio fuente incluye tokenizer, scheduler, audio-VAE y vocoder que no se replican aqui; sin ellos no hay generacion ni decodificacion de audio.
+- Carga fallida documentada: el Qwen INT8 completo fallo inicialmente al cargar en un flujo temprano; se subsano en pruebas posteriores, pero indica fragilidad del proceso.
+- Variantes no verificadas: la combinacion heretic/NVFP4 y los lotes mas largos no se han probado.
+- Licencia mixta: el modelo base es MIT, pero las conversiones heretic del text encoder derivan de Qwen (Apache-2.0); hay que revisar la atribucion por archivo antes de uso comercial.
+- Sin datos de sesgos, alucinacion o cobertura idiomatica: no se documentan en la informacion disponible.
+- Riesgo de calidad por cuantizacion: no se han publicado metricas que cuantifiquen la perdida de calidad del INT8 ConvRot frente al BF16 original.
+- El modelo heretic es un derivado abliterado de terceros; el autor no afirma comportamiento de rechazo ni capacidades de dominio de contenido para el pipeline Kandinsky a partir de esta conversion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/DmitryDB/Kandinsky-6-Pro-Distill-5s-ComfyUI-Quants
-- Modelo base (referenciado en la etiqueta `base_model`): https://huggingface.co/kandinskylab/Kandinsky-6.0-Pro-distill-5s-Diffusers
-- Paper, blog, repositorio de codigo o demo oficial: no disponible en la informacion proporcionada. La busqueda web realizada no devolvio resultados relevantes sobre el modelo.
+- Repositorio Hugging Face: https://huggingface.co/DmitryDB/Kandinsky-6-Pro-Distill-5s-ComfyUI-Quants
+- Modelo base: https://huggingface.co/kandinskylab/Kandinsky-6.0-Pro-distill-5s-Diffusers
+- Extension ComfyUI de Kandinsky 6: https://github.com/kandinskylab/kandinsky-6/tree/main/comfyui
+- Variantes: https://huggingface.co/DmitryDB/Kandinsky-6-Pro-Distill-5s-ComfyUI-Quants/blob/main/variants/README.md
+- Variantes heretic: https://huggingface.co/DmitryDB/Kandinsky-6-Pro-Distill-5s-ComfyUI-Quants/blob/main/variants/heretic/README.md
+- Qwen heretic de origen: https://huggingface.co/saidutta69/Qwen2.5-VL-7B-Instruct-heretic

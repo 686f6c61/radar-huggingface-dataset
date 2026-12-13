@@ -2,86 +2,115 @@
 
 ## Resumen
 
-Kicky AI RF-DETR-Seg-Small es un modelo de detección de objetos y segmentación de instancias especializado en vídeo de fútbol amateur. Detecta y segmenta tres clases: balón, jugador y portería. Fue desarrollado por dcrey7 para el Build Small Hackathon de Hugging Face y Gradio en junio de 2026, como parte de un pipeline que mantiene todos los modelos por debajo del límite de 32B parámetros.
+Kicky AI RF-DETR-Seg-Small es un modelo de segmentación de instancias basado en la arquitectura RF-DETR de Roboflow, especializado en la detección de tres clases en vídeos de fútbol amateur: balón, jugador y portería. Lo desarrolla el autor independiente dcrey7 en el marco del hackathon Build Small (Hugging Face y Gradio, junio de 2026) y se publica bajo licencia CC BY-NC 4.0, restringido a investigación, pruebas y uso personal.
 
-La principal innovación es que el modelo fue destilado a partir de SAM3 y NVIDIA LocateAnything-3B, que generaron etiquetas automáticas sin anotación manual. El resultado es un modelo pequeño (0.1 GB) que, según el autor, es aproximadamente 50 veces más rápido que el profesor, manteniendo una precisión competitiva en un test set de 12 clips. La arquitectura base es RF-DETR-Seg-Small, un modelo de Roboflow para detección y segmentación en tiempo real.
+El modelo no parte de anotación manual: se ha destilado a partir de etiquetas automáticas generadas por dos modelos profesor, Meta SAM3 y NVIDIA LocateAnything-3B, sobre aproximadamente 1.800 fotogramas extraídos de una única sesión de entrenamiento grabada con un teléfono. El checkpoint resultante es un estudiante compacto que, según el autor, corre unas 50 veces más rápido que los profesores y mantiene una calidad competitiva en las tres clases.
 
-El modelo está publicado en Hugging Face bajo licencia Apache 2.0, con el identificador `dcrey7/kicky-ai-rfdetr-seg`, y no registra descargas ni likes en el momento de la consulta.
+Su relevancia práctica está en el despliegue en tiempo real sobre hardware modesto: con resolución de entrada de 384 px y un consumo de unos 0,2 segundos por fotograma de 1280x720 en CPU, es un candidato viable para análisis de vídeo deportivo en local, sin GPU dedicada. La contrapartida es un dominio muy estrecho (un solo campo, dos personas, condiciones de grabación concretas) y una licencia que impide el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR-Seg-Small (DETR con segmentación de instancias) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (modelo de visión) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint PyTorch (.pth) según la documentación del autor |
+| Arquitectura | RF-DETR-Seg (transformer detector con cabecera de segmentación de instancias, familia RF-DETR de Roboflow) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en formato .pth) |
+| Idiomas soportados | no aplica (no procesa texto) |
+| Licencia | CC BY-NC 4.0 (solo investigación, pruebas y uso personal; no comercial) |
+| Formato de pesos | PyTorch `.pth` (`checkpoint_best_ema.pth`) |
+| Libreria | rfdetr (versión probada 1.7.1) |
+| Resolucion de entrada | 384 px |
+| Clases | 0 balón, 1 jugador, 2 portería |
+| Tamaño del repo | 0,1 GB |
+| Fecha de creación | 2026-09-03 |
+| Ultima actualización | 2026-11-06 |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza la arquitectura RF-DETR-Seg-Small, desarrollada por Roboflow, que combina detección y segmentación de instancias en un único pipeline DETR en tiempo real. El entrenamiento se realizó a una resolución de 384 píxeles sobre aproximadamente 1.800 fotogramas de fútbol amateur, todos ellos autoetiquetados por SAM3 y NVIDIA LocateAnything-3B, sin anotaciones manuales. El proceso de destilación permite que el modelo estudiante herede las capacidades del profesor con un coste computacional mucho menor.
+RF-DETR es un detector basado en transformer con decodificación de consultas de objetos, al que la variante Seg añade una rama de segmentación de instancias que produce máscaras por objeto además de las cajas delimitadoras. El checkpoint es la variante Small de esta familia, ajustada a tres clases específicas del dominio futbolístico.
 
-El autor señala que la mayor dificultad del proyecto fue recuperar el balón, que aparece con un tamaño de solo 3 a 4 píxeles y sufre desenfoque de movimiento a 30 fps. El modelo fue optimizado específicamente para superar ese desafío, y en el test set logra recuperar balones que SAM3 perdió por completo. No se dispone de información sobre el número total de parámetros ni sobre el proceso de entrenamiento detallado (épocas, optimizador, etc.).
+El entrenamiento sigue un esquema de destilación sin anotación manual: los fotogramas se etiquetaron automáticamente con dos profesores, SAM3 de Meta (segmentación) y LocateAnything-3B de NVIDIA (localización), y el estudiante se entrenó sobre ese conjunto de aproximadamente 1.800 fotogramas. Los datos provienen de una única sesión de práctica de tiro filmada con un teléfono en un campo amateur en octubre de 2025, con el autor y un amigo como únicos sujetos. No se documentan detalles sobre número de épocas, aumentos de datos, función de pérdida ni composición exacta del dataset más allá del recuento de fotogramas.
+
+La innovación destacable es metodológica: sustituir la anotación humana por un pipeline de etiquetado automático con dos profesores complementarios y comprimir el resultado en un modelo pequeño que supera a los profesores en algunas métricas (captura de pose) y corre órdenes de magnitud más rápido. El autor señala que la parte más difícil fue recuperar el balón, de solo 3 a 4 píxeles de ancho y con desenfoque de movimiento a 30 fps.
 
 ## Capacidades
 
-- Detección y segmentación de instancias de tres clases en vídeo de fútbol amateur: balón, jugador y portería.
-- Inferencia en tiempo real, aproximadamente 50 veces más rápida que el modelo profesor (SAM3 + LocateAnything-3B) según el autor.
-- Recuperación del balón en clips con desenfoque de movimiento, donde el profesor falla por completo.
-- Generación de máscaras de jugador más limpias que el profesor, lo que se refleja en una métrica de pose capture del 100% frente al 92% del profesor.
-- No soporta tool calling, generación de texto, agentes ni razonamiento multi-paso.
+- Detección de objetos en tres clases: balón, jugador y portería.
+- Segmentación de instancias: genera máscaras por objeto, no solo cajas delimitadoras.
+- Inferencia en tiempo real: aproximadamente 50 veces más rápida que los modelos profesor SAM3 y LocateAnything-3B.
+- Ejecución en CPU: carga en menos de 1 segundo y procesa un fotograma de 1280x720 en unos 0,2 segundos.
+- Recuperación de objetos pequeños: el autor reporta que detecta el balón en clips donde SAM3 falló por completo.
+- Captura de pose: las máscaras de jugador son más limpias que las del profesor, con un 100 % en la métrica de captura de pose del conjunto de test.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- No dispone de modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Análisis táctico de partidos amateur: el modelo segmenta jugadores y balón en cada fotograma, permitiendo extraer posiciones, trayectorias y espacios libres sin necesidad de etiquetado manual.
-- Detección automática de goles: al identificar portería y balón en proximidad, puede disparar alertas de posible gol en vídeo, útil para resúmenes automáticos.
-- Etiquetado de clips para redes sociales: el modelo genera máscaras y bounding boxes que permiten recortar automáticamente los momentos clave de un partido y publicarlos en formato vertical u horizontal.
-- Métricas de rendimiento de jugadores: combinando la segmentación con un tracker, se puede calcular distancia recorrida, velocidad y tiempo de posesión por jugador.
-- Automatización de transmisiones: el seguimiento del balón y los jugadores puede guiar cámaras automáticas en eventos de fútbol amateur, sin intervención humana.
-- Generación de datos de entrenamiento: al producir máscaras de alta calidad de forma barata, sirve como fuente de pseudo-etiquetas para entrenar modelos de seguimiento multiobjeto en fútbol.
+- Análisis de partidos amateur en local: procesar vídeo grabado con teléfono para extraer trayectorias de balón y jugadores sin subir material a la nube, gracias a su inferencia en CPU a unos 0,2 segundos por fotograma.
+- Etiquetado asistido de nuevos clips: usar el modelo como preanotador en un pipeline de datos deportivos y revisar manualmente solo los casos dudosos, reduciendo el coste de anotación.
+- Métricas de entrenamiento personal: contar tiros, medir posesión o detectar presencia del balón en el área a partir de las detecciones de balón y portería en secuencias de práctica.
+- Prototipado rápido de aplicaciones de visión deportiva: el checkpoint se carga con la librería rfdetr en pocas líneas de Python, lo que permite validar ideas de producto en un fin de semana.
+- Educación y demostraciones de destilación de modelos: sirve como ejemplo reproducible de cómo destilar dos profesores grandes en un estudiante pequeño con etiquetas automáticas.
+- Investigación en detección de objetos pequeños: el caso del balón de 3 a 4 píxeles es un banco de pruebas útil para estudiar límites de resolución y desenfoque de movimiento.
+- Despliegue en dispositivos sin GPU: portátiles, Mac o servidores sin CUDA pueden ejecutar el modelo pasando `device="cpu"`, lo que habilita demos y pruebas en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona resultados sobre un test set de 12 clips, comparando el modelo estudiante con el profesor:
+Resultados reportados por el autor sobre un conjunto de test retenido de 12 clips:
 
-| Detector | Goal | Leg | Pose capture |
+| Detector | Portería | Pierna | Captura de pose |
 |---|---|---|---|
-| SAM3 + LocateAnything-3B (profesor) | 83% | 82% | 92% |
-| Este modelo (estudiante) | 75% | 75% | 100% |
+| SAM3 + LocateAnything-3B (profesor) | 83 % | 82 % | 92 % |
+| Kicky AI RF-DETR-Seg-Small (estudiante) | 75 % | 75 % | 100 % |
 
-No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, al tratarse de un modelo de visión. Los datos presentados corresponden a un test set interno muy reducido y no deben interpretarse como una evaluación exhaustiva.
+No se han publicado resultados de benchmarks estándar (COCO, LVIS u otros) en la información disponible. Las métricas anteriores son específicas del dominio y del conjunto de test del autor, por lo que no son directamente comparables con cifras de la literatura.
 
 ## Requisitos de hardware
 
-- No se han publicado requisitos de hardware específicos en la información disponible.
-- El peso del modelo es de 0.1 GB, lo que sugiere que puede ejecutarse en GPUs consumer, aunque no hay datos confirmados de VRAM mínima.
-- El autor reporta ejecución en tiempo real, aproximadamente 50 veces más rápida que el profesor SAM3 + LocateAnything-3B.
-- Opciones de despliegue: la librería `rfdetr` de Roboflow permite inferencia con PyTorch. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Se recomienda una GPU con al menos 4 GB de VRAM para una estimación prudente, pero este valor no está confirmado por el autor.
+- VRAM estimada para inferencia: no disponible; el tamaño del repo (0,1 GB) sugiere un consumo muy bajo, pero no se publica la cifra exacta.
+- GPU recomendadas: no se especifican; el modelo funciona en cualquier GPU con CUDA disponible a través de PyTorch.
+- Cabe en GPU de consumo: sí, con alta probabilidad, dado el tamaño reducido del checkpoint y la resolución de entrada de 384 px; no se detallan modelos concretos.
+- CPU: soportada explícitamente; carga en menos de 1 segundo y procesa un fotograma de 1280x720 en aproximadamente 0,2 segundos.
+- Apple Silicon MPS: no probado según el autor.
+- Opciones de despliegue: librería `rfdetr` con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: aproximadamente 0,2 segundos por fotograma en CPU, lo que equivale a unos 5 fps en ese hardware; en GPU no se publican cifras, aunque el autor afirma que es unas 50 veces más rápido que los profesores.
+- Entorno probado: Python 3.12, torch 2.12.0, torchvision 0.27.0, transformers 5.10.2 y rfdetr 1.7.1.
 
 ## Comparativa con modelos similares
 
-No se han publicado modelos comparables en la información disponible. Como referencia, el modelo profesor (SAM3 + LocateAnything-3B) ofrece mayor precisión en las métricas de goal y leg (83% y 82% frente a 75% y 75%), pero es superado en pose capture (92% frente a 100%) y es aproximadamente 50 veces más lento. No hay datos de otros modelos de segmentación de fútbol con los que comparar.
+| Modelo | Tipo | Clases | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Kicky AI RF-DETR-Seg-Small | Detección y segmentación | 3 (balón, jugador, portería) | CC BY-NC 4.0 | Hugging Face | Estudiante destilado, muy rápido en CPU |
+| Meta SAM3 | Segmentación | Abierta (promptable) | SAM License | Hugging Face | Profesor del anterior; más lento y con límites de uso de Meta |
+| NVIDIA LocateAnything-3B | Localización | Abierta | Licencia NVIDIA (solo investigación y evaluación) | Hugging Face | Profesor del anterior; 3B parámetros, no comercial |
+| RF-DETR (Roboflow) | Detección y segmentación | Configurable | Licencia propia de Roboflow | GitHub | Arquitectura base; requiere entrenamiento propio |
+
+No se dispone de comparaciones cuantitativas con otros detectores deportivos específicos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en fútbol amateur y con tres clases (balón, jugador, portería). No generaliza a otros deportes, escenarios ni niveles de competición.
-- El dataset de entrenamiento es pequeño (alrededor de 1.800 fotogramas) y está autoetiquetado por modelos grandes, por lo que puede heredar errores o sesgos de SAM3 y LocateAnything-3B.
-- El balón es un objeto muy pequeño (3 a 4 píxeles) y sufre desenfoque de movimiento, lo que puede provocar falsos negativos en condiciones de vídeo adversas.
-- No soporta entradas de texto, tool calling ni agentes, ya que es un modelo puramente visual.
-- No se han publicado evaluaciones de sesgo, robustez o comportamiento bajo condiciones climáticas adversas, iluminación variable o cámaras de baja calidad.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías de rendimiento ni soporte.
+- Dominio extremadamente estrecho: entrenado con una sola sesión de grabación, un campo, dos personas y condiciones de luz concretas; la generalización a otros campos, jugadores o cámaras no está validada.
+- Riesgo de sobreajuste al escenario de entrenamiento: las métricas del 75-100 % proceden de un test de 12 clips del mismo entorno, no de un conjunto externo.
+- El balón es el punto débil: 3 a 4 píxeles de ancho y desenfoque de movimiento a 30 fps; la precisión cae respecto a la portería y la pierna.
+- Licencia no comercial: CC BY-NC 4.0 impide el uso comercial; además, las etiquetas de entrenamiento derivan de LocateAnything-3B, cuya licencia NVIDIA restringe el uso a investigación y evaluación, por lo que cualquier uso comercial requiere revisión legal propia.
+- Cambio de licencia: la model card indica que hasta el 6 de noviembre de 2026 figuraba como Apache-2.0 y se cambió a CC BY-NC 4.0 por la licencia del profesor; conviene verificar la versión vigente antes de reutilizar el checkpoint.
+- Sin garantías: los pesos se distribuyen tal cual, sin garantía de ningún tipo.
+- Sesgos: no documentados, pero el dataset mínimo (dos personas) implica un riesgo alto de sesgo demográfico y de condiciones de iluminación.
+- Alucinaciones: en detección de objetos se traducen en falsos positivos y máscaras espurias; no se reportan tasas de falsos positivos.
+- Sin soporte de texto ni multilingüe: no es aplicable a tareas de lenguaje.
+- Apple Silicon MPS no probado: el rendimiento en Mac con aceleración MPS es desconocido.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dcrey7/kicky-ai-rfdetr-seg
-- Demo Space en Hugging Face: https://huggingface.co/spaces/build-small-hackathon/kicky-ai
+- Demo Space: https://huggingface.co/spaces/build-small-hackathon/kicky-ai
 - Dataset: https://huggingface.co/datasets/build-small-hackathon/kicky-ai-spf
 - Writeup del autor: https://dcrey7.substack.com/p/world-fut-coach
-- Video demo: https://www.youtube.com/watch?v=knL8shghyBU
-- GitHub de RF-DETR (Roboflow): https://github.com/roboflow/rf-detr
-- Space alternativo del autor: https://huggingface.co/spaces/dcrey7/kicky-ai
+- Vídeo de demostración: https://www.youtube.com/watch?v=knL8shghyBU
+- Repositorio RF-DETR de Roboflow: https://github.com/roboflow/rf-detr
+- Meta SAM3: https://huggingface.co/facebook/sam3
+- NVIDIA LocateAnything-3B: https://huggingface.co/nvidia/LocateAnything-3B
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

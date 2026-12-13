@@ -2,110 +2,103 @@
 
 ## Resumen
 
-Katy-27B-GGUF es una cuantización en formato GGUF del modelo multimodal ukisai/Swift-1.5-Qwen3.8-27b, publicada por el usuario sirfyyn. El autor la distribuye como proyecto personal, orientada a ejecución local con llama.cpp sobre una única GPU de 32 GB (RTX PRO 4500 Blackwell), e incluye tres niveles de cuantización con importance matrix (IQ4_XS, IQ3_S e IQ2_S), así como una cabeza de draft DFlash2 para decodificación especulativa y el codificador visual (mmproj) para entrada de imágenes.
+Katy-27B-GGUF es una cuantización en formato GGUF del modelo multimodal ukisai/Swift-1.5-Qwen3.8-27b, publicada por el usuario sirfyyn. Se distribuye en tres niveles de compresión (IQ4_XS, IQ3_S e IQ2_S) con matriz de importancia (imatrix), pensados para ejecutarse en llama.cpp sobre hardware de consumo y estaciones de trabajo con GPU de 16 a 32 GB. El modelo base es un derivado de la familia Qwen3.8 con capacidades de visión (pipeline image-text-to-text) y una ventana de contexto declarada de 262.144 tokens.
 
-El modelo base es un derivado de la familia Qwen3.8 con 27B de parámetros nominales, según la nomenclatura del autor; el repositorio declara un total de 1.924.404.480 parámetros en safetensors, dato que no concuerda con la denominación "27B" y que conviene verificar antes de cualquier despliegue. La ficha del repositorio no detalla la arquitectura interna del modelo base, por lo que los datos de arquitectura, contexto nativo y entrenamiento se marcan como no disponibles cuando no aparecen explícitamente.
+El paquete incluye además una cabeza de borrador especulativo DFlash2 (procedente de z-lab/Qwen3.8-27B-DFlash2, Apache-2.0) y un codificador visual mmproj en BF16, lo que permite acelerar la decodificación hasta 127 tok/s en una RTX PRO 4500 Blackwell de 32 GB según las mediciones del autor. La relevancia actual reside en que ofrece una vía práctica para desplegar un modelo de 27B multimodal con contexto largo en una sola GPU, con licencia propia (swift-open-license-1.0) que conviene revisar antes de un uso comercial.
 
-Su relevancia práctica reside en el empaquetado: cuantizaciones con imatrix calibrada sobre un corpus mixto (código, multilingüe, alemán, razonamiento, agéntico, datos estructurados), una cabeza especulativa que multiplica por más de dos la velocidad de decodificación en la configuración medida por el autor, y soporte de visión mediante mmproj, todo con licencia swift-open-license-1.0.
+La ficha se basa exclusivamente en la información publicada en Hugging Face y en la model card; los datos no presentes se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base derivado de Qwen3.8; arquitectura interna no documentada en la model card) |
-| Parametros totales | 1.924.404.480 según safetensors del repo; denominado "27B" por el autor (discrepancia sin aclarar) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens en el perfil de producción del autor (configurado en llama-server con `-c 262144`) |
-| Tipos de cuantizacion | IQ4_XS, IQ3_S, IQ2_S (todas con importance matrix); cabeza DFlash2 en Q8_0; mmproj en BF16 |
-| Idiomas soportados | No disponible (la calibración incluye piezas multilingües y alemán, pero no se declara lista de idiomas) |
-| Licencia | swift-open-license-1.0 (etiquetada como "other" en Hugging Face) |
+| Arquitectura | Transformer multimodal (derivado de Qwen3.8) con cabeza de borrador especulativo DFlash2; no se detalla la arquitectura interna en la información disponible |
+| Parametros totales | 1.924.404.480 según safetensors del modelo base referenciado; el nombre comercial indica 27B (dato no verificado en la información disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (configuración de referencia del autor) |
+| Tipos de cuantizacion | IQ4_XS, IQ3_S, IQ2_S (con imatrix); cabeza DFlash2 en Q8_0; mmproj en BF16 |
+| Idiomas soportados | no disponible (la imatrix incluye datos multilingües y alemán, pero no se declara lista de idiomas) |
+| Licencia | swift-open-license-1.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base Swift-1.5-Qwen3.8-27b: no se especifica si es un transformer denso, un MoE o una arquitectura híbrida, ni el número de tokens de entrenamiento, la composición del dataset o si hubo fases de RLHF o DPO. Lo que sí documenta el autor es el proceso de cuantización: tres variantes con importance matrix calibrada sobre 250 documentos y aproximadamente 264.000 tokens, con una mezcla por tokens de código (60k), multilingüe (42k), chat en alemán (40k), razonamiento (37k), agéntico (32k), barrido de vocabulario (22k), gráficos (17k) y datos estructurados (16k). Parte del corpus de calibración proviene del pool público AtomicChat/calib-corpora; solo se distribuye la matriz resultante, no los textos.
+El modelo base es ukisai/Swift-1.5-Qwen3.8-27b, un derivado de Qwen3.8 con torre de visión y pipeline image-text-to-text. Katy no reentrena el modelo: lo cuantiza con llama.cpp aplicando una matriz de importancia (imatrix) calculada sobre 250 documentos y aproximadamente 264.000 tokens. La mezcla de calibración por tokens es: código 60k, multilingüe 42k, chat en alemán 40k, razonamiento 37k, agéntico 32k, barrido de vocabulario 22k, gráficos 17k y datos estructurados 16k. Las fuentes son el corpus público AtomicChat/calib-corpora y piezas de chat en alemán del propio autor; no se distribuye el texto, solo la matriz resultante.
 
-La innovación técnica destacable es el empaquetado de decodificación especulativa: se incluye una cabeza de draft DFlash2 (z-lab/Qwen3.8-27B-DFlash2, Apache-2.0, convertida a GGUF y cuantizada a Q8_0 por el autor, con los 81 tensores del GGUF BF16 bit a bit idénticos al safetensors original) y se combina con búsqueda n-grama (`ngram-mod`) en el fork FLE de llama.cpp. El autor reporta que sin especulación el modelo decodifica a 46,6 tok/s y con DFlash2 + ngram-mod alcanza 116,6 tok/s, subiendo a 127,3 tok/s con la configuración "ng8" (n-min 8, n-max 32, n-match 16). En las 20 de 40 tareas sin repetición en la salida la ganancia baja a 79,5 tok/s (1,7x). La reproducibilidad se verificó con el binario público FLE v1.1.0 en un diseño ABAB, con diferencias de +0,3 % y -0,1 % frente a una deriva del 0,3 % y salidas idénticas token a token.
+La innovación destacable es la integración de decodificación especulativa mediante la cabeza DFlash2 más la búsqueda n-grama (ngram-mod) en el fork FLE de llama.cpp. El autor reporta que sin especulación el modelo decodifica a 46,6 tok/s y con DFlash2 + ngram-mod alcanza 116,6 tok/s, subiendo a 127,3 tok/s con la configuración ng8 (n-min 8, n-max 32, n-match 16). En las 20 de 40 tareas sin repetición en la salida la ganancia baja a 79,5 tok/s (1,7x). No se detallan el número de tokens de entrenamiento del modelo base ni si hubo RLHF/DPO; esos datos no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de contexto largo configurable hasta 262.144 tokens.
-- Entrada de imágenes (pipeline image-text-to-text): el codificador visual mmproj en BF16 permite pasar imágenes con el flag `-mm` de llama.cpp, compatible con las tres cuantizaciones.
-- Razonamiento y tareas agénticas: la calibración de la imatrix incluye explícitamente bloques de razonamiento y agentic, lo que sugiere preservar esas capacidades en la cuantización.
-- Generación de código: el corpus de calibración dedica 60k tokens a código, el bloque más grande.
-- Capacidades multilingües, con presencia destacada de alemán en la calibración (40k tokens de chat).
-- Decodificación especulativa con cabeza DFlash2 y búsqueda n-grama para acelerar la inferencia en llama.cpp (fork FLE o upstream con `draft-dflash` y `ngram-mod`).
-- Soporte de tool calling / function calling: no documentado explícitamente en la model card.
-- Modo thinking con etiquetas think: no documentado en la información disponible.
+- Generación de texto conversacional multi-turno.
+- Entrada de imágenes mediante el codificador mmproj en BF16 (pipeline image-text-to-text).
+- Razonamiento y tareas agénticas: la imatrix incluye datos de tipo agentic y reasoning, aunque no se documentan capacidades específicas de tool calling.
+- Soporte multilingüe parcial: la calibración incluye datos multilingües y alemán, pero no se declara una lista oficial de idiomas.
+- Contexto largo de hasta 262.144 tokens en la configuración de referencia.
+- Aceleración por decodificación especulativa con la cabeza DFlash2 y búsqueda n-grama.
+- No se documentan capacidades de audio ni un modo de razonamiento explícito con etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local con contexto largo: desplegado con llama-server y 262.144 tokens de ventana, puede mantener conversaciones multi-turno con documentación extensa adjunta sin truncar, siempre que la VRAM lo permita.
-- Análisis de imágenes en local: con el mmproj BF16 y el flag `-mm`, sirve para describir capturas, extraer texto de imágenes o responder preguntas sobre diagramas sin enviar datos a la nube.
-- Generación de código en estación de trabajo: el bloque de código de la imatrix (60k tokens) preserva calidad en Python y otros lenguajes; adecuado para autocompletado y revisión en un flujo local con llama.cpp.
-- Procesamiento de documentos en alemán: la calibración incluye 40k tokens de chat en alemán, lo que lo hace razonable para resumen y extracción sobre textos germanoparlantes, aunque la lista oficial de idiomas no está declarada.
-- Inferencia de alto rendimiento en una sola GPU de 32 GB: con la cabeza DFlash2 y ng8 se alcanzan 127,3 tok/s en la RTX PRO 4500 Blackwell medida, útil para servir a varios usuarios concurrentes en un servidor pequeño.
-- Despliegue en hardware con memoria ajustada: la variante IQ2_S (9,14 GiB) permite ejecutar el modelo en GPUs de 12-16 GB o en configuraciones con offload parcial a CPU, a costa de mayor degradación de calidad.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye la imatrix y tres niveles, lo que facilita medir la divergencia KL frente a BF16 en textos públicos y elegir el punto de equilibrio calidad/memoria.
+- Análisis de documentos largos con imágenes: el contexto de 262.144 tokens permite procesar informes, contratos o expedientes completos junto con sus figuras, usando el mmproj para la entrada visual.
+- Asistente local de atención al cliente: conversaciones multi-turno con historial extenso gracias a la ventana de contexto y a la decodificación acelerada, desplegado en una única GPU de 32 GB.
+- Generación y revisión de código en local: el modelo puede integrarse en flujos de desarrollo sobre llama.cpp, con la ventaja de no enviar código a servicios externos.
+- Transcripción y descripción de capturas o diagramas: el pipeline image-text-to-text permite generar descripciones textuales de imágenes técnicas para documentación.
+- Procesamiento por lotes en estaciones de trabajo: con IQ4_XS (14,26 GiB) cabe en GPUs de 16-24 GB y permite ejecutar tareas de resumen o extracción sobre grandes volúmenes de texto.
+- Investigación y evaluación de cuantizaciones: el paquete incluye imatrix, cabecera DFlash2 y mmproj, lo que lo hace útil para reproducir experimentos de compresión y decodificación especulativa.
+- Despliegue en entornos con memoria muy limitada: la variante IQ2_S (9,14 GiB) permite ejecutar el modelo en GPUs de 12-16 GB a costa de mayor pérdida de calidad.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones de velocidad de decodificación, pero no resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información proporcionada.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta mediciones de velocidad y divergencia KL parcial:
 
-| Configuración (RTX PRO 4500 Blackwell 32 GB, 40 tareas, temp 0, contexto 262144, KV q8_0) | Decode tok/s |
+| Metrica | Valor |
 |---|---|
-| Sin especulación | 46,6 |
-| DFlash2 + ngram-mod | 116,6 |
-| DFlash2 + ngram-mod, ng8 (n-min 8, n-max 32, n-match 16) | 127,3 (+9,1 %) |
-| DFlash2 + ngram-mod, subconjunto de 20 tareas sin repetición | 79,5 (1,7x) |
-| Reproducción con binario público FLE v1.1.0 (ABAB) | 127,1 / 127,5 / 127,5 / 127,45 |
-
-El autor advierte de no dividir cifras entre bloques de medición. La calidad se evalúa mediante divergencia KL frente a BF16 con la herramienta de perplejidad de llama.cpp sobre tres textos públicos (referencia del lenguaje Python, cuatro artículos de Wikipedia en alemán y documentación de Kubernetes en alemán), pero los valores numéricos no se incluyen en la información disponible.
+| Decodificacion sin especulacion (RTX PRO 4500 32 GB) | 46,6 tok/s |
+| DFlash2 + ngram-mod | 116,6 tok/s |
+| DFlash2 + ngram-mod, configuracion ng8 | 127,3 tok/s |
+| Tareas sin repeticion en salida (20 de 40) | 79,5 tok/s (1,7x) |
+| Reproduccion con binario FLE v1.1.0 | 127,1 / 127,5 / 127,5 / 127,45 tok/s |
+| Divergencia KL frente a BF16 | reportada como media con error estandar; el valor concreto no aparece completo en la información disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: IQ4_XS 14,26 GiB; IQ3_S 11,74 GiB; IQ2_S 9,14 GiB. Añadir 1,92 GiB si se usa la cabeza DFlash2 y 931 MB para el mmproj de visión.
-- La caché KV con contexto 262.144 y cuantización q8_0 consume memoria adicional considerable; el autor no publica la cifra exacta y declara explícitamente que no promete qué tarjeta sostiene qué archivo con cuánto contexto.
-- GPU de referencia del autor: RTX PRO 4500 Blackwell de 32 GB, con la que ejecuta IQ4_XS a contexto completo.
-- Cabe en GPUs de consumo de 16 GB con IQ3_S o IQ2_S y contexto reducido; IQ4_XS requiere aproximadamente 16-24 GB según contexto y caché.
-- Opciones de despliegue: llama.cpp (llama-server), fork FLE v1.1.0 con binarios Linux y Windows, y presumiblemente cualquier frontend compatible con GGUF (Ollama, LM Studio) aunque no se documenta explícitamente.
-- Throughput medido: 127,3 tok/s en decodificación con especulación y 46,6 tok/s sin ella, sobre la configuración indicada.
-- Comando de referencia del autor: `llama-server -m katy-27b-IQ4_XS-imat.gguf -md dflash2-katy-q8_0.gguf --spec-type draft-dflash,ngram-mod --spec-draft-n-max 5 --spec-draft-p-min 0 --spec-draft-ngl all -ngl 99 -c 262144 -fa on -ctk q8_0 -ctv q8_0 --spec-ngram-mod-n-min 8 --spec-ngram-mod-n-max 32 --spec-ngram-mod-n-match 16`, añadiendo `-mm mmproj-katy-BF16.gguf` para imágenes.
+- VRAM estimada: IQ4_XS ocupa 14,26 GiB de pesos; IQ3_S 11,74 GiB; IQ2_S 9,14 GiB. A ello hay que sumar la caché KV (q8_0 en la configuración del autor) y, si se usa, el mmproj de 931 MB y la cabeza DFlash2 de 1,92 GiB.
+- GPU recomendadas: RTX PRO 4500 Blackwell de 32 GB es la referencia medida por el autor; cabría esperar funcionamiento en RTX 4090 (24 GB) con IQ4_XS e IQ3_S, y en GPUs de 16 GB con IQ3_S o IQ2_S, aunque el autor no ha medido qué tarjeta soporta qué archivo con qué contexto.
+- Cabe en GPU de consumo: sí, en las variantes IQ3_S e IQ2_S para tarjetas de 16 GB o menos; IQ4_XS requiere al menos 16 GB y holgura para la caché KV.
+- Opciones de despliegue: llama.cpp (llama-server), fork FLE v1.1.0 con binarios Linux y Windows; el autor no confirma que la cabeza DFlash2 cargue en el llama.cpp upstream.
+- Latencia y throughput: 46,6 tok/s sin especulación y hasta 127,3 tok/s con DFlash2 + ngram-mod en la configuración medida; sin datos para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Katy-27B-GGUF (este) | 1.924.404.480 según safetensors; "27B" nominal | 262.144 configurado | GGUF (IQ4_XS, IQ3_S, IQ2_S) | swift-open-license-1.0 | Incluye imatrix, cabeza DFlash2 y mmproj de visión |
-| ukisai/Swift-1.5-Qwen3.8-27b | No disponible | No disponible | No disponible | No disponible | Modelo base del que deriva Katy |
-| sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated | Mismo base | No disponible | GGUF IQ4_XS | No disponible | Variante del mismo autor con dirección de rechazo eliminada (abliterated) y cabeza DSpine; 152,6 tok/s en una tarjeta de 32 GB |
-| z-lab/Qwen3.8-27B-DFlash2 | Cabeza de draft | No aplica | Safetensors / GGUF | Apache-2.0 | Cabeza especulativa usada por Katy, no un modelo completo |
-
-No se dispone de datos de benchmarks comparativos con otras familias (Llama, Mistral, Gemma) en la información proporcionada.
+| Katy-27B-GGUF | 27B (nominal) | 262.144 | swift-open-license-1.0 | GGUF en HF | Cuantización con imatrix y cabeza DFlash2 |
+| Kate-Qwen-27B-GGUF-SpedUp-Abliterated | 27B (nominal) | no disponible | no disponible | GGUF en HF | Variante del mismo autor sin la dirección de rechazo; 152,6 tok/s en 32 GB |
+| Tess-Qwen4-35B-A3B-FLE-GGUF | 35B-A3B (MoE) | no disponible | no disponible | GGUF en HF | Modelo MoE del mismo autor; 239,5 tok/s en 32 GB |
+| ukisai/Swift-1.5-Qwen3.8-27b | 27B (nominal) | no disponible | no disponible | Pesos originales en HF | Modelo base sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parámetros: el repositorio declara 1.924.404.480 parámetros en safetensors frente a la denominación "27B" del autor; verificar antes de dimensionar hardware.
-- La model card no documenta arquitectura, datos de entrenamiento, idiomas soportados ni resultados de benchmarks de calidad; la evaluación queda en manos del usuario.
-- El autor declara que no ha medido qué tarjeta sostiene qué archivo con cuánto contexto, por lo que los requisitos de VRAM con contexto largo son estimaciones.
-- La licencia swift-open-license-1.0 está etiquetada como "other" en Hugging Face y no se detallan sus términos en la información disponible; revisar el archivo LICENSE antes de uso comercial.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados por el autor.
-- La decodificación especulativa depende del fork FLE o de que upstream llama.cpp cargue correctamente la cabeza DFlash2; el autor no ha probado este último caso.
-- La cuantización IQ2_S mantiene la capa MTP en Q8_0 porque los tipos IQ2 no la cuantizan sin datos en la matriz; la degradación de calidad en ese nivel no se cuantifica en la información disponible.
-- El proyecto es personal y se publica "tal cual", sin garantías de mantenimiento ni soporte.
-- El modelo base es un derivado de Qwen3.8; conviene verificar la licencia y restricciones del modelo original antes de redistribuir.
+- La licencia swift-open-license-1.0 es una licencia propia; deben revisarse sus términos antes de cualquier uso comercial, ya que no es una licencia estándar tipo Apache o MIT.
+- El autor no ha medido qué archivo cabe en qué GPU con qué longitud de contexto, por lo que las estimaciones de VRAM son orientativas.
+- La decodificación especulativa con DFlash2 solo está verificada en el fork FLE; en llama.cpp upstream el comportamiento no está confirmado.
+- La cuantización IQ2_S mantiene la capa MTP en Q8_0 porque los tipos IQ2 no la cuantizan sin datos en la matriz, lo que puede afectar a la calidad.
+- El modelo base es un derivado de Qwen3.8 sin documentación pública detallada en la información disponible; se desconocen sesgos, datos de entrenamiento y evaluación de seguridad.
+- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones específicas.
+- No se declara una lista oficial de idiomas soportados, aunque la calibración incluye datos multilingües y alemán.
+- El proyecto es privado y se publica tal cual; no hay garantías de mantenimiento ni soporte.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sirfyyn/Katy-27B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/sirfyyn/Katy-27B-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Cabeza de draft DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
-- Variante Kate (abliterated): https://huggingface.co/sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated
-- Variante Tess (Qwen 4 35B-A3B): https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF
-- Fork FLE, release v1.1.0: https://github.com/sirfyyn/FastLocalExperts/releases/tag/v1.1.0
-- Plataforma FLE Link: https://flelink.run
+- Cabeza DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
+- Variante Kate: https://huggingface.co/sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated
+- Variante Tess: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF
+- Fork FLE (binarios): https://github.com/sirfyyn/FastLocalExperts/releases/tag/v1.1.0
+- Herramienta FLE Link: https://flelink.run
 - Catálogo de modelos del autor: https://flelink.run/models/
 - Dataset de calibración: https://huggingface.co/datasets/AtomicChat/calib-corpora
-- Vídeo "how Kate was made": https://youtu.be/Bye6WPpkxA4
-- Vídeo "Kate v2, the healed quant": https://youtu.be/C-rdeBlBsNo
-- Vídeo "why she writes 160 tok/s": https://youtu.be/6BXT-xaonhU
+- Vídeo sobre Kate: https://youtu.be/Bye6WPpkxA4
+- Vídeo sobre la cuantización de Kate: https://youtu.be/C-rdeBlBsNo
+- Vídeo sobre rendimiento: https://youtu.be/6BXT-xaonhU

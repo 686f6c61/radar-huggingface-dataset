@@ -5,7 +5,7 @@
   "author": "tazmannner",
   "url": "https://huggingface.co/tazmannner/misc",
   "created_at": "2026-12-12T15:28:03.000Z",
-  "updated_at": "2026-12-12T15:30:45.000Z",
+  "updated_at": "2026-12-12T16:21:25.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "anime",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

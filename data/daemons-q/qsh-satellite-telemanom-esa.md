@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Modelo de detección de anomalías en series temporales basado en una arquitectura LSTM de dos capas con 80 unidades ocultas, diseñado específicamente para telemetría satelital. Desarrollado por Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, un demo de orquestación quantum-safe que combina computación multiparte segura, distribución cuántica de claves y cifrado homomórfico. Este modelo concreto es la variante en claro para el caso de uso `satellite_comms`; el flujo cifrado utiliza un modelo destilado distinto.
+El modelo `qsh-satellite-telemanom-esa`, publicado por el usuario Daemons-Q, es un predictor de series temporales diseñado para la detección de anomalías en telemetría de satélites. Se trata de una implementación en PyTorch del conocido método Telemanom (LSTM-based anomaly detection), adaptada a la receta y las métricas del conjunto de datos ESA-ADB (European Space Agency Anomaly Detection Benchmark). El modelo forma parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación "quantum-safe", aunque el propio autor aclara que se trata de un modelo en texto plano sin cifrado en su ruta de inferencia.
 
-El modelo se entrena con el ESA Anomaly Dataset (ESA-ADB), concretamente los canales 41-46 de la misión Mission1 en su versión «lightweight». Con solo 80.486 parámetros y una longitud de secuencia de 250 puntos, es extremadamente ligero y puede ejecutarse incluso en navegadores mediante ONNX Runtime Web. Su propósito es predecir el siguiente valor de cada canal y compararlo con el valor real para detectar desviaciones anómalas, usando un umbral dinámico no paramétrico con poda. Es un sistema de investigación, no una solución de producción, y su autor documenta de forma explícita las limitaciones de reproducibilidad de la métrica principal.
+La arquitectura es deliberadamente ligera: dos capas LSTM de 80 unidades ocultas, longitud de secuencia 250, dropout de 0,3 y un horizonte de predicción de 10 pasos del que solo se evalúa el primero. Con 84.860 parámetros totales, el modelo está pensado para ejecutarse en entornos con recursos limitados, incluido onnxruntime-web en el navegador. El pipeline declarado es `time-series-forecasting` y los pesos se distribuyen en formatos ONNX y safetensors.
 
-## Especificaciones técnicas
+Su relevancia radica en que reproduce, sobre la partición Mission1 de ESA-ADB, un resultado de F0.5 corregido a nivel de evento de 0,950 (23 verdaderos positivos, 0 falsos positivos, 6 falsos negativos) frente al baseline publicado de Telemanom-ESA-Pruned (0,968) y al baseline ligero de 0,786. El modelo es, por tanto, una pieza de benchmarking reproducible más que un sistema listo para producción.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | 2 x LSTM(80) con dropout 0.3 y umbral dinámico no paramétrico con pruning |
-| Parametros totales | 80.486 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 250 pasos de secuencia (entrada de 250 puntos temporales) |
-| Tipos de cuantizacion | no disponible (solo se indica formato ONNX y safetensors) |
-| Idiomas soportados | no aplica (modelo de series temporales, no lenguaje) |
-| Licencia | CC-BY-3.0-IGO (Creative Commons Attribution 3.0 IGO) |
-| Formato de pesos | safetensors, ONNX |
+| Arquitectura | LSTM apilada (2 x LSTM de 80 unidades), secuencia de 250 pasos, dropout 0,3 |
+| Parametros totales | 84.860 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 250 pasos de secuencia (ventana de entrada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo numérico de series temporales, sin capacidades lingüísticas) |
+| Licencia | CC BY 3.0 IGO (license: other, license_name: cc-by-3.0-igo) |
+| Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Telemanom clásica: dos capas LSTM de 80 unidades cada una, con una longitud de secuencia de 250 puntos temporales y dropout de 0.3. La salida se compara con la serie real para calcular el error de predicción, y se aplica un umbral dinámico no paramétrico con poda para decidir si un punto es anómalo. No se utiliza ninguna técnica de entrenamiento moderna como RLHF o DPO; es un entrenamiento supervisado estándar de regresión sobre telemetría.
+El modelo es una red LSTM de dos capas con 80 unidades ocultas por capa, dropout de 0,3 y una ventana de entrada de 250 pasos temporales. Genera una predicción a 10 pasos y solo se evalúa el primer paso del horizonte, siguiendo la formulación clásica de Telemanom. La detección de anomalías se realiza mediante el umbral dinámico no paramétrico de Telemanom, aplicado por canal con poda, tal como lo implementa ESA-ADB en su clase `TelemanomThresholding`.
 
-Los datos de entrenamiento provienen del ESA Anomaly Dataset (ESA-ADB), concretamente de la misión Mission1 (anónima) en su versión lightweight, canales 41-46. El conjunto está licenciado bajo CC-BY-3.0-IGO y se distribuye en Zenodo (registro 12528696). El dataset contiene telemetría multi-anual, pero la duración exacta no se especifica en la documentación. Solo el 1.19% de los datos están anotados, y la misión Mission3 se excluye por trivialidad. El modelo se entrena a una cadencia de 300 segundos (5 minutos) por muestra.
-
-El modelo se publica como parte de un demo de orquestación quantum-safe, pero el modelo en sí es un predictor de anomalías independiente. No hay innovaciones técnicas destacables más allá de la ligereza y el uso de umbral dinámico no paramétrico, que evita la calibración de un umbral fijo.
+El entrenamiento sigue la receta de ESA-ADB para la partición Mission1: retención de orden cero (zero-order hold) a 30 segundos, entrenamiento únicamente con ventanas sin etiquetar anteriores al 1 de enero de 2007, parada temprana sobre los meses desde el 1 de octubre de 2006, y escalado y ventanas de entrenamiento propias del benchmark. El autor indica que la implementación es en PyTorch (frente a Keras en ESA-ADB), con inicializadores tomados de Keras, una única semilla y el remuestreo por fichero de ESA-ADB en la partición. El suelo de error se fija en 0,0105 unidades en bruto, elegido sobre los meses de validación mediante una regla declarada. El tiempo de reloj de pared reportado es de 1.499,2 segundos.
 
 ## Capacidades
 
-- Detección de anomalías en series temporales multivariadas, centrada en telemetría de satélites.
-- Generación de pronóstico a corto plazo (predicción del siguiente punto temporal) para cada canal.
-- Soporte de umbral dinámico no paramétrico con pruning, que reduce falsos positivos.
-- Integración con el ecosistema ONNX, lo que permite inferencia en navegador (ONNX Runtime Web) y en dispositivos edge.
-- Capacidad de procesar secuencias de hasta 250 pasos temporales.
-- No tiene capacidades de lenguaje natural, visión ni tool calling.
+- Predicción de series temporales multivariante: un único modelo cubre seis canales de telemetría de satélite.
+- Detección de anomalías mediante umbral dinámico no paramétrico por canal con poda.
+- Evaluación con métricas de ESA-ADB: F0.5 corregido a nivel de evento, F1 ajustado por punto y tasa de muestras anómalas.
+- Ejecución en navegador mediante onnxruntime-web (etiqueta declarada en el repositorio).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües, de visión, audio ni modo de razonamiento.
+- No dispone de decodificación especulativa ni mecanismos de atención lineal.
 
 ## Casos de uso
 
-- Monitorización de telemetría de satélites en tiempo real: el modelo puede integrarse en sistemas de control de misión para detectar comportamientos anómalos en los canales de telemetría (temperaturas, voltajes, actitud) y alertar a los operadores antes de que se conviertan en fallos graves. Su baja latencia (43.2 segundos de entrenamiento en el conjunto de evaluación) permite ejecuciones frecuentes.
-- Detección de fallos en subsistemas de naves espaciales: al predecir la siguiente muestra y comparar con la real, se pueden identificar desviaciones que indiquen degradación de componentes, como los propulsores o paneles solares.
-- Análisis post-misión de telemetría histórica: aplicar el modelo a datos pasados para identificar eventos anómalos que no se detectaron en su momento, útil para investigaciones de incidentes.
-- Pruebas de concepto en sistemas de computación segura: el modelo se usa como demostración de cómo un algoritmo de IA puede ejecutarse sobre datos cifrados (mediante homomórfico) sin perder precisión, dentro del marco QSMPC-QKD-QHE-AI-Hybrid.
-- Validación de algoritmos de detección de anomalías en el sector aeroespacial: al estar publicado con métricas detalladas y código de entrenamiento, sirve como referencia para comparar otros métodos.
-- Entrenamiento de estudiantes destilados: el modelo actúa como maestro para generar una versión más pequeña que se ejecuta sobre datos cifrados, útil para escenarios de privacidad.
+- Monitorización de telemetría de satélites en órbita: el modelo predice el siguiente paso de seis canales y marca desviaciones respecto al umbral dinámico, adecuado por su bajo coste computacional y su entrenamiento específico sobre Mission1 de ESA-ADB.
+- Detección temprana de fallos en constelaciones: con 23 verdaderos positivos y 0 falsos positivos sobre 29 eventos etiquetados en la mitad de test, sirve como filtro de primera línea antes de escalar a analistas humanos.
+- Validación de pipelines de anomalías en investigación: al reproducir la receta de ESA-ADB con métricas declaradas, se usa como referencia reproducible para comparar nuevos detectores contra el baseline Telemanom-ESA.
+- Despliegue en el borde o en navegador: con 84.860 parámetros y exportación ONNX, cabe en entornos con recursos mínimos y en aplicaciones web vía onnxruntime-web para visualización de telemetría.
+- Prototipado de sistemas de alerta en estaciones terrenas: el modelo puede integrarse en un servicio que consuma ventanas de 250 muestras a 30 segundos y emita alertas cuando el error de predicción supere el umbral por canal.
+- Docencia y reproducción de benchmarks: su tamaño reducido y su receta documentada permiten reproducir el experimento completo en una GPU de consumo o incluso en CPU en tiempos razonables.
+- Investigación en detección de anomalías con etiquetas escasas: el tratamiento del suelo de error y del zero-order hold sirve como caso de estudio sobre fuga de etiquetas en la preparación de series.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona las siguientes métricas medidas en el propio repositorio (evaluación sobre el último 30% de la misión, con una ventana de 3 eventos anotados):
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Anomaly sample rate | 0.0075528 |
-| Event-wise F0.5 | 0.454545 |
-| Event-wise FN | 2 |
-| Event-wise FP | 1 |
-| Event-wise TP | 1 |
-| N. anomalías intervals | 320 |
-| N. eventos evaluados | 3 |
-| N. parámetros | 80486 |
-| Point-adjusted F1 | 0.993691 |
-| Published full-channel F0.5 | 0.061 |
-| Published lightweight F0.5 | 0.786 |
-| Wall clock (s) | 43.2 |
-| Windowed iForest event-wise F0.5 | 0.000248 |
+| corrected_event_wise_f0_5 | 0,949941 |
+| event_wise_f0_5 | 0,950413 |
+| event_wise_tp | 23 |
+| event_wise_fp | 0 |
+| event_wise_fn | 6 |
+| n_events_scored | 29 |
+| n_anomaly_events_timeline | 51 |
+| n_anomaly_intervals | 320 |
+| anomaly_sample_rate | 0,00755741 |
+| point_adjusted_f1 | 0,948868 |
+| published_lightweight_f0_5 | 0,786 |
+| published_full_channel_f0_5 | 0,061 |
+| windowed_iforest_event_wise_f0_5 | 8,6e-05 |
+| windowed_iforest_corrected_event_wise_f0_5 | 5,6e-05 |
+| wall_clock_s | 1.499,2 |
 
-El baseline publicado por ESA-ADB para el mismo subconjunto (Mission1 lightweight, canales 41-46) es de 0.968 de event-wise F0.5 (corregido). El autor indica que hay tres diferencias de protocolo (multiplicación por el TNR, división de la misión en mitades vs. último 30%, y número de eventos anotados) que hacen que la comparación directa no sea válida. Además, la métrica event-wise F0.5 no es reproducible entre entrenamientos idénticos (variación de 0.4545 a 0.714286), mientras que el point-adjusted F1 sí es estable (0.9937 vs 0.9945). El isolation forest con ventana obtiene un event-wise F0.5 de 0.000248, muy inferior, lo que indica que el modelo LSTM supera claramente al baseline trivial.
+El baseline publicado de Telemanom-ESA-Pruned sobre la misma selección de anomalías alcanza 0,968 (precisión 0,999, recall 0,862), según la Tabla Suplementaria 9 de arXiv:2406.17826 v2. El autor señala que replicar dos decisiones del paper (suelo fijado a mano y serie preparada que lee las etiquetas) reproduce ese 0,968 (tp=25, fp=0, fn=4), mientras que su resultado principal de 0,950 se obtiene sin esas dos decisiones.
 
 ## Requisitos de hardware
 
-- Al tener solo 80.486 parámetros, la inferencia es extremadamente ligera y se puede ejecutar en CPU sin GPU.
-- La VRAM requerida es inferior a 1 MB; cabe en cualquier GPU moderna, incluso integradas.
-- Se puede ejecutar en el navegador mediante ONNX Runtime Web, sin necesidad de servidor.
-- Opciones de despliegue: vLLM no aplica (no es un modelo de lenguaje), pero sí llama.cpp (aunque es para LLM, no es relevante), ONNX Runtime, ONNX.js, TensorFlow Lite. Se recomienda usar ONNX Runtime para la integración con el proyecto quantum-safe.
-- Latencia: el autor mide 43.2 segundos de tiempo de procesamiento en la evaluación completa (441,600 puntos), lo que equivale a aproximadamente 0.1 ms por muestra. En un navegador puede ser algo mayor, pero sigue siendo despreciable.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32; el modelo tiene 84.860 parámetros y una ventana de 250 pasos, por lo que cabe holgadamente en cualquier GPU moderna e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; cualquier GPU con al menos 1 GB de VRAM es suficiente. Una RTX 4090, A100 o H100 están sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo de los últimos diez años, y también en CPU.
+- Opciones de despliegue: ONNX Runtime (incluido onnxruntime-web para navegador), PyTorch nativo, y cualquier runtime compatible con safetensors. No se documenta soporte específico para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles de forma desagregada; el autor reporta un tiempo de reloj de pared de 1.499,2 segundos para el proceso completo de entrenamiento, umbralización y evaluación, no para inferencia individual.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Event-wise F0.5 | Licencia |
-|---|---|---|---|---|
-| qsh-satellite-telemanom-esa (este) | 80.486 | 250 | 0.4545 (medido, inestable) | CC-BY-3.0-IGO |
-| Telemanom original (khundman) | no disponible | no disponible | no publicado | MIT |
-| Telemanom-ESA (kplabs-pl) | no disponible | no disponible | 0.968 (baseline ESA-ADB) | no disponible |
-| Isolation Forest con ventana (baseline trivial) | no disponible | no disponible | 0.000248 | no disponible |
+| Modelo | Parametros | Contexto | F0.5 corregido (evento) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| qsh-satellite-telemanom-esa | 84.860 | 250 pasos | 0,950 | CC BY 3.0 IGO | Hugging Face |
+| Telemanom-ESA-Pruned (baseline publicado) | no disponible | no disponible | 0,968 | no disponible | ESA-ADB |
+| Telemanom-ESA ligero (baseline publicado) | no disponible | no disponible | 0,786 | no disponible | ESA-ADB |
+| Windowed Isolation Forest (referencia del autor) | no disponible | no disponible | 5,6e-05 (corregido) | no disponible | interno |
 
-El modelo supera al isolation forest en la métrica event-wise, pero está muy por debajo del baseline de ESA-ADB (0.968) debido a las diferencias de protocolo mencionadas. No hay otros modelos comparables en el mismo tamaño y tarea.
+La comparación se limita a los baselines citados en la model card; no se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es un prueba de concepto de investigación, no un sistema de producción. El autor lo declara explícitamente.
-- La métrica principal (event-wise F0.5) no es reproducible entre entrenamientos idénticos; el autor lo atribuye a la inestabilidad de las métricas basadas en solapamiento, según arXiv:2607.11969 (2026-07). Por tanto, cualquier comparación con baselines debe interpretarse con cautela.
-- El conjunto de evaluación contiene solo 3 eventos anotados, lo que hace que las métricas sean estadísticamente poco fiables. El autor recomienda siempre ejecutar un baseline trivial (isolation forest) para contextualizar.
-- Los datos de entrenamiento tienen solo 1.19% de anotaciones, y la misión Mission3 se excluye por trivialidad. La duración exacta de la telemetría no se documenta.
-- La licencia CC-BY-3.0-IGO permite uso comercial, pero requiere atribución. Sin embargo, el autor indica que el registro de Zenodo no incluye la licencia en sus metadatos REST, lo que podría generar ambigüedad legal.
-- No se han publicado resultados de benchmarks comparativos con otros modelos más allá de los baselines mencionados.
-- El modelo no soporta otras tareas fuera de la detección de anomalías en series temporales; no es un modelo de lenguaje ni multimodal.
+- El modelo es específico de la partición Mission1 de ESA-ADB y de seis canales concretos; no se ha validado su generalización a otras misiones o canales.
+- El resultado de 0,950 es inferior al baseline publicado de 0,968; la diferencia se explica por dos decisiones metodológicas (suelo fijado a mano y serie preparada que lee etiquetas) que el autor no replica en su resultado principal.
+- El suelo de error (0,0105) se elige sobre meses de validación que contienen solo 2 anomalías, lo que introduce incertidumbre en la calibración.
+- La licencia CC BY 3.0 IGO permite uso comercial con atribución, pero el campo `license` del repositorio figura como `other`, lo que puede generar ambigüedad en la interpretación automática por parte de herramientas.
+- El modelo no procesa lenguaje natural ni tiene capacidades de razonamiento, por lo que no debe evaluarse con benchmarks de texto.
+- Riesgo de alucinación no aplicable en el sentido habitual, pero sí existe riesgo de falsos negativos (6 en la evaluación) y de deriva si la distribución de la telemetría cambia respecto al periodo de entrenamiento.
+- El autor advierte que el modelo forma parte de una demostración de orquestación "quantum-safe" pero que se ejecuta en texto plano, sin cifrado en la ruta de inferencia.
+- No se documentan sesgos demográficos ni lingüísticos por la naturaleza numérica del modelo, pero sí puede heredar sesgos de la selección de canales y del etiquetado de ESA-ADB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Daemons-Q/qsh-satellite-telemanom-esa
-- GitHub del proyecto QSMPC-QKD-QHE-AI-Hybrid: https://github.com/thedaemon-wizard/QSMPC-QKD-QHE-AI-Hybrid
-- Telemanom original (khundman): https://github.com/khundman/telemanom
-- Código de Telemanom-ESA en ESA-ADB: https://github.com/kplabs-pl/ESA-ADB/tree/main/TimeEval-algorithms/telemanom_esa
-- DeepWiki de Telemanom-ESA: https://deepwiki.com/kplabs-pl/ESA-ADB/5.2-telemanom-esa
-- Dataset ESA-ADB en Zenodo: https://zenodo.org/records/12528696
-- Paper de ESA-ADB: arXiv:2406.17826
-- Paper sobre inestabilidad de métricas: arXiv:2607.11969 (2026-07)
+- Modelo en Hugging Face: https://huggingface.co/Daemons-Q/qsh-satellite-telemanom-esa
+- Repositorio del proyecto QSMPC-QKD-QHE-AI-Hybrid: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
+- Paper ESA-ADB (arXiv:2406.17826): https://arxiv.org/abs/2406.17826
+- Licencia CC BY 3.0 IGO: https://creativecommons.org/licenses/by/3.0/igo/

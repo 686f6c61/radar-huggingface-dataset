@@ -2,95 +2,86 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ora-3.5bpw-kestrel es un paquete de pesos cuantizados del modelo Qwen4-35B-A3B en su variante Ora, empaquetado por el usuario orphytype para el motor de inferencia kestrel. No se trata de un modelo entrenado desde cero, sino de una redistribucion optimizada de la cuantizacion original de Ora Computing (oracomputing/Qwen4-35B-A3B-Ora-GGUF), pensada especificamente para ejecutarse sobre GPUs Intel Arc con la pila Level Zero / Xe2 y con soporte de instrucciones AVX2 en CPU.
+Qwen4-35B-A3B-Ora-3.5bpw-kestrel es un paquete de pesos cuantizados a 3,5 bits por peso (bpw) del modelo Qwen4-35B-A3B-Ora, un modelo de mezcla de expertos (MoE) de 35 mil millones de parametros totales y 3 mil millones de parametros activos, con capacidades multimodales de imagen y texto. Lo publica el usuario orphytype, que lo reempaqueta a partir de la version GGUF de Ora Computing (oracomputing/Qwen4-35B-A3B-Ora-GGUF), a su vez derivada del modelo base del equipo Qwen. El formato propietario `kestrel` esta disenado para ejecutarse en GPUs Intel Arc de 8 a 16 GB mediante el motor homonimo kestrel, que aprovecha la pila Level Zero y la arquitectura Xe2.
 
-El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (de ahi el sufijo A3B), con capacidades multimodales de imagen a texto y una cabeza de decodificacion especulativa MTP (multi-token prediction) embebida. El repositorio incluye todos los ficheros necesarios para inferencia de texto, vision y decodificacion especulativa en un unico paquete autocontenido de 31,5 GB.
+El interes de esta publicacion es la accesibilidad: un modelo MoE de 35B con vision y contexto de 192K tokens comprimido en un paquete de unos 17,77 GiB de pesos mas tablas auxiliares, pensado para hardware de consumo Intel Arc (por ejemplo, una Arc B580 de 12 GB). Incluye un encoder de vision BF16 de 861 MiB y una tabla de decodificacion especulativa basada en MTP (multi-token prediction) embebida en el bloque `blk.40`.
 
-Su relevancia actual radica en que demuestra la viabilidad de ejecutar un modelo MoE multimodal de 35B con contexto de hasta 196.608 tokens en una GPU de consumo Intel Arc B580 con solo 12 GB de VRAM, gracias a una combinacion de cuantizacion agresiva (3,5 bits por peso en los expertos), reparto de expertos entre VRAM y RAM del sistema, y decodificacion especulativa MTP. La licencia es Apache 2.0.
+Se trata, por tanto, de un artefacto de inferencia listo para ejecutar, no de un modelo entrenado desde cero: la innovacion esta en la cuantizacion Ora a 3,5 bpw, el motor kestrel y el soporte de decodificacion especulativa MTP sobre hardware Intel. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text) con cabeza MTP de decodificacion especulativa |
-| Parametros totales | 35B (aprox.) |
-| Parametros activos | 3B (aprox., sufijo A3B) |
-| Longitud de contexto | 196.608 tokens (segun la configuracion de benchmark del autor) |
-| Tipos de cuantizacion | 3,5 bpw: IQ3_S / IQ3_XXS para expertos, Q4_0_XE2 para capas sub-3-bit, Q8_0_XE2 para proyecciones densas, IQ4_NL para tabla PLE/n-gram, BF16 para el encoder de vision |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con encoder de vision; tags indican `mixture-of-experts`, `vision`, `mtp` |
+| Parametros totales | 35B (segun denominacion del modelo) |
+| Parametros activos | 3B (segun denominacion A3B) |
+| Longitud de contexto | 192K tokens (indicado en el benchmark del autor) |
+| Tipos de cuantizacion | Ora 3,5 bpw; tabla PLE / n-gram en `IQ4_NL`; encoder de vision en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | kestrel v5 (pack propietario) + GGUF (shard IQ4_NL y mmproj BF16) |
+| Formato de pesos | `.kestrel` (propietario del motor kestrel), GGUF auxiliar (`IQ4_NL`), `mmproj-*.gguf` para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con activacion dispersa: de los 35B parametros totales solo se activan aproximadamente 3B por token, lo que reduce el coste computacional por token a costa de requerir el conjunto completo de pesos en memoria. La variante Ora anade una cabeza MTP (blk.40) que permite decodificacion especulativa multi-token, acelerando la generacion. El pipeline es image-text-to-text, con un encoder de vision BF16 de 768x768 integrado en el fichero mmproj.
+El modelo subyacente es un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token, al que se anade un encoder de vision de 768x768 que permite la entrada image-text-to-text. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion corresponderia al modelo base original del equipo Qwen y no se reproduce aqui.
 
-El paquete kestrel reorganiza los pesos en un formato compacto alineado a 4K: expertos en IQ3_S/IQ3_XXS, capas por debajo de 3 bits en Q4_0_XE2, proyecciones densas en Q8_0_XE2 y una tabla PLE/n-gram en IQ4_NL distribuida en un shard GGUF separado de 10,73 GiB. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, ni si hubo RLHF/DPO, ya que la model card solo documenta el empaquetado y la cuantizacion. La retencion de precision declarada por el autor es del 99,7% respecto al modelo sin cuantizar.
+La contribucion tecnica de este repositorio es el reempaquetado: los pesos se cuantizan a 3,5 bpw con el esquema Ora, se separa una tabla PLE / n-gram en `IQ4_NL` (10,73 GiB) y se embebe un cabezal MTP en el bloque `blk.40` (17,77 GiB) para decodificacion especulativa. El motor kestrel (v0.4.0) explota Level Zero sobre GPUs Intel Arc Xe2 y aplica una tecnica de cache KV denominada SealKV-K4V4, lo que permite mantener contexto de 192K en GPUs de 12 GB. El flag `--mtp` activa la prediccion multi-token para acelerar la generacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en un modelo MoE de 35B con 3B activos.
-- Comprension de imagenes y tareas image-text-to-text mediante el encoder de vision BF16 incluido.
-- Decodificacion especulativa MTP embebida para acelerar la generacion (flag `--mtp` en el servidor kestrel).
-- Servidor compatible con la API de OpenAI (endpoint `serve` de kestrel), lo que facilita la integracion con clientes existentes.
-- Soporte de contexto largo de hasta 196.608 tokens con la configuracion SealKV-K4V4.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en modo multimodal (image-text-to-text).
+- Procesamiento de imagenes mediante el encoder de vision BF16 de 768x768.
+- Decodificacion especulativa con MTP (`--mtp`) para reducir latencia por token.
+- Ventana de contexto larga de 192K tokens gracias a la cache SealKV-K4V4.
+- Soporte de mezcla de expertos con solo 3B parametros activos, lo que reduce el coste computacional por token.
 - Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU Intel Arc de consumo: el paquete esta disenado para ejecutarse en una Arc B580 de 12 GB VRAM con expertos repartidos entre VRAM y RAM, permitiendo desplegar un MoE de 35B en hardware de gama media.
-- Procesamiento de documentos largos con vision: con 196.608 tokens de contexto y encoder de imagen, se puede usar para analizar informes extensos con figuras, tablas o capturas, manteniendo multiples documentos en la ventana.
-- Servicio compatible con OpenAI para herramientas internas: el comando `serve` expone una API compatible, de modo que aplicaciones existentes pueden apuntar al endpoint local sin cambios de codigo.
-- Generacion acelerada por MTP en produccion: la cabeza de decodificacion especulativa permite alcanzar 67-73 tok/s en estado estacionario, adecuado para asistentes interactivos donde la latencia importa.
-- Prototipado de pipelines multimodales en equipos sin GPUs NVIDIA: al soportar Level Zero / Xe2, permite a desarrolladores con hardware Intel probar flujos image-text-to-text sin depender de CUDA.
-- Evaluacion de cuantizacion agresiva: util para investigadores que quieran medir la perdida de calidad de una cuantizacion a 3,5 bpw frente al modelo original, con una retencion declarada del 99,7%.
+- Inferencia local en GPUs de consumo Intel Arc: el paquete esta dimensionado para 8-16 GB de VRAM, de modo que un usuario con una Arc B580 de 12 GB puede ejecutar un MoE de 35B sin cloud, usando `kestrel serve --mtp`.
+- Analisis de documentos con imagenes: al ser image-text-to-text, permite extraer informacion de capturas, diagramas o formularios combinando el encoder de vision con la ventana de 192K tokens para documentos largos.
+- Procesamiento de contexto largo en un solo equipo: resumenes de codigo, actas o expedientes de decenas de miles de tokens caben en la cache SealKV-K4V4 sin necesidad de truncar.
+- Prototipado de asistentes multimodales en entornos con hardware Intel: util para equipos que ya disponen de estaciones Arc y quieren evitar GPUs NVIDIA.
+- Evaluacion de tecnicas de cuantizacion agresiva (3,5 bpw): sirve como banco de pruebas para medir la perdida de calidad frente al modelo en BF16 o GGUF de mayor precision.
+- Despliegue en edge o estaciones de trabajo sin conexion: el paquete completo (unos 31,5 GB de repo) cabe en disco local y no requiere llamadas a APIs externas, lo que encaja en escenarios de privacidad estricta.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Hardware / configuracion |
-|---|---|---|
-| Retencion de precision vs. modelo sin cuantizar | 99,7% | Segun el autor |
-| Prefill (16.384 tokens) | 1162,6 tok/s (14,09 s) | Intel Arc B580 12 GB + Ryzen 5 5600 + 32 GB DDR4-3200 |
-| Decode (512 tokens, MTP) | 45,2 tok/s medio en frio; 67-73 tok/s en estado estacionario | Misma configuracion, AL=3,63-3,94 |
-| Contexto configurado en benchmark | 196.608 tokens (SealKV-K4V4, 16K+512) | Misma configuracion |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La model card incluye una imagen de benchmark (`assets/benchmark.png`) ejecutada en una Intel Arc B580 de 12 GB con Ryzen 5 5600, 32 GB de RAM, SealKV-K4V4, 192K de contexto y flag `--mtp`, pero no se proporcionan los valores numericos en texto. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12 GB en GPU Intel Arc B580 con expertos repartidos entre VRAM y RAM del sistema (3570 expertos L1 + 6670 L2 residentes).
-- RAM del sistema: 32 GB DDR4-3200 en la configuracion de referencia; el shard IQ4_NL de 10,73 GiB y parte de los expertos residen en RAM.
-- GPU recomendadas: Intel Arc B580 (12 GB) es la plataforma de referencia; el motor kestrel apunta a Level Zero / Xe2 y ACM, por lo que otras Arc de la generacion Xe2 son candidatas. No se documenta soporte para NVIDIA CUDA ni AMD ROCm.
-- Cabe en GPU de consumo: si, en Intel Arc B580 de 12 GB con el reparto VRAM+RAM descrito.
-- Opciones de despliegue: motor kestrel (comandos `pull` y `serve`), con API compatible con OpenAI. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI; el formato kestrel v5 es propietario.
-- Latencia y throughput: prefill de 1162,6 tok/s a 16.384 tokens y decode de 45,2 tok/s en frio / 67-73 tok/s en estado estacionario con MTP en la configuracion de referencia.
+- VRAM estimada: 8-16 GB segun el autor; el paquete principal son 17,77 GiB de pesos mas 10,73 GiB de tabla PLE / n-gram y 861 MiB de encoder de vision, con gestion de cache SealKV-K4V4 para ajustarse a 12 GB.
+- GPU recomendadas: Intel Arc de 8 a 16 GB, con arquitectura Xe2 (el benchmark usa una Arc B580 de 12 GB). No se indica soporte para NVIDIA ni AMD.
+- Cabe en GPU de consumo: si, en Intel Arc B580 (12 GB) y modelos equivalentes de la gama; no se garantiza en GPUs de 8 GB sin recortes adicionales.
+- Opciones de despliegue: motor kestrel v0.4.0 (unico soportado oficialmente para el formato `.kestrel`); los ficheros GGUF auxiliares son compatibles con el ecosistema GGUF, pero el paquete principal no es un GGUF estandar.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor solo indica que `--mtp` acelera la decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato / despliegue |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Ora-3.5bpw-kestrel | 35B | 3B | 196.608 | Apache 2.0 | kestrel v5 + GGUF, motor kestrel |
-| oracomputing/Qwen4-35B-A3B-Ora-GGUF (modelo base) | 35B | 3B | no disponible | Apache 2.0 | GGUF |
-| Alternativas MoE de ~30-35B con ~3B activos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-Ora-3.5bpw-kestrel | 35B | 3B | 192K | Apache 2.0 | Paquete `.kestrel` para Intel Arc |
+| oracomputing/Qwen4-35B-A3B-Ora-GGUF (base) | 35B | 3B | no disponible | Apache 2.0 | GGUF estandar |
+| Modelos MoE de ~30-40B de la familia Qwen (genericos) | ~30-40B | variable | variable | variable | GGUF / safetensors |
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada, por lo que no es posible establecer una comparacion de rendimiento rigurosa.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete esta atado al motor kestrel y a su formato v5; no es directamente consumible por llama.cpp, vLLM u Ollama sin conversion.
-- El soporte esta orientado a GPUs Intel Arc con Level Zero / Xe2; en hardware NVIDIA o AMD no hay garantia de funcionamiento.
-- La cuantizacion a 3,5 bpw implica una perdida de calidad declarada del 0,3% en benchmarks, pero no se detalla que benchmarks ni como se midio.
-- El contexto de 196.608 tokens se logra con la configuracion SealKV-K4V4; no se documenta el comportamiento con otras configuraciones de KV cache.
-- El rendimiento de decode depende de que los expertos esten calientes en cache L1; en frio cae a 45,2 tok/s.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones idiomaticas del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el autor del empaquetado no ofrece garantias sobre el modelo subyacente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
+- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad; se desconoce el comportamiento en dominios sensibles.
+- La cuantizacion a 3,5 bpw es agresiva y puede degradar la calidad frente al modelo en BF16, especialmente en tareas de razonamiento y codigo; no se aportan metricas de perdida.
+- El formato `.kestrel` es propietario del motor kestrel: no es portable a llama.cpp, vLLM, Ollama ni TGI sin conversion, y el paquete principal no es un GGUF estandar.
+- El soporte de hardware esta limitado a GPUs Intel Arc (Level Zero / Xe2); no hay indicacion de funcionamiento en NVIDIA, AMD ni CPU.
+- Los idiomas soportados no estan documentados; no se puede garantizar calidad en castellano ni en otros idiomas distintos del ingles.
+- La licencia Apache 2.0 permite uso comercial, pero al derivar de un modelo base del equipo Qwen conviene verificar las condiciones del modelo original antes de redistribuir.
+- El repositorio tiene 313 descargas y 2 likes, lo que sugiere una validacion comunitaria muy limitada; no se recomienda para produccion critica sin evaluacion propia.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/orphytype/Qwen4-35B-A3B-Ora-3.5bpw-kestrel
-- Modelo base (GGUF): https://huggingface.co/oracomputing/Qwen4-35B-A3B-Ora-GGUF
-- Motor kestrel: https://github.com/orphytype/kestrel
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base GGUF: https://huggingface.co/oracomputing/Qwen4-35B-A3B-Ora-GGUF
+- Motor kestrel (GitHub): https://github.com/orphytype/kestrel
+- Releases de kestrel: https://github.com/orphytype/kestrel/releases/latest

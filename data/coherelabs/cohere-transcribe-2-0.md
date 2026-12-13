@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Cohere Transcribe 2 es un modelo de reconocimiento automatico del habla (ASR) de pesos abiertos desarrollado por Cohere y Cohere Labs. Con 2.147 millones de parametros, es el sucesor de `cohere-transcribe-03-2026` y anade funcionalidades clave: marcas de tiempo a nivel de palabra con resolucion de 10 ms, deteccion automatica del idioma hablado y la posibilidad de generar transcripciones literales (con muletillas y repeticiones) o limpias. Ademas, funciona como alineador forzado de audio y texto.
+Cohere Transcribe 2 es un modelo de reconocimiento automático del habla (ASR) de pesos abiertos con 2.147 millones de parámetros, desarrollado por Cohere y Cohere Labs. Es el sucesor de `cohere-transcribe-03-2026` y añade tres capacidades nuevas respecto a su predecesor: marcas de tiempo a nivel de palabra con resolución de 10 ms, detección automática del idioma hablado y la posibilidad de generar transcripciones literales (verbatim) o limpias. Además, funciona como alineador forzado.
 
-El modelo emplea una arquitectura encoder-decoder basada en Conformer: un encoder FastConformer (con embeddings posicionales rotatorios, normalizacion QK, SwiGLU y RMSNorm) extrae representaciones acusticas, y un decoder Transformer ligero con atencion de grupos de consultas (GQA) genera los tokens. Dos cabezas auxiliares sobre el encoder se encargan de la temporizacion de palabras mediante CTC con riesgo de Bayes y entropia cruzada binaria.
+El modelo cubre 14 idiomas (nueve europeos, cuatro de Asia-Pacífico y árabe) y emplea una arquitectura Conformer encoder-decoder: un encoder FastConformer con embeddings posicionales rotatorios, normalización QK, SwiGLU y RMSNorm, acoplado a un decoder Transformer ligero con atención de consultas agrupadas. Dos cabezas auxiliares sobre el encoder se encargan de la temporización de palabras.
 
-Es relevante porque cubre 14 idiomas (incluido el espanol) con una licencia Apache 2.0 plenamente permisiva, se integra de forma nativa en `transformers` y ofrece una variante Nano de 450 millones de parametros con las mismas capacidades, lo que facilita su despliegue tanto en servidores como en entornos con recursos limitados.
+Su relevancia actual radica en que ofrece capacidades de transcripción con timestamps y alineación forzada bajo licencia Apache 2.0, algo poco habitual en modelos ASR de este tamaño, y con integración nativa en Transformers a partir de la versión 5.27.0. Existe además una variante Nano de 450 millones de parámetros con las mismas funciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder basado en Conformer (FastConformer + decoder Transformer con GQA) |
-| Parametros totales | 2.147.302.279 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el audio superior a 35 s se divide automaticamente en puntos silenciosos y se reensambla) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | 14: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino mandarin |
+| Arquitectura | Conformer encoder-decoder (FastConformer + decoder Transformer con GQA) |
+| Parametros totales | 2.147.302.279 (aproximadamente 2B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio de entrada dividido automáticamente en fragmentos de más de 35 s) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Entrada | onda de audio a espectrograma log-Mel, remuestreado a 16 kHz, multicanal promediado a mono |
+| Salida | texto transcrito con marcas de tiempo opcionales a nivel de palabra |
+| Deteccion de idioma | automática o forzada por parámetro |
+| Modos de transcripcion | verbatim (conserva muletillas y repeticiones) o limpio |
+| Tamano del repositorio | 4,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseno encoder-decoder. El encoder es un FastConformer que incorpora embeddings posicionales rotatorios, normalizacion QK, activacion SwiGLU y RMSNorm para extraer representaciones acusticas a partir de espectrogramas log-Mel de 16 kHz. El decoder es un Transformer ligero con atencion de grupos de consultas que genera los tokens de texto. Dos cabezas pequenas situadas sobre el encoder proporcionan la temporizacion de palabras con una resolucion de 10 ms, reutilizando la misma pasada del encoder que transcribe.
+El modelo sigue un esquema encoder-decoder. El encoder es un FastConformer que incorpora embeddings posicionales rotatorios, normalización QK, activaciones SwiGLU y RMSNorm para extraer representaciones acústicas. El decoder es un Transformer ligero con atención de consultas agrupadas (GQA) que genera los tokens de texto. Sobre el encoder se sitúan dos cabezas pequeñas que predicen la temporización de cada palabra con resolución de 10 ms, reutilizando la misma pasada del encoder que produce la transcripción.
 
-El entrenamiento se realizo desde cero con un objetivo supervisado de entropia cruzada sobre los tokens de salida. Las dos cabezas de marcas de tiempo se entrenaron con CTC con riesgo de Bayes y entropia cruzada binaria. La model card no especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El modelo admite decodificacion greedy por defecto o busqueda por haces si se pasa `num_beams` a `generate`.
+El entrenamiento se realizó desde cero con un objetivo supervisado de entropía cruzada sobre los tokens de salida. Las dos cabezas de marcas de tiempo se entrenaron con CTC con riesgo de Bayes y entropía cruzada binaria respectivamente. La model card no especifica el número de tokens de audio utilizados, la composición exacta del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en 14 idiomas con deteccion automatica del idioma o seleccion manual.
-- Generacion de marcas de tiempo a nivel de palabra con resolucion de 10 ms.
-- Dos modos de transcripcion: literal (conserva muletillas y repeticiones) y limpia.
-- Alineacion forzada de audio y texto (funciona como forced aligner).
-- Procesamiento de audio en formato de ruta de archivo, URL o array mono a 16 kHz.
-- Division automatica de audio superior a 35 segundos en puntos silenciosos y reensamblado mediante `audio_chunk_index`.
-- Soporte de entrada por lotes (listas de audios).
-- Integracion nativa en `transformers` (requiere Python 3.11+).
+- Reconocimiento automático del habla en 14 idiomas con transcripción de audio de cualquier duración (fragmentación automática por puntos de silencio en segmentos de más de 35 s).
+- Detección automática del idioma hablado o selección manual mediante código de idioma.
+- Generación de marcas de tiempo a nivel de palabra con resolución de 10 ms a partir de la misma pasada del encoder.
+- Alineación forzada de transcripciones existentes con el audio.
+- Dos modos de salida: transcripción literal (verbatim), que conserva muletillas y repeticiones, y transcripción limpia.
+- Decodificación greedy por defecto, con búsqueda por haces configurable mediante `num_beams`.
+- Procesamiento por lotes de múltiples audios (rutas, URLs o arrays de 16 kHz mono).
+- Integración nativa en Transformers desde la versión 5.27.0 (Python 3.11+).
+- No se menciona soporte de tool calling, agentes ni visión en la información disponible.
 
 ## Casos de uso
 
-- Subtitulado automatico de video: el modelo genera marcas de tiempo por palabra con resolucion de 10 ms, lo que permite crear subtitulos sincronizados en plataformas de video o herramientas de accesibilidad sin necesidad de un alineador externo.
-- Transcripcion de reuniones y actas: con deteccion automatica de idioma y modo de transcripcion limpia, puede procesar conversaciones multi-participante en entornos corporativos multilingues (por ejemplo, equipos con miembros en espanol, ingles y aleman).
-- Atencion al cliente y analitica de llamadas: la transcripcion literal permite conservar muletillas y repeticiones para analisis de sentimiento y calidad, mientras que el modo limpio sirve para generar resumenes y busquedas posteriores.
-- Generacion de corpus para entrenamiento de modelos de lenguaje: al cubrir 14 idiomas con licencia Apache 2.0, es adecuado para crear datasets de texto a partir de audio de forma legal y a escala.
-- Accesibilidad y documentacion clinica: transcripcion de consultas medicas o entrevistas con marcas de tiempo para revisar fragmentos concretos, gracias a la alineacion forzada y a la resolucion temporal de 10 ms.
-- Investigacion en ASR y linguistica: el modelo sirve como linea base reproducible para experimentos de reconocimiento del habla, deteccion de idioma y alineacion fonetica en 14 idiomas, con la ventaja de su licencia permisiva y su integracion en `transformers`.
+- Subtitulado automático de vídeo y audio: las marcas de tiempo a nivel de palabra con resolución de 10 ms permiten generar subtítulos sincronizados sin necesidad de un alineador externo, lo que simplifica pipelines de postproducción.
+- Actas y transcripciones de reuniones: el modo limpio elimina muletillas y repeticiones, produciendo documentos legibles directamente, y la detección automática de idioma facilita reuniones multilingües sin configuración previa.
+- Análisis de entrevistas y estudios cualitativos: el modo verbatim conserva el habla exacta del entrevistado, lo que resulta útil para investigación social y análisis del discurso donde las pausas y repeticiones son datos relevantes.
+- Alineación forzada de corpus: al funcionar como alineador, permite sincronizar transcripciones humanas ya existentes con su audio para construir datasets de entrenamiento ASR o para verificación de calidad.
+- Atención al cliente y centros de contacto: la transcripción de llamadas en 14 idiomas con timestamps permite indexar conversaciones, auditar cumplimiento y alimentar sistemas de análisis de sentimiento.
+- Accesibilidad: generación de subtítulos en directo o diferidos para contenido audiovisual en español, inglés, francés, alemán y otros diez idiomas bajo licencia permisiva.
+- Archivística y digitalización: transcripción por lotes de archivos de audio históricos o periodísticos con marcas temporales para búsqueda y catalogación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 2.147 millones de parametros y pesos en safetensors (repo de 4,3 GB), una estimacion orientativa en precision de 16 bits ronda los 4-5 GB de VRAM, y en 8 bits podria reducirse a unos 2-3 GB, aunque estas cifras no estan confirmadas por el autor.
-- GPU recomendadas: no especificadas por el autor. Por tamano, una GPU de 8 GB o superior deberia ser suficiente para inferencia en 16 bits; para lotes grandes o alta concurrencia se recomiendan GPU de datacenter como A100 o H100.
-- Cabe en GPU de consumo: previsiblemente si, en tarjetas con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070 o superiores), aunque el autor no lo confirma.
-- Opciones de despliegue: `transformers` de forma nativa (requiere Python 3.11+ y la rama principal del repositorio); la model card menciona una seccion de "Serving and high-throughput inference" para servicio en linea e inferencia por lotes de alto rendimiento, pero no detalla las herramientas concretas (vLLM, TGI, llama.cpp u Ollama no se mencionan).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precisión nativa (probablemente fp16/bf16): en torno a 4-5 GB para los 2.147 millones de parámetros, más el overhead del runtime y del procesador de audio.
+- GPU recomendadas: A100 o H100 para servir con alto throughput y procesamiento por lotes; RTX 4090, RTX 3090 o superiores para inferencia individual sin problemas.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM en fp16; en cuantizaciones de 8 bits o 4 bits (si están disponibles) cabría en GPUs de 4-6 GB, aunque la información disponible no detalla los formatos de cuantización soportados.
+- Opciones de despliegue: Transformers (nativo desde v5.27.0) para uso offline; para servicio en línea o inferencia por lotes de alto rendimiento, la model card remite a una sección específica de serving no incluida en la información proporcionada.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Marcas de tiempo | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Timestamps | Alineacion forzada | Licencia |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2.0 | 2.147 M | 14 | Si, a nivel de palabra (10 ms) | Apache 2.0 | Hugging Face, transformers |
-| Cohere Transcribe 2.0 Nano | 450 M | 14 | Si, a nivel de palabra | Apache 2.0 | Hugging Face, transformers |
-| Whisper large-v3 (referencia) | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion |
+| Cohere Transcribe 2 | 2B | 14 | sí (10 ms) | sí | Apache 2.0 |
+| Cohere Transcribe 2 Nano | 450M | 14 | sí | sí | Apache 2.0 |
+| Whisper large-v3 | no disponible en la información | no disponible en la información | sí (a nivel de segmento) | no | no disponible en la información |
 
-La model card unicamente menciona como alternativa el modelo Nano de la misma familia, con 450 millones de parametros y las mismas funcionalidades. No se proporcionan datos de rendimiento comparativo con otros modelos ASR.
+La información proporcionada solo permite comparar con la variante Nano del mismo autor (450M parámetros, mismas funciones). No se dispone de datos de benchmarks ni de especificaciones de modelos competidores en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo entrenado con datos no especificados, puede heredar sesgos acusticos y linguisticos de su corpus de entrenamiento.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; como todo modelo generativo de ASR, puede producir texto no presente en el audio en condiciones de ruido o audio de baja calidad.
-- Limitacion de contexto: el audio superior a 35 segundos se divide automaticamente en puntos silenciosos; audios con ruido continuo o sin pausas claras pueden dividirse de forma suboptima.
-- Cobertura limitada a 14 idiomas; no soporta otros idiomas fuera de la lista.
-- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantias explicitas sobre el rendimiento en produccion.
-- Requiere Python 3.11+ y la rama principal de `transformers` en el momento de la publicacion, lo que puede implicar inestabilidad hasta la siguiente release.
-- No se han publicado benchmarks oficiales, por lo que la evaluacion de calidad en produccion debe realizarse de forma independiente.
+- La model card no documenta sesgos conocidos ni evaluación de sesgos por idioma o acento; conviene auditar el rendimiento en dominios específicos antes de producción.
+- Riesgo de alucinación: como todo modelo generativo ASR, puede producir texto plausible que no corresponde al audio, especialmente en segmentos con ruido o silencio; se recomienda validación en dominios críticos.
+- La cobertura de 14 idiomas deja fuera la mayoría de lenguas del mundo; el rendimiento relativo entre idiomas no está documentado en la información disponible.
+- El audio se remuestrea a 16 kHz y se promedia a mono, lo que descarta información de audio multicanal que podría ser útil en algunos escenarios.
+- El procesamiento de audio de más de 35 s depende de la fragmentación automática por puntos de silencio; audios con ruido continuo o sin pausas claras podrían fragmentarse de forma subóptima.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero no se documentan garantías ni condiciones de atribución específicas más allá de las estándar de la licencia.
+- Requiere Transformers 5.27.0 o superior y Python 3.11+, lo que puede limitar su integración en entornos con versiones anteriores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Modelo Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Variante Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
 - Modelo predecesor: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/CohereLabs/cohere-transcribe-2.0
 - Cohere: https://cohere.com
 - Cohere Labs: https://cohere.com/research
-- Repositorio de transformers: https://github.com/huggingface/transformers

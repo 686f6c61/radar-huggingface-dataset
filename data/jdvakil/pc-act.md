@@ -2,90 +2,77 @@
 
 ## Resumen
 
-`jdvakil/PC-ACT` es un repositorio de modelo publicado en Hugging Face por Jay Vakil (usuario `jdvakil`), un investigador predoctoral en Ciencias de la Computación en la Universidad de Colorado Boulder, centrado en aprendizaje robótico, manipulación móvil y embodied AI, y anteriormente ingeniero de investigación en robótica en Meta AI (FAIR). El repositorio se publicó el 29 de septiembre de 2026 y, en el momento de la consulta, acumula 0 descargas y 0 "likes".
+PC-ACT es un modelo publicado en Hugging Face por el autor jdvakil bajo licencia CC BY 4.0. El repositorio, de aproximadamente 49,2 GB, aparece creado el 29 de septiembre de 2026 y actualizado el 20 de octubre de 2026, sin descargas ni interacciones registradas hasta la fecha. La model card asociada no contiene mas contenido que la declaracion de licencia, por lo que no hay informacion publica sobre arquitectura, entrenamiento o capacidades.
 
-La información disponible es mínima: la model card únicamente contiene la declaración de licencia `cc-by-4.0`, sin descripción del modelo, sin arquitectura declarada, sin especificaciones de entrenamiento y sin datos de evaluación. El pipeline no está declarado y no se especifican idiomas soportados. No es posible confirmar si se trata de un modelo de lenguaje, de una política de control robótico, de un extractor de representaciones o de otro tipo de artefacto.
+La ausencia de metadatos tecnicos (pipeline no definido, idiomas no declarados, sin etiquetas de tarea) impide clasificarlo con rigor dentro de una categoria concreta. El tamano del repositorio sugiere pesos de un modelo de gran escala, pero no es posible confirmar parametros, contexto ni tipo de cuantizacion a partir de los datos disponibles.
 
-Por el perfil público del autor y por la nomenclatura del identificador, el contexto más probable es el de políticas de manipulación robótica basadas en Action Chunking Transformer (ACT) o variantes relacionadas con percepción 3D ("PC" podría aludir a point cloud) y con detección de proximidad en modelos visión-lenguaje-acción (VLA), línea que el autor documenta en su proyecto de fin de curso. Esta interpretación es una hipótesis de contexto, no un dato confirmado por la model card, y debe verificarse antes de cualquier uso.
+Esta ficha recoge unicamente lo verificable en la informacion proporcionada y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Se recomienda precaucion antes de cualquier evaluacion o despliegue, dado que la falta de documentacion impide validar el comportamiento del modelo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (repositorio de 49,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card ni en los resultados de búsqueda. No hay datos sobre el número de parámetros, la dimensionalidad de las capas, el mecanismo de atención, la presencia de componentes MoE o SSM, ni sobre el esquema de decodificación. Tampoco se documenta el formato de los pesos ni si existen conversiones a GGUF, safetensors u otros contenedores.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante, asi como el numero de parametros y la longitud de contexto soportada.
 
-Respecto al entrenamiento, no hay información sobre volumen de tokens, composición del dataset, resolución de imágenes o frecuencia de control (en caso de tratarse de una política robótica), uso de RLHF, DPO o cualquier otra técnica de alineamiento. El nombre del repositorio coincide con la nomenclatura habitual de los Action Chunking Transformers empleados en manipulación robótica, y el autor ha publicado en el mismo espacio de nombres un checkpoint `RoboAgent` (`roboagent.ckpt`, en formato pickle, con licencia MIT), lo que apunta a un ecosistema de modelos orientados a robótica, pero no permite inferir las características técnicas de `PC-ACT`.
+Tampoco hay datos sobre el corpus de entrenamiento, el volumen de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Cualquier afirmacion al respecto seria especulativa y no debe tomarse como referencia.
 
 ## Capacidades
 
-- No se ha publicado ninguna lista de capacidades en la información disponible.
-- No hay confirmación de generación de texto, razonamiento, generación de código, matemáticas o visión.
-- No hay confirmación de soporte de tool calling o function calling.
-- No hay confirmación de capacidades de agente o razonamiento multi-paso.
-- No hay confirmación de soporte multilingüe, ni de ningún idioma concreto.
-- No hay confirmación de modo de razonamiento explícito (thinking mode), audio ni otras capacidades especiales.
+- No se han documentado capacidades especificas en la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No se declaran idiomas soportados.
+- No se indica la presencia de modo de razonamiento, vision, audio ni otras modalidades.
+- El pipeline de Hugging Face no esta definido, por lo que no se puede confirmar la tarea principal (text-generation, image-text-to-text, etc.).
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y verificables sin conocer la modalidad, el tamaño y la tarea del modelo. Los siguientes escenarios son hipótesis condicionadas al contexto público del autor (robótica y embodied AI) y deben validarse contra el repositorio antes de considerarse:
+- Evaluacion exploratoria de pesos: dado que el repositorio contiene 49,2 GB de datos, un equipo podria descargarlo en un entorno aislado para inspeccionar la configuracion y determinar la arquitectura real antes de plantear cualquier uso.
+- Analisis de licencia y procedencia: la licencia CC BY 4.0 permite uso comercial con atribucion, por lo que un equipo legal podria evaluar su incorporacion a un pipeline interno una vez verificada la calidad del modelo.
+- Pruebas de inferencia controladas: tecnicos podrian cargar los pesos en un entorno con GPU de gran memoria para medir latencia y calidad en tareas genericas, siempre como paso previo a una validacion formal.
+- Comparacion de artefactos en un registro interno: el modelo puede servir como caso de estudio sobre publicaciones sin documentacion tecnica y sobre buenas practicas de model cards.
+- Fine-tuning experimental: si la arquitectura resulta compatible con las herramientas habituales, podria explorarse un ajuste supervisado en dominios concretos, aunque sin garantias hasta conocer la configuracion.
+- Auditoria de seguridad de modelos: un equipo de seguridad podria analizar los pesos en busca de comportamientos anomalos o contenido no deseado antes de cualquier despliegue.
 
-- Manipulación robótica con action chunking: si el modelo sigue el paradigma ACT, predeciría secuencias de acciones (chunks) a partir de observaciones visuales para tareas de agarre y colocación en brazos manipuladores.
-- Percepción 3D para control: si "PC" alude a nubes de puntos, el modelo podría consumir geometría 3D del entorno para tareas de manipulación móvil donde la profundidad es crítica.
-- Detección de proximidad en políticas VLA: el autor documenta una línea de trabajo sobre señales de proximidad como señal supervisora; el modelo podría emplearse para anticipar colisiones en espacios reducidos.
-- Evaluación comparativa en simulación: como baseline reproducible para comparar frente a ACT o Diffusion Policy en suites como RLBench, robomimic o Meta-World, siempre que se publique el protocolo de evaluación.
-- Investigación en embodied AI: uso como punto de partida para experimentos de ablación sobre representaciones visuales o táctiles, dado que el repositorio parece de carácter académico.
-- Replicación de resultados: verificación independiente de las afirmaciones del autor en entornos de laboratorio, algo inviable actualmente por la ausencia de documentación.
+En todos los casos, el uso en produccion queda condicionado a la obtencion de documentacion tecnica adicional por parte del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible, al desconocerse el número de parámetros y la precisión de los pesos.
-- GPU recomendadas: no disponible por el mismo motivo.
-- Viabilidad en GPU de consumo: indeterminada. Si el artefacto fuese una política ACT típica (decenas de millones de parámetros), cabría en GPUs de consumo como una RTX 3060 o superior; si fuese un VLA de miles de millones de parámetros, requeriría GPUs de centro de datos. Ambas posibilidades son especulativas.
-- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI, TensorRT ni con entornos de simulación como MuJoCo o Isaac Sim.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (49,2 GB) sugiere que la carga en precision completa requeriria al menos esa cantidad de memoria, pero se desconoce el numero de parametros y el formato de los pesos.
+- GPU recomendadas: no disponible. Por el volumen del repositorio, es probable que se necesiten aceleradores con 80 GB o mas de memoria (A100, H100) si se carga sin cuantizar, pero es una estimacion no confirmada.
+- Compatibilidad con GPU de consumo: no confirmada. Una cuantizacion a 4 bits podria reducir los requisitos por debajo de los 24 GB de una RTX 4090, pero no se han publicado versiones cuantizadas.
+- Opciones de despliegue: no disponible. No consta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otras herramientas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa cuantitativa porque no se conocen los parámetros, el contexto ni el rendimiento de `PC-ACT`. Como candidatos de referencia en el ámbito de políticas robóticas y VLA podrían considerarse ACT, Diffusion Policy, OpenVLA y pi-0, pero no se dispone de datos verificados en esta búsqueda para contrastarlos.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `jdvakil/PC-ACT` | no disponible | no disponible | no disponible | cc-by-4.0 | Hugging Face, sin descargas |
-| ACT (referencia) | no verificado en esta busqueda | no aplica | no verificado | no verificado | publica |
-| Diffusion Policy (referencia) | no verificado en esta busqueda | no aplica | no verificado | no verificado | publica |
-| OpenVLA (referencia) | no verificado en esta busqueda | no verificado | no verificado | no verificado | publica |
+No disponible. La falta de datos sobre arquitectura, parametros y contexto impide identificar modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card solo declara la licencia, sin descripción, sin arquitectura y sin instrucciones de uso.
-- Imposibilidad de reproducir resultados: no hay datos de entrenamiento, hiperparámetros ni protocolo de evaluación publicados.
-- Riesgo de uso indebido: sin información sobre sesgos, alucinación o dominios de validez, cualquier despliegue en producción es prematuro.
-- Cero adopción verificable: 0 descargas y 0 "likes" implican que el artefacto no ha sido validado por terceros.
-- Idiomas y cobertura: no declarados, por lo que no puede asumirse soporte de castellano ni de ningún otro idioma.
-- Licencia: `cc-by-4.0` permite uso comercial y obras derivadas con atribución, pero no cubre posibles patentes, datos de entrenamiento de terceros ni restricciones adicionales no declaradas.
-- Formato de pesos desconocido: si se distribuye como pickle (como el `roboagent.ckpt` del mismo autor), la carga implica ejecución de código arbitrario y riesgo de seguridad; debe auditarse antes de deserializar.
-- Fecha de publicación futura respecto al conocimiento habitual del ecosistema: conviene verificar la vigencia y el estado real del repositorio.
+- La model card no contiene documentacion tecnica: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones.
+- Riesgo elevado de alucinacion y comportamiento impredecible al no existir evaluaciones publicadas.
+- No se declaran sesgos conocidos, pero la ausencia de documentacion impide descartarlos.
+- No se especifican los idiomas soportados, por lo que el rendimiento multilingue es desconocido.
+- La licencia CC BY 4.0 permite uso comercial con atribucion, pero el autor no ofrece garantias sobre el contenido ni sobre el origen de los datos de entrenamiento.
+- El repositorio no registra descargas ni interacciones, lo que reduce la posibilidad de contrastar su comportamiento con otros usuarios.
+- Antes de cualquier uso en produccion, es imprescindible obtener del autor informacion sobre la arquitectura, los datos de entrenamiento y las evaluaciones realizadas.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/jdvakil/PC-ACT
-- Perfil de Hugging Face del autor: https://huggingface.co/jdvakil
-- Perfil de GitHub del autor: https://github.com/Jdvakil/
-- Página personal del autor: https://jdvakil.github.io/
-- Repositorio `RoboAgent` del mismo autor: https://huggingface.co/jdvakil/RoboAgent/tree/main
-- Registro del proyecto de fin de curso sobre detección de proximidad para VLA: https://www.vlm-robotics.dev/course/assignments/capstone/jdvakil/
+- Hugging Face: https://huggingface.co/jdvakil/PC-ACT

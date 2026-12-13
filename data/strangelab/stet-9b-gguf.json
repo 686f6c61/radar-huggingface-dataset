@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/stet-9b-GGUF",
   "created_at": "2026-12-10T01:50:18.000Z",
-  "updated_at": "2026-12-11T19:42:28.000Z",
+  "updated_at": "2026-12-12T19:34:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -21,15 +21,21 @@
     "factual-editing",
     "writing",
     "source-faithful",
+    "proofreading",
+    "editing",
+    "writing-assistant",
+    "fact-preservation",
+    "technical-writing",
     "text-generation",
     "en",
     "base_model:strangelab/stet-9b",
     "base_model:quantized:strangelab/stet-9b",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 676,
+  "downloads_30d": 826,
   "trending_score": 0,
   "parameters": 40108032,
   "parameters_human": "40.1M",
@@ -48,6 +54,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Q4 editor and F16 auditor. Five edits and nine fixed drafts using the released client.",
+      "metric": "Editor and auditor together (GB)",
+      "value": 5.71
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Q4 editor and F16 auditor. Five edits and nine fixed drafts using the released client.",
+      "metric": "Edits retaining all material facts and qualifications (count out of 5)",
+      "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Q4 editor and F16 auditor. Five edits and nine fixed drafts using the released client.",
+      "metric": "Denominator for edits retaining all material facts and qualifications",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Q4 editor and F16 auditor. Five edits and nine fixed drafts using the released client.",
+      "metric": "Faulty drafts completely fixed without new errors (count out of 4)",
+      "value": 2
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Q4 editor and F16 auditor. Five edits and nine fixed drafts using the released client.",
+      "metric": "Denominator for faulty drafts completely fixed without new errors",
+      "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Q4 editor and F16 auditor. Five edits and nine fixed drafts using the released client.",
+      "metric": "Clean drafts passed without unnecessary repair (count out of 5)",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Q4 editor and F16 auditor. Five edits and nine fixed drafts using the released client.",
+      "metric": "Denominator for clean drafts passed without unnecessary repair",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — Q4 editor and F16 auditor. Five edits and nine fixed drafts using the released client.",
+      "metric": "BF16 editor and auditor together (GB)",
+      "value": 18.07
+    }
+  ],
   "sources": []
 }

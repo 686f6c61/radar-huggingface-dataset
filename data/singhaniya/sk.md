@@ -2,102 +2,76 @@
 
 ## Resumen
 
-El modelo identificado como `singhaniya/sk` es un repositorio alojado en Hugging Face por el usuario `singhaniya`. En la informacion disponible no se especifica que tipo de modelo es: la model card del autor esta practicamente vacia y unicamente contiene la declaracion de licencia (`bsd`), sin descripcion, sin arquitectura, sin tamano y sin indicaciones de uso. El repositorio no tiene etiquetas de pipeline, idiomas ni framework asociadas, y registra 0 descargas y 0 "likes" en el momento de la consulta.
+El modelo `singhaniya/sk` es un artefacto publicado en Hugging Face por el usuario singhaniya bajo licencia BSD. La información disponible en el repositorio es extremadamente escasa: la model card se limita a declarar la licencia y no incluye descripción, arquitectura, datos de entrenamiento ni especificaciones técnicas. El tamaño del repositorio es de 0.0 GB, lo que sugiere que no contiene pesos publicados o que estos no están accesibles mediante la interfaz estándar.
 
-No es posible determinar que problema resuelve, cual es su arquitectura ni su relevancia actual, porque no existe documentacion tecnica publicada por el autor. La busqueda web realizada no devuelve ningun resultado relacionado con el modelo: los enlaces encontrados corresponden a perfiles de redes sociales de personas con nombres similares, sin ninguna conexion verificable con este repositorio.
+No se dispone de información sobre la arquitectura, el número de parámetros, la longitud de contexto ni los idiomas soportados. El pipeline no está declarado, por lo que no es posible determinar si se trata de un modelo de generación de texto, visión, audio u otra modalidad. Tampoco consta ningún resultado de benchmarks ni documentación adicional.
 
-Por tanto, esta ficha se limita a reflejar los metadatos publicos del repositorio y a marcar explicitamente como "no disponible" toda la informacion tecnica que no ha sido publicada. Se recomienda tratar el repositorio como no evaluado y no apto para uso en produccion hasta que el autor publique documentacion verificable.
+Dado que el repositorio no presenta descargas ni interacciones (0 descargas, 0 likes) y fue creado en septiembre de 2026 con una actualización posterior en octubre de 2026, su relevancia práctica para desarrolladores e investigadores es actualmente nula hasta que el autor publique información sustantiva. Esta ficha se limita a documentar lo que consta de forma verificable y marca explícitamente como "no disponible" todo aquello que no figura en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | BSD (segun declaracion en la model card) |
+| Licencia | BSD |
 | Formato de pesos | no disponible |
-
-Metadatos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| ID del repositorio | singhaniya/sk |
-| Autor | singhaniya |
-| Pipeline declarado | no disponible |
-| Etiquetas | license:bsd, region:us |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-09-25T18:04:40.000Z (segun metadatos de Hugging Face) |
-| Fecha de actualizacion | 2026-09-25T18:04:40.000Z (identica a la de creacion) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (no se indica si es un transformer, un modelo de mezcla de expertos, un modelo de espacio de estados, un hibrido ni ninguna otra familia), ni el numero de parametros, ni la longitud de contexto, ni el volumen o composicion de los datos de entrenamiento, ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible. La model card únicamente declara la licencia BSD y no incluye detalles sobre el tipo de transformer, mecanismos de atención, componentes MoE o SSM, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
 
-Tampoco se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, cuantizacion nativa, destilacion, etc.). El unico dato tecnico presente en el repositorio es la licencia.
+Tampoco se dispone de datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO, ni fases de ajuste fino. El tamaño del repositorio (0.0 GB) indica que no hay pesos publicados o que estos no son accesibles, lo que impide cualquier análisis técnico del modelo.
 
 ## Capacidades
 
-- No disponible. No se ha publicado informacion sobre generacion de texto, razonamiento, codigo, matematicas, vision u otras modalidades.
-- No disponible. No hay constancia de soporte de tool calling o function calling.
-- No disponible. No hay constancia de capacidades de agente o razonamiento multi-paso.
-- No disponible. No se especifican capacidades multilingues ni el conjunto de idiomas soportados.
-- No disponible. No se describen capacidades especiales (modo de razonamiento explicito, vision, audio, etc.).
+- No se ha documentado ninguna capacidad específica en la información disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta información sobre capacidades multilingües.
+- No consta ningún modo especial (thinking mode, visión, audio, etc.).
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la arquitectura, el tamano, la modalidad y el contexto del modelo. Cualquier caso de uso que se enunciara aqui seria especulativo y contravendria el principio de no inventar datos. Los unicos escenarios planteables, y siempre de forma condicional, serian:
+No es posible recomendar casos de uso concretos para este modelo, ya que no se ha publicado información sobre sus capacidades, arquitectura o rendimiento. Cualquier aplicación práctica requeriría primero verificar la existencia de pesos utilizables y documentación técnica por parte del autor. Los siguientes escenarios quedan, por tanto, condicionados a la publicación de dicha información:
 
-- Evaluacion exploratoria del repositorio: inspeccionar los archivos de pesos y la configuracion publicados para determinar la familia de modelo antes de considerarlo para cualquier tarea.
-- Auditoria de licencia: verificar el alcance real de la licencia BSD declarada y su compatibilidad con un uso comercial antes de integrar el modelo.
-- Prueba de humo en local: cargar los pesos en un entorno aislado para comprobar que el repositorio es funcional y reproducible.
-- Verificacion de procedencia: contactar con el autor para obtener informacion sobre datos de entrenamiento y limitaciones conocidas.
-- Evaluacion comparativa: solo tendria sentido una vez identificada la tarea y el tamano del modelo.
-- Uso en produccion: desaconsejado en el estado actual de la informacion, por ausencia total de documentacion tecnica y de resultados verificables.
+- Evaluación experimental: solo tendría sentido si el autor publica pesos y una descripción de la arquitectura que permita reproducir resultados.
+- Investigación comparativa: requeriría benchmarks publicados y una model card detallada que actualmente no existen.
+- Integración en pipelines: imposible sin conocer el pipeline declarado, el formato de pesos y los requisitos de hardware.
+- Despliegue en producción: descartado mientras no haya documentación sobre licencia de uso comercial, limitaciones y rendimiento.
+- Ajuste fino: no viable sin pesos accesibles ni información sobre el tokenizador.
+- Evaluación de sesgos: no se puede llevar a cabo sin datos de entrenamiento ni acceso al modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el numero de parametros ni la precision de los pesos no es posible calcularla.
+- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible. Se desconoce el formato de pesos, por lo que no puede confirmarse la compatibilidad con ningun motor de inferencia.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables porque se desconoce la categoria, el tamano y la tarea del modelo `singhaniya/sk`.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|
-| singhaniya/sk | no disponible | no disponible | BSD | Hugging Face (0 descargas) | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No es posible identificar modelos comparables sin conocer la categoría, el tamaño ni la tarea del modelo `singhaniya/sk`.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card no describe arquitectura, datos de entrenamiento, tokenizador ni formato de pesos.
-- Riesgo de alucinacion: no evaluable, al no existir benchmarks ni evaluaciones publicadas.
-- Sesgos conocidos: no documentados por el autor. No puede descartarse su presencia ni estimarse su magnitud.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: la licencia declarada es BSD, una licencia permisiva que en principio permitiria uso comercial, pero al no existir informacion sobre el origen de los datos de entrenamiento no puede verificarse que no haya obligaciones adicionales (por ejemplo, licencias de terceros sobre el dataset o los pesos base).
-- Repositorio sin traccion: 0 descargas y 0 likes, sin actualizaciones posteriores a la creacion, lo que reduce la probabilidad de que haya sido validado por terceros.
-- Fecha de creacion anomala: los metadatos indican 2026-09-25, una fecha futura respecto al momento habitual de consulta. Conviene verificar la integridad de los metadatos del repositorio.
-- Uso en produccion: desaconsejado en el estado actual, por imposibilidad de evaluar rendimiento, seguridad, latencia o coste.
-- Resultados de la busqueda web no concluyentes: los enlaces devueltos corresponden a perfiles personales de redes sociales sin relacion verificable con el modelo.
+- La model card no contiene información sobre sesgos conocidos ni sobre el proceso de entrenamiento, por lo que no es posible evaluar riesgos de sesgo.
+- No se puede estimar el riesgo de alucinación sin datos de entrenamiento ni benchmarks.
+- Se desconocen las limitaciones de contexto e idioma.
+- La licencia BSD permite uso comercial, pero al no haber pesos ni documentación accesibles, su aplicabilidad práctica es nula.
+- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB, lo que sugiere que no contiene artefactos utilizables.
+- No debe utilizarse en producción sin una verificación previa de la existencia de pesos, tokenizador y documentación técnica por parte del autor.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/singhaniya/sk
-- Resultados de busqueda web: no se han encontrado enlaces relevantes sobre este modelo. Los resultados obtenidos apuntan a perfiles de redes sociales de personas con nombres similares y no guardan relacion verificable con el repositorio:
-  - https://www.youtube.com/channel/UCbXXG0OteNo9i8b7XuQKV7w
-  - https://www.instagram.com/skbh.ai9873/
-  - https://www.instagram.com/sksinghaniya.singhaniya/
-  - https://www.facebook.com/516606401539904/
-- Paper, blog o repositorio de codigo asociado: no disponible.
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información proporcionada.

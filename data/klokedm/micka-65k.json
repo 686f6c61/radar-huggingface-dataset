@@ -54,31 +54,5 @@
   "renamed_to": "cjvt/Micka-65k",
   "renamed_at": "2026-12-04T08:46:11.948Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Электронный подарочный сертификат на - shop.milavitsa.by",
-      "url": "https://shop.milavitsa.by/info/certificates",
-      "snippet": "Купить электронный подарочный сертификат Милавица. Легко подарить сертификат по SMS.Номиналы сертификатов …"
-    },
-    {
-      "title": "SemantikaEU/Micka-gen3 · Hugging Face",
-      "url": "https://huggingface.co/SemantikaEU/Micka-gen3",
-      "snippet": "Model Description Micka Gen3 is a specialized language model based on the Microsoft RetNet architecture, fine-tuned for Retrieval-Augmented Generation (RAG) usage in Slovenian Cultural Heritage Domain. It leverages an efficient retention mechanism, and should be used as baseline and in combination with the GAMS series of models."
-    },
-    {
-      "title": "Подарочные сертификаты • Компания Милавица",
-      "url": "https://milavitsa.pro/podarochnye-sertifikaty/",
-      "snippet": "Подарочный сертификат от Milavitsa на любую сумму позволит решить проблему с выбором «что подарить?» и сделает …"
-    },
-    {
-      "title": "klokedm (Marko Kokol) - Hugging Face",
-      "url": "https://huggingface.co/klokedm",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Подарочные карты и сертификаты MILAVITSA купить онлайн",
-      "url": "https://www.giftery.by/giftcards/milavica-rb",
-      "snippet": "Электронный подарочный сертификат активен сразу после приобретения; Срок действия электронного подарочного …"
-    }
-  ]
+  "sources": []
 }

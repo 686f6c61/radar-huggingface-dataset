@@ -2,101 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-v1.2-FITQ-3.20bpw es una cuantizacion del modelo nokeepai/Qwen4-35B-A3B-Unbound v1.2, que a su vez deriva del Qwen/Qwen4-35B-A3B oficial. El autor de esta version es nvmmonkey, que ha convertido los pesos al formato FITQ mediante el conversor de codigo abierto Morrowmake/fitq. Se trata, por tanto, de un artefacto de cuantizacion y no de un modelo entrenado desde cero: no hay entrenamiento adicional, solo compresion de pesos con un presupuesto de 3,20 bits por peso.
+Qwen4-35B-A3B-Unbound v1.2 FITQ 3.20 bpw es una cuantización de tercera generación del modelo Qwen4-35B-A3B-Unbound, publicado por el usuario nvmmonkey. El modelo base es obra de nokeepai, a su vez derivado del Qwen4-35B-A3B oficial de Alibaba. Se trata de un modelo de arquitectura MoE (mezcla de expertos) con 35.000 millones de parámetros totales y 3.000 millones activos por token, cuantizado a 3,20 bits por peso mediante la herramienta FITQ (Morrowmake) y el motor de inferencia TensorFold.
 
-El modelo base es un Mixture-of-Experts (MoE) de 35 mil millones de parametros totales con 3 mil millones activos por token, lo que lo situa en la categoria de modelos grandes pero con coste de inferencia propio de un modelo denso de ~3B. La cuantizacion a 3,20 bpw reduce el peso en disco y en memoria respecto al BF16 original, manteniendo una divergencia KL media de 0,075 frente al modelo de referencia segun la evaluacion incluida por el autor.
+El objetivo declarado del autor es hacer viable un modelo de 35B en una única GPU de 24 GB (clase RTX 3090), manteniendo una calidad cercana al BF16 original. La cuantización emplea mapas de asignación de bits publicados por Morrowmake, Hessianos de dos caras y una tabla de n-gramas PLE re-cuantizada a IQ4_NL con rotación de Hadamard, lo que reduce el tamaño del repositorio de 36,2 GB a 26,9 GB en la variante `iq4nlc/`.
 
-La relevancia de esta ficha es doble: por un lado, documenta una tecnica de cuantizacion poco extendida (FITQ con tablas PLE n-gram en dos variantes) y, por otro, advierte de que el formato no es cargable por herramientas estandar como llama.cpp o vLLM, sino que requiere un runtime especifico llamado TensorFold con parches concretos. La licencia es Apache-2.0, heredada del modelo base.
+La relevancia actual radica en que demuestra que es posible servir un MoE de 35B con contexto de hasta 655.360 tokens en hardware de consumo, con velocidades de 258-624 tok/s según escenario, superando en varios casos a llama.cpp con el mismo modelo base. No obstante, requiere parches específicos del fork de TensorFold y una configuración de memoria host cuidadosa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), derivada de Qwen4-35B-A3B; pesos en formato FITQ |
-| Parametros totales | 35 mil millones (35B) |
-| Parametros activos | 3 mil millones (3B) por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ a 3,20 bits por peso; tabla PLE int8row (estandar) o IQ4_NL con rotacion Hadamard de 128 puntos (variante iq4nlc) |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (mezcla de expertos), transformer, derivada de Qwen4-35B-A3B |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) por token |
+| Longitud de contexto | 655.360 tokens (1 usuario) o 2 × 327.680 (con KV int8 y parche de anillo de claves del indexador); receta estándar: 524.288 / 2 × 262.144 |
+| Tipos de cuantizacion | FITQ 3,20 bpw (mapa de bits de Morrowmake); tabla PLE en int8row o IQ4_NL-C |
+| Idiomas soportados | no disponible (la model card no los enumera) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | model.fitq (formato propietario FITQ); incluye config y tokenizer |
+| Formato de pesos | `model.fitq` (formato propietario de TensorFold), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen4-35B-A3B, un transformer con capas MoE de 35B parametros totales y 3B activos. Esta version no entrena nada: es una conversion de pesos. El proceso de cuantizacion usa el conversor Morrowmake/fitq (commit 0652918) con la configuracion de calidad maxima del autor: Hessians H_out de dos lados, esfuerzo de busqueda duplicado y texto de calibracion incluido en el paquete. La asignacion de bits sigue el mapa de anchura publicado de 3,20 bpw, leido de la cabecera del fichero FITQ de Qwen4 del mismo autor.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura MoE: 35B parámetros totales con 3B activos por token, lo que permite un coste computacional por token comparable a un modelo denso de 3B. Incluye una cabeza MTP (multi-token prediction) que el cuantizador ha omitido deliberadamente en esta versión. La model card no detalla la composición del dataset de entrenamiento original, el número de tokens ni si hubo RLHF/DPO; esa información correspondería a la documentación de Qwen/Qwen4-35B-A3B, no incluida aquí.
 
-La innovacion tecnica principal es el uso de tablas PLE n-gram en dos variantes. La variante estandar usa una tabla int8row; la variante iq4nlc usa IQ4_NL con signo aleatorio y rotacion Hadamard de 128 puntos, lo que reduce la tabla de 19,4 GiB a unos 10,7 GiB. La cabeza MTP (multi-token prediction) se ha omitido en esta conversion. El autor incluye un drafter DFlash2 separado (no incluido en el repo) para decodificacion especulativa, lo que sugiere que el modelo base soporta ese modo de aceleracion.
+La innovación técnica de esta ficha es el proceso de cuantización: FITQ con Hessianos H_out de dos caras y esfuerzo de búsqueda duplicado, usando el texto de calibración incluido en la herramienta. La variante `iq4nlc/` aplica además un volteo de signo aleatorio por fila y una rotación de Hadamard de 128 puntos sobre la tabla PLE de n-gramas antes de cuantizarla a IQ4_NL (bloque 32, codebook de llama.cpp), con la rotación inversa aplicada por fila consultada. El autor reporta que esta rotación reduce la degradación de perplejidad de +0,50 % a +0,08 % frente a la tabla int8row.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B; no se documentan capacidades adicionales en esta ficha.
-- Codigo y matematicas: presumiblemente soportadas por el modelo base, pero no verificadas en la informacion disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; el campo de idiomas del repo esta vacio.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Decodificacion especulativa: compatible con el drafter DFlash2 del autor Morrowmake, que no forma parte de este repositorio.
+- Generación de texto y razonamiento con modo "thinking" (etiquetas think) activable.
+- Generación de código, incluyendo edición de código de hasta 200 líneas con salida exacta.
+- Razonamiento matemático y multistep (heredado del modelo base, no verificado en esta cuantización).
+- Capacidades multilingües: la model card incluye pruebas en chino con 338 tok/s, lo que confirma soporte al menos de chino e inglés.
+- Contexto largo: needle-in-a-haystack superado 5/5 a 131.500 tokens.
+- Procesamiento paralelo: 2 peticiones concurrentes con 327.680 tokens de contexto cada una.
+- Tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Capacidades de agente: no confirmadas explícitamente; el modo thinking y el contexto largo son compatibles con flujos agénticos.
+- Visión y audio: no disponibles en esta variante (modelo de texto).
 
 ## Casos de uso
 
-- Despliegue en GPU de 24 GB con la variante iq4nlc: la tabla PLE reducida (10,7 GiB) permite cargar el modelo en una RTX 3090 o 4090 con TensorFold y el parche fork-local descrito en el issue del repositorio de Morrowmake. Es el caso de uso principal declarado por el autor.
-- Investigacion en cuantizacion extrema: sirve como referencia reproducible para estudiar el impacto de 3,20 bpw en un MoE de 35B, con metricas KL y PPL incluidas en eval.json.
-- Evaluacion comparativa de formatos FITQ frente a GGUF/AWQ: util para laboratorios que quieran medir la perdida de calidad de FITQ con tabla int8row frente a la variante IQ4_NL.
-- Generacion de texto asistida por decodificacion especulativa: combinado con el drafter DFlash2, se puede montar un pipeline de inferencia de baja latencia en un solo nodo consumer.
-- Prototipado de asistentes conversacionales con contexto largo: si el modelo base mantiene su ventana de contexto, el MoE de 3B activos ofrece un coste por token bajo para sesiones multi-turno.
-- Reproduccion de benchmarks del modelo base en entorno cuantizado: util para validar si la cuantizacion a 3,20 bpw degrada tareas de razonamiento o codigo antes de adoptarla en produccion.
+- Asistente de código en local para una sola GPU: con 369 tok/s en código y 624 tok/s en edición de 200 líneas, es adecuado para autocompletado y refactorización en un puesto de trabajo con RTX 3090, sin depender de la nube.
+- Análisis de repositorios completos: el contexto de 655.360 tokens permite cargar bases de código medianas y responder preguntas sobre ellas; el needle-in-a-haystack a 131.500 tokens valida la recuperación en pasajes largos.
+- Razonamiento con modo thinking para tareas de planificación: 258 tok/s en modo razonamiento lo hacen viable para generar cadenas de pensamiento largas en tiempo interactivo.
+- Atención al cliente multilingüe: el soporte de chino a 338 tok/s y el contexto largo permiten gestionar conversaciones multi-turno con historial extenso e historial de producto.
+- Servicio de inferencia para dos usuarios concurrentes: la configuración 2 × 327.680 tokens con 494 tok/s agregados en código permite desplegar un endpoint pequeño en una sola máquina.
+- Procesamiento de documentos largos (contratos, informes): el prefill de 6.005 tok/s a 140K tokens permite ingerir documentos extensos en segundos y hacer preguntas sobre ellos.
+- Edición precisa de código en pipelines: la métrica de "200-line code edit (output exact)" a 624 tok/s sugiere uso en herramientas de parcheo automático o CI/CD, aunque requeriría validación adicional.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Referencia |
-|---|---|---|
-| KL media (model.fitq vs BF16 v1.2) | 0,075 | eval.json del autor |
-| KL p99 | 0,87 | eval.json del autor |
-| PPL variante IQ4_NL-C vs int8row | +0,08 % | model card |
-| KL variante IQ4_NL-C vs int8row | 0,035 | model card |
-| Top-1 agreement IQ4_NL-C | 94,4 % | model card |
+| Medición | Resultado |
+|---|---|
+| KL media / p99 KL (`model.fitq` vs BF16 v1.2, conjunto held-out) | 0,075 / 0,87 |
+| Tabla IQ4_NL-C vs int8row (PPL) | +0,08 % |
+| Tabla IQ4_NL-C vs int8row (KL) | 0,035 |
+| Tabla IQ4_NL-C vs int8row (top-1) | 94,4 % |
+| IQ4_NL sin rotación (referencia) | PPL +0,50 %, KL 0,041 |
+| Velocidad razonamiento (think) | 258 tok/s |
+| Velocidad chino | 338 tok/s |
+| Velocidad código | 369 tok/s |
+| Edición de 200 líneas (salida exacta) | 624 tok/s |
+| 2 peticiones paralelas (total) | 494 tok/s (código) / 297 tok/s (prosa) |
+| Prefill 140K tokens | 6.005 tok/s |
+| Decode 140K tokens | 167 tok/s |
+| Needle-in-a-haystack 131,5K | 5/5 (22 s) |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son metricas de fidelidad de la cuantizacion, no de capacidad del modelo.
+Referencia comparativa del mismo equipo con llama.cpp (Qwen4-35B-A3B UD-IQ4_XS + MTP/n-gram, 294.912 contexto): razonamiento ~195 tok/s, chino ~191 tok/s, código ~241 tok/s, edición ~645 tok/s, prefill 140K ~2.625 tok/s, decode ~147 tok/s. No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 63,2 GB en total, pero cada variante se carga por separado. La variante iq4nlc ocupa unos 10,7 GiB de tabla PLE; la variante estandar int8row ocupa unos 19,4 GiB. El peso total del modelo cuantizado a 3,20 bpw ronda los 14 GB, mas la tabla PLE correspondiente.
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para la variante iq4nlc con el parche fork-local; A100 40/80 GB o H100 para la variante estandar sin parches.
-- Cabe en GPU consumer: si, en RTX 3090/4090 con la variante iq4nlc y TensorFold parcheado; la variante estandar requiere mas memoria por la tabla int8row.
-- Opciones de despliegue: exclusivamente TensorFold con los parches de Morrowmake para Qwen4 FITQ (receta publicada en GitHub). No es compatible con llama.cpp, Ollama, vLLM ni TGI en el momento de la publicacion.
-- Latencia y throughput: no disponibles. El uso del drafter DFlash2 sugiere que la decodificacion especulativa es el modo previsto para reducir latencia.
+- VRAM: 24,1 GB en pico con 2 × 327.680 tokens de contexto (sin espacio para otros procesos en la GPU); una sola RTX 3090 de 24 GB es el objetivo declarado.
+- RAM host: 30 GB recomendados; el RSS del host es de 0,5 GB tras la carga y ~12,5 GB tras prompts de 140K. Con la tabla int8row (19,4 GiB) se necesitan ~32 GB o más de RAM libre para velocidad completa; con 30 GB se opera al 60-85 % de velocidad.
+- GPU recomendadas: RTX 3090 (24 GB) como mínimo validado; A100/H100 no probados en la información disponible.
+- Cabe en GPU de consumo: sí, en RTX 3090; no se confirma en GPUs de 16 GB o menos.
+- Despliegue: exclusivamente TensorFold con los parches de Morrowmake para Qwen4 FITQ; la variante `iq4nlc/` requiere además un parche local de tabla descrito en el issue del repositorio. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su forma actual.
+- Latencia y throughput: ver tabla de benchmarks; ruido entre ejecuciones del ±10-20 %.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-v1.2-FITQ-3.20bpw | 35B totales / 3B activos | no disponible | FITQ 3,20 bpw | Apache-2.0 | TensorFold + parches |
-| nokeepai/Qwen4-35B-A3B-Unbound (BF16) | 35B totales / 3B activos | no disponible | BF16 | Apache-2.0 | transformers / vLLM |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | BF16 y cuantizaciones oficiales | Apache-2.0 | ecosistema estandar |
-| Morrowmake/Qwen4-35B-A3B-DFlash2-FITQ-8.00bpw | drafter (tamano no disponible) | no disponible | FITQ 8,00 bpw | no disponible | TensorFold |
+| Este modelo (FITQ 3.20 bpw) | 35B totales / 3B activos | 655.360 (1 usuario) | Apache-2.0 | `model.fitq` (TensorFold) | Hugging Face, requiere parches |
+| Qwen4-35B-A3B (BF16, base) | 35B / 3B activos | no disponible | Apache-2.0 | safetensors | Hugging Face oficial |
+| Qwen4-35B-A3B UD-IQ4_XS (llama.cpp) | 35B / 3B activos | 294.912 | Apache-2.0 | GGUF | llama.cpp |
+| Qwen4-35B-A3B-DFlash2-FITQ-8.00bpw (drafter) | no disponible | no disponible | Apache-2.0 | FITQ | Hugging Face (Morrowmake) |
 
-La comparativa se limita a la familia Qwen4-35B-A3B porque no se dispone de datos de modelos alternativos en la informacion proporcionada. La diferencia clave frente al BF16 es el tamano en disco y la necesidad de un runtime no estandar.
+La comparativa se limita a variantes del mismo modelo base porque la información proporcionada no incluye alternativas de otros fabricantes con parámetros y contexto verificables. El modelo cuantizado sacrifica compatibilidad de ecosistema (solo TensorFold) a cambio de velocidad y contexto superiores frente a llama.cpp en la mayoría de escenarios, con la excepción de la edición de código (624 vs ~645 tok/s).
 
 ## Limitaciones y advertencias
 
-- No es un modelo oficial: ni Qwen ni nokeepai han publicado esta cuantizacion; el autor es un tercero (nvmmonkey).
-- Runtime no estandar: requiere TensorFold con parches especificos; la variante iq4nlc solo carga con un parche fork-local adicional y no funciona con la receta estandar.
-- Perdida de calidad medible: KL media de 0,075 y p99 de 0,87 frente al BF16; aceptable para muchos usos, pero no para tareas que exijan fidelidad alta al modelo original.
-- Cabeza MTP omitida: se pierde la capacidad de multi-token prediction nativa; la decodificacion especulativa depende del drafter externo DFlash2.
-- Idiomas no documentados: el repo no declara lista de idiomas, por lo que no se puede garantizar cobertura multilingue.
-- Contexto no documentado: no se indica la longitud de contexto soportada en esta conversion.
-- Riesgo de alucinacion: inherente al modelo base; no se han publicado evaluaciones especificas para esta cuantizacion.
-- Sesgos: no documentados en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el autor original del modelo base debe conservarse en los avisos (LICENSE y NOTICE incluidos en el repo).
-- Repo con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
-- Integridad: verificar model.fitq.sha256 de cada carpeta antes de cargar.
+- Compatibilidad muy restringida: solo carga con TensorFold y los parches de Morrowmake; la variante `iq4nlc/` exige un parche adicional no incluido en la receta estándar.
+- La cabeza MTP fue omitida en la cuantización, lo que puede afectar a la decodificación especulativa nativa del modelo base.
+- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de fidelidad factual en esta variante.
+- Sesgos: no documentados en la información disponible; heredados del modelo base Qwen4.
+- Idiomas: solo se confirman inglés y chino por las pruebas de velocidad; el resto no está verificado.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no es el titular original y no ofrece garantías; se incluyen LICENSE y NOTICE del modelo base.
+- VRAM al límite: 24,1 GB en pico no deja margen para otros procesos en la GPU; en producción habría que reservar la GPU en exclusiva.
+- Dependencia de RAM host: con menos de 32 GB libres, el rendimiento cae al 60-85 % por desalojo de la tabla PLE.
+- Ruido de medición del ±10-20 % entre ejecuciones; las cifras de velocidad son de una sola ejecución por escenario.
+- Repositorio de 63,2 GB con dos variantes; la descarga y el almacenamiento requieren planificación.
+- Fecha de creación futura (2026-12-10) en los metadatos, lo que puede indicar un artefacto de publicación o un modelo especulativo; conviene verificar la integridad con `model.fitq.sha256`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nvmmonkey/Qwen4-35B-A3B-Unbound-v1.2-FITQ-3.20bpw
-- Modelo base cuantizado: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Hugging Face: https://huggingface.co/nvmmonkey/Qwen4-35B-A3B-Unbound-v1.2-FITQ-3.20bpw
+- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Conversor FITQ: https://github.com/Morrowmake/fitq
-- Receta TensorFold para Qwen4 en RTX 3090: https://github.com/Morrowmake/Qwen4-35B-A3B-RTX-3090-TensorFold
-- Issue del parche fork-local para la tabla IQ4_NL: https://github.com/Morrowmake/Qwen4-35B-A3B-RTX-3090-TensorFold/issues/2
+- Receta TensorFold para RTX 3090: https://github.com/Morrowmake/Qwen4-35B-A3B-RTX-3090-TensorFold
+- Issue del parche de tabla: https://github.com/Morrowmake/Qwen4-35B-A3B-RTX-3090-TensorFold/issues/2
 - Drafter DFlash2: https://huggingface.co/Morrowmake/Qwen4-35B-A3B-DFlash2-FITQ-8.00bpw-Morrowmake

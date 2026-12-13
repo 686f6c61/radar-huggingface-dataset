@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Scorpion1355/gemma-3-4b-ukrainian-math-b",
+  "slug": "scorpion1355-gemma-3-4b-ukrainian-math-b",
+  "author": "Scorpion1355",
+  "url": "https://huggingface.co/Scorpion1355/gemma-3-4b-ukrainian-math-b",
+  "created_at": "2026-12-13T20:05:15.000Z",
+  "updated_at": "2026-12-13T20:06:47.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "math",
+    "text-generation",
+    "uk",
+    "base_model:google/gemma-3-4b-it",
+    "base_model:adapter:google/gemma-3-4b-it",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 119280712,
+  "storage_human": "119 MB",
+  "context_length": null,
+  "base_model": "google/gemma-3-4b-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

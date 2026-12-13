@@ -2,58 +2,81 @@
 
 ## Resumen
 
-Interactor es un modelo de investigación publicado por Abdullah Nazhat Abdullah, investigador afiliado a la Universidad de Bahçeşehir, que propone una alternativa a la atención en arquitecturas transformer. Según la descripción de su model card, se trata de un enfoque "sin parámetros" basado en activaciones, con una cobertura de contexto amplia, aunque no se especifican detalles técnicos concretos. El autor indica que el paper correspondiente está "próximamente", por lo que el modelo se encuentra en una fase muy temprana de divulgación.
+Interactor es un modelo publicado en Hugging Face por el autor independiente Abdullah-Nazhat. La model card lo presenta como una propuesta de investigación que replantea la arquitectura Transformer, sustituyendo el mecanismo de atención por una alternativa basada en activaciones sin parámetros que operan a lo ancho de todo el contexto ("context wide parameter free activation based alternative to attention"). Se trata, por tanto, de un experimento arquitectónico y no de un modelo de producción con documentación cerrada.
 
-En el momento de redactar esta ficha, el repositorio no contiene información sobre arquitectura, tamaño, datos de entrenamiento ni resultados de evaluación. Se trata de una propuesta conceptual que busca replantear el mecanismo de atención, pero sin datos empíricos publicados que permitan evaluar su viabilidad o rendimiento. Su relevancia actual es principalmente académica, como posible línea de investigación en eficiencia de transformers.
+La información pública disponible es mínima: la model card se limita al título, una frase descriptiva y la mención de que el paper está "coming soon". No se detallan el número de parámetros, la longitud de contexto, los datos de entrenamiento, los idiomas soportados ni los resultados de evaluación. El repositorio registra cero descargas y un único "like" en el momento de la consulta, lo que sugiere una difusión muy limitada.
 
-## Especificaciones tecnicas
+Por todo ello, esta ficha debe leerse como una descripción de la propuesta conceptual y del estado del artefacto, no como una evaluación de capacidades empíricas. Cualquier dato numérico de rendimiento, tamaño o contexto debe considerarse no disponible hasta que el autor publique el paper o artefactos adicionales.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (propuesta alternativa a la atención, sin especificación) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer modificado con una alternativa a la atención basada en activaciones sin parámetros de ámbito de contexto (según la model card) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | BSD-3-Clause |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La model card describe Interactor como una "alternativa a la atención sin parámetros y basada en activaciones", con un alcance de contexto amplio. No se proporcionan detalles sobre la arquitectura concreta (si es un transformer estándar modificado, un modelo híbrido, etc.), ni sobre el proceso de entrenamiento, el número de tokens utilizados, la composición del dataset o si se aplicaron técnicas como RLHF o DPO. El autor menciona que el paper está en preparación, por lo que no hay información técnica verificable más allá de la declaración conceptual.
+Según la model card, Interactor propone "repensar la arquitectura Transformer" mediante una alternativa al mecanismo de atención que describe como "context wide parameter free activation based". La formulación sugiere que el modelo sustituye total o parcialmente la atención por operaciones de activación que no introducen parámetros aprendidos y que operan sobre toda la ventana de contexto. No se especifica si se trata de un transformer híbrido, de una variante de atención lineal, de un esquema tipo SSM o de otra familia; la model card no aporta detalles de implementación.
+
+No hay información pública sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones adicionales como decodificación especulativa. El autor indica que el paper está "coming soon", por lo que la descripción técnica completa aún no está disponible.
 
 ## Capacidades
 
-No se dispone de información sobre capacidades específicas del modelo. No se han documentado habilidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, soporte para agentes, capacidades multilingües ni modos especiales de pensamiento. La ausencia de datos de evaluación impide determinar qué tareas puede realizar o con qué calidad.
+- La model card no documenta capacidades funcionales concretas (generación de texto, razonamiento, código, matemáticas, visión, audio).
+- No se declara soporte de tool calling ni de function calling.
+- No se declara soporte de agentes ni de razonamiento multi-paso.
+- No se especifican capacidades multilingües ni idiomas cubiertos.
+- No se menciona un modo de razonamiento explícito (etiquetas think) ni otras capacidades especiales.
+- La única capacidad implícita es la de servir como artefacto de investigación para evaluar la alternativa a la atención propuesta por el autor.
 
 ## Casos de uso
 
-No se pueden determinar casos de uso concretos sin información adicional sobre el modelo. Al no existir datos de rendimiento, benchmarks ni ejemplos de aplicación, cualquier sugerencia sería especulativa. Se recomienda esperar a la publicación del paper y a la liberación de pesos y documentación técnica para evaluar su aplicabilidad.
+- Investigación arquitectónica: el modelo puede emplearse como referencia para estudiar empíricamente el comportamiento de una alternativa a la atención basada en activaciones sin parámetros, comparándola con transformers estándar bajo el mismo presupuesto de cómputo.
+- Reproducción de experimentos: dado que la licencia BSD-3-Clause permite uso y modificación, un grupo de investigación puede replicar los experimentos del autor cuando se publique el paper y contrastar resultados.
+- Docencia y formación: sirve como ejemplo didáctico de propuestas alternativas al mecanismo de atención en cursos de arquitecturas de deep learning.
+- Análisis de eficiencia: si la propuesta elimina parámetros en el bloque de atención, puede utilizarse para medir el impacto en memoria y latencia frente a atención estándar, siempre que se disponga de los pesos y del código.
+- Base para extensiones: al ser un artefacto abierto, desarrolladores pueden partir de él para probar variantes de la idea en dominios concretos (por ejemplo, modelado de secuencias largas).
+- Evaluación crítica de literatura: útil para investigadores que revisan propuestas recientes de alternativas a la atención y necesitan un caso de estudio con licencia permisiva.
+
+En todos los casos, la viabilidad práctica depende de que el autor publique pesos, código y paper, que en el momento de la consulta no están disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni otras evaluaciones estándar. Tampoco se han comparado sus resultados con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No disponible. Al no conocerse el tamaño del modelo, el número de parámetros ni la arquitectura, no es posible estimar requisitos de VRAM, GPUs recomendadas, opciones de despliegue ni latencia. No se ha indicado si el modelo es compatible con frameworks como vLLM, llama.cpp u Ollama.
+- VRAM estimada para inferencia: no disponible, al no conocerse el número de parámetros ni los formatos de pesos.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se documentan pesos en formatos compatibles.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en la misma categoría, dado que Interactor es una propuesta de investigación sin datos publicados. No se puede establecer comparación con alternativas como Llama, Mistral o modelos de atención eficiente (por ejemplo, Mamba o RWKV) sin información sobre tamaño y rendimiento.
+No disponible. La model card no identifica modelos de referencia ni se han publicado comparaciones con arquitecturas alternativas a la atención (por ejemplo, variantes de atención lineal o modelos de estado recurrente). Sin datos de parámetros, contexto ni evaluación, no es posible establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El modelo se encuentra en fase de investigación y no tiene paper publicado, por lo que su validez técnica no ha sido revisada por pares.
-- No se dispone de pesos, código de inferencia ni documentación de uso, lo que impide su despliegue práctico.
-- No hay datos sobre sesgos, alucinaciones o limitaciones de contexto o idioma.
-- La licencia BSD-3-Clause permite uso comercial, pero sin un modelo funcional la licencia es irrelevante en la práctica.
-- Cualquier uso en producción es desaconsejable hasta que se publique información completa y resultados de evaluación.
+- Ausencia de documentación técnica: no hay paper, informe técnico ni detalles de entrenamiento publicados; el autor indica que el paper está "coming soon".
+- Sin datos de evaluación: no se han publicado benchmarks, por lo que no puede afirmarse nada sobre la calidad de las salidas.
+- Sin información sobre sesgos: al desconocerse los datos de entrenamiento, no es posible evaluar sesgos conocidos.
+- Riesgo de alucinación: no evaluable sin pesos ni pruebas empíricas.
+- Idiomas y contexto: no documentados; no debe asumirse cobertura multilingüe ni una ventana de contexto concreta.
+- Licencia: BSD-3-Clause es permisiva y permite uso comercial, pero el usuario debe verificar que los artefactos publicados (pesos, código) estén efectivamente cubiertos por ella y que no existan dependencias de terceros con licencias incompatibles.
+- Madurez: con cero descargas y un único "like", el modelo no cuenta con validación por parte de la comunidad; no es recomendable para producción.
+- Estado del repositorio: la fecha de actualización es posterior a la de creación, pero no se documentan cambios; conviene revisar el repositorio antes de cualquier uso.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Abdullah-Nazhat/Interactor
-- Perfil del autor en Hugging Face: https://huggingface.co/Abdullah-Nazhat
-- Perfil del autor en Google Scholar: https://scholar.google.com/citations?user=QQPn4FMAAAAJ&hl=en
-- Paper relacionado del autor (NiNformer, arXiv): https://arxiv.org/pdf/2403.02411v3
+- Modelo en Hugging Face: https://huggingface.co/Abdullah-Nazhat/Interactor
+- Paper: no disponible (anunciado como "coming soon" en la model card)
+- Repositorio de código: no disponible
+- Blog o demo: no disponible

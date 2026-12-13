@@ -5,7 +5,7 @@
   "author": "zha-chicken",
   "url": "https://huggingface.co/zha-chicken/yanwai-v10-macbert-large",
   "created_at": "2026-12-12T14:38:21.000Z",
-  "updated_at": "2026-12-12T14:41:57.000Z",
+  "updated_at": "2026-12-13T13:36:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": 350179452,
   "parameters_human": "350.2M",

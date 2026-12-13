@@ -2,54 +2,51 @@
 
 ## Resumen
 
-Memory-Resoner es un modelo de la organizacion Elda-AI publicado en Hugging Face y orientado a tareas de memoria conversacional en coreano. Segun las etiquetas del repositorio, esta especializado en resolucion de correferencia (ko_coref), deteccion de menciones, resolucion de anaforas y enlazado de entidades (entity linking) dentro de dialogos. Su pipeline declarado es feature-extraction, lo que indica que se utiliza principalmente para generar representaciones (embeddings) o puntuaciones sobre secuencias, mas que como modelo generativo de texto libre.
+memory-resoner es un modelo encoder de la familia transformers desarrollado por Elda-AI, especializado en resolución de correferencia y memoria conversacional (ko_coref). Su tarea principal es la extracción de características orientada a detectar menciones, resolver anáforas y enlazar entidades dentro de conversaciones multi-turno, con el objetivo de mantener un estado de memoria coherente en asistentes conversacionales en tiempo real. Con 307.532.547 parámetros, se posiciona como un encoder de tamano medio, adecuado para inferencia de baja latencia en pipelines de producción.
 
-El modelo cuenta con 149.324.547 parametros (aproximadamente 149 millones) y se distribuye en formato safetensors con pesos compatibles con la libreria transformers, ademas de requerir codigo personalizado (custom_code) para su carga y ejecucion. Esta etiquetado como encoder y como adecuado para aplicaciones en tiempo real, lo que sugiere un diseno orientado a baja latencia para su integracion en sistemas conversacionales que necesitan mantener y resolver referencias a lo largo de un dialogo.
+El modelo se distribuye en formato safetensors bajo una licencia propia (elda-community-license-1.0) y con acceso restringido: es necesario aceptar las condiciones en Hugging Face para descargarlo. Los idiomas declarados en las etiquetas son coreano, inglés y japonés, aunque el campo de idiomas de la model card solo lista coreano. Su pipeline declarado es feature-extraction, lo que indica que no está pensado como modelo generativo, sino como componente de representación dentro de arquitecturas mayores.
 
-Es relevante para desarrolladores que construyen asistentes conversacionales en coreano y necesitan una capa de gestion de memoria que identifique a que entidad o mencion previa se refiere el usuario. Su acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face y se distribuye bajo la licencia elda-community-license-1.0, cuyos terminos exactos de uso comercial no estan detallados en la informacion disponible.
+Su relevancia actual radica en el auge de los agentes conversacionales con memoria persistente: resolver a qué entidad se refiere un pronombre o una elipsis a lo largo de varios turnos es un cuello de botella clásico en atención al cliente automatizada y asistentes personales. memory-resoner aborda específicamente ese problema con un encoder dedicado y optimizado para tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder (segun etiqueta del repositorio; detalle arquitectonico concreto no disponible) |
-| Parametros totales | 149.324.547 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Encoder transformer (custom_code, familia transformers) |
+| Parametros totales | 307.532.547 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se publican en safetensors; no se listan variantes cuantizadas) |
-| Idiomas soportados | coreano (ko) |
-| Licencia | elda-community-license-1.0 (license:other) |
-| Formato de pesos | safetensors (requiere custom_code para su carga) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Coreano, inglés, japonés (según tags); coreano en el campo de idiomas de la model card |
+| Licencia | elda-community-license-1.0 (acceso restringido, gated) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de un modelo de tipo encoder con 149.324.547 parametros, implementado sobre la libreria transformers y con codigo personalizado asociado (custom_code), lo que implica que su carga requiere confiar en codigo remoto del repositorio. Las etiquetas del modelo lo asocian explicitamente a resolucion de correferencia coreana (ko_coref), deteccion de menciones (mention-detection), resolucion de anaforas (anaphora-resolution), enlazado de entidades (entity-linking) y memoria conversacional, ademas de marcarse como apto para uso en tiempo real.
+La información disponible identifica el modelo como un encoder transformer con código personalizado (tag custom_code), lo que implica que requiere cargar módulos propios más allá de la implementación estándar de transformers. Está diseñado para la tarea ko_coref (resolución de correferencia en coreano) y para feature-extraction, es decir, produce representaciones vectoriales de menciones y contextos conversacionales en lugar de texto generado. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
 
-No se ha proporcionado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste como RLHF o DPO. Tampoco se detallan innovaciones tecnicas especificas (mecanismos de atencion, decodificacion especulativa u otros). Todos estos datos deben considerarse no disponibles a partir de la informacion consultada.
+Tampoco se dispone de información sobre innovaciones técnicas específicas como atención lineal, decodificación especulativa o mecanismos híbridos. Los tags indican capacidades de detección de menciones (mention-detection), resolución de anáforas (anaphora-resolution) y enlace de entidades (entity-linking), lo que sugiere que el modelo fue entrenado con objetivos multi-tarea sobre datos conversacionales. La orientación a "real-time" en los tags apunta a una optimización por latencia, coherente con un encoder de 307M de parámetros.
 
 ## Capacidades
 
-- Extraccion de caracteristicas (feature-extraction) sobre texto en coreano orientada a representaciones internas.
-- Resolucion de correferencia en coreano (ko_coref): identificar cuando dos menciones en un texto se refieren a la misma entidad.
-- Resolucion de anaforas: vincular pronombres y expresiones referenciales con sus antecedentes.
-- Deteccion de menciones: localizar entidades o referencias dentro del texto.
-- Enlazado de entidades (entity linking): asociar menciones con entidades conocidas.
-- Gestion de memoria conversacional: mantener el seguimiento de referencias a lo largo de un dialogo multi-turno.
-- Optimizado para uso en tiempo real (baja latencia), segun las etiquetas del repositorio.
-- Soporte multilingue: limitado al coreano (ko), unico idioma declarado.
-
-No hay informacion disponible sobre soporte de tool calling, function calling, razonamiento multi-paso autonomo, vision, audio o modos de pensamiento explicito (thinking mode).
+- Extracción de características (feature-extraction) para representar menciones y contextos conversacionales.
+- Resolución de correferencia (ko_coref): identificación de a qué entidad se refiere un pronombre o una mención elidida.
+- Detección de menciones (mention-detection) dentro de turnos de conversación.
+- Resolución de anáforas (anaphora-resolution) a lo largo de múltiples turnos.
+- Enlace de entidades (entity-linking) entre menciones y entidades del estado de memoria.
+- Soporte multilingüe declarado en tags: coreano, inglés y japonés.
+- Orientación a memoria conversacional (conversational-memory) para asistentes multi-turno.
+- Optimizado para tiempo real según los tags del repositorio.
 
 ## Casos de uso
 
-- Asistentes conversacionales en coreano: el modelo puede usarse como capa de resolucion de referencias para mantener la coherencia cuando el usuario emplea pronombres o elipsis ("eso", "el anterior") a lo largo de varios turnos, gracias a su orientacion especifica a memoria conversacional.
-- Sistemas de atencion al cliente: integrarlo en un pipeline de dialogo para identificar a que pedido, producto o incidencia previa se refiere el cliente en cada mensaje y mantener el contexto entre interacciones.
-- Chatbots de soporte tecnico multi-turno: usar la deteccion de menciones y el enlazado de entidades para vincular sintomas descritos por el usuario con entidades concretas (componentes, versiones, errores) citados con anterioridad.
-- Procesamiento de transcripciones de reuniones en coreano: aplicar la resolucion de correferencia para generar actas o resumenes donde las referencias a personas y proyectos queden explicitadas correctamente.
-- Indexacion y busqueda semantica de conversaciones: emplear el modelo en modo feature-extraction para generar embeddings de turnos de dialogo y alimentar un sistema de recuperacion de memoria a largo plazo.
-- Analisis de registros de chat para moderacion o analitica: identificar menciones a usuarios o entidades recurrentes dentro de historiales conversacionales extensos.
-- Motores de dialogo en tiempo real: aprovechar su orientacion a baja latencia para resolver referencias en el momento, dentro de asistentes por voz o mensajeria instantanea.
-- Preprocesamiento para sistemas de enlazado de entidades en coreano: utilizarlo como componente previo que detecta y normaliza menciones antes de pasarlas a una base de conocimiento.
+- Atención al cliente automatizada: el modelo resuelve a qué pedido o producto se refiere el usuario cuando dice "ese pedido" o "lo mismo que antes", manteniendo la coherencia del diálogo a lo largo de varios turnos.
+- Asistentes personales con memoria persistente: permite enlazar menciones del usuario ("mi jefe", "el proyecto de ayer") con entidades almacenadas en el estado de memoria del asistente, evitando repreguntas innecesarias.
+- Sistemas de diálogo en coreano para mercado local: al estar especializado en ko_coref, cubre la resolución de correferencia en coreano, un idioma con elisión frecuente de sujeto que complica los pipelines genéricos.
+- Enriquecimiento de transcripciones de reuniones: detecta menciones y las enlaza con participantes o proyectos, generando un grafo de entidades a partir de la conversación.
+- Preprocesado para agentes multi-step: actúa como componente previo que normaliza referencias antes de que un LLM generativo reciba el contexto, reduciendo ambigüedades y alucinaciones por referencias no resueltas.
+- Moderación y análisis de conversaciones: la detección de menciones y el enlace de entidades permiten rastrear de qué habla un usuario a lo largo de un hilo, útil en análisis de soporte y control de calidad.
+- Integración en pipelines de tiempo real: su tamano de 307M parámetros y su orientación "real-time" lo hacen apto para servir como paso intermedio de baja latencia en un sistema mayor.
 
 ## Benchmarks y rendimiento
 
@@ -57,47 +54,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de los 149,3 millones de parametros; no confirmada por el autor):
-  - FP32: aproximadamente 0,6 GB solo de pesos.
-  - FP16/BF16: aproximadamente 0,3 GB solo de pesos.
-  - INT8: aproximadamente 0,15 GB solo de pesos.
-  - INT4: aproximadamente 0,08 GB solo de pesos.
-- Estas cifras corresponden unicamente a los pesos; hay que anadir memoria para activaciones, tokenizador y overhead del runtime, por lo que en la practica conviene reservar al menos 1-2 GB adicionales.
-- GPU recomendadas: al tratarse de un modelo de ~149M de parametros, cabe holgadamente en cualquier GPU de consumo actual (por ejemplo, RTX 3060, RTX 4060, RTX 4090) e incluso en CPU para cargas moderadas. GPU de datacenter (A100, H100) solo serian necesarias para despliegues de muy alto throughput por lotes.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con al menos 4 GB de VRAM.
-- Opciones de despliegue: al ser un modelo de transformers con feature-extraction, es compatible en principio con frameworks como Hugging Face Transformers, Text Embeddings Inference (TEI) y, potencialmente, vLLM u ONNX Runtime. No se confirma soporte para llama.cpp u Ollama, dado que no se publican pesos GGUF.
-- Latencia y throughput estimados: no disponibles. La etiqueta "real-time" sugiere baja latencia, pero no se aportan mediciones concretas.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 307M parámetros en fp32 se requieren aproximadamente 1,2 GB solo para pesos, y en fp16 alrededor de 0,6 GB, más memoria para activaciones y contexto.
+- GPU recomendadas: no disponible; por tamano, una GPU consumer de gama media (RTX 3060 o superior) debería ser suficiente en fp16, aunque no hay datos oficiales de latencia.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamano del modelo, aunque no se confirma en la información disponible.
+- Opciones de despliegue: al usar custom_code y safetensors, la vía natural es transformers con carga de código remoto habilitada; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verifiables de benchmarks, contexto o rendimiento de este modelo que permitan una comparacion rigurosa con alternativas de la misma categoria (modelos de correferencia o memoria conversacional en coreano). Por tanto:
-
-| Modelo | Parametros | Contexto | Licencia | Datos comparativos |
-|---|---|---|---|---|
-| Elda-AI/memory-resoner | 149.324.547 | no disponible | elda-community-license-1.0 | referencia |
-| Alternativas de correferencia/coref en coreano | no disponible | no disponible | no disponible | no disponible |
-
-No disponible: no se han encontrado en la informacion proporcionada modelos comparables con datos verificables.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia de categoría, los encoders de resolución de correferencia suelen construirse sobre base BERT/RoBERTa multilingüe o sobre encoders específicos de dominio; no obstante, no se han facilitado nombres, parámetros ni resultados de benchmarks de alternativas concretas, por lo que la comparación cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated, por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia no estandar: elda-community-license-1.0 esta clasificada como "license:other". Los terminos exactos de uso comercial, redistribucion o modificacion no se detallan en la informacion disponible y deben revisarse en el repositorio antes de cualquier uso en produccion.
-- Codigo personalizado: al requerir custom_code, la carga implica ejecutar codigo remoto del repositorio; conviene auditar dicho codigo antes de desplegarlo en entornos productivos.
-- Cobertura linguistica limitada: unicamente soporta coreano (ko), por lo que no es adecuado para conversaciones multilingues.
-- Sin datos de contexto: se desconoce la longitud maxima de secuencia soportada, lo que impide garantizar el comportamiento en dialogos muy largos.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en tareas de correferencia o deteccion de menciones, por lo que su calidad debe validarse con datos propios.
-- Riesgo de alucinacion y errores de resolucion: en tareas de correferencia y enlazado de entidades, los errores pueden propagarse a sistemas posteriores; no se documentan tasas de error.
-- Sesgos: no se aporta informacion sobre la composicion del dataset de entrenamiento ni sobre sesgos conocidos.
-- Adopcion muy baja: cero descargas registradas y una sola reaccion en el momento de la consulta, lo que limita la comunidad y el soporte disponibles.
-- Fecha de publicacion futura respecto al momento de redaccion (creado el 24 de septiembre de 2026), un dato que conviene verificar al consultar el repositorio.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Licencia elda-community-license-1.0: es una licencia propia; es imprescindible revisar sus términos antes de cualquier uso comercial, ya que no equivale a Apache 2.0 ni MIT.
+- Idiomas: aunque los tags mencionan coreano, inglés y japonés, el campo de idiomas de la model card solo lista coreano; el soporte real de inglés y japonés no está confirmado.
+- No es un modelo generativo: su pipeline es feature-extraction, por lo que no produce texto y debe integrarse en una arquitectura mayor.
+- Requiere custom_code: la carga exige habilitar código remoto en transformers, lo que implica revisar la procedencia y seguridad del código.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas, lo que dificulta la validación en producción.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de enlaces de entidades incorrectos en conversaciones ambiguas o con menciones muy elípticas.
+- Contexto máximo desconocido: no se ha publicado la longitud de contexto, dato crítico para planificar conversaciones largas.
+- Sesgos: no se dispone de información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Elda-AI/memory-resoner
-- Paper: no disponible
-- Blog o documentacion del autor: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-
-Nota: los resultados de busqueda web proporcionados no contienen informacion relacionada con este modelo (corresponden a foros no vinculados), por lo que no se han incorporado enlaces adicionales.
+- Modelo en Hugging Face: https://huggingface.co/Elda-AI/memory-resoner

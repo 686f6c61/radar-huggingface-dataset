@@ -5,7 +5,7 @@
   "author": "pranayjoshi",
   "url": "https://huggingface.co/pranayjoshi/halo-glimmer-30b-injection-dpo-lora",
   "created_at": "2026-12-06T04:41:26.000Z",
-  "updated_at": "2026-12-06T04:48:27.000Z",
+  "updated_at": "2026-12-13T06:55:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

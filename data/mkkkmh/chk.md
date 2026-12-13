@@ -2,7 +2,11 @@
 
 ## Resumen
 
-El modelo `mkkkmh/chk` es un repositorio alojado en Hugging Face por el usuario `mkkkmh`. A fecha de su última actualización (agosto de 2026), el repositorio tiene un tamaño de 2733,6 GB, lo que sugiere que se trata de un modelo de gran escala, probablemente con cientos de miles de millones de parámetros, aunque no se dispone de confirmación oficial. La licencia declarada es `creativeml-openrail-m`, una licencia de código abierto que permite uso comercial y modificación, aunque con ciertas restricciones. No se ha publicado ninguna documentación técnica, arquitectura, dataset de entrenamiento, ni resultados de benchmarks. El repositorio no presenta descargas ni interacciones, y la model card solo contiene la línea de licencia, sin ningún otro detalle. Por tanto, cualquier uso práctico del modelo es actualmente especulativo y requiere una evaluación directa de los archivos disponibles.
+El modelo identificado como `mkkkmh/chk` es un repositorio alojado en Hugging Face por el usuario `mkkkmh`. La model card publicada no contiene ninguna descripcion tecnica: unicamente incluye la declaracion de licencia `creativeml-openrail-m` en el frontmatter YAML, sin texto adicional que explique que es el modelo, que problema resuelve ni como se entreno. No hay informacion sobre arquitectura, tamano de parametros, contexto ni idiomas soportados.
+
+El dato mas llamativo es el tamano del repositorio: 2927.3 GB, un volumen que no encaja con un unico conjunto de pesos de un modelo transformer convencional y que sugiere la presencia de multiples checkpoints, artefactos de entrenamiento o ficheros auxiliares de gran tamano. A pesar de ello, el repositorio no registra descargas ni likes en el momento de la consulta, lo que apunta a un proyecto en fase muy temprana o de uso estrictamente privado.
+
+La licencia `creativeml-openrail-m` es una licencia orientada a modelos generativos (habitual en el ecosistema de difusion de imagenes) y no una licencia de pesos abiertos de uso general como Apache 2.0 o Llama. Esto, junto con la ausencia de pipeline declarado, impide clasificar el modelo con certeza como LLM, modelo de difusion u otro tipo de sistema. La ficha se completa por tanto con los pocos datos verificables disponibles y con indicaciones explicitas de "no disponible" en todo aquello que la model card no documenta.
 
 ## Especificaciones tecnicas
 
@@ -10,49 +14,70 @@ El modelo `mkkkmh/chk` es un repositorio alojado en Hugging Face por el usuario 
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el tag `region:us` no especifica idioma) |
+| Idiomas soportados | no disponible |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | no disponible (el tamaño del repo sugiere archivos de pesos, pero se desconoce el formato: safetensors, GGUF, etc.) |
+| Formato de pesos | no disponible |
+| Tamano del repositorio | 2927.3 GB |
+| Pipeline declarado | no disponible |
+| Descargas y likes | 0 descargas, 0 likes |
+| Fecha de creacion | 2025-12-16 |
+| Ultima actualizacion | 2026-11-01 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura del modelo, el proceso de entrenamiento, los datos utilizados, ni las técnicas de optimización empleadas. El tamaño del repositorio (2733,6 GB) podría indicar un modelo denso de gran escala o un modelo de mezcla de expertos (MoE), pero no hay confirmación. Tampoco se conocen detalles sobre el dataset, el número de tokens de entrenamiento, ni si se aplicaron métodos de alineación como RLHF o DPO. Hasta que el autor publique documentación técnica, cualquier afirmación sobre la arquitectura o el entrenamiento es puramente especulativa.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida con capas de espacio de estados, un modelo de difusion o cualquier otra familia. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+
+El unico indicio estructural es el tamano del repositorio (2927.3 GB), que resulta compatible con varias hipotesis no verificables: un modelo de gran escala con pesos en precision completa, un conjunto de checkpoints intermedios de entrenamiento, o artefactos de otro tipo (datasets empaquetados, estados de optimizador). Sin documentacion del autor no es posible decantarse por ninguna de ellas.
 
 ## Capacidades
 
-No se dispone de información verificada sobre las capacidades del modelo. No se han documentado tareas específicas como generación de texto, razonamiento, generación de código, soporte de tool calling, capacidades multimodales o multilingües. Dado el tamaño del repositorio, es plausible que el modelo esté diseñado para tareas de lenguaje a gran escala, pero no hay evidencia pública que lo confirme. Se recomienda no asumir ninguna capacidad sin una evaluación directa.
+- No se han documentado capacidades especificas en la model card.
+- No hay evidencia publicada de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No se ha declarado soporte de tool calling ni de function calling.
+- No se ha declarado soporte para agentes o razonamiento multi-paso.
+- No se ha declarado cobertura multilingue.
+- No se ha declarado ningun modo especial (thinking, vision, audio).
 
 ## Casos de uso
 
-No es posible proporcionar casos de uso concretos y realistas sin conocer las capacidades reales del modelo. El tamaño del repositorio sugiere que podría emplearse en tareas de generación de texto o razonamiento complejo, pero al no existir documentación ni benchmarks, no se puede recomendar ningún escenario de aplicación. Cualquier integración en producción requeriría primero una evaluación exhaustiva del modelo y la verificación de su licencia y comportamiento.
+- No es posible recomendar casos de uso concretos: la ausencia de documentacion sobre arquitectura, modalidad y entrenamiento impide justificar tecnicamente cualquier aplicacion en produccion.
+- Evaluacion interna controlada: el unico uso razonable documentable es la inspeccion del repositorio por parte de su autor o de un equipo con acceso al contexto del proyecto, para determinar que contienen los 2927.3 GB de artefactos.
+- Investigacion de licencias: dado que la licencia `creativeml-openrail-m` impone condiciones especificas, el repositorio puede servir como caso de estudio sobre como se aplican restricciones de uso en modelos generativos publicados en Hugging Face.
+- Auditoria de trazabilidad: util para verificar practicas de publicacion en Hugging Face cuando un repositorio carece de model card sustantiva, pipeline y metadatos de idioma.
+- Cualquier otro caso de uso (atencion al cliente, generacion de codigo, RAG, analisis documental) queda fuera de toda recomendacion por falta de datos verificables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos sobre MMLU, HumanEval, GSM8K u otras métricas estándar. Tampoco se han comparado resultados con otros modelos. Hasta que el autor proporcione evaluaciones, no se puede valorar el rendimiento del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Dado el tamaño del repositorio (2733,6 GB), se infiere que el modelo requiere una infraestructura de hardware muy potente. Sin embargo, al desconocer el número de parámetros y la arquitectura, no es posible estimar la VRAM necesaria para inferencia. Es probable que se necesiten múltiples GPUs de alta gama (por ejemplo, A100 80 GB, H100 80 GB o similares) en configuración distribuida, o incluso clústeres completos. No se puede confirmar si cabe en GPUs de consumo (como RTX 4090) debido a la falta de datos. Las opciones de despliegue (vLLM, llama.cpp, TGI, Ollama) dependerían del formato de pesos, que tampoco se conoce. Se recomienda contactar con el autor o inspeccionar el contenido del repositorio para obtener detalles.
+- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no determinable con los datos actuales.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio no declara pipeline ni formato de pesos compatible con estos motores.
+- Latencia y throughput estimados: no disponible.
+- Nota operativa: el tamano del repositorio (2927.3 GB) implica requisitos de almacenamiento de aproximadamente 3 TB solo para la descarga completa, independientemente de los requisitos de computo.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con otros modelos. No se conocen los parámetros, la arquitectura ni el rendimiento de `mkkkmh/chk`. Por tanto, no es posible compararlo con alternativas como Llama 3, Mistral, Qwen u otros modelos de gran escala. La comparativa queda pendiente de que se publique documentación técnica.
+No disponible. La falta de datos sobre parametros, contexto, modalidad y rendimiento impide establecer una comparacion fundamentada con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay model card sustancial, ni papers, ni guías de uso. Esto dificulta cualquier integración seria.
-- Riesgo de sesgos y alucinaciones: sin información sobre los datos de entrenamiento, no se pueden evaluar sesgos potenciales ni la fiabilidad de las respuestas.
-- Posibles problemas de licencia: aunque la licencia `creativeml-openrail-m` permite uso comercial, es necesario revisar los términos completos y asegurarse de que el modelo no incluye componentes con restricciones adicionales.
-- Tamaño extremo del repositorio: la descarga y el almacenamiento requieren una infraestructura considerable (más de 2,7 TB), lo que puede ser inviable para muchos usuarios.
-- Sin comunidad ni soporte: el modelo no tiene descargas ni interacciones, lo que indica que no ha sido probado ni validado por terceros.
-- Riesgo de contenido no verificado: al no haber benchmarks, no se puede garantizar la calidad de las salidas para tareas específicas.
+- Ausencia total de model card sustantiva: no hay descripcion, arquitectura, datos de entrenamiento ni evaluacion publicada.
+- Imposibilidad de verificar sesgos: sin informacion sobre el dataset de entrenamiento no se puede evaluar el riesgo de sesgo.
+- Riesgo de alucinacion: no evaluable, al desconocerse la naturaleza y el dominio del modelo.
+- Idiomas y contexto: no declarados, por lo que no se puede garantizar cobertura linguistica ni ventana de contexto.
+- Licencia `creativeml-openrail-m`: es una licencia con clausulas de uso restrictivas orientada a modelos generativos; antes de cualquier uso comercial es imprescindible revisar el texto completo de la licencia, ya que no equivale a una licencia de codigo abierto permisiva.
+- Tamano del repositorio: 2927.3 GB suponen un coste de almacenamiento y transferencia significativo; conviene verificar la composicion del repositorio antes de descargarlo.
+- Falta de traccion publica: cero descargas y cero likes no permiten inferir calidad ni validacion por parte de la comunidad.
+- Para produccion: no se recomienda su adopcion sin una evaluacion previa por parte del equipo que tenga acceso al contexto del proyecto.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/mkkkmh/chk
-- Perfil del autor: https://huggingface.co/mkkkmh
-
-No se han encontrado otros enlaces relevantes (papers, blogs, demos) en la búsqueda web.
+- Repositorio en Hugging Face: https://huggingface.co/mkkkmh/chk
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados al modelo.

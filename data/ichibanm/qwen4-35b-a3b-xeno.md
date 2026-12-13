@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-XENO es una release de pesos comprimidos del modelo Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen y empaquetado por Romain Abdel-Aal (usuario ichibanm). No se trata de un nuevo modelo ni de un fine-tune: es el checkpoint completo de Qwen4-35B-A3B (arquitectura MoE, 35B parametros totales con 3B activos) reempaquetado tensor a tensor con el codec XENO BF16, que reduce el peso en disco de 113,65 GB a 75,38 GB (66,32 %) manteniendo el payload BF16 bit a bit identico al original.
+Qwen4-35B-A3B-XENO es una distribución de pesos del modelo Qwen4-35B-A3B (desarrollado por el equipo Qwen) publicada por el usuario ichibanm (Romain Abdel-Aal) en diciembre de 2026. No se trata de un modelo nuevo ni de un fine-tune: es el checkpoint original de Qwen4-35B-A3B empaquetado tensor a tensor con el codec de compresión sin pérdidas XENO, que reduce el tamaño en disco de 113,65 GB a 75,38 GB (66,32 %) manteniendo el payload BF16 bit a bit idéntico, verificado con `sha256` y `memcmp == 0` por tensor.
 
-La propuesta es relevante porque no hay cuantizacion de por medio: los pesos descomprimidos son los originales, verificados por sha256 y memcmp por tensor, de modo que no existe perdida de perplejidad a cambio de la reduccion de espacio. El repositorio incluye los 33 shards en formato `.xnt`, el tokenizer, la configuracion y un loader de streaming con mmap que descomprime directamente en memoria de PyTorch/transformers sin escribir `.safetensors` descomprimidos en disco.
+La relevancia de esta publicación es logística más que algorítmica: demuestra que es posible almacenar y cargar un modelo MoE de gran tamaño sin recurrir a cuantización con pérdida, mediante shards `.xnt` que se decodifican directamente en memoria con `mmap` y SIMD, sin escribir `.safetensors` descomprimidos en disco. El repositorio incluye los 33 shards, el tokenizer, la configuración y el cargador de streaming `qwen4_xnt.py`.
 
-El modelo base es multimodal (pipeline image-text-to-text) y esta publicado bajo licencia Apache-2.0. La release esta pensada para replicacion en hardware de terceros: el autor pide explicitamente que quienes lo prueben reporten resultados de verificacion, tiempos de carga, VRAM pico y throughput.
+El modelo base es un transformer MoE (tag `qwen4_moe`) con capacidades image-text-to-text, según los tags del repositorio. La información proporcionada no detalla el número exacto de parámetros totales ni activos, la longitud de contexto ni la composición del dataset de entrenamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con mezcla de expertos), segun tags `qwen4_moe` |
-| Parametros totales | 35B (denominacion del modelo base) |
-| Parametros activos | 3B (denominacion A3B del modelo base) |
+| Arquitectura | Transformer MoE (tag `qwen4_moe`); detalles no disponibles |
+| Parametros totales | no disponible (la denominacion "35B-A3B" sugiere 35B totales, sin confirmar en la informacion) |
+| Parametros activos | no disponible (la denominacion "A3B" sugiere 3B activos, sin confirmar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ninguno; compresion lossless BF16 (codec XENO, no cuantiza) |
+| Tipos de cuantizacion | BF16 sin pérdidas (codec XENO); no es cuantización, el payload es bit-idéntico al original |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.safetensors.xnt` (contenedor XNT1, 33 shards); reconstruible a `.safetensors` estandar |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.safetensors.xnt` (contenedor XNT1 por shard); `.safetensors` reconstruible bajo demanda |
+| Shards | 33/33 publicados |
+| Tamano en disco | 75,38 GB comprimido (desde 113,65 GB, 66,32 %) |
+| Tamano del repo | 77,9 GB |
+| Libreria | transformers |
+| Pipeline | text-generation; image-text-to-text segun tags |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, Qwen4-35B-A3B, es un transformer con mezcla de expertos de 35B parametros totales y 3B activos por token, con capacidad multimodal image-text-to-text segun los tags del repositorio. Esta release no introduce cambios en los pesos ni en el entrenamiento: es un reempaquetado del checkpoint original de Qwen, por lo que los datos de entrenamiento, el numero de tokens y el proceso de alineacion (RLHF/DPO) corresponden al modelo base y no se detallan en la informacion disponible.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE), según el tag `qwen4_moe` del repositorio, y admite entradas de imagen y texto según el tag `image-text-to-text`. La información proporcionada no incluye detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se especifican innovaciones de atención o decodificación del modelo base.
 
-La innovacion tecnica esta en la capa de compresion. El codec XENO BF16 (version `v0.9.1`, combinacion XENO x SuperSpear) opera tensor a tensor sobre el payload BF16 y registra un sha256 por tensor verificado en el momento del empaquetado; el loader puede re-verificar cualquier shard en carga con `verify=True`. El ratio medido es del 66,32 % sobre el total (113,65 GB a 75,38 GB), con una banda observada por shard del 66,2-67,1 %; el shard 33 pasa de 1.775.812.056 B a 1,19 GB con 617 tensores y 0 discrepancias. El codec incluye kernels SIMD AVX2 para x86_64 y un fallback escalar para Arm64 (DGX Spark / Grace), ademas de un modo opcional de computo en CPU desde RAM comprimida (`XenoV3Linear` Mode 0x07, 72,47-72,54 % de RAM viva; almacenamiento tANS-11 zero-aware al 66,40 %). El loader usa mmap y decodificacion SIMD shard a shard, con 0 B de `.safetensors` descomprimidos escritos en disco.
+La contribución técnica de esta publicación es el codec XENO `v0.9.1` (repositorio `bahira/xeno-2765`), un motor en C99 con kernels AVX2/AVX-512 y fallback escalar para Arm64. El cargador `load_xnt_into_model()` decodifica los shards en su lugar directamente en tensores `torch.bfloat16` destino, sin copia intermedia en NumPy ni copias triples de tamaño completo. El motor upstream incluye además `XenoV3Linear` en modo `0x07` (72,47–72,54 % de RAM viva), almacenamiento `tANS-11` con conciencia de ceros (66,40 %), decodificación especulativa por búsqueda de prompt (1,85× en CPU) y `XPv4` para recuperación de 1M a 4,19M. La suite reporta 23/23 tests CTest y 10/10 jobs de CI.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base Qwen4-35B-A3B.
-- Procesamiento multimodal image-text-to-text (segun el tag de pipeline del repositorio).
-- Carga con verificacion de integridad bit a bit por tensor (`verify=True`), util para auditoria de pesos.
-- Streaming de pesos con mmap directamente a RAM/VRAM sin materializar ficheros intermedios.
-- Reconstruccion opcional de shards `.safetensors` estandar para motores de inferencia convencionales.
-- Computo opcional en CPU desde pesos BF16 comprimidos en RAM (motor upstream `xeno-2765`).
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- Soporte de tool calling, agentes, thinking mode o audio: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B.
+- Procesamiento image-text-to-text: el tag del repositorio indica soporte de entrada multimodal, aunque la información no detalla la arquitectura de visión.
+- Carga en streaming sin pérdidas: los pesos se decodifican bit a bit idénticos al original, por lo que el comportamiento del modelo es exactamente el del checkpoint base.
+- Verificación de integridad: `load_xnt_into_model(..., verify=True)` revalida el `sha256` de cualquier shard al cargarlo.
+- Cómputo opcional desde RAM comprimida en CPU mediante el motor `xeno-2765`, sin materializar las matrices completas.
+- Compatibilidad con motores GPU estándar (vLLM, SGLang, Ollama) mediante carga en streaming o reconstrucción de shards `.safetensors`.
+- Tool calling, agentes, modo thinking, audio y capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Distribucion de checkpoints de gran tamano con menos ancho de banda: el repositorio ocupa 77,9 GB frente a los ~114 GB del checkpoint BF16 original, lo que reduce costes de descarga y almacenamiento en espejos y entornos de investigacion.
-- Auditoria de integridad de pesos: el sha256 por tensor y la re-verificacion en carga permiten comprobar que un checkpoint desplegado coincide bit a bit con el original, util en pipelines de validacion de modelos.
-- Despliegue en entornos con disco limitado: el loader escribe 0 B de `.safetensors` descomprimidos, de modo que un nodo con GPU grande pero disco reducido puede servir el modelo en streaming.
-- Investigacion en compresion lossless de pesos: el repositorio define explicitamente el protocolo de replicacion (GPU/VRAM, resultado de `verify=True`, tiempo de carga, VRAM pico, tokens/s, motor) para que terceros caractericen el codec en hardware distinto.
-- Servido en motores estandar tras reconstruccion: `python qwen4_xnt.py unpack --shards 1-33` regenera shards `.safetensors` para vLLM, SGLang u Ollama, integrable en pipelines de despliegue existentes.
-- Experimentacion con computo en CPU desde RAM comprimida: el motor upstream permite ejecutar capas lineales sin materializar matrices completas, adecuado para hosts sin GPU suficiente para los ~114 GB de pesos BF16.
-- Pruebas parciales en GPU consumer: la verificacion bit a bit es por tensor, por lo que se pueden cargar y validar shards individuales en GPUs de menor VRAM sin ejecutar el modelo completo.
+- Despliegue en entornos con almacenamiento limitado: el checkpoint ocupa 75,38 GB en lugar de 113,65 GB, lo que reduce el coste de almacenamiento y de transferencia en clústeres con muchos nodos que replican el modelo.
+- Carga en GPU sin escritura en disco: `load_xnt_into_model()` decodifica directamente en VRAM/RAM, útil en contenedores efímeros o nodos sin espacio para los `.safetensors` descomprimidos.
+- Distribución de modelos en redes lentas: la reducción del 33,68 % en bytes descargados acelera la propagación del checkpoint a equipos de investigación.
+- Verificación de integridad en producción: la comprobación `sha256` por tensor en cada carga permite detectar corrupción de pesos en pipelines críticos.
+- Inferencia en CPU con memoria restringida: el motor upstream permite computar desde pesos BF16 comprimidos, reduciendo la RAM viva a aproximadamente el 72 % y el almacenamiento al 66,40 %.
+- Reproducibilidad de investigación: el repositorio documenta exactamente qué medir y reportar (§5 de la model card), lo que facilita replicar los resultados en hardware propio.
+- Evaluación del modelo base en pipelines de transformers: al ser bit-idéntico, sirve como sustituto directo del checkpoint original en pruebas de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos medidos son de compresion y verificacion:
+No se han publicado resultados de benchmarks del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento son del cargador y del codec:
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Tamano total, 33/33 shards | 113,65 GB a 75,38 GB (66,32 %) |
-| Shard 33 | 1.775.812.056 B a 1,19 GB (67,11 %), 617 tensores, 0 discrepancias |
-| Banda observada por shard | 66,2-67,1 % |
-| Codec generico de fichero (`xeno c`), shard 33 | 93,53 % (el path BF16 por tensor es el que aporta la reduccion del ~33 %) |
-| RAM viva, `XenoV3Linear` Mode 0x07 (CPU) | 72,47-72,54 % |
-| Almacenamiento tANS-11 zero-aware (CPU) | 66,40 % |
-| Tests del motor upstream | 21/21 CTest y 7/7 CI en verde |
+| Compresion en disco | 113,65 GB → 75,38 GB (66,32 %) |
+| Almacenamiento del codec | 66,40 % con `tANS-11` |
+| RAM viva con `XenoV3Linear` modo `0x07` | 72,47–72,54 % |
+| Compresion por shard (medicion) | 66,18 % sobre 227,5 MB de BF16 |
+| Decodificacion especulativa en CPU | 1,85× |
+| Verificacion de integridad | 0 discrepancias en cada ejecución |
+| Tests del motor upstream | 23/23 CTest, 10/10 CI |
 
 ## Requisitos de hardware
 
-- Los pesos BF16 descomprimidos ocupan ~114 GB; ejecutar el modelo completo requiere aproximadamente esa cantidad de memoria de dispositivo, por ejemplo una H100 de 141 GB o sharding entre varias GPUs.
-- El loader reduce el espacio en disco a 75,38 GB, pero no reduce los pesos una vez decodificados en memoria.
-- GPU consumer: no cabe el modelo completo en GPUs de 24-48 GB; es posible cargar y verificar shards individuales (la verificacion es por tensor) y usar el path de CPU con RAM comprimida.
-- GPU recomendadas: H100 de 141 GB para el modelo completo en una sola tarjeta; configuraciones multi-GPU para alternativas.
-- Despliegue: transformers con el loader incluido (`load_xnt_into_model`), vLLM, SGLang u Ollama tras reconstruir shards estandar con `unpack`.
-- CPU: fallback escalar en Arm64 (DGX Spark / Grace) y kernels AVX2 automaticos en x86_64; modo de computo desde RAM comprimida en el motor upstream.
-- Latencia y throughput: no disponibles; el autor solicita a la comunidad medir tokens/s con `max_new_tokens=64, batch=1` y reportarlo.
+- El checkpoint comprimido ocupa 75,38 GB en disco; los pesos BF16 descomprimidos en memoria requieren aproximadamente 113,65 GB de VRAM/RAM si se materializan completos.
+- Para inferencia en GPU con todos los pesos en BF16 se necesitan aceleradores con al menos 140 GB de memoria (A100 80 GB en paralelo, H100 80 GB, H200 141 GB o configuraciones multi-GPU).
+- No cabe en GPUs de consumo (RTX 4090 de 24 GB) en BF16 completo; la información no proporciona variantes cuantizadas a 4 u 8 bits.
+- El cargador soporta `device="cuda"` y decodificación SIMD por shard; en hosts Arm64 (DGX Spark, Grace) usa un fallback escalar más lento pero bit-exacto.
+- Motores de despliegue: transformers con `qwen4_xnt.py`; vLLM, SGLang y Ollama requieren carga en streaming vía `load_xnt_into_model()` o reconstrucción previa de shards `.safetensors`.
+- Latencia y throughput de inferencia: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / compresion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-XENO | 35B totales, 3B activos | no disponible | `.xnt` lossless BF16 (66,32 % del original) | Apache-2.0 | Hugging Face, 388 descargas |
-| Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | `.safetensors` BF16 (~114 GB) | Apache-2.0 | Hugging Face |
-| Cuantizaciones tipicas del modelo base (GGUF/AWQ/GPTQ) | 35B totales, 3B activos | no disponible | cuantizacion con perdida | segun publicador | no disponible en la informacion proporcionada |
+| Qwen4-35B-A3B-XENO | no disponible (35B-A3B por denominacion) | no disponible | `.xnt` (BF16 sin pérdidas) | Apache 2.0 | Hugging Face, 600 descargas |
+| Qwen4-35B-A3B (base) | no disponible (35B-A3B por denominacion) | no disponible | `.safetensors` BF16 | Apache 2.0 | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La diferencia clave frente a cuantizaciones es que XENO no altera los pesos: no hay perdida de calidad a cambio de tamano, mientras que las cuantizaciones reducen mucho mas el espacio pero introducen degradacion. Los datos de rendimiento comparado con alternativas no estan disponibles.
+La información proporcionada no incluye otros modelos comparables con datos verificables de parámetros, contexto o rendimiento, por lo que la comparativa se limita al modelo base y a esta distribución comprimida.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni un fine-tune: hereda integramente el comportamiento, sesgos y riesgos de alucinacion del modelo base Qwen4-35B-A3B.
-- La compresion reduce disco, no VRAM: ejecutar el modelo completo sigue requiriendo ~114 GB de memoria de dispositivo.
-- El codec y el loader son codigo de terceros (`qwen4_xnt.py`, `trust_remote_code=True` en los ejemplos); conviene auditar el codigo antes de usarlo en produccion.
-- El fallback Arm64 es escalar y mas lento que los kernels AVX2 de x86_64.
-- El rendimiento del loader y del codec no esta caracterizado en hardware distinto al del autor; la release se publica precisamente para replicacion.
-- Idiomas soportados y longitud de contexto no estan documentados en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero las condiciones del modelo base deben verificarse en su propia model card.
-- Solo 2 likes y 388 descargas en el momento de la consulta: ecosistema de validacion muy reducido.
+- No es un modelo nuevo ni un fine-tune: cualquier limitación del Qwen4-35B-A3B original (sesgos, alucinación, cobertura idiomática) se hereda íntegramente, ya que los pesos son bit-idénticos.
+- La información no documenta sesgos conocidos, tasas de alucinación ni limitaciones de contexto o idioma del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del checkpoint base Qwen4-35B-A3B en su propio repositorio.
+- El formato `.xnt` no es nativo en vLLM, SGLang ni Ollama: requiere el cargador incluido o reconstruir los `.safetensors`, lo que añade un paso operativo y 113,65 GB de disco temporal.
+- La decodificación en hosts Arm64 usa un fallback escalar más lento que los kernels AVX2 de x86_64, lo que puede afectar a los tiempos de carga.
+- El repositorio tiene solo 2 likes y 600 descargas, por lo que la validación comunitaria es escasa; conviene verificar los `sha256` en la primera carga.
+- El codec XENO es un proyecto independiente (`bahira/xeno-2765`) sin integración nativa en los motores de inferencia principales; su mantenimiento futuro no está garantizado por el equipo Qwen.
+- Las mediciones de rendimiento del cargador se realizaron en un host de 2 vCPU sin OpenMP, por lo que no son representativas de servidores de producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ichibanm/Qwen4-35B-A3B-XENO
+- Modelo en Hugging Face: https://huggingface.co/ichibanm/Qwen4-35B-A3B-XENO
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Codigo del codec: https://github.com/bahira/xeno-2765
+- Repositorio del codec XENO: https://github.com/bahira/xeno-2765
 - Release v0.9.1: https://github.com/bahira/xeno-2765/releases/tag/v0.9.1
-- Issues del motor: https://github.com/bahira/xeno-2765/issues
+- Apoyo al autor (Ko-fi): https://ko-fi.com/bahira

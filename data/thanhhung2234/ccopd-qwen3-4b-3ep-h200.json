@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ThanhHung2234/ccopd-qwen3-4b-3ep-h200",
+  "slug": "thanhhung2234-ccopd-qwen3-4b-3ep-h200",
+  "author": "ThanhHung2234",
+  "url": "https://huggingface.co/ThanhHung2234/ccopd-qwen3-4b-3ep-h200",
+  "created_at": "2026-12-11T20:53:15.000Z",
+  "updated_at": "2026-12-13T15:51:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "halo",
+    "white-circle-halo-competition",
+    "offline-grpo",
+    "lora",
+    "instruction-following",
+    "en",
+    "dataset:ThanhHung2234/ccopd-hf-trial-data",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 9,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 77551891,
+  "storage_human": "78 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

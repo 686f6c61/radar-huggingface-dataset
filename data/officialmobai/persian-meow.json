@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "officialmobai/Persian-meow",
+  "slug": "officialmobai-persian-meow",
+  "author": "officialmobai",
+  "url": "https://huggingface.co/officialmobai/Persian-meow",
+  "created_at": "2026-12-13T15:55:57.000Z",
+  "updated_at": "2026-12-13T15:56:04.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "gguf",
+    "crispasr",
+    "wav2vec2",
+    "persian",
+    "asr",
+    "automatic-speech-recognition",
+    "fa",
+    "base_model:SeyedAli/Persian-Speech-Transcription-Wav2Vec2-V1",
+    "base_model:quantized:SeyedAli/Persian-Speech-Transcription-Wav2Vec2-V1",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 315478568,
+  "parameters_human": "315.5M",
+  "storage_bytes": 855210848,
+  "storage_human": "855 MB",
+  "context_length": null,
+  "base_model": "SeyedAli/Persian-Speech-Transcription-Wav2Vec2-V1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

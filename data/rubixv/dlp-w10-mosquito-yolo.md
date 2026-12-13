@@ -2,98 +2,97 @@
 
 ## Resumen
 
-`RubixV/dlp-w10-mosquito-yolo` es un repositorio de checkpoints de deteccion de objetos orientado especificamente a la identificacion de mosquitos en imagenes. Lo publica el usuario RubixV en Hugging Face y esta construido sobre la familia YOLO (concretamente YOLO11 en su variante mediana, `yolo11m`), un modelo de deteccion de objetos en tiempo real ampliamente utilizado en produccion por su equilibrio entre precision y coste computacional.
+`RubixV/dlp-w10-mosquito-yolo` es un repositorio de checkpoints de deteccion de objetos orientado especificamente a la deteccion de mosquitos, publicado por el usuario RubixV en Hugging Face. No se trata de un modelo de lenguaje ni de un modelo fundacional, sino de un conjunto de pesos entrenados sobre arquitecturas YOLO (yolo11m, yolo11l, yolo26l) combinadas en las versiones mas avanzadas con clasificadores de imagen tipo ConvNeXt y EVA-02 en un esquema de dos etapas. El repositorio ocupa 1,2 GB y acumula 47 descargas en el momento de redactar esta ficha.
 
-El repositorio no contiene pesos en el momento de la consulta: el tamano declarado es de 0.0 GB y la model card describe una estructura de directorios (`checkpoints/<run_tag>/`) que apunta a artefactos que no estan presentes en el repo. La unica entrada documentada es el run `v1-yolo11m-960`, entrenado a una resolucion de entrada de 960 pixeles, con unos resultados de validacion de mAP50 de 0.4799 y mAP50-95 de 0.3488.
+El problema que aborda es la deteccion automatica de mosquitos en imagenes, una tarea relevante para vigilancia entomologica, monitorizacion de vectores de enfermedades y estudios ecologicos. El autor documenta tres iteraciones de entrenamiento (`v1-yolo11m-960`, `v2-yolo11l-convnext` y `v3-yolo26l-yolo11l-eva02`) con mejoras progresivas en las metricas de validacion, pasando de un mAP50 de 0,4799 en la primera version a 0,7952 en la tercera.
 
-Por su naturaleza, no se trata de un modelo de lenguaje sino de un detector visual de un solo dominio (mosquitos). Su relevancia practica depende de la disponibilidad efectiva de los pesos y de la documentacion del dataset de entrenamiento, ambos ausentes o incompletos en la informacion proporcionada. La ficha se limita por tanto a describir lo que el autor declara y a marcar como no disponible todo lo que no consta.
+La relevancia de este repositorio es acotada: es un artefacto de investigacion aplicada con documentacion minima, sin model card descriptiva, sin licencia declarada y sin informacion sobre el conjunto de datos de entrenamiento. Resulta util como punto de partida para quien necesite un detector de mosquitos preentrenado, pero no constituye un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (variante mediana, `yolo11m`), detector de objetos de una etapa |
-| Parametros totales | no disponible (el checkpoint base es `yolo11m.pt`; el numero exacto no consta) |
+| Arquitectura | Deteccion de objetos YOLO (yolo11m, yolo11l, yolo26l) con ensamblado WBF y clasificadores ConvNeXt-Base y EVA-02-Base en las versiones 2 y 3 |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible; el repo no contiene pesos (0.0 GB) |
-| Resolucion de entrada | 960 px (`imgsz=960`) |
-| Pipeline declarado | no disponible |
-| Tamano del repositorio | 0.0 GB |
+| Formato de pesos | checkpoints de Ultralytics (`.pt`) y pesos de timm para los clasificadores; no se especifica conversion a ONNX, TensorRT ni otros formatos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es YOLO11 en su variante `yolo11m`, un detector de objetos de una sola etapa basado en una red troncal convolucional con modulos de agregacion multi-escala y cabeceras de prediccion densa. El autor indica que el entrenamiento se realizo mediante un notebook (`train.ipynb`) versionado como "v1: yolo11m-960 oom fix + clean logs", lo que sugiere ajustes para evitar errores de memoria (OOM) al entrenar a 960 pixeles y una limpieza de los registros de entrenamiento.
+El repositorio contiene tres pipelines de deteccion entrenados de forma incremental. La version 1 emplea un unico detector yolo11m a resolucion de entrada de 960 pixeles. La version 2 combina un detector yolo11l con un clasificador ConvNeXt-Base preentrenado en ImageNet-22k y ajustado en ImageNet-1k a 384 pixeles, en un esquema de dos etapas (deteccion seguida de clasificacion). La version 3 amplia el ensamblado: combina las predicciones de yolo26l e yolo11l mediante Weighted Boxes Fusion (WBF) y anade los clasificadores ConvNeXt-Base y EVA-02-Base (patch 14, 448 pixeles, preentrenado con MIM en ImageNet-22k) para refinar la clasificacion.
 
-No se documenta el numero de imagenes del dataset, su composicion, las clases detectadas ni si se aplicaron tecnicas de aumento de datos o ajuste fino desde pesos preentrenados. Tampoco consta informacion sobre validacion cruzada, particiones del dataset ni estrategia de evaluacion mas alla de las metricas reportadas (mAP50, mAP50-95 y mAP con y sin TTA). No hay evidencia de innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o mecanismos hibridos; se trata de un ajuste fino convencional de un detector YOLO estandar.
+No se documenta el volumen de datos de entrenamiento, la composicion del dataset, el numero de clases ni si se aplicaron tecnicas de aumento de datos o ajuste fino con RLHF (no aplicable en vision). La model card se limita a una tabla de checkpoints con hiperparametros de resolucion y metricas de validacion. Tampoco se indica el procedimiento de particion train/val/test ni la procedencia de las imagenes.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes, orientada a la identificacion de mosquitos.
-- Inferencia a resolucion de 960 pixeles, lo que favorece la deteccion de objetos pequenos en escenas de alta resolucion.
-- Evaluacion con test-time augmentation (TTA): el autor reporta mAP top-1 con y sin TTA (0.2763 sin TTA y 0.3083 con TTA).
-- Capacidades multilingues: no aplica (modelo de vision).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Modo "thinking", vision adicional, audio: no disponible.
+- Deteccion de mosquitos en imagenes a resolucion de 960 pixeles de entrada.
+- Clasificacion de recortes detectados mediante clasificadores ConvNeXt-Base y EVA-02-Base en las versiones 2 y 3.
+- Ensamblado de predicciones de multiples detectores mediante Weighted Boxes Fusion (version 3).
+- Evaluacion con test-time augmentation (TTA), con metricas top-1 reportadas para v1 y v2.
+- No soporta generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente.
+- No dispone de capacidades multilingues (no procesa lenguaje).
+- No se documentan capacidades de segmentacion, pose ni tracking.
 
 ## Casos de uso
 
-- Monitorizacion entomologica automatizada: el detector puede procesar trampas de captura de insectos y contar o localizar mosquitos en las imagenes, lo que permitiria estimar densidad poblacional en programas de vigilancia. Es adecuado por su naturaleza de detector visual de un solo dominio y su resolucion de entrada elevada.
-- Vigilancia sanitaria y prevencion de vectores: integrado en un pipeline de captura periodica de imagenes en campo, el modelo podria generar alertas tempranas de presencia de mosquitos en zonas de riesgo, siempre que la precision a 960 px sea suficiente para el umbral operativo.
-- Analisis de imagenes de laboratorio: clasificacion y localizacion de especimenes en placas o fotografias de microscopio, apoyando el conteo manual en estudios entomologicos.
-- Filtrado previo en datasets de biodiversidad: uso como preetiquetador para reducir el trabajo manual de anotacion en proyectos de ciencia ciudadana que recopilan imagenes de insectos.
-- Investigacion academica sobre deteccion de objetos pequenos: el checkpoint a 960 px y las metricas con TTA pueden servir como linea base reproducible para comparar tecnicas de deteccion de objetos de baja escala.
-- Despliegue en dispositivos de borde: al derivar de `yolo11m`, es compatible con runtimes de inferencia ligeros (ONNX Runtime, TensorRT) y podria ejecutarse en hardware embebido con GPU, si bien no consta que el autor haya exportado los pesos a dichos formatos.
+- Vigilancia entomologica: el modelo puede procesar imagenes de trampas de captura de mosquitos y generar detecciones con coordenadas para que un tecnico revise la presencia y abundancia de especimenes en cada zona monitorizada.
+- Monitorizacion de vectores de enfermedades: integrado en un pipeline de camaras trampa, el detector puede alertar de forma automatica cuando se supera un umbral de mosquitos detectados, apoyando programas de salud publica.
+- Investigacion ecologica: el modelo permite cuantificar poblaciones de mosquitos en muestras fotograficas de campo, reduciendo el tiempo de conteo manual en estudios de biodiversidad.
+- Clasificacion de especies en dos etapas: la version 2 y la 3 permiten recortar cada deteccion y pasarla por ConvNeXt o EVA-02 para asignar una clase, util para distinguir generos o especies en laboratorio.
+- Control de calidad en criaderos: en instalaciones de cria masiva de mosquitos (por ejemplo, para tecnicas del insecto esteril), el detector puede verificar la densidad de individuos en bandejas a partir de fotografias.
+- Automatizacion de inventarios en colecciones entomologicas: el modelo puede preetiquetar imagenes de especimenes en museos o colecciones, acelerando la catalogacion y la revision manual posterior.
+- Prototipado rapido con Ultralytics: al estar en formato `.pt`, se puede cargar directamente con la libreria Ultralytics y desplegar en entornos con GPU consumer para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados por el autor en la model card son los siguientes, correspondientes al run `v1-yolo11m-960`:
+Datos extraidos de la tabla de checkpoints de la model card:
 
-| Metrica | Valor |
-|---|---|
-| val_mAP50 | 0.4799 |
-| val_mAP50-95 | 0.3488 |
-| top1_mAP_notta | 0.2763 |
-| top1_mAP_tta | 0.3083 |
+| Version | Modelo base | imgsz | val_mAP50 | val_mAP50-95 | top1_mAP (sin TTA) | top1_mAP (con TTA) |
+|---|---|---|---|---|---|---|
+| v1-yolo11m-960 | yolo11m | 960 | 0,4799 | 0,3488 | 0,2763 | 0,3083 |
+| v2-yolo11l-convnext | yolo11l + ConvNeXt-Base | 960 | 0,7301 | 0,5328 | 0,2791 | 0,2837 |
+| v3-yolo26l-yolo11l-eva02 | yolo26l + yolo11l (WBF) + ConvNeXt-Base + EVA-02-Base | 960 | 0,7952 | 0,5895 | no disponible (NaN) | no disponible (NaN) |
 
-No se han publicado resultados comparativos con otros modelos ni detalles sobre el conjunto de validacion empleado (tamano, clases, distribucion). No se dispone de datos de MMLU, HumanEval, GSM8K ni de ningun otro benchmark de lenguaje, ya que el modelo no es de texto.
+No se han publicado resultados comparativos con otros detectores de mosquitos ni con modelos genericos de deteccion (YOLOv8, Faster R-CNN, DETR) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; para un detector YOLO11m a 960 px se requiere tipicamente una GPU con al menos 4-8 GB de VRAM en FP16, aunque el autor no publica mediciones.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano de la variante `m` de YOLO11, cabria esperar viabilidad en GPUs de consumo como RTX 3060/4060 en adelante, pero no consta verificacion.
-- Compatibilidad con GPU de consumo: probable por la familia del modelo base, no confirmada por el autor.
-- Opciones de despliegue: no disponible; no se documentan exportaciones a ONNX, TensorRT, OpenVINO ni integraciones con frameworks como Ultralytics, vLLM o llama.cpp (este ultimo no aplica a vision).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa, un detector yolo11l a 960 pixeles requiere del orden de 2 a 4 GB de VRAM en FP16; el ensamblado de la version 3 (dos detectores mas dos clasificadores) puede requerir 6 a 10 GB segun el lote y la precision.
+- GPU recomendadas: RTX 4090, RTX 3090, A100 o H100 para procesamiento por lotes a alta resolucion; GPUs consumer de gama media (RTX 3060, RTX 4060) pueden ejecutar la version 1 con latencia aceptable.
+- Cabe en GPU consumer: si, al menos la version 1 y probablemente la version 2 en GPUs con 8 GB o mas. La version 3 requiere comprobar el consumo real del ensamblado.
+- Opciones de despliegue: Ultralytics (carga directa de `.pt`), exportacion a ONNX o TensorRT para produccion, y despliegue en servicios de inferencia propios. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI (no aplicables a vision).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de alternativas sobre el mismo dataset, por lo que la comparacion cuantitativa no es posible. A modo orientativo estructural:
+| Modelo | Tipo | Parametros | Contexto/resolucion | mAP | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| RubixV/dlp-w10-mosquito-yolo (v3) | Deteccion + clasificacion (YOLO + ConvNeXt + EVA-02) | no disponible | 960 px | mAP50 0,7952 | no disponible | Hugging Face |
+| YOLO11 (Ultralytics) | Deteccion generica | 2,6 M (n) a 56,9 M (x) | configurable | no comparable (clases COCO) | AGPL-3.0 / comercial | Ultralytics, Hugging Face |
+| YOLOv8 (Ultralytics) | Deteccion generica | 3,2 M a 68,2 M | configurable | no comparable (clases COCO) | AGPL-3.0 / comercial | Ultralytics, Hugging Face |
+| DETR / RT-DETR | Deteccion transformer | variable | configurable | no comparable (clases COCO) | Apache 2.0 (RT-DETR) | Hugging Face, repos oficiales |
 
-| Modelo | Familia | Resolucion | Metricas publicadas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RubixV/dlp-w10-mosquito-yolo | YOLO11m | 960 px | mAP50 0.4799 | no disponible | repo sin pesos (0.0 GB) |
-| YOLO11m (checkpoint base de Ultralytics) | YOLO11m | variable | no comparable (otro dataset) | AGPL-3.0 / comercial Ultralytics | publico |
-| Alternativas de deteccion de insectos | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se conocen modelos publicos directamente comparables en la misma tarea (deteccion de mosquitos) con metricas sobre el mismo conjunto de validacion.
+La comparacion directa no es posible porque los modelos genericos estan entrenados sobre COCO y este repositorio sobre un dataset de mosquitos no documentado. No se dispone de alternativas especificas de deteccion de mosquitos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos en el momento de la consulta (0.0 GB); sin los artefactos, el modelo no es utilizable.
-- No se especifica la licencia, lo que impide evaluar su uso comercial o su redistribucion.
-- No se documenta el dataset de entrenamiento: numero de imagenes, clases, procedencia y posibles sesgos (por ejemplo, sesgo hacia una especie concreta, condiciones de iluminacion o region geografica).
-- Riesgo de falsos positivos y negativos en escenas con insectos morfologicamente similares; las metricas reportadas (mAP50 de 0.4799) indican un margen de error considerable para aplicaciones criticas.
-- El rendimiento con TTA (0.3083) mejora al de sin TTA (0.2763), pero ambos son modestos en terminos absolutos para un despliegue de alta fiabilidad.
-- No hay informacion sobre el pipeline declarado ni sobre el formato de los pesos, lo que complica la integracion en produccion.
-- Al ser un modelo de vision, no ofrece capacidades de texto, razonamiento ni agentes; no debe confundirse con un modelo de lenguaje.
-- Las fechas de creacion y actualizacion del repositorio (2026-12-10) deben tratarse con cautela, ya que no se ha verificado su coherencia.
+- Ausencia total de model card descriptiva: no se documenta el dataset, el numero de clases, la procedencia de las imagenes ni el procedimiento de evaluacion, lo que impide reproducir los resultados.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor; el uso en produccion conlleva riesgo legal.
+- Metricas de clasificacion de la version 3 marcadas como NaN: no hay evidencia de rendimiento del ensamblado final en la tarea de clasificacion.
+- Riesgo de sobreajuste al dominio de entrenamiento: al desconocerse la composicion del dataset, el modelo puede degradarse en condiciones de iluminacion, fondo o camara distintas.
+- Sin informacion sobre sesgos: no se puede evaluar el sesgo respecto a especies, regiones geograficas o condiciones de captura.
+- Sin soporte documentado de conversion a formatos de despliegue (ONNX, TensorRT) ni de cuantizacion.
+- El repositorio tiene muy pocas descargas (47) y ningun "like", lo que sugiere escasa validacion por parte de la comunidad.
+- Fechas de creacion y actualizacion (diciembre de 2026) posteriores a la fecha habitual de referencia; conviene verificar la integridad de los artefactos antes de usarlos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/RubixV/dlp-w10-mosquito-yolo
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Ultralytics (framework de los detectores): https://github.com/ultralytics/ultralytics
+- ConvNeXt (clasificador de la version 2 y 3): https://github.com/facebookresearch/ConvNeXt
+- EVA-02 (clasificador de la version 3): https://github.com/baaivision/EVA
+- Weighted Boxes Fusion: https://github.com/ZFTurbo/Weighted-Boxes-Fusion

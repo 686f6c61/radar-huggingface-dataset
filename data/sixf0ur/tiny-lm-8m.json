@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "sixf0ur/tiny-lm-8M",
+  "slug": "sixf0ur-tiny-lm-8m",
+  "author": "sixf0ur",
+  "url": "https://huggingface.co/sixf0ur/tiny-lm-8M",
+  "created_at": "2026-02-09T16:22:25.000Z",
+  "updated_at": "2026-12-13T17:23:50.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "babylm",
+    "tinyllama",
+    "tiny",
+    "en",
+    "dataset:sixf0ur/nano_wiki",
+    "dataset:sixf0ur/babylm_eng_distilled_1024",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 46,
+  "trending_score": 0,
+  "parameters": 8335008,
+  "parameters_human": "8.3M",
+  "storage_bytes": 33406286,
+  "storage_human": "33 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

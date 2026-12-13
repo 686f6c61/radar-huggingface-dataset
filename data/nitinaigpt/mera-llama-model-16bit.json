@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "NitinAIGPT/mera-llama-model-16bit",
+  "slug": "nitinaigpt-mera-llama-model-16bit",
+  "author": "NitinAIGPT",
+  "url": "https://huggingface.co/NitinAIGPT/mera-llama-model-16bit",
+  "created_at": "2026-12-13T17:22:54.000Z",
+  "updated_at": "2026-12-13T17:22:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "text-generation-inference",
+    "unsloth",
+    "conversational",
+    "en",
+    "base_model:unsloth/llama-3-8b-bnb-4bit",
+    "base_model:finetune:unsloth/llama-3-8b-bnb-4bit",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 17209961,
+  "storage_human": "17 MB",
+  "context_length": null,
+  "base_model": "unsloth/llama-3-8b-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Llama (language model) - Wikipedia",
+      "url": "http://go/v1/AVMSDR5Qkn39ax7UsAH6rV46FT-tvL4v2t68pzz5gP7rJQybHJ1mdm7go3uf78hTZ4Rsmigkm5WCPYpLV9I_wpTbjmkoqNtnboln1OKuKZEaCRZaaYKCVxIVEnmbglhOkxGqj0pXctyTYioR0cpSrg5hYVIrQGVlFrE2KXw8M9WSKw1Vaa8YXFPL6YB2B-U0ITtL_OaOpsGVHAXzN2ISVJiQ-bFxVQU",
+      "snippet": "Llama models come in different sizes, ranging from 1 billion to 2 trillion parameters."
+    }
+  ]
+}

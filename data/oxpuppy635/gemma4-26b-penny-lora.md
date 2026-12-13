@@ -2,88 +2,89 @@
 
 ## Resumen
 
-`gemma4-26b-Penny-lora` es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario `oxpuppy635` sobre el modelo base `OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2`, una variante descensurada ("heretic") del modelo Gemma 4 de 26B con arquitectura MoE (26B-A4B, es decir, 26 mil millones de parametros totales con aproximadamente 4 mil millones activos por token). El adaptador se distribuye en dos formatos: pesos PEFT en safetensors para su uso con `transformers` + `peft`, y un adaptador LoRA en GGUF para aplicacion dinamica en tiempo de ejecucion con `llama.cpp` mediante el flag `--lora`.
+gemma4-26b-Penny-lora es un adaptador LoRA de bajo rango (r=16, alpha=32) publicado por el usuario oxpuppy635 sobre el modelo base OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2, una variante "heretic" y sin censura del Gemma 4 de 26B en arquitectura MoE con 4B de parametros activos (26B-A4B). El adaptador no es un modelo completo: pesa 18.585.600 parametros entrenables y se distribuye tanto en formato PEFT/safetensors como en un unico fichero GGUF LoRA pensado para aplicarse en tiempo de ejecucion con llama.cpp mediante el flag --lora.
 
-El modelo resuelve un problema muy concreto: especializar el comportamiento conversacional y de razonamiento del modelo base mediante un ajuste fino ligero (4000 conversaciones, 3 epocas, rango LoRA 16) que incorpora trazas de razonamiento en el formato `<|channel>thought...<channel|>`. El resultado es un adaptador de apenas 18,5 millones de parametros (0,1 GB de repositorio) que se puede superponer a cualquier cuantizacion GGUF del modelo base sin necesidad de reentrenar ni redistribuir los pesos completos.
+El objetivo del autor es ajustar el comportamiento del modelo base hacia un estilo conversacional y de razonamiento concreto (denominado "Penny"), manteniendo intactos los pesos del modelo subyacente. El entrenamiento se realizo con QLoRA de 4 bits (NF4 con computo en bfloat16, incluidos los expertos MoE 3D cuantizados en NF4), sobre 4000 conversaciones con trazas de razonamiento en las etiquetas think, durante 3 epocas y con una longitud maxima de secuencia de 2048 tokens, alcanzando una perdida final de entrenamiento de 1,2432.
 
-Es relevante ahora porque demuestra el patron de personalizacion de subagentes sobre modelos MoE grandes con QLoRA de 4 bits, incluyendo los expertos 3D del MoE en NF4, y porque ofrece un adaptador LoRA en GGUF que se puede cargar en caliente sobre `llama.cpp`, lo que abarata enormemente el despliegue de variantes personalizadas de un modelo de 26B. No obstante, la informacion publicada es muy escasa: no hay benchmarks, no se declara licencia ni idiomas, y el repositorio no registra descargas ni likes en el momento de la consulta.
+Es relevante ahora porque demuestra el flujo tipico de personalizacion ligera sobre modelos MoE grandes: un adaptador de apenas 0,3 GB de repositorio permite reorientar el comportamiento de un modelo de 26B sin reentrenar ni redistribuir los pesos base, y el soporte de GGUF LoRA lo hace desplegable en llama.cpp sobre cualquier cuantizacion del modelo original. Su adopcion es todavia muy baja (159 descargas, 0 likes) y la documentacion sobre licencia e idiomas es practicamente inexistente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Gemma4ForConditionalGeneration, MoE 26B-A4B |
-| Parametros totales | 18.585.600 (adaptador LoRA); modelo base: 26B totales |
-| Parametros activos | Aproximadamente 4B en el modelo base (A4B); no disponible para el adaptador |
-| Longitud de contexto | 2048 tokens (longitud maxima de secuencia en entrenamiento); contexto nativo del base: no disponible |
-| Tipos de cuantizacion | Entrenado en QLoRA 4-bit (NF4 + bfloat16 compute, expertos MoE 3D en NF4); adaptador distribuido en safetensors y GGUF |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE Gemma4ForConditionalGeneration (26B-A4B) |
+| Parametros totales | 18.585.600 (parametros del adaptador LoRA; el modelo base tiene 26B en arquitectura MoE) |
+| Parametros activos | 4B en el modelo base (arquitectura A4B); el adaptador no define parametros activos propios |
+| Longitud de contexto | 2048 tokens (longitud maxima de secuencia usada en entrenamiento); el contexto nativo del modelo base no se especifica en la informacion disponible |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 con computo en bfloat16 durante el entrenamiento; el adaptador se distribuye en safetensors y GGUF y se aplica sobre cuantizaciones GGUF del modelo base (por ejemplo Q4_K_M) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (PEFT) y GGUF (adaptador LoRA para llama.cpp) |
+| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json) y GGUF (gemma4-26b-Penny-lora.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre un modelo base con arquitectura `Gemma4ForConditionalGeneration` en configuracion MoE 26B-A4B, es decir, un transformer con mezcla de expertos en el que solo se activa una fraccion de los parametros por token (aproximadamente 4B activos de 26B totales). El ajuste fino emplea QLoRA de 4 bits con cuantizacion NF4 y computo en bfloat16, aplicando tambien cuantizacion NF4 a los expertos MoE 3D, lo que permite entrenar sobre un modelo de este tamano con un consumo de memoria muy reducido en comparacion con un fine-tuning completo.
+El adaptador se construye sobre un modelo base de tipo Gemma4ForConditionalGeneration con arquitectura MoE de 26B parametros totales y 4B activos. La tecnica de ajuste es LoRA con rango 16 y alpha 32, entrenada en regimen QLoRA de 4 bits: los pesos base se cuantizan en NF4 con acumulacion y computo en bfloat16, incluyendo los expertos MoE tridimensionales en NF4. El dataset de entrenamiento consta de 4000 conversaciones, todas ellas con trazas de razonamiento (4000 de 4000), entrenadas con las etiquetas think seguidas de la completacion. Se realizaron 3 epocas con una longitud maxima de secuencia de 2048 tokens, alcanzando una perdida final de 1,2432.
 
-Los hiperparametros declarados son: rango LoRA `r=16`, `lora_alpha=32`, longitud maxima de secuencia de 2048 tokens, 4000 conversaciones de entrenamiento (todas ellas con trazas de razonamiento en el formato `<|channel>thought...<channel|>` seguidas de la respuesta), 3 epocas y una perdida final de entrenamiento de 1,2456. No se especifica la composicion del dataset, el numero de tokens totales ni si hubo etapas de RLHF o DPO posteriores. La innovacion practica destacable es la distribucion del adaptador en GGUF, que permite aplicarlo dinamicamente sobre cualquier cuantizacion GGUF del modelo base en `llama.cpp` sin fusionar pesos.
+No se detalla en la informacion disponible la composicion del dataset, el numero total de tokens procesados, ni si se aplicaron fases de RLHF o DPO posteriores al ajuste supervisado. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal u otras). El modelo base incorpora cuantizacion consciente del entrenamiento (QAT) segun su nombre, y el adaptador hereda ese punto de partida cuantizado.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base instruct.
-- Razonamiento explicito mediante trazas en el canal `<|channel>thought...<channel|>`, ya que el 100% de las conversaciones de entrenamiento incluyen este formato.
-- Generacion de codigo y matematicas: capacidad presumible del modelo base Gemma 4, no verificada con benchmarks en este adaptador.
-- Comportamiento descensurado ("uncensored" / "heretic"): el modelo base ha sido modificado para reducir rechazos, y el adaptador se construye sobre esa variante.
-- Soporte de tool calling / function calling: no disponible en la informacion publicada para el adaptador; depende de las capacidades del base.
-- Soporte de agentes y razonamiento multi-paso: parcial, limitado a la longitud de contexto de 2048 tokens usada en entrenamiento.
-- Capacidades multilingues: no disponibles; no se declaran idiomas.
-- Capacidades especiales: no se declaran vision, audio ni modo thinking nativo mas alla del canal de pensamiento entrenado.
+- Generacion de texto conversacional multi-turno sobre el modelo base Gemma 4.
+- Razonamiento explicito mediante trazas en etiquetas think, ya que el adaptador fue entrenado especificamente con ese formato.
+- Generacion de codigo y matematicas: capacidades heredadas del modelo base, no verificadas de forma independiente para este adaptador.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible para este adaptador.
+- Soporte de agentes y razonamiento multi-paso: plausible por herencia del modelo base, sin datos especificos.
+- Capacidades multilingues: no disponibles; no se documentan idiomas.
+- Capacidad de vision: el modelo base es de tipo Gemma4ForConditionalGeneration, lo que sugiere soporte multimodal, pero no se confirma en la model card del adaptador.
+- Modo "uncensored"/"heretic" heredado del modelo base, orientado a reducir rechazos.
+- Aplicacion dinamica en tiempo de ejecucion sobre cualquier GGUF del modelo base mediante llama.cpp --lora.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes personalizados: el adaptador LoRA en GGUF se carga en caliente sobre una cuantizacion Q4_K_M del modelo base con `llama.cpp --lora`, lo que permite iterar sobre el estilo conversacional sin redistribuir los 26B de pesos.
-- Despliegue en entornos con VRAM limitada: al ser un adaptador de 18,5 millones de parametros, se puede superponer a un GGUF cuantizado del base y ejecutar en una sola GPU consumer de gama alta, algo inviable con el modelo completo en precision nativa.
-- Generacion de contenido creativo y narrativo: el ejemplo de la model card ("Write an evocative story...") sugiere un uso orientado a escritura creativa, donde el ajuste fino sobre 4000 conversaciones moldea el tono y el estilo.
-- Razonamiento con trazas auditables: al entrenar con el canal `<|channel>thought...<|channel|>`, el modelo puede producir cadenas de pensamiento separadas de la respuesta final, utiles para depuracion y evaluacion de agentes.
-- Investigacion sobre descensurado y alineacion: al partir de una variante "heretic" y "uncensored", sirve como banco de pruebas para estudiar como el ajuste fino ligero modifica el comportamiento de rechazo del modelo base.
-- Fine-tuning de bajo coste sobre MoE: el repositorio documenta el flujo QLoRA 4-bit con expertos MoE en NF4, util como receta reproducible para adaptar otros modelos MoE grandes con recursos modestos.
-- Integracion en pipelines de CI/CD para pruebas de regresion conversacional: el adaptador es pequeno y versionable, lo que facilita fijar una variante concreta del comportamiento del modelo en pruebas automatizadas.
+- Prototipado de personajes conversacionales: el adaptador "Penny" permite dar un estilo y una voz concretos a un asistente sin reentrenar el modelo base, aplicando el LoRA en llama.cpp con --lora sobre un GGUF Q4_K_M y una ventana de 2048 tokens.
+- Experimentacion con razonamiento explicito: al haberse entrenado con trazas en etiquetas think, sirve para estudiar como un adaptador ligero modifica la estructura del razonamiento del modelo base en tareas de logica o matematicas.
+- Investigacion sobre alineacion y censura: al partir de una variante "uncensored/heretic", es util para comparar el comportamiento del modelo base frente al ajustado en pruebas de rechazo y seguridad.
+- Despliegue en hardware de consumo: el adaptador de 0,3 GB se suma a un GGUF cuantizado del modelo base y puede ejecutarse con llama.cpp en GPUs consumer, lo que facilita probar variantes sin infraestructura dedicada.
+- Fine-tuning iterativo de bajo coste: sirve como plantilla de referencia para QLoRA 4-bit sobre arquitecturas MoE con expertos cuantizados en NF4, documentando hiperparametros concretos (r=16, alpha=32, 3 epocas).
+- Evaluacion comparativa de adaptadores: al distribuirse en PEFT y GGUF, permite medir el impacto de un LoRA pequeno sobre las metricas del modelo base en pipelines de evaluacion automatizada.
+- Generacion creativa de narrativa: el ejemplo de la model card ("Write an evocative story...") apunta a escritura creativa y relatos, donde el ajuste de estilo del adaptador resulta mas visible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida final de entrenamiento (1,2432) tras 3 epocas, que no es comparable con metricas de evaluacion estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: despreciable (18,5 millones de parametros, aproximadamente 37 MB en bfloat16; el repositorio completo ocupa 0,1 GB).
-- VRAM para el modelo base: no disponible en la informacion publicada; depende de la cuantizacion del GGUF del base (Q4_K_M, Q5_K_M, etc.) y de la arquitectura MoE 26B-A4B.
-- GPU recomendadas: no disponibles para el base; el adaptador en si no impone requisitos adicionales.
-- Cabe en GPU consumer: probablemente si, usando una cuantizacion agresiva del base, pero no se confirma en la informacion disponible.
-- Opciones de despliegue: `llama.cpp` (con `--lora` y `-ngl 99`), `transformers` + `peft` con `device_map="auto"`, y cualquier runtime que soporte adaptadores PEFT.
-- Latencia y throughput: no disponibles.
+- El adaptador en si ocupa aproximadamente 0,3 GB (repositorio completo), por lo que su carga adicional en VRAM es marginal.
+- El requisito real lo marca el modelo base de 26B en arquitectura MoE con 4B activos: en cuantizacion Q4_K_M se estima un uso de VRAM en torno a 16-18 GB, aunque esta cifra no se confirma en la informacion disponible.
+- GPU recomendadas: para el modelo base cuantizado, tarjetas con 24 GB o mas (RTX 3090, RTX 4090, A100, H100); con cuantizaciones mas agresivas podria caber en GPUs de 16 GB, sin datos confirmados.
+- Cabe en GPU consumer de gama alta (RTX 4090 de 24 GB) usando GGUF Q4_K_M; en GPUs de 12-16 GB requeriria cuantizaciones mas bajas o descarga parcial de capas a CPU.
+- Opciones de despliegue: llama.cpp (con --lora y -ngl 99), Ollama si se empaqueta el GGUF con el adaptador, y transformers + peft para la version safetensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma4-26b-Penny-lora (este) | 18,5M (adaptador) sobre base 26B-A4B | 2048 en entrenamiento | no disponible | safetensors, GGUF | Adaptador LoRA descensurado con trazas de razonamiento |
-| OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2 | 26B totales / ~4B activos | no disponible | no disponible | safetensors, GGUF | Modelo base sin el ajuste conversacional del adaptador |
-| Gemma 4 26B-A4B instruct (original) | 26B totales / ~4B activos | no disponible | no disponible | safetensors, GGUF | Variante alineada sin descensurar; no comparable en comportamiento de rechazo |
+| gemma4-26b-Penny-lora (este) | 18,6M en adaptador; base 26B-A4B | 2048 en entrenamiento | Sin benchmarks publicados | no disponible | Hugging Face (159 descargas) |
+| Modelo base OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2 | 26B-A4B | no disponible | no disponible | no disponible | Hugging Face |
+| Adaptadores LoRA genericos sobre Gemma | variable | variable | no disponible | variable | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada para establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia: el uso comercial queda en un limbo juridico hasta que el autor o el titular del modelo base lo aclaren.
-- Modelo descensurado ("uncensored" / "heretic"): reduce los rechazos de seguridad, lo que aumenta el riesgo de generar contenido danino, ofensivo o legalmente problematico; no apto para produccion sin filtros externos.
-- Riesgo de alucinacion: inherente a los modelos generativos; el ajuste fino sobre 4000 conversaciones no aporta garantias de veracidad.
-- Contexto de entrenamiento limitado a 2048 tokens: aunque el base pueda soportar mas, el adaptador no fue entrenado mas alla de esa longitud, lo que puede degradar el comportamiento en contextos largos.
-- Idiomas no declarados: no hay garantia de calidad multilingue mas alla de la del modelo base.
-- Sesgos: no documentados; el dataset de 4000 conversaciones no se describe, por lo que se desconocen sesgos introducidos por el ajuste.
-- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
-- Dependencia del modelo base: el adaptador no es autonomo; requiere descargar y ejecutar el base de 26B, con sus propios requisitos de hardware y su propia licencia.
-- Trazas de razonamiento: el formato `<|channel>thought...<|channel|>` puede filtrarse en la salida si el runtime no lo procesa correctamente.
+- No es un modelo autonomo: requiere cargar el modelo base OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2 para funcionar.
+- La licencia no esta declarada, lo que impide confirmar si se permite uso comercial; hay que verificar la licencia del modelo base antes de cualquier despliegue en produccion.
+- No se documentan idiomas soportados; el comportamiento multilingue es incierto.
+- La ventana de entrenamiento es de solo 2048 tokens, lo que puede degradar el rendimiento en conversaciones o documentos mas largos que ese limite.
+- El caracter "uncensored/heretic" del modelo base implica mayor riesgo de generar contenido inapropiado, sesgado o danino; requiere filtros y moderacion adicionales en produccion.
+- Riesgo de alucinacion inherente al modelo base, agravado por la falta de evaluacion independiente del adaptador.
+- El adaptador se entreno con solo 4000 conversaciones y 3 epocas, con perdida final de 1,2432; puede sobreajustar al estilo del dataset y reducir la diversidad de respuestas.
+- Adopcion muy baja (159 descargas, 0 likes) y sin validacion de la comunidad; tratar como experimental.
+- No hay datos de benchmarks que permitan estimar su calidad frente al modelo base sin adaptador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oxpuppy635/gemma4-26b-Penny-lora
+- Repositorio del adaptador: https://huggingface.co/oxpuppy635/gemma4-26b-Penny-lora
 - Modelo base: https://huggingface.co/OS-Software/gemma-4-26B-A4B-it-qat-q4_0-unquantized-uncensored-heretic-v2

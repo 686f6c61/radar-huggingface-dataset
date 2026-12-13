@@ -2,97 +2,105 @@
 
 ## Resumen
 
-SaT 3L-SM ONNX INT4 embeddings es una conversión cuantizada del modelo Segment any Text (SaT) 3L-SM de segment-any-text, especializado en segmentación de frases (sentence segmentation) y detección de límites oracionales. El autor de la conversión es strangelab, que reconstruye el grafo ONNX a partir del checkpoint original con licencia MIT, aplicando cuantización INT4 en bloques de 32 a los embeddings de palabra y cuantización dinámica INT8 a los pesos del transformer. El resultado es un grafo de 143 MB, frente a los 215 MB de la conversión INT8 de ModelCloud y los 428 MB del grafo optimizado original.
+sat-3l-sm-onnx-int4-embeddings es una version cuantizada y empaquetada en ONNX del modelo Segment Any Text (SaT) 3L-SM, desarrollado originalmente por el grupo segment-any-text y redistribuido por Strange Lab. Su proposito no es generar texto, sino resolver la segmentacion de frases: identificar donde termina una oracion y empieza la siguiente en un flujo de texto, una tarea de etiquetado de tokens (token-classification) que resulta critica en pipelines de procesamiento de lenguaje natural, TTS, subtitulado y restauracion de puntuacion. El modelo se integra a traves de la libreria `wtpsplit` y se ejecuta con ONNX Runtime.
 
-El modelo no genera texto: es un token-classification pensado para predecir fronteras de frase sobre texto plano, y se integra en la práctica mediante la librería wtpsplit. Su utilidad está en pipelines de preprocesado (normalización de corpus, división de documentos largos, restauración de puntuación en transcripciones) donde el tamaño del grafo y el coste en CPU importan. La reducción de huella a 0,1 GB de repositorio lo hace viable en entornos con recursos limitados y en despliegue web vía ONNX Runtime Web.
+La aportacion principal de esta ficha es la compresion: el grafo ONNX ocupa 143 MB frente a los 428 MB del grafo optimizado original y los 215 MB de la conversion INT8 de ModelCloud, sin practicamente perdida de calidad (97,0 % de F1 de frontera frente a 97,1 % del original en texto GUM en ingles). La cuantizacion combina embeddings de palabras en bloques INT4 de 32 elementos y pesos del transformer en INT8 dinamico.
 
-La relevancia actual viene de su carácter compacto: mantiene métricas muy cercanas al modelo original (97,0 % frente a 97,1 % de F1 en límites sobre GUM en inglés) con menos de un tercio del tamaño del grafo original, a costa de un pequeño incremento de latencia en CPU (1-7 % frente a INT8 en las pruebas del autor). Es, por tanto, una opción de despliegue más que un modelo nuevo.
+Es relevante porque demuestra que un modelo de segmentacion de frases de calidad casi estado del arte puede desplegarse en entornos con recursos limitados, incluido el navegador mediante ONNX Runtime Web y WASM, manteniendo un rendimiento casi identico al modelo sin cuantizar en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer SaT 3L-SM (segment-any-text), exportado a ONNX |
-| Parametros totales | no disponible (grafo ONNX de 143 MB) |
+| Arquitectura | Transformer (derivado de SaT 3L-SM, exportado a ONNX); embeddings INT4 en bloques de 32, transformer con pesos INT8 dinamicos |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Embeddings de palabra INT4 en bloques de 32; pesos del transformer INT8 dinamico |
-| Idiomas soportados | no disponible en la model card; evaluado en ingles, frances, portugues, ruso, japones y chino (con caveats) |
+| Tipos de cuantizacion | INT4 (embeddings, bloques de 32) + INT8 dinamico (transformer) |
+| Idiomas soportados | no disponible de forma explicita; evaluado en ingles (GUM), frances, portugues y ruso (PUD), y probado con chino, cantonés y japones en el contexto de Sokuji |
 | Licencia | MIT |
-| Formato de pesos | ONNX (grafo de 143 MB); tokenizador XLM-R externo |
+| Formato de pesos | ONNX (grafo de 143 MB, excluyendo el tokenizador XLM-R) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es SaT 3L-SM de segment-any-text, un transformer de tres capas orientado a la predicción de límites de frase, empaquetado para su uso con la librería wtpsplit. Esta conversión no reentrena el modelo: parte del checkpoint y la exportación ONNX originales (MIT) y aplica cuantización post-entrenamiento. Los embeddings de palabra se cuantizan a INT4 en bloques de 32, mientras que el resto de pesos del transformer usan cuantización dinámica INT8. El grafo resultante emplea un operador contrib de ONNX Runtime para los embeddings cuantizados, lo que condiciona el runtime compatible.
+El modelo es una conversion ONNX del checkpoint SaT 3L-SM original, que emplea una arquitectura transformer y se usa mediante la API de segmentacion de frases de `wtpsplit`. No se ha reentrenado: el autor reconstruyo el grafo a partir del checkpoint MIT original y su exportacion ONNX, aplicando cuantizacion post-entrenamiento. Los embeddings de palabras se cuantizan en INT4 por bloques de 32, mientras que las capas del transformer usan pesos INT8 dinamicos. El grafo resultante requiere un operador contrib de ONNX Runtime para los embeddings cuantizados.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste por RLHF o DPO; esos detalles corresponden al modelo base y no se recogen en la model card de esta conversión. La innovación técnica destacable es precisamente el esquema de cuantización mixta (INT4 en embeddings, INT8 dinámico en el transformer) que reduce el grafo de 428 MB a 143 MB manteniendo métricas prácticamente idénticas al original.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada; esos detalles pertenecen al modelo base original, no a esta conversion. La innovacion tecnica destacable es la reduccion de tamano (de 428 MB a 143 MB) manteniendo la fidelidad de frontera, y la verificacion de ejecucion en navegador mediante ONNX Runtime Web con WASM, con salidas identicas al grafo fijado de Sokuji en 118 de 139 entradas.
 
 ## Capacidades
 
-- Segmentación de frases y detección de límites oracionales sobre texto plano.
-- Funciona con el tokenizador XLM-R, lo que permite procesar texto multilingüe.
-- Integración directa con la API `SaT.split()` de wtpsplit, con umbral de decisión configurable (por ejemplo, `threshold=0.25`).
-- Uso offline posible descargando el grafo y un directorio local del tokenizador XLM-R.
-- Ejecución en CPU mediante `CPUExecutionProvider` de ONNX Runtime.
-- Ejecución en navegador mediante ONNX Runtime Web con backend WASM (probado en Chromium headless a través del adaptador SaT de Sokuji).
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un clasificador de tokens.
-- No dispone de modo thinking, visión ni audio.
+- Segmentacion de frases: detecta fronteras de oracion en texto continuo mediante etiquetado de tokens.
+- Restauracion de puntuacion: util para texto sin puntuacion o con puntuacion degradada (aunque con menor precision, ver benchmarks).
+- Integracion con `wtpsplit`: se carga como `SaT` y se usa con `split()` y un umbral configurable.
+- Ejecucion en CPU y en navegador: soporta ONNX Runtime con `CPUExecutionProvider` y ONNX Runtime Web con WASM.
+- Multilingue (parcial): evaluado en ingles, frances, portugues y ruso; probado con chino, cantonés y japones en el flujo de Sokuji, con limitaciones documentadas.
+- No soporta generacion de texto, tool calling, agentes ni vision: es un modelo discriminativo de etiquetado, no un LLM generativo.
 
 ## Casos de uso
 
-- Preprocesado de corpus para entrenamiento: dividir documentos largos en frases antes de tokenizar o anotar, usando `SaT.split()` con umbral ajustado; el grafo compacto permite procesar grandes volúmenes en CPU sin GPU.
-- Restauración de puntuación en transcripciones ASR: insertar límites de frase en texto sin puntuación; el autor reporta 74,0 % de micro F1 en fragmentos sintéticos multilingües de estilo habla, aunque advierte que el texto sin puntuación sigue siendo más difícil (63,5 % de F1 en texto en minúsculas sin puntuación frente a 97,0 % en texto original).
-- División de contextos para pipelines RAG: trocear documentos respetando fronteras oracionales antes de generar embeddings, lo que mejora la coherencia de los chunks.
-- Despliegue en navegador: integrar el grafo vía ONNX Runtime Web con WASM en aplicaciones web de edición o lectura que necesiten segmentar texto en cliente sin backend; el autor validó la carga en Chromium headless.
-- Normalización de texto multilingüe: segmentar texto en francés, portugués y ruso (evaluado con 97,4 % de F1 medio en texto original sobre 180 extractos PUD) para tareas de anotación lingüística.
-- Entornos con recursos limitados: servir la segmentación en contenedores pequeños o dispositivos edge donde un grafo de 428 MB no es viable, aceptando un incremento de latencia de 1-7 % frente a INT8.
-- Reconstrucción de flujos de subtitulado: dividir flujos de texto japonés en frases para sincronización, aunque el autor recomienda mantener el grafo fijado de Sokuji para ese flujo concreto.
+- Preprocesamiento de corpus para NLP: dividir documentos largos en oraciones antes de tokenizar, embeddings o indexacion, usando `wtpsplit` y el grafo ONNX en CPU.
+- Subtitulado y transcripcion: insertar fronteras de oracion en transcripciones sin puntuacion (por ejemplo, salidas de ASR) para mejorar la legibilidad; el modelo esta pensado para flujos de restauracion de puntuacion.
+- TTS y sintesis de voz: segmentar texto en frases para controlar prosodia y pausas antes de enviar cada fragmento al motor de sintesis.
+- Procesamiento en el navegador: ejecutar la segmentacion en cliente con ONNX Runtime Web y WASM, sin enviar texto a un servidor, para aplicaciones de privacidad o edicion en linea.
+- Pipelines de bajo recurso: desplegar la segmentacion en contenedores pequenos o dispositivos con poca memoria, ya que el grafo ocupa 143 MB frente a 428 MB del original.
+- Analisis de documentos multilingues: segmentar textos en frances, portugues o ruso con F1 medio del 97,4 % en texto original, segun las mediciones del autor.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Este modelo (INT4) | ModelCloud INT8 | Upstream |
-|---|---|---|---|
-| GUM ingles, texto original (F1 de limites) | 97,0 % | no disponible | 97,1 % |
-| GUM ingles, texto sin puntuacion en minusculas (F1) | 63,5 % | no disponible | 63,7 % |
-| Fragmentos sinteticos multilingues estilo habla (micro F1) | 74,0 % | 74,0 % | no disponible |
-| PUD frances, portugues y ruso, texto original (F1 medio) | 97,4 % | 97,8 % | no disponible |
-| PUD frances, portugues y ruso, texto sin puntuacion (F1 medio) | 66,6 % | 66,8 % | no disponible |
+Datos declarados por el autor (no verificados) sobre 30 documentos GUM en ingles con `wtpsplit` en CPU de Mac:
 
-Las pruebas se ejecutaron con ONNX Runtime sobre CPU de Mac y la API de wtpsplit, con 30 documentos de test GUM en inglés, 132 fragmentos sintéticos multilingües y 180 extractos PUD. En lotes repetidos en CPU, el grafo compacto tardó entre un 1 % y un 7 % más que el INT8 de ModelCloud en las tres entradas principales, y un 13 % más en un lote de test en francés. En la prueba en navegador (Chromium headless, ONNX Runtime Web con WASM), produjo salidas idénticas al grafo fijado de Sokuji en 118 de 139 entradas. En 18 flujos de texto japonés sin puntuación final de frase, el grafo compacto fijó 34 finales de referencia y cinco falsos finales, frente a 32 y cinco del grafo fijado.
+| Metrica | Grafo compacto (este modelo) | Grafo optimizado original |
+|---|---:|---:|
+| Descarga del modelo, excluyendo tokenizador (MB) | 143 | 428 |
+| F1 de frontera en texto original GUM (%) | 97,0 | 97,1 |
+| F1 de frontera en texto en minusculas sin puntuacion (%) | 63,5 | 63,7 |
+
+Otras mediciones del autor:
+
+| Prueba | Resultado |
+|---|---|
+| 132 fragmentos sinteticos multilingues estilo habla (micro F1) | 74,0 % (igual que ModelCloud INT8) |
+| 180 extractos PUD en frances, portugues y ruso, F1 texto original | 97,4 % de media |
+| 180 extractos PUD, F1 texto sin puntuacion | 66,6 % de media |
+| ModelCloud INT8 en los mismos extractos PUD | 97,8 % / 66,8 % |
+| Latencia relativa frente a ModelCloud INT8 | 1-7 % mas lento en tres entradas principales; 13 % mas lento en un lote frances |
+| Navegador (Chromium headless, WASM) | Salidas identicas al grafo de Sokuji en 118 de 139 entradas |
+| Japones (18 flujos sin puntuacion final) | 34 finales de referencia y 5 falsos finales, frente a 32 y 5 del grafo fijado |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo está pensado para CPU y para WASM en navegador. El grafo ocupa 143 MB en disco, más el tokenizador XLM-R.
-- GPU recomendadas: no aplica; el autor solo documenta `CPUExecutionProvider` y ONNX Runtime Web con WASM.
-- GPU de consumo: irrelevante para el caso de uso documentado; no se han publicado pruebas con CUDA o WebGPU (el autor indica que WebGPU y la instalación completa de la app quedan sin verificar).
-- Opciones de despliegue: ONNX Runtime (CPU), ONNX Runtime Web con WASM, wtpsplit 2.2.1 con onnxruntime 1.24.2.
-- Latencia y throughput: sin cifras absolutas publicadas; solo se reportan comparativas relativas (1-7 % más lento que INT8 de ModelCloud en CPU, 13 % en un lote en francés).
+- VRAM/RAM estimada: el grafo ONNX ocupa 143 MB, mas el tokenizador XLM-R; cabe holgadamente en memoria de CPU y en GPUs de gama baja.
+- GPU recomendadas: no requiere GPU; el autor lo evaluo en CPU de Mac. Cualquier GPU con soporte de ONNX Runtime sirve, pero no aporta ventaja significativa para esta carga.
+- Consumer GPU: si, cabe en cualquier GPU consumer e incluso en entornos sin GPU.
+- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider`), ONNX Runtime Web con WASM; integracion via `wtpsplit==2.2.1` y `onnxruntime==1.24.2`.
+- Latencia y throughput: no se publican valores absolutos; solo comparativas relativas (1-7 % mas lento que ModelCloud INT8 en las entradas principales, 13 % en un lote frances).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (GUM EN, F1) | Licencia | Formato |
-|---|---|---|---|---|---|
-| strangelab/sat-3l-sm-onnx-int4-embeddings | no disponible (grafo 143 MB) | no disponible | 97,0 % | MIT | ONNX INT4/INT8 |
-| ModelCloud/sat-3l-sm-int8-onnx | no disponible (grafo 215 MB) | no disponible | no disponible | no disponible | ONNX INT8 |
-| segment-any-text/sat-3l-sm (upstream) | no disponible (grafo 428 MB) | no disponible | 97,1 % | MIT | ONNX |
+| Modelo | Tamano del grafo | F1 original (GUM) | F1 sin puntuacion | Licencia | Formato |
+|---|---:|---:|---:|---|---|
+| sat-3l-sm-onnx-int4-embeddings (este) | 143 MB | 97,0 % | 63,5 % | MIT | ONNX |
+| ModelCloud sat-3l-sm-int8-onnx | 215 MB | no disponible | no disponible | no disponible | ONNX |
+| SaT 3L-SM original (upstream optimizado) | 428 MB | 97,1 % | 63,7 % | MIT | ONNX / PyTorch |
 
-La comparativa se limita a las variantes del mismo modelo base documentadas en la model card; no se dispone de datos de otros segmentadores comparables en la información proporcionada.
+El modelo de referencia es el checkpoint original `segment-any-text/sat-3l-sm`; el comparador directo es la conversion INT8 de ModelCloud. No se dispone de datos de otros segmentadores comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El texto sin puntuación degrada mucho el rendimiento: 63,5 % de F1 en inglés y 66,6 % en francés, portugués y ruso, frente a más del 97 % en texto con puntuación.
-- En chino, alimentar el texto directamente a SaT introdujo una división dentro de una palabra; el flujo de Sokuji redirige chino y cantonés a FireRedPunc para evitarlo.
-- En japonés, el autor recomienda mantener el grafo fijado de Sokuji en lugar de esta conversión para el flujo de reconstrucción de flujos de texto.
-- Requiere un operador contrib de ONNX Runtime para los embeddings cuantizados, lo que puede limitar la portabilidad a otros runtimes.
-- Depende de versiones concretas: wtpsplit 2.2.1 y onnxruntime 1.24.2.
-- El uso en navegador solo se validó con WASM en Chromium headless; WebGPU y la instalación completa de la aplicación quedan sin verificar.
-- No hay evaluación publicada de sesgos, alucinación (no genera texto) ni cobertura de idiomas más allá de los probados.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base y del tokenizador XLM-R por separado.
+- El texto sin puntuacion es notablemente mas dificil: el F1 cae del 97,0 % al 63,5 % en texto en minusculas sin puntuacion.
+- En japones, el grafo compacto cometio mas errores que el grafo fijado de Sokuji (34 finales de referencia frente a 32); el autor recomienda mantener el modelo fijado para ese flujo.
+- Alimentar chino directamente a SaT anadio una division dentro de una palabra; Sokuji redirige chino y cantonés a FireRedPunc para evitarlo.
+- La prueba en navegador solo cubrio WASM; WebGPU y la instalacion completa de la aplicacion quedaron sin verificar.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`).
+- No se documentan sesgos especificos; al ser un modelo de segmentacion, el riesgo de alucinacion no aplica en el sentido generativo, pero si el riesgo de fronteras erroneas en texto atipico.
+- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y verificar la licencia del modelo base y del tokenizador XLM-R.
+- Requiere un operador contrib de ONNX Runtime para los embeddings cuantizados, lo que puede limitar la portabilidad a algunos runtimes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/strangelab/sat-3l-sm-onnx-int4-embeddings
 - Modelo base: https://huggingface.co/segment-any-text/sat-3l-sm
 - Comparador INT8 de ModelCloud: https://huggingface.co/ModelCloud/sat-3l-sm-int8-onnx
-- Etiquetas de test GUM en inglés: https://github.com/UniversalDependencies/UD_English-GUM/blob/8e168382a25686ca6253deb7c4ef839494ddb154/en_gum-ud-test.conllu
-- Fixtures multilingües de Sokuji: https://github.com/kizuna-ai-lab/sokuji/tree/5998f460767cc450dbf6b5983213fd3d75bcd989/benchmark/punctuation-restoration
+- Mediciones y limitaciones del autor: https://huggingface.co/strangelab/sat-3l-sm-onnx-int4-embeddings/blob/9c7a65a114de9682d53e4dfc629ce9cb4f2f46fb/README.md
+- Etiquetas de evaluacion GUM: https://github.com/UniversalDependencies/UD_English-GUM/blob/8e168382a25686ca6253deb7c4ef839494ddb154/en_gum-ud-test.conllu
+- Fixtures multilingues de Sokuji: https://github.com/kizuna-ai-lab/sokuji/tree/5998f460767cc450dbf6b5983213fd3d75bcd989/benchmark/punctuation-restoration

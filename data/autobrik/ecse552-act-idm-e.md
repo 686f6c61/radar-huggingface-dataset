@@ -1,78 +1,87 @@
 # Autobrik/ecse552-act-idm-E
 
 ## Resumen
-Autobrik/ecse552-act-idm-E es un modelo de política robótica basado en ACT (Action Chunking with Transformers) entrenado por el autor Autobrik en el marco del proyecto de la asignatura ECSE 552 de la Universidad McGill, titulado "Learning to Manipulate a New Object from Action-Free Videos". No se trata de un modelo de lenguaje, sino de un checkpoint de imitación para control robótico que predice acciones de articulaciones a partir de imágenes, desarrollado sobre el repositorio original de ACT sin modificaciones en la arquitectura.
 
-El modelo se ha entrenado sobre el dataset Autobrik/ecse552-ocbench-block en una revisión concreta y predice 7 dimensiones de acción (rellenadas con ceros hasta las 14 del ACT original), con episodios de longitud variable y fragmentos de 20 acciones a 10 Hz (2 segundos por chunk). Las acciones son objetivos articulares absolutos, y el modelo funciona únicamente con imágenes: el estado del robot se anula en la entrada.
+Autobrik/ecse552-act-idm-E es un modelo de política robótica basado en ACT (Action Chunking with Transformers) entrenado para el proyecto de la asignatura ECSE 552 de la Universidad McGill, titulado *Learning to Manipulate a New Object from Action-Free Videos*. El modelo aprende a manipular un objeto nuevo a partir de vídeos sin acciones, un escenario de imitación donde las demostraciones no incluyen las etiquetas de acción del robot. Se trata de una implementación sin modificar del ACT original de tonyzhaozh, adaptada al conjunto de datos Autobrik/ecse552-ocbench-block.
 
-Es relevante en el contexto de investigación en imitación robótica y aprendizaje a partir de vídeos sin acciones, ya que sirve como artefacto reproducible de un experimento académico. El repositorio incluye múltiples ejecuciones por número de demostraciones y semilla, con checkpoints de mejor validación, último checkpoint y checkpoint seleccionado, además de estadísticas del dataset y metadatos de procedencia.
+El modelo resuelve la predicción de acciones de control robótico (objetivos de articulación absolutos, 7 dimensiones) a partir únicamente de imágenes de cámara, sin estado del robot (el estado se pone a cero). Emplea una arquitectura transformer con troceado de acciones (chunk 20 a 10 Hz, es decir, 2 segundos de horizonte), en lugar de los 100 pasos a 50 Hz del ACT original.
 
-## Especificaciones tecnicas
+Es relevante como artefacto de investigación reproducible: incluye varios entrenamientos por número de demostraciones y semilla, con checkpoints de validación y selección, estadísticas del conjunto de datos y metadatos de procedencia. No es un modelo de lenguaje ni un modelo generalista; su alcance es estrictamente la política de manipulación robótica dentro del entorno de benchmark ocbench-block.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), transformer con codificador de imágenes y decodificador de acciones |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de contexto textual; ventana de observación de imágenes y chunk de 20 acciones a 10 Hz) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
+| Arquitectura | ACT (Action Chunking with Transformers), transformer con troceado de acciones |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (horizonte de acción: chunk 20 a 10 Hz, 2 s) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de robótica, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | checkpoints PyTorch (`.ckpt`), junto con `dataset_stats.pkl`, `act_run.json`, `history.json` y `provenance.json` |
+| Formato de pesos | checkpoints PyTorch (`.ckpt`), más `dataset_stats.pkl` y JSON de metadatos |
 
 ## Arquitectura y entrenamiento
-El modelo emplea la arquitectura ACT original del repositorio tonyzhaozh/act, sin modificaciones estructurales. ACT combina un codificador visual con un transformer que predice secuencias de acciones (action chunking); en este caso, el chunk es de 20 acciones a 10 Hz, equivalente a 2 segundos, en lugar de las 100 acciones a 50 Hz del ACT original. Las imágenes son la única entrada: el estado del robot se pone a cero. Las 7 dimensiones de acción propias del entorno se rellenan con ceros hasta las 14 dimensiones que espera el modelo original, y las acciones representan objetivos articulares absolutos.
 
-El entrenamiento se realizó sobre el dataset Autobrik/ecse552-ocbench-block en la revisión `f3acca5265bc998fc0b1ef7c5c4bd2675e2a6e8e`, con episodios de longitud variable. El repositorio contiene ejecuciones organizadas como `n<demos>/seed<k>/`, cada una con `policy_best.ckpt` (menor pérdida de validación), `policy_last.ckpt`, `selected.ckpt` (el mejor de los dos según rollouts de validación en el dominio fuente) y `selection.json`. No se dispone de información sobre el número de tokens, composición detallada del dataset ni uso de RLHF o DPO, dado que no aplica a este tipo de modelo.
+El modelo es una copia sin modificar del ACT original (tonyzhaozh/act), un transformer que predice secuencias de acciones (chunks) a partir de observaciones visuales. Las diferencias respecto al ACT estándar son: entrada solo de imágenes (el estado del robot se pone a cero), 7 dimensiones de acción rellenadas con ceros hasta las 14 del upstream, episodios de longitud variable y un chunk de 20 pasos a 10 Hz (2 segundos), frente a los 100 pasos a 50 Hz del original. Las acciones son objetivos de articulación absolutos.
+
+El entrenamiento se realizó sobre el conjunto de datos Autobrik/ecse552-ocbench-block en la revisión `d78127c54822c93b135ceb3aac5ae56e9f9030fa`. El proyecto aborda el aprendizaje de manipulación a partir de vídeos sin acciones, por lo que se emplean colecciones con etiquetas oracle (d) y objetivos pseudo-etiquetados para (b)/(c), listadas en `act_run.json` (`data.collections`). No se dispone de información sobre el número de tokens, composición exacta del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
-- Predicción de acciones robóticas de 7 dimensiones (objetivos articulares absolutos) a partir de observaciones visuales.
-- Action chunking: genera secuencias de 20 acciones a 10 Hz (2 segundos) por inferencia.
-- Aprendizaje por imitación a partir de demostraciones, incluyendo configuraciones con objetivos pseudo-etiquetados para escenarios sin acciones.
-- Funcionamiento exclusivo con imágenes (estado del robot anulado), lo que permite entrenar con datos visuales sin estado proprioceptivo.
-- Soporte de múltiples colecciones de datos, listadas en `act_run.json` (`data.collections`).
-- No dispone de tool calling, razonamiento multi-paso textual, capacidades multilingües ni modos de pensamiento; no es un modelo de lenguaje.
+
+- Predicción de acciones de control robótico (objetivos de articulación absolutos, 7 dimensiones) a partir de imágenes.
+- Aprendizaje por imitación con troceado de acciones (chunk 20 a 10 Hz).
+- Funcionamiento sin estado del robot (entrada solo visual).
+- Soporte de episodios de longitud variable.
+- Entrenamiento sobre múltiples colecciones de datos (oracle y pseudo-etiquetadas).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking, visión general, audio ni otras capacidades especiales fuera de la política robótica.
 
 ## Casos de uso
-- Reproducción de experimentos académicos: cargar `n300/seed0/selected.ckpt` con `action_free.act_original.ActPolicy` para replicar los resultados del proyecto ECSE 552 y comparar configuraciones por número de demostraciones y semilla.
-- Investigación en imitación a partir de vídeos sin acciones: el modelo sirve como línea base para estudiar cómo los objetivos pseudo-etiquetados (configuraciones b/c) afectan al rendimiento frente al oráculo (d).
-- Manipulación de un objeto nuevo en entornos de laboratorio: usar el modelo para controlar un brazo robótico que debe manipular el bloque del dataset ocbench-block a partir de imágenes.
-- Evaluación de políticas visuales: emplear los checkpoints `policy_best`, `policy_last` y `selected` para analizar la variabilidad entre criterios de selección y la generalización en rollouts de validación.
-- Docencia y formación: material de referencia para cursos de robótica y aprendizaje por imitación, con metadatos de procedencia y estadísticas del dataset incluidas.
-- Análisis de eficiencia de datos: comparar ejecuciones con distinto número de demostraciones (`n<demos>`) para estudiar curvas de aprendizaje en imitación visual.
+
+- Manipulación de objetos nuevos en laboratorio: el modelo predice objetivos de articulación a partir de vídeos de demostración sin acciones, adecuado para experimentos de imitación en el benchmark ocbench-block.
+- Investigación en aprendizaje por imitación: sirve como referencia reproducible con múltiples semillas y números de demostraciones para comparar métodos de etiquetado pseudo-supervisado.
+- Evaluación de políticas en simulación: los checkpoints `selected.ckpt` permiten ejecutar rollouts de validación y test sobre el entorno de benchmark.
+- Estudio de robustez ante ausencia de estado: al poner el estado del robot a cero, el modelo permite analizar cuánto depende la política de la información visual.
+- Reproducción de experimentos académicos: la estructura `n<demos>/seed<k>/` facilita repetir configuraciones y comparar pérdidas de validación.
+- Docencia y formación: útil como ejemplo práctico de ACT adaptado a un dominio concreto en un curso de robótica o aprendizaje automático.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible (no se especifican parámetros totales ni tamaño de los checkpoints).
-- GPU recomendadas: no disponible; al ser un modelo ACT, es habitual su ejecución en GPU de consumo, pero no se confirma en la información proporcionada.
+
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 2,0 GB, lo que da una orientación del orden de magnitud de los checkpoints.
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga mediante `action_free.act_original.ActPolicy("n300/seed0/selected.ckpt", device)` del repositorio del proyecto; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- Opciones de despliegue: carga mediante `action_free.act_original.ActPolicy("n300/seed0/selected.ckpt", device)`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Autobrik/ecse552-act-idm-E | no disponible | chunk de 20 acciones a 10 Hz | no disponible | MIT | Hugging Face |
-| ACT original (tonyzhaozh/act) | no disponible | chunk de 100 acciones a 50 Hz | no disponible | MIT (según repositorio original) | GitHub |
+| Autobrik/ecse552-act-idm-E | no disponible | no disponible (chunk 20 a 10 Hz) | no disponible | MIT | Hugging Face |
+| ACT original (tonyzhaozh/act) | no disponible | chunk 100 a 50 Hz | no disponible | no disponible en la información | GitHub |
 | Otros modelos de imitación robótica | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento entre este modelo y alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Modelo de robótica, no de lenguaje: no procesa texto ni mantiene conversaciones; cualquier uso fuera del control robótico visual no es aplicable.
-- Entrenado sobre un único dataset (Autobrik/ecse552-ocbench-block) y una tarea concreta (manipulación de un bloque), por lo que la generalización a otros objetos o entornos no está garantizada.
-- El estado del robot se anula en la entrada; la política depende únicamente de imágenes, lo que puede limitar la precisión en tareas que requieran propriocepción.
-- Las acciones se rellenan con ceros de 7 a 14 dimensiones, un ajuste específico del proyecto que puede requerir adaptación para reutilización externa.
-- Riesgo de sobreajuste a las demostraciones y a la configuración de recogida de datos; no se documentan sesgos específicos.
-- Licencia MIT: permite uso comercial y modificación, pero se recomienda citar el proyecto y verificar la procedencia de los datos de entrenamiento.
-- Sin descargas ni likes en el momento de la consulta (0 descargas, 0 likes), lo que indica escasa validación por parte de la comunidad.
-- No se documentan resultados de benchmarks ni métricas de éxito en test, lo que dificulta evaluar su calidad en producción.
+
+- Modelo específico para el benchmark ocbench-block; no generaliza a otras tareas o entornos sin reentrenamiento.
+- Entrada solo visual con estado del robot a cero: puede degradarse en escenarios donde el estado sea informativo.
+- Acciones limitadas a 7 dimensiones rellenadas a 14; no cubre configuraciones de robot distintas.
+- Sin datos de benchmarks ni métricas de éxito publicadas; el rendimiento real es desconocido.
+- Riesgo de sobreajuste a las colecciones de entrenamiento y a las pseudo-etiquetas.
+- Licencia MIT permite uso comercial, pero no se documentan restricciones adicionales ni garantías.
+- No es un modelo de lenguaje: no admite prompts en lenguaje natural ni capacidades conversacionales.
+- Fecha de creación y actualización en 2026; el artefacto puede quedar obsoleto frente a versiones posteriores.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Autobrik/ecse552-act-idm-E
+
+- Hugging Face: https://huggingface.co/Autobrik/ecse552-act-idm-E
 - Dataset: https://huggingface.co/datasets/Autobrik/ecse552-ocbench-block
-- Repositorio del proyecto: https://github.com/BrikHMP18/ecse-552-project
-- Repositorio original de ACT: https://github.com/tonyzhaozh/act
+- Repositorio ACT original: https://github.com/tonyzhaozh/act
+- Código del proyecto: https://github.com/BrikHMP18/ecse-552-project

@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Qwen3.5-4B-RLVB-Belief-Term es un ajuste fino del modelo multimodal Qwen/Qwen3.5-4B, publicado por Richmond Sin Jing Xuan en el marco del paper "Lazy Agents Answer Against Their Own Beliefs: Reinforcement Learning with Verifiable Beliefs Teaches Them to Act on What They Believe" (arXiv:2611.32884). El modelo se distribuye como un merge completo de un adaptador LoRA entrenado con GRPO sobre el modelo base, por lo que hereda la arquitectura y el tokenizador de Qwen3.5-4B sin modificaciones en los ficheros de configuracion.
+Qwen3.5-4B-RLVB-Belief-Term es un modelo derivado de Qwen/Qwen3.5-4B publicado por el usuario richmondsin en Hugging Face. No se trata de un entrenamiento desde cero ni de un modelo oficial de Alibaba: es el modelo base Qwen3.5-4B con un adaptador LoRA ya fusionado en los pesos, distribuido como modelo completo en formato safetensors. El autor lo etiqueta como `merged-lora` y documenta el hash SHA-256 del adaptador original, lo que permite verificar la procedencia de la mezcla.
 
-El objetivo del entrenamiento es corregir el comportamiento de "agente perezoso": agentes que, disponiendo de informacion en su contexto o memoria, responden en contra de sus propias creencias. El ajuste emplea aprendizaje por refuerzo con recompensas verificables (RLVB) sobre historiales de creencias posteriores, con un tope de razonamiento de 8.192 tokens. El resultado es un modelo conversacional de 4.660 millones de parametros que acepta entradas de imagen y texto.
+El interés del modelo es acotado pero concreto: sirve como instantánea reproducible de un ajuste fino sobre Qwen3.5-4B, útil para quien quiera evaluar el efecto de ese adaptador sin tener que aplicar la fusión LoRA por su cuenta. Al conservar la arquitectura y el tokenizador del modelo base, hereda sus capacidades multimodales (image-text-to-text) y su ventana de contexto, aunque la model card no documenta ni los datos de entrenamiento del adaptador ni el propósito específico del ajuste.
 
-Por su tamano y su pipeline image-text-to-text, el modelo resulta relevante para quienes investigan alineamiento de agentes, razonamiento multi-paso y coherencia entre creencia y accion en modelos pequenos desplegables en una sola GPU. No obstante, se trata de un artefacto de investigacion con 68 descargas, sin licencia declarada ni idiomas especificados, lo que limita su uso en produccion sin una evaluacion adicional.
+La información publicada es muy escasa: no hay licencia declarada, no se listan idiomas soportados y no se aportan resultados de benchmarks ni detalles sobre el dataset de ajuste. Cualquier evaluación seria del modelo requiere contrastarlo directamente con Qwen3.5-4B en las tareas de interés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5), pesos fusionados con adaptador LoRA |
-| Parametros totales | 4.659.865.088 (4,66 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (tope de razonamiento de 8.192 tokens durante el entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos en bf16; el autor no publica variantes GGUF ni cuantizadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (bf16), libreria transformers |
+| Arquitectura | Transformer multimodal (image-text-to-text) heredada de Qwen3.5-4B; detalles internos no disponibles |
+| Parametros totales | 4.659.865.088 (~4,66 mil millones) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en bf16; el repo no incluye variantes GGUF ni AWQ) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer multimodal que procesa entradas de imagen y texto y genera texto. Sobre el se entreno un adaptador LoRA con rango 16 y alpha 32, aplicado a 200 modulos, que posteriormente se fusiono en los pesos base con la regla `W <- W + (lora_alpha / r) * B @ A` (escala 2,0), calculada en fp32 y almacenada en bf16. El resto de tensores (538) permanecen byte a byte identicos al modelo base, y los ficheros de configuracion, tokenizador, plantilla de chat y configuracion de generacion son los originales de Qwen3.5-4B.
+El modelo es una fusión de un adaptador LoRA sobre Qwen3.5-4B. Segun la model card, el adaptador tiene rango 16, `lora_alpha` 32 y afecta a 200 módulos LoRA. La regla de fusión aplicada es `W <- W + (lora_alpha / r) * B @ A`, es decir, escala 2, calculada en fp32 y almacenada en bf16. El autor publica el hash SHA-256 del adaptador (`b6382b718e482d1e589053d148c61e6429c87160fb2df091aea0da19c283425b`) para trazabilidad.
 
-El entrenamiento emplea GRPO en su variante "GRPO-posterior", con `grpo_clip` 20, `grpo_eps` 0,2 y `grpo_norm` 1, sobre historiales de creencias (PL histories) y una suite de 8 juegos. La configuracion incluye `line_wide`, `line_target` 0,1 y `score_presence` 1, con tasa de aprendizaje 1e-5, temperatura 1,0 y penalizacion de presencia 1,5, usando atencion FlashAttention 3. El tope de razonamiento se fijo en 8.192 tokens. El autor publica un MERGE-REPORT.json con las comprobaciones de fusion: tres modulos aleatorios verificados dentro del redondeo bf16 y el resto de tensores identicos al base.
+No se documenta el dataset de entrenamiento del adaptador, el número de tokens vistos, ni si hubo RLHF, DPO o ajuste supervisado. Tampoco se describe ninguna innovación técnica más allá de la propia fusión LoRA. La arquitectura subyacente (atención, capas, mecanismo multimodal) corresponde a Qwen3.5-4B y no se detalla en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada de Qwen3.5-4B.
-- Procesamiento de entradas de imagen y texto (pipeline image-text-to-text).
-- Razonamiento con modo de pensamiento acotado a 8.192 tokens.
-- Razonamiento multi-paso orientado a agentes, con enfasis en actuar conforme a las creencias derivadas del contexto.
-- Capacidades multilingues: no disponibles de forma explicita en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Generación de texto y conversación multi-turno, heredadas del modelo base.
+- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`).
+- Razonamiento y matemáticas: presumiblemente heredados del base, sin verificación publicada.
+- Generación de código: presumiblemente heredada del base, sin verificación publicada.
+- Tool calling / function calling: no confirmado en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas.
+- Capacidades multilingües: no documentadas.
+- Modo thinking: no documentado.
 
 ## Casos de uso
 
-- Investigacion en alineamiento de agentes: sirve como punto de comparacion frente al Qwen3.5-4B base para medir si el RL con recompensas verificables reduce la discrepancia entre creencia y accion en tareas de varios pasos.
-- Evaluacion de coherencia en razonamiento multi-paso: util para reproducir los experimentos del paper sobre historiales de creencias y comprobar el efecto del tope de 8.192 tokens en la calidad de la respuesta.
-- Prototipado de asistentes conversacionales multimodales: al aceptar imagen y texto, permite construir demos de dialogo con contexto visual en una sola GPU de 24 GB en bf16.
-- Analisis de fusion de LoRA: el MERGE-REPORT.json y la regla de fusion documentada permiten estudiar la reproducibilidad del merge y la deriva numerica en bf16 respecto a base + adaptador en tiempo de ejecucion.
-- Experimentos de RL con recompensas verificables: la configuracion de GRPO publicada (clip, epsilon, normalizacion, suite de 8 juegos) sirve de referencia para replicar el pipeline en otros modelos de 4B.
-- Docencia y formacion: modelo pequeno y ligero para ilustrar tecnicas de post-entrenamiento con LoRA y GRPO en entornos con recursos limitados.
+- Evaluación de adaptadores LoRA fusionados: el modelo permite comparar directamente el efecto del adaptador sobre Qwen3.5-4B sin necesidad de reproducir la fusión, gracias al hash publicado.
+- Reproducibilidad de experimentos: investigadores que necesiten una instantánea exacta del modelo fusionado pueden usar este repo como referencia verificable.
+- Prototipado multimodal ligero: al ser un modelo de ~4,7 mil millones de parámetros con entrada de imagen y texto, cabe en GPUs de gama alta de consumo para pruebas de concepto.
+- Fine-tuning posterior: sirve como punto de partida para nuevos ajustes sobre una base ya modificada, siempre que se respete la licencia del modelo base (no declarada aquí).
+- Generación de descripciones de imagen en pipelines internos: el pipeline image-text-to-text permite tareas de captioning o VQA en entornos controlados.
+- Comparación de linajes de modelos: útil en estudios que analicen cómo distintos adaptadores LoRA afectan al comportamiento de un mismo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, los 4,66 mil millones de parametros ocupan aproximadamente 9,3 GB de pesos; con cache KV y overhead de ejecucion conviene reservar entre 12 y 16 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 para inferencia en bf16; el entrenamiento del adaptador se realizo en GPUs de servidor (GPUs 3-6 del nodo Server11).
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y RTX 3090 (24 GB) en bf16; en GPUs de 16 GB requeriria cuantizacion, que el autor no publica.
-- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles segun los tags; vLLM, TGI, llama.cpp u Ollama no estan confirmados por el autor.
+- VRAM estimada en bf16: aproximadamente 9,3 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, 12-16 GB para inferencia cómoda con contexto moderado.
+- VRAM estimada en cuantización de 8 bits: alrededor de 5-6 GB de pesos.
+- VRAM estimada en cuantización de 4 bits: alrededor de 3-4 GB de pesos (requiere cuantizar el modelo, ya que el repo solo publica bf16).
+- GPU recomendadas: A100 40 GB, H100, L40S para producción; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia en bf16 sin problemas.
+- GPU de consumo: cabe en RTX 4090, RTX 3090, RTX 4080 (16 GB) con margen ajustado; en GPUs de 8-12 GB sería necesario cuantizar.
+- Opciones de despliegue: transformers (nativo), vLLM y TGI si el modelo base es compatible; llama.cpp/Ollama requerirían convertir los pesos a GGUF, no incluido en el repo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-RLVB-Belief-Term | 4,66 mil millones | no disponible | imagen-texto | no disponible | Hugging Face (68 descargas) |
-| Qwen/Qwen3.5-4B (base) | 4,66 mil millones | no disponible | imagen-texto | la del modelo base | Hugging Face |
-| Alternativas de ~4B de otros laboratorios | no disponible | no disponible | no disponible | no disponible | no disponible |
+| richmondsin/Qwen3.5-4B-RLVB-Belief-Term | ~4,66 B | no disponible | no disponible | Hugging Face, 92 descargas | LoRA fusionado, multimodal |
+| Qwen/Qwen3.5-4B | ~4,66 B | no disponible en esta ficha | la del modelo base | Hugging Face, oficial | Modelo original sin adaptador |
+| Otros derivados de Qwen3.5-4B | ~4,66 B | variable | variable | Hugging Face | Depende del adaptador aplicado |
 
-La comparacion con otros modelos de la misma categoria no puede completarse con la informacion proporcionada; los datos de rendimiento del ajuste frente al base no se han publicado en la ficha.
+La comparación relevante es contra el propio Qwen3.5-4B: este modelo solo se diferencia por el adaptador fusionado, cuyo efecto no está documentado con métricas.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica si permite uso comercial; debe consultarse con el autor antes de cualquier despliegue productivo.
-- Idiomas no declarados: no hay garantia de calidad fuera de los idiomas cubiertos por el modelo base.
-- Artefacto de investigacion: 68 descargas y 2 likes indican poca validacion externa; no se han publicado benchmarks del ajuste.
-- Riesgo de alucinacion: inherente a los modelos generativos; el entrenamiento con RLVB no elimina este comportamiento, solo lo modula en las tareas de la suite.
-- Deriva numerica del merge: al fusionar en bf16, las salidas pueden diferir ligeramente de base + adaptador en tiempo de ejecucion, lo que afecta a la reproducibilidad exacta de los experimentos.
-- Contexto no documentado: aunque el entrenamiento limita el razonamiento a 8.192 tokens, no se indica la ventana de contexto efectiva del modelo base, lo que impide planificar cargas de contexto largo.
-- Sin variantes cuantizadas publicadas: no hay GGUF ni pesos de 4/8 bits, lo que restringe el despliegue en hardware de menos de 16 GB.
-- Caveat para produccion: el autor no documenta evaluaciones de seguridad, sesgos ni robustez frente a entradas adversarias.
+- No se declara licencia: el uso comercial es incierto y depende de la licencia del modelo base Qwen3.5-4B, que debe consultarse por separado.
+- No se documentan los datos de entrenamiento del adaptador, por lo que se desconocen sesgos introducidos.
+- Riesgo de alucinación inherente a modelos de ~4,7 B, sin evaluación publicada que lo cuantifique.
+- No se especifican idiomas soportados; el rendimiento fuera del inglés o chino es incierto.
+- El propósito del ajuste ("Belief-Term") no se explica en la model card, lo que dificulta anticipar su comportamiento.
+- Solo se publican pesos en bf16; no hay GGUF, AWQ ni GPTQ, lo que limita el despliegue en hardware modesto sin cuantización manual.
+- Modelo con muy poca tracción (92 descargas, 2 likes): no hay evidencia comunitaria de calidad ni de estabilidad.
+- La fusión LoRA en fp32 con almacenamiento en bf16 puede introducir diferencias numéricas menores respecto a aplicar el adaptador en tiempo de inferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/richmondsin/Qwen3.5-4B-RLVB-Belief-Term
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper (arXiv): https://arxiv.org/abs/2611.32884
-- Pagina del proyecto: https://declare-lab.github.io/RLVB/

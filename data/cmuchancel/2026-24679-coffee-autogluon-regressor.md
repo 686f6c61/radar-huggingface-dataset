@@ -1,113 +1,96 @@
 # cmuchancel/2026-24679-coffee-autogluon-regressor
 
-# cmuchancel/2026-24679-coffee-autogluon-regressor
-
 ## Resumen
 
-El modelo `cmuchancel/2026-24679-coffee-autogluon-regressor` es un regresor tabular entrenado con AutoGluon Tabular que estima el precio por onza (`price_per_oz`, en dolares por onza) de bolsas de cafe de venta minorista a partir de atributos del producto y del envase. Lo publica el usuario `cmuchancel` como entrega de la tarea 2 del curso CMU 24-679, sobre el conjunto de datos `ssg1/coffee-bags-tabular`, creado por un companero de clase para la tarea 1.
+El modelo `cmuchancel/2026-24679-coffee-autogluon-regressor` es un regresor tabular entrenado con AutoGluon Tabular para predecir el precio por onza (en dólares) de bolsas de cafe de venta minorista a partir de atributos del envase y del producto. Lo desarrolla el usuario de Hugging Face cmuchancel en el contexto de la asignatura CMU 24-679 (Homework 2), y no es un modelo de lenguaje: es un pipeline de AutoML serializado que encapsula un ensemble de modelos clasicos de machine learning tabular.
 
-No es un modelo de lenguaje: no procesa texto libre ni genera contenido. Recibe siete variables estructuradas (altitud en msnm, peso en gramos, altitud declarada, origen, procesamiento, nivel de tueste y tipo de molienda) y devuelve un valor continuo. El modelo final es un `WeightedEnsemble_L2` que combina modelos de arboles y redes neuronales seleccionados mediante AutoML.
+El problema que aborda es acotado: dada una serie de caracteristicas (altitud en metros sobre el nivel del mar, peso del paquete en gramos, altitud declarada, origen, procesamiento, nivel de tueste y molienda), estimar un valor continuo de precio por onza. No emplea arquitecturas neuronales de gran escala ni dispone de ventana de contexto ni de capacidades generativas; su interes es fundamentalmente docente y metodologico, como ejemplo de flujo AutoML completo con particiones fijas y evaluacion honesta.
 
-Su relevancia es fundamentalmente didactica y metodologica: documenta un flujo AutoML de regresion con un presupuesto de busqueda de 300 segundos, licencia MIT y un volumen de datos muy reducido (345 filas de entrenamiento, 5 de validacion y 6 de prueba), lo que limita de forma severa cualquier uso en produccion. El repositorio figura con un tamano de 0.0 GB.
+Es relevante unicamente como referencia de buenas practicas en un entorno academico: seleccion de modelo por RMSE de validacion, uso del test solo tras la seleccion, exclusion de la variable `price_usd` para evitar fuga de objetivo y documentacion explicita de limitaciones. El conjunto de datos es muy pequeno (345 filas de entrenamiento, 5 de validacion y 6 de test), por lo que su valor practico en produccion es practicamente nulo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble tabular de AutoGluon (`WeightedEnsemble_L2` sobre modelos de arboles y redes neuronales) |
-| Parametros totales | no disponible (ensemble de modelos heterogeneos; el autor no publica recuento) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo tabular; 7 variables de entrada por fila) |
-| Tipos de cuantizacion | no aplica (no es un modelo de lenguaje; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no aplica a texto; las variables categoricas se almacenan como categorias) |
+| Arquitectura | Ensemble tabular AutoGluon (WeightedEnsemble_L2 sobre XGBoost, LightGBM, RandomForest, ExtraTrees, redes neuronales y variantes) |
+| Parametros totales | no disponible (no es un modelo de parametros en el sentido de redes neuronales de gran escala) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular, sin contexto textual) |
+| Tipos de cuantizacion | no aplica (no se distribuyen pesos en formato de cuantizacion de LLM) |
+| Idiomas soportados | no disponible (no procesa texto libre; las variables categoricas son valores de origen, procesamiento, tueste y molienda) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (AutoGluon utiliza sus propios artefactos de serializacion; el repositorio figura con 0.0 GB) |
-| Tarea | Regresion tabular |
-| Variable objetivo | `price_per_oz` ($/oz) |
-| Variables de entrada | `altitude_masl`, `weight_g`, `altitude_stated`, `origin`, `processing`, `roast_level`, `grind` |
-| Framework | AutoGluon Tabular, preset `medium_quality` |
-| Presupuesto de busqueda AutoML | 300 segundos |
-| Metrica de seleccion | RMSE sobre validacion |
-| Bagging folds / stack levels | 0 / 0 |
-| Modelos evaluados | WeightedEnsemble_L2, NeuralNetTorch, XGBoost, RandomForestMSE, ExtraTreesMSE, LightGBMLarge, LightGBM, LightGBMXT, NeuralNetFastAI |
-| Tamano del repositorio | 0.0 GB |
-| Fecha de creacion | 2026-09-21T15:30:46Z |
-| Ultima actualizacion | 2026-09-21T15:30:48Z |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | artefactos de AutoGluon (libreria `autogluon`); no disponible el detalle de ficheros individuales |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un pipeline de AutoML tabular sobre AutoGluon en modo regresion, con metrica de seleccion RMSE y preset `medium_quality`. AutoGluon entrena un conjunto de modelos base (LightGBM, LightGBMXT, LightGBMLarge, XGBoost, RandomForestMSE, ExtraTreesMSE, NeuralNetTorch y NeuralNetFastAI) y construye un ensemble ponderado con los candidatos mejor valorados. El autor configura `bagging_folds = 0` y `stack levels = 0`; el mejor modelo resultante es `WeightedEnsemble_L2`, con hiperparametros que incluyen `use_orig_features: False`, `valid_stacker: True`, `max_base_models: 0`, `save_bag_folds: True` y `model_random_seed: 0`. La seleccion se hizo exclusivamente con RMSE de validacion y el conjunto de prueba se utilizo solo despues de fijar el modelo.
+El modelo no es un transformer ni un modelo generativo: es un pipeline de AutoGluon Tabular en tarea de regresion con metrica de seleccion RMSE y preset `medium_quality`. Durante la busqueda AutoML (presupuesto de 300 segundos, sin bagging y sin stacking adicional, `bagging_folds: 0`, `stack_levels: 0`) se evaluaron WeightedEnsemble_L2, NeuralNetTorch, XGBoost, RandomForestMSE, ExtraTreesMSE, LightGBMLarge, LightGBM, LightGBMXT y NeuralNetFastAI. El mejor modelo resulto ser `WeightedEnsemble_L2`, con hiperparametros que incluyen `use_orig_features: False`, `valid_stacker: True`, `max_base_models: 0` y semilla `model_random_seed: 0`.
 
-Los datos proceden del split publicado de `ssg1/coffee-bags-tabular`, sin reparticion adicional: 345 filas de entrenamiento (originales mas versiones aumentadas), 5 de validacion y 6 de prueba (unicamente originales reservados). El autor excluye `price_usd` para evitar fuga de informacion, ya que el objetivo se deriva de precio y peso, y descarta tambien `brand`, identificadores, metadatos de aumento y la etiqueta de clasificacion `is_premium`. Las variables numericas se convierten a tipo numerico y las categoricas se almacenan como categoricas, delegando su tratamiento a AutoGluon. No hay RLHF, DPO ni tecnicas de alineacion: no son aplicables. El entrenamiento se ejecuto en Google Colab sobre un runtime de CPU sin GPU CUDA disponible.
+Los datos provienen del dataset `ssg1/coffee-bags-tabular`, con particiones fijas sin remuestreo: 345 filas de entrenamiento (originales mas versiones aumentadas), 5 de validacion y 6 de test. Las variables numericas se convirtieron a tipo numerico y las categoricas se almacenaron como categoricas, gestionadas automaticamente por AutoGluon. Se excluyo `price_usd` para evitar fuga de objetivo (el precio por onza se deriva de precio y peso), asi como `brand`, identificadores, metadatos de aumento y la etiqueta de clasificacion `is_premium`. No se uso informacion del test para la seleccion de modelo. No consta entrenamiento con RLHF, DPO ni tecnicas de alineacion, al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Regresion continua: estima un valor numerico de precio por onza a partir de siete atributos estructurados de una bolsa de cafe.
-- Tratamiento de variables numericas continuas (`altitude_masl`, `weight_g`, `altitude_stated`).
-- Tratamiento de variables categoricas (`origin`, `processing`, `roast_level`, `grind`) mediante la gestion automatica de AutoGluon.
-- Ensamblado ponderado de modelos de arboles y redes neuronales tabulares, con ponderacion aprendida sobre el conjunto de validacion.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues: `no disponible`/no aplica, al no procesar lenguaje natural.
-- No incorpora modo de pensamiento (`thinking mode`) ni ninguna capacidad especial adicional.
+- Regresion tabular: predice un valor continuo (`price_per_oz` en $/oz) a partir de siete caracteristicas de entrada.
+- Manejo automatico de variables categoricas (origen, procesamiento, tueste, molienda) mediante el preprocesamiento interno de AutoGluon.
+- Ensemble ponderado de modelos base heterogeneos (arboles potenciados, bosques, redes neuronales tabulares) para reducir varianza en la prediccion.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues ni procesamiento de lenguaje natural.
+- No dispone de modo thinking, vision, audio ni ninguna capacidad multimodal.
+- No genera texto: su unica salida es una estimacion numerica de precio por onza.
 
 ## Casos de uso
 
-- Material docente y reproduccion de experimentos: sirve como ejemplo completo y documentado de un flujo AutoGluon de regresion con presupuesto acotado de 300 segundos, util para cursos de AutoML y para comparar configuraciones de busqueda.
-- Baseline en proyectos de precios de retail: dado que fija un punto de partida con RMSE de 0.650 $/oz en prueba, puede emplearse como referencia inicial antes de entrenar modelos con datos propios mas amplios.
-- Estimacion orientativa de precio por onza en catalogos de cafe de especialidad: alimentando las siete variables disponibles se obtiene una estimacion rapida, siempre supeditada a revision humana por la incertidumbre del modelo.
-- Deteccion de anomalias en catalogos: comparar el precio observado de una referencia con la prediccion del modelo permite senalar productos cuyo precio se desvia de lo esperado para sus atributos, como paso previo a una revision manual.
-- Analisis de sensibilidad de atributos: variando `roast_level`, `processing` o `altitude_masl` en la entrada se puede estudiar cualitativamente como se relacionan con el precio estimado, como apoyo a decisiones de surtido.
-- Enriquecimiento de fichas de producto en comercio electronico: completar el campo de precio por onza cuando el dato falta y el resto de atributos esta disponible, con la advertencia de que no debe presentarse como valor de mercado autoritativo.
-- Pre-anotacion de muestras en estudios academicos: generar etiquetas preliminares para conjuntos mayores de productos y reducir el esfuerzo de anotacion manual, validando despues una submuestra.
-- Estudio de la relacion entre altitud, proceso de beneficio, tueste y precio: el modelo permite cuantificar de forma aproximada que variables pesan mas en la prediccion dentro de este conjunto de datos concreto.
+- Docencia y evaluacion de pipelines AutoML: sirve como ejemplo reproducible de un flujo completo (particiones fijas, seleccion por validacion, evaluacion en test) para asignaturas de machine learning, dado que documenta metrica, presupuesto y modelos evaluados.
+- Prototipado de regresion tabular en notebooks: permite ilustrar como AutoGluon gestiona variables categoricas y numericas sin ingenieria manual, con un presupuesto de computo de 300 segundos en CPU.
+- Analisis de sensibilidad al precio por atributos de producto: con un dataset ampliado, el mismo esquema podria explorar como varian las estimaciones al modificar altitud, peso o nivel de tueste, aunque el modelo actual no es fiable fuera de su distribucion.
+- Referencia de prevencion de fuga de datos: el model card documenta la exclusion de `price_usd` por derivacion directa del objetivo, lo que lo convierte en un caso de estudio util sobre leakage en problemas de regresion.
+- Base para comparativas de frameworks AutoML: al listar los modelos evaluados y el ganador, permite contrastar el comportamiento de AutoGluon frente a otros frameworks en tareas tabulares de regresion con pocos datos.
+- Ejercicio de cuantificacion de incertidumbre: incorpora un intervalo bootstrap aproximado al 95 % para RMSE (0,111 a 0,918 $/oz), util como ejemplo de comunicacion de incertidumbre con muestras de test minimas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el split de prueba (6 muestras):
+| Metrica | Valor | Notas |
+|---|---|---|
+| RMSE (test) | 0,650 $/oz | Sobre 6 muestras de test |
+| MAE (test) | 0,447 $/oz | Sobre 6 muestras de test |
+| Intervalo bootstrap 95 % para RMSE | 0,111 a 0,918 $/oz | Semilla 24679 |
+| Metrica de seleccion | RMSE de validacion | Sobre 5 muestras de validacion |
 
-| Metrica | Valor |
-|---|---|
-| RMSE (test) | 0.650 $/oz |
-| MAE (test) | 0.447 $/oz |
-| Intervalo bootstrap aproximado del 95% para RMSE | 0.111 - 0.918 $/oz |
-| Tamano del conjunto de prueba | 6 muestras |
-| RMSE de validacion | no disponible (solo se indica que se uso para la seleccion) |
-
-No se han publicado resultados de benchmarks en la informacion disponible. No existen valores desglosados por modelo base ni comparaciones con modelos externos, y metricas tipo MMLU, HumanEval o GSM8K no aplican porque no es un modelo de lenguaje.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible. Los resultados proceden de un test de 6 muestras, por lo que la incertidumbre es muy elevada y no deben interpretarse como una estimacion robusta del rendimiento.
 
 ## Requisitos de hardware
 
-- Entrenamiento: Google Colab con runtime de CPU, sin GPU CUDA disponible. Presupuesto de AutoML de 300 segundos.
-- VRAM para inferencia: no aplica; el modelo no requiere GPU.
-- GPU recomendadas: no aplica. No se documenta ninguna GPU empleada ni recomendada.
-- GPU de consumo: el modelo cabe en cualquier maquina sin GPU; no se publican requisitos de memoria RAM concretos, por lo que la cifra es `no disponible`.
-- Opciones de despliegue: AutoGluon `TabularPredictor` (carga de los artefactos serializados). vLLM, llama.cpp, Ollama y TGI no son aplicables; no se documenta exportacion a ONNX ni a otros formatos.
-- Latencia y throughput: no disponible. No se publican mediciones de tiempo de inferencia.
-- Nota de disponibilidad: el repositorio figura con un tamano de 0.0 GB, por lo que no esta confirmado que los artefactos del modelo esten efectivamente subidos.
+- VRAM estimada para inferencia: no aplica; el entrenamiento se realizo en Google Colab con runtime de CPU y sin GPU CUDA disponible.
+- GPU recomendadas: no se requiere GPU; el modelo es un ensemble tabular que se ejecuta en CPU.
+- Cabe en cualquier equipo consumer: el coste computacional es minimo, con un presupuesto de entrenamiento de 300 segundos en CPU.
+- Opciones de despliegue: carga mediante la libreria `autogluon` (AutoGluon Tabular) en Python; puede servirse detras de una API propia, pero no es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponible; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de regresion tabular, ni resultados de alternativas como LightGBM, XGBoost o RandomForest entrenadas de forma aislada. El propio proceso de AutoML evaluo ocho modelos base (WeightedEnsemble_L2, NeuralNetTorch, XGBoost, RandomForestMSE, ExtraTreesMSE, LightGBMLarge, LightGBM, LightGBMXT, NeuralNetFastAI), pero el autor solo publica las metricas del ensemble ganador y no las de cada candidato, por lo que no es posible establecer una comparativa cuantitativa.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| cmuchancel/2026-24679-coffee-autogluon-regressor | Ensemble tabular AutoGluon (regresion) | no disponible | no aplica | RMSE 0,650 $/oz en test (n=6) | MIT | Hugging Face |
+| Modelos AutoGluon Tabular genericos | Ensemble tabular AutoML | no disponible | no aplica | Depende del dataset | Apache 2.0 (AutoGluon) | Codigo abierto |
+| XGBoost / LightGBM ajustados manualmente | Arboles potenciados | no disponible | no aplica | Depende del dataset | Apache 2.0 / MIT | Codigo abierto |
+| Regresion lineal multiple | Modelo lineal | no disponible | no aplica | No disponible para este dataset | no aplica | Codigo abierto |
+
+No se dispone de comparaciones publicadas con alternativas sobre el mismo dataset, por lo que la tabla es orientativa en cuanto a categoria de modelo y no a resultados medidos.
 
 ## Limitaciones y advertencias
 
-- Volumen de datos muy reducido: 345 filas de entrenamiento, 5 de validacion y 6 de prueba. El propio autor advierte que los resultados tienen una incertidumbre sustancial.
-- Intervalo de confianza amplio: el intervalo bootstrap del 95% para el RMSE abarca de 0.111 a 0.918 $/oz, un rango casi nueve veces superior al valor puntual inferior.
-- Datos aumentados en entrenamiento: las versiones aumentadas incrementan el numero de filas, pero no representan productos de cafe recogidos de forma independiente, lo que puede inflar artificialmente la sensacion de cobertura de datos.
-- Falta de generalizacion: el rendimiento puede no trasladarse a productos de otras tiendas, regiones geograficas, marcas o periodos temporales.
-- Deriva temporal: los precios del cafe cambian con el tiempo, por lo que el modelo no debe interpretarse como un modelo de precios general ni permanente.
-- Riesgo de uso indebido: el autor indica explicitamente que las predicciones no deben tratarse como estimaciones autoritativas de un precio de mercado justo.
-- Categorias no vistas: no se documenta el comportamiento del modelo ante valores nuevos de `origin`, `processing`, `roast_level` o `grind` fuera de los presentes en el conjunto de datos.
-- Ausencia de benchmarks y de metricas por modelo base: no hay evidencia publicada de rendimiento comparable con alternativas.
-- Disponibilidad de artefactos: el repositorio aparece con 0.0 GB, sin confirmacion de que los pesos serializados esten publicados; conviene verificar antes de planificar un despliegue.
-- Contexto de origen: es una entrega de tarea universitaria (CMU 24-679), no un modelo mantenido ni validado para produccion. El autor declara uso de ChatGPT para adaptar el cuaderno de AutoML y para la redaccion de la model card.
-- Datos sensibles: el conjunto describe productos de cafe, no personas, y no contiene informacion personal sensible.
-- Licencia: MIT, lo que permite uso comercial y modificacion, pero sin garantia alguna por parte del autor.
+- Sesgos conocidos: el dataset es geografica y temporalmente limitado; el modelo puede reflejar sesgos de la tienda, region o marcas presentes en los datos originales.
+- Riesgo de sobreajuste y de generalizacion: con 345 filas de entrenamiento (incluyendo aumentos que no representan productos nuevos) y solo 5 de validacion y 6 de test, las estimaciones de rendimiento son muy inestables.
+- Alucinacion: no aplica en el sentido de modelos generativos, pero las predicciones pueden ser arbitrariamente erroneas fuera de la distribucion de entrenamiento.
+- Limitaciones de contexto e idioma: no aplica, al no procesar texto ni secuencias.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion; se recomienda verificar la licencia del dataset de origen (`ssg1/coffee-bags-tabular`), ya que el autor indica que sigue la del dataset.
+- Caveat para produccion: los precios del cafe cambian con el tiempo, por lo que el modelo no debe tratarse como un estimador general ni permanente de precio justo de mercado.
+- El modelo fue creado con fines academicos y no ha pasado por validacion externa ni auditoria de calidad.
+- El autor declara el uso de ChatGPT como copiloto de programacion y para redactar el model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cmuchancel/2026-24679-coffee-autogluon-regressor
-- Conjunto de datos de origen: https://huggingface.co/datasets/ssg1/coffee-bags-tabular
-- Busqueda web: no se han encontrado enlaces relevantes. El unico resultado devuelto (anuncios clasificados de eBay Kleinanzeigen sobre embarcaciones) no guarda relacion con el modelo ni con su dominio de aplicacion. No se dispone de paper, blog, repositorio ni demo adicionales en la informacion proporcionada.
+- Dataset de origen: https://huggingface.co/datasets/ssg1/coffee-bags-tabular
+- Documentacion de AutoGluon Tabular: https://auto.gluon.ai/stable/index.html
+- Repositorio de AutoGluon: https://github.com/autogluon/autogluon

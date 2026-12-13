@@ -2,49 +2,50 @@
 
 ## Resumen
 
-`veripazari/turkish_tokenizer_256k` es un tokenizer especializado en turco, no un modelo de lenguaje generativo. Lo desarrolló originalmente Ali Arda Fincan (usuario `aliarda`) y el repositorio analizado es un espejo archivado por la plataforma VeriPazarı para preservar la documentación original. Su propósito es resolver un problema concreto del procesamiento del turco: la morfología aglutinante de esta lengua genera un número elevado de formas superficiales por raíz, lo que encarece la tokenización con vocabularios genéricos multilingües.
+`veripazari/turkish_tokenizer_256k` es un tokenizador de byte-pair encoding (BPE) disenado especificamente para el idioma turco. No es un modelo de lenguaje generativo, sino un componente de preprocesamiento que convierte texto en secuencias de identificadores (tokens) para alimentar modelos posteriores. Lo desarrolla originalmente Ali Arda Fincan (bajo el identificador `aliarda`) y esta version ha sido archivada y documentada en turco por la plataforma VeriPazari.
 
-El tokenizer combina un vocabulario predefinido de 256.000 raíces léxicas turcas, la totalidad de sufijos en minúscula y mayúscula, y una extensión de aproximadamente 207.000 tokens adicionales obtenidos mediante Byte Pair Encoding (BPE). El resultado es un vocabulario orientado a preservar estructura lingüística y reducir el número de tokens necesarios para representar texto turco.
+El tokenizador combina un vocabulario de aproximadamente 256.000 raices turcas con las formas en mayuscula y minuscula de todos los sufijos turcos, y lo expande mediante BPE hasta unos 207.000 tokens adicionales. El objetivo es manejar la morfologia aglutinante del turco, donde una sola palabra puede acumular multiples sufijos, sin fragmentar en exceso las unidades morfologicas y manteniendo un vocabulario util para tareas de NLP.
 
-Es relevante para equipos que entrenan o ajustan modelos en turco y necesitan un tokenizer que no fragmente agresivamente las palabras derivadas. No incluye pesos de modelo, capa de embeddings ni cabecera de lenguaje: es un artefacto de preprocesamiento compatible con la librería `transformers`.
+Su relevancia actual es limitada pero concreta: los tokenizadores genericos multilingues (como los de modelos tipo Llama o GPT) segmentan el turco de forma ineficiente, generando secuencias mas largas y perdiendo informacion morfologica. Este tokenizador busca reducir la longitud de las secuencias y preservar la estructura linguistica en tareas de clasificacion, analisis de sentimiento o traduccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizer BPE con vocabulario predefinido de raíces y sufijos turcos |
-| Parametros totales | No aplica (tokenizer, sin pesos neuronales) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible (depende del modelo que lo use) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Turco (tr) |
+| Arquitectura | Tokenizador byte-pair encoding (BPE) con vocabulario de raices predefinido |
+| Parametros totales | no disponible (no es un modelo neuronal) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Ficheros de tokenizer de `transformers` (vocabulario y merges); no disponible el detalle exacto en la información proporcionada |
+| Formato de pesos | no disponible (artefactos de tokenizador compatibles con `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un tokenizer híbrido: parte de un léxico cerrado de 256.000 raíces turcas y de la lista completa de sufijos de la lengua en sus formas en minúscula y mayúscula, y sobre esa base aplica Byte Pair Encoding para añadir unas 207.000 unidades adicionales. Este diseño busca alinear la segmentación con la morfología derivacional del turco, de modo que las palabras flexionadas se descompongan en unidades con significado gramatical en lugar de fragmentarse en subcadenas arbitrarias.
+El componente es un tokenizador BPE que parte de un vocabulario semilla de aproximadamente 256.000 raices turcas e incorpora las variantes en mayuscula y minuscula de todos los sufijos del turco. Sobre esa base se aplica el algoritmo BPE, que fusiona iterativamente los pares de caracteres o subunidades mas frecuentes para generar alrededor de 207.000 tokens adicionales. El resultado es un vocabulario que prioriza unidades morfologicas del turco frente a la segmentacion por caracteres o subpalabras genericas.
 
-La model card no detalla el corpus exacto de entrenamiento, el número de tokens procesados, la composición del dataset ni si hubo etapas de validación lingüística. La única referencia de datos es el repositorio `umarigan/turkish_corpus_small`, citado como fuente en la documentación original. No se documentan innovaciones como decodificación especulativa ni mecanismos de atención, ya que no hay modelo asociado.
+La model card no detalla el corpus exacto de entrenamiento ni el numero de tokens procesados. Se menciona como recurso el repositorio `umarigan/turkish_corpus_small`, pero sin especificar composicion, tamano ni proceso de limpieza. No se documenta el uso de tecnicas de RLHF, DPO ni ninguna innovacion de decodificacion, ya que no aplican a un tokenizador.
 
 ## Capacidades
 
-- Segmentación de texto turco en tokens con preservación de raíces y sufijos.
-- Manejo de formas en minúscula y mayúscula de los sufijos turcos.
-- Compatibilidad con `AutoTokenizer` de `transformers` y con el ecosistema Hugging Face (`endpoints_compatible`).
-- Uso directo en tareas de clasificación de texto, traducción, análisis de sentimiento y análisis morfológico.
-- Integración en pipelines de entrenamiento e inferencia como componente de preprocesamiento.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes: es exclusivamente un tokenizer.
-- Cobertura limitada al turco; el autor declara explícitamente fuera de alcance el uso con otras lenguas.
+- Tokenizacion de texto en turco con preservacion de la estructura morfologica (raices y sufijos).
+- Manejo de las formas en mayuscula y minuscula de los sufijos turcos.
+- Reduccion del vocabulario efectivo frente a tokenizadores multilingues genericos, segun la intencion declarada por el autor.
+- Integracion directa con la libreria `transformers` mediante `AutoTokenizer`.
+- Uso como componente de preprocesamiento para tareas posteriores: clasificacion de texto, traduccion, analisis de sentimiento, analisis morfologico.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento: no es un modelo generativo.
+- Capacidad multilingue limitada al turco; el autor declara explicitamente que no esta disenado para otros idiomas.
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje en turco: sustituir el tokenizer multilingüe por este artefacto para reducir la longitud media de secuencia y, con ello, el coste computacional por documento en el preentrenamiento y en el ajuste fino.
-- Análisis morfológico y lingüística computacional: la separación explícita de raíz y sufijos facilita tareas de etiquetado morfológico y estudio de la derivación en corpus turcos.
-- Clasificación de texto y análisis de sentimiento: un vocabulario alineado con la morfología reduce la dispersión de formas y simplifica la extracción de características en modelos supervisados.
-- Traducción automática turco-otras lenguas: la tokenización consistente de formas aglutinadas mejora la alineación subword en el lado turco del par de traducción.
-- Sistemas de búsqueda y recuperación documental en turco: la segmentación por raíz y sufijo permite construir índices invertidos más compactos y con mejor coincidencia entre variantes flexivas.
-- Preprocesamiento en pipelines de NLP para administración pública o medios turcos: normalización y tokenización homogénea de grandes volúmenes de texto antes de alimentar modelos posteriores.
+- Analisis de sentimiento en turco: el tokenizador preserva los sufijos que marcan negacion, tiempo o persona, lo que ayuda a que el modelo posterior distinga matices que un tokenizador generico fragmentaria.
+- Clasificacion de textos turcos: al reducir la longitud de las secuencias y mantener unidades morfologicas, se disminuye el coste computacional del modelo aguas abajo.
+- Traduccion automatica turco a otras lenguas: una segmentacion mas fiel a la morfologia turca puede mejorar la alineacion con el idioma destino.
+- Analisis morfologico y linguistico: util en pipelines academicos que necesitan separar raiz y sufijos de forma consistente.
+- Preprocesamiento para modelos de lenguaje entrenados desde cero en turco: permite fijar un vocabulario adaptado al idioma antes del preentrenamiento.
+- Busqueda y recuperacion de informacion en turco: una tokenizacion mas estable mejora la coincidencia entre consultas y documentos con variaciones de sufijos.
+- Normalizacion de datos para tareas de NLP en produccion: al integrarse via `transformers`, puede incorporarse en pipelines de datos existentes sin cambios de infraestructura.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el tokenizer se ejecuta en CPU con un consumo de memoria del orden de decenas o pocos cientos de megabytes, dependiendo de cómo se cargue el vocabulario.
+- VRAM estimada para inferencia: no aplica; un tokenizador no requiere GPU y se ejecuta en CPU.
 - GPU recomendadas: no aplica.
-- Cabe en cualquier equipo consumer: sí, incluidos portátiles sin GPU dedicada.
-- Opciones de despliegue: `transformers` (`AutoTokenizer`), integración en pipelines de Hugging Face y uso dentro de servicios de preprocesamiento propios.
-- Latencia y throughput: no disponibles en la información proporcionada; dependerán del tamaño del vocabulario cargado y del backend de tokenización empleado.
+- Cabe en cualquier equipo consumer: si, incluidos portatiles y entornos sin GPU.
+- Opciones de despliegue: libreria `transformers` (clase `AutoTokenizer`); puede integrarse en cualquier pipeline de NLP que acepte tokenizadores de Hugging Face.
+- Latencia y throughput: no disponibles; dependen del volumen de texto y del hardware, pero al ser una operacion de CPU el coste es bajo en comparacion con la inferencia de un modelo neuronal.
 
 ## Comparativa con modelos similares
 
-| Tokenizer | Idioma | Estrategia | Vocabulario | Licencia |
+| Tokenizador | Idiomas | Vocabulario | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| veripazari/turkish_tokenizer_256k | Turco | Raíces y sufijos predefinidos + BPE | 256.000 raíces + ~207.000 tokens BPE | Apache-2.0 |
-| aliarda/turkish_tokenizer_256k (original) | Turco | Raíces y sufijos predefinidos + BPE | Idéntico al espejo | Apache-2.0 |
-| Tokenizers multilingües de uso común (p. ej. los de familias tipo XLM-R o mT5) | Multilingüe | BPE o SentencePiece sobre corpus mixto | Decenas de miles a cientos de miles, repartidos entre lenguas | Variables según el proyecto |
+| veripazari/turkish_tokenizer_256k | Turco | ~256k raices + ~207k tokens BPE | Apache-2.0 | Hugging Face |
+| Tokenizador multilingue de Llama 3 | Multilingue | ~128k tokens | Licencia Llama 3 | Hugging Face |
+| Tokenizador de Mistral | Multilingue | ~32k tokens | Apache-2.0 | Hugging Face |
+| Tokenizador de GPT-4 (tiktoken) | Multilingue | ~100k tokens | Propietaria | API de OpenAI |
 
-La comparación con tokenizers multilingües es cualitativa: la información disponible no incluye métricas de fertilidad, cobertura ni comparaciones medidas frente a alternativas.
+La comparacion es orientativa: los tokenizadores multilingues cubren muchos idiomas pero no estan optimizados para la morfologia aglutinante del turco. No se dispone de datos de rendimiento comparativo publicados para este tokenizador.
 
 ## Limitaciones y advertencias
 
-- El autor advierte de posibles sesgos si los datos de origen presentan desequilibrios o estereotipos; no se documenta ninguna auditoría al respecto.
-- Rendimiento subóptimo previsible en texto muy informal, jerga o dominios específicos no cubiertos por el vocabulario predefinido.
-- No es un modelo de lenguaje: no genera texto ni puede usarse para inferencia lingüística por sí solo.
-- Cobertura exclusiva del turco; su uso con otras lenguas queda fuera de alcance según la documentación original.
-- El repositorio analizado es un espejo archivado por un tercero, con 0 descargas y 0 likes en el momento de la consulta; conviene verificar la integridad de los ficheros frente al repositorio original antes de usarlo en producción.
-- La model card original contiene un ejemplo de código que referencia `aliarda/turkish_tokenizer` en lugar del identificador exacto del repositorio; debe corregirse la ruta al cargar el tokenizer.
-- Licencia Apache-2.0: permite uso comercial con atribución y conservación del aviso de licencia; no se documentan restricciones adicionales.
+- No es un modelo de lenguaje: no genera texto, no razona y no responde preguntas. Solo tokeniza.
+- El autor advierte de posibles sesgos si el corpus de entrenamiento presenta desequilibrios o estereotipos.
+- Rendimiento reducido en textos muy informales o de dominio especifico no cubiertos por el vocabulario de raices y sufijos.
+- Disenado exclusivamente para turco; su uso con otros idiomas no esta soportado.
+- La model card no especifica el corpus de entrenamiento ni el proceso de limpieza, lo que dificulta evaluar su calidad de forma reproducible.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda validar el tokenizador sobre datos propios antes de llevarlo a produccion.
+- Esta version es un archivo de la original `aliarda/turkish_tokenizer_256k`; conviene verificar que los artefactos coinciden con el repositorio original.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/veripazari/turkish_tokenizer_256k
 - Repositorio original: https://huggingface.co/aliarda/turkish_tokenizer_256k
-- Plataforma que aloja el espejo: https://veripazari.com.tr
-- Corpus citado en la model card: `umarigan/turkish_corpus_small` (referencia sin URL completa en la información disponible)
+- Plataforma del compilador: https://veripazari.com.tr
+- Corpus de referencia mencionado: https://huggingface.co/datasets/umarigan/turkish_corpus_small

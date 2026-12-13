@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "St4lex/rukopys-qwen3.5-4b-handwriting-lora",
+  "slug": "st4lex-rukopys-qwen3-5-4b-handwriting-lora",
+  "author": "St4lex",
+  "url": "https://huggingface.co/St4lex/rukopys-qwen3.5-4b-handwriting-lora",
+  "created_at": "2026-12-13T12:37:11.000Z",
+  "updated_at": "2026-12-13T12:37:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "ocr",
+    "handwriting",
+    "image-text-to-text",
+    "conversational",
+    "uk",
+    "dataset:UkrainianCatholicUniversity/rukopys",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 612785162,
+  "storage_human": "613 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

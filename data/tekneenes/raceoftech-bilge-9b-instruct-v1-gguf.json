@@ -5,7 +5,7 @@
   "author": "tekneenes",
   "url": "https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v1-GGUF",
   "created_at": "2026-12-12T06:17:06.000Z",
-  "updated_at": "2026-12-12T06:47:48.000Z",
+  "updated_at": "2026-12-12T08:34:05.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 622,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",

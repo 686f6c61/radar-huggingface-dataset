@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-Strata es una conversión del modelo Qwen4-35B-A3B de Qwen (Alibaba) realizada por el usuario clothes-pin, pensada específicamente para ejecutarse en el motor de inferencia local Strata sobre tarjetas NVIDIA de 24 GB como la RTX 4090. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 35.037.668.480 parámetros totales, del que solo se activa una fracción por token (la nomenclatura A3B indica aproximadamente 3.000 millones de parámetros activos). La innovación principal de esta ficha no es el modelo en sí, sino el empaquetado: los expertos enrutados se almacenan en NVFP4 (formato de coma flotante de 4 bits de NVIDIA) repackados sin pérdida en bloques ggml, mientras el resto de tensores se mantiene en Q8_0 o BF16.
+Qwen4-35B-A3B-NVFP4-Strata es una conversión del cuantizado NVFP4 de RadixArk sobre el modelo base Qwen/Qwen4-35B-A3B, empaquetada específicamente para Strata, un motor de inferencia local que transmite los expertos de un modelo de mezcla de expertos (MoE) a través de la GPU. El autor del empaquetado es el usuario clothes-pin. El objetivo es permitir ejecutar un MoE de 35.037.668.480 parámetros totales en una tarjeta de consumo con 24 GB de VRAM, en concreto una RTX 4090, manteniendo la mayor parte de los pares de expertos en la tarjeta y transmitiendo el resto desde la RAM del sistema.
 
-El modelo resuelve el problema de ejecutar un MoE grande en hardware de consumo: Strata transmite los expertos a través de la GPU manteniendo unos 9.600 de los 10.240 pares de expertos en los 24 GB de VRAM y leyendo el resto desde RAM. El repositorio incluye todo lo necesario para arrancar: el GGUF del modelo (21,5 GB), la tabla de n-gramas PLE en FP8 (20,5 GB), el proyector de visión en BF16 (0,9 GB) y un modelo borrador DFlash2 empaquetado para decodificación especulativa (0,54 GB). Está publicado bajo licencia Apache-2.0 y es relevante ahora porque demuestra que un MoE de 35B con visión y contexto de hasta 1M de tokens puede correr en una única GPU de consumo con un motor especializado.
+La relevancia del modelo es doble. Por un lado, demuestra que el formato NVFP4 (4 bits en coma flotante de NVIDIA, originalmente pensado para hardware Blackwell) puede ejecutarse en tarjetas `sm_89` sin soporte FP4 nativo, porque Strata implementa sus propios kernels para leer los números de 4 bits. Por otro, el paquete incluye un arreglo en la plantilla de chat que mitiga el bucle de razonamiento (thinking loop) característico de Qwen4-35B-A3B, un problema documentado por el autor con evidencia empírica.
+
+El repositorio contiene todo lo necesario para la inferencia: los pesos en formato GGUF con los expertos enrutados en NVFP4 y el resto en Q8_0 o BF16, la tabla de ngramas en FP8, el proyector de visión en BF16, un modelo borrador DFlash2 para decodificación especulativa y dos configuraciones (una petición con contexto de hasta 1M y tres peticiones en paralelo). La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mixture-of-experts (MoE); expertos enrutados en NVFP4, resto Q8_0/BF16; incluye capa de visión y tabla de n-gramas PLE |
+| Arquitectura | Mezcla de expertos (MoE) transformer, según modelo base Qwen4-35B-A3B; formato de pesos "qwen4exp" de Strata |
 | Parametros totales | 35.037.668.480 |
-| Parametros activos | No disponible (la nomenclatura A3B sugiere ~3B activos, sin cifra confirmada en la información) |
-| Longitud de contexto | Hasta 1M tokens (config de una petición); config alternativa para tres peticiones simultáneas |
-| Tipos de cuantizacion | NVFP4 (expertos, grupo 16, escalas E4M3), Q8_0 (atención, expertos compartidos, embeddings, salida), BF16 (proyecciones pequeñas, proyector de visión), FP8 (tabla PLE) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (layout `qwen4exp` de Strata), pack de motor propietario, `.pack` para el borrador DFlash2 |
+| Parametros activos | no disponible (el nombre indica A3B, aproximadamente 3B activos, pero el dato exacto no figura en la informacion proporcionada) |
+| Longitud de contexto | hasta 1M tokens en la configuración de una petición |
+| Tipos de cuantizacion | NVFP4 para expertos enrutados; Q8_0 o BF16 para el resto; tabla de ngramas en FP8; proyector de visión en BF16; borrador DFlash2 en Q8 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (variante "qwen4exp" de Strata), más ficheros auxiliares `.pack` y `.bin` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE. Esta conversión no reentrena ni modifica los pesos: parte del checkpoint BF16 de Qwen y de la cuantización NVFP4 de expertos publicada por RadixArk (receta de NVIDIA Model Optimizer, solo expertos). Los expertos NVFP4 de RadixArk (grupo 16, escalas de bloque E4M3, una escala F32 por experto y proyección) se reempaquetan sin pérdida en bloques NVFP4 de ggml; la verificación con `tools/nvfp4_verify.py` confirma que las 30.720 tensores de escala (1,88 GiB) no tienen bit de signo ni NaN y que expertos muestreados de las capas 0 a 38 se desquantizan bit a bit igual desde el checkpoint y desde el GGUF. El resto de tensores (atención, expertos compartidos, embeddings, salida) proviene de los tensores BF16 del checkpoint, en Q8_0, con las proyecciones pequeñas (hyper-connections, puertas GDN, routers) en BF16.
+El modelo base es Qwen4-35B-A3B, un transformer con mezcla de expertos de aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token (según la nomenclatura A3B). El paquete de clothes-pin no entrena ni modifica los pesos: aplica la cuantización NVFP4 de RadixArk a los expertos enrutados y conserva el resto de componentes en Q8_0 o BF16. El formato resultante, denominado "qwen4exp", está diseñado para que Strata pueda mantener en la GPU aproximadamente 9.600 de los 10.240 pares de expertos y transmitir el resto desde la RAM del sistema.
 
-La tabla de n-gramas PLE en FP8 se copia byte a byte del checkpoint de RadixArk (verificado por SHA-256 de la región de datos, `6f37d85e…`), y el proyector de visión se convierte desde la torre de visión BF16 del checkpoint, con sus 334 tensores idénticos byte a byte al proyector del release GGUF de Unsloth. El modelo borrador DFlash2 de RadixArk se empaqueta con `tools/dflash2_pack.py` para habilitar decodificación especulativa. No se incluye la capa MTP propia del modelo; se usa el borrador DFlash2 en su lugar. No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF/DPO del modelo base en la información proporcionada.
+La innovación técnica principal del paquete no está en los pesos, sino en la plantilla de chat. El autor documenta que Qwen4-35B-A3B puede quedarse atrapado en un bucle de razonamiento: un bloque se llena de cientos de líneas cortas ("Let me go.", "OK.", "Let me write.") y no termina, degradando la sesión. La causa es la reproducción del propio razonamiento anterior del modelo. La plantilla incluida añade 33 líneas que cortan un bloque de razonamiento reproducido en la segunda vez que repite una de sus propias líneas cortas. Según las mediciones del autor, con la plantilla estándar un prompt registrado entraba en bucle en 10 de 30 respuestas, y con la protección en 0 de 30; un bucle que acababa de ocurrir se propagaba al turno siguiente en 20 de 20 respuestas con la plantilla estándar y en 0 de 20 con la protegida. La protección afecta al 0,1% del texto de bloques sanos (2 de 87 en la sesión analizada).
+
+El paquete incorpora además decodificación especulativa mediante el modelo borrador DFlash2 de RadixArk, empaquetado para Strata, y una tabla de ngramas de 20.000 millones de valores en FP8 (19,1 GiB) que el motor mantiene en memoria. Los pesos fuera de la plantilla de chat son idénticos byte a byte a los originales, con sumas de verificación en `SHA256SUMS`.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general (pipeline `text-generation`).
-- Razonamiento multi-paso y conversaciones multi-turno gracias a una ventana de contexto de hasta 1M tokens en la configuración de una petición.
-- Procesamiento de imágenes mediante el proyector de visión incluido (`mmproj-Qwen4-35B-A3B-BF16.gguf`).
-- Decodificación especulativa con el modelo borrador DFlash2, que acelera las respuestas.
-- Soporte de la tabla de n-gramas PLE (20.000 millones de valores) para el mecanismo de predicción del modelo base.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su integración en servidores de inferencia.
+- Generación de texto conversacional multi-turno, con pipeline declarado como text-generation y etiqueta conversational.
+- Razonamiento con modo de pensamiento (thinking), sujeto al arreglo de bucle descrito; las etiquetas think se gestionan en la plantilla de chat.
+- Procesamiento de imágenes mediante el proyector de visión incluido (`mmproj-Qwen4-35B-A3B-BF16.gguf`, BF16, 0,9 GB).
+- Contexto largo de hasta 1M tokens en la configuración de una sola petición.
+- Decodificación especulativa con el borrador DFlash2 para aumentar la velocidad de salida.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local con contexto largo: desplegado con Strata en una RTX 4090, el modelo puede mantener conversaciones multi-turno con hasta 1M tokens de contexto, adecuado para análisis de documentos extensos o historiales largos sin truncar.
-- Análisis de documentos e imágenes: el proyector de visión incluido permite procesar capturas, diagramas o páginas escaneadas junto con texto, útil para extracción de información en flujos de trabajo de oficina.
-- Inferencia privada en estación de trabajo: al ejecutarse íntegramente en local sobre una GPU de consumo, es adecuado para entornos donde los datos no pueden salir del equipo (sanidad, legal, desarrollo propietario).
-- Prototipado de agentes y pipelines de razonamiento: la ventana de contexto de 1M tokens y la decodificación especulativa permiten iterar sobre cadenas de razonamiento largas con latencia reducida.
-- Servicio de tres peticiones concurrentes: la configuración de tres peticiones simultáneas permite atender a un pequeño equipo de desarrollo o a un backend de baja concurrencia sin clúster de GPUs.
-- Evaluación de motores de inferencia alternativos: sirve como banco de pruebas para comparar Strata frente a llama.cpp u otros motores en la ejecución de MoE con expertos transmitidos desde RAM.
-- Generación asistida en herramientas de desarrollo: con endpoints compatibles, puede conectarse a clientes que hablen la API de OpenAI para autocompletado y revisión de código, siempre que se valide su calidad en esa tarea.
+- Inferencia local de un MoE de 35B en una RTX 4090: el paquete está diseñado y probado para ejecutarse en 24 GB de VRAM con unos 55 GB de RAM de sistema, lo que permite disponer de un modelo de gran tamaño en un equipo de sobremesa sin GPUs de centro de datos.
+- Asistentes conversacionales de contexto largo: la configuración de una petición admite hasta 1M tokens, adecuada para mantener historiales extensos o analizar documentos completos en una sola sesión.
+- Análisis de imágenes con texto: el proyector de visión BF16 incluido permite tareas de descripción, extracción de información o pregunta-respuesta sobre imágenes.
+- Despliegue con múltiples usuarios ligeros: la configuración de tres peticiones en paralelo permite atender a varios usuarios simultáneos con un consumo de RAM de 53,2 GB en lugar de 55,0 GB.
+- Evaluación de cuantizaciones NVFP4 en hardware no Blackwell: sirve para medir el rendimiento y la calidad de pesos de 4 bits en tarjetas `sm_89` mediante los kernels propios de Strata.
+- Investigación sobre bucles de razonamiento: el paquete incluye la plantilla estándar, la protegida, el parche y un script de aplicación, lo que facilita reproducir y estudiar el fenómeno del thinking loop en modelos Qwen4.
+- Prototipado de pipelines de generación de texto con decodificación especulativa: el borrador DFlash2 empaquetado permite comparar velocidades con y sin decodificación especulativa en el mismo equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta datos operativos de rendimiento: el motor alcanza un pico de 55,0 GB de RAM con la configuración de una petición y 53,2 GB con la de tres peticiones, sobre un equipo con 93 GB de RAM; la tabla de n-gramas ocupa 19,1 GiB de esa memoria. La construcción del pack del motor tarda 22 segundos en NVMe y escribe 19 GB. No se indican tokens por segundo ni latencia por token.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor únicamente reporta mediciones operativas: el empaquetado del motor tarda 22 segundos en un equipo con NVMe y escribe 19 GB; el motor alcanza un pico de 55,0 GB de RAM con configuración de una petición y 53,2 GB con tres peticiones en un PC de 93 GB; y la protección de la plantilla reduce los bucles de razonamiento de 10 de 30 a 0 de 30 respuestas en el prompt registrado. No se proporcionan cifras de tokens por segundo ni latencias.
 
 ## Requisitos de hardware
 
-- VRAM: 24 GB medidos en una RTX 4090 (`sm_89`); no probado en tarjetas más pequeñas. Con 24 GB, la GPU retiene unos 9.600 de los 10.240 pares de expertos y el resto se lee desde RAM.
-- GPU recomendadas: RTX 4090 (24 GB) como plataforma de referencia; no se requiere hardware FP4 (Blackwell), ya que Strata lee los códigos de 4 bits con sus propios kernels.
-- RAM: unos 55 GB adicionales al sistema (pico medido de 55,0 GB con una petición y 53,2 GB con tres). En equipos con menos RAM libre, el motor lee la tabla de n-gramas desde el SSD en lugar de mantenerla en memoria (no medido).
-- Disco: 43,5 GB de descarga más 19 GB del pack del motor, unos 62 GB en total.
-- Software: Strata 0.2.29 o superior (motor Qwen4 0.1.77), en Linux o Windows; medido en Linux con CUDA 13.0. La versión 0.1.74 carga el modelo pero rechaza el borrador DFlash2.
-- Despliegue: motor Strata mediante `strata serve --config <config>.json`, con configuraciones incluidas para una petición (hasta 1M de contexto) o tres simultáneas, en el puerto 8080 por defecto. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- GPU NVIDIA con 24 GB de VRAM; probado en RTX 4090 (24 GB, `sm_89`). No probado en tarjetas más pequeñas.
+- No se requiere hardware FP4: Strata implementa kernels propios para leer los números de 4 bits.
+- RAM de sistema: aproximadamente 55 GB además del sistema operativo; el pico medido del motor es de 55,0 GB con una petición y 53,2 GB con tres peticiones en un PC de 93 GB.
+- Almacenamiento: 43,5 GB de descarga más un paquete de motor de un solo uso de 19 GB, en total unos 62 GB de disco.
+- Con 24 GB de VRAM se mantienen en la tarjeta aproximadamente 9.600 de los 10.240 pares de expertos; el resto se transmite desde la RAM del sistema. Con menos RAM libre, el motor lee la tabla de ngramas desde SSD (no probado).
+- Software: Strata 0.2.29 o superior (motor Qwen4 0.1.77), en Linux o Windows; probado en Linux con CUDA 13.0. La versión 0.1.74 del motor carga el modelo pero rechaza el borrador DFlash2.
+- Opciones de despliegue: Strata; el paquete no menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI, aunque la plantilla de chat puede pasarse como argumento en servidores que lo soporten (se cita llama.cpp).
+- Latencia y throughput: no disponibles; el autor indica que funciona "a las velocidades mostradas" pero no incluye cifras en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4-Strata (este) | 35,0B totales (MoE) | Hasta 1M tokens | NVFP4 + Q8_0/BF16, GGUF para Strata | Apache-2.0 | Hugging Face, requiere motor Strata |
-| Qwen/Qwen4-35B-A3B (base) | 35,0B totales (MoE) | No disponible | BF16 original | Apache-2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 35,0B totales (MoE) | No disponible | NVFP4 (expertos) | Apache-2.0 | Hugging Face |
-| Release GGUF de Unsloth de Qwen4-35B-A3B | 35,0B totales (MoE) | No disponible | GGUF (algunas proyecciones en 5 y 6 bits) | Apache-2.0 (heredada) | Hugging Face |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-NVFP4-Strata (este) | 35.037.668.480 | hasta 1M (config. una petición) | Apache 2.0 | Hugging Face, requiere Strata |
+| Qwen/Qwen4-35B-A3B (base) | 35.037.668.480 | no disponible | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | no disponible | no disponible | no disponible | Hugging Face |
 
-Los tres primeros comparten pesos base; las diferencias están en el formato y el motor de ejecución. Frente al GGUF de Unsloth, esta conversión mantiene atención, expertos compartidos, embeddings y salida en Q8_0 y las proyecciones pequeñas en BF16, lo que según el autor es más preciso que los tipos de 5 y 6 bits usados en aquellos builds. No se dispone de datos de benchmarks para comparar rendimiento entre ellos.
+No se dispone de datos de benchmarks ni de modelos comparables de otros fabricantes en la información proporcionada, por lo que no es posible comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor Strata: los pesos en layout `qwen4exp` y los packs `.pack` no son cargables por llama.cpp, vLLM, Ollama ni otros motores convencionales.
-- Requisito de RAM elevado: unos 55 GB además del sistema; en equipos con menos memoria el rendimiento se degrada al leer la tabla PLE desde el SSD.
-- Solo probado en RTX 4090 de 24 GB; no hay validación en tarjetas menores ni en otras arquitecturas.
-- No incluye la capa MTP propia del modelo; la decodificación especulativa depende del borrador DFlash2 empaquetado.
-- Riesgo de alucinación inherente a los modelos de lenguaje: no se documentan evaluaciones de fidelidad en la información disponible.
-- Sesgos conocidos: no disponibles; al no publicarse la composición del dataset de entrenamiento del modelo base, no pueden evaluarse.
-- Idiomas soportados: no disponibles; conviene validar el comportamiento en castellano antes de usarlo en producción.
-- Soporte de tool calling y comportamiento agéntico: no documentados en esta ficha.
-- Licencia Apache-2.0 permite uso comercial, pero debe verificarse que las licencias de los artefactos derivados (RadixArk, Unsloth, borrador DFlash2) sean compatibles; todas se declaran Apache-2.0 en la información disponible.
-- El repositorio tiene 0 likes y 743 descargas, con creación y actualización el mismo día (10 de diciembre de 2026): es un artefacto reciente y con poca validación comunitaria.
+- El modelo puede entrar en bucles de razonamiento; la plantilla incluida limita la propagación de un bucle al siguiente turno, pero no impide el primer bucle de una sesión ni actúa sobre una cola de líneas cortas que no se repiten.
+- La protección de la plantilla está siempre activa en Strata, que no pasa argumentos de plantilla por petición; para desactivarla hay que restaurar la plantilla estándar en `pack/tokenizer/chat_template.jinja`.
+- Si se construyó un paquete de motor con el GGUF anterior, hay que reconstruirlo o copiar la nueva plantilla, porque Strata lee la plantilla del paquete y no del GGUF.
+- Requiere hardware específico: GPU NVIDIA con 24 GB de VRAM y unos 55 GB de RAM de sistema; no probado en tarjetas menores ni en configuraciones con poca RAM.
+- Dependencia de un motor concreto (Strata 0.2.29 o superior); no se documenta compatibilidad con otros motores de inferencia.
+- Idiomas soportados no disponibles; no se puede garantizar un comportamiento multilingüe concreto.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; se aplican los del modelo base Qwen4-35B-A3B.
+- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base y del cuantizado de RadixArk antes de desplegar en producción.
+- El rendimiento real (tokens por segundo, latencia) no está cuantificado en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/clothes-pin/Qwen4-35B-A3B-NVFP4-Strata
+- Hugging Face: https://huggingface.co/clothes-pin/Qwen4-35B-A3B-NVFP4-Strata
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización NVFP4 de origen: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Borrador DFlash2 (revisión usada): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/e2d573467f835d61d460885e34eb2b0fdd52f187
+- Cuantizado de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
 - Motor Strata: https://github.com/Niko1221/Strata
-- Guía de instalación de Strata: https://github.com/Niko1221/Strata/blob/main/docs/AI_SETUP.md
+- Documentación de instalación de Strata: https://github.com/Niko1221/Strata/blob/main/docs/AI_SETUP.md
+- Evidencia y materiales del arreglo de bucle: https://github.com/clothespin/qwen4-35b-a3b-looping-fix

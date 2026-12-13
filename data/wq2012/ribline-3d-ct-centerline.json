@@ -44,21 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Prim-ENT ─ Connexion à l'espace numérique de travail",
-      "url": "https://prim-ent.fr/auth/login",
-      "snippet": "Prim-ENT respecte la protection de vos données à caractère personnel. Les informations relatives au RGPD et aux cookies …Read more"
-    },
-    {
-      "title": "Prim-ENT",
-      "url": "https://prim-ent.fr/auth/account-activation",
-      "snippet": "Beneylu School Activation de votre compte enseignant Cette page concerne uniquement les enseignants dont l'école est alimentée …"
-    },
-    {
-      "title": "Prim-ENT",
-      "url": "https://prim-ent.fr/auth/password-reset",
-      "snippet": "Beneylu School Réinitialisation de votre mot de passe Saisissez l' adresse email associée à votre compte Prim-ENT. Vous y …"
-    }
-  ]
+  "sources": []
 }

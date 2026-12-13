@@ -2,91 +2,90 @@
 
 ## Resumen
 
-`namuguru/model-410m-base` es un checkpoint de un modelo de lenguaje de 410 millones de parámetros publicado por el usuario namuguru en Hugging Face. Por los tags asociados (`pretraining`, `training-dynamics`, `checkpoints`), se trata de un artefacto orientado al estudio de la dinámica de entrenamiento: es decir, un punto intermedio o final de un proceso de preentrenamiento, más que un modelo afinado para tareas concretas. No es un modelo instruct ni un chat model, sino una base lingüística en inglés.
+`namuguru/model-410m-base` es un checkpoint de preentrenamiento de tipo base con arquitectura Llama, desarrollado por el usuario namuguru y publicado en Hugging Face con acceso restringido. Con 402.168.832 parametros reales (aproximadamente 410 millones, de ahi el nombre), se situa en la gama de modelos pequenos orientados a experimentacion e investigacion sobre dinamica de entrenamiento mas que a despliegue en produccion. El modelo esta etiquetado como `pretraining` y `training-dynamics`, lo que sugiere que su proposito principal es servir como artefacto de estudio del proceso de entrenamiento, con checkpoints intermedios y registros de TensorBoard asociados.
 
-El modelo está etiquetado únicamente con el idioma `en` y no declara pipeline de inferencia, lo que refuerza la idea de que su propósito es la investigación sobre cómo evoluciona un transformer pequeño durante el preentrenamiento (pérdida, representaciones internas, checkpoints intermedios). Su relevancia actual es limitada para producción, pero puede ser útil para quienes estudian dinámicas de entrenamiento a escala pequeña con recursos de cómputo modestos.
+El repositorio tiene un tamano de 1610 GB, un dato llamativamente grande para un modelo de 402 millones de parametros, lo que indica que contiene multiples checkpoints intermedios, estados del optimizador y registros de entrenamiento, no solo los pesos finales. El modelo esta entrenado exclusivamente en ingles sobre el dataset `namuguru/canopy` y se distribuye bajo licencia `other` con acceso gated, lo que implica que los usuarios deben aceptar condiciones adicionales antes de descargarlo.
 
-La información pública es muy escasa: cero descargas, cero likes, sin model card detallada, licencia genérica "other" y acceso restringido (gated). Cualquier evaluación práctica requiere aceptar las condiciones en Hugging Face y consultar los archivos del repositorio, que no están descritos en la información disponible.
+Por su naturaleza de checkpoint base sin ajuste fino, no dispone de pipeline declarado ni de capacidades de instruccion, tool calling o razonamiento alineado. Su relevancia es fundamentalmente academica: permite analizar la evolucion de las representaciones durante el preentrenamiento en un modelo de escala reducida con arquitectura Llama estandar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, sin confirmar) |
-| Parametros totales | 410M (según el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Llama (transformer decoder-only) |
+| Parametros totales | 402.168.832 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | other (términos no especificados) |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin GGUF publicado) |
+| Idiomas soportados | en (ingles) |
+| Licencia | other (acceso gated, requiere aceptar condiciones) |
+| Formato de pesos | safetensors |
+| Pipeline | no disponible |
+| Dataset de entrenamiento | namuguru/canopy |
+| Tamano del repositorio | 1610 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna más allá de lo que sugiere el nombre (410M de parámetros). Los tags `pretraining` y `training-dynamics` apuntan a un modelo base entrenado desde cero, probablemente con un transformer decoder-only estándar, pero no hay confirmación en la información proporcionada. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset (`namuguru/datasets` aparece como dataset asociado, sin más detalle) ni si se aplicaron fases de RLHF, DPO o SFT.
+La arquitectura es un transformer decoder-only de tipo Llama, la familia de referencia para modelos causales de lenguaje. Con 402 millones de parametros, se encuadra en la misma escala que modelos como GPT-2 medium o Pythia-410M, lo que facilita comparaciones con la literatura existente sobre dinamica de entrenamiento en modelos pequenos.
 
-El interés declarado del autor parece ser el análisis de la dinámica de entrenamiento, lo que sugiere que el repositorio puede contener checkpoints intermedios o artefactos de seguimiento. No obstante, esto no está documentado en la información disponible y no debe asumirse sin verificar los archivos del repositorio.
+El modelo se ha preentrenado sobre el dataset `namuguru/canopy`, un corpus en ingles del propio autor. Las etiquetas del repositorio (`pretraining`, `training-dynamics`, `checkpoints`, `tensorboard`) indican que el objetivo es documentar el proceso de entrenamiento con checkpoints intermedios y registros de TensorBoard, lo que permite estudiar la evolucion de las perdidas, la estabilidad del entrenamiento y la emergencia de capacidades a lo largo del preentrenamiento. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO; al ser un modelo base, es esperable que no las haya. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto en inglés a partir de un prompt, como modelo base (sin ajuste instruct).
-- Capacidad de continuación de texto y modelado de lenguaje.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: solo inglés según los tags.
-- No se documentan capacidades especiales (modo thinking, visión, audio, etc.).
-- No se documenta una ventana de contexto utilizable en producción.
+- Generacion de texto autoregresiva en ingles, propia de un modelo base sin ajuste por instrucciones.
+- Continuacion de texto y modelado de lenguaje causal.
+- Estudio de dinamica de entrenamiento mediante checkpoints intermedios y registros de TensorBoard.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso alineado.
+- Capacidades multilingues limitadas al ingles.
+- No se documentan capacidades especiales como modo de pensamiento (etiquetas think), vision o audio.
 
 ## Casos de uso
 
-- Investigación sobre dinámica de entrenamiento: usar el checkpoint para analizar cómo evolucionan las representaciones o la pérdida en un modelo de 410M durante el preentrenamiento, comparando con otros checkpoints del mismo autor.
-- Experimentos de scaling a pequeña escala: servir como punto de referencia para estudiar el efecto del tamaño y los datos en modelos de menos de 1B de parámetros.
-- Reproducción de pipelines de preentrenamiento: útil para validar recetas de entrenamiento antes de escalar a modelos mayores, dado su reducido coste computacional.
-- Análisis de sesgos y calidad lingüística en modelos base pequeños: permite estudiar qué tipo de texto genera un modelo de 410M sin ajuste instruct en inglés.
-- Fine-tuning académico: punto de partida para tareas de clasificación o generación en inglés con recursos limitados, siempre que la licencia lo permita (requiere revisar los términos "other").
-- Docencia y formación: ejemplo práctico de un modelo base pequeño para explicar conceptos de preentrenamiento, tokenización y evaluación en cursos de NLP.
-
-No se recomienda su uso en producción orientada a usuarios finales sin una evaluación previa, dado que es un modelo base y la documentación es mínima.
+- Investigacion sobre dinamica de entrenamiento: el repositorio incluye checkpoints intermedios y registros de TensorBoard que permiten analizar la evolucion de la perdida y de las representaciones internas a lo largo del preentrenamiento, comparando fases tempranas y tardias.
+- Reproduccion de experimentos academicos: al estar entrenado sobre un dataset publico identificado (`namuguru/canopy`), sirve como referencia para replicar curvas de aprendizaje en modelos de ~400M de parametros.
+- Punto de partida para ajuste fino: al ser un modelo base, puede utilizarse como inicializacion para fine-tuning supervisado en tareas especificas en ingles, aunque su escala limita el rendimiento frente a modelos mayores.
+- Analisis de sesgos y representaciones: permite estudiar que sesgos y asociaciones emergen en un modelo pequeno entrenado exclusivamente con un corpus concreto, util para trabajos de interpretabilidad.
+- Experimentos de cuantizacion y eficiencia: con 402M de parametros, es un banco de pruebas manejable para evaluar tecnicas de compresion y cuantizacion en GPUs de consumo.
+- Docencia y formacion: sirve como ejemplo practico de un pipeline completo de preentrenamiento con checkpoints y tensorboard, adecuado para cursos de aprendizaje automatico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,8-1 GB para los pesos (410M × 2 bytes), más overhead de activaciones y KV cache según contexto.
-- VRAM estimada en cuantización de 8 bits: en torno a 0,4-0,5 GB; en 4 bits, alrededor de 0,2-0,3 GB (estimaciones teóricas, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también funciona en CPU para pruebas.
-- Cabe holgadamente en GPU consumer e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: al no conocerse el formato de pesos, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI. Si los pesos están en safetensors con arquitectura estándar, transformers sería la vía más directa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,6 GB solo para pesos (402M x 4 bytes), mas overhead de activaciones y cache KV.
+- VRAM estimada en fp16/bf16: aproximadamente 0,8 GB para pesos; en int8, unos 0,4 GB.
+- Cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 o incluso en GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: transformers con PyTorch, llama.cpp u Ollama si se generan pesos GGUF (no publicados en el repositorio), y vLLM o TGI para servir en bf16.
+- Latencia y throughput estimados: no disponibles; al ser un modelo de 402M, se espera un throughput alto en GPUs modernas, pero no hay mediciones publicadas.
+- Nota: el repositorio completo ocupa 1610 GB, por lo que la descarga requiere espacio en disco muy superior al de los pesos finales; conviene descargar solo los ficheros safetensors necesarios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| namuguru/model-410m-base | 410M | no disponible | other | gated en HF |
-| Pythia-410M (EleutherAI) | 410M | 2048 | Apache 2.0 | pública en HF |
-| GPT-2 medium (OpenAI) | 355M | 1024 | MIT | pública en HF |
-| OPT-350M (Meta) | 350M | 2048 | OPT-175B license | pública en HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| namuguru/model-410m-base | 402M | no disponible | other (gated) | Hugging Face, acceso restringido | Checkpoint base orientado a dinamica de entrenamiento |
+| Pythia-410M (EleutherAI) | 410M | 2048 | Apache 2.0 | Hugging Face, abierto | Suite de checkpoints para investigacion de dinamica de entrenamiento |
+| GPT-2 medium (OpenAI) | 355M | 1024 | MIT | Hugging Face, abierto | Modelo base de referencia en ingles |
+| TinyLlama-1.1B | 1.1B | 2048 | Apache 2.0 | Hugging Face, abierto | Mayor escala, con ajuste por instrucciones disponible |
 
-La comparación es aproximada: no hay datos de rendimiento del modelo de namuguru que permitan contrastarlo con Pythia-410M, GPT-2 medium u OPT-350M. La principal diferencia práctica es la licencia y la disponibilidad: los alternativos son abiertos y ampliamente documentados, mientras que `model-410m-base` es gated y con licencia "other".
+La comparacion con Pythia-410M es la mas directa: ambos son modelos de ~410M con checkpoints intermedios para estudiar el entrenamiento, pero Pythia ofrece licencia Apache 2.0 y acceso abierto, mientras que este modelo esta gated y bajo licencia `other`. No hay datos de rendimiento publicados para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste instruct: no sigue instrucciones de forma fiable y puede generar texto incoherente o repetitivo.
-- Documentación mínima: sin model card detallada, sin benchmarks y sin especificación de arquitectura ni contexto.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad.
-- Licencia "other": es imprescindible revisar los términos antes de cualquier uso comercial; no se garantiza permiso de uso comercial.
-- Solo inglés: no se espera un rendimiento aceptable en castellano u otros idiomas.
-- Riesgo de sesgos y alucinaciones inherente a un modelo base pequeño entrenado con datos no documentados.
-- Sin garantías de mantenimiento ni soporte por parte del autor.
-- No apto para producción sin una evaluación exhaustiva previa y sin verificar los archivos del repositorio.
+- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene dialogos coherentes sin tecnicas adicionales.
+- Entrenado exclusivamente en ingles; el rendimiento en castellano u otros idiomas sera muy limitado.
+- Riesgo elevado de alucinacion y de generar contenido factualmente incorrecto, comun en modelos base de esta escala.
+- Sesgos potenciales derivados del corpus `namuguru/canopy`, cuya composicion y filtrado no estan documentados en la informacion disponible.
+- Licencia `other` con acceso gated: es imprescindible revisar las condiciones en Hugging Face antes de cualquier uso, incluido el comercial.
+- El repositorio de 1610 GB incluye artefactos de entrenamiento; descargarlo completo es costoso en almacenamiento y ancho de banda.
+- No hay garantias de soporte, mantenimiento ni actualizaciones por parte del autor.
+- No se documentan la longitud de contexto ni los hiperparametros de entrenamiento, lo que dificulta evaluar su idoneidad para tareas de contexto largo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/namuguru/model-410m-base
-- Dataset asociado (referenciado en tags): https://huggingface.co/datasets/namuguru/datasets
-- Perfil del autor: https://huggingface.co/namuguru
-
-No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/namuguru/model-410m-base
+- Dataset de entrenamiento: https://huggingface.co/datasets/namuguru/canopy
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

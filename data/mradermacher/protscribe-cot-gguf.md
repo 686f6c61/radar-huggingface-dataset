@@ -2,49 +2,52 @@
 
 ## Resumen
 
-ProtScribe-CoT-GGUF es la distribucion en formato GGUF del modelo ProtScribe-CoT, un modelo de lenguaje especializado en proteinas desarrollado originalmente por el usuario Hanlard y convertido a cuantizaciones GGUF por mradermacher. Con 456 millones de parametros, se situa en la categoria de modelos pequenos (small language models) orientados a una tarea vertical concreta: el razonamiento encadenado (chain-of-thought) sobre secuencias de proteinas, presumiblemente para tareas de anotacion funcional, generacion de descripciones o razonamiento biologico estructurado.
+ProtScribe-CoT es un modelo de lenguaje especializado en diseno de proteinas y razonamiento cientifico, desarrollado originalmente por el usuario Hanlard y empaquetado en formato GGUF por mradermacher. Se trata de una adaptacion del modelo base Qwen3.5 (segun la etiqueta "qwen3.5" de la model card) orientada a tareas de ingenieria de proteinas con capacidad de razonamiento en cadena de pensamiento (chain-of-thought), lo que le permite descomponer problemas biologicos complejos en pasos intermedios antes de generar una respuesta final.
 
-La relevancia de esta publicacion es fundamentalmente practica: al ofrecer cuantizaciones estaticas en multiples niveles (desde Q2_K hasta Q8_0, pasando por IQ4_XS y f16), el modelo puede desplegarse en hardware modesto, incluyendo GPUs de consumo, algo poco habitual en modelos de dominio cientifico. El repositorio ocupa 1,5 GB e incluye 13 variantes de cuantizacion.
+El modelo cuenta con 9.019.339.264 parametros totales (aproximadamente 9.000 millones), lo que lo situa en la categoria de modelos de tamano medio-grande, adecuado para despliegues en hardware de gama alta pero tambien viable en configuraciones cuantizadas sobre GPUs de consumo. Su relevancia actual radica en la interseccion entre modelos de lenguaje de proposito general y dominios cientificos especializados: el diseno computacional de proteinas es un area donde los LLM pueden asistir en la generacion de secuencias, la prediccion de propiedades y la exploracion de espacios de diseno.
 
-No obstante, la informacion publica es muy limitada: no se especifican licencia, idiomas, pipeline ni detalles de entrenamiento, y el modelo no registra descargas ni interacciones en el momento de la consulta. Esta ficha se limita a los datos verificables disponibles.
+Esta ficha describe la version cuantizada en GGUF publicada por mradermacher, que facilita la ejecucion del modelo mediante llama.cpp y herramientas compatibles, con un rango de cuantizaciones que va desde Q2_K (4,1 GB) hasta f16 (18,2 GB), permitiendo adaptar el modelo a distintos presupuestos de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (deducida del formato safetensors y del pipeline de conversion hf); detalles no disponibles |
-| Parametros totales | 456.010.480 (aproximadamente 456 M) |
+| Arquitectura | Transformer (derivada de Qwen3.5, segun etiquetas de la model card) |
+| Parametros totales | 9.019.339.264 (~9,0 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base original estaria en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base. Por el numero de parametros (456 M) y el formato de publicacion, se trata de un transformer denso de escala pequena, compatible con el pipeline de conversion de Hugging Face a GGUF (convert_type: hf). El nombre "ProtScribe-CoT" sugiere un entrenamiento orientado a razonamiento encadenado sobre proteinas, probablemente con datos de anotacion funcional y secuencias proteicas, pero no se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La informacion disponible indica que ProtScribe-CoT deriva de Qwen3.5, por lo que hereda la arquitectura transformer decoder-only propia de esa familia, con 9.019 millones de parametros. La model card etiqueta el modelo con "chain-of-thought" y "reasoning", lo que sugiere que ha sido ajustado para producir trazas de razonamiento intermedias antes de la respuesta final, un patron habitual en modelos entrenados con datos de tipo CoT (posiblemente mediante supervised fine-tuning sobre cadenas de razonamiento y, potencialmente, RLHF/DPO, aunque esto no se detalla en la informacion proporcionada). La presencia de archivos mmproj en el repositorio GGUF indica que el modelo base incorpora capacidad multimodal (vision), aunque no se especifica que tipo de entradas visuales maneja en el contexto de proteinas.
 
-La innovacion destacable de esta publicacion es la propia cadena de cuantizacion: el autor aplica quantize_version 2 con cuantizacion de tensores de salida (output_tensor_quantised: 1), lo que permite preservar mejor la calidad en los niveles bajos de bits. Se ofrecen 13 variantes, incluyendo IQ4_XS (cuantizacion i-quant de 4 bits con mezcla de escalas), lo que facilita el despliegue en CPU y GPU de gama baja.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni los detalles del proceso de alineacion. El modelo esta especializado en el dominio de diseno de proteinas ("protein-design", "protein-language-model", "protein-engineering"), lo que implica que probablemente fue ajustado sobre corpus de secuencias proteicas, literatura cientifica y datos de estructura/funcion, pero estos extremos no se confirman en la documentacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento encadenado (chain-of-thought) sobre contenido biologico, presumiblemente proteinas.
-- Anotacion y descripcion de secuencias proteicas (deducido del nombre del modelo; no confirmado en la model card).
-- Razonamiento multi-paso mediante etiquetas think (segun la convencion CoT del nombre, no verificado en la documentacion).
-- Soporte de tool calling: no disponible.
-- Capacidades de agente: no disponible.
-- Capacidades multilingues: no disponible.
-- Vision o audio: no disponible.
+- Generacion de texto y razonamiento en cadena de pensamiento (chain-of-thought) para problemas cientificos y de diseno de proteinas.
+- Diseno y analisis de proteinas: generacion de secuencias, evaluacion de propiedades y asistencia en tareas de ingenieria de proteinas.
+- Razonamiento multi-paso orientado a descubrimiento cientifico ("scientific-discovery").
+- Capacidad multimodal: el repositorio incluye archivos mmproj, lo que habilita entrada de imagenes en el modelo base (tipo y alcance no detallados).
+- Soporte de conversacion multi-turno (etiqueta "conversational").
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Idioma: principalmente ingles.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Anotacion funcional de proteinas: el modelo puede generar descripciones textuales de secuencias proteicas y su posible funcion, util en pipelines de curacion de bases de datos biologicas donde se requiere un primer filtro automatico antes de la revision experta.
-- Razonamiento biologico asistido: gracias a su entrenamiento CoT, puede emplearse para generar cadenas de razonamiento que expliquen inferencias sobre estructura-funcion, como borrador para investigadores.
-- Despliegue en entornos con recursos limitados: con cuantizaciones Q4_K_M o IQ4_XS, cabe en GPUs de consumo (8-12 GB) o incluso en CPU, lo que permite ejecutar el modelo en estaciones de trabajo de laboratorio sin infraestructura dedicada.
-- Prototipado rapido en bioinformatica: integrable via llama.cpp u Ollama para experimentar con generacion de texto sobre proteinas antes de escalar a modelos mayores.
-- Educacion y divulgacion: generacion de explicaciones simplificadas sobre secuencias proteicas para materiales docentes, siempre con supervision experta.
-- Preprocesamiento en pipelines de datos: clasificacion o resumen de registros proteicos en lotes, aprovechando el bajo coste de inferencia de un modelo de 456 M.
+- Diseno computacional de proteinas: el modelo puede generar y proponer secuencias de aminoacidos candidatas a partir de especificaciones funcionales o estructurales, sirviendo como primer paso en pipelines de diseno de proteinas antes de la validacion con herramientas especializadas (AlphaFold, Rosetta).
+- Asistencia en ingenieria de proteinas: interpretacion de resultados experimentales y sugerencia de mutaciones dirigidas, aprovechando su ajuste especifico en el dominio y su capacidad de razonamiento paso a paso.
+- Analisis de literatura cientifica: resumen y extraccion de relaciones entre secuencia, estructura y funcion a partir de articulos, gracias a su orientacion a descubrimiento cientifico.
+- Razonamiento cientifico explicable: el modo chain-of-thought permite auditar el proceso de razonamiento del modelo en tareas de biologia computacional, util en entornos de investigacion donde la trazabilidad importa.
+- Prototipado rapido en laboratorios con recursos limitados: las cuantizaciones Q4_K_M (5,8 GB) permiten ejecutar el modelo en una unica GPU de consumo, facilitando experimentos sin infraestructura de datacenter.
+- Educacion y formacion: explicacion paso a paso de conceptos de diseno de proteinas y bioinformatica estructural en ingles.
+- Integracion en asistentes conversacionales de dominio cientifico: su naturaleza conversacional y su compatibilidad con endpoints permiten desplegarlo como servicio de consulta para equipos de biologia.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +55,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,9 GB en f16 (456 M parametros x 2 bytes), unos 0,5 GB en Q4_K_M, unos 0,3 GB en Q2_K.
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI son compatibles con GGUF pero poco eficientes a esta escala.
-- Latencia y throughput: no disponibles; por el tamano, se espera inferencia en tiempo real en CPU moderna y muy rapida en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (aproximada, segun cuantizacion y overhead de contexto):
+  - Q2_K: ~4,1 GB de pesos, ~5-6 GB con contexto.
+  - Q4_K_M: ~5,8 GB de pesos, ~7-8 GB con contexto.
+  - Q8_0: ~9,7 GB de pesos, ~11-12 GB con contexto.
+  - f16: ~18,2 GB de pesos, ~20-22 GB con contexto.
+- GPU de consumo: cabe en RTX 3060 12 GB (Q4_K_M, Q5_K_M, Q6_K), RTX 4070/4080 (hasta Q8_0), RTX 4090 (f16 con margen).
+- GPU profesionales: A100, H100 y L40S para despliegues de produccion con f16 y alta concurrencia.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; para el modelo base en safetensors, vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ProtScribe-CoT-GGUF | 456 M | no disponible | no disponible | GGUF en HF |
-| Modelos especializados en proteinas (p. ej. ProtGPT2, ESM) | variable (35 M - 15 B) | variable | variable | HF / repositorios academicos |
-| Small language models generalistas (p. ej. Qwen2.5-0.5B, SmolLM2-360M) | 0,3-0,5 B | 4k-32k | Apache 2.0 / MIT | HF, GGUF |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Formato |
+|---|---|---|---|---|---|
+| ProtScribe-CoT (este) | ~9,0 B | no disponible | Diseno de proteinas / CoT cientifico | apache-2.0 | GGUF, safetensors (base) |
+| Qwen3.5 (base) | no disponible | no disponible | Proposito general | no disponible | safetensors |
+| Alternativas especializadas en proteinas | no disponible | no disponible | Protein design | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo para ProtScribe-CoT; la comparacion se limita a parametros y disponibilidad.
+No se dispone de informacion suficiente sobre modelos comparables especializados en diseno de proteinas con caracteristicas equiparables (tamano, contexto, licencia) en la documentacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial; contactar con el autor antes de desplegar en produccion.
-- Modelo de 456 M parametros: capacidad de razonamiento limitada frente a modelos mayores; riesgo elevado de alucinacion en tareas biologicas complejas.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en tareas de proteinas.
-- Idiomas no declarados: se desconoce si soporta castellano u otros idiomas distintos del ingles.
-- Contexto desconocido: no se puede planificar el uso con secuencias largas sin verificar la ventana real.
-- Repositorio sin descargas ni likes: ecosistema de validacion practicamente nulo; usar con cautela en produccion.
-- Contenido cientifico: cualquier salida sobre proteinas debe ser revisada por un experto; no apta para decisiones clinicas o experimentales sin validacion.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de un modelo de proposito general, puede heredar sesgos de su corpus de entrenamiento.
+- Riesgo de alucinacion: relevante en dominio cientifico; las secuencias o propiedades de proteinas generadas deben validarse con herramientas especializadas antes de cualquier uso experimental.
+- Cobertura idiomatica limitada: la model card solo declara ingles, por lo que el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no documentada: no se puede planificar el uso con documentos largos sin verificacion empirica.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3.5 y del modelo original Hanlard/ProtScribe-CoT.
+- Es una cuantizacion estatica de terceros (mradermacher): no hay garantia de equivalencia exacta con el modelo original en safetensors; las cuantizaciones Q2_K y Q3_K_M pueden degradar la calidad.
+- Ausencia de benchmarks publicados: no es posible evaluar su rendimiento relativo frente a alternativas sin pruebas propias.
+- El modelo esta orientado a investigacion; no debe emplearse como sustituto de validacion experimental en entornos clinicos o industriales.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/ProtScribe-CoT-GGUF
-- Modelo base: https://huggingface.co/Hanlard/ProtScribe-CoT
+- Modelo base original: https://huggingface.co/Hanlard/ProtScribe-CoT
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#ProtScribe-CoT-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Web del cuantizador: https://www.nethype.de/

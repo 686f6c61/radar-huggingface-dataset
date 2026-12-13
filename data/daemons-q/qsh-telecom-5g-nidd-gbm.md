@@ -2,94 +2,119 @@
 
 ## Resumen
 
-El modelo `qsh-telecom-5g-nidd-gbm` es un clasificador tabular de ataques de red sobre tráfico 5G real, desarrollado por Daemons-Q (Amon Koike) como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación con seguridad cuántica. Se trata de un modelo de gradient-boosted trees que opera sobre 39 características de flujo estadísticas extraídas del dataset 5G-NIDD, y clasifica cada flujo en una de 9 categorías (benigno y 8 tipos de ataque). El modelo se publica en formato ONNX y está pensado para inferencia ligera, incluso en navegador mediante onnxruntime-web.
+qsh-telecom-5g-nidd-gbm es un clasificador tabular de ataques de red para entornos 5G, desarrollado por Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación quantum-safe. El modelo distingue entre 9 clases de tráfico de red (Benign, UDPFlood, HTTPFlood, SlowrateDoS, TCPConnectScan, entre otras) a partir de 46 características estadísticas de flujo extraídas de capturas reales de red 5G. No es un modelo de lenguaje: es un gradient-boosted tree exportado a ONNX para clasificación tabular, pensado para ejecutarse en el navegador mediante onnxruntime-web.
 
-La relevancia actual radica en que aborda un problema de detección de intrusiones en redes 5G con un enfoque pragmático: árboles de decisión potenciados sobre un corpus real de más de 1,2 millones de flujos. Además, la model card documenta un hallazgo metodológico importante: tres identificadores de fila presentes en el dataset (`Unnamed: 0`, `Seq`, `Offset`) actúan como fugas de datos y, si se incluyen, elevan la precisión a 0.9997, lo que cuestiona la validez de ciertos resultados publicados en la literatura. El modelo se publica bajo licencia CC-BY-4.0 y su repositorio tiene actualmente cero descargas y cero likes, lo que indica que es una publicación reciente y poco difundida.
+El modelo se entrenó sobre el dataset público 5G-NIDD (1.215.890 flujos reales y 113 columnas), aunque el autor reporta métricas sobre un subconjunto depurado de 934.361 filas tras eliminar una copia duplicada de tráfico Benign. La model card es inusualmente transparente sobre las limitaciones metodológicas de los benchmarks publicados, y documenta con detalle los problemas de fuga de información (data leakage) del corpus original.
+
+Su relevancia radica en dos aspectos: por un lado, demuestra un pipeline completo de detección de intrusiones en red con despliegue ligero en navegador; por otro, el autor documenta explícitamente que buena parte de las cifras de referencia del dataset 5G-NIDD descansan sobre columnas de posición de fichero (Seq, Offset) que no son features de red legítimas, lo que convierte la ficha en un caso de estudio sobre evaluación rigurosa en seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient-boosted trees (implementacion no especificada) |
-| Parametros totales | no disponible (modelo de arboles, sin parametros de red neuronal) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no aplicable (modelo tabular) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplicable (clasificacion tabular) |
+| Arquitectura | Gradient-boosted trees (GBM) exportado a ONNX |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular, 46 features de entrada) |
+| Tipos de cuantizacion | no disponible (formato ONNX; el autor no documenta cuantizaciones) |
+| Idiomas soportados | no disponible (no procesa texto) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea gradient-boosted trees sobre un conjunto de 39 características de flujo de red. No se especifica la librería concreta (XGBoost, LightGBM o similar) ni la configuración de hiperparámetros. El entrenamiento se realizó sobre el dataset 5G-NIDD (Combined.csv), que contiene 1.215.890 flujos reales de una red 5G de prueba, con 52 columnas originales. De ellas, 13 se descartaron por ser inutilizables: 3 etiquetas, 3 identificadores de fila, 5 columnas idénticas a `Dur` y 2 constantes. Las 39 características restantes se usan para predecir 9 clases con el siguiente desbalance: Benign (477.737), UDPFlood (457.340), HTTPFlood (140.812), SlowrateDoS (73.124), TCPConnectScan (20.052), SYNScan (20.043), UDPScan (15.906), SYNFlood (9.721) e ICMPFlood (1.155).
+El modelo es un conjunto de árboles con boosting de gradiente (gradient-boosted trees) que opera sobre 46 características estadísticas de flujo de red, sin componente neuronal ni atención. Se exporta a formato ONNX para permitir inferencia portable con onnxruntime y onnxruntime-web, lo que habilita su ejecución tanto en servidor como directamente en el navegador del cliente.
 
-La model card documenta un hallazgo crítico: los tres identificadores de fila (`Unnamed: 0`, `Seq`, `Offset`) son contadores que, por sí solos, superan el umbral de fuga de características del proyecto (AUC one-vs-rest de 0.9990, 0.9275 y 0.9502 respectivamente). Al restaurarlos en el mismo modelo, la precisión salta de 0.7610 a 0.9997, lo que sugiere que los resultados publicados de 99.6-99.7% de precisión en este corpus podrían ser reproducibles únicamente con esos contadores. El autor aclara que esto no demuestra que los trabajos citados los usaran, pero lo registra como una cuestión abierta sobre la comparación.
+El entrenamiento se realizó sobre el dataset 5G-NIDD (fichero BTS1_BTS2_fields_preserved.csv), que contiene 1.215.890 flujos reales de 5G con 113 columnas y 9 clases. El autor reporta 934.361 muestras tras eliminar la copia duplicada de Benign, con un reparto estratificado aleatorio y 233.591 muestras de evaluación. No se documenta el número de estimadores, profundidad, tasa de aprendizaje ni la función de pérdida. La innovación destacable no está en la arquitectura, sino en la auditoría metodológica: el autor mide explícitamente el impacto de las columnas de posición de fichero (Unnamed: 0, Rank, Seq, Offset, IdleTime) y demuestra que sin ellas ningún modelo puede superar el 0,7685 de accuracy binaria sobre las filas tal como se publicaron.
 
 ## Capacidades
 
-- Clasificacion de flujos de red 5G en 9 clases (benigno y 8 tipos de ataque: UDPFlood, HTTPFlood, SlowrateDoS, TCPConnectScan, SYNScan, UDPScan, SYNFlood, ICMPFlood).
-- Inferencia sobre caracteristicas estadisticas de flujo (39 features), sin necesidad de procesamiento de lenguaje ni vision.
-- Soporte para ejecucion en entornos ligeros gracias al formato ONNX, incluyendo navegador via onnxruntime-web.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni soporte multilingue, al ser un modelo tabular especializado.
+- Clasificación multiclase de tráfico de red en 9 categorías de ataque y tráfico benigno.
+- Detección de ataques de denegación de servicio (UDPFlood, HTTPFlood, SlowrateDoS) y de escaneo de conexiones (TCPConnectScan).
+- Inferencia en navegador mediante onnxruntime-web, sin necesidad de backend.
+- Procesamiento de 46 features tabulares por muestra, con throughput medido de 233.591 evaluaciones en 134,3 segundos (aproximadamente 1.739 muestras por segundo).
+- Integración en pipelines de orquestación quantum-safe (proyecto QSMPC-QKD-QHE-AI-Hybrid).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es un clasificador tabular puro.
 
 ## Casos de uso
 
-- Deteccion de intrusiones en redes 5G en tiempo real: el modelo puede integrarse en un pipeline de monitorizacion de trafico para clasificar flujos entrantes y alertar sobre ataques como UDPFlood o SYNScan. Su baja latencia (inferencia con arboles en ONNX) permite evaluar miles de flujos por segundo en CPU.
-- Analisis forense de trafico capturado: dado un archivo de flujos 5G, el modelo puede etiquetar cada flujo para reconstruir un incidente de seguridad, ayudando a identificar patrones de ataque y vectores de compromiso.
-- Evaluacion de calidad de datasets de intrusion: el hallazgo sobre las fugas de datos convierte al modelo en una herramienta para auditar otros datasets de red, comprobando si contienen identificadores de fila que inflan artificialmente las metricas.
-- Sistema de alerta temprana en infraestructuras 5G privadas: desplegado en un servidor edge con ONNX Runtime, puede clasificar trafico en tiempo real y disparar respuestas automatizadas (bloqueo de IP, limitacion de ancho de banda) ante ataques de denegacion de servicio.
-- Investigacion academica sobre deteccion de intrusiones: el modelo sirve como baseline reproducible para comparar nuevas tecnicas de clasificacion sobre 5G-NIDD, con la ventaja de que su configuracion y metricas estan documentadas de forma transparente.
-- Demostracion de orquestacion con seguridad cuantica: dentro del proyecto QSMPC-QKD-QHE-AI-Hybrid, este modelo actua como la ruta en claro (plaintext) para el caso de uso `telecom_ids`, mientras que la ruta cifrada usa un estudiante destilado. Puede usarse para validar el funcionamiento del orquestador.
+- Detección de intrusiones en redes 5G en tiempo real: el modelo clasifica flujos individuales a partir de estadísticas agregadas, adecuado para despliegue en el plano de datos con latencia de milisegundos por muestra.
+- Monitorización en el navegador: al ejecutarse con onnxruntime-web, permite construir paneles de seguridad que clasifiquen tráfico capturado sin enviar datos a un servidor, útil en entornos con requisitos de privacidad.
+- Filtrado previo en SOC (Security Operations Center): como clasificador de primera línea para etiquetar flujos sospechosos antes de escalar a analistas humanos, aprovechando su bajo coste computacional.
+- Prototipado de investigación en seguridad 5G: sirve como baseline reproducible sobre 5G-NIDD con métricas documentadas y advertencias explícitas sobre fugas de información.
+- Validación de pipelines de captura: la discrepancia entre las métricas sobre filas publicadas (0,7616 sin identificadores) y filas depuradas (0,9979) permite auditar si un sistema de captura está introduciendo columnas de posición de fichero.
+- Demostración de orquestación quantum-safe: integrado en el proyecto QSMPC-QKD-QHE-AI-Hybrid como caso de uso de clasificación de telecomunicaciones dentro de un flujo con criptografía post-cuántica.
+- Evaluación comparativa de modelos de detección: sus métricas detalladas (accuracy agregada, macro F1, baseline de mayoría, contrafactual de fuga) permiten comparar clasificadores tabulares sobre el mismo corpus.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona las siguientes metricas medidas sobre el conjunto de evaluacion (n_eval = 303.973):
-
 | Metrica | Valor |
 |---|---|
-| aggregate_accuracy | 0.760946 |
-| macro_f1 | 0.926439 |
-| leak_counterfactual_accuracy | 0.999724 |
-| leak_counterfactual_accuracy_gain | 0.238778 |
-| leak_counterfactual_macro_f1 | 0.999494 |
-| majority_baseline | 0.392911 |
+| aggregate_accuracy | 0,997932 |
+| macro_f1 | 0,997244 |
+| leak_counterfactual_accuracy | 0,999987 |
+| leak_counterfactual_accuracy_gain | 0,002055 |
+| leak_counterfactual_macro_f1 | 0,99977 |
+| majority_baseline | 0,489468 |
 | n_classes | 9 |
 | n_classes_predicted | 9 |
-| n_eval | 303973 |
-| n_features | 39 |
-| n_samples | 1215890 |
-| wall_clock_s | 93.9 |
+| n_eval | 233.591 |
+| n_features | 46 |
+| n_samples | 934.361 |
+| wall_clock_s | 134,3 |
 
-El autor compara con dos publicaciones sobre 5G-NIDD: Wang, Fok y Thing reportan 99.61% de precisión para una CNN y 99.71% para una híbrida cuántico-clásica Quan-ConvCNN. Sin embargo, advierte que esas cifras son precisiones (accuracy), mientras que este modelo se evalúa con macro F1, y que el corpus tiene dos clases mayoritarias que suman el 76.9% de las filas, por lo que la precisión no es un comparador adecuado. Además, demuestra que con los tres contadores de fila restaurados, un modelo idéntico alcanza 0.9997 de precisión, lo que reproduce el rango publicado. No se proporcionan resultados de otros benchmarks estándar (MMLU, HumanEval, etc.) porque no aplican a un modelo tabular.
+Anclas publicadas sobre 5G-NIDD (no comparaciones directas, según el autor):
+
+| Referencia | Metrica | Valor | Tarea |
+|---|---|---|---|
+| Wang, Fok & Thing (CNN clásica) | accuracy | 99,61 % | binaria benigno/malicioso |
+| Wang, Fok & Thing (Quan-ConvCNN híbrida) | accuracy | 99,71 % | binaria benigno/malicioso |
+| Samarakoon et al. (random forest, arXiv:2212.01298) | accuracy | 99,48 % | 9 clases, top-10 features |
+| BiTAD (Future Internet 17(11):482) | accuracy | 90,47 % | multiclase |
+| Este modelo (filas publicadas, sin identificadores) | accuracy | 0,7616 | binaria |
+| Este modelo (filas publicadas, con IdleTime) | accuracy | 0,9829 | binaria |
+| Este modelo (28 inputs de Wang et al., con Offset) | accuracy | 0,9599 | binaria |
+| Este modelo (28 inputs de Wang et al., sin Offset) | accuracy | 0,7643 | binaria |
+| Este modelo (validación cruzada entre estaciones base, con copias) | accuracy | 0,4199 / 0,6059 | binaria |
+| Este modelo (validación cruzada entre estaciones base, sin copias) | accuracy | 0,9973 / 0,9877 | binaria |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: al ser un modelo de gradient-boosted trees en ONNX, no requiere GPU. El consumo de memoria es mínimo (el tamaño del repositorio es 0.0 GB, lo que sugiere un archivo de pocos kilobytes).
-- VRAM estimada: 0 GB (no se necesita VRAM; puede ejecutarse en CPU).
-- GPU recomendada: ninguna; cualquier CPU moderna es suficiente.
-- Compatible con hardware de bajo consumo: Raspberry Pi, edge gateways, routers con capacidad de cómputo.
-- Opciones de despliegue: ONNX Runtime (Python, C++, JavaScript), onnxruntime-web para navegador, o cualquier runtime ONNX compatible. También puede convertirse a otros formatos si se requiere.
-- Latencia y throughput: no se especifican mediciones, pero por la naturaleza del modelo (árboles sobre 39 features) se espera una inferencia en el orden de microsegundos por muestra en CPU moderna, permitiendo procesar decenas de miles de flujos por segundo.
+- VRAM estimada: no aplica; el modelo es tabular y se ejecuta en CPU. El tamaño del repositorio es de 0,0 GB según Hugging Face, lo que sugiere un artefacto ONNX muy pequeño (decenas de MB como máximo).
+- GPU recomendadas: ninguna necesaria; funciona en CPU convencional y en navegador.
+- Compatibilidad con GPU de consumo: irrelevante, no requiere aceleración gráfica.
+- Opciones de despliegue: onnxruntime (servidor), onnxruntime-web (navegador), y cualquier runtime compatible con ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos tabulares.
+- Latencia y throughput: 233.591 evaluaciones en 134,3 segundos, aproximadamente 1.739 muestras por segundo en el entorno de medida del autor (hardware no especificado).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (clasificación de intrusiones en 5G con gradient boosting sobre 39 features) en la documentación proporcionada. Las publicaciones citadas (CNN y Quan-ConvCNN) son arquitecturas de redes neuronales, no directamente comparables en parámetros ni en métrica (usan accuracy, no macro F1). Por tanto, no se puede establecer una comparativa cuantitativa fiable.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| qsh-telecom-5g-nidd-gbm | GBM sobre ONNX | no disponible | no aplica | macro F1 0,9972 (9 clases, filas depuradas) | CC-BY-4.0 | Hugging Face |
+| Random forest de Samarakoon et al. | Random forest | no disponible | no aplica | accuracy 99,48 % (9 clases, top-10 features) | según paper | Publicación académica |
+| BiTAD | no disponible | no disponible | no aplica | accuracy 90,47 % (multiclase) | según paper | Publicación académica |
+| CNN de Wang, Fok & Thing | CNN | no disponible | no aplica | accuracy 99,61 % (binaria) | según paper | Publicación académica |
+| Quan-ConvCNN de Wang, Fok & Thing | Híbrido cuántico-clásico | no disponible | no aplica | accuracy 99,71 % (binaria) | según paper | Publicación académica |
+
+Las cifras no son directamente comparables: el autor advierte que las anclas binarias y las multiclase usan métricas distintas (accuracy frente a macro F1) y que las filas de evaluación difieren (filas publicadas frente a filas depuradas).
 
 ## Limitaciones y advertencias
 
-- Fuga de datos documentada: el dataset 5G-NIDD contiene tres identificadores de fila que, si se incluyen como características, inflan artificialmente la precisión hasta 0.9997. El modelo aquí presentado los excluye, pero cualquier usuario que trabaje con el dataset debe ser consciente de este riesgo.
-- La precisión agregada (0.7609) puede resultar engañosa; el autor recomienda leer la macro F1 (0.9264) y las métricas por clase, ya que el corpus está muy desbalanceado (dos clases mayoritarias suman el 76.9%).
-- El modelo solo clasifica flujos a nivel de red; no cubre ataques a otras capas (aplicación, transporte, etc.) ni tiene capacidades de análisis de contenido.
-- No se especifican los hiperparámetros exactos del gradient boosting, lo que dificulta la reproducibilidad completa.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero el modelo forma parte de un proyecto mayor (QSMPC-QKD-QHE-AI-Hybrid) con posibles dependencias adicionales; se debe revisar la licencia del repositorio completo.
-- No hay información sobre sesgos específicos, pero al estar entrenado con tráfico de una única red 5G de prueba, su generalización a otras redes o entornos puede verse limitada.
-- El repositorio tiene 0 descargas y 0 likes; es una publicación reciente sin validación externa.
+- El modelo es un clasificador tabular, no un modelo de lenguaje: no genera texto, no razona y no admite instrucciones en lenguaje natural.
+- Riesgo de fuga de información en el corpus original: sobre las 1.215.890 filas tal como se publicaron, ningún modelo que use solo features de red puede superar 0,7685 de accuracy binaria, porque una columna de posición de fichero (Offset) distingue las dos copias del mismo ataque etiquetadas de forma contradictoria.
+- Las métricas de 0,9979 se obtuvieron sobre filas depuradas y con un reparto aleatorio estratificado; no reflejan el rendimiento en generalización a estaciones base no vistas (0,4199 y 0,6059 con las copias presentes, 0,9973 y 0,9877 sin ellas).
+- El autor declara explícitamente que este es un modelo en texto plano: ningún camino de código lo evalúa bajo cifrado, pese a las etiquetas quantum-safe y privacy-preserving del repositorio.
+- Sesgos conocidos: no documentados, aunque la composición del dataset (9 clases con fuerte desbalanceo, baseline de mayoría de 0,4895) puede favorecer las clases mayoritarias.
+- Limitaciones de idioma: no aplica, pero la model card está en inglés y no hay documentación en castellano.
+- Licencia CC-BY-4.0: permite uso comercial con atribución obligatoria a Y. Siriwardhana et al. y al dataset 5G-NIDD (doi:10.23729/e80ac9df-d9fb-47e7-8d0d-01384a415361).
+- Para producción: la validación cruzada entre estaciones base muestra una caída drástica del rendimiento, por lo que no debe desplegarse en redes distintas de las de entrenamiento sin revalidación.
+- Cero descargas y cero likes en Hugging Face: no hay evidencia de uso comunitario ni de validación independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Daemons-Q/qsh-telecom-5g-nidd-gbm
-- Proyecto QSMPC-QKD-QHE-AI-Hybrid: https://github.com/thedaemon-wizard/QSMPC-QKD-QHE-AI-Hybrid
-- Dataset 5G-NIDD (DOI): https://doi.org/10.23729/e80ac9df-d9fb-47e7-8d0d-01384a415361
-- Paper descriptivo del dataset: Y. Siriwardhana et al., "Descriptor: 5G Wireless Network Intrusion Detection Dataset (5G-NIDD)", IEEE Data Descriptions, doi:10.1109/IEEEDATA.2025.3592888
-- Repositorio del dataset en GitHub: https://github.com/yushan1986/5g-nidd
-- Página del autor en Hugging Face: https://huggingface.co/Daemons-Q
+- Repositorio del proyecto QSMPC-QKD-QHE-AI-Hybrid: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
+- Paper del dataset 5G-NIDD (Samarakoon et al.): https://arxiv.org/abs/2212.01298
+- DOI del dataset 5G-NIDD: https://doi.org/10.23729/e80ac9df-d9fb-47e7-8d0d-01384a415361
+- Descriptor del dataset (IEEE Data Descriptions): doi:10.1109/IEEEDATA.2025.3592888
+- Referencia BiTAD: Future Internet 17(11):482

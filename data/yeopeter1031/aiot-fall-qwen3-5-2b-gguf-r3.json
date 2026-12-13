@@ -5,7 +5,7 @@
   "author": "yeopeter1031",
   "url": "https://huggingface.co/yeopeter1031/aiot-fall-qwen3.5-2b-gguf-r3",
   "created_at": "2026-12-11T08:35:28.000Z",
-  "updated_at": "2026-12-11T08:36:59.000Z",
+  "updated_at": "2026-12-13T09:31:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 198,
+  "downloads_30d": 339,
   "trending_score": 0,
   "parameters": 1942653248,
   "parameters_human": "1.94B",

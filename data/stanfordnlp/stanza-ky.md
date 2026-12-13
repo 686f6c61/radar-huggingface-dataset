@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Stanza-ky es el paquete de modelos de procesamiento del lenguaje natural para kirguís (ky) desarrollado por el Stanford NLP Group dentro del proyecto Stanza. No se trata de un modelo generativo de lenguaje, sino de una colección de modelos especializados en tareas de análisis lingüístico: tokenización, etiquetado morfosintáctico (POS), lematización, análisis de dependencias sintácticas y reconocimiento de entidades nombradas (NER). El repositorio se publica a través de la librería Stanza y se distribuye con licencia Apache 2.0.
+Stanza para kirguís (ky) es el paquete de modelos de procesamiento del lenguaje natural que el proyecto Stanza de la Universidad de Stanford publica para el análisis lingüístico de esta lengua túrquica. No se trata de un modelo generativo ni de un LLM conversacional, sino de una colección de modelos especializados de etiquetado (token classification) que cubren tareas como tokenización, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas, todo ello bajo una única interfaz.
 
-El modelo resuelve el problema del análisis lingüístico automático para una lengua de bajos recursos como el kirguís, un idioma túrquico hablado principalmente en Kirguistán. Stanza proporciona una cadena de procesamiento completa (pipeline) que va desde el texto en bruto hasta la estructura sintáctica y las entidades, empleando arquitecturas neuronales basadas en redes recurrentes y embeddings contextuales. Es relevante para investigadores y desarrolladores que necesitan herramientas de NLP para lenguas túrquicas con calidad de estado del arte y una API unificada.
+El paquete se distribuye como un repositorio de 4,2 GB que agrupa los distintos componentes del pipeline de Stanza en su versión 1.16.0, publicada en agosto de 2023 y actualizada por última vez en diciembre de 2026. Está desarrollado y mantenido por el grupo Stanford NLP y se libera con licencia Apache 2.0, lo que permite su uso comercial sin restricciones adicionales.
 
-El paquete tiene un tamaño de repositorio de 4,2 GB, lo que refleja la inclusión de embeddings y pesos de múltiples componentes del pipeline. La versión indexada en Hugging Face se actualizó por última vez en diciembre de 2026 y acumula un uso reducido (13 descargas, 1 like), coherente con su carácter de recurso especializado para una lengua concreta.
+Su relevancia radica en que ofrece un procesamiento lingüístico de calidad estado del arte para un idioma con recursos limitados como el kirguís, integrándose en una librería unificada que soporta más de 70 lenguas con la misma API. Para desarrolladores e investigadores que necesiten analizar texto en kirguís (segmentación, morfología, sintaxis o entidades), este paquete evita tener que entrenar modelos propios desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline neuronal de Stanza: tokenizador, etiquetador POS, lematizador, parser de dependencias y NER (redes recurrentes con embeddings) |
+| Arquitectura | Pipeline de modelos neuronales de etiquetado (token classification); arquitectura interna no detallada en la model card |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento a nivel de frase/oración) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch nativos de Stanza) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | kirguís (ky) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos PyTorch gestionados por la librería Stanza (no safetensors ni GGUF) |
+| Formato de pesos | no disponible (repositorio de 4,2 GB gestionado por la librería Stanza) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de análisis lingüístico que encadena varios modelos neuronales especializados. Para cada idioma, el paquete incluye un tokenizador, un etiquetador de partes de la oración y rasgos morfológicos, un lematizador, un parser de dependencias y un reconocedor de entidades nombradas. La arquitectura subyacente combina embeddings de palabras (incluyendo vectores preentrenados específicos del idioma cuando están disponibles) con redes neuronales recurrentes (BiLSTM) y capas de atención para las tareas de etiquetado y parsing. Esta es la arquitectura descrita de forma general en el paper de Stanza (Qi et al., 2020).
+Stanza es una colección de herramientas de análisis lingüístico que encadena varios modelos neuronales especializados: tokenización, lematización, etiquetado POS, análisis morfológico y de dependencias, y reconocimiento de entidades nombradas. Cada componente se entrena de forma supervisada sobre corpus anotados del idioma correspondiente. La model card no especifica la arquitectura interna concreta (tipo de red, tamaño, número de capas) ni el volumen o composición exacta de los datos de entrenamiento empleados para la variante kirguís.
 
-Los detalles concretos sobre el número de tokens de entrenamiento, la composición del corpus kirguís y si se aplicaron técnicas de ajuste fino o regularización específicas no están disponibles en la información proporcionada. El modelo se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que indica que los pesos se derivan de los modelos oficiales de Stanza publicados por el grupo de Stanford.
+El paquete corresponde a la versión 1.16.0 del proyecto y se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que garantiza consistencia entre las distintas lenguas publicadas. No se documentan en la información disponible detalles sobre RLHF, DPO ni innovaciones técnicas específicas de decodificación.
 
 ## Capacidades
 
-- Tokenización de texto en kirguís.
-- Etiquetado de partes de la oración (POS tagging) y rasgos morfológicos.
-- Lematización de formas superficiales.
-- Análisis de dependencias sintácticas (dependency parsing).
+- Tokenización y segmentación de texto en kirguís.
+- Lematización: reducción de formas flexionadas a su lema.
+- Etiquetado morfosintáctico (POS tagging) según el esquema universal de Stanza.
+- Análisis de dependencias sintácticas (parseo de árboles).
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto en bruto hasta estructura lingüística completa mediante un pipeline unificado.
-- Integración con la API de Stanza en Python.
-- No incluye generación de texto, razonamiento, código ni capacidades multimodales.
-- No soporta tool calling ni comportamiento de agente.
-- Capacidad monolingüe: únicamente kirguís.
+- Interfaz unificada vía la librería Stanza, con la misma API que el resto de lenguas soportadas.
+- No incluye generación de texto, razonamiento, código, matemáticas ni capacidades multimodales.
+- No soporta tool calling ni flujos de agentes.
 
 ## Casos de uso
 
-- Análisis lingüístico de corpus en kirguís: investigadores pueden procesar colecciones de texto kirguís para obtener anotaciones morfosintácticas y sintácticas que sirvan de base para estudios tipológicos o de lingüística de corpus.
-- Construcción de treebanks anotados: el parser de dependencias permite generar anotaciones sintácticas automáticas que luego pueden revisarse manualmente para crear recursos de entrenamiento.
-- Extracción de entidades en documentos kirguís: el componente NER permite identificar nombres de personas, organizaciones y lugares en textos administrativos o periodísticos.
-- Preprocesamiento para sistemas de búsqueda o recuperación de información: la tokenización y lematización mejoran la normalización de términos en índices de búsqueda para contenido en kirguís.
-- Análisis de sentimiento o clasificación de texto: las representaciones lingüísticas generadas (POS, dependencias, lemas) pueden alimentar clasificadores posteriores en tareas de análisis de opiniones en kirguís.
-- Enseñanza de lenguas asistida por ordenador: la anotación gramatical automática puede emplearse para generar ejercicios o resaltar estructuras sintácticas en materiales didácticos de kirguís.
-- Digitalización y estructuración de archivos: procesar documentos kirguís escaneados y convertirlos en texto anotado con estructura gramatical para su archivado y consulta.
+- Análisis lingüístico de corpus en kirguís: investigadores que necesiten anotar morfología y sintaxis de textos kirguises pueden ejecutar el pipeline completo de Stanza para obtener árboles de dependencias y etiquetas POS de forma automática.
+- Construcción de pipelines de NLP multilingüe: al compartir API con el resto de lenguas de Stanza, permite integrar el kirguís en sistemas que ya procesan otras lenguas sin reescribir el código.
+- Extracción de entidades en documentos: útil para identificar nombres de personas, organizaciones y lugares en textos periodísticos o administrativos en kirguís.
+- Preprocesamiento para búsqueda y recuperación: la tokenización y lematización facilitan la indexación y normalización de texto kirguís en motores de búsqueda.
+- Análisis de opiniones y minería de texto: el etiquetado POS y las dependencias permiten construir reglas o features para tareas posteriores de clasificación.
+- Enseñanza e investigación del kirguís: generación de anotaciones lingüísticas para materiales didácticos o estudios comparativos de lenguas túrquicas.
+- Normalización de datos para entrenamiento de modelos propios: servir como anotador automático para crear corpus etiquetados de kirguís.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el paquete completo ocupa 4,2 GB en disco, por lo que la inferencia en CPU es viable para lotes pequeños.
-- GPU recomendadas: no se especifican; al tratarse de modelos recurrentes de tamaño moderado, una GPU consumer como una RTX 3060 o superior es suficiente para procesar lotes con baja latencia.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 4-8 GB de VRAM, aunque el dato exacto no está disponible.
-- Opciones de despliegue: la librería Stanza (Python) es el método oficial; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. El repositorio ocupa 4,2 GB en disco, pero el consumo en memoria de inferencia no se documenta.
+- GPU recomendadas: no especificadas. Al tratarse de modelos de etiquetado de tamaño moderado, es probable que funcionen en GPU de gama media, pero no hay datos oficiales.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: la vía oficial es la librería Stanza (Python), que gestiona la descarga y ejecución de los modelos. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Idioma | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-ky | Kirguís | Tokenización, POS, lematización, dependencias, NER | Apache 2.0 | Hugging Face / Stanza |
-| spaCy (modelos para lenguas túrquicas) | Varias (p. ej. turco) | Tokenización, POS, dependencias, NER | MIT (librería) / modelos con licencias variables | spaCy |
-| UDPipe (modelos UD) | Multilingüe, incluido kirguís en UD | Tokenización, POS, lematización, dependencias | Modelos UD con licencias variables | LINDAT / GitHub |
+| Stanza ky (este modelo) | kirguís | Tokenización, POS, lematización, dependencias, NER | Apache 2.0 | Hugging Face / Stanza |
+| spaCy modelos para lenguas túrquicas | varias (no kirguís confirmado) | Tokenización, POS, dependencias, NER | MIT (librería) | spaCy |
+| UDPipe modelos para kirguís | kirguís (según corpus UD) | Tokenización, POS, dependencias | varía según modelo | LINDAT |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a cobertura de tareas y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo procesa kirguís; no admite otros idiomas.
-- No es un modelo generativo: no puede producir texto, razonar ni responder preguntas.
-- Riesgo de errores en la anotación: como todo modelo estadístico, puede producir etiquetas POS, lemas o dependencias incorrectas, especialmente en texto ruidoso o dominios alejados del corpus de entrenamiento.
-- Cobertura limitada de NER: el rendimiento en entidades puede ser inferior al de lenguas con más recursos.
-- Sesgos: no se documentan sesgos específicos, pero los corpus de entrenamiento pueden reflejar dominios y registros concretos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, siempre que se conserve el aviso de licencia y la atribución.
-- Tamaño del repositorio elevado (4,2 GB), lo que puede complicar su despliegue en entornos con almacenamiento limitado.
-- No se garantiza compatibilidad con versiones futuras de Stanza sin revisar la documentación oficial.
+- No es un modelo generativo: no puede producir texto, responder preguntas ni razonar; solo realiza tareas de etiquetado lingüístico.
+- Cobertura limitada al kirguís: no procesa otros idiomas.
+- Riesgo de errores en texto ruidoso, informal o con ortografía no estándar, habitual en modelos entrenados sobre corpus anotados.
+- No se documentan sesgos específicos, pero los corpus de entrenamiento pueden reflejar sesgos de la fuente (dominios periodísticos, religiosos o literarios).
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los corpus subyacentes si se redistribuyen los pesos.
+- El repositorio es grande (4,2 GB) y requiere descarga completa del paquete para su uso.
+- No se especifican límites de longitud de entrada ni comportamiento con documentos muy largos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-ky
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub: https://github.com/stanfordnlp/stanza
 - Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

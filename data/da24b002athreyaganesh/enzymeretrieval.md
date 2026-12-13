@@ -2,94 +2,89 @@
 
 ## Resumen
 
-`da24b002athreyaganesh/enzymeretrieval` es un repositorio publicado en Hugging Face que contiene el modelo de arranque (*starter*) de la tarea de recuperación de números EC del reto Leak CURBER. No se trata de un modelo de lenguaje ni de una red neuronal entrenada: el peso incluido es un baseline de frecuencia que ignora por completo la entrada y predice, para cada reacción, el número EC más frecuente del conjunto de entrenamiento. El repositorio aporta sobre todo la infraestructura de envío: `Dockerfile`, `predict.py`, `train.py`, `inputs.py` y `requirements.txt`, pensados para que el participante los sustituya por su propio modelo.
+Enzymeretrieval es un modelo de inicio (starter model) publicado por el usuario da24b002athreyaganesh en Hugging Face para la tarea de recuperación de números EC (Enzyme Commission) a partir de reacciones químicas representadas como SMILES. No se trata de un modelo de lenguaje generativo al uso, sino de un artefacto de referencia para participar en la competición Leak CURBER, una iniciativa de evaluación que plantea predecir la clasificación enzimática de una reacción química.
 
-El problema que aborda la tarea es la anotación automática de enzimas a partir de la reacción química expresada en SMILES de reacción (`rxn_smiles`). La entrada es un fichero Parquet con las columnas `id` y `rxn_smiles`; la salida es un JSON Lines con `id` y una lista de hasta 10 números EC ordenados de mejor a peor, de los cuales solo el primero puntúa. La evaluación se realiza en un contenedor sin GPU ni red, con 2 vCPU, 16 GB de RAM y un límite de 10 minutos para todos los inputs.
+El modelo recibe un fichero Parquet con las columnas `id` y `rxn_smiles` y debe devolver, para cada identificador único, una lista ordenada de números EC. La evaluación se realiza sobre precisión top-1 en los niveles L4, L3, L2 y L1 de la jerarquía EC, ordenando por L4. El baseline incluido ignora por completo la entrada y predice siempre el EC más frecuente del conjunto de entrenamiento, por lo que sirve únicamente como punto de partida reproducible y como plantilla de empaquetado (Dockerfile, `predict.py`, `requirements.txt`).
 
-Su relevancia es logística y metodológica: fija el contrato de datos, el formato de salida, las reglas de agrupación de inputs duplicados y el esquema de puntuación (acierto top-1 a niveles EC L1–L4, con ordenación por L4 y crédito parcial 1/n cuando un input tiene varios EC registrados). Para un desarrollador o investigador que evalúe modelos, es el punto de partida reproducible del leaderboard, no un modelo con capacidades de inferencia semántica propias.
+La relevancia del repositorio es fundamentalmente práctica: define el contrato de entrada/salida, las restricciones de ejecución (CPU, 2 vCPU, 16 GB de RAM, 10 minutos, sin red) y el flujo de envío al leaderboard. No se dispone de información sobre arquitectura de red neuronal, parámetros, contexto o datos de entrenamiento del modelo en sí, más allá de que es un baseline estadístico basado en frecuencias.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el baseline incluido no es una red neuronal; es una tabla de frecuencias EC) |
-| Parametros totales | no disponible (no aplica a una tabla de frecuencias; el repositorio ocupa 0,5 GB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (la tarea no define ventana de contexto; la entrada es una reacción SMILES por registro) |
-| Tipos de cuantizacion | no disponible (el baseline no se cuantiza; los pesos son un JSON de frecuencias) |
-| Idiomas soportados | no disponible (la tarea no es lingüística; trabaja con SMILES de reacción) |
-| Licencia | no disponible para el repositorio del modelo; el vocabulario EC procede de ExPASy ENZYME, release 02-Sep-2026, bajo CC BY 4.0 de SIB |
-| Formato de pesos | JSON (`weights/baseline.json`), junto con `Dockerfile`, `predict.py`, `train.py`, `inputs.py` y `requirements.txt` |
+| Arquitectura | Baseline estadístico (predicción de la EC más frecuente del split de entrenamiento); no se especifica red neuronal |
+| Parametros totales | no disponible (el baseline almacena un único valor de EC en `weights/baseline.json`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (la tarea es sobre SMILES de reacciones, no texto natural) |
+| Licencia | no disponible |
+| Formato de pesos | JSON (`weights/baseline.json`); el repositorio incluye Dockerfile, `predict.py`, `train.py`, `inputs.py` y `requirements.txt` |
 
 ## Arquitectura y entrenamiento
 
-El baseline no emplea arquitectura de aprendizaje profundo. `train.py` recorre `train.parquet` y construye una tabla de frecuencias que asocia a cada número EC su recuento en el conjunto de entrenamiento; `predict.py` devuelve el EC más frecuente para cualquier entrada, sin leer `rxn_smiles`. El propio autor lo describe como un baseline que ignora la entrada y usa únicamente el split de entrenamiento. El repositorio no documenta ningún entrenamiento con tokens, composición de dataset, RLHF, DPO ni innovaciones de atención o decodificación, porque no existe un modelo neuronal subyacente.
+El baseline no emplea una arquitectura de aprendizaje profundo. Su lógica consiste en calcular la EC más frecuente en `train.parquet` y asignarla a todas las entradas de validación o test, independientemente del `rxn_smiles`. El script `train.py` genera `weights/baseline.json` a partir del split de entrenamiento, y `predict.py` aplica esa predicción constante. El repositorio está pensado para ser sustituido por cualquier modelo o librería, siempre que la inferencia se ejecute en CPU y cumpla las restricciones del evaluador.
 
-Lo que sí define el repositorio es el contrato de evaluación. `inputs.py` agrupa inputs idénticos dentro de cada split y conserva el primer `id`, de modo que cada reacción única se puntúa una sola vez y el participante solo debe predecir el primer identificador de cada grupo; las reacciones no deben canonicalizarse. La puntuación es el acierto top-1 a niveles L4, L3, L2 y L1 del número EC, con ordenación por L4 y desempate a favor del envío anterior. Si un input tiene n EC registrados, la primera predicción obtiene 1/n por cada EC registrado cuyos primeros L componentes coincidan, promediado sobre inputs únicos; una predicción vacía puntúa cero. El vocabulario permitido está en `ec_vocabulary.json`, derivado de ExPASy ENZYME.
+Los datos públicos constan de `train.parquet` (con etiqueta `ec_number`, una fila por par entrada-EC) y `val_inputs.parquet` (solo entradas). Las etiquetas de validación y los datos de test son privados. El vocabulario de EC permitidas (`ec_vocabulary.json`) proviene de ExPASy ENZYME, release 02-Sep-2026, publicado por SIB bajo CC BY 4.0. No se documenta ningún proceso de entrenamiento con gradientes, RLHF, DPO ni datos adicionales.
 
 ## Capacidades
 
-- El baseline incluido no genera texto, no razona, no resuelve matemáticas ni procesa visión: su única función es devolver el EC más frecuente del entrenamiento.
-- Lectura de entradas en Parquet con las columnas `id` y `rxn_smiles` y escritura de salida en JSON Lines con las claves `id` y `prediction`.
-- Agrupación de inputs duplicados mediante `inputs.py`, conservando el primer `id` de cada grupo y evitando predicciones sobre identificadores repetidos.
-- Validación implícita del formato de salida: lista de hasta 10 EC distintos, sin duplicados y todos presentes en `ec_vocabulary.json`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; el contenedor de evaluación se ejecuta sin red, por lo que cualquier dependencia externa queda descartada.
-- Capacidad de empaquetado reproducible: construcción de imagen Docker linux/amd64, Python en `/usr/local/bin/python`, directorio de trabajo `/app` y comando fijo `python /app/predict.py --input INPUT --output OUTPUT`.
-- Capacidad de ser sustituido: el participante puede reemplazar `Dockerfile`, `requirements.txt` y `predict.py` por cualquier modelo o librería, siempre que la inferencia sea solo CPU.
+- Predicción de una única EC por entrada, con posibilidad de listar hasta 10 candidatas (solo la primera cuenta para la puntuación).
+- Agrupación de entradas idénticas dentro de cada split para puntuar cada entrada única una sola vez.
+- Cálculo de precisión top-1 a niveles L4, L3, L2 y L1 de la jerarquía EC.
+- Puntuación parcial cuando una entrada tiene varias EC registradas: la primera predicción obtiene 1/n por cada EC registrada cuyos primeros L componentes coincidan.
+- Empaquetado reproducible mediante Docker (Linux x86-64, Python en `/usr/local/bin/python`, directorio de trabajo `/app`).
+- Ejecución en CPU sin red, con límites de 2 vCPU, 16 GB de RAM y 10 minutos para todos los inputs.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües en el sentido habitual.
 
 ## Casos de uso
 
-- Punto de partida para participar en el leaderboard de Leak CURBER: se descarga el starter, se ejecuta el baseline para verificar que el pipeline de envío funciona y se mide la referencia de frecuencia antes de invertir en un modelo real.
-- Validación del contrato de datos antes del envío: usar `inputs.py` para generar el fichero de inputs únicos y comprobar que `predictions.jsonl` contiene exactamente un registro por identificador único, sin duplicados ni identificadores añadidos.
-- Prueba de humo de la imagen Docker: construir la imagen y ejecutarla con `--network none --cpus 2 --memory 16g` para confirmar que el modelo entra en el límite de 10 minutos y no requiere GPU ni acceso a red.
-- Envoltorio para modelos de anotación enzimática basados en reacciones: sustituir `predict.py` por un clasificador sobre fingerprints de reacción o embeddings, manteniendo intacto el formato de entrada y salida que exige el evaluador.
-- Evaluación comparativa interna de estrategias de predicción de EC (frecuencia, reglas de similitud de reacción, modelos supervisados) bajo un mismo esquema de puntuación top-1 a niveles L1–L4 con crédito parcial.
-- Canalización de anotación en bases de datos de enzimas: usar el esqueleto para procesar lotes de reacciones en Parquet y emitir predicciones EC en JSON Lines que luego se revisen manualmente antes de su incorporación a un catálogo.
-- Referencia didáctica de un baseline trivial: ilustrar en un curso o artículo por qué una estrategia que ignora la entrada sigue siendo un punto de comparación necesario antes de reportar mejoras.
+- Participación en el leaderboard Leak CURBER: el repositorio sirve como plantilla para subir un modelo propio a Hugging Face y enviarlo a la pestaña de Enzyme retrieval del leaderboard.
+- Anotación automática de reacciones enzimáticas: dado un conjunto de reacciones en formato SMILES, el modelo puede asignar una EC candidata para triaje previo a revisión manual.
+- Construcción de pipelines de clasificación enzimática: el contrato de entrada Parquet y salida JSON Lines facilita integrar el modelo en flujos de datos existentes.
+- Evaluación comparativa de modelos: el baseline de frecuencia permite medir la mejora real de un modelo entrenado frente a una referencia trivial.
+- Docencia y experimentación: el código mínimo (`train.py`, `predict.py`, `inputs.py`) sirve para ilustrar el problema de clasificación jerárquica de EC.
+- Validación de infraestructura de inferencia: el Dockerfile con restricciones estrictas (CPU, sin red, 10 minutos) permite probar que un modelo cabe en el presupuesto del evaluador antes de enviarlo.
+- Reproducibilidad de experimentos: al fijar un commit en cada envío, el repositorio permite conservar versiones exactas del modelo evaluado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card define la métrica y el procedimiento de evaluación (acierto top-1 en L4, L3, L2 y L1; ordenación por L4; crédito parcial 1/n; desempate por fecha de envío), pero no incluye cifras de validación ni de test para este repositorio. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no hay puntuación pública asociada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el sistema de puntuación (precisión top-1 en L4, L3, L2 y L1, ordenando por L4) y menciona que el baseline predice la EC más frecuente, pero no incluye cifras de rendimiento del baseline ni de otros modelos.
 
 ## Requisitos de hardware
 
-- Inferencia solo CPU: el evaluador asigna 2 vCPU y 16 GB de RAM, sin GPU y sin red.
-- Tiempo máximo de inferencia: 10 minutos para el conjunto completo de inputs de la tarea.
-- VRAM estimada: no aplica; el baseline es una consulta de tabla y no requiere acelerador.
-- GPU recomendadas: ninguna; el reglamento del reto excluye el uso de GPU durante la evaluación.
-- Cabe en cualquier equipo de consumo: el coste del baseline es el de leer el Parquet y escribir el JSONL.
-- Límites de empaquetado: imagen construida en menos de 30 minutos, repositorio de 4 GiB o menos, ningún fichero escrito por `predict.py` puede superar 16 MiB y los temporales deben ir a `/tmp`.
-- Opciones de despliegue: Docker linux/amd64 con `python /app/predict.py --input INPUT --output OUTPUT`; no se ejecutan entrypoints de Docker ni hooks de arranque de shell. vLLM, llama.cpp, Ollama o TGI no aplican a este baseline.
-- Latencia y throughput: no disponibles como cifras publicadas; al tratarse de una búsqueda en tabla, el coste dominante es la lectura y escritura de ficheros, no el cálculo.
+- Inferencia en CPU exclusivamente; el evaluador no proporciona GPU.
+- Recursos asignados por el evaluador: 2 vCPU, 16 GB de RAM, 10 minutos para procesar todos los inputs.
+- Sin acceso a red durante la inferencia.
+- Tamaño máximo del repositorio: 4 GiB; ningún fichero escrito por `predict.py` puede superar 16 MiB.
+- El build de la imagen Docker debe completarse en 30 minutos.
+- El baseline en sí es trivial en cómputo (lectura de un JSON y escritura de predicciones), por lo que cualquier máquina moderna es suficiente.
+- Opciones de despliegue: Docker (obligatorio para la evaluación), con Python en `/usr/local/bin/python` y directorio de trabajo `/app`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `da24b002athreyaganesh/enzymeretrieval` (este repositorio) | no disponible (tabla de frecuencias) | no disponible | sin cifras publicadas | no disponible | público en Hugging Face, 0 descargas, 0 likes |
-| `starkAhmed43/leak-curber-enzyme-retrieval-starter` (starter de referencia citado en la model card) | no disponible | no disponible | sin cifras publicadas | no disponible | público en Hugging Face |
-| `starkAhmed43/leak-curber-enzyme-retrieval` (dataset de la tarea) | no aplica (datos: `train.parquet`, `val_inputs.parquet`) | no aplica | no aplica | no disponible | público en Hugging Face, tipo dataset |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada; las alternativas reales del leaderboard son envíos de terceros cuyos resultados no se han incluido aquí.
+No disponible. No se han proporcionado datos de otros modelos de recuperación de EC comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El baseline ignora la entrada: no lee `rxn_smiles`, por lo que su capacidad predictiva es nula más allá de la clase mayoritaria y no debe interpretarse como un modelo de predicción de EC.
-- No es un modelo de lenguaje: no admite instrucciones, no genera texto libre, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks de NLP.
-- Sesgo estructural hacia los números EC más frecuentes en `train.parquet`, con infrarepresentación sistemática de las clases minoritarias y de las reacciones poco habituales.
-- Restricción dura de ejecución: sin GPU y sin red durante la evaluación; cualquier dependencia que descargue pesos o consulte una API en tiempo de inferencia provoca el fallo del envío.
-- Restricciones de formato estrictas: una línea en blanco, una clave distinta de `id` y `prediction`, un identificador único ausente, duplicado o añadido, un EC repetido, más de 10 EC o un EC fuera de `ec_vocabulary.json` invalidan la evaluación.
-- Solo puntúa la primera predicción de la lista; añadir EC adicionales no mejora la puntuación top-1 y consume espacio de salida.
-- No canonicalizar las reacciones: la agrupación de duplicados y la puntuación dependen de los identificadores, de modo que alterar la representación puede desalinear la salida con la entrada.
-- Límites de participación: 2 envíos por día y 20 en total por tarea, con los fallos contando; solo una evaluación activa a la vez y las ejecuciones no nominadas caducan a los 7 días.
-- Licencia del repositorio no disponible: antes de reutilizar el código o los pesos en producción conviene comprobar los términos del autor. El vocabulario EC se distribuye bajo CC BY 4.0 de SIB y exige atribución.
-- Fecha límite del reto: envíos y nominaciones antes del 7 de noviembre de 2026.
+- El baseline ignora la entrada: predice siempre la EC más frecuente del entrenamiento, por lo que su precisión será baja en cualquier conjunto realista.
+- No se dispone de información sobre sesgos del modelo, ya que no es un modelo entrenado con datos lingüísticos.
+- Riesgo de alucinación no aplica en el sentido habitual, pero el baseline puede producir predicciones incorrectas de forma sistemática.
+- La licencia no está especificada; antes de un uso comercial debe aclararse con el autor.
+- El vocabulario de EC está limitado a `ec_vocabulary.json` (ExPASy ENZYME, release 02-Sep-2026); predicciones fuera de ese vocabulario invalidan el envío.
+- Las predicciones deben contener cada ID único exactamente una vez; IDs duplicados, ausentes o añadidos invalidan la evaluación.
+- No se permite duplicar EC en una predicción ni incluir más de 10 EC.
+- No se debe canonicalizar las reacciones.
+- La inferencia debe ejecutarse sin red y en menos de 10 minutos; los fallos cuentan contra el límite de envíos (2 por día, 20 en total por tarea).
+- Solo se protegen la mejor submission y la nominada; el resto de archivos exitosos caducan a los 7 días.
+- Fecha límite de envío y nominación: 7 de noviembre de 2026.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/da24b002athreyaganesh/enzymeretrieval
-- Starter de referencia citado en la model card: https://huggingface.co/starkAhmed43/leak-curber-enzyme-retrieval-starter
-- Dataset de la tarea: https://huggingface.co/datasets/starkAhmed43/leak-curber-enzyme-retrieval
-- Leaderboard (pestaña Enzyme retrieval): https://huggingface.co/spaces/starkAhmed43/leak-curber-leaderboard
+- Repositorio del modelo: https://huggingface.co/da24b002athreyaganesh/enzymeretrieval
+- Repositorio starter del baseline: https://huggingface.co/starkAhmed43/leak-curber-enzyme-retrieval-starter
+- Dataset de la competición: https://huggingface.co/datasets/starkAhmed43/leak-curber-enzyme-retrieval
+- Leaderboard: https://huggingface.co/spaces/starkAhmed43/leak-curber-leaderboard
 - Hoja de asignación de tareas: https://docs.google.com/spreadsheets/d/12c2PaYcNDpa6bA0JPmKi6tHsdV-EdFe2IYQ70RqpGRI/edit?usp=sharing
-- ExPASy ENZYME (origen de `ec_vocabulary.json`, CC BY 4.0): https://enzyme.expasy.org/
+- ExPASy ENZYME: https://enzyme.expasy.org/

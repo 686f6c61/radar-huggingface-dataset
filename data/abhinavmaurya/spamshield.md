@@ -2,85 +2,104 @@
 
 ## Resumen
 
-SpamShield es un motor de moderación de contenido multilingüe desarrollado por AbhinavMaurya, diseñado para detectar mensajes de spam en tiempo real en entornos de chat como Telegram, Discord o aplicaciones web. Se distribuye como un paquete de modelos ONNX que combina dos clasificadores de texto (uno binario para spam/ham y otro multicategoría con seis tipos de amenaza) junto con un clasificador de visión para escanear imágenes NSFW. El modelo está pensado para entornos de producción con requisitos estrictos de latencia y recursos: la inferencia se ejecuta completamente en CPU con un consumo de memoria inferior a 20 MB y una latencia media de entre 1,5 y 4,8 ms según la variante.
+SpamShield es un sistema de moderación de contenido desarrollado por AbhinavMaurya, publicado en Hugging Face bajo licencia MIT. No es un modelo generativo de lenguaje, sino una suite de clasificadores ONNX de propósito específico para la detección de spam y la categorización de amenazas en entornos de chat en tiempo real (Telegram, Discord, aplicaciones web). Combina un clasificador binario spam/ham, un clasificador multiclase de seis categorías de amenaza y un modelo de visión para escaneo de imágenes NSFW.
 
-La solución se ofrece en tres variantes (Lite, Flash y Edge) que permiten ajustar el equilibrio entre precisión y velocidad. Flash es la recomendada por defecto para moderación de grupos de alto tráfico, mientras que Edge ofrece la mayor precisión para análisis conversacional profundo y Lite está orientada a dispositivos embebidos o servidores con memoria limitada. El modelo es resistente a homoglifos y variantes Unicode gracias a un preprocesamiento que incluye normalización NFKD, decodificación de leetspeak y supresión de repeticiones de caracteres. Todo el sistema se distribuye bajo licencia MIT y no depende de ninguna API externa, lo que lo hace apto para despliegues offline.
+Su relevancia radica en el rendimiento en latencia: ejecución nativa de grafos ONNX sin la sobrecarga de un transformer pesado, con tiempos de inferencia declarados entre 1,5 y 4,8 ms según variante, y un consumo de RAM inferior a 20 MB. Esto lo hace apto para despliegue en CPU, entornos offline y dispositivos de borde, donde un modelo de lenguaje grande resultaría inviable por coste y latencia.
+
+El modelo se distribuye en tres variantes (Lite, Flash y Edge) que intercambian tamaño de vocabulario y precisión, y declara soporte para ocho idiomas: inglés, hindi, español, árabe, chino, francés, alemán y ruso. El repositorio ocupa 0,1 GB e incluye los pesos en formato ONNX junto con el modelo de visión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador ONNX basado en características de texto, sin arquitectura transformer declarada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye como modelo ONNX estándar) |
-| Idiomas soportados | en, hi, es, ar, zh, fr, de, ru |
+| Arquitectura | Clasificadores ONNX (no transformer generativo); vocabulario de palabras y caracteres con normalizacion Unicode. Vision: backbone MobileNet/EfficientNet exportado a ONNX |
+| Parametros totales | No disponible (los artefactos se miden en tamano de fichero: 273 KB Lite, 706 KB Flash, 1,28 MB Edge para el clasificador binario) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos ya se distribuyen como grafos ONNX ligeros) |
+| Idiomas soportados | Ingles, hindi, espanol, arabe, chino, frances, aleman, ruso |
 | Licencia | MIT |
-| Formato de pesos | ONNX (archivos .onnx para clasificadores binario, de categorías y visión) |
+| Formato de pesos | ONNX (ejecutable con ONNX Runtime) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de indicar que se trata de clasificadores ONNX con "zero heavy transformer overhead", lo que sugiere un modelo basado en características extraídas del texto (probablemente n-gramas o bolsas de palabras con vocabularios de 5.000 a 22.000 palabras y de 2.500 a 12.000 caracteres según la variante). No se especifica el número de parámetros ni el tipo de red neuronal (posiblemente regresión logística o un MLP pequeño). El entrenamiento se realizó sobre el dataset AbhinavMaurya/SpamShield-Datasets, del que no se ofrecen detalles de composición ni volumen. Tampoco se menciona el uso de técnicas como RLHF o DPO. La innovación principal reside en el preprocesamiento robusto frente a homoglifos (caracteres cirílicos o griegos que imitan letras latinas) y en la optimización para inferencia ultra-rápida en CPU.
+SpamShield no emplea una arquitectura transformer generativa. El núcleo son clasificadores exportados a ONNX Runtime que operan sobre representaciones de vocabulario: la variante Flash, por defecto, usa 12.000 features de palabra y 7.000 de carácter; Lite usa 5.000 y 2.500; Edge usa 22.000 y 12.000. El pipeline incorpora normalización NFKD, decodificación de leetspeak, supresión de repeticiones de caracteres y transliteración de homoglifos cirílicos y griegos, lo que aporta robustez frente a evasiones típicas en spam.
+
+El repositorio incluye además un modelo de visión para escaneo de imágenes NSFW con backbone MobileNet/EfficientNet exportado a ONNX, entrada de tensores RGB de 224x224 y salida de clasificación (el detalle de las clases de salida no está completo en la información disponible). El conjunto de datos de entrenamiento se referencia como `AbhinavMaurya/SpamShield-Datasets`, pero no se especifican en la información proporcionada el número de tokens, la composición del dataset ni si hubo ajuste por RLHF o DPO, algo esperable dado que no es un modelo generativo.
 
 ## Capacidades
 
-- Clasificación binaria de spam frente a mensajes legítimos (ham) con probabilidad de spam y umbral ajustable por variante.
-- Clasificación multicategoría en seis tipos de amenaza: phishing, estafas laborales, cripto, contenido adulto, marketing no deseado y sorteos falsos.
-- Detección de imágenes NSFW mediante un modelo de visión ONNX (arquitectura MobileNet/EfficientNet exportada, según la descripción del autor) que procesa imágenes de 224x224 píxeles.
-- Preprocesamiento de texto multilingüe con normalización NFKD, decodificación de leetspeak, supresión de repeticiones de caracteres y transliteración de homoglifos cirílicos/griegos.
-- Funcionamiento completamente offline y en CPU, sin dependencia de APIs externas.
-- Tres variantes de modelo (Lite, Flash, Edge) para adaptarse a distintos requisitos de latencia y precisión.
+- Clasificación binaria spam/ham con umbral de decisión ajustable por variante (0,6719 en Lite, 0,5452 en Flash, 0,4818 en Edge).
+- Categorización multiclase en seis vectores: phishing, job_scams, crypto, adult, marketing y giveaway.
+- Detección de phishing con portales falsos de login, recolectores de credenciales y dominios suplantados.
+- Detección de estafas laborales: falsas ofertas freelance o remotas, pagos por tareas y solicitudes de depósito previo.
+- Detección de fraude cripto: drainers de airdrops, peticiones de seed de wallet, bots de trading falsos y señales de pump-and-dump.
+- Detección de contenido adulto textual y enlaces a medios ilícitos.
+- Detección de marketing masivo no solicitado y spam cruzado entre canales.
+- Detección de falsos sorteos, tarjetas regalo y manipulación de recompensas en redes sociales.
+- Escaneo de imágenes adjuntas mediante el modelo de visión NSFW incluido en el subdirectorio `nsfw/`.
+- Robustez multilingüe y frente a homoglifos, leetspeak y repetición de caracteres.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un clasificador, no un agente.
 
 ## Casos de uso
 
-- Moderación de grupos de Telegram o Discord: el modelo puede integrarse en bots que analicen cada mensaje entrante y eliminen o marquen automáticamente contenido spam, con una latencia inferior a 5 ms que no interfiere en la experiencia del usuario.
-- Filtrado de correo electrónico en entornos corporativos: su capacidad para clasificar phishing y estafas laborales permite bloquear amenazas antes de que lleguen a la bandeja de entrada, complementando soluciones basadas en reglas.
-- Protección de comunidades online: plataformas de foros o redes sociales pueden usar la clasificación multicategoría para detectar enlaces maliciosos, promociones no deseadas o contenido adulto explícito en comentarios y publicaciones.
-- Análisis de mensajes en aplicaciones de citas: el modelo ayuda a identificar perfiles fraudulentos que intentan dirigir a los usuarios a estafas de criptomonedas o esquemas de inversión falsos.
-- Moderación de contenido en juegos multijugador: el chat de voz y texto puede filtrarse en tiempo real para detectar spam de marketing o intentos de phishing dirigidos a jugadores.
-- Escaneo de imágenes adjuntas en plataformas de mensajería: el clasificador de visión NSFW permite bloquear contenido explícito antes de su visualización, útil en aplicaciones para menores o entornos laborales.
+- Moderación en tiempo real de grupos de Telegram o Discord: el clasificador Flash, con unos 3,2 ms de latencia media, permite evaluar cada mensaje entrante antes de publicarlo y derivar los positivos al clasificador de categorías para etiquetar la amenaza.
+- Filtrado de comentarios en aplicaciones web de alto tráfico: al ejecutarse en CPU con menos de 20 MB de RAM, se puede desplegar junto al servidor de aplicación sin GPU dedicada ni coste de API externa.
+- Detección de campañas de phishing en canales de soporte: la categoría phishing identifica portales falsos y dominios suplantados, lo que permite bloquear enlaces antes de que los usuarios interactúen.
+- Protección de comunidades cripto: la categoría crypto detecta drainers de airdrops y solicitudes de seed de wallet, escenario frecuente en canales de trading y grupos de inversión.
+- Moderación de imágenes adjuntas en chats: el modelo de visión NSFW escanea adjuntos de 224x224 antes de su publicación, complementando la clasificación textual.
+- Filtrado de ofertas de empleo fraudulentas en plataformas freelance: la categoría job_scams marca solicitudes de depósito previo y esquemas de pago por tareas, reduciendo el fraude hacia trabajadores remotos.
+- Despliegue en dispositivos de borde o bots móviles: la variante Lite, de unos 273 KB, cabe en entornos embebidos con memoria muy limitada y mantiene una precisión de spam del 98,50%.
 
 ## Benchmarks y rendimiento
 
-La model card del autor proporciona los siguientes resultados, evaluados sobre conjuntos de prueba multilingües que incluyen inglés, alemán, ruso, español, hinglish, hindi y árabe:
+Resultados declarados por el autor sobre conjuntos de test multilingües (inglés, alemán, ruso, español, hinglish, hindi y árabe):
 
 | Metrica | Lite | Flash | Edge |
-| :--- | :--- | :--- | :--- |
-| Precisión binaria | 95,85 % | 97,17 % | 97,60 % |
-| Precisión de spam | 98,50 % | 98,20 % | 98,13 % |
-| Recall | 93,36 % | 96,28 % | 97,20 % |
+|---|---|---|---|
+| Precision binaria (accuracy) | 95,85% | 97,17% | 97,60% |
+| Precision de spam | 98,50% | 98,20% | 98,13% |
+| Recall | 93,36% | 96,28% | 97,20% |
 | F1 | 0,9587 | 0,9723 | 0,9766 |
 | Umbral optimo de spam | 0,6719 | 0,5452 | 0,4818 |
 | Latencia media de inferencia | ~1,5 ms | ~3,2 ms | ~4,8 ms |
 
-No se han publicado resultados comparativos con otros modelos de detección de spam en la información disponible.
+No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo y esas métricas no aplican.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU pura; no requiere GPU.
-- Consumo de memoria inferior a 20 MB para el modelo completo (todas las variantes).
-- Tamaños de archivo ONNX: Lite ~273 KB, Flash ~706 KB, Edge ~1,28 MB.
-- Ejecución con ONNX Runtime (CPUExecutionProvider) y NumPy.
-- Latencia media de entre 1,5 ms y 4,8 ms en CPU estándar, según la variante.
-- Despliegue posible en dispositivos embebidos, servidores de baja capacidad o funciones serverless (AWS Lambda, Cloud Functions) gracias a su reducido footprint.
-- No se requieren bibliotecas de deep learning pesadas; basta con `onnxruntime` y `numpy`.
+- VRAM: no requiere GPU; la inferencia se ejecuta en CPU con ONNX Runtime y un consumo de RAM declarado inferior a 20 MB.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. El proveedor de ejecución por defecto es `CPUExecutionProvider`.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos embebidos; la variante Lite (~273 KB) está pensada para móviles y bots de borde.
+- Opciones de despliegue: ONNX Runtime (Python, con `pip install onnxruntime numpy`); el modelo de visión también se ejecuta con ONNX Runtime.
+- Latencia estimada: ~1,5 ms (Lite), ~3,2 ms (Flash), ~4,8 ms (Edge) por inferencia en CPU. El throughput no se especifica en la información disponible, pero a esas latencias un solo núcleo puede procesar cientos de mensajes por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados contra otros modelos de detección de spam. A modo orientativo, los clasificadores basados en transformers como `microsoft/deberta-v3-base` o `roberta-base` suelen ofrecer mayor precisión en tareas complejas pero requieren GPU o CPU potentes y tienen latencias de decenas de milisegundos. SpamShield se posiciona como una alternativa de baja latencia y bajo consumo, adecuada para entornos de altísimo rendimiento donde los modelos transformer no son viables. No obstante, al no haber benchmarks comunes, no es posible realizar una comparación cuantitativa rigurosa.
+| Modelo | Tipo | Tamano | Idiomas | Licencia | Latencia |
+|---|---|---|---|---|---|
+| SpamShield (Flash) | Clasificador ONNX específico | ~706 KB | 8 idiomas | MIT | ~3,2 ms |
+| Modelos transformer de moderación (p. ej. variantes BERT pequeñas) | Clasificador transformer | Decenas a cientos de MB | Variable | Variable | Decenas de ms en CPU |
+| APIs comerciales de moderación | Servicio externo | No aplica | Amplio | Propietaria | Depende de red |
+
+La ventaja diferencial de SpamShield frente a clasificadores transformer es el tamaño (tres órdenes de magnitud menor) y la latencia, a costa de una cobertura semántica más limitada. No se dispone de comparativas numéricas directas con alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información técnica sobre arquitectura, parámetros y datos de entrenamiento es muy limitada; no se especifica el número de parámetros ni la composición del dataset, lo que dificulta evaluar su robustez en dominios no cubiertos por los idiomas listados.
-- El modelo está entrenado para ocho idiomas, pero no se indica el volumen de datos por idioma ni la calidad de la cobertura; es probable que el rendimiento varíe significativamente entre lenguas.
-- Al ser un clasificador basado en características, puede ser vulnerable a ataques adversariales que alteren la distribución de n-gramas o que utilicen técnicas de ofuscación no contempladas en el preprocesamiento.
-- La detección de NSFW se limita a imágenes; no se especifica la precisión ni los falsos positivos de este componente.
-- No se menciona la existencia de un pipeline de actualización o reentrenamiento continuo; el modelo puede quedar desactualizado frente a nuevas tácticas de spam.
-- La licencia MIT permite uso comercial sin restricciones, pero el autor no ofrece garantías de soporte ni responsabilidad por daños.
-- No se proporcionan instrucciones de despliegue para otros runtimes (TensorFlow, PyTorch) ni para aceleración por GPU; el modelo está optimizado exclusivamente para ONNX Runtime en CPU.
+- Es un clasificador de propósito específico, no un modelo generativo: no puede razonar, resumir ni mantener conversaciones.
+- Los benchmarks son declarados por el autor y no se han verificado de forma independiente; las cifras de precisión y latencia deben tratarse con cautela hasta su reproducción.
+- El umbral de decisión es crítico y varía por variante; un umbral mal configurado degrada la precisión o el recall de forma significativa.
+- La cobertura lingüística declarada incluye ocho idiomas, pero el rendimiento por idioma no se desglosa en la información disponible; el rendimiento en idiomas distintos del inglés podría ser inferior.
+- Riesgo de falsos positivos en mensajes legítimos que contengan enlaces, promociones o terminología cripto, especialmente con umbrales bajos.
+- El modelo de visión NSFW solo procesa imágenes de 224x224 y su arquitectura exacta y métricas no están detalladas en la información disponible.
+- El repositorio está marcado como `not-for-all-audiences` por el contenido de las categorías que detecta (adulto, NSFW).
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del dataset de entrenamiento referenciado.
+- El modelo tiene 0 descargas y 1 like en Hugging Face en la fecha de consulta, lo que indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AbhinavMaurya/SpamShield
 - Dataset de entrenamiento: https://huggingface.co/datasets/AbhinavMaurya/SpamShield-Datasets
+- ONNX Runtime: https://onnxruntime.ai/
+- Licencia MIT: https://opensource.org/licenses/MIT
+- Python: https://www.python.org/downloads/

@@ -39,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "eBay Kleinanzeigen",
-      "url": "https://www.ebay-kleinanzeigen.de/s-boote-bootszubehoer/segelboote/segeljolle/k0c211+boote_bootszubehoer.art_s:segelboote",
-      "snippet": "Hier sollte eine Beschreibung angezeigt werden, diese Seite lässt dies jedoch nicht zu."
-    }
-  ]
+  "sources": []
 }

@@ -1,104 +1,114 @@
 # simaai/ACT-SO101-PickPlace
 
 ## Resumen
-ACT-SO101-PickPlace es una política de imitación basada en ACT (Action Chunking Transformer) entrenada para una tarea concreta de robótica: colocar una goma de borrar gris en una cesta blanca con un brazo SO-101. La desarrolla simaai y se distribuye como un bundle compilado para el SiMa.ai Modalix DevKit, no como un modelo de lenguaje ni como un checkpoint entrenable. El repositorio contiene el artefacto desplegable, fixtures de referencia y activos de runtime para el robot; no incluye el checkpoint de entrenamiento ni el dataset.
 
-La relevancia de esta ficha es acotada: no compite en benchmarks de texto, sino que ejemplifica el despliegue de políticas robóticas en hardware de borde. El bundle usa precisión BF16, predice 100 acciones para 6 articulaciones y reporta una latencia de servidor de 13,23 ms p50 en el runtime de referencia. Se entrenó con 769 demostraciones de una colección de 961 episodios, dejando 192 episodios reservados para validación.
+ACT-SO101-PickPlace es una política de robótica basada en la arquitectura ACT (Action Chunking Transformer) entrenada para ejecutar una tarea concreta de pick-and-place: colocar una goma de borrar gris en una cesta blanca con un brazo robótico SO-101. Lo desarrolla simaai y se publica junto con un bundle compilado específicamente para el SiMa.ai Modalix DevKit, lo que lo convierte en un artefacto de despliegue de extremo a extremo más que en un modelo de propósito general.
+
+El modelo no es un LLM ni un modelo multimodal conversacional: es una política de imitación que recibe observaciones visuales (dos cámaras USB) y estado de las articulaciones, y emite 100 acciones sobre 6 articulaciones en BF16. El checkpoint de origen se entrenó hasta el paso 100.000 sobre 769 demostraciones del dataset SO-101 Grey Eraser Pick-and-Place.
+
+Su relevancia es práctica: demuestra el flujo completo de entrenamiento en LeRobot, compilación con Model Compiler 3.0.0.2 y Palette SDK 3.0.0.2, y despliegue en hardware edge de SiMa.ai con latencias medidas de 13,4 ms en p50. Es útil para quienes trabajan en robótica de manipulación de bajo coste y quieren evaluar el pipeline de compilación e inferencia en aceleradores específicos.
 
 ## Especificaciones tecnicas
-| Parámetro | Valor |
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking Transformer), política de imitación para robótica |
-| Parámetros totales | no disponible |
-| Longitud de contexto | no disponible; no es un modelo de lenguaje, el horizonte de predicción es de 100 acciones |
-| Tipos de cuantización | BF16 en el bundle compilado; no se documentan otras precisiones |
-| Idiomas soportados | no disponible; no es un modelo de lenguaje |
+| Arquitectura | ACT (Action Chunking Transformer) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (política de imitación, no modelo de lenguaje) |
+| Tipos de cuantizacion | BF16 (única precisión publicada) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ELF compilados (seis archivos), plan de ejecución, datos de normalización y fixtures; no incluye checkpoint en safetensors ni GGUF |
-| Robot | SO-101 follower con seis motores STS3215 (IDs 1–6) |
-| Tarea | Colocar la goma de borrar gris en la cesta blanca |
+| Formato de pesos | safetensors (checkpoint de origen) y bundle compilado para Modalix |
+| Salida | 100 acciones x 6 articulaciones |
 | Checkpoint de entrenamiento | Paso 100.000 |
-| Salida compilada | 100 acciones × 6 articulaciones |
-| Entradas | Dos cámaras USB: Logitech C920 cenital y Sonix USB2.0 CAM1 en la muñeca, 640 × 480 MJPG a 30 fps |
-| Bundle ID | `act-so101-grey-eraser-pickplace-100k-bf16-1879ca7c` |
-| Tamaño del repositorio | 0,1 GB |
-| Librería | lerobot |
+| Grafos compilados | 6 |
+| Toolchain | Model Compiler 3.0.0.2, Palette SDK 3.0.0.2, LLiMa 0.6.2 |
+| Release | sdk-3.0.0.2 |
+| Bundle ID | act-so101-grey-eraser-pickplace-100k-bf16-219727d9 |
+| Tamano del repo | 0,4 GB |
+| Dataset de entrenamiento | Priyakarna/SO101-GreyEraser-PickPlace (769 demostraciones usadas) |
 
 ## Arquitectura y entrenamiento
-ACT es una arquitectura de imitación que predice secuencias de acciones, o chunks, a partir de observaciones visuales y propioceptivas. En este caso, la política se compiló para el SiMa.ai Modalix DevKit y se distribuye como un conjunto de ELF ejecutables, un plan de ejecución y datos de normalización. La información disponible no detalla la composición exacta de la red, el número de parámetros ni el volumen total de tokens o muestras de entrenamiento más allá del número de demostraciones.
 
-El entrenamiento se realizó con 769 demostraciones del dataset SO-101 Grey Eraser Pick-and-Place, de las cuales 192 episodios de la colección completa de 961 quedaron reservados para validación. No se documenta el uso de RLHF ni DPO, algo esperable en una política de imitación robótica. La innovación principal es el despliegue compilado en hardware de borde con precisión BF16 y latencias deterministas: 13,23 ms p50, 13,39 ms p95 y 13,45 ms p99 en el servidor de modelo del runtime de referencia.
+ACT es un transformer de predicción de acciones que trocea la trayectoria en fragmentos (chunks) para reducir el error de acumulación típico de las políticas paso a paso. En este caso, la política genera 100 acciones de 6 articulaciones por inferencia, con precisión BF16 y seis grafos compilados para el Modalix DevKit. El checkpoint de origen es cargable con `ACTPolicy.from_pretrained` de LeRobot, tanto para inferencia en PyTorch como para reentrenamiento o recompilación.
+
+El entrenamiento se realizó sobre 769 demostraciones del dataset SO-101 Grey Eraser Pick-and-Place, que en su versión completa contiene 961 episodios y 272.853 frames. El checkpoint publicado corresponde al paso 100.000. No se documenta en la información disponible si hubo RLHF, DPO ni detalles sobre composición exacta del dataset más allá del número de demostraciones y frames. El estado del optimizador y metadatos de máquina se excluyeron deliberadamente del checkpoint.
 
 ## Capacidades
-- Predicción de acciones de pick-and-place para un brazo SO-101 de seis articulaciones.
-- Generación de chunks de 100 acciones consecutivas a partir de observaciones de dos cámaras.
-- Ejecución de una tarea específica: colocar una goma de borrar gris en una cesta blanca.
-- Inferencia compilada para el SiMa.ai Modalix DevKit con precisión BF16.
-- Validación numérica mediante fixtures empaquetados, sin cámaras ni movimiento físico del robot.
-- Integración con el runtime PoLiMa para despliegue, comprobación de inferencia y ejecución en robot.
-- No soporta tool calling, function calling, agentes multi-paso ni razonamiento en lenguaje natural.
-- No dispone de capacidades multilingües, visión general, audio ni generación de texto.
+
+- Control de manipulación robótica: genera secuencias de 100 acciones sobre 6 articulaciones para el brazo SO-101.
+- Percepción visual: consume dos cámaras USB con vistas coincidentes con las de entrenamiento.
+- Pick-and-place de objeto específico: coloca una goma de borrar gris en una cesta blanca.
+- Inferencia compilada en edge: bundle optimizado para el SiMa.ai Modalix DevKit con latencia de milisegundos.
+- Reentrenamiento y recompilación: el checkpoint de origen permite fine-tuning adicional con LeRobot.
+- Validación de fidelidad: incluye fixture de validación con métricas de similitud coseno y error absoluto normalizado.
+- No soporta tool calling, function calling, agentes, razonamiento multi-step ni capacidades multilingües.
 
 ## Casos de uso
-- Automatización de pick-and-place en laboratorio: el modelo puede recoger una goma de borrar y depositarla en una cesta con la geometría y la iluminación de referencia, útil para tareas repetitivas de clasificación de objetos pequeños.
-- Despliegue de referencia en hardware de borde: sirve para validar la cadena de compilación y ejecución de políticas ACT en el Modalix DevKit antes de adaptar la tarea a un entorno productivo.
-- Pruebas de integración de robot SO-101: permite comprobar cámaras, calibración, articulaciones y runtime PoLiMa con una política ya compilada y con fixtures de verificación numérica.
-- Docencia y demostraciones de imitación robótica: el bundle facilita reproducir un flujo completo de descarga, verificación de checksums, despliegue y ejecución sin entrenar desde cero.
-- Evaluación de latencia en inferencia robótica: los datos de p50, p95 y p99 permiten caracterizar el comportamiento temporal de un servidor de modelo en el acelerador de SiMa.ai.
-- Recolección o replicación de experimentos: el dataset de 961 episodios y las 769 demostraciones de entrenamiento permiten estudiar variaciones de la política o comparar metodologías de imitación.
-- Base para adaptaciones con fine-tuning: aunque el repositorio no incluye el checkpoint, el bundle y la documentación sirven como referencia para entrenar y compilar políticas ACT similares en otras tareas de pick-and-place.
+
+- Automatización de pick-and-place en línea de montaje: el modelo ejecuta la tarea de recogida y colocación de objetos pequeños en una cesta, adecuado para demostrar ciclos repetitivos con un brazo SO-101 y dos cámaras fijas.
+- Prototipado de pipelines de robótica con LeRobot: sirve como referencia completa de entrenamiento, compilación y despliegue, ya que el repositorio incluye checkpoint, bundle y comandos de validación.
+- Evaluación de aceleradores edge SiMa.ai: permite medir latencia real (13,4 ms p50) y fidelidad numérica (cosine similarity 0,999992) en el Modalix DevKit antes de invertir en hardware.
+- Docencia y formación en imitation learning: el dataset y el checkpoint permiten reproducir el flujo ACT de principio a fin con un coste de cómputo moderado.
+- Investigación en chunking de acciones: útil para comparar la estabilidad de predicciones de 100 pasos frente a políticas paso a paso en tareas de manipulación.
+- Base para fine-tuning en tareas similares: al cargarse con `ACTPolicy.from_pretrained`, se puede reentrenar para variantes de objeto o cesta con nuevas demostraciones.
+- Validación de calibración de cámaras: el modelo es sensible a cambios de geometría, encuadre e iluminación, por lo que sirve como test de consistencia del montaje físico.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de lenguaje como MMLU, HumanEval o GSM8K en la información disponible. Los datos de validación proporcionados son de latencia y fidelidad numérica del bundle compilado.
 
-| Métrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Latencia p50 del servidor de modelo | 13,23 ms |
-| Latencia p95 del servidor de modelo | 13,39 ms |
-| Latencia p99 del servidor de modelo | 13,45 ms |
-| Peticiones medidas | 30, tras cinco warm-ups |
-| Fidelidad en dispositivo compilado | 16 fotogramas reservados con similitud coseno ≥ 0,999 |
-| Error absoluto medio normalizado | ≤ 0,01 frente a PyTorch |
-| Tasa de éxito física | no registrada |
-| Demostraciones de entrenamiento | 769 |
-| Episodios reservados | 192 de 961 |
+| Latencia p50 | 13,4 ms |
+| Latencia p95 | 13,5 ms |
+| Latencia p99 | 13,5 ms |
+| Similitud coseno vs referencia | 0,999992 |
+| Error absoluto medio normalizado | 0,0030 |
+| Error absoluto máximo normalizado | 0,0147 |
+| Planes medidos | 30 (tras 5 warm-ups) |
+| Hardware de referencia | SiMa.ai Modalix DevKit, SDK 3.0.0.2 |
+
+No se han publicado resultados de benchmarks de éxito físico de la tarea (tasa de acierto en el mundo real) en la información disponible. Las métricas anteriores corresponden a validación de fidelidad del fixture compilado, no a éxito de la tarea robótica.
 
 ## Requisitos de hardware
-- SiMa.ai Modalix DevKit con almacenamiento NVMe y un runtime compatible de SiMa.ai.
-- PoLiMa v0.3 instalado desde el checkout de código fuente en el host de despliegue y en el DevKit.
-- Host Linux o WSL en Windows con SSH, rsync y la CLI de Hugging Face.
-- Brazo SO-101 follower con seis motores STS3215, montado y alimentado correctamente.
-- Dos cámaras USB conectadas al DevKit y encuadradas como en la configuración de entrenamiento.
-- Versiones verificadas en la release: ModelSDK 2.1.3, Neat 0.5.0 y `sima_lmm` 0.5.0.
-- VRAM estimada para inferencia: no disponible; el bundle está compilado para el acelerador Modalix, no para GPU convencional.
-- GPU recomendadas: no aplica; el despliegue objetivo es el Modalix DevKit.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta ejecución en RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: `polima deploy`, `polima run` con fixtures, `polima studio` y `polima robot run`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia: 13,23 ms p50, 13,39 ms p95 y 13,45 ms p99 en el servidor de modelo del runtime de referencia.
-- Throughput: no disponible.
+
+- Despliegue de referencia: SiMa.ai Modalix DevKit con Palette SDK 3.0.0.2 y LLiMa 0.6.2.
+- Software de orquestación: PoLiMa con soporte de SDK 3.0.
+- Robot: SO-101 follower con dos cámaras USB que coincidan con las vistas de entrenamiento.
+- VRAM estimada para inferencia en PyTorch: no disponible en la información proporcionada.
+- GPU recomendadas para el checkpoint de origen: no disponible; el tamaño del repo (0,4 GB) sugiere que cabe en GPUs de consumo, pero no se confirma.
+- Opciones de despliegue: `polima deploy` para el bundle compilado; LeRobot para inferencia en PyTorch con `ACTPolicy.from_pretrained`.
+- Throughput: no disponible; solo se publica latencia por plan (13,4 ms p50).
+- Validación: `polima run --bundle ./bundle --devkit <login> --fixture --repeat 20`.
 
 ## Comparativa con modelos similares
-No se han proporcionado modelos comparables con métricas en la misma tarea de pick-and-place sobre SO-101. La comparación cuantitativa con otras políticas ACT, Diffusion Policy o modelos VLA no está disponible en la información recibida.
 
-| Categoría | Este bundle | Políticas ACT genéricas | Diffusion Policy | Modelos VLA |
-|---|---|---|---|---|
-| Parámetros | no disponible | no disponible | no disponible | no disponible |
-| Contexto | horizonte de 100 acciones | variable | variable | instrucciones en lenguaje |
-| Rendimiento | latencia de 13,23 ms p50 en Modalix | no disponible | no disponible | no disponible |
-| Licencia | Apache-2.0 | variable | variable | variable |
-| Disponibilidad | Hugging Face, bundle compilado | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Salida | Licencia | Despliegue | Notas |
+|---|---|---|---|---|---|
+| ACT-SO101-PickPlace (este) | ACT | 100 acciones x 6 articulaciones | Apache-2.0 | Modalix DevKit, LeRobot | Bundle compilado con latencia medida |
+| Políticas ACT genéricas de LeRobot | ACT | Variable | Apache-2.0 (segun repositorio) | PyTorch, CPU/GPU | Sin compilación específica para edge |
+| Políticas de difusión para manipulación | Diffusion Policy | Variable | Variable | PyTorch | Mayor coste de inferencia típicamente |
+| Políticas basadas en VLA | Vision-Language-Action | Variable | Variable | GPU | Mayor generalidad, mayor requisito de cómputo |
+
+La comparación cuantitativa con alternativas concretas no está disponible en la información proporcionada; las filas anteriores son categorías generales, no modelos con métricas verificadas.
 
 ## Limitaciones y advertencias
-- La política es específica para el robot, el objeto, la cesta y las vistas de cámara de referencia; cambios de geometría, encuadre, iluminación o calibración pueden alterar el comportamiento.
-- No se registró una tasa de éxito física controlada; la validación numérica con fixtures no mide el éxito real de la tarea.
-- El repositorio no incluye el checkpoint de entrenamiento ni el dataset, solo el bundle compilado y activos de runtime.
-- No es un modelo de lenguaje: no acepta instrucciones textuales en tiempo de ejecución ni aprende comportamientos nuevos a partir de texto.
-- La licencia Apache-2.0 se aplica al paquete, pero deben revisarse las licencias de componentes de terceros y del runtime PoLiMa.
-- El despliegue requiere hardware Modalix y versiones concretas de ModelSDK, Neat y `sima_lmm`; no se documenta compatibilidad con otras plataformas.
-- Riesgo de alucinación no aplica en el sentido de generación de texto; el riesgo equivalente es una predicción de acción incorrecta ante observaciones fuera de distribución.
-- No se documentan sesgos demográficos ni lingüísticos; los sesgos relevantes serían de dominio visual y de configuración física del entorno.
+
+- Especificidad extrema: la política está entrenada para un robot, objeto, cesta y vistas de cámara concretos; cambios de geometría, encuadre, iluminación o calibración alteran el comportamiento.
+- No generaliza a nuevas tareas: los cambios de texto no enseñan una tarea nueva a ACT en tiempo de ejecución.
+- Sin métricas de éxito físico publicadas: la validación del fixture no mueve el robot ni mide éxito de la tarea real.
+- Dependencia de hardware: el bundle compilado requiere Modalix DevKit con SDK 3.0.0.2 y LLiMa 0.6.2; no es portable a otras plataformas sin recompilación.
+- Sin capacidades de lenguaje: no procesa instrucciones en texto ni mantiene conversación.
+- Riesgo de deriva por calibración: pequeñas desviaciones en las cámaras o en el brazo pueden degradar la precisión del pick-and-place.
+- Sesgos: no se documentan sesgos específicos, pero el dataset limitado a 769 demostraciones puede sobrerrepresentar condiciones de iluminación y posiciones concretas.
+- Licencia Apache-2.0: permite uso comercial, pero el despliegue en producción exige validar el comportamiento físico y la seguridad del robot de forma independiente.
+- Sin garantías de seguridad: el despliegue inicia el servidor de inferencia pero no el movimiento del robot; la puesta en marcha física es responsabilidad del integrador.
 
 ## Enlaces
-- [Hugging Face: simaai/ACT-SO101-PickPlace](https://huggingface.co/simaai/ACT-SO101-PickPlace)
-- [Dataset: Priyakarna/SO101-GreyEraser-PickPlace](https://huggingface.co/datasets/Priyakarna/SO101-GreyEraser-PickPlace/tree/bfd7c1831092adfb0f02273e390d86bad193d419)
-- [Documentación de benchmarks de PoLiMa para ACT](https://github.com/sima-neat/polima/blob/develop/docs/benchmarks.md#act)
+
+- Modelo en Hugging Face: https://huggingface.co/simaai/ACT-SO101-PickPlace
+- Dataset de entrenamiento: https://huggingface.co/datasets/Priyakarna/SO101-GreyEraser-PickPlace/tree/bfd7c1831092adfb0f02273e390d86bad193d419
+- Guía de instalación de PoLiMa: https://github.com/sima-neat/polima/blob/v0.4.0/docs/install.md
+- Guía de configuración de SO-101: https://github.com/sima-neat/polima/blob/v0.4.0/examples/so101/README.md
+- Repositorio PoLiMa: https://github.com/sima-neat/polima
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

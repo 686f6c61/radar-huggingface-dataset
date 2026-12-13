@@ -2,98 +2,87 @@
 
 ## Resumen
 
-furkanbd/r-pfn-checkpoints es un repositorio de Hugging Face publicado por el usuario furkanbd que contiene un conjunto de checkpoints cuyo peso total en el repositorio asciende a 2,3 GB. La ficha pública no declara pipeline, licencia, idiomas soportados, formato de pesos ni documentación asociada, de modo que no es posible confirmar a partir de la información disponible qué arquitectura, tamaño o tarea concreta resuelve el modelo.
+`furkanbd/r-pfn-checkpoints` es un repositorio de checkpoints de investigación, no un modelo generativo de propósito general. Contiene los pesos entrenados para reproducir los resultados de un artículo sobre *Prior-Data Fitted Networks* (PFN) aplicados a inferencia causal, con especial énfasis en los modelos Do-PFN y en variantes de control de resolución y etiquetado. Lo publica el usuario `furkanbd` y el repositorio ocupa 2,5 GB en total, distribuidos en ficheros individuales de entre 29 MB y 226 MB.
 
-El único dato objetivo verificable es el tamaño del repositorio y sus metadatos de publicación: creado el 20 de septiembre de 2026 y actualizado el 24 de septiembre de 2026, con 0 descargas y 1 like en el momento de la consulta. El identificador "r-pfn" sugiere, sin ninguna confirmación documental, una posible relación con redes "prior-fitted" (PFN), familia de modelos que aproximan inferencia bayesiana mediante un transformer entrenado sobre tareas sintéticas. Esta hipótesis no está respaldada por ningún README, paper ni tarjeta de modelo accesible.
+El problema que aborda es la inferencia causal a partir de datos tabulares: estimar efectos causales (intervenciones tipo *do*) sin asumir un modelo paramétrico concreto, sino aprendiendo un prior sobre grafos causales y mecanismos estructurales y aproximando la inferencia bayesiana posterior mediante una red neuronal entrenada con datos simulados. La innovación que sugiere el título del repositorio es el aprendizaje conjunto de mundos factuales y contrafactuales, junto con experimentos de *fixed-SCM* (modelos causales estructurales fijos) en varios *setups*.
 
-La utilidad de esta ficha es por tanto descriptiva y de advertencia: deja constancia de que el repositorio existe y de que carece de la información mínima necesaria para una evaluación técnica. Cualquier integración en producción debería posponerse hasta que el autor publique documentación, licencia y detalles de arquitectura.
+Es relevante ahora porque los PFN causales son una línea activa de investigación que compite con métodos clásicos de inferencia causal (DoWhy, EconML, *double machine learning*) y con enfoques de *meta-learning* causal. El repositorio no incluye una model card convencional con arquitectura, contexto o idiomas: es un artefacto de reproducibilidad que remite al repositorio de GitHub del autor para el código de entrenamiento y evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el repositorio completo ocupa 2,3 GB, pero se desconoce cuántos checkpoints contiene y el tamaño de cada uno) |
-| Parametros activos | no aplicable / no disponible |
+| Arquitectura | Transformer tipo PFN (prior-data fitted network) para datos tabulares; detalles exactos no disponibles en la informacion proporcionada |
+| Parametros totales | no disponible (los checkpoints individuales pesan entre 29 MB y 226 MB) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en formato PyTorch `.pt`, no se documentan cuantizaciones) |
+| Idiomas soportados | no aplica / no disponible (modelo para datos tabulares, no linguistico) |
+| Licencia | `other` (licencia no estandar; consultar terminos del autor) |
+| Formato de pesos | `.pt` (PyTorch), mas ficheros `.yaml` de configuracion y `MANIFEST.txt` con sumas sha256 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. No hay datos sobre si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), un modelo de espacio de estados (SSM), una arquitectura híbrida o un esquema de redes "prior-fitted". Tampoco hay información sobre número de capas, dimensión oculta, número de cabezas de atención, tipo de tokenizador ni mecanismos de atención (completa, lineal, dispersa o sliding window).
+El repositorio agrupa varias familias de checkpoints. La familia Do-PFN incluye `dopfn2d_joint_step262144.pt` (modelo 2D del articulo), `dopfn1d_J10_step262144.pt` (resolucion emparejada) y `dopfn1d_botharms_step262144.pt` (etiqueta emparejada), todos alrededor de 87-88 MB y entrenados hasta el paso 262144. La familia UWYK incluye variantes 2D, binaria, de resolucion emparejada y de etiqueta emparejada, con checkpoints de 132-168 MB entrenados hasta el paso 50000. La familia CausalPFN-C incluye variantes 1D y 2D, de resolucion emparejada y de etiqueta emparejada, con ficheros de 217-226 MB entrenados hasta el paso 50000.
 
-Se desconoce igualmente el procedimiento de entrenamiento: número de tokens, composición del dataset, uso de ajuste supervisado, RLHF, DPO u otras técnicas de alineación, así como cualquier innovación técnica asociada (decodificación especulativa, cuantización nativa, atención lineal, etc.). El nombre del repositorio indica que se trata de "checkpoints", lo que sugiere la existencia de varios puntos de control de un mismo entrenamiento, pero no hay información que permita confirmar cuántos son, en qué paso se guardaron ni qué configuración comparten.
+Ademas, se incluye una inicializacion de *backbone* compartida (`dopfn_backbone_init_s0.pt`, 29 MB) para Do-PFN 262k y fixed-SCM, y una serie de experimentos *fixed-SCM* en cuatro *setups* (natural, setup1, setup2, setup3) con ejecuciones cortas de 10k pasos y ejecuciones largas de 300k pasos (setup3 solo alcanza el paso 40000). El repositorio no documenta el numero de tokens de entrenamiento ni la composicion exacta del dataset; el autor remite al repositorio de GitHub para el codigo y los procedimientos. El titulo indica aprendizaje conjunto de mundos factuales y contrafactuales, lo que sugiere un objetivo de entrenamiento que cubre tanto la prediccion observacional como la intervencional.
 
 ## Capacidades
 
-No se ha publicado información sobre las capacidades del modelo. No es posible confirmar ninguno de los siguientes extremos:
-
-- Generación de texto, razonamiento, código, matemáticas o visión: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo "thinking", salida estructurada, audio u otras capacidades especiales: no disponible.
-
-Únicamente puede afirmarse que el repositorio contiene ficheros de pesos cuyo tamaño agregado es de 2,3 GB. Cualquier capacidad concreta debe verificarse directamente cargando los checkpoints y consultando la configuración asociada antes de asumir cualquier comportamiento.
+- Estimacion de efectos causales (intervenciones *do*) sobre datos tabulares, en lugar de generacion de lenguaje.
+- Aprendizaje *in-context*: el modelo PFN recibe un conjunto de datos de entrenamiento como contexto y produce predicciones sobre consultas, sin reentrenamiento por tarea.
+- Manejo de escenarios factuales y contrafactuales de forma conjunta, segun el titulo del repositorio.
+- Variantes con control de resolucion y de etiquetado (resolucion emparejada, etiqueta emparejada, ambos brazos) para analisis de ablacion.
+- Experimentos con modelos causales estructurales fijos (*fixed-SCM*) en varios *setups*.
+- No se documentan capacidades de generacion de texto, codigo, vision, audio, *tool calling* ni agentes; no aplica.
 
 ## Casos de uso
 
-Los siguientes escenarios son meramente hipotéticos y quedan condicionados a la verificación previa de las capacidades reales del modelo. No deben tomarse como recomendaciones de uso.
-
-- Investigación sobre redes prior-fitted: si el identificador "r-pfn" hiciese referencia a un modelo de este tipo, podría emplearse para experimentar con inferencia bayesiana aproximada sobre datos tabulares, comparando sus predicciones con métodos clásicos como Gaussian Processes o Random Forests.
-- Reproducción de experimentos académicos: al tratarse de un conjunto de checkpoints, podría servir para analizar la evolución de las métricas a lo largo del entrenamiento, siempre que se documenten los pasos intermedios.
-- Evaluación comparativa de checkpoints: si el repositorio contuviera varias instantáneas del mismo entrenamiento, permitiría estudiar fenómenos como el sobreajuste tardío o la degradación de la pérdida de validación.
-- Aprendizaje por transferencia: en caso de que la arquitectura fuese un transformer estándar, los checkpoints podrían servir como inicialización para ajuste fino en una tarea concreta, sujeto a que la licencia lo permitiese.
-- Clasificación o regresión sobre datos estructurados: solo si se confirmase que el modelo opera sobre este tipo de entradas.
-- Docencia y formación: el repositorio podría utilizarse como ejemplo práctico para ilustrar cómo se estructura un conjunto de checkpoints en Hugging Face, con la advertencia explícita de su falta de documentación.
-- Auditoría de artefactos publicados: sirve como caso de estudio sobre repositorios sin licencia ni tarjeta de modelo y sobre los riesgos que ello implica.
+- Reproduccion de resultados academicos: cargar los checkpoints y el codigo del repositorio de GitHub para replicar las tablas y figuras del articulo sobre PFN causales.
+- Analisis de ablacion de diseno: comparar las variantes de resolucion emparejada y etiqueta emparejada para aislar el efecto de cada decision de entrenamiento en la calidad de la estimacion causal.
+- Evaluacion de estimadores causales en datos tabulares: usar los checkpoints como linea base frente a metodos clasicos (regresion ajustada, *propensity score matching*, *double machine learning*) en conjuntos con estructura causal conocida.
+- Investigacion en *prior-data fitted networks*: estudiar como el prior sintetico sobre SCM afecta a la calibracion de las predicciones intervencionales.
+- Desarrollo de metodos de inferencia causal *in-context*: partir de estos pesos como inicializacion para nuevos experimentos con priors distintos.
+- Docencia y formacion: ilustrar el paradigma PFN aplicado a causalidad con artefactos pequenos (29-226 MB) que caben en un portatil, sin necesidad de infraestructura de GPU grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos de MMLU, HumanEval, GSM8K, ARC, HellaSwag ni de ninguna otra evaluación, y tampoco se han identificado comparaciones con modelos de referencia. No deben inferirse cifras a partir del tamaño del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo y al repositorio de GitHub para las metricas, pero no incluye tablas numericas de rendimiento.
 
 ## Requisitos de hardware
 
-Las siguientes estimaciones se derivan exclusivamente del tamaño del repositorio (2,3 GB) y son cotas superiores teóricas, no mediciones reales:
-
-- VRAM estimada: si el repositorio contuviera un único checkpoint en precisión de 32 bits, el modelo tendría del orden de 575 millones de parámetros y requeriría aproximadamente 3-4 GB de VRAM en inferencia con cuantización de 8 bits sobre los pesos originales. Si los pesos estuvieran en 16 bits, la cota superior sería de unos 1.150 millones de parámetros y alrededor de 2,5-3 GB en 8 bits, 5-6 GB en 16 bits y 10-12 GB en 32 bits. Si el repositorio contiene varios checkpoints, el modelo real es necesariamente más pequeño que estas cotas.
-- GPU recomendadas: no disponible. Con las cotas anteriores, cualquier GPU con al menos 8 GB de memoria (RTX 3060 Ti, RTX 4060, RTX 2070) podría alojar el modelo si este cupiese en 16 bits; una GPU con 16-24 GB (RTX 4080, RTX 4090, A10G) daría margen suficiente para contexto largo o lotes mayores.
-- Cabe en GPU de consumo: probablemente sí si el modelo no supera los 2.000 millones de parámetros, pero es una estimación no confirmada.
-- Opciones de despliegue: no disponible. Se desconoce si los checkpoints están en safetensors, GGUF, PyTorch binario u otro formato, lo que impide confirmar compatibilidad con vLLM, llama.cpp, Ollama, TGI, Transformers o TensorRT-LLM.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los checkpoints individuales pesan entre 29 MB y 226 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer (incluso en CPU para los modelos mas pequenos).
+- GPU recomendadas: no se especifican; por tamano, una RTX 3060 o superior es mas que suficiente. Para entrenamiento desde cero o *fine-tuning* se requeriria una GPU de mayor capacidad, no documentada.
+- Cabe en GPU consumer: si, en todas las gamas actuales, dado el tamano de los pesos.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser pesos PyTorch `.pt` para un modelo tabular, el despliegue se hace cargando los tensores con PyTorch y el codigo del repositorio de GitHub.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado ningún modelo comparable en la información proporcionada, ni es posible determinar la categoría del modelo (tamaño, tarea, modalidad) a partir de los metadatos del repositorio.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
+| Modelo | Tipo | Tamano de checkpoint | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| furkanbd/r-pfn-checkpoints | no disponible | no disponible | no disponible | Hugging Face, 0 descargas | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `furkanbd/r-pfn-checkpoints` (este) | PFN causal, checkpoints de investigacion | 29-226 MB por fichero | no disponible | `other` | Hugging Face (repo de 2,5 GB) |
+| Do-PFN (Robertson et al., 2025) | PFN causal | no disponible | no disponible | no disponible | GitHub `jr2021/Do-PFN` |
+| UWYK (Reuter et al., 2026) | PFN causal sobre grafos | no disponible | no disponible | no disponible | GitHub `ArikReuter/Graphs4CausalFoundationModels` |
+| CausalPFN (Balazadeh et al., 2025) | PFN causal en dos etapas | no disponible | no disponible | no disponible | Hugging Face `vdblm/causalpfn` |
 
-Si la hipótesis sobre redes prior-fitted se confirmase, los modelos de la familia TabPFN serían los candidatos naturales a una comparación, pero en el estado actual de la información no puede establecerse ningún paralelismo técnico.
+Los tres modelos de comparacion son los que el propio repositorio identifica como evaluados en el articulo; los checkpoints originales no se rehostean aqui y deben descargarse de sus releases respectivos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia: sin licencia declarada no existe autorización explícita de uso, modificación ni redistribución, lo que impide legalmente su uso comercial y genera incertidumbre incluso en entornos de investigación.
-- Falta de tarjeta de modelo: no hay README, descripción de arquitectura, datos de entrenamiento ni instrucciones de uso.
-- Riesgo de alucinación: no evaluable, al desconocerse la tarea y el dominio del modelo.
-- Sesgos conocidos: no disponible; no se ha publicado ninguna evaluación de sesgo o toxicidad.
-- Limitaciones de contexto e idioma: no disponible; se desconoce la ventana de contexto y los idiomas cubiertos.
-- Riesgo de seguridad de la cadena de suministro: los pesos publicados sin documentación no permiten descartar la presencia de código malicioso, capas modificadas o comportamientos anómalos en la carga del modelo. Se recomienda auditar los ficheros en un entorno aislado.
-- Trazabilidad: no se han encontrado paper, blog ni repositorio de código asociados, por lo que no es posible verificar la procedencia de los pesos ni los datos con los que se entrenaron.
-- Origen sospechoso de los checkpoints: al tratarse de un repositorio con 0 descargas y 1 like, sin validación por parte de la comunidad, no hay evidencia externa de que el modelo funcione según lo esperado.
-- Recomendación operativa: no desplegar en producción hasta que el autor publique licencia, arquitectura, formato de pesos y resultados de evaluación.
+- No es un modelo de lenguaje: no genera texto, codigo ni respuestas conversacionales; cualquier uso en ese sentido es un error de categoria.
+- La licencia es `other`, no estandar; es imprescindible revisar los terminos del autor antes de cualquier uso, incluido el comercial.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto en la informacion disponible; al tratarse de un modelo estadistico sobre datos tabulares, los sesgos dependeran del prior sintetico de entrenamiento y de la distribucion de los datos de entrada.
+- Los checkpoints estan pensados para reproducir experimentos de investigacion; no hay evidencia de validacion en produccion ni de robustez fuera de las distribuciones simuladas del articulo.
+- El repositorio mezcla checkpoints de varias familias y pasos de entrenamiento; es facil cargar el fichero equivocado. Se recomienda verificar las sumas sha256 contra `MANIFEST.txt`.
+- Algunas ejecuciones *fixed-SCM* estan incompletas (setup3 llega solo al paso 40000 frente a los 300000 de los demas *setups*), lo que puede sesgar comparaciones.
+- No se proporcionan datos de arquitectura, contexto ni idiomas; la ficha no puede completarse en esos campos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/furkanbd/r-pfn-checkpoints
-- Paper asociado: no disponible
-- Blog o anuncio: no disponible
-- Repositorio de código: no disponible
-- Demo: no disponible
-
-Nota sobre la búsqueda web: las consultas realizadas han devuelto exclusivamente resultados no relacionados con el modelo, correspondientes a páginas de ayuda sobre Facebook (foros de CommentCaMarche y artículos de CCM y ZDNET). No se ha localizado ninguna fuente que documente el repositorio furkanbd/r-pfn-checkpoints.
+- Do-PFN (Robertson et al., 2025): https://github.com/jr2021/Do-PFN
+- UWYK (Reuter et al., 2026): https://github.com/ArikReuter/Graphs4CausalFoundationModels
+- CausalPFN (Balazadeh et al., 2025), pesos: https://huggingface.co/vdblm/causalpfn
+- CausalPFN, codigo: https://github.com/vdblm/CausalPFN
+- Repositorio de GitHub con el codigo de entrenamiento y evaluacion: no disponible en la informacion proporcionada (la model card lo menciona sin enlace explicito)

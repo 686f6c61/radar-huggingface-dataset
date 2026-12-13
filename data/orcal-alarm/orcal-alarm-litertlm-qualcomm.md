@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Orcal Alarm LiteRT-LM Qualcomm es un repositorio de paquetes `.litertlm` precompilados en formato AOT (ahead-of-time) para la NPU Qualcomm Hexagon HTP, orientados a la ejecucion de modelos de lenguaje en dispositivos Android. Lo publica el proyecto Orcal Alarm y contiene dos familias de artefactos: Qwen3-1.7B (cuantizado `a16w8` con calibracion SRQ de 32 prompts) y Gemma 4 E2B IT (derivado de `litert-community/gemma-4-E2B-it-litert-lm`). Cada artefacto esta compilado especificamente para una plataforma Snapdragon concreta, de modo que el binario se ajusta al nivel de HTP del SoC objetivo.
+Orcal Alarm es un conjunto de paquetes `.litertlm` precompilados para ejecutar modelos de lenguaje en la NPU Hexagon de Qualcomm, publicados por el autor orcal-alarm. No se trata de un modelo entrenado desde cero, sino de artefactos de despliegue generados mediante compilación anticipada (AOT) con el toolchain LiteRT-LM de Google, orientados a la aplicación Android Orcal Alarm y compatibles con la librería `litertlm-android:0.20.1` y QAIRT 2.52.0.
 
-El problema que resuelve es la friccion de desplegar LLM en movil: en lugar de exportar y compilar en el dispositivo, el autor entrega binarios ya compilados para SM8550 (Snapdragon 8 Gen 2, HTP v73), SM8650 (Snapdragon 8 Gen 3, HTP v75), SM8750 (Snapdragon 8 Elite, HTP v79) y SM8850 (Snapdragon 8 Elite Gen 5, HTP v81). Se ejecutan sobre el runtime `litertlm-android:0.20.1` con QAIRT 2.52.0 y aprovechan el backend NPU Hexagon, con fallback automatico a GPU/CPU si la NPU no esta disponible.
+El repositorio incluye dos familias de modelos: por un lado, Qwen3-1.7B (modelo base de Qwen, licencia Apache-2.0) cuantizado en modo `a16w8` con calibración SRQ de 32 prompts en inglés y chino; por otro, Gemma 4 E2B IT, derivado del paquete `litert-community/gemma-4-E2B-it-litert-lm`. Cada variante se compila específicamente para cinco SoC de Qualcomm: SM8550 (Snapdragon 8 Gen 2), SM8635 (Snapdragon 8s Gen 3), SM8650 (Snapdragon 8 Gen 3), SM8750 (Snapdragon 8 Elite) y SM8850 (Snapdragon 8 Elite Gen 5), cubriendo las versiones de HTP v73, v75, v79 y v81.
 
-Es relevante ahora porque la inferencia local en telefonos de gama alta con aceleracion NPU es una via practica para asistentes privados y de baja latencia. El repo pesa 19.9 GB porque incluye los ocho binarios por SoC, aunque cada artefacto individual ronda entre 1.9 y 3.6 GiB. La licencia declarada es Apache-2.0, con la salvedad de que los artefactos Gemma heredan los terminos de uso de Gemma.
+La relevancia de este repositorio es práctica: elimina la necesidad de compilar los modelos para NPU en el dispositivo, algo que requiere toolchains específicos y es propenso a errores. Al ofrecer binarios AOT con pesos embebidos y hashes SHA-256 verificables, facilita el despliegue de inferencia local en Android con aceleración por NPU y retroceso automático a GPU o CPU si la NPU no está disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-1.7B y Gemma 4 E2B IT), compilado AOT para Qualcomm Hexagon HTP |
-| Parametros totales | 1.7B (Qwen3-1.7B); no disponible para Gemma 4 E2B IT |
-| Parametros activos | no disponible (no se documenta como MoE) |
+| Arquitectura | Transformer (Qwen3-1.7B y Gemma 4 E2B IT), empaquetado LiteRT-LM para NPU Hexagon |
+| Parametros totales | 1,7 mil millones (Qwen3-1.7B); no disponible para Gemma 4 E2B IT |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `a16w8` (activaciones 16 bits, pesos 8 bits) en Qwen3; no disponible para Gemma 4 E2B IT |
-| Idiomas soportados | Calibracion SRQ en `en` + `zh` para Qwen3; idiomas de inferencia no disponibles |
-| Licencia | Apache-2.0 (Gemma sujeta a Gemma Terms of Use) |
-| Formato de pesos | `.litertlm` (LiteRT-LM, pesos inline) |
-| Runtime | `com.google.ai.edge.litertlm:litertlm-android:0.20.1`, QAIRT 2.52.0 |
-| Toolchain | `ai-edge-litert==2.1.2a2`, `ai-edge-litert-sdk-qualcomm==0.1.0`, `litert_lm_builder==0.20.1` |
-| SoCs objetivo | SM8550, SM8650, SM8750, SM8850 |
-| Tamano del repo | 19.9 GB (ocho artefactos) |
+| Tipos de cuantizacion | `a16w8` (activaciones 16 bits, pesos 8 bits) con calibracion SRQ de 32 prompts para Qwen3-1.7B; no disponible para Gemma 4 E2B IT |
+| Idiomas soportados | Calibracion en ingles y chino para Qwen3-1.7B; no disponible el resto |
+| Licencia | Apache-2.0 (Qwen3-1.7B); Gemma Terms of Use para los artefactos derivados de Gemma 4 E2B IT |
+| Formato de pesos | `.litertlm` (LiteRT-LM, pesos embebidos inline) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos subyacentes son transformers densos: Qwen3-1.7B, de la familia Qwen3, y Gemma 4 E2B IT, un modelo instructivo de la familia Gemma 4. El repositorio no entrena modelos nuevos, sino que empaqueta y compila artefactos ya existentes para la NPU Hexagon. La innovacion tecnica esta en el pipeline de compilacion: Qwen3-1.7B se convierte con `litert-torch` y `tfl_converter`, se calibra con SRQ (static range quantization) sobre 32 prompts de dominio en ingles y chino, y se compila AOT por SoC con `dsp_optimization_strategy: SUSTAINED_HIGH_PERFORMANCE` y pesos inline. Gemma 4 E2B IT parte de `gemma-4-E2B-it_NPU_Uncompiled.litertlm` y se recompila por SoC con 12 secciones inline y cero secciones externas `TFLiteWeights` para compatibilidad con `litertlm-android:0.20.1`.
+Los artefactos se basan en dos modelos preentrenados. Qwen3-1.7B es un transformer denso de 1,7 mil millones de parametros desarrollado por Qwen; en este repositorio se convierte mediante `litert-torch` y `tfl_converter`, se cuantiza a `a16w8` con calibracion SRQ (Static Range Quantization) sobre 32 prompts de dominio en ingles y chino, y se compila AOT por SoC con la estrategia `dsp_optimization_strategy: SUSTAINED_HIGH_PERFORMANCE`. Gemma 4 E2B IT procede del paquete no compilado `gemma-4-E2B-it_NPU_Uncompiled.litertlm` de litert-community y se recompila por SoC con pesos inline en 12 secciones y sin secciones externas `TFLiteWeights`, para garantizar compatibilidad con `litertlm-android:0.20.1`.
 
-No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de RLHF/DPO en la informacion disponible. La calibracion SRQ es el unico proceso de ajuste descrito y afecta solo a los rangos de cuantizacion, no a los pesos del modelo.
+El toolchain empleado es `ai-edge-litert==2.1.2a2`, `ai-edge-litert-sdk-qualcomm==0.1.0` (QAIRT 2.52.0) y `litert_lm_builder==0.20.1`. No se documentan datos de entrenamiento adicionales, procesos de RLHF/DPO ni innovaciones de decodificacion propias; el valor tecnico reside en la compilacion AOT especifica por SoC y en la ejecucion sobre `Backend.NPU` con retroceso automatico a GPU o CPU dentro de la aplicacion Orcal Alarm.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional heredados de Qwen3-1.7B y Gemma 4 E2B IT.
-- Inferencia en dispositivo sobre NPU Hexagon con fallback automatico a GPU/CPU.
-- Ejecucion AOT por SoC, sin compilacion en el dispositivo.
-- Soporte de calibracion bilingue (ingles y chino) en Qwen3-1.7B.
-- Capacidades de tool calling, agentes o vision: no disponibles en la informacion proporcionada.
-- Capacidades multilingues mas alla de `en`/`zh`: no disponibles.
+- Generacion de texto y razonamiento general, heredados de los modelos base Qwen3-1.7B y Gemma 4 E2B IT.
+- Generacion de codigo y matematicas basicas, segun las capacidades del modelo base (no verificadas en esta ficha).
+- Etiquetas think en el caso de Qwen3, si el modelo base las conserva tras la conversion.
+- Ejecucion local en Android sobre NPU Hexagon, con retroceso automatico a GPU o CPU.
+- Compatibilidad con la libreria `litertlm-android:0.20.1` y el runtime LiteRT-LM.
+- Soporte multilingue limitado a lo que ofrezca el modelo base; la calibracion SRQ cubre ingles y chino.
+- No se documenta soporte de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de voz en Android: el paquete `qwen3_1_7b_qualcomm_SM8750.litertlm` se integra en una app que ejecuta el modelo sobre la NPU Hexagon, con fallback a CPU si la NPU no inicializa, ofreciendo respuestas locales sin enviar audio a la nube.
-- Traduccion y resumen offline en ingles y chino: la calibracion SRQ de Qwen3-1.7B esta hecha sobre prompts en `en` y `zh`, lo que lo hace adecuado para tareas de traduccion y resumen en esos idiomas en movilidad.
-- Procesamiento de texto en dispositivos de gama alta sin conexion: los binarios para SM8550 y SM8650 cubren Snapdragon 8 Gen 2 y 8 Gen 3, lo que permite desplegar en telefonos de 2022-2023 con NPU HTP v73/v75.
-- Prototipado de apps LiteRT-LM: el repo sirve como referencia de integracion con `litertlm-android:0.20.1` y QAIRT 2.52.0, con artefactos listos para usar en lugar de tener que compilar.
-- Evaluacion de rendimiento NPU por generacion de SoC: al incluir binarios para cuatro plataformas, permite comparar latencia y throughput entre HTP v73, v75, v79 y v81 con el mismo modelo.
-- Asistentes privados en el dispositivo: al ejecutarse localmente sobre la NPU, el texto no sale del telefono, lo que encaja en escenarios de salud, finanzas personales o notas privadas.
-- Fallback en produccion: la app puede intentar NPU, luego GPU y luego CPU, lo que facilita desplegar en un parque heterogeneo de dispositivos Snapdragon.
+- Asistentes conversacionales offline en Android: el paquete `.litertlm` se carga directamente en la NPU Hexagon del dispositivo, permitiendo respuestas de texto sin conexion y con baja latencia en moviles con Snapdragon 8 Gen 2 o superior.
+- Clasificacion y resumen de texto en local: Qwen3-1.7B cuantizado a `a16w8` ocupa unos 2 GB, lo que permite mantener el modelo residente en memoria y procesar notas o correos sin enviar datos a la nube.
+- Privacidad por diseno en aplicaciones sensibles: al ejecutarse en la NPU del telefono, los datos no salen del dispositivo, lo que encaja en escenarios de salud, finanzas personales o documentos internos.
+- Integracion en pipelines Android existentes: la compatibilidad con `com.google.ai.edge.litertlm:litertlm-android:0.20.1` permite incorporar el modelo como dependencia y usar `Backend.NPU` con retroceso automatico a GPU/CPU segun el hardware.
+- Prototipado de funciones de IA generativa en apps moviles: los binarios AOT por SoC evitan tener que montar el toolchain de compilacion Qualcomm, acelerando la validacion en dispositivos reales.
+- Distribucion verificable de modelos: los hashes SHA-256 publicados por artefacto permiten validar la integridad de los binarios antes de empaquetarlos en una aplicacion de produccion.
+- Evaluacion comparativa de NPU frente a CPU/GPU: al incluir variantes por SoC y retroceso automatico, sirve para medir el rendimiento real de la NPU Hexagon en tareas de generacion de texto.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: los artefactos Qwen3-1.7B pesan entre 1975.9 y 1977.0 MiB; los de Gemma 4 E2B IT entre 2494.4 y 3592.6 MiB, segun SoC.
-- GPU recomendadas: no aplica; el objetivo es la NPU Hexagon HTP de los SoC SM8550, SM8650, SM8750 y SM8850.
-- Compatibilidad consumer: si, en telefonos con Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite o 8 Elite Gen 5. No se documenta soporte para otras GPU o NPU.
-- Opciones de despliegue: runtime `litertlm-android:0.20.1` con QAIRT 2.52.0; fallback a GPU/CPU dentro de Orcal Alarm. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica; el despliegue es en NPU Hexagon de Qualcomm dentro de Android. El tamano en disco de cada artefacto oscila entre 1976 MiB (Qwen3-1.7B) y 3593 MiB (Gemma 4 E2B IT en SM8550/SM8635).
+- SoC compatibles: SM8550 (Snapdragon 8 Gen 2, HTP v73), SM8635 (Snapdragon 8s Gen 3, HTP v73), SM8650 (Snapdragon 8 Gen 3, HTP v75), SM8750 (Snapdragon 8 Elite, HTP v79) y SM8850 (Snapdragon 8 Elite Gen 5, HTP v81).
+- No esta pensado para GPU de escritorio (A100, H100, RTX 4090); el formato `.litertlm` y el backend NPU son especificos de Android/Qualcomm.
+- Opciones de despliegue: runtime LiteRT-LM (`litertlm-android:0.20.1`) con QAIRT 2.52.0; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Orcal Alarm LiteRT-LM Qualcomm (Qwen3-1.7B) | 1.7B | no disponible | `.litertlm` AOT por SoC | Apache-2.0 | Hugging Face |
-| Orcal Alarm LiteRT-LM Qualcomm (Gemma 4 E2B IT) | no disponible | no disponible | `.litertlm` AOT por SoC | Gemma Terms of Use | Hugging Face |
-| Qwen/Qwen3-1.7B (upstream) | 1.7B | no disponible | safetensors | Apache-2.0 | Hugging Face |
-| litert-community/gemma-4-E2B-it-litert-lm (upstream) | no disponible | no disponible | `.litertlm` | Gemma Terms of Use | Hugging Face |
+| Orcal Alarm Qwen3-1.7B (`a16w8`) | 1,7 B | no disponible | `.litertlm` AOT por SoC | Apache-2.0 | NPU Hexagon Android |
+| Orcal Alarm Gemma 4 E2B IT | no disponible | no disponible | `.litertlm` AOT por SoC | Gemma Terms of Use | NPU Hexagon Android |
+| Qwen/Qwen3-1.7B (original) | 1,7 B | no disponible | safetensors | Apache-2.0 | GPU/CPU, vLLM, llama.cpp |
+| litert-community/gemma-4-E2B-it-litert-lm | no disponible | no disponible | `.litertlm` sin compilar | Gemma Terms of Use | LiteRT-LM |
+
+La diferencia principal frente a los modelos base es el empaquetado AOT para NPU Qualcomm y la cuantizacion `a16w8`; frente al paquete de litert-community, la compilacion por SoC con pesos inline y compatibilidad con la version 0.20.1 del runtime.
 
 ## Limitaciones y advertencias
 
-- El repositorio no entrena modelos; cualquier sesgo o limitacion de Qwen3-1.7B y Gemma 4 E2B IT se hereda sin cambios.
-- Riesgo de alucinacion propio de modelos de 1.7B y de la familia Gemma 4 E2B, sin mitigaciones adicionales documentadas.
-- Los binarios estan atados a SoC concretos: un `.litertlm` para SM8550 no esta garantizado en SM8650 ni en otras plataformas.
-- La calibracion SRQ de Qwen3 se hizo con 32 prompts en `en` y `zh`; el rendimiento en otros idiomas puede degradarse.
-- Los artefactos Gemma 4 E2B IT estan sujetos a Gemma Terms of Use, no solo a Apache-2.0; el uso comercial debe revisarse contra esos terminos.
-- El fallback a GPU/CPU lo gestiona la app Orcal Alarm, no el propio paquete; sin esa logica, un fallo de NPU puede impedir la inferencia.
-- No se documentan contexto maximo, licencia de pesos para Gemma 4 E2B IT ni idiomas de inferencia soportados.
-- El repo pesa 19.9 GB por incluir ocho artefactos; conviene descargar solo el binario del SoC objetivo.
+- No es un modelo nuevo: las capacidades reales dependen de Qwen3-1.7B y Gemma 4 E2B IT, con la perdida de precision que introduce la cuantizacion `a16w8`.
+- La calibracion SRQ se realizo con solo 32 prompts en ingles y chino, lo que puede degradar la calidad en otros idiomas o dominios.
+- Los artefactos estan compilados para SoC concretos; usar un binario en un SoC distinto puede provocar fallos o el retroceso a GPU/CPU.
+- Riesgo de alucinacion inherente a modelos de 1,7 B de parametros, especialmente en tareas factuales o de razonamiento complejo.
+- La licencia Apache-2.0 aplica al empaquetado de Qwen3-1.7B; los artefactos de Gemma 4 E2B IT quedan sujetos a los Gemma Terms of Use, que imponen restricciones de uso comercial y de redistribucion.
+- No se documentan sesgos especificos, longitud de contexto ni comportamiento multilingue mas alla de la calibracion.
+- El repositorio tiene 93 descargas y 0 likes, sin senales de validacion por parte de la comunidad; conviene verificar los hashes SHA-256 antes de su uso en produccion.
+- La informacion de busqueda web sobre "Orcal" corresponde a una marca de motos y a una herramienta de prospeccion B2B sin relacion con este repositorio; no se ha usado como fuente tecnica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/orcal-alarm/orcal-alarm-litertlm-qualcomm
+- Repositorio en Hugging Face: https://huggingface.co/orcal-alarm/orcal-alarm-litertlm-qualcomm
 - Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
 - Modelo base Gemma 4 E2B IT LiteRT-LM: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm
-- Repositorio Orcal Alarm: https://github.com/orcal-alarm
+- Repositorio del proyecto Orcal Alarm: https://github.com/orcal-alarm

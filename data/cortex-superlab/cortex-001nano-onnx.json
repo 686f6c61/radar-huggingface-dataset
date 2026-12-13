@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Cortex-SuperLab/Cortex-001nano-onnx",
+  "slug": "cortex-superlab-cortex-001nano-onnx",
+  "author": "Cortex-SuperLab",
+  "url": "https://huggingface.co/Cortex-SuperLab/Cortex-001nano-onnx",
+  "created_at": "2026-12-13T17:36:45.000Z",
+  "updated_at": "2026-12-13T17:36:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers.js",
+  "languages": [],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "llama",
+    "text-generation",
+    "base_model:Cortex-SuperLab/Cortex-001nano",
+    "base_model:quantized:Cortex-SuperLab/Cortex-001nano",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 457399956,
+  "storage_human": "457 MB",
+  "context_length": null,
+  "base_model": "Cortex-SuperLab/Cortex-001nano",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Cortex cérébral — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Cortex_c%C3%A9r%C3%A9bral",
+      "snippet": "Le cortex peut être segmenté en différentes aires selon des critères cytoarchitectoniques (nombre de couches, type de neurones), …Read more"
+    },
+    {
+      "title": "Razer Cortex — Améliorez plus rapidement et facilement les …",
+      "url": "https://www.razer.com/fr-fr/cortex",
+      "snippet": "Razer Cortex: Booster Prime Épurez automatiquement les performances et les visuels de votre PC pour les jeux pris en charge …Read more"
+    },
+    {
+      "title": "Cortex cérébral - Symptômes, Causes et traitements",
+      "url": "https://www.vulgaris-medical.com/encyclopedie-medicale/cortex-cerebral/",
+      "snippet": "Jan 9, 2009 · Définition Le cortex cérébral est un tissu organique, appelé aussi substance grise, qui recouvre les deux hémisphères …Read more"
+    },
+    {
+      "title": "Cortex — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Cortex",
+      "snippet": "En biologie, le cortex (mot latin signifiant écorce, l'adjectif étant cortical) est la couche superficielle ou périphérique d'un tissu …Read more"
+    },
+    {
+      "title": "Cortex | Gestion Et Traitement Des Documents (papier Et Numérique)",
+      "url": "https://www.cortex-sa.com/",
+      "snippet": "Le Groupe Cortex prend en charge, depuis 1998, la gestion et le traitement de vos documents print et numériques (courriers, …Read more"
+    }
+  ]
+}

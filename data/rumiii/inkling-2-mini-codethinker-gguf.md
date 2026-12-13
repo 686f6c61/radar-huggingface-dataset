@@ -2,53 +2,57 @@
 
 ## Resumen
 
-Inkling-2-Mini-CodeThinker-GGUF es la distribucion en formato GGUF del modelo multimodal Rumiii/Inkling-2-Mini-CodeThinker, publicada por el usuario Rumiii. Se trata de una cuantizacion orientada a inferencia local con llama.cpp y Ollama, que incluye ademas el proyector de vision (`mmproj`) en BF16 para habilitar la entrada de imagenes junto con texto (pipeline `image-text-to-text`). El modelo base cuenta con aproximadamente 26.070 millones de parametros segun los pesos en safetensors.
+Inkling-2-Mini-CodeThinker es un modelo de lenguaje orientado a tareas de programacion y uso agéntico, desarrollado originalmente por Thinking Machines (modelo base `thinkingmachines/Inkling-2-Mini`) y afinado por Rumiii sobre el dataset `biscet/CodeThinker-DeepSeek-Agentic`. Esta ficha cubre la version cuantizada en GGUF publicada por Rumiii, pensada para ejecucion local con llama.cpp, Ollama y LM Studio. Con 26.070.385.152 parametros totales y aproximadamente 3.4B activos, emplea una arquitectura de mezcla de expertos (MoE) sobre un transformer con bucle (`inkling2_loop`), en la que las 12 capas centrales se ejecutan tres veces por token.
 
-La relevancia de esta publicacion radica en que empaqueta un modelo de ~26B multimillonario en siete niveles de cuantizacion (desde Q2_K hasta Q8_0), lo que permite desplegarlo en hardware muy diverso, desde GPUs de consumo con VRAM limitada hasta estaciones de trabajo con aceleradores profesionales. El nombre "CodeThinker" sugiere un enfasis en generacion de codigo y razonamiento, aunque la model card no detalla el entrenamiento ni las capacidades reales.
+El modelo esta disenado como agente de codigo compacto: lee la estructura del repositorio, razona, invoca herramientas y verifica su propio trabajo. Incorpora modo de razonamiento adaptable (`reasoning_effort` con niveles low, medium y high), soporte de tool calling y function calling, y capacidades multimodales de vision mediante un proyector `mmproj` en BF16. Su relevancia actual reside en que ofrece comportamiento agéntico de calidad en un rango de memoria de 10 a 26 GB, lo que lo hace viable en GPUs de consumo de 16 y 24 GB y en Macs de 32 GB de memoria unificada.
 
-No se dispone de informacion sobre licencia, idiomas soportados, arquitectura interna ni datos de entrenamiento en la documentacion proporcionada. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicacion reciente y practicamente sin validacion por parte de la comunidad.
+La licencia es Apache 2.0, lo que facilita su adopcion comercial, y el repo GGUF incluye seis niveles de cuantizacion (Q2_K a Q8_0) mas el proyector de vision. El punto de entrada recomendado por el autor es Q4_K_M (16.28 GB), que equilibra tamano y calidad para la mayoria de GPUs de 24 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 26.070.385.152 (~26,07B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q8_0 (mas mmproj en BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp), con safetensors en el modelo base |
-| Tamano del repo | 105,2 GB |
-| Modalidad | image-text-to-text (multimodal con proyector de vision) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y bucle (`inkling2_loop`); 12 capas centrales ejecutadas 3 veces por token |
+| Parametros totales | 26.070.385.152 (~26.4B) |
+| Parametros activos | ~3.4B |
+| Longitud de contexto | No disponible de forma explicita; el ejemplo de vision usa `-c 32768` |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q8_0; proyector de vision en BF16 |
+| Idiomas soportados | Ingles (segun la model card); resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); pesos completos en el repo base |
+| Pipeline | image-text-to-text (multimodal con vision) |
+| Tamano del repo | 105.2 GB |
+| Dataset de ajuste | biscet/CodeThinker-DeepSeek-Agentic |
+| Modelo base | Rumiii/Inkling-2-Mini-CodeThinker (derivado de thinkingmachines/Inkling-2-Mini) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de transformer, uso de MoE, atencion lineal u otras innovaciones). La model card del repositorio GGUF unicamente describe los ficheros de cuantizacion y las instrucciones de uso, sin aportar detalles sobre el entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o similares.
+La arquitectura es un transformer con mezcla de expertos y un mecanismo de bucle propio (`inkling2_loop`): las 12 capas centrales se ejecutan tres veces por token, de modo que el coste computacional por token es superior al que sugeririan los 3.4B parametros activos. El modelo total ronda los 26.4B parametros, con enrutamiento MoE que activa una fraccion reducida en cada paso. Esta construccion busca profundidad efectiva de razonamiento sin disparar el numero de parametros activos, algo coherente con un uso agéntico que requiere multiples pasos de comprobacion.
 
-Lo unico verificable es que el modelo es multimodal: incorpora un proyector de vision (`mmproj-Inkling-2-Mini-CodeThinker-BF16.gguf`, 0,60 GB) que se carga con `--mmproj` en llama.cpp para procesar imagenes junto con texto. El nombre "CodeThinker" sugiere un enfasis en codigo y razonamiento, pero no hay documentacion que lo confirme.
+El ajuste se realizo sobre el dataset `biscet/CodeThinker-DeepSeek-Agentic`, orientado a comportamiento agéntico de codigo (exploracion de repositorio, uso de herramientas, correccion de errores). La model card no detalla el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo se entreno con una plantilla de chat y un `default_system_prompt.txt` especificos, ambos embebidos en el GGUF, por lo que se recomienda usar `--jinja` y ese system prompt para reproducir el comportamiento previsto. Tambien incorpora defensa frente a inyeccion de prompts, segun los tags del repo.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational` en Hugging Face).
-- Procesamiento de imagenes junto con texto (pipeline `image-text-to-text`), mediante el proyector de vision incluido.
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- Inferencia local via llama.cpp y Ollama.
-- Capacidades de codigo y razonamiento: inferidas del nombre del modelo, no confirmadas en la documentacion.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking explicito: no disponible.
+- Generacion de codigo en Python, JavaScript/TypeScript, Vue y SQL, entre otros lenguajes citados en la model card.
+- Razonamiento con esfuerzo adaptable: niveles `low`, `medium` y `high` seleccionables mediante `reasoning_effort`.
+- Exploracion de repositorio antes de editar: estructura, diffs, logs y dependencias.
+- Escritura y correccion de codigo, incluyendo cambios multiarchivo.
+- Tool calling y function calling para integracion con herramientas externas.
+- Comportamiento agéntico multi-paso con autoverificacion del trabajo.
+- Capacidades multimodales de vision mediante proyector `mmproj` (entrada de imagenes).
+- Defensa frente a inyeccion de prompts (tag `prompt-injection-defense`).
+- Compatibilidad con endpoints (`endpoints_compatible`) y uso conversacional.
+- Soporte multilingue limitado: la model card solo declara ingles.
 
 ## Casos de uso
 
-- Inferencia local de codigo asistido: el modelo, con ~26B parametros y cuantizacion Q4_K_M (16,28 GB), puede ejecutarse en una GPU de consumo de 24 GB como la RTX 4090 para autocompletado y generacion de codigo en entornos sin conexion.
-- Analisis de capturas de pantalla y diagramas: gracias al proyector de vision, se pueden enviar imagenes de interfaces, diagramas de arquitectura o errores en pantalla junto con una pregunta en texto para obtener explicaciones tecnicas.
-- Despliegue en estaciones de trabajo con Ollama: el comando `ollama run hf.co/Rumiii/Inkling-2-Mini-CodeThinker-GGUF:Q4_K_M` permite levantar un servidor conversacional multimodal sin configuracion adicional.
-- Prototipado de asistentes tecnicos multimodales: el formato GGUF con `--jinja` en llama-server facilita integrar el modelo en pipelines que requieran plantillas de chat y entrada de imagenes.
-- Documentacion tecnica a partir de imagenes: extraccion de informacion de fotografias de pizarras, planos o esquemas para generar texto descriptivo o codigo asociado.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece siete niveles (Q2_K a Q8_0) que permiten medir el compromiso entre calidad y VRAM en un mismo modelo, util para decidir el despliegue optimo en produccion.
+- Asistente de codigo local en IDE: el modelo puede explorar la estructura del repositorio, leer diffs y proponer parches en Python o TypeScript, ejecutandose en una GPU de 24 GB con Q4_K_M sin depender de la nube.
+- Agente de correccion de bugs multiarchivo: con `reasoning_effort: high` y contexto ampliado (por ejemplo, `-c 32768`), aborda fallos que requieren revisar varios ficheros y logs antes de editar.
+- Automatizacion de revision de codigo en CI/CD: mediante tool calling puede consultar resultados de tests y logs de build e introducir correcciones acotadas, con el limite de turnos controlado para evitar bucles.
+- Migracion y refactorizacion de esquemas SQL: genera y valida sentencias SQL y cambios de esquema, apoyandose en su capacidad de razonamiento y en la verificacion posterior.
+- Analisis de capturas y diagramas tecnicos: con el proyector de vision activado, interpreta imagenes (por ejemplo, capturas de errores o diagramas) y las traduce en acciones sobre el codigo.
+- Despliegue de asistente de codigo en Mac de 32 GB: con Q4_K_M o Q5_K_M en memoria unificada, ofrece un agente de codigo totalmente local para equipos sin GPU dedicada.
+- Prototipado rapido de herramientas agénticas: al soportar function calling y endpoints compatibles, sirve para validar pipelines de agentes antes de migrar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +60,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (solo pesos, sin overhead de contexto):
-  - Q2_K: ~10,12 GB
-  - Q3_K_M: ~12,78 GB
-  - IQ4_XS: ~13,75 GB
-  - Q4_K_M: ~16,28 GB
-  - Q5_K_M: ~18,54 GB
-  - Q8_0: ~25,91 GB
-  - Proyector de vision (mmproj BF16): ~0,60 GB adicionales
-- GPU recomendadas:
-  - Q4_K_M o inferiores: RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 4080 (16 GB, justo para IQ4_XS).
-  - Q5_K_M y Q8_0: A100 40 GB, H100, o configuraciones multi-GPU.
-  - Cuantizaciones Q2_K y Q3_K_M: viables en GPUs de 12-16 GB con contexto reducido.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M o inferiores; en GPUs de 16 GB con IQ4_XS o Q3_K_M.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama, y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada segun cuantizacion (anadir 3-6 GB para contexto, mas en sesiones largas):
+  - Q2_K: ~12 GB (GPU de 16 GB).
+  - Q3_K_M: ~15 GB (GPU de 16 GB).
+  - IQ4_XS: ~16 GB (GPU de 16-24 GB).
+  - Q4_K_M: ~20 GB (GPU de 24 GB, Mac de 32 GB).
+  - Q5_K_M: ~22 GB (GPU de 24 GB, Mac de 32 GB).
+  - Q8_0: ~30 GB (GPU de 32 GB, Mac de 48 GB).
+- Proyector de vision: `mmproj-Inkling-2-Mini-CodeThinker-BF16.gguf`, 0.60 GB, solo necesario para entrada de imagenes.
+- GPUs recomendadas: 24 GB (RTX 4090, A10G, L4 de 24 GB) para Q4_K_M y Q5_K_M; 32 GB o mas (A100 40 GB, H100) para Q8_0. Cabe en GPUs de consumo de 16 GB con Q2_K o Q3_K_M, con perdida de calidad.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama, LM Studio; los K-quants funcionan en CPU, Apple Metal, CUDA, ROCm y Vulkan; los I-quants rinden peor en CPU y Metal.
+- Requiere una build de llama.cpp con soporte de la arquitectura `inkling2_loop`; si falla con error de arquitectura desconocida, hay que actualizar llama.cpp.
+- Latencia y throughput: no disponibles; el autor advierte que el coste por token es mayor de lo que sugieren los 3.4B activos por el bucle de las 12 capas centrales.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion rigurosa.
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada; la comparativa cuantitativa no esta disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Inkling-2-Mini-CodeThinker (este) | ~26.4B totales / ~3.4B activos | No disponible | Apache 2.0 | GGUF |
+| Alternativas de misma categoria | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor o consultar el modelo base antes de usarlo en produccion.
-- Idiomas soportados no documentados: no hay garantia de calidad en castellano ni en otros idiomas distintos del que se haya entrenado el modelo base.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en codigo, razonamiento o vision.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin datos de evaluacion no se puede acotar su magnitud.
-- Repositorio sin validacion comunitaria (0 descargas, 0 likes): no hay retroalimentacion de terceros sobre el comportamiento real de las cuantizaciones.
-- La cuantizacion Q2_K puede degradar notablemente la calidad frente a Q4_K_M o superiores; se recomienda validar cada nivel antes de usarlo en produccion.
-- El modelo base no esta documentado en la informacion disponible, por lo que se desconoce su procedencia, datos de entrenamiento y posibles sesgos.
-- El tag `base_model:quantized` indica que este repositorio es una derivacion; los problemas del modelo original se heredan.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Riesgo de bucles de autoverificacion: el autor recomienda limitar tokens de salida y turnos del agente.
+- La cuantizacion agresiva (Q2_K, Q3_K_M) puede romper el formato de tool calling; para uso agéntico se recomienda Q5_K_M o Q8_0.
+- El coste computacional por token es superior al esperado por los parametros activos, por el bucle de capas centrales.
+- Requiere una build reciente de llama.cpp con soporte `inkling2_loop`; no funciona en versiones antiguas.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo de codigo, conviene validar el codigo generado con tests.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base y del dataset de ajuste.
+- La model card no detalla el contexto maximo soportado ni la composicion del entrenamiento, lo que dificulta evaluar su robustez fuera de los casos previstos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Rumiii/Inkling-2-Mini-CodeThinker-GGUF
-- Modelo base: https://huggingface.co/Rumiii/Inkling-2-Mini-CodeThinker
+- Pesos completos: https://huggingface.co/Rumiii/Inkling-2-Mini-CodeThinker
+- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Dataset de ajuste: https://huggingface.co/datasets/biscet/CodeThinker-DeepSeek-Agentic
+- Ficheros de cuantizacion (Q8_0, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K) y proyector de vision: disponibles en la seccion de archivos del repositorio GGUF.

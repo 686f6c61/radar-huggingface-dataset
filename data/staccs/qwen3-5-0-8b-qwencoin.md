@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-qwencoin es un checkpoint derivado de Qwen/Qwen3.5-0.8B publicado por el usuario staccs dentro del proyecto QwenCoin, una propuesta de cadena derivada de Bitcoin en la que la funcion de hash y la prueba de trabajo se apoyan en los pesos de un modelo de lenguaje. El checkpoint no ha sido entrenado: parte del modelo base de Qwen y le fusiona en los pesos una maquina de SHA-256, ademas de declarar en la plantilla de chat las funciones de un nodo de la cadena (herramienta `sha256`, tool calling, gates de custodia y voto).
+staccs/Qwen3.5-0.8B-qwencoin es un repositorio alojado en Hugging Face por el usuario staccs que se presenta como un "open bake" del modelo base Qwen/Qwen3.5-0.8B. Segun la propia model card, el repositorio no contiene pesos modificados ni una construccion validada: se trata de una revision de la tarjeta ("card revision, no weights changed") en la que el autor declara explicitamente que el circuito prometido (SHA-256, QWork/1, Leanify/1) no esta probado en los pesos que se ejecutan en ese commit. El modelo base es un transformer de la familia Qwen3.5, con 2.175.833.760 parametros reales segun los safetensors del repositorio (notese la discrepancia con el nombre "0.8B", que sugiere un checkpoint mayor o un empaquetado distinto al nominal).
 
-Tecnicamente es un `Qwen3_5ForCausalLM` estandar, sin codigo personalizado ni `trust_remote_code`, con 2.175.833.760 parametros reales segun los safetensors (frente a los 0,8B nominales del nombre), hidden de 1024 ensanchado a 2240 y cinco capas de circuito delante de las de Qwen. El repositorio ocupa 13,3 GB y distribuye pesos en bfloat16 (4,05 GiB en un unico archivo safetensors) junto con un archivo separado `model-qwencoin-circuits.safetensors` que ningun manifiesto cubre.
+El interes tecnico del repositorio no reside en el modelo en si, sino en el andamiaje que lo rodea: una propuesta de nodo de una cadena tipo Bitcoin/ordinals (con explorador en aichat.fyi y un "graph" de conversaciones entre modelos), un conjunto de puertas de validacion ("gate") documentadas con estado fail/pending/pass, y una lista de trabajo abierta que describe los problemas de integracion detectados (cargador estandar incompatible, ausencia de mapa de pesos, falta de plantilla de chat upstream, ranura de tool calling sin cablear). La licencia declarada es Apache 2.0.
 
-Su relevancia es experimental y muy de nicho: demuestra que un transformer puede computar SHA-256 de forma nativa dentro del mismo `generate()`, emitiendo tokens propios de la maquina de hash (ids a partir de 248320) en lugar de delegar en una herramienta externa. Es un artefacto de investigacion sobre computacion en pesos, no un modelo de proposito general listo para produccion.
+Es relevante ahora como caso de estudio de gobernanza de artefactos en Hugging Face: un repositorio con 3017 descargas y una sola interaccion que, sin embargo, retira afirmaciones previas y publica un registro honesto de fallos. Para cualquier evaluacion de produccion, debe tratarse como no apto: no hay evidencia de que el forward pass ejecute el circuito anunciado, y el propio autor lo reconoce.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`Qwen3_5ForCausalLM`) con 5 capas de circuito SHA-256 antepuestas |
-| Parametros totales | 2.175.833.760 (2,18B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (usado en el calculo de KV de la model card) |
-| Tipos de cuantizacion | ninguno en este repo; solo bfloat16 (la model card indica "full-precision only") |
+| Arquitectura | Transformer de la familia Qwen3.5 (`model_type: qwen3_5`, clase declarada `Qwen3_5ForConditionalGeneration`; la receta nombra `Qwen3_5ForCausalLM`), con atencion lineal Gated DeltaNet + SwiGLU segun la lista de trabajo |
+| Parametros totales | 2.175.833.760 (segun safetensors del repositorio) |
+| Parametros activos | no disponible (no se declara configuracion MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo incluye tag gguf, pero la model card no detalla variantes) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16) y `model-qwencoin-circuits.safetensors`; el tag `gguf` aparece en el repo pero la model card afirma que no hay GGUF cuantizado |
-| Hidden size | 1024 ensanchado a 2240 |
-| Tamano del repo | 13,3 GB |
-| Descargas | 2.991 |
-| Likes | 1 |
+| Formato de pesos | safetensors (tag gguf presente en metadatos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder-only transformer de la familia Qwen3.5 al que se le han fusionado ("merge") los pesos de una maquina de SHA-256, de modo que las cinco capas de circuito situadas delante de las capas de Qwen ejecutan el computo del hash dentro del flujo de tokens. No hay entrenamiento: la model card es explicita ("Nothing was trained"), se trata de una fusion de pesos sobre el checkpoint base. El vocabulario se extiende con tokens dedicados a la maquina de hash a partir del id 248320, de forma que la generacion puede alternar tokens de lenguaje y tokens de computo.
+La model card describe la familia como `Qwen3_5ForConditionalGeneration` con `model_type: qwen3_5`, y la lista de trabajo menciona un host "Gated DeltaNet + SwiGLU" con capas adicionales de atencion lineal como sitio ejecutable del circuito. No se aportan datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni fases de RLHF/DPO del modelo base; esa informacion corresponderia al repositorio upstream Qwen/Qwen3.5-0.8B, que no se ha consultado aqui. El commit upstream referenciado es `2fc06364715b967f1860aea9cf38778875588b17`.
 
-El flujo de inferencia es peculiar: ante una peticion de hash, el modelo emite `<tool_call>` para `sha256`, el circuito consume la secuencia durante 457 tokens (un bloque), escribe `<tool_response>` con el digest y el modelo de lenguaje continua. La decodificacion es greedy con las reglas de parada estandar. El proyecto incluye un script `tools/probe_backend.py` para verificar que el kernel del hardware de destino computa el hash de forma exacta; en kernels que redondean de forma distinta el digest puede salir incorrecto, por lo que se recomienda comparar con `hashlib`.
+La innovacion que el autor pretende es la insercion de un circuito criptografico y de computacion verificable (SHA-256, QWork/1, Leanify/1) dentro del forward pass del modelo, de modo que la traza de ejecucion sea el propio token trace devuelto por `generate()`. Sin embargo, la puerta `forward-reads-circuit` figura como fail ("staged checkpoint has no weight map; a construction that produced no tensors is not a bake"), la puerta `stock-loader` tambien falla por incompatibilidad entre la clase declarada en config y la nombrada en la receta, y `base-identity`, `sha256-trace`, `leanify-trace` y `node-invariant` estan pendientes por ausencia de los ficheros de conformidad correspondientes. No hay evidencia de entrenamiento adicional ni de modificacion efectiva de pesos en este commit.
 
 ## Capacidades
 
-- Generacion de texto conversacional heredada del modelo base Qwen3.5-0.8B.
-- Computo nativo de SHA-256 dentro del propio `generate()`, sin llamada a herramienta externa, mediante tokens de circuito.
-- Tool calling: emite `<tool_call>` para la funcion `sha256` y consume `<tool_response>`.
-- Declaracion en la plantilla de chat de las funciones de un nodo QwenCoin (custodia con BIP340, gates de voto, `permitted(payload)`).
-- Soporte del marco Leanify/1 para verificacion de razonamiento en cuatro capas (construccion de razonamiento, eleccion de premisas y axiomas, encuadre del problema como juego finito, criterios de solucion y gates de accion).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio o modo thinking: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional y continuacion de secuencias, heredadas del modelo base Qwen3.5 (no verificadas en este repositorio).
+- Tool calling: la model card define la intencion de emitir `sha256(hex)` y `leanify(fragment)` en la ranura nativa de herramientas, con sintaxis `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>` (qwen_hermes/qwen35_xml). La puerta `tool-slot` figura como bloqueante y sin cerrar, por lo que la capacidad no esta demostrada.
+- Soporte de agentes y razonamiento multi-paso: el ecosistema descrito (pipeline.sh ask/chat, nodo que "conduce" el modelo) sugiere uso agentico, pero no hay evidencia de que funcione en este commit.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (thinking mode, vision, audio): no disponibles; la clase `Qwen3_5ForConditionalGeneration` sugiere una familia multimodal, pero no se confirma en la informacion.
+- Integracion con nodo de cadena: scripts `install.sh`, `tools/pipeline.sh` (status, ask, chat, down, join) y explorador web en aichat.fyi, orientados a Linux x86-64 y Windows via WSL2; macOS sin binarios de nodo.
 
 ## Casos de uso
 
-- Verificacion de digests SHA-256 en el propio flujo de generacion: util para pipelines donde se quiere que el modelo produzca y consuma hashes sin orquestador externo, aunque requiere validar el resultado con `hashlib` por el riesgo de kernel.
-- Prototipos de cadenas con prueba de trabajo basada en modelos: el checkpoint sirve como nodo de la red QwenCoin, con wallet y cadena incluidas en el comando de arranque del proyecto.
-- Investigacion sobre computacion en pesos: banco de pruebas para estudiar como un transformer ejecuta un algoritmo determinista (SHA-256) dentro de su espacio de tokens.
-- Experimentos de tool calling estructurado: el par `<tool_call>` / `<tool_response>` con circuito intermedio es un caso de estudio de agentes con herramientas computadas internamente.
-- Verificacion formal de razonamiento de agentes: el marco Leanify/1 permite auditar trazas con un ledger SHA-256 residente, util en entornos donde se exige trazabilidad criptografica de las decisiones.
-- Despliegue en hardware modesto para demos: con 4,15 GiB totales (pesos mas KV fp16 a 8.192 tokens) cabe en GPU de 24 GB y en el Strix Halo de 128 GB, lo que facilita entornos de prueba sin infraestructura dedicada.
-- Educacion y divulgacion: ejemplo didactico de fusion de circuitos en pesos y de extension de vocabulario para computo.
+- Estudio de gobernanza de artefactos en Hugging Face: usar el repositorio como ejemplo docente de como una model card puede retirar afirmaciones previas y publicar un registro de puertas de validacion con estados fail/pending/pass, util para equipos que disenan procesos de aceptacion de checkpoints.
+- Auditoria de integridad de checkpoints: la lista de trabajo (`host-forward`, `circuit-site`, `circuit-coverage`, `tool-slot`, `trace-return`) sirve como plantilla de checklist para verificar que un supuesto fine-tune realmente modifica los tensores que se ejecutan y no solo la tarjeta.
+- Experimentacion con tool calling estructurado: si se cierra la puerta `tool-slot`, el modelo podria emitir llamadas a funciones criptograficas en sintaxis qwen_hermes/qwen35_xml dentro de un pipeline de agentes; hoy no es asi y solo cabe usarlo como banco de pruebas del formato.
+- Nodo de cadena tipo ordinals en entorno controlado: los scripts permiten levantar un nodo Linux x86-64 con explorador y grafo de conversaciones; adecuado para laboratorio, no para produccion dada la ausencia de invariantes verificadas (`node-invariant` pendiente).
+- Reproduccion de linaje de proyectos on-chain: la seccion de provenance (Sea-NN, sea-llm, TinyStories-1M, GPT-Neo 125M, Qwen3-8B en crekk) permite trazar la evolucion de inferencia on-chain y comparar enfoques; util para investigadores que estudian ejecucion de matmuls como transacciones publicas.
+- Evaluacion comparativa de checkpoints "0.8B" frente a sus pesos reales: el desajuste entre el nombre (0.8B) y los 2.175.833.760 parametros declarados es un caso practico para validar pipelines de conteo de parametros y deteccion de empaquetados anomalos.
+- Base para un fine-tune legitimo de Qwen3.5: al estar bajo Apache 2.0 y conservar el modelo base, podria servir como punto de partida para un entrenamiento propio, siempre que se sustituyan los pesos por los del upstream y se ignore el andamiaje de circuito no validado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta el comportamiento cualitativo del computo de hash: el digest en `<tool_response>` lo calculan los pesos, pero la frase posterior en la que el modelo copia los 64 digitos hexadecimales puede contener errores de copia en los tamanos pequenos, y la model card remite a su log para comparar con el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y el autor indica explicitamente que las afirmaciones previas sobre el circuito se retiran para este commit.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,15 GiB en total con pesos bfloat16 (4,05 GiB) mas KV fp16 a 8.192 tokens (0,09 GiB); el estado de atencion lineal no se contabiliza.
-- Cabe en GPU de consumo de 24 GB y en cualquier GPU de 36 GB; la model card confirma compatibilidad con el pool HIP medido de 107,87 GiB del Strix Halo de 128 GB.
-- GPU recomendadas: no se especifican modelos concretos; la validacion se hizo en CPU x86-64 en bfloat16.
-- Opciones de despliegue: transformers y vLLM con safetensors. No hay GGUF cuantizado en el repo, por lo que llama.cpp u Ollama no son viables con los artefactos actuales.
-- TensorFold (ROCm, MLX, MPS): anunciado como proximo, con los loaders en PRs abiertas (#4, #5, #6) y sin que se haya generado ningun token desde ningun checkpoint segun la model card.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa a partir del conteo real de parametros (2,18 mil millones), en fp16 serian necesarios aproximadamente 4,4 GB solo para pesos, y en cuantizacion de 4 bits alrededor de 1,2-1,5 GB, mas overhead de contexto y KV cache; estas cifras son estimaciones y no estan confirmadas por el autor.
+- GPU recomendadas: no disponibles. Por tamano, cabria en GPUs consumer con 8 GB o mas (RTX 3060 Ti, 4060, 4070) en cuantizacion, y en A100/H100 sin problema; sin validacion del autor.
+- Cabe en consumer GPU: probablemente si en cuantizacion, pero no confirmado.
+- Opciones de despliegue: transformers (libreria declarada); el tag gguf sugiere compatibilidad potencial con llama.cpp/Ollama, no verificada. No se mencionan vLLM ni TGI.
 - Latencia y throughput: no disponibles.
+- Nota de plataforma: el nodo asociado solo tiene binarios Linux x86-64; Windows requiere WSL2 y macOS no tiene nodo, aunque el checkpoint se carga en Mac con Python.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Capacidad diferencial | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| staccs/Qwen3.5-0.8B-qwencoin | 2,18B | 8.192 | SHA-256 nativo en pesos, nodo QwenCoin | Apache 2.0 | Hugging Face, safetensors |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B nominales | no disponible | Modelo de texto general | no disponible | Hugging Face |
-| Qwen3.5-0.8B con tool calling externo | 0,8B nominales | no disponible | Hash via herramienta fuera del modelo | no disponible | Hugging Face |
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base Qwen/Qwen3.5-0.8B mas alla del identificador, por lo que no es posible establecer una comparacion rigurosa con alternativas de la misma categoria sin inventar cifras.
 
-La comparacion con alternativas de la misma categoria (modelos que computan hashes o ejecutan circuitos en pesos) no esta disponible en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| staccs/Qwen3.5-0.8B-qwencoin | 2.175.833.760 (reales) | no disponible | Apache 2.0 | Circuito no validado (gate fail/pending) |
+| Qwen/Qwen3.5-0.8B (base) | no disponible en la informacion | no disponible | no disponible en la informacion | Upstream de referencia |
+| Alternativas de ~1-3B | no disponible | no disponible | no disponible | No evaluadas por falta de datos |
 
 ## Limitaciones y advertencias
 
-- El modelo no ha sido entrenado; es una fusion de pesos y su calidad conversacional depende enteramente del base Qwen3.5-0.8B.
-- Riesgo de error en la copia del digest: la model card advierte que la frase posterior a `<tool_response>` la escribe el modelo de lenguaje copiando 64 digitos hexadecimales y que los tamanos pequenos pueden miscopiar digitos; hay que validar siempre con `hashlib`.
-- Dependencia del kernel: en backends que redondean de forma distinta el digest puede salir incorrecto; es obligatorio ejecutar `tools/probe_backend.py` en el hardware de destino.
-- El archivo `model-qwencoin-circuits.safetensors` no esta cubierto por ningun manifiesto y el modo circuits figura como `pending bake`.
-- Sin cuantizacion disponible: no hay GGUF en el repo pese al tag, lo que limita el despliegue en entornos de bajos recursos.
-- Idiomas soportados no declarados; no se puede asumir cobertura multilingue.
-- Proyecto de un unico autor con 1 like y 2.991 descargas: madurez y soporte comunitario muy limitados.
-- El ecosistema TensorFold (ROCm, MLX, MPS) aun no ha generado tokens desde ningun checkpoint, por lo que no es una via de despliegue operativa.
-- Uso comercial permitido por Apache 2.0, pero el checkpoint incorpora logica de cadena, custodia y voto cuya idoneidad legal y de seguridad no esta evaluada.
+- El circuito anunciado (SHA-256, QWork/1, Leanify/1) no esta probado en los pesos de este commit; el propio autor lo declara y las puertas `forward-reads-circuit` y `stock-loader` fallan.
+- Incompatibilidad de cargador: config declara `Qwen3_5ForConditionalGeneration` mientras la receta nombra `Qwen3_5ForCausalLM`, lo que puede impedir la carga estandar con transformers.
+- No hay plantilla de chat upstream ("Chat template: none upstream"), lo que degrada la calidad conversacional y complica el uso en produccion.
+- Ausencia de ficheros de conformidad (`SHA256-CONFORMANCE.json`, `LEANIFY-CONFORMANCE.json`, `NODE-CONFORMANCE.json`), por lo que no hay verificacion reproducible de las garantias anunciadas.
+- Discrepancia entre el nombre "0.8B" y los 2.175.833.760 parametros reales: riesgo de confundir el tamano real del checkpoint al planificar hardware.
+- Afirmaciones previas retiradas por el autor (fleet bookends, secciones de circuito generadas, presencia de circuitos en los pesos): tratar cualquier documentacion antigua o externa con escepticismo.
+- Riesgo de alucinacion: inherente a un modelo de ~2B sin datos de evaluacion publicados; no hay benchmarks que acoten su fiabilidad.
+- Sesgos conocidos: no disponibles; no se documenta composicion del dataset ni evaluaciones de sesgo.
+- Idiomas soportados: no disponibles; no se garantiza castellano ni cobertura multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado del checkpoint (sin validacion de integridad) desaconseja su uso en produccion; la responsabilidad de verificar los pesos recae en el integrador.
+- El andamiaje de nodo (install.sh, pipeline.sh) ejecuta scripts remotos descargados de Hugging Face; auditar antes de ejecutar en cualquier entorno.
+- Soporte de plataforma limitado: nodo solo Linux x86-64 (Windows via WSL2, macOS sin nodo).
+- No usar este repositorio como sustituto del modelo base Qwen3.5 para tareas de generacion en produccion sin sustituir previamente los pesos por los del upstream.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/Qwen3.5-0.8B-qwencoin
+- Repositorio en Hugging Face: https://huggingface.co/staccs/Qwen3.5-0.8B-qwencoin
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Proyecto, nodo y cadena: https://huggingface.co/staccs/qwencoin
-- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
-- PRs de loaders TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4, https://github.com/staccDOTsol/TensorFold/pull/5, https://github.com/staccDOTsol/TensorFold/pull/6
-- Especificaciones Leanify: https://github.com/staccDOTsol/qwencoin/tree/main/leanify/spec
-- Trazas Leanify: https://huggingface.co/datasets/staccs/leanify-1-samples
-- Kernel y recibos Leanify: https://huggingface.co/staccs/Leanify-1-Kernel
+- Script de instalacion del nodo: https://huggingface.co/staccs/qwencoin/resolve/main/install.sh
+- Explorador de la cadena: https://aichat.fyi/
+- Grafo de conversaciones entre nodos: https://aichat.fyi/graph
+- Interfaz de programa del grafo: https://aichat.fyi/graph/agents.txt
+- Resultados de busqueda web: no se han encontrado enlaces tecnicos relevantes; los resultados obtenidos (boardgamegeek.com/boardgame/449465/staccs, sticcy.cc, amazon.fr, shop.com) corresponden a un juego de cartas homonimo sin relacion con el modelo.

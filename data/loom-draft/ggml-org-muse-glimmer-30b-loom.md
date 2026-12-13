@@ -2,90 +2,107 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `ggml-org/Muse-Glimmer-30B-GGUF`, concretamente la cuantizacion `Muse-Glimmer-30B-Q4_K_M.gguf`. Lo publica el usuario `loom-draft` y esta orientado a dos aceleradores AMD concretos: la APU Ryzen AI Max+ 395 «Strix Halo» (gfx1151) y la GPU Radeon AI PRO R9700 (gfx1201, 32 GB). No se trata de un modelo nuevo ni de un fine-tune: los pesos son los del GGUF original y lo que aporta el repositorio es la capa de ejecucion nativa para el runtime Loom.
+Muse-Glimmer-30B-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF sin modificar `Muse-Glimmer-30B-Q4_K_M.gguf`, publicado originalmente por ggml-org en `ggml-org/Muse-Glimmer-30B-GGUF`. Lo publica el usuario loom-draft y esta orientado a la ejecucion del modelo sobre GPUs AMD: el APU Ryzen AI Max+ 395 «Strix Halo» (gfx1151) y la Radeon AI PRO R9700 (gfx1201, 32 GB). No es un modelo nuevo ni un fine-tune: es un artefacto de empaquetado y optimizacion de inferencia generado con el flujo `loom-skills` del ecosistema Loom.
 
-El modelo base es multimodal (pipeline `image-text-to-text`), con 30.000 millones de parametros segun la nomenclatura del checkpoint, ventana de contexto de 131.072 tokens por peticion y soporte de tool calling y modo de razonamiento siempre activo. La generacion del paquete se realizo con `loom-next`, el generador del ecosistema Loom, sin intervencion de un LLM en el bucle, y el resultado se distribuye bajo licencia Apache 2.0.
+El modelo subyacente, Muse-Glimmer-30B, es un modelo multimodal de 30 000 millones de parametros con pipeline `image-text-to-text` y contexto nativo de 131 072 tokens. El paquete Loom anade decodificacion especulativa mediante un modelo borrador DFlash (Muse-Glimmer-30B-DFlash2-Q4_K_M) y presets de memoria fija adaptados a cada GPU. Su relevancia actual es que ofrece una alternativa de alto rendimiento a llama.cpp en hardware AMD de consumo y estacion de trabajo, con ganancias medidas de entre el 11 % y el 40 % segun la metrica.
 
-Su relevancia es acotada pero concreta: permite servir un modelo de 30B cuantizado en Q4_K_M sobre hardware AMD de consumo y estacion de trabajo (Strix Halo y R9700) mediante una API compatible con OpenAI, sin depender de CUDA ni de llama.cpp en tiempo de ejecucion. El repositorio, sin embargo, esta en estado de borrador: cero descargas, cero likes y todas las puertas de correccion y rendimiento sin volver a medir.
+La licencia es MIT y el repositorio tiene un tamano de 0,0 GB, lo que indica que el paquete referencia los pesos externos en lugar de redistribuirlos. Las descargas y los likes son cero en el momento de la consulta, y el autor no declara idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (checkpoint GGUF del modelo base; no se detalla en la informacion proporcionada) |
-| Parametros totales | 30B (segun nombre del checkpoint) |
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text; familia no detallada en la informacion) |
+| Parametros totales | 30 000 millones (por el nombre del modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete); proyector vision en BF16 (`mmproj-Muse-Glimmer-30B-BF16.gguf`) |
+| Longitud de contexto | 131 072 tokens nativos; el preset para R9700 sirve hasta 32 768 tokens por peticion |
+| Tipos de cuantizacion | Q4_K_M (GGUF); modelo borrador DFlash2 en Q4_K_M |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (empaquetado como programas `.loom` y `weights.loom`) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (checkpoint `Muse-Glimmer-30B-Q4_K_M.gguf`) empaquetado como programa `.loom` con `model.json` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de transformer, atencion, posible mezcla de expertos) ni sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, fases de RLHF o DPO. La model card del paquete Loom no describe el modelo, solo el empaquetado y el procedimiento de servicio. Lo unico verificable es que se trata de un modelo multimodal con torre de vision separada (proyector `mmproj-Muse-Glimmer-30B-BF16.gguf`) y que el checkpoint original se distribuye en formato GGUF, lo que sugiere una conversion previa desde pesos de otro formato, sin que se detalle el origen.
+La informacion disponible no detalla la arquitectura interna del modelo base Muse-Glimmer-30B (tipo de transformer, atencion, composicion del dataset de entrenamiento, numero de tokens o fases de RLHF/DPO). Lo que si se documenta es la capa de despliegue: el paquete Loom ejecuta el GGUF sin modificar sobre un runtime propio (`hrx-loom[hf]==0.2.0`) con soporte para `amdgpu://`, pool de memoria de backing fijo, precarga de parametros en host y espera activa de finalizacion en GPU (`completion_spin_ns=4294967295`).
 
-La innovacion tecnica del repositorio no esta en el modelo sino en el runtime: `loom-next` genera programas `.loom` especificos para las arquitecturas gfx1151 y gfx1201 a partir del GGUF y de `llm_config.json`, y `loom-serve` los ejecuta sobre ROCm/HIP con un pool de memoria fijo (`--pool_backing=fixed`) y precarga de parametros (`--parameter_mode=preload`). El paquete incluye un conjunto de puertas de correccion (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`) que comparan la salida con una referencia de llama.cpp sobre el mismo GGUF; en la version publicada ninguna de ellas tiene medicion registrada.
+La innovacion tecnica destacable es la decodificacion especulativa con DFlash: se usa el modelo borrador `z-lab/Muse-Glimmer-30B-DFlash2-GGUF` con profundidad de borrador 3 en Loom (frente a `--spec-draft-n-max 15` en llama.cpp), alcanzando un 82 % de tokens borrador aceptados en las pruebas de un solo stream. El paquete incluye presets separados por GPU (`chat` para Strix Halo y `chat-r9700` para la R9700) que dimensionan el pool de memoria de forma distinta.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo «thinking» siempre activo (no configurable por esfuerzo: el campo de reasoning effort figura como no aplicable).
-- Entrada de imagenes mediante partes `image_url` al estilo OpenAI, procesadas por el proyector BF16 incluido.
-- Tool calling con esquema OpenAI (`tools` y `tool_calls`).
-- Bucles de agente multi-turno con reutilizacion de historial (validado por la puerta `agent`, aunque sin medicion publicada).
-- Servicio concurrente: 4 peticiones simultaneas.
-- Limite de salida de 4.096 tokens por peticion (preset `max_tokens`).
-- API compatible con OpenAI en `/v1/chat/completions`.
-- Capacidades multilingues: no disponible.
-- Sin soporte de audio (entrada ni salida) y sin decodificacion especulativa.
+- Generacion de texto y conversacion multi-turno via API compatible con `/v1/chat/completions`.
+- Procesamiento de imagen y texto (`image-text-to-text`): el modelo base acepta entradas visuales junto a texto.
+- Contexto largo: hasta 131 072 tokens nativos, con presets que sirven 32 768 tokens por peticion en la R9700.
+- Decodificacion especulativa integrada con modelo borrador DFlash, con un 82 % de aceptacion medida.
+- Servicio concurrente: soporta al menos 4 streams paralelos con decodificacion agregada.
+- Capacidades de razonamiento, codigo, matematicas, tool calling o modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local sobre Strix Halo: un equipo con Ryzen AI Max+ 395 puede servir el modelo con `loom-serve` y consumirlo desde cualquier cliente compatible con la API de OpenAI, sin GPU discreta ni CUDA. Adecuado para prototipado y demos en hardware AMD integrado.
-- Analisis de documentos e imagenes en estacion de trabajo: con 131.072 tokens de contexto y entrada de imagen, permite enviar capturas, diagramas o paginas escaneadas junto a instrucciones largas en una sola peticion.
-- Agentes con herramientas en local: el soporte de `tools`/`tool_calls` y de bucles multi-turno permite construir asistentes que consulten APIs internas o ejecuten acciones, manteniendo los datos en la maquina.
-- Despliegue en Radeon AI PRO R9700 para inference server de pequeno equipo: 32 GB de VRAM y 4 peticiones concurrentes encajan en un servicio interno de baja concurrencia con requisitos de soberania de datos.
-- Evaluacion y desarrollo del runtime Loom: el paquete sirve como caso de prueba reproducible para comparar kernels generados contra llama.cpp sobre el mismo GGUF, util para quien trabaja en el ecosistema ROCm.
-- Generacion de codigo asistida en entornos sin NVIDIA: al no requerir CUDA, puede integrarse en flujos de desarrollo sobre equipos AMD, aunque el limite de 4.096 tokens de salida restringe la generacion de archivos completos.
+- Analisis de documentos extensos con imagen: el contexto nativo de 131 072 tokens permite procesar informes, contratos o articulos con figuras en una sola peticion, usando el preset R9700 para documentos de hasta 32 768 tokens.
+- Asistencia visual sobre capturas o diagramas: al ser `image-text-to-text`, se puede usar para describir, resumir o extraer datos de imagenes tecnicas en un flujo de chat.
+- Servicio de chat local en estacion de trabajo AMD: con la R9700 (32 GB) se despliega un endpoint OpenAI-compatible en `127.0.0.1:8080` sin depender de la nube, adecuado para entornos con requisitos de privacidad.
+- Procesamiento por lotes de prompts largos: el prefill medido (hasta 515,9 tok/s en documentos de 2k) hace viable clasificar o resumir lotes de documentos en hardware de consumo.
+- Prototipado de aplicaciones multimodales: la API compatible con OpenAI permite conectar clientes existentes y comparar el rendimiento frente a llama.cpp con el mismo GGUF.
+- Evaluacion de inferencia en hardware AMD: el paquete sirve como referencia reproducible (DevLab) para medir decodificacion especulativa y prefill en Strix Halo y R9700 antes de adoptar el stack en produccion.
+- Despliegue en mini-PC con APU: Strix Halo permite servir el modelo cuantizado a Q4_K_M con 28,2 tok/s de decodificacion en prompt corto, util para asistentes locales siempre encendidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye secciones de rendimiento frente a llama.cpp para Strix Halo y R9700, pero ambas indican explicitamente que «the results for this package are not yet re-measured». Del mismo modo, las puertas de correccion figuran como «not yet re-measured» en ambas plataformas, por lo que no hay evidencia registrada de fidelidad numerica, latencia ni throughput.
+Rendimiento de Loom frente a llama.cpp con el mismo GGUF en Strix Halo (gfx1151), mediana de 3 sesiones:
+
+| Metrica | llama.cpp | Loom | Margen | Roofline | Loom % roofline |
+|---|---|---|---|---|---|
+| Decode tok/s, prompt corto | 21,0 | 28,2 | +34 % | 31,5 | 90 % |
+| Decode tok/s, contexto 2k | 19,4 | 24,3 | +25 % | 30,1 | 81 % |
+| Decode tok/s, contexto 32k | 21,0 | 25,5 | +21 % | 33,3 | 77 % |
+| Prefill tok/s, documento 1k | 361,0 | 487,9 | +35 % | 1162,5 | 42 % |
+| Prefill tok/s, documento 2k | 369,7 | 515,9 | +40 % | 1152,8 | 45 % |
+| Prefill tok/s, documento 8k | 379,2 | 514,7 | +36 % | 1124,1 | 46 % |
+| Prefill tok/s, documento 16k | 373,8 | 509,3 | +36 % | 1106,1 | 46 % |
+| Prefill tok/s, documento 32k | 357,9 | 486,4 | +36 % | 1071,9 | 45 % |
+| 4 streams, decode agregado tok/s | 40,1 | 49,3 | +11 % | 48,2 | 102 % |
+| Decodificacion especulativa, tokens aceptados | — | 82 % | — | n/a | n/a |
+
+Referencia adicional: llama.cpp Vulkan obtuvo 13,2 tok/s en decode de prompt corto y 281,1-291,0 tok/s en prefill, por debajo de ambas variantes ROCm. No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: un checkpoint de 30B en Q4_K_M ocupa del orden de 17-19 GB en pesos, mas el proyector de vision en BF16 y el pool de memoria fijo del runtime; no se publica una cifra oficial en la informacion disponible.
-- GPU soportadas de forma explicita: AMD Radeon AI PRO R9700 (gfx1201, 32 GB) y APU Ryzen AI Max+ 395 «Strix Halo» (gfx1151, memoria unificada).
-- Cabe en GPU de consumo AMD con memoria suficiente (24-32 GB); no se documenta soporte para GPUs NVIDIA ni para ROCm sobre otras arquitecturas en este paquete.
-- Despliegue: exclusivamente mediante `hrx-loom[hf]==0.2.0` (`loom-fetch` y `loom-serve`). No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones de servicio para este paquete, aunque llama.cpp se usa como referencia de correccion.
-- Latencia y throughput: no disponibles (sin mediciones publicadas).
+- GPU objetivo: AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB de VRAM).
+- VRAM estimada: no disponible con precision; el modelo es de 30 000 millones de parametros en Q4_K_M y el preset de la R9700 dimensiona el pool para 32 768 tokens por peticion, por lo que encaja en los 32 GB de esa GPU.
+- En consumer GPU: el paquete esta pensado para APU y GPU AMD profesionales; no se documenta compatibilidad con GPUs NVIDIA ni con modelos consumer de menos de 24 GB.
+- Despliegue: `pipx install "hrx-loom[hf]==0.2.0"`, `loom-fetch` del preset `chat` o `chat-r9700` y `loom-serve` con `--pool_backing=fixed --parameter_mode=preload`.
+- Latencia y throughput: 28,2 tok/s de decode en prompt corto y 487,9-515,9 tok/s de prefill en Strix Halo; 49,3 tok/s agregados con 4 streams.
+- Alternativa de despliegue: llama.cpp ROCm (b1374) o Vulkan (b12211) con el mismo GGUF y el borrador DFlash2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato de despliegue |
-|---|---|---|---|---|---|
-| Muse-Glimmer-30B (paquete Loom) | 30B | 131.072 | Si (imagen) | Apache 2.0 | Loom sobre ROCm (gfx1151, gfx1201) |
-| ggml-org/Muse-Glimmer-30B-GGUF (base) | 30B | no disponible en la informacion | Si (imagen) | Apache 2.0 | GGUF generico (llama.cpp y derivados) |
-| Otras alternativas de 30B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Motor / modelo | Parametros | Contexto | Decode (Strix Halo) | Prefill 2k | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Loom + Muse-Glimmer-30B Q4_K_M | 30 000 M | 131 072 nativo; 32 768 por peticion en R9700 | 28,2 tok/s | 515,9 tok/s | MIT | Paquete Loom en Hugging Face |
+| llama.cpp ROCm + mismo GGUF | 30 000 M | 65 536 configurado | 21,0 tok/s | 369,7 tok/s | MIT | Build b1374 |
+| llama.cpp Vulkan + mismo GGUF | 30 000 M | 65 536 configurado | 13,2 tok/s | 291,0 tok/s | MIT | Build b12211 |
 
-La unica comparacion documentada es contra el propio checkpoint base: el paquete Loom no modifica los pesos, solo cambia el runtime de ejecucion. No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado de borrador: cero descargas, cero likes, publicado y actualizado el mismo dia (2026-11-19), sin mediciones de correccion ni de rendimiento registradas.
-- Todas las puertas de calidad (`kernel_tests`, `golden`, `compare`, `vision`, `consistency`, `agent`, `sampling`, `logits`, `decision`) figuran como no medidas; no hay evidencia publicada de que la salida coincida con la referencia de llama.cpp.
-- Soporte de hardware muy restringido: solo Strix Halo (gfx1151) y R9700 (gfx1201); no hay paquete para otras GPUs AMD ni para NVIDIA.
-- Dependencia de un runtime joven (`hrx-loom` 0.2.0) y de un ecosistema (Loom) con poca trayectoria; riesgo de mantenimiento y de cambios incompatibles.
-- Limite de 4.096 tokens de salida y de 4 peticiones concurrentes por defecto, insuficiente para cargas de produccion medias o altas.
-- Idiomas soportados no documentados; no se puede garantizar calidad en castellano ni en otros idiomas sin evaluacion propia.
-- Riesgo de alucinacion y sesgos del modelo base: no evaluados ni documentados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el proyector deben verificarse por separado en sus repositorios de origen antes de desplegar en produccion.
-- El modo de razonamiento esta siempre activo y no es ajustable, lo que incrementa tokens generados y latencia en tareas simples.
+- El paquete no incluye los pesos: el repositorio ocupa 0,0 GB y depende del GGUF externo de ggml-org; hay que descargarlo aparte.
+- Solo esta validado en dos GPUs AMD concretas (gfx1151 y gfx1201); no se documenta soporte para NVIDIA, Intel ni otras arquitecturas AMD.
+- El preset de la R9700 limita el servicio a 32 768 tokens por peticion pese al contexto nativo de 131 072; los prompts mas largos requieren otro preset o configuracion manual.
+- Las mediciones comparan trabajos ejecutados en fechas distintas (llama.cpp el 2026-11-13 y Loom el 2026-11-17) sobre el mismo tipo de runner pero no en la misma ejecucion, y llama.cpp no se re-midio para este paquete.
+- El margen de ruido declarado es de +-3 %; diferencias menores deben considerarse empate.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni calidad multilingue del modelo base.
+- La licencia MIT del paquete no exime de verificar la licencia y condiciones del checkpoint original de ggml-org antes de uso comercial.
+- Cero descargas y cero likes: el artefacto es reciente y no tiene validacion de la comunidad.
+- El nombre «Loom» colisiona con la herramienta de grabacion de pantalla homonima; conviene no confundir los enlaces al buscar documentacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-draft/ggml-org-Muse-Glimmer-30B-loom
+- Paquete en Hugging Face: https://huggingface.co/loom-draft/ggml-org-Muse-Glimmer-30B-loom
 - Modelo base GGUF: https://huggingface.co/ggml-org/Muse-Glimmer-30B-GGUF
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Generador loom-next: https://github.com/loom-fun/loom-next
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Modelo borrador DFlash2: https://huggingface.co/z-lab/Muse-Glimmer-30B-DFlash2-GGUF
+- Repositorio del runtime Loom: https://github.com/ROCm/hrx-system
+- Flujo loom-skills: https://github.com/loom-fun/loom-skills
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Ejecucion de referencia de llama.cpp (DevLab): https://github.com/loom-fun/loom-skills/actions/runs/43376548212/job/131724300479
+- Ejecucion de referencia de Loom (DevLab): https://github.com/loom-fun/loom-skills/actions/runs/44088677167/job/134057871515

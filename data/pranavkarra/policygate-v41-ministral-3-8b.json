@@ -5,7 +5,7 @@
   "author": "pranavkarra",
   "url": "https://huggingface.co/pranavkarra/policygate-v41-ministral-3-8b",
   "created_at": "2026-12-08T04:42:18.000Z",
-  "updated_at": "2026-12-08T04:50:10.000Z",
+  "updated_at": "2026-12-13T07:20:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 52,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 8918026240,
   "parameters_human": "8.92B",

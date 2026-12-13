@@ -2,106 +2,95 @@
 
 ## Resumen
 
-Oracle7-slim es un sistema de respuesta a preguntas desarrollado por el usuario psiloceyeben que se presenta explícitamente como una alternativa no neuronal a los modelos de lenguaje. En lugar de generar texto mediante pesos entrenados, responde a partir de registros almacenados y con fuentes citadas, y de 339 especialistas (subsistemas deterministas), cada uno de los cuales superó su propia prueba de validación antes de ser admitido. Su principio de diseño central es la abstención verificable: cuando ninguna parte del sistema puede probar una respuesta, declina y explica por qué, en lugar de aproximar.
+Oracle7-slim 12.0.2 es un compilador geometrico-simbolico modular desarrollado por el usuario independiente psiloceyeben. A diferencia de los modelos de lenguaje convencionales, no contiene una red neuronal entrenada: se compone de partes deterministas que ejecutan sobre CPU convencional, sin GPU y sin entrenamiento. Cada respuesta que produce el sistema esta demostrada, citada o declinada de forma explicita, lo que lo situa en la categoria de sistemas verificables frente a los modelos generativos.
 
-La versión "slim" reduce el tamaño de los almacenes de conocimiento (Wikipedia en inglés simple, Wiktionary, WordNet, ConceptNet y relaciones de Wikidata) y elimina material no comercial, de modo que puede usarse comercialmente bajo las licencias indicadas. Ocupa 2,9 GB de descarga y está diseñada para ejecutarse únicamente en CPU, con Python 3.12 y aproximadamente 2 GB de RAM, sin GPU ni acceso a red en tiempo de ejecución salvo en comandos concretos.
+La version 12.0.2 se centra en reparar fallos detectados mediante recorridos de uso real: cincuenta turnos de primer uso y doce explicaciones formuladas como preguntas. Segun la model card, en 12.0.1 solo 3 de 12 explicaciones se leian de la pagina correcta, mientras que en 12.0.2 se alcanzan 12 de 12. El sistema incorpora ademas un motor de juego hibrido opcional (Dev Preview) con recetas validadas y control de revisiones.
 
-Es relevante para desarrolladores e investigadores interesados en pipelines de respuesta con trazabilidad completa: cada respuesta incluye su "ruta" (los especialistas y registros que la produjeron), incorpora un verificador que re-comprueba una conversación completa sin confiar en su propio registro, y ofrece comandos para procesar lotes de tareas y para validar las afirmaciones de otros agentes. No es un transformer ni un modelo de pesos: es un motor simbólico con stores de conocimiento empaquetados.
+El repositorio ocupa 5,9 GB y se distribuye con doble licencia: CC-BY-SA-4.0 para los datos y Apache-2.0 para el codigo. Esta orientado exclusivamente al idioma ingles y su pipeline declarado en Hugging Face es question-answering, aunque sus capacidades declaradas abarcan conversacion, escritura y construccion de software.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Simbólica, no neuronal: motor de rutas sobre especialistas deterministas y almacenes de conocimiento empaquetados |
-| Parámetros totales | no disponible (no es un modelo de pesos neuronales) |
-| Parámetros activos | no aplica |
+| Arquitectura | geometrico-simbolica modular (sin modelo de lenguaje, sin red neuronal entrenada) |
+| Parametros totales | no disponible (no aplica: no hay pesos neuronales) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no aplica |
-| Idiomas soportados | inglés (en) |
-| Licencia | other: cc-by-sa-4.0-data-apache-2.0-code (datos CC BY-SA 4.0, código Apache 2.0; detalle en DATA_LICENSES.md) |
-| Formato de pesos | no aplica; se distribuye como repositorio Python con stores empaquetados (descarga de 2,9 GB, repo de 4,9 GB) |
-| Head / versión | oracle_release_runtime_w574 (release 10.1, 359 folds) |
-| Requisitos de ejecución | CPU únicamente, Python 3.12, ~2 GB RAM (1,45 GB medidos en una pregunta de base de conocimiento) |
-| Red en tiempo de ejecución | Solo en comandos concretos: `verify` (ancla Solana), `update` (repositorio) y crecimiento de partes (Wikidata) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | ingles (en) |
+| Licencia | cc-by-sa-4.0-data-apache-2.0-code (datos CC-BY-SA-4.0, codigo Apache-2.0) |
+| Formato de pesos | no disponible (el sistema se distribuye como codigo Python y partes declarativas) |
 
 ## Arquitectura y entrenamiento
 
-Oracle7 no emplea una arquitectura transformer ni parámetros neuronales. Su núcleo es un enrutador ("path") que descompone la pregunta y la dirige a especialistas deterministas y a registros almacenados; cada respuesta se acompaña de la ruta completa que la produjo. Desde la versión 10.1 incorpora una capa de cláusulas que lee en partes las preguntas con subordinadas que identifican el objeto al que se refiere (por ejemplo, una película por su duración), aplicando la cláusula como un parche aprendido de las preguntas de entrenamiento, y solo responde cuando todas las lecturas conjuntas coinciden sobre la base de conocimiento. En conversación, pregunta simultáneamente a todos los órganos que leen un turno (aire, física, el lector) y responde solo si coinciden, nombrando cada uno; si discrepan, se abstiene e indica quién dijo qué.
+Oracle7 no emplea un transformer, MoE ni SSM. Su arquitectura es un compilador geometrico-simbolico compuesto por partes combinables que se ejecutan de forma determinista sobre CPU. No existe fase de entrenamiento: el sistema crece anadiendo partes nuevas, nunca reentrenando. Cada respuesta se genera a partir de afirmaciones que el sistema puede verificar, citar desde fuentes (por ejemplo, Wikipedia, con contraste entre dos fuentes) o declinar cuando no dispone de la informacion.
 
-No hay datos publicados sobre número de tokens de entrenamiento ni sobre composición del dataset en el sentido habitual, porque no se entrena con un corpus de texto general. Los especialistas se admiten tras superar una prueba de validación propia, y desde la versión 4.1 el sistema puede construir nuevos especialistas a partir de preguntas de ejemplo o de ejemplos resueltos, examinándolos del mismo modo. Desde 4.2 los grupos comparten especialistas mediante una memoria en el "Tree of Life", y desde 4.9 un enjambre construye y combina las partes que un problema necesita (`swarm point`). El sistema conserva internamente todas las versiones desde la 4.9. La validación se realiza mediante pruebas selladas pre-registradas: la v37e, ejecutada una vez sobre este árbol, obtuvo 24 de 24 filas y las 8 barras; sobre 1.200 preguntas retenidas no usadas por pruebas anteriores, el lector de 10.1 respondió 493 correctas y 9 erróneas, frente a 435 y 8 de 10.0, y sobre las 319 restantes, 132 correctas y 1 errónea frente a 116 y 1.
+La version 12.0 introduce un unico punto de entrada conversacional (terminal o pagina web limpia) que unifica conversacion, escritura y construccion de software. Incluye un ciclo de reflexion sobre su propio trabajo en el que propone cambios que debe validar un juez externo, conservando la version anterior para revertir. El motor de juego hibrido opcional trabaja con recetas validadas (cajas, cilindros, esferas, conos, planos y veinte materiales), previsualizacion de cambios, control de revisiones y deshacer. No hay datos sobre numero de tokens de entrenamiento ni composicion de dataset porque no existe entrenamiento.
 
 ## Capacidades
 
-- Respuesta a preguntas con abstención verificable: responde solo cuando puede probar, citar o derivar la respuesta; en caso contrario declina indicando el motivo (sin registro admitido, una premisa que no es una magnitud física, un paso de la ruta no verificable).
-- Trazabilidad completa: cada respuesta incluye su ruta (especialistas y registros implicados).
-- Verificación de conversaciones: un verificador incluido re-comprueba una conversación entera sin confiar en su registro.
-- Lectura de cláusulas: descompone preguntas con subordinadas identificativas y solo responde si todas las lecturas coinciden.
-- Consulta conjunta de órganos: en conversación interroga a todos los módulos lectores y exige acuerdo entre ellos.
-- Operación junto a otros agentes: `handoff` procesa un lote de tareas repetidas, una por línea, devolviendo cada una respondida con evidencia o declinada con motivo; `check` evalúa las afirmaciones de otro agente como confirmada, contradicha (mostrando ambas respuestas) o no verificable, con tolerancia numérica de una parte en un millón.
-- Construcción y examen de nuevos especialistas a partir de ejemplos.
-- Construcción colaborativa de partes mediante enjambre (`swarm point`).
-- Comprobación de que una respuesta responde a lo preguntado antes de emitirla (desde 4.8).
-- Workbench: lectura de un sensor frente a su propio valor normal y diagnóstico de si un cambio parece fallo de sensor o real.
-- Cálculo con magnitudes físicas y unidades, y aritmética con verificación (por ejemplo, conversión de millas a kg de CO2).
-- Interfaz local: REPL conversacional con seguimiento de turnos y servidor HTTP local (`POST /chat`).
-- Multilingüe: no disponible; solo inglés.
+- Generacion de respuestas fundamentadas: cada afirmacion se demuestra, se cita o se declina; no hay generacion libre sin respaldo.
+- Conversacion multi-turno con respuestas vinculadas a las palabras del usuario y marcadas como ofrecidas; el comando `/why` explica como se alcanzo cada respuesta.
+- Busqueda y contraste de fuentes: ofrece consultar informacion, lee Wikipedia, contrasta dos fuentes y conserva lo aprendido para futuras consultas.
+- Escritura de frases nuevas a partir de afirmaciones verificadas, con cita y relectura antes de emitirlas; explicacion de temas en parrafos citados.
+- Construccion de software: describe un programa en lenguaje natural, lo construye, lo ejecuta y lo verifica; planificacion de objetivos en pasos hacia atras.
+- Reparacion de codigo: abre una carpeta o conecta a un servidor, corrige codigo hasta que pasan las pruebas del usuario y audita servidores mostrando las lineas de cada hallazgo, sin cambiar nada sin autorizacion.
+- Gestion de proyectos: convierte un proyecto descrito en lenguaje natural en requisitos, cada uno juzgado por lo que realmente se ejecuto; sobrevive a reinicios y responde "where are we?" desde el registro.
+- Autoevaluacion: reflexiona sobre su propio trabajo y propone cambios que un juez externo debe aprobar.
+- Motor de juego hibrido (opcional): construccion de mundos 3D con recetas validadas, previsualizacion, confirmacion, control de revisiones y deshacer; conexion de IA externa (Claude Code, Codex, Cursor) mediante una puerta con registro de cada llamada.
+- Sin soporte de vision, audio ni tool calling generico en el sentido de los LLM; las capacidades de integracion se limitan a las herramientas descritas.
 
 ## Casos de uso
 
-- Atención al cliente con garantía de no invención: el sistema puede gestionar consultas sobre una base de conocimiento curada y, cuando la respuesta no está en los registros admitidos, declinar con el motivo en lugar de improvisar, lo que reduce el riesgo de información falsa ante el usuario.
-- Validación de salidas de otros agentes en pipelines multiagente: con `check`, un orquestador puede pasar las afirmaciones de un LLM generativo y obtener un veredicto de confirmada, contradicha o no verificable, usando Oracle7 como capa de control antes de publicar o ejecutar acciones.
-- Procesamiento por lotes de tareas repetitivas: `handoff` recibe un fichero con una tarea por línea y devuelve cada respuesta con su evidencia o su motivo de abstención, adecuado para auditorías masivas de preguntas frecuentes o de informes.
-- Despliegue en entornos sin GPU ni conectividad: al ejecutarse solo en CPU con unos 2 GB de RAM y sin red en tiempo de ejecución, encaja en máquinas modestas, contenedores ligeros o entornos air-gapped donde no es viable servir un modelo neuronal.
-- Verificación de cálculos con unidades en dominios técnicos: preguntas como el consumo y las emisiones de un trayecto se resuelven con especialistas de matemáticas y magnitudes, devolviendo la ruta seguida y permitiendo auditar cada paso.
-- Diagnóstico de sensores en mantenimiento industrial: el Workbench compara la lectura de un sensor con su comportamiento normal y determina si la desviación parece un fallo del sensor o un cambio real del proceso.
-- Construcción de bases de conocimiento especializadas: a partir de preguntas de ejemplo o de ejemplos resueltos, el equipo puede generar nuevos especialistas, examinarlos con las mismas pruebas y compartirlos con otros grupos mediante la memoria del Tree of Life.
-- Cumplimiento y trazabilidad documental: la ruta y la cita asociadas a cada respuesta permiten reconstruir el origen de una afirmación en auditorías internas o revisiones regulatorias.
+- Atencion al cliente con respuestas verificables: el sistema responde solo cuando puede citar una fuente y declina cuando no, lo que reduce el riesgo de informacion inventada en entornos donde la exactitud es critica.
+- Asistencia a desarrolladores en reparacion de codigo: se abre la carpeta del proyecto, se describe el fallo en lenguaje natural y el sistema corrige y ejecuta las pruebas hasta que pasan, mostrando que cambios se aplicaron.
+- Auditoria de servidores: conexion a un servidor para revisar configuracion y mostrar las lineas exactas de cada hallazgo, sin modificar nada sin autorizacion previa, adecuado para revisiones de seguridad internas.
+- Generacion de documentacion explicativa: solicitar una explicacion de un tema en un numero concreto de frases y parrafos, con cada afirmacion citada y releida antes de emitirse, util para material formativo con trazabilidad.
+- Prototipado de mundos 3D: uso del motor de juego hibrido para construir escenas a partir de recetas validadas, con previsualizacion y control de revisiones, orientado a diseno de niveles o pruebas de concepto.
+- Investigacion asistida con contraste de fuentes: el sistema consulta Wikipedia, compara dos fuentes y conserva el resultado con su procedencia, apropiado para verificacion de datos en flujos de investigacion.
+- Planificacion de proyectos con requisitos verificables: convertir una descripcion en lenguaje natural en requisitos, ejecutar cada uno y responder al estado del proyecto desde el registro, util para equipos que necesitan trazabilidad.
+- Despliegue en entornos sin GPU: al ejecutarse en CPU convencional, puede integrarse en servidores modestos o entornos air-gapped donde no hay aceleradores disponibles.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Versión 10.1 | Versión 10.0 |
-|---|---|---|
-| Preregistro sellado v37e (24 filas, 8 barras) | 24/24 filas, 8/8 barras | no disponible |
-| 1.200 preguntas retenidas (v37c): correctas / erróneas | 493 / 9 | 435 / 8 |
-| 319 preguntas restantes (v37d): correctas / erróneas | 132 / 1 | 116 / 1 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores proceden de las pruebas internas del autor y no son directamente comparables con las de modelos neuronales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye metricas internas de su propia evaluacion: en el conjunto de cincuenta turnos de primer uso, 12.0.1 completo 31 de 49 y 12.0.2 se registra en `records/12/sw48_q65.json`; en el conjunto de doce explicaciones formuladas como preguntas, 12.0.1 acerto 3 de 12 y 12.0.2 alcanza 12 de 12. El motor de juego hibrido supero 20 de 20 comprobaciones en vivo y sus 53 pruebas, verificacion de tipos y build en una instalacion limpia.
 
 ## Requisitos de hardware
 
-- CPU únicamente; no requiere GPU.
-- RAM: aproximadamente 2 GB (1,45 GB medidos respondiendo una pregunta de base de conocimiento a través del lector 9.0).
-- Almacenamiento: descarga de 2,9 GB; el repositorio ocupa 4,9 GB.
-- Entorno: Python 3.12, con dependencias instaladas mediante `requirements.txt`.
-- Sin acceso a red en tiempo de ejecución salvo en los comandos `verify`, `update` y en el crecimiento de partes desde Wikidata.
-- Despliegue: ejecución directa con `python oracle7.py`, modo REPL (`--repl`), servidor HTTP local (`--serve 8077`, `POST /chat`) y Workbench local (`--workbench`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de sistema.
+- CPU convencional: el sistema declara ejecucion exclusiva en CPU, sin GPU y sin entrenamiento.
+- VRAM: no aplica; no requiere memoria de GPU.
+- GPU recomendadas: ninguna; no se soporta aceleracion por GPU segun la model card.
+- GPU de consumo: no aplica.
+- Almacenamiento: el repositorio ocupa 5,9 GB.
+- Dependencias: Python con `requirements.txt`; el motor de juego hibrido requiere Node.js 20 o superior.
+- Opciones de despliegue: ejecucion local mediante `python oracle7.py chat` (terminal) o `python oracle7.py --workbench 8190` (pagina web en `http://127.0.0.1:8190`, workbench completo en `/full`).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Tamaño / requisitos | Idiomas | Licencia | Abstención verificable | Trazabilidad de respuesta |
-|---|---|---|---|---|---|---|
-| Oracle7-slim | Simbólico, no neuronal | 2,9 GB de descarga; CPU, ~2 GB RAM | Inglés | CC BY-SA 4.0 (datos) + Apache 2.0 (código) | Sí, con motivo explícito | Sí, ruta completa por respuesta |
-| Modelos de QA neuronales tipo extractivo (p. ej. familia BERT) | Transformer | Cientos de MB a varios GB; GPU recomendada | Multilingüe según modelo | Variable (Apache 2.0, MIT, etc.) | No de forma nativa | No |
-| LLM generativos pequeños (1-8B) | Transformer decoder | 2-16 GB en cuantización; GPU o CPU | Multilingüe | Variable | Solo por prompt | No verificable |
-| Sistemas RAG con LLM | Recuperación + generación | Depende del LLM y del índice | Según modelo | Según componentes | Parcial, dependiente del prompt | Citas, no prueba formal |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| oracle7-slim 12.0.2 | no aplica (sin red neuronal) | no disponible | geometrico-simbolico verificable, CPU | CC-BY-SA-4.0 datos / Apache-2.0 codigo | Hugging Face, 0 descargas, 1 like |
+| Modelos LLM pequenos (categoria generica) | miles de millones | variable | generativo neuronal, GPU | variable | amplia |
+| Sistemas expertos clasicos | no aplica | no disponible | reglas simbolicas | variable | limitada |
+| Motores de juego con scripting | no aplica | no disponible | simulacion determinista | variable | amplia |
 
-La comparación con modelos neuronales no es directa: Oracle7 no genera texto libre ni cubre conocimiento abierto más allá de sus almacenes, pero ofrece garantías de abstención y trazabilidad que los sistemas generativos solo aproximan mediante prompting. No se dispone de datos de benchmarks comunes para una comparación cuantitativa.
+La comparativa directa con modelos de lenguaje no es homogenea: oracle7-slim no comparte la categoria de los LLM generativos, por lo que la comparacion se limita a enfoques simbolicos y deterministas. No se dispone de datos de rendimiento comparables con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada: la versión slim excluye los almacenes profundos de Wikipedia, DBpedia y OpenStax, por lo que declina con más frecuencia ante preguntas de cultura general abierta.
-- Solo inglés: no hay soporte multilingüe; las preguntas en otros idiomas no están cubiertas.
-- No es un modelo generativo: no produce texto libre, resúmenes ni traducciones; su ámbito es la respuesta a preguntas verificable.
-- Tasa de error medida no nula: en las pruebas del autor, 9 respuestas erróneas de 493 correctas en el conjunto de 1.200 preguntas, y 1 errónea de 132 en el conjunto restante; la abstención reduce pero no elimina el riesgo de error.
-- Dependencia de la calidad de los almacenes: la corrección de las respuestas está acotada por los registros y especialistas admitidos; un registro erróneo o desactualizado se propaga a la respuesta.
-- Licencia de datos CC BY-SA 4.0: el uso comercial es posible según DATA_LICENSES.md, pero las obligaciones de atribución y compartir igual de los datos deben revisarse antes de redistribuir o incorporar los almacenes en un producto.
-- Madurez y soporte: proyecto de un único autor, con 0 descargas y 1 like en el momento de la consulta; no hay evidencia de adopción en producción ni de soporte a largo plazo.
-- Fecha de creación declarada en el repositorio (2026-10-15) posterior a la fecha actual, lo que debe tenerse en cuenta al evaluar la madurez y la procedencia del proyecto.
-- Sin benchmarks estándar publicados: las cifras disponibles son pruebas internas pre-registradas por el autor, no comparables con MMLU, HumanEval o GSM8K.
-- Red en tiempo de ejecución en comandos concretos: `verify`, `update` y el crecimiento de partes requieren conectividad, lo que debe contemplarse en entornos air-gapped.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- No es un modelo de lenguaje: no genera texto libre sin respaldo y declina cuando no puede verificar, lo que limita su uso en tareas creativas o abiertas.
+- Sin datos publicos de benchmarks estandar (MMLU, HumanEval, GSM8K); las metricas disponibles son internas y de autoevaluacion.
+- Proyecto de autor independiente con 0 descargas y 1 like en Hugging Face; madurez y soporte comunitario limitados.
+- Doble licencia: los datos estan bajo CC-BY-SA-4.0 (con obligaciones de compartir igual) y el codigo bajo Apache-2.0; es necesario revisar `DATA_LICENSES.md` antes de uso comercial.
+- El motor de juego hibrido es una Dev Preview opcional con funcionalidades ausentes: no hay lenguaje natural directo a cambios de mundo, ni controladores de gameplay, ni colisiones, ni multijugador.
+- Riesgo de alucinacion reducido por diseno (declina cuando no sabe), pero la calidad depende de las fuentes consultadas y del contraste entre ellas.
+- El sistema crece anadiendo partes, no reentrenando; su cobertura esta acotada a las partes y fuentes disponibles.
+- No se dispone de informacion sobre sesgos, latencia, throughput ni limites de contexto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/psiloceyeben/oracle7-slim
+- Hugging Face: https://huggingface.co/psiloceyeben/oracle7-slim
 - Licencias de datos: https://huggingface.co/psiloceyeben/oracle7-slim/blob/main/DATA_LICENSES.md
+- Repositorio del motor de juego hibrido: https://github.com/psiloceyeben/oracle7-hybrid-game-engine

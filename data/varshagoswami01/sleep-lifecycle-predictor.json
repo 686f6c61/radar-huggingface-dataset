@@ -42,6 +42,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Tabular Classification",
+      "dataset": null,
+      "metric": "Accuracy",
+      "value": 1
+    },
+    {
+      "task": "Tabular Classification",
+      "dataset": null,
+      "metric": "F1 Score",
+      "value": 1
+    }
+  ],
   "sources": []
 }

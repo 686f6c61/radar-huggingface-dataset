@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/Qwen3.8-27B-lecore-mlx",
   "created_at": "2026-10-15T18:18:48.000Z",
-  "updated_at": "2026-12-06T23:57:45.000Z",
+  "updated_at": "2026-12-10T15:23:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -17,11 +17,7 @@
     "mlx",
     "safetensors",
     "qwen3_5",
-    "quantized",
-    "mixed-precision",
-    "lecore",
-    "qwencoin",
-    "leanify",
+    "open-bake",
     "text-generation",
     "conversational",
     "en",
@@ -32,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 42,
+  "downloads_30d": 187,
   "trending_score": 0,
   "parameters": 26895993856,
   "parameters_human": "26.90B",
@@ -53,5 +49,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "STACCS | Board Game | BoardGameGeek",
+      "url": "https://boardgamegeek.com/boardgame/449465/staccs",
+      "snippet": "STACCS™ is a mind-bending card game of matching and stacking. Each DECC has all the same suits and numbers you’re used to …"
+    },
+    {
+      "title": "STACCS, the card game with 3D energy – STICCY©©",
+      "url": "https://sticcy.cc/products/staccs-card-game-3d-energy",
+      "snippet": "STACCS is a mind-bending matching and stacking game where the cards look like cubes. Each card you STACC builds a unique …"
+    },
+    {
+      "title": "STICCY©©",
+      "url": "https://sticcy.cc/",
+      "snippet": "STACCS is the card game that'll break your brain! Experience 3D energy with the playing cards that look like cubes. Each game you …"
+    },
+    {
+      "title": "Amazon.fr : Staccs Jeu",
+      "url": "https://www.amazon.fr/staccs-jeu/s?k=staccs+jeu",
+      "snippet": "32 résultats pour \"staccs jeu\" Résultats En apprendre plus sur ces résultats. Consultez la page de chaque produit pour connaître les …"
+    },
+    {
+      "title": "STICCY©© STACCS, the Card Game with 3D Energy - Shop",
+      "url": "https://www.shop.com/products/9487091630324/staccs-the-card-game-with-3d-energy?variantId=48397566017780",
+      "snippet": "STACCS is a mind-bending matching and stacking game where the cards look like cubes. Each card you STACC builds a unique …"
+    }
+  ]
 }

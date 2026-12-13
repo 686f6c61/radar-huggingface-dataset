@@ -2,73 +2,88 @@
 
 ## Resumen
 
-Este repositorio publica el checkpoint de progreso del experimento **H1.44-ON-3B**, un ensayo de entrenamiento sin profesor (teacher-free) dentro del framework OpenEvo, aplicado al entorno WebShop. El autor es miyuki17 y el modelo base es `Qwen/Qwen2.5-3B-Instruct` en su revisión `aa8e72537993ba99e69dfaafa59ed015b17504d1`. En el snapshot publicado (rollout 2.976), las etapas 1 y 2 (bloques 0-5) se cerraron sin ninguna actualización de adaptadores, por lo que el checkpoint contiene únicamente manifiestos de recuperación y punteros de política, no pesos de adaptadores inventados. La política en todos los punteros sigue siendo el modelo base sin cambios.
+`miyuki17/openevo-h144-qwen25-3b-webshop` es un repositorio de metadatos y punteros de checkpoint publicado como parte del proyecto experimental OpenEVO, orientado a la investigación sobre adaptación de agentes en entornos WebShop. No contiene pesos de un modelo entrenado: en el momento de la instantánea publicada, el entrenamiento se detuvo en el rollout 2.976 con las etapas 1 y 2 (bloques 0-5) cerradas sin actualización de adaptadores, por lo que la política referenciada sigue siendo el modelo base sin modificar.
 
-Este repositorio no constituye un modelo final ni demuestra eficacia de adaptación. Es material de evidencia de progreso y recuperación para un experimento en curso. Su relevancia radica en documentar un intento de aplicar el pipeline OpenEvo (que combina evolución y optimización) a un modelo pequeño de 3B para tareas de compra online simulada, aunque en este punto no hay resultados de adaptación que reportar.
+El modelo subyacente es Qwen2.5-3B-Instruct, un transformer denso de 3.000 millones de parámetros desarrollado por Alibaba Qwen, fijado en la revisión `aa8e72537993ba99e69dfaafa59ed015b17504d1`. El repositorio actúa como evidencia de progreso y recuperación (manifiestos de checkpoint, punteros de política, directorio `provenance/`), no como artefacto de inferencia listo para usar.
+
+Su relevancia es metodológica más que de rendimiento: documenta un caso de publicación científica reproducible en Hugging Face como capa de artefactos duraderos, con identidades inmutables enlazadas a un repositorio Git de diseño y pre-registro. Resulta útil para investigadores que estudian trazabilidad de experimentos con agentes, no para desarrolladores que buscan un modelo desplegable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2.5-3B-Instruct, no modificado) |
-| Parametros totales | 3.09 mil millones (modelo base) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | 32.768 tokens (modelo base Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | no disponible (no se publican pesos) |
-| Idiomas soportados | no disponible (depende del modelo base, que soporta principalmente ingles y chino) |
-| Licencia | other (sujeta a la Qwen Research License para el modelo base) |
-| Formato de pesos | no disponible (no se redistribuyen pesos del modelo base) |
+| Arquitectura | Transformer denso decoder-only (heredada de Qwen2.5-3B-Instruct) |
+| Parametros totales | 3.000 millones (modelo base referenciado; no se redistribuyen pesos en este repositorio) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (corresponde al modelo base Qwen2.5-3B-Instruct) |
+| Tipos de cuantizacion | no disponible en este repositorio (depende del modelo base) |
+| Idiomas soportados | zh, en (segun los tags del repositorio) |
+| Licencia | other (Qwen Research License aplicable al modelo base; el repositorio no redistribuye pesos de Qwen) |
+| Formato de pesos | no disponible; el repositorio contiene manifiestos de checkpoint y punteros de politica, no tensores |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no introduce ninguna arquitectura nueva. Se basa en el modelo Qwen2.5-3B-Instruct, un transformer decoder-only con atención causal estándar, entrenado con instrucciones y ajuste fino supervisado. El experimento OpenEvo H1.44 utiliza un enfoque de evolución sin profesor (teacher-free) que combina algoritmos evolutivos con optimización de políticas, pero en este snapshot concreto no se aplicó ninguna actualización de adaptadores. Los datos de entrenamiento y el proceso de optimización no están detallados en la información disponible; solo se menciona que el experimento está en curso y que el panel de 128 tareas formales no se ha utilizado para la selección de checkpoints.
+La arquitectura efectiva es la de Qwen2.5-3B-Instruct: un transformer decoder-only denso con atención por causalidad estándar, sin mezcla de expertos ni componentes de estado recurrente. Sobre esa base, el proyecto OpenEVO H1.44 (variante ON-3B) plantea un procedimiento de adaptación por etapas con selección de checkpoint basada en rollouts, no en el panel formal de evaluación.
+
+El estado publicado corresponde al rollout 2.976. La etapa 1 y los bloques 0-5 de la etapa 2 se cerraron como *no-update*, es decir, sin que se materializara ninguna actualización de adaptadores que justificara publicar pesos nuevos. Por tanto, no existe en este repositorio un adaptador LoRA, un modelo fusionado ni un delta de pesos: solo manifiestos de checkpoint y recuperación. El experimento fija OpenEvo `stable@796e6248a61112a61c880885844d3b0420c0b6ae` y el SHA-256 del calendario H1.44 `1b3ac4252cda4d25d9542713e68e2fa4aacd90ceb377e5c03c8c1ad7c6878428`. No se documentan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- No se puede evaluar ninguna capacidad específica del checkpoint, ya que no contiene pesos propios ni adaptadores.
-- El modelo base Qwen2.5-3B-Instruct es capaz de generación de texto, razonamiento, código, matemáticas y soporte multilingüe (principalmente inglés y chino), pero estas capacidades no se ven alteradas ni mejoradas por este checkpoint.
-- No hay evidencia de tool calling, agentes o capacidades especiales adicionales en este snapshot.
+- El repositorio no expone un modelo con capacidades propias; las capacidades operativas corresponden al modelo base Qwen2.5-3B-Instruct.
+- Generación de texto y seguimiento de instrucciones conversacionales (capacidad heredada del base Instruct).
+- Razonamiento de múltiples pasos y uso de herramientas: presumiblemente soportado por el base, aunque no se valida en este repositorio.
+- Capacidad multilingüe limitada a chino e inglés según los tags declarados.
+- Experimentación con agentes en el entorno WebShop (navegación de catálogo, selección de productos, cumplimiento de restricciones de compra), como dominio de investigación del proyecto.
+- Trazabilidad de experimentos: identidades canónicas, manifiestos de recuperación y reconciliación de estado científico.
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido para este artefacto.
 
 ## Casos de uso
 
-Dado que este checkpoint no contiene pesos modificados, no tiene casos de uso prácticos como modelo independiente. Su utilidad es exclusivamente como artefacto de investigación para:
-
-- Auditoría de reproducibilidad: permite verificar el estado del experimento en el rollout 2.976 y los manifiestos de recuperación.
-- Trazabilidad de experimentos: sirve como punto de referencia para futuros checkpoints que sí contengan adaptadores.
-- Documentación de procesos: útil para investigadores que estudien el pipeline OpenEvo y sus etapas de evolución sin profesor.
-- Comparación de políticas: los punteros de política apuntan al modelo base, lo que permite comparar el comportamiento inicial con futuras versiones adaptadas.
-- Desarrollo de metodologías: el manifiesto de publicación y los archivos de procedencia pueden usarse para analizar el diseño experimental.
-- Integración en pipelines de investigación: como checkpoint intermedio en un flujo de entrenamiento evolutivo, aunque no aporta valor funcional directo.
+- Auditoría de reproducibilidad científica: usar los manifiestos y el directorio `provenance/` para verificar que un resultado publicado corresponde exactamente a una revisión de código y a un estado de checkpoint concretos, sin depender de capturas de pantalla o registros informales.
+- Replicación de experimentos de adaptación de agentes: el repositorio documenta el punto exacto de parada (rollout 2.976, etapas cerradas sin actualización), lo que permite a otro equipo reanudar o refutar el procedimiento con conocimiento del estado de partida.
+- Diseño de pipelines de publicación en Hugging Face: sirve como plantilla para separar artefactos duraderos (provider layer) de la autoridad científica (Git de diseño y pre-registro), evitando que la plataforma de pesos se convierta en fuente de verdad.
+- Investigación sobre entornos WebShop: el dominio declarado permite estudiar políticas de compra multi-turno con restricciones, aunque sin pesos adaptados publicados no hay resultados de eficacia que reutilizar.
+- Control de gobernanza de modelos: el bloque de identidad entre plataformas (provider ID, rol, clasificación, visibilidad, retención) es reutilizable para inventariar modelos legacy no resueltos en una organización.
+- Base para comparativas OpenEvo frente a SEED: el repositorio fija explícitamente que no establece ninguna conclusión comparativa, lo que resulta útil como referencia de lo que *no* se puede afirmar con estos datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el panel de 128 tareas no se ha utilizado para la selección de checkpoints y que este snapshot no establece eficacia de adaptación ni transferencia. No hay datos de rendimiento que reportar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica de forma explícita que los ficheros son evidencia de progreso y recuperación y que no establecen eficacia de adaptación, transferencia en held-out ni resultado de modelo final.
 
 ## Requisitos de hardware
 
-- No aplica: al no contener pesos propios, no requiere VRAM adicional más allá de la del modelo base Qwen2.5-3B-Instruct.
-- Para cargar el modelo base (3B parámetros) en FP16 se necesitan aproximadamente 6-7 GB de VRAM; en cuantización de 4 bits, unos 2-3 GB.
-- GPUs recomendadas para el modelo base: cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060, etc.) para inferencia básica; para entrenamiento o fine-tuning, se recomienda al menos 16 GB (RTX 4090, A100, etc.).
-- Opciones de despliegue del modelo base: vLLM, llama.cpp, Ollama, TGI, entre otros.
-- Latencia y throughput: no disponibles para este checkpoint específico.
+- VRAM para inferencia: no aplica a este repositorio, que no contiene pesos. Para el modelo base Qwen2.5-3B-Instruct, las estimaciones habituales serían del orden de 6-7 GB en FP16 y 2-3 GB en cuantización de 4 bits, aunque estas cifras no se confirman en la información proporcionada.
+- GPU recomendadas: no disponible para este artefacto; para el base, cualquier GPU con al menos 8 GB de VRAM en cuantización baja sería suficiente según estimaciones generales no verificadas aquí.
+- Cabe en GPU de consumo: no verificable desde este repositorio; depende exclusivamente del base referenciado.
+- Opciones de despliegue: no aplica (no hay artefacto desplegable). El base podría servirse con vLLM, llama.cpp, Ollama o TGI, pero ninguno de estos flujos está documentado en la model card.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Este checkpoint no es un modelo funcional y no puede compararse con alternativas como otros fine-tunings de Qwen2.5-3B o modelos de la misma categoría. El autor no proporciona comparaciones con otros modelos.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos | Naturaleza del artefacto |
+|---|---|---|---|---|---|
+| openevo-h144-qwen25-3b-webshop | 3.000 M (base referenciado) | no disponible | other (Qwen Research License en el base) | No se redistribuyen pesos | Metadatos y punteros de checkpoint |
+| Qwen/Qwen2.5-3B-Instruct | 3.000 M | no disponible en esta ficha | Qwen Research License | Pesos completos publicados | Modelo instruct desplegable |
+| Otros checkpoints OpenEVO WebShop de la colección `miyuki17/openevo-webshop` | Variable | no disponible | other | Según cada repositorio | Artefactos experimentales del mismo proyecto |
+
+La comparación relevante no es de rendimiento, sino de función: este repositorio no compite con modelos instruct, sino que documenta el estado de un experimento sobre uno de ellos.
 
 ## Limitaciones y advertencias
 
-- Este checkpoint no contiene pesos de adaptadores ni modificaciones del modelo base; no debe utilizarse como un modelo de inferencia.
-- No hay evidencia de eficacia de adaptación, transferencia ni resultados finales.
-- El experimento está en curso y el snapshot es solo material de progreso/recuperación.
-- La licencia "other" implica que el uso está sujeto a los términos de la Qwen Research License para el modelo base; no se redistribuyen pesos de Qwen.
-- No se han evaluado sesgos, alucinaciones o limitaciones de contexto en este checkpoint.
-- Para producción, este repositorio no es adecuado; se debe esperar a un checkpoint con adaptadores reales o usar el modelo base directamente.
+- No contiene pesos de modelo ni adaptadores: no es utilizable para inferencia tal cual.
+- El estado publicado es una instantánea histórica, no el estado actual del servidor de experimentación.
+- El panel formal de 128 tareas no se usó para seleccionar checkpoints, por lo que los ficheros no constituyen evidencia de eficacia.
+- No se pueden extraer conclusiones de superioridad de OpenEvo frente a SEED a partir de estos datos.
+- La licencia `other` remite a los términos de la Qwen Research License del modelo base; conviene revisar las restricciones de uso comercial antes de cualquier explotación derivada.
+- Idiomas declarados limitados a chino e inglés; no hay validación de calidad en castellano.
+- El rol declarado es `LEGACY_UNRESOLVED` con retención `PRESERVE_PENDING_RESOLUTION`, lo que indica que la identidad del artefacto aún no está resuelta de forma canónica.
+- Riesgo de malinterpretación: los tags `openevo` y `webshop` pueden llevar a asumir un modelo afinado para comercio electrónico, cuando no existe tal afinado publicado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/miyuki17/openevo-h144-qwen25-3b-webshop
+- Repositorio en Hugging Face: https://huggingface.co/miyuki17/openevo-h144-qwen25-3b-webshop
+- Colección OpenEvo WebShop: https://huggingface.co/collections/miyuki17/openevo-webshop-6a91a3b9f4b19ace3f777e30
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Repositorio relacionado (H1.43 7B): https://huggingface.co/miyuki17/openevo-h143-qwen25-7b-webshop
-- Archivo de adaptadores: https://huggingface.co/miyuki17/openevo-adapter-archive
-- Perfil GitHub del autor: https://github.com/Miyuki17
+- Gobernanza del experimento (referencia citada en la model card): `mykcs/openevo-experiment@bb57c88eb5de3036dee3ea9b095bc550dd6882c8`
+- Estándar de lenguaje (referencia citada): `mykcs/openevo-experiment@a1994980f16a922374f25442a599031825b2cf03`
+- Repositorio OpenEvo, revisión fijada: `stable@796e6248a61112a61c880885844d3b0420c0b6ae`

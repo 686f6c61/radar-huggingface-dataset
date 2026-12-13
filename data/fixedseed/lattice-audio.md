@@ -2,88 +2,86 @@
 
 ## Resumen
 
-Lattice audio models es un repositorio de exportaciones ONNX de modelos de análisis musical utilizados por la aplicación Lattice, desarrollada por FixedSeed. El repositorio contiene por ahora un único modelo: `beat-this-final0.onnx`, una exportación sin modificaciones del checkpoint `final0` de Beat This, un sistema de seguimiento de pulsos (beat tracking) publicado por Foscarin, Schlüter y Widmer en ISMIR 2024 desde el Institute of Computational Perception de la JKU Linz.
+Lattice audio es un repositorio de exportaciones ONNX de modelos de analisis musical empleados por la aplicacion Lattice, desarrollada por FixedSeed. No se trata de un modelo de lenguaje, sino de un paquete de dos modelos especializados de audio: Beat This (seguimiento de pulsos y tiempos fuertes) y Hybrid Transformer Demucs (separacion de fuentes musicales). Ambos se distribuyen como pesos ONNX en fp32, listos para inferencia con ONNX Runtime, y se descargan bajo demanda desde la aplicacion.
 
-El modelo resuelve la detección de pulsos musicales y downbeats (primer pulso de cada compás) a partir de espectrogramas log-mel, sin necesidad de posprocesamiento con redes bayesianas dinámicas (DBN), que era el estándar en sistemas anteriores. La relevancia actual radica en que ofrece una implementación ligera y portable (ONNX, fp32, 0,1 GB de repositorio) que puede integrarse en aplicaciones de escritorio o móvil sin depender de PyTorch.
+El interes del repositorio es practico: ofrece versiones portables y verificadas numericamente de dos modelos de referencia en el estado del arte de la investigacion musical (ISMIR 2024 e ICASSP 2023), con tolerancias documentadas frente a las implementaciones originales en PyTorch (1e-5 para Beat This y 2e-4 para HTDemucs). Esto facilita su integracion en aplicaciones de escritorio, moviles o servicios sin depender del ecosistema PyTorch.
 
-No se trata de un modelo de lenguaje ni de un modelo generativo: es un modelo discriminativo de análisis de audio, por lo que muchas de las especificaciones habituales (parámetros totales, contexto, idiomas) no aplican o no están disponibles en la información proporcionada.
+El repositorio ocupa 0,3 GB y no incluye pipeline declarado en Hugging Face. La licencia es MIT, heredada de los modelos originales, lo que permite uso comercial. No hay informacion sobre idiomas ni sobre benchmarks propios mas alla de las tolerancias de exportacion y la calidad de separacion reportada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para beat tracking (detalles internos no disponibles; exportada desde Beat This de JKU Linz) |
+| Arquitectura | Beat This: red neuronal para beat tracking sin postprocesado DBN. HTDemucs: transformer hibrido (rama temporal convolucional + rama espectral con atencion) para separacion de fuentes |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de longitud T libre, entrenado con fragmentos de 1500 frames (30 s) |
-| Tipos de cuantizacion | fp32 (única variante publicada) |
-| Idiomas soportados | no aplica (modelo de audio, no de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; Beat This procesa fragmentos de 1500 frames (30 s) y HTDemucs segmentos de 7,8 s |
+| Tipos de cuantizacion | solo fp32 (opset 17) |
+| Idiomas soportados | no disponible (audio, no texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 17) |
+| Formato de pesos | ONNX (opset 17, fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación directa a ONNX del checkpoint `final0` de Beat This, un sistema de beat tracking presentado en ISMIR 2024. La innovación principal del trabajo original es la eliminación del posprocesamiento con DBN: en lugar de aplicar una red bayesiana dinámica sobre las activaciones del modelo, se seleccionan picos directamente sobre los logits de salida (máximo en una ventana de ±3 frames con logit superior a 0), tal como se describe en la model card.
+Beat This es un modelo de seguimiento de pulsos que evita el postprocesado con redes bayesianas dinamicas (DBN) habitual en sistemas anteriores. Trabaja sobre espectrogramas log-mel de audio mono a 22,05 kHz: STFT de 1024 muestras con ventana Hann periodica, hop de 441 (50 frames por segundo), 128 bandas mel slaney entre 30 Hz y 11 kHz, y escala logaritmica con `log(1 + 1000 * x)`. Produce logits por frame para pulso y tiempo fuerte. Se entreno con fragmentos de 1500 frames (30 s); para piezas mas largas se trocea en bloques con solape de 6 frames en cada borde y se seleccionan picos maximos en ±3 frames con logit superior a 0. La exportacion a ONNX reproduce la salida de PyTorch con error maximo de 1e-5.
 
-La entrada es un espectrograma log-mel de audio mono a 22,05 kHz con STFT de 1024 muestras, ventana Hann periódica, hop de 441 (50 frames por segundo), padding reflectante centrado, magnitud escalada por 1/sqrt(1024), 128 bandas mel slaney de 30 Hz a 11 kHz sin normalización de filtros y transformación `log(1 + 1000 * x)`. El modelo produce dos salidas: `beat` y `downbeat`, con logits por frame de forma `[1, T]`.
-
-El entrenamiento se realizó sobre fragmentos de 1500 frames (30 segundos). Para piezas más largas, la inferencia se ejecuta en chunks de 1500 frames con solapamiento de 6 frames en cada borde, y después se seleccionan los picos. No se dispone de información sobre el número de tokens, la composición exacta del dataset ni el uso de RLHF/DPO (no aplica en este tipo de modelo).
+HTDemucs es el modelo de separacion de fuentes de Meta AI, un transformer hibrido con una rama temporal y otra espectral. La exportacion ONNX omite las STFT e inverse STFT, que ONNX no puede expresar con numeros complejos, por lo que el usuario debe calcularlas fuera del grafo. La entrada `mix` es un segmento estereo de 7,8 s a 44,1 kHz (343980 muestras) y `spec` es su espectrograma con STFT de 4096, hop de 1024 y ventana Hann periodica, con partes real e imaginaria por canal. Las salidas son los stems en dominio espectral y temporal, que se combinan mediante inverse STFT. Las canciones se dividen en segmentos con solape de un cuarto y mezcla triangular, como en `demucs.apply.apply_model`. La separacion completa coincide con la referencia a 45-53 dB SDR por stem.
 
 ## Capacidades
 
-- Detección de pulsos musicales (beats) a partir de audio mono a 22,05 kHz.
-- Detección de downbeats (primer pulso de compás).
-- Procesamiento de audio de longitud arbitraria mediante chunking con solapamiento.
-- Inferencia en formato ONNX (opset 17, fp32), portable a múltiples runtimes.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo thinking, visión ni audio generativo.
+- Seguimiento de pulsos (beat tracking) y deteccion de tiempos fuertes (downbeats) sobre audio musical.
+- Separacion de fuentes en cuatro stems: bateria, bajo, otros y voz.
+- Procesamiento de audio mono a 22,05 kHz (Beat This) y estereo a 44,1 kHz (HTDemucs).
+- Inferencia via ONNX Runtime en multiples plataformas, sin dependencia de PyTorch.
+- Procesamiento por bloques con solape para piezas de duracion arbitraria.
+- No soporta tool calling, agentes, texto ni vision; son modelos puramente de audio.
 
 ## Casos de uso
 
-- Sincronización de visualizaciones musicales: la salida de beats y downbeats permite alinear animaciones, letras o efectos visuales con la pulsación de una pista, usando los logits por frame para detectar cambios de tempo en tiempo real.
-- Análisis musical automatizado en aplicaciones de DJ: el modelo puede alimentar funciones de beatmatching o cuantización de loops, ya que identifica pulsos y downbeats sin necesidad de DBN ni de un pipeline pesado de PyTorch.
-- Segmentación por compases en herramientas de edición: los downbeats permiten dividir una pista en compases para edición no lineal, remezcla o generación de partituras simplificadas.
-- Extracción de características rítmicas para recomendación musical: los beats detectados sirven como features para sistemas de recomendación o clasificación por tempo y métrica.
-- Integración en aplicaciones de escritorio o móvil: al ser ONNX fp32 de 0,1 GB, puede embeberse en apps nativas con ONNX Runtime sin dependencias de Python ni CUDA obligatoria.
-- Investigación en MIR (Music Information Retrieval): sirve como baseline reproducible y exportación fiel (diferencias < 1e-5 respecto a PyTorch) para comparar con otros sistemas de beat tracking.
-- Análisis de grabaciones en directo: el procesamiento por chunks de 30 s con solapamiento permite analizar conciertos o sesiones largas de forma incremental.
+- Aplicaciones de DJ y mezcla: Beat This permite alinear pulsos entre pistas para beatmatching automatico, con deteccion de downbeats que facilita el phrase matching.
+- Edicion musical asistida: HTDemucs separa una cancion en stems para remezclas, karaoke (aislar voz) o practica instrumental (silenciar bajo o bateria).
+- Analisis musicologico: extraccion de rejilla ritmica y estructura de compases para estudios de tempo, swing o metrica en corpus musicales.
+- Sincronizacion audiovisual: uso de los downbeats para cortar montajes o animaciones al ritmo de la musica.
+- Herramientas de transcripcion y anotacion: preanotacion de pulsos y stems que un usuario revisa despues, reduciendo trabajo manual.
+- Produccion musical en el navegador o en movil: al ser ONNX, los modelos pueden ejecutarse con ONNX Runtime Web o en dispositivos sin GPU dedicada, integrados en apps de escritorio como Lattice.
+- Investigacion en MIR (music information retrieval): referencia reproducible para comparar sistemas propios frente a Beat This y HTDemucs.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente documenta la fidelidad de la exportacion: Beat This coincide con PyTorch dentro de 1e-5 y HTDemucs dentro de 2e-4, y la separacion completa de una cancion alcanza 45-53 dB SDR por stem frente a `apply_model` con shifts 0.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio ocupa 0,1 GB en fp32, por lo que la huella de memoria es reducida (adecuada para GPUs de gama baja o incluso CPU).
-- GPU recomendadas: no disponibles; cualquier GPU con soporte ONNX Runtime (CUDA o DirectML) debería ser suficiente, aunque no se especifican modelos concretos.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna e incluso en CPU, dado el tamaño del repositorio (0,1 GB) y la naturaleza del modelo.
-- Opciones de despliegue: ONNX Runtime (principal), con posibilidad de otros runtimes compatibles con opset 17. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles. El procesamiento se realiza en chunks de 1500 frames (30 s de audio) con solapamiento de 6 frames.
+- VRAM estimada: no disponible con precision; el repositorio pesa 0,3 GB en fp32, por lo que la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime (CUDA o DirectML); para HTDemucs conviene al menos 4-8 GB de VRAM para procesar segmentos de 7,8 s con margen.
+- Cabe en GPU de consumo: si, incluidas RTX 3060, RTX 4060 o superiores; tambien puede ejecutarse en CPU, con mayor latencia.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML, CoreML, Web), integracion en aplicaciones de escritorio y moviles.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto/entrada | Licencia | Formato | Disponibilidad |
+| Modelo | Tarea | Parametros | Contexto/ventana | Licencia | Formato |
 |---|---|---|---|---|---|
-| Lattice audio (beat-this-final0) | Beat tracking ONNX | T libre, entrenado en 1500 frames (30 s) | MIT | ONNX fp32 | Hugging Face (FixedSeed/lattice-audio) |
-| Beat This (original, JKU Linz) | Beat tracking PyTorch | 1500 frames (30 s) | MIT | PyTorch | GitHub CPJKU/beat_this |
-| Otros sistemas con DBN (p. ej. madmom) | Beat tracking con posprocesamiento DBN | no disponible | no disponible | no disponible | no disponible |
+| Lattice audio (Beat This + HTDemucs) | Beat tracking y separacion de fuentes | no disponible | 30 s (beat) / 7,8 s (stems) | MIT | ONNX |
+| Beat This original (PyTorch) | Beat tracking | no disponible | 30 s | MIT | PyTorch |
+| HTDemucs original (PyTorch) | Separacion de fuentes | no disponible | 7,8 s | MIT | PyTorch |
+| Demucs v3 / v4 (referencia) | Separacion de fuentes | no disponible | variable | MIT | PyTorch |
 
-La comparativa se limita al modelo original y a la exportación, ya que no se dispone de datos de benchmarks ni de especificaciones de alternativas en la información proporcionada.
+La ventaja de Lattice audio frente a los originales es la portabilidad ONNX y la verificacion numerica documentada; la desventaja es la ausencia de las STFT integradas en HTDemucs, que obliga a implementarlas fuera del grafo.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en audio: no es un modelo de lenguaje ni generativo; no debe evaluarse con métricas de NLP.
-- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse con un dataset musical concreto (no especificado), puede tener sesgos hacia ciertos géneros, tempos o métricas.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos o negativos en la detección de beats y downbeats, especialmente en música sin pulso claro, rubato extremo o grabaciones ruidosas.
-- Limitaciones de contexto: la entrada debe ser audio mono a 22,05 kHz con el preprocesado exacto descrito; desviaciones en el muestreo o en el espectrograma degradan los resultados. El modelo se entrenó con fragmentos de 30 s y requiere chunking para piezas largas.
-- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución; no obstante, se recomienda conservar la cita del trabajo original (Foscarin et al., ISMIR 2024).
-- Caveat para producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; es una exportación reciente sin validación comunitaria amplia. La model card indica que las salidas coinciden con PyTorch dentro de 1e-5, pero no se aportan benchmarks de precisión en datasets estándar.
-- No se especifican requisitos de versión de ONNX Runtime ni compatibilidad con aceleradores concretos.
+- HTDemucs no incluye STFT ni inverse STFT en el grafo ONNX; el usuario debe calcularlas con la configuracion exacta indicada o los resultados diferiran.
+- Beat This espera un preprocesado muy especifico (ventana, hop, bandas mel, escala); un preprocesado distinto degrada la deteccion de pulsos.
+- La calidad de separacion puede variar segun el genero musical y la mezcla; la cifra de 45-53 dB SDR es de fidelidad frente a la referencia, no de calidad absoluta.
+- No hay informacion sobre sesgos, idiomas ni rendimiento en dominios no musicales.
+- Aunque la licencia es MIT, conviene revisar las licencias de los modelos originales y de los datos de entrenamiento para uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
+- No apto para tareas de texto, razonamiento o vision.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FixedSeed/lattice-audio
-- Aplicación Lattice: https://fixedseed.com/lattice
-- Repositorio original Beat This (JKU Linz): https://github.com/CPJKU/beat_this
-- Paper: Foscarin, Schlüter y Widmer, "Beat this! Accurate beat tracking without DBN postprocessing", ISMIR 2024 (referenciado en la model card; no se proporciona URL directa en la información disponible).
+- Repositorio Hugging Face: https://huggingface.co/FixedSeed/lattice-audio
+- Aplicacion Lattice: https://fixedseed.com/lattice
+- Beat This (codigo original): https://github.com/CPJKU/beat_this
+- Demucs (codigo original): https://github.com/facebookresearch/demucs

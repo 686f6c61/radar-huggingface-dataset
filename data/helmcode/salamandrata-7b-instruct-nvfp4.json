@@ -1,0 +1,93 @@
+{
+  "schema": 2,
+  "id": "Helmcode/salamandraTA-7b-instruct-NVFP4",
+  "slug": "helmcode-salamandrata-7b-instruct-nvfp4",
+  "author": "Helmcode",
+  "url": "https://huggingface.co/Helmcode/salamandraTA-7b-instruct-NVFP4",
+  "created_at": "2026-12-13T15:56:38.000Z",
+  "updated_at": "2026-12-13T15:57:30.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "ca",
+    "es",
+    "en",
+    "eu",
+    "gl"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "nvfp4",
+    "compressed-tensors",
+    "llm-compressor",
+    "machine-translation",
+    "vllm",
+    "salamandra",
+    "translation",
+    "ca",
+    "es",
+    "en",
+    "eu",
+    "gl",
+    "base_model:BSC-LT/salamandraTA-7b-instruct",
+    "base_model:quantized:BSC-LT/salamandraTA-7b-instruct",
+    "license:gpl-3.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7768117248,
+  "parameters_human": "7.77B",
+  "storage_bytes": 7414002322,
+  "storage_human": "7.4 GB",
+  "context_length": null,
+  "base_model": "BSC-LT/salamandraTA-7b-instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Helmcode — Private AI Inference for European Teams",
+      "url": "https://helmcode.com/",
+      "snippet": "The architecture gives your GDPR, AI Act and DORA assessment the technical evidence it needs. Your team ships. We handle the …Read more"
+    },
+    {
+      "title": "Helmcode — Inferencia de IA privada para equipos europeos",
+      "url": "https://helmcode.com/es",
+      "snippet": "Preparado para banca, salud, defensa y sector público. Infraestructura e implementación. Helmcode ejecuta los modelos. Los …Read more"
+    },
+    {
+      "title": "Helmcode - GitHub",
+      "url": "https://github.com/helmcode",
+      "snippet": "Aug 6, 2021 · helmcode-whisper Public Self-hosted meeting notes: records mic + system audio, transcribes with Whisper, diarizes …Read more"
+    },
+    {
+      "title": "Helmcode Enterprise",
+      "url": "https://cloud.helmcode.com/",
+      "snippet": "Sign in to your workspace Enter your work email and we'll send you a magic link."
+    },
+    {
+      "title": "Helmcode - YouTube",
+      "url": "https://www.youtube.com/@helmcode",
+      "snippet": "Private AI inference for European teams: open models, EU regions, zero logs.Model launches, benchmarks, engineering notes and …Read more"
+    }
+  ]
+}

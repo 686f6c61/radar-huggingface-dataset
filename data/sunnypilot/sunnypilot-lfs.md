@@ -2,77 +2,75 @@
 
 ## Resumen
 
-`sunnypilot/sunnypilot-lfs` no es un modelo de IA, sino un repositorio de almacenamiento de objetos Git LFS (Large File Storage) utilizado como backend externo para el proyecto [sunnypilot/sunnypilot](https://github.com/sunnypilot/sunnypilot). El repositorio aloja punteros LFS en el directorio `all/<oid>`, donde cada archivo recibe el nombre de su hash sha256, y funciona como almacen append-only. Su existencia responde a una limitacion concreta de Hugging Face: la plataforma recolecta (garbage-collect) los objetos LFS que ningun commit del propio repositorio referencia, y en este caso los commits que usan esos objetos residen en GitHub, no en Hugging Face.
+sunnypilot-lfs es un repositorio de almacenamiento de objetos Git LFS publicado en Hugging Face por el proyecto sunnypilot. No se trata de un modelo de inteligencia artificial: es una infraestructura auxiliar que aloja los ficheros binarios grandes (objetos LFS) referenciados por el repositorio de codigo sunnypilot alojado en GitHub. El directorio `all/<oid>` contiene un fichero puntero de Git LFS por cada objeto, nombrado segun su oid sha256, y es de solo anexado (append-only).
 
-El repositorio tiene un tamano de 32,8 GB, lo cual es coherente con un almacen de artefactos binarios (pesos, ficheros de configuracion, dependencias compiladas) mas que con un modelo entrenado. No dispone de pipeline declarado, licencia, idiomas ni tags descriptivos mas alla de `region:us`. Fue creado el 18 de septiembre de 2026 y actualizado por ultima vez el 3 de noviembre de 2026, sin descargas ni likes registrados.
+La razon de su existencia es tecnica: Hugging Face recolecta (garbage-collect) los objetos LFS que ningun commit del repositorio de Hugging Face referencia, y los commits que usan estos objetos viven en GitHub, no en Hugging Face. Este repositorio actua, por tanto, como almacen persistente para evitar esa recoleccion y garantizar la disponibilidad de los artefactos binarios del proyecto sunnypilot.
 
-Por tanto, esta ficha documenta un artefacto de infraestructura, no un modelo. Cualquier evaluacion de capacidades, benchmarks o rendimiento de inferencia carece de sentido en este contexto y se indica explicitamente como no disponible en las secciones correspondientes.
+No hay informacion sobre arquitectura de red neuronal, parametros, contexto ni capacidades de inferencia, porque el contenido no es un modelo entrenado. El tamano del repositorio es de 37,9 GB, coherente con un almacen de artefactos binarios. Cualquier evaluacion como modelo de lenguaje carece de sentido con los datos disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; repositorio de objetos Git LFS) |
+| Arquitectura | no disponible (no es un modelo de IA; es un almacen de objetos Git LFS) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | punteros Git LFS (un fichero por objeto en `all/<oid>`, nombrado por sha256) |
+| Formato de pesos | ficheros puntero de Git LFS (`all/<oid>`, nombrados por sha256) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni codigo de inferencia. Su estructura es un almacen de objetos direccionados por contenido: el directorio `all/` contiene un fichero de puntero Git LFS por cada objeto, identificado por su oid sha256. La politica es append-only, es decir, los objetos se anaden y no se eliminan, lo que garantiza la integridad referencial de los commits alojados en el repositorio de GitHub asociado.
+No aplica. El repositorio no contiene un modelo entrenado ni codigo de inferencia. Su estructura es un almacen plano de punteros LFS: un fichero por objeto, identificado por su oid sha256, en un directorio de solo anexado. No hay datos de entrenamiento, tokenizador, pesos en safetensors o GGUF, ni proceso de alineacion (RLHF/DPO).
 
-La motivacion tecnica esta documentada por el propio autor: Hugging Face aplica recoleccion de basura sobre objetos LFS no referenciados por commits del repositorio local. Al mantener los commits en GitHub y los objetos en Hugging Face, se necesita este repositorio puente para evitar que los binarios sean eliminados. El fichero `.lfsconfig` del repositorio principal de sunnypilot apunta a este almacen.
+La unica innovacion operativa es el uso de Hugging Face como almacen externo de LFS para un repositorio cuyo historial de commits reside en GitHub, evitando la recoleccion automatica de objetos no referenciados por parte de la plataforma.
 
 ## Capacidades
 
-- No es un modelo de lenguaje ni un sistema de IA; no genera texto, codigo ni realiza razonamiento.
-- Almacena y sirve objetos binarios Git LFS bajo demanda para el proyecto sunnypilot.
-- Proporciona integridad por contenido mediante nombres basados en sha256.
-- Mantiene un historico append-only de objetos, sin reescritura ni eliminacion.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues, de vision ni de audio.
+- No es un modelo generativo: no realiza generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues.
+- Su funcion es servir artefactos binarios (objetos LFS) al repositorio sunnypilot alojado en GitHub.
 
 ## Casos de uso
 
-- Distribucion de artefactos binarios del proyecto sunnypilot: el repositorio sirve como origen LFS para que los desarrolladores clonen el repositorio de GitHub con los binarios resueltos via `.lfsconfig`.
-- Cache persistente de objetos LFS frente a la recoleccion de basura de Hugging Face: evita la perdida de binarios referenciados solo desde commits de GitHub.
-- Archivado de versiones historicas de artefactos: la politica append-only permite recuperar objetos de builds antiguos mientras el puntero permanezca en `all/<oid>`.
-- Integracion en pipelines de CI/CD: los jobs pueden descargar objetos LFS desde este almacen para compilar o empaquetar el software de sunnypilot.
-- Replicacion y espejo de binarios: util para organizaciones que necesitan una copia independiente de los artefactos del proyecto.
-- Auditoria de integridad: la verificacion por sha256 permite comprobar que un binario descargado coincide exactamente con el objeto almacenado.
+- Distribucion de artefactos binarios del proyecto sunnypilot: el repositorio permite descargar los objetos LFS referenciados por los commits de GitHub, garantizando que los binarios sigan disponibles aunque Hugging Face ejecute su recoleccion de objetos no referenciados.
+- Integracion en pipelines de CI/CD de sunnypilot: los scripts de compilacion o despliegue pueden resolver los punteros LFS contra este almacen para obtener dependencias binarias de gran tamano.
+- Archivado a largo plazo de artefactos de build: el caracter append-only del directorio `all/` preserva versiones historicas de objetos sin riesgo de sobrescritura.
+- Replicacion y espejo del proyecto: terceros que quieran clonar el repositorio sunnypilot con sus binarios pueden apuntar su configuracion LFS a este almacen.
+- Auditoria de integridad: al nombrar cada fichero por su oid sha256, es posible verificar la integridad criptografica de los objetos descargados.
+- Recuperacion tras roturas de enlaces: si los enlaces LFS originales dejan de resolver, este repositorio actua como respaldo de los objetos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No aplica al tratarse de un repositorio de almacenamiento y no de un modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no es un modelo evaluable con MMLU, HumanEval, GSM8K ni metricas equivalentes.
 
 ## Requisitos de hardware
 
-- No requiere GPU ni aceleradores para su funcionamiento; es almacenamiento en la nube de Hugging Face.
-- Para clonar o sincronizar los 32,8 GB completos se necesita espacio en disco equivalente mas margen para el arbol de trabajo.
-- El acceso se realiza mediante el cliente `git-lfs` y las herramientas estandar de Git.
+- No requiere GPU ni VRAM para inferencia, ya que no ejecuta un modelo.
+- Requisitos de almacenamiento: aproximadamente 37,9 GB para alojar el conjunto completo de objetos LFS.
 - No aplica despliegue con vLLM, llama.cpp, Ollama ni TGI.
-- La latencia y el throughput dependen exclusivamente del ancho de banda de la red y de la infraestructura de Hugging Face; no se dispone de cifras publicadas.
+- La descarga de objetos se realiza con el cliente `git-lfs` o con las herramientas de Hugging Face (`huggingface_hub`), sin requisitos de aceleracion por hardware.
+- Latencia y throughput dependen exclusivamente del ancho de banda de red y del almacenamiento en disco del cliente.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables porque el artefacto no es un modelo. Como referencia de categoria, se aproximaria a otros repositorios de almacenamiento LFS o de artefactos binarios, pero no se dispone de datos publicos de alternativas equivalentes en la informacion proporcionada.
+No disponible. No existen modelos comparables porque el repositorio no es un modelo de IA. Como referencia de categoria, se situaria junto a otros almacenes de artefactos (por ejemplo, repositorios LFS o registros de paquetes), no junto a modelos de lenguaje.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no debe evaluarse ni desplegarse como sistema de IA.
-- Ausencia de licencia declarada: no se especifican condiciones de uso comercial ni de redistribucion; conviene contactar con el autor antes de reutilizar los binarios.
-- Dependencia de un unico proveedor (Hugging Face) para la disponibilidad de los objetos.
-- La politica append-only implica crecimiento indefinido del repositorio y costes de almacenamiento crecientes.
-- Riesgo de desalineacion si los commits de GitHub y los objetos de este almacen dejan de corresponderse.
-- Sin descargas ni likes registrados, lo que sugiere un uso interno o muy especializado; no hay evidencia de validacion por parte de la comunidad.
-- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de contexto e idioma porque no aplica a este tipo de artefacto.
+- No es un modelo de IA: no debe evaluarse ni desplegarse como tal.
+- La licencia no esta disponible en la informacion proporcionada, por lo que el uso comercial de los artefactos requiere verificacion previa con el proyecto sunnypilot.
+- El contenido depende de enlaces y referencias externas (commits en GitHub); si esos commits cambian o desaparecen, los punteros pueden quedar huerfanos.
+- El directorio es append-only, lo que implica crecimiento continuo del tamano del repositorio y ausencia de mecanismos de limpieza automatica.
+- Riesgo de confusion: el nombre y la ubicacion en Hugging Face pueden llevar a error a quien busque un modelo; no hay pipeline, idiomas ni metadatos de modelo.
+- No se han identificado sesgos ni riesgo de alucinacion porque no hay componente generativo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sunnypilot/sunnypilot-lfs
-- Repositorio principal en GitHub: https://github.com/sunnypilot/sunnypilot
-- No se han encontrado papers, blogs, demos ni otros enlaces relevantes en la informacion proporcionada.
+- Repositorio de codigo en GitHub: https://github.com/sunnypilot/sunnypilot
+- Configuracion LFS del proyecto: fichero `.lfsconfig` del repositorio de GitHub

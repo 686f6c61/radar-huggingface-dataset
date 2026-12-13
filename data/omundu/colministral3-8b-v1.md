@@ -2,112 +2,100 @@
 
 ## Resumen
 
-ColMinistral3 8B v1 es un modelo de recuperación visual de documentos (visual document retrieval) desarrollado por Omundu con la colaboración de Antemeta y Hewlett Packard Enterprise. Se basa en Ministral-3-8B-Instruct-2512 (8.900 millones de parámetros: 8.500 millones del modelo de lenguaje más 400 millones del codificador visual) y emplea la arquitectura ColPali con interacción tardía (late interaction) y puntuación MaxSim. El modelo convierte una página de documento en aproximadamente 1.157 vectores de 320 dimensiones (hasta un máximo de 1.572), mientras que una consulta textual se transforma en un vector por token.
+ColMinistral3 8B v1 es un modelo de recuperación visual de documentos (visual document retrieval) desarrollado por Omundu en colaboración con Antemeta y Hewlett Packard Enterprise. Se construye sobre Ministral-3-8B-Instruct-2512 de Mistral AI y sigue la estirpe ColPali: en lugar de extraer texto, analizar el layout o generar descripciones, el modelo procesa directamente la imagen de la página y la convierte en una representación multi-vector mediante late interaction (MaxSim). Esto permite buscar en gráficos, tablas, escaneos y diapositivas sin ningún paso intermedio de OCR o parsing.
 
-Su relevancia radica en que elimina la necesidad de extraer texto, analizar el layout o generar descripciones: las páginas se procesan directamente como imágenes, de modo que gráficos, tablas, escaneos y diapositivas se pueden buscar sin preprocesamiento. Esto simplifica enormemente las canalizaciones de búsqueda documental y mejora la robustez ante documentos visualmente complejos.
+El modelo tiene 8.382.466.368 parámetros reales según los pesos en safetensors (8.500 millones de parámetros de lenguaje más 400 millones del codificador visual, según la model card). Cada página se representa con aproximadamente 1.157 vectores de 320 dimensiones (máximo 1.572), lo que ocupa unos 0,74 MB por página en bf16. Una consulta de texto se convierte en un vector por token y las páginas se ordenan por late interaction.
 
-El modelo obtiene los mejores resultados de la familia ColMinistral3 en ViDoRe v1 (91,40) y ViDoRe v3 (59,41), y destaca en documentos en francés (TabFQuAD 97,66). Soporta seis idiomas (inglés, francés, alemán, español, italiano y portugués) y se distribuye con adaptadores DoRA sobre el modelo de lenguaje y una torre de visión reentrenada.
+Su relevancia actual radica en que combina un rendimiento puntero en los benchmarks ViDoRe (91,40 en v1, 63,06 en v2 y 59,41 en v3 con nDCG@5) con soporte multilingüe para inglés, francés, alemán, español, italiano y portugués, y con un formato de índice compacto que abarata el despliegue de sistemas de búsqueda documental a gran escala.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ColPali con interacción tardía (MaxSim) sobre Ministral-3-8B-Instruct-2512 (transformer multimodal con adaptadores DoRA y torre de visión reentrenada) |
-| Parámetros totales | 8.900 millones (8.500 M de lenguaje + 400 M de visión) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | bf16 (referencia en la model card); otras cuantizaciones no disponibles |
-| Idiomas soportados | Inglés, francés, alemán, español, italiano, portugués |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (con código de carga y puntuación incluido en el repositorio) |
+| Arquitectura | Transformer multimodal (ColPali: modelo de lenguaje Ministral-3-8B + torre de visión), late interaction (MaxSim) |
+| Parametros totales | 8.382.466.368 (8.500 M de lenguaje + 400 M de visión segun model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | en, fr, de, es, it, pt |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (libreria transformers, requiere trust_remote_code=True) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma ColPali: en lugar de generar un único vector por documento, produce una matriz de embeddings por página (aproximadamente 1.157 vectores de 320 dimensiones, con un máximo de 1.572) y una matriz de vectores por consulta (un vector por token). La relevancia se calcula mediante interacción tardía con MaxSim, lo que permite una recuperación precisa sin necesidad de extracción de texto ni análisis de layout. Sobre la base Ministral-3-8B-Instruct-2512 se aplicaron adaptadores DoRA en el modelo de lenguaje y se reentrenó la torre de visión.
+ColMinistral3 8B v1 parte de Ministral-3-8B-Instruct-2512 y aplica adaptadores DoRA sobre el modelo de lenguaje, además de reentrenar la torre de visión. El resultado es un codificador ColPali que proyecta cada página-imagen en un conjunto de vectores de 320 dimensiones (hasta 1.572 por página) y cada consulta de texto en un vector por token; la relevancia se calcula con late interaction mediante MaxSim entre los vectores de consulta y de página. Esta arquitectura elimina por completo la necesidad de extracción de texto, análisis de layout o generación de captions.
 
-No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset. La model card indica que se utilizaron tareas del corpus JinaVDR para entrenamiento y selección de checkpoint, y que 19 tareas de ese mismo corpus (idiomas y tipos de documento ausentes del entrenamiento) se reservaron como control fuera de distribución. No se especifica si hubo RLHF o DPO. Como innovación destacable, el modelo evita por completo las etapas de extracción de texto, parsing de layout y captioning, y produce un índice compacto de aproximadamente 0,74 MB por página en bf16.
+Los adaptadores DoRA están fusionados en los pesos publicados (layout estándar de transformers, cargable con `AutoModel`), aunque las puntuaciones de la model card se midieron con los adaptadores sin fusionar (revisión `d0752676`). El entrenamiento cubre documentos multilingües y se evalúa con el protocolo MTEB 2.3.2 sobre NVIDIA H100 en bf16. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, más allá de indicar que ciertas tareas de la colección JinaVDR (idiomas y tipos de documento ausentes) se reservaron como control fuera de distribución.
 
 ## Capacidades
 
-- Recuperación visual de documentos: procesa páginas como imágenes y las indexa en vectores multi-vector de 320 dimensiones.
-- Búsqueda directa sobre gráficos, tablas, escaneos, diapositivas e infografías sin OCR ni extracción de texto.
-- Interacción tardía (MaxSim) para puntuar la relevancia entre consulta y página.
-- Multilingüe en seis idiomas: inglés, francés, alemán, español, italiano y portugués.
-- Generalización a idiomas y escrituras no vistos en entrenamiento (árabe, hindi, japonés, chino, ruso) y a tipos de documento no vistos (periódicos históricos, recetas médicas, mapas, formularios).
-- Capacidad de manejar documentos con estructura visual compleja (tablas francesas, informes ESG, documentación técnica).
-- No se documentan en la información disponible capacidades de generación de texto, tool calling, agentes ni modo thinking; el modelo está especializado en recuperación.
+- Recuperación visual de documentos: indexa páginas como imágenes y las ordena frente a consultas de texto mediante late interaction.
+- Búsqueda directa en gráficos, tablas, escaneos, diapositivas y formularios sin OCR ni parsing de layout.
+- Representación multi-vector compacta: unos 1.157 vectores de 320 dimensiones por página (máximo 1.572), aproximadamente 0,74 MB por página en bf16.
+- Multilingüe en seis idiomas: inglés, francés, alemán, español, italiano y portugués, tanto en documentos como en consultas.
+- Generalización a idiomas y escrituras no vistos en entrenamiento (árabe, hindi, japonés, chino, ruso) y a tipos de documento no vistos (periódicos históricos, recetas médicas, mapas, capturas de tuits).
+- Extracción de características (feature-extraction) y uso con sentence-transformers.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Búsqueda documental empresarial: indexar informes anuales, memorandos y presentaciones como imágenes y recuperar páginas relevantes ante consultas en lenguaje natural, sin necesidad de OCR ni de mantener un pipeline de extracción de texto.
-- Gestión documental multilingüe: una organización con documentación en inglés, francés, alemán, español, italiano y portugués puede usar un único índice y un único modelo para buscar en todos esos idiomas, con puntuaciones ViDoRe v3 entre 58,64 y 60,25.
-- Recuperación sobre tablas financieras: los informes económicos y las tablas francesas (TabFQuAD 97,66) se pueden buscar directamente, lo que resulta útil en auditoría, análisis financiero y due diligence.
-- Digitalización de archivos históricos: los controles muestran buen rendimiento en periódicos históricos en alemán (59,46), español (73,48) y francés (45,83), así como en escaneos históricos en italiano (72,66), lo que permite buscar en fondos digitalizados sin transcripción previa.
-- Búsqueda en documentación técnica y científica: los resultados en ComputerScience (75,39), Physics (46,17) y Energy (65,73) de ViDoRe v3 lo hacen adecuado para repositorios de artículos, manuales de ingeniería y documentación técnica con figuras y ecuaciones.
-- Atención al cliente sobre base documental visual: recuperar páginas concretas de manuales, fichas de producto o pólizas escaneadas para alimentar un sistema de respuestas, aprovechando que el índice ocupa aproximadamente 0,74 MB por página en bf16.
-- Cumplimiento normativo y sector sanitario: los formularios y recetas médicas se pueden indexar y buscar directamente (recetas médicas 99,63 en el control), lo que facilita la localización de registros en procesos de auditoría.
+- Búsqueda documental empresarial: indexar contratos, informes y presentaciones como imágenes y permitir consultas en lenguaje natural en seis idiomas, sin pipeline de OCR que se rompa con maquetaciones complejas.
+- Recuperación sobre tablas financieras: el modelo obtiene 97,66 en TabFQuAD (tablas en francés) y 60,84 en EconomicsReports, por lo que es adecuado para localizar cifras en estados financieros escaneados.
+- Atención al cliente con base documental: construir un RAG visual sobre manuales y fichas de producto donde el usuario pregunta en español o italiano y el sistema recupera la página exacta del PDF.
+- Digitalización de archivos históricos: los controles fuera de distribución (62,17 en tipos de documento no vistos) muestran capacidad para periódicos antiguos y escaneos, útil en bibliotecas y hemerotecas.
+- Búsqueda en documentación científica y técnica: 75,39 en la tarea ComputerScience y 65,73 en Energy de ViDoRe v3 permiten recuperar figuras y tablas de artículos y patentes.
+- Compliance y auditoría documental: indexar formularios y prescripciones médicas (63,89 en Pharmaceuticals) para localizar evidencias por similitud visual, con un índice de 0,74 MB por página que abarata el almacenamiento.
+- Despliegue multilingüe en la UE: cubre los principales idiomas europeos con puntuaciones homogéneas en ViDoRe v3 (entre 58,64 y 60,25), lo que simplifica una única infraestructura de búsqueda.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor con MTEB 2.3.2, benchmarks completos, NVIDIA H100 y bf16. Puntuación: nDCG@5 × 100.
+Resultados medidos con MTEB 2.3.2, benchmarks completos, NVIDIA H100, bf16; nDCG@5 × 100 (ViDoRe v3 en la card usa nDCG@5 en la tabla principal y nDCG@10 en la ejecución oficial MTEB 2.28.2 sobre las 8 tareas públicas).
 
 | Benchmark (nDCG@5) | ColMinistral3 8B v1 | ColMinistral3 3B v1 |
 |---|---:|---:|
 | ViDoRe v1 (10 tareas) | 91,40 | 90,70 |
 | ViDoRe v2 (4 tareas, 4 idiomas) | 63,06 | 64,40 |
 | ViDoRe v3 (8 tareas, 6 idiomas) | 59,41 | 57,38 |
-| Control A: idiomas/escrituras ausentes del entrenamiento (9 tareas) | 73,32 | 72,49 |
-| Control B: tipos de documento ausentes del entrenamiento (10 tareas) | 62,17 | 63,53 |
+| Control A: idiomas/escrituras no vistos (9 tareas) | 73,32 | 72,49 |
+| Control B: tipos de documento no vistos (10 tareas) | 62,17 | 63,53 |
 
-ViDoRe v3 por idioma:
+Ejecución oficial MTEB 2.28.2 con pesos fusionados: ViDoRe v1 91,45; ViDoRe v2 63,00; ViDoRe v3 61,77 (nDCG@10).
 
-| Idioma | Inglés | Francés | Alemán | Español | Italiano | Portugués |
-|---|---:|---:|---:|---:|---:|---:|
-| ColMinistral3 8B v1 | 60,25 | 59,80 | 59,05 | 59,58 | 59,16 | 58,64 |
-| ColMinistral3 3B v1 | 58,34 | 57,19 | 56,63 | 57,29 | 57,42 | 57,42 |
-
-ViDoRe v2 por idioma (tareas multilingües):
-
-| Idioma | Inglés | Francés | Alemán | Español |
-|---|---:|---:|---:|---:|
-| ColMinistral3 8B v1 | 62,39 | 59,08 | 60,51 | 59,57 |
-| ColMinistral3 3B v1 | 61,39 | 59,18 | 60,05 | 59,94 |
-
-Resultados por tarea de ViDoRe v1 (selección): ArxivQA 90,64; DocVQA 66,46; InfoVQA 90,32; ShiftProject 91,00; SyntheticDocQA AI 99,63; SyntheticDocQA Energy 97,13; SyntheticDocQA Government 98,26; SyntheticDocQA Healthcare 100,00; TabFQuAD (fr) 97,66; TAT-DQA 82,95.
+Por idioma en ViDoRe v3: inglés 60,25; francés 59,80; alemán 59,05; español 59,58; italiano 59,16; portugués 58,64. En ViDoRe v2: inglés 62,39; francés 59,08; alemán 60,51; español 59,57.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 20,0 GB e incluye adaptador, modelo base, procesador y código. En bf16, los 8.900 millones de parámetros requieren del orden de 17-18 GB solo para pesos; con overhead de activaciones y codificador visual conviene prever 20-24 GB. Las cuantizaciones alternativas no están documentadas.
-- GPU recomendadas: NVIDIA H100 (entorno de evaluación del autor), A100 40/80 GB para despliegues de producción con mayor lote; una RTX 4090 (24 GB) puede alojar el modelo en bf16 con margen ajustado.
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (RTX 4090, RTX 3090) en bf16; en GPUs con menos VRAM sería necesaria cuantización, no documentada oficialmente.
-- Opciones de despliegue: el repositorio es autocontenido e incluye código de carga y puntuación; la librería declarada es colpali. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y al ser un modelo de recuperación multi-vector no encaja directamente en los servidores de inferencia generativa habituales.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no publicada; con 8.382 millones de parámetros, en bf16 los pesos ocupan unos 16,8 GB, por lo que se necesitan al menos 20-24 GB de VRAM para inferencia cómoda con overhead de activaciones y la torre de visión.
+- GPU recomendadas: NVIDIA H100 (entorno de evaluación oficial), A100 40/80 GB; una RTX 4090 de 24 GB puede ser suficiente en bf16 con batch pequeño.
+- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) y RTX 3090 (24 GB); en GPUs de 16 GB requeriría cuantización, cuyos formatos no están documentados.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (modelo y processor incluidos en el repositorio); compatible con sentence-transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el coste dominante es la codificación de páginas, y cada página genera unos 1.157 vectores de 320 dimensiones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | ViDoRe v1 | ViDoRe v2 | ViDoRe v3 | Licencia |
+| Modelo | Parametros | Contexto | ViDoRe v1 | ViDoRe v2 | ViDoRe v3 | Licencia |
 |---|---|---:|---:|---:|---:|---|
-| ColMinistral3 8B v1 | 8.900 M | No disponible | 91,40 | 63,06 | 59,41 | No disponible |
-| ColMinistral3 3B v1 | 3.900 M | No disponible | 90,70 | 64,40 | 57,38 | No disponible |
-| Otros modelos ColPali/ColQwen de la familia | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ColMinistral3 8B v1 | 8,9 B (8,5 B LM + 0,4 B visión) | no disponible | 91,40 | 63,06 | 59,41 | no disponible |
+| ColMinistral3 3B v1 | 3,9 B | no disponible | 90,70 | 64,40 | 57,38 | no disponible |
+| Otros modelos ColPali/ColQwen | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El autor remite a la clasificación MTEB (ViDoRe v1, v2 y v3) para comparar con otros modelos. La información proporcionada no incluye resultados numéricos de alternativas externas a la familia ColMinistral3.
+La comparación con modelos de la familia ColPali o ColQwen de otros autores debe hacerse contra el leaderboard MTEB (ViDoRe v1, v2 y v3); la model card advierte que puntuaciones obtenidas en otro entorno de evaluación pueden diferir hasta en un punto por benchmark.
 
 ## Limitaciones y advertencias
 
-- La licencia no está disponible en la información proporcionada; antes de un uso comercial es imprescindible verificar los términos del repositorio y los del modelo base Ministral-3-8B-Instruct-2512.
-- El modelo está especializado exclusivamente en recuperación visual de documentos; no es un modelo generativo y no debe emplearse para tareas de texto, código o razonamiento general.
-- El rendimiento cae en tipos de documento ausentes del entrenamiento: el control B promedia 62,17 frente a 91,40 de ViDoRe v1, con casos débiles como documentos legales históricos en neerlandés (57,66) y formularios médicos (42,36).
-- El rendimiento en escrituras no vistas es desigual: hindi en documentos gubernamentales obtiene 23,31, muy por debajo del resto de controles del grupo A.
-- El francés en ViDoRe v3 (FinanceFr 46,23) y las tareas de física (46,17) son los puntos más flojos dentro de los benchmarks principales.
-- Los resultados fueron medidos en un único entorno (MTEB 2.3.2, H100, bf16); el autor advierte de que otro entorno de evaluación puede diferir hasta aproximadamente un punto por benchmark.
-- El índice multi-vector ocupa aproximadamente 0,74 MB por página en bf16, lo que puede resultar costoso a gran escala en comparación con índices de vector único.
-- No se documentan sesgos conocidos ni tasas de alucinación; al no ser un modelo generativo, el riesgo de alucinación se traslada al sistema que consuma los resultados de recuperación.
-- El modelo tiene 47 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es todavía muy limitada.
+- No es un modelo generativo: solo produce embeddings para recuperación; no responde preguntas ni genera texto.
+- Licencia no disponible: no se puede confirmar el uso comercial; es imprescindible verificar los términos antes de producción.
+- Riesgo de degradación en idiomas y escrituras no entrenados: el control A muestra 23,31 en documentos gubernamentales en hindi, muy por debajo del resto.
+- Rendimiento desigual por tarea: 46,23 en FinanceFr y 46,17 en Physics (ViDoRe v3), frente a 75,39 en ComputerScience.
+- El modelo 3B supera al 8B en ViDoRe v2 (64,40 frente a 63,06) y en tipos de documento no vistos (63,53 frente a 62,17), con 2,3 veces menos parámetros.
+- Discrepancia entre pesos fusionados y sin fusionar: las puntuaciones de la card se midieron con adaptadores sin fusionar; la ejecución MTEB oficial con pesos fusionados da valores ligeramente distintos.
+- Dependencia de `trust_remote_code=True`: implica ejecutar código personalizado del repositorio, con el riesgo de seguridad asociado.
+- Longitud de contexto y esquema de cuantización no documentados, lo que complica la planificación de memoria en producción.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de recuperación errónea: el modelo puede ordenar páginas irrelevantes como relevantes en dominios alejados del entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Omundu/colministral3-8b-v1
+- Modelo en Hugging Face: https://huggingface.co/Omundu/colministral3-8b-v1
 - Modelo hermano ColMinistral3 3B v1: https://huggingface.co/Omundu/colministral3-3b-v1
 - Modelo base Ministral-3-8B-Instruct-2512: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512
-- Clasificación MTEB (ViDoRe v1, v2 y v3): https://huggingface.co/spaces/mteb/leaderboard
+- Leaderboard MTEB (ViDoRe v1, v2, v3): https://huggingface.co/spaces/mteb/leaderboard

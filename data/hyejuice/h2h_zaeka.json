@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "hyejuice (hyejuice) - Hugging Face",
-      "url": "https://huggingface.co/hyejuice",
-      "snippet": "User profile of hyejuice on Hugging Face Recent Activity updated a Space24 days ago hyejuice/rvc_zero published a modelabout 1 year ago hyejuice/wjsn-dawon updated a modelover 1 year ago hyejuice/Krystal-by-MMMSP.s View all activity"
-    },
-    {
-      "title": "Hugging Face - The AI community building the future.",
-      "url": "https://huggingface.co/",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civitaiarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    },
-    {
-      "title": "AI Detector - 100% FREE AI Checker (Unlimited Words)",
-      "url": "https://aidetector.com/",
-      "snippet": "AI Detector (built-in) Our own AI detection model, always included, no extra charge. Free"
-    },
-    {
-      "title": "modelmap",
-      "url": "https://modelmap.cc/",
-      "snippet": "Interactive, animated architecture maps for any Hugging Face model — and whether it fits on your GPU."
-    }
-  ]
+  "sources": []
 }

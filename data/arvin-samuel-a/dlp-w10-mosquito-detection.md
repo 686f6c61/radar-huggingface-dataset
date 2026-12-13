@@ -2,53 +2,56 @@
 
 ## Resumen
 
-El modelo `dlp-w10-mosquito-detection`, publicado por el usuario arvin-samuel-a, es un sistema en dos etapas pensado para la deteccion y clasificacion de especies de mosquito en imagenes, desarrollado para la tarea de la semana 10 del programa IITM DLP (26T3) alojada en Kaggle. No se trata de un modelo de lenguaje, sino de un pipeline de vision por computador que combina un detector de objetos y un clasificador de imagen para resolver un problema de clasificacion fina con seis especies objetivo: aegypti, albopictus, anopheles, culex, culiseta y japonicus/koreicus.
+El modelo `dlp-w10-mosquito-detection`, publicado por el usuario arvin-samuel-a en Hugging Face, es un sistema de visión por computador en dos etapas orientado a la detección y clasificación de mosquitos por especie. Se desarrolló para la tarea de la semana 10 del curso IITM DLP 26T3 en Kaggle, donde cada imagen contiene un único mosquito que debe asignarse a una de seis clases: *aegypti*, *albopictus*, *anopheles*, *culex*, *culiseta* y *japonicus/koreicus*.
 
-La primera etapa es un detector Ultralytics YOLO11 de una sola clase, entrenado con imagenes redimensionadas a un lado maximo de 1536 pixeles e inferencia a `imgsz` 1024. La segunda etapa son uno o varios clasificadores basados en `timm` que operan sobre recortes cuadrados centrados en la caja superior detectada, con un lado igual a 1,2 veces el maximo entre ancho y alto de la caja, aplicando test-time augmentation de cuatro volteos y promediando las probabilidades.
+La primera etapa emplea detectores Ultralytics YOLO11 de clase única (ficheros `detector_*.pt`) que trabajan con `imgsz` de 1024 y test-time augmentation, sobre imágenes redimensionadas a un lado máximo de 1536 píxeles. La segunda etapa aplica clasificadores basados en timm (ficheros `classifier_*.safetensors`) sobre recortes cuadrados alrededor de cada caja candidata, con TTA de cuatro volteos y corrección de priors de clase.
 
-El modelo es relevante como ejemplo de pipeline compuesto detector-clasificador aplicado a entomologia y salud publica, y como referencia practica de integracion de YOLO11 con clasificadores `timm` en un flujo reproducible configurado mediante `config.json`. El repositorio ocupa 0,6 GB y se distribuye bajo licencia AGPL-3.0. No hay informacion publicada sobre el numero de parametros, el volumen de entrenamiento ni resultados de benchmarks.
+El modelo resulta relevante como ejemplo de pipeline compuesto detección-clasificación para entomología aplicada y vigilancia de vectores, y por su integración práctica con el ecosistema Ultralytics. El repositorio ocupa 1,0 GB y acumula 122 descargas en el momento de la consulta. No se dispone de información sobre arquitectura exacta de los clasificadores, número de parámetros ni longitud de contexto (no aplica en modelos de visión).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline en dos etapas: detector Ultralytics YOLO11 (una clase) + clasificador(es) timm |
+| Arquitectura | Pipeline en dos etapas: detector Ultralytics YOLO11 (clase única) + clasificador timm |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (pesos del detector en `.pt`, clasificador en `.safetensors`) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no aplica; tarea de visión) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | `detector.pt` (Ultralytics) y `classifier_*.safetensors` (timm) |
+| Formato de pesos | `.pt` (detectores YOLO11) y `.safetensors` (clasificadores timm) |
+| Tamano del repositorio | 1,0 GB |
+| Resolucion de entrada (detector) | `imgsz` 1024, imagenes redimensionadas a lado maximo 1536 |
+| Numero de clases | 6 especies de mosquito |
+| Libreria | ultralytics |
+| Pipeline declarado | image-classification |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline en cascada de dos etapas. La etapa de deteccion emplea un YOLO11 de Ultralytics configurado como detector de una sola clase, con imagenes de entrada redimensionadas a un lado maximo de 1536 pixeles y ejecucion a `imgsz` 1024. La etapa de clasificacion toma la caja de mayor confianza, genera un recorte cuadrado de lado 1,2 veces el maximo entre ancho y alto de la caja, lo redimensiona al tamano de entrada del clasificador y aplica test-time augmentation con cuatro volteos, promediando las probabilidades resultantes.
+El sistema es un pipeline en cascada de dos etapas. La etapa de detección utiliza detectores Ultralytics YOLO11 de clase única (mosquito frente a fondo), configurados con `imgsz` de 1024 y test-time augmentation, sobre imágenes cuyo lado máximo se redimensiona a 1536 píxeles. De cada detector se extraen las tres cajas con mayor confianza como candidatas. La etapa de clasificación emplea uno o varios clasificadores timm que reciben recortes cuadrados centrados en cada caja candidata, con lado igual a 1,2 veces el máximo entre ancho y alto de la caja, redimensionados a la entrada del modelo; se aplica TTA de cuatro volteos y una corrección de priors de clase.
 
-El clasificador o clasificadores se basan en la libreria `timm`, aunque la model card no especifica la familia concreta (ResNet, EfficientNet, ViT u otra), el numero de parametros ni la resolucion de entrada. La salida por imagen es la caja superior, la clase argmax y una puntuacion compuesta igual a la confianza del detector multiplicada por la probabilidad de la clase.
-
-No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset, el numero de epocas, las funciones de perdida ni si se aplicaron tecnicas de aumento mas alla del redimensionado. Tampoco se documenta el uso de RLHF, DPO u otras optimizaciones, algo esperable al no tratarse de un modelo generativo.
+La selección final por imagen combina ambas etapas: se elige el candidato con mayor producto `det_conf × max_class_prob²`, se toma su clase argmax y se reporta una puntuación igual a la confianza del detector multiplicada por la probabilidad de clase. Todos los hiperparámetros y rutas están declarados en `config.json`, y el flujo completo se documenta en el `inference.ipynb` de la competición. No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición exacta del dataset, ni sobre si se aplicaron técnicas de ajuste fino adicionales (RLHF/DPO no aplican en este dominio).
 
 ## Capacidades
 
-- Deteccion de objetos: localiza un unico mosquito por imagen mediante un YOLO11 de una clase.
-- Clasificacion de especie: asigna una de seis clases (aegypti, albopictus, anopheles, culex, culiseta, japonicus/koreicus) a partir del recorte de la caja detectada.
-- Puntuacion compuesta: combina confianza del detector y probabilidad de clase en un unico score.
-- Test-time augmentation: promediado de probabilidades sobre cuatro volteos para estabilizar la prediccion.
-- Configuracion externa: todos los hiperparametros y rutas se declaran en `config.json`.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No tiene capacidades multilingues, de vision general, audio ni modo de razonamiento extendido.
-- No dispone de modo de pensamiento ni etiquetas think.
+- Detección de mosquitos en imágenes mediante YOLO11 de clase única.
+- Clasificación de la especie detectada entre seis clases: *aegypti*, *albopictus*, *anopheles*, *culex*, *culiseta* y *japonicus/koreicus*.
+- Generación de cajas delimitadoras con puntuación de confianza por candidato.
+- Selección de la mejor caja y clase mediante fusión de confianza del detector y probabilidad del clasificador.
+- Test-time augmentation en ambas etapas (TTA del detector y TTA de cuatro volteos en el clasificador).
+- Corrección de priors de clase en la etapa de clasificación.
+- Configuración externalizada en `config.json` para reproducir el pipeline.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no aplica).
 
 ## Casos de uso
 
-- Monitorizacion entomologica en salud publica: el pipeline permite procesar trampas de captura con imagenes de un mosquito por muestra y clasificar la especie para alimentar sistemas de vigilancia de vectores como Aedes aegypti o Anopheles.
-- Investigacion en ecologia de vectores: sirve como base para automatizar el conteo y la identificacion de especies en estudios de campo, reduciendo el trabajo manual de taxonomia.
-- Pre-filtrado en laboratorio: integrado en un flujo de captura de imagenes de laboratorio, el detector recorta el especimen y el clasificador propone la especie, dejando la validacion final al entomologo.
-- Educacion y divulgacion: el repositorio incluye un `inference.ipynb` que permite reproducir el pipeline completo y usarlo como material didactico sobre vision por computador aplicada.
-- Prototipado de sistemas de alerta temprana: la puntuacion compuesta (confianza del detector por probabilidad de clase) puede usarse como umbral para derivar muestras ambiguas a revision humana.
-- Benchmark interno de pipelines detector-clasificador: sirve como referencia para comparar estrategias de recorte, TTA y umbrales en tareas de clasificacion fina con seis clases.
-- Integracion en aplicaciones moviles o de borde: al combinar YOLO11 y clasificadores `timm`, es viable exportar a ONNX o formatos de Ultralytics para despliegue en dispositivos con recursos limitados, aunque no se documenta el rendimiento en ese escenario.
+- Vigilancia entomológica en salud pública: procesar lotes de imágenes de trampas de mosquitos para identificar especies vectoras (*aegypti*, *anopheles*) y priorizar intervenciones de control.
+- Monitorización automatizada de trampas con cámara: integrar el pipeline en estaciones de captura que envían imágenes periódicas y clasifican la especie para generar alertas tempranas.
+- Investigación académica en ecología de vectores: etiquetar automáticamente grandes volúmenes de imágenes de campo y reducir el esfuerzo de anotación manual.
+- Aplicaciones móviles de ciencia ciudadana: permitir a usuarios enviar fotos de mosquitos y obtener una identificación preliminar de especie con una puntuación de confianza.
+- Control de plagas en entornos urbanos: analizar imágenes de trampas en ayuntamientos o empresas de control de plagas para estimar la composición de especies por zona.
+- Docencia y formación: usar el pipeline como ejemplo práctico de detección más clasificación en cursos de visión por computador, con configuración reproducible en `config.json`.
+- Evaluación comparativa de detectores y clasificadores: servir de base para experimentar con variantes de YOLO11 y modelos timm en tareas de clasificación fina de insectos.
 
 ## Benchmarks y rendimiento
 
@@ -56,30 +59,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,6 GB, lo que sugiere que el conjunto de pesos cabe holgadamente en GPUs de consumo, pero no se detalla el reparto entre detector y clasificador.
-- GPU recomendadas: no disponibles. Por el tamano del repositorio y el uso de YOLO11 con `imgsz` 1024, es razonable esperar ejecucion en GPUs de consumo tipo RTX 3060 o superiores, aunque no hay datos publicados que lo confirmen.
-- Cabe en GPU de consumo: probablemente si, segun el tamano del repositorio, sin confirmacion oficial.
-- Opciones de despliegue: Ultralytics para el detector (incluye exportacion a ONNX, TensorRT y otros formatos) y `timm` para el clasificador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 1,0 GB, por lo que la inferencia en FP32 requeriría al menos ese orden de magnitud, y en FP16 aproximadamente la mitad.
+- GPU recomendadas: no disponibles; por el tamaño del pipeline (YOLO11 + clasificador timm), es probable que quepa en GPUs consumer, pero no se confirma en la información proporcionada.
+- ¿Cabe en GPU consumer? No confirmado; el tamaño del repositorio (1,0 GB) sugiere que sí en GPUs con 8 GB o más, pero es una estimación no verificada.
+- Opciones de despliegue: Ultralytics (librería declarada), con soporte para los formatos `.pt` y `.safetensors`; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Se trata de un modelo especifico de una competicion academica, sin benchmarks publicados ni familia de referencia declarada, por lo que no es posible establecer una comparativa rigurosa con alternativas.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, podría compararse con detectores genéricos de objetos (por ejemplo, variantes de YOLO11 preentrenadas en COCO) y con clasificadores timm genéricos, pero no hay datos de rendimiento de este modelo que permitan una comparación rigurosa.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dlp-w10-mosquito-detection | no disponible | no aplica | no disponible | AGPL-3.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Alcance restringido: el modelo esta disenado para imagenes con un unico mosquito y seis especies concretas; no generaliza a otras tareas de deteccion o clasificacion.
-- Sin datos de entrenamiento publicados: se desconoce el volumen, la procedencia y la composicion del dataset, lo que impide evaluar sesgos de dominio o de clase.
-- Riesgo de falsos positivos y confusion entre especies: la puntuacion compuesta puede enmascarar errores cuando el detector tiene alta confianza pero el clasificador es ambiguo.
-- Dependencia de la caja superior: si el detector falla o hay varios objetos, el pipeline solo procesa la caja de mayor confianza.
-- Licencia AGPL-3.0: el uso comercial requiere cumplir las obligaciones de copyleft de la AGPL, incluida la publicacion del codigo fuente modificado en determinados escenarios de servicio en red.
-- Sin garantias de produccion: no hay documentacion sobre robustez ante cambios de iluminacion, fondo, resolucion o calidad de imagen.
-- Idiomas: no aplica, pero la documentacion esta unicamente en ingles.
-- Sin benchmarks ni validacion externa: no es posible comparar su rendimiento con alternativas de forma objetiva.
+- No se han publicado métricas de rendimiento (mAP, accuracy, F1) en la información disponible, lo que impide evaluar su calidad de forma objetiva.
+- El modelo está entrenado para una tarea muy específica (seis especies de mosquito, una por imagen); no generaliza a otros insectos ni a escenas con múltiples mosquitos.
+- La licencia AGPL-3.0 impone obligaciones copyleft: si se usa como servicio en red, puede requerir la publicación del código fuente del servicio; conviene revisar implicaciones antes de uso comercial.
+- No se documentan sesgos conocidos, pero al ser un dataset de competición probablemente limitado geográficamente, puede tener sesgo hacia las especies y condiciones de captura del conjunto de entrenamiento.
+- Riesgo de falsos positivos y confusiones entre especies morfológicamente similares; la puntuación combina confianza del detector y probabilidad del clasificador, pero no se ha validado su calibración.
+- No se especifican requisitos de calidad de imagen (resolución, iluminación, fondo) para un funcionamiento fiable.
+- El repositorio se actualizó por última vez en diciembre de 2026 según los metadatos; no hay garantía de mantenimiento.
+- No aplica soporte multilingüe ni de texto; es exclusivamente un modelo de visión.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/arvin-samuel-a/dlp-w10-mosquito-detection
-- Ultralytics YOLO11: https://docs.ultralytics.com/models/yolo11/
-- Libreria timm: https://github.com/huggingface/pytorch-image-models
-- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios adicionales ni demos.
+- Hugging Face: https://huggingface.co/arvin-samuel-a/dlp-w10-mosquito-detection
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

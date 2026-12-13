@@ -2,96 +2,89 @@
 
 ## Resumen
 
-TurboT2VA-LTX2 es un conjunto de snapshots de investigación derivados de Lightricks/LTX-2, un modelo de generación conjunta de vídeo y audio de 19B parámetros. Lo publica el usuario luyu1021 en Hugging Face y su propósito declarado es la destilación y la exploración de métodos de muestreo reducido (DCM, SCM, RCM y DMD) sobre la base LTX-2 dev. No es un modelo nuevo entrenado desde cero, sino una familia de checkpoints experimentales que documentan distintas trayectorias de entrenamiento y control.
+TurboT2VA-LTX2 es un paquete de investigación publicado en Hugging Face por el usuario luyu1021 que contiene quince snapshots de entrenamiento del modelo de generación de vídeo con audio LTX-2 (19B) de Lightricks, junto con una referencia de inferencia del generador y el código de entrenamiento. No es un modelo nuevo ni un adaptador LoRA: es una colección de artefactos DCP (checkpoints distribuidos) procedentes de experimentos de destilación con métodos DCM, SCM, RCM y DMD sobre el modelo base Lightricks/LTX-2. El objetivo es documentar y reproducir trayectorias de destilación para generación conjunta de audio y vídeo.
 
-El repositorio incluye únicamente un artefacto de inferencia verificado (`inference/published_turbot2av_main/model.pth`, 37,75 GB, 3510 tensores BF16 con solo el generador) junto con código, recetas de entrenamiento anotadas en chino y documentación de evaluación. El resto de la publicación consiste en un plan de 15 artefactos DCP (aproximadamente 1,32 TB) que en el momento de redactar esta ficha aún no estaban subidos al repositorio remoto.
+El repositorio es fundamentalmente un archivo de investigación: ocupa 1,36 TB, de los cuales unos 1,32 TB corresponden a los checkpoints DCP y unos 37,75 GB a la referencia del generador. Incluye recetas anotadas en chino y código de entrenamiento en el directorio `code/`. La licencia es la ltx-2-community, heredada del modelo base, y los idiomas declarados son inglés y chino.
 
-Su relevancia es acotada pero clara para quien investiga destilación de modelos audiovisuales: expone comparativas entre variantes con distintos valores de beta, pasos de entrenamiento y combinaciones de pérdidas, además de snapshots de fallo y control que rara vez se publican. No debe interpretarse como un modelo listo para producción ni como una mejora validada sobre LTX-2.
+Su relevancia es acotada: no se ha publicado una evaluación formal a gran escala ni comparativas de calidad subjetiva para esta release, y el propio autor advierte que algunos snapshots son trayectorias de fallo o de control. Sirve como material de referencia para investigadores que trabajen en destilación de modelos de vídeo-audio, no como un modelo listo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Lightricks/LTX-2; detalles no especificados en la información proporcionada) |
-| Parámetros totales | 19B (según la model card: "LTX-2 dev 19B") |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (los pesos publicados están en BF16) |
-| Idiomas soportados | en, zh |
-| Licencia | ltx-2-community (license_name: ltx-2-community, license: other) |
-| Formato de pesos | `.pth` (PyTorch, BF16) para el generador publicado; `.distcp`/DCP para los snapshots de entrenamiento pendientes |
+| Arquitectura | No disponible (derivada de Lightricks/LTX-2, modelo de generación de vídeo con audio) |
+| Parametros totales | 19B (según la model card: "LTX-2 dev 19B") |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en BF16 en la referencia del generador) |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | ltx-2-community (licencia "other" en Hugging Face) |
+| Formato de pesos | DCP (`.distcp` + `sharded/.metadata` + `metadata.pth`) para checkpoints; `.pth` BF16 para la referencia del generador |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de que se trata de LTX-2 dev de 19B parámetros, un modelo de generación conjunta de vídeo y audio. Los snapshots publicados son el resultado de aplicar técnicas de destilación y muestreo reducido sobre esa base: DCM (con distintos valores de beta, 0 y 0,9), SCM (directo y con continuación de prefijo común), RCM (directo y combinado con DCM/SCM) y DMD-only. Las recetas de entrenamiento están anotadas en chino y se incluyen en el directorio `code/` del repositorio.
+El modelo subyacente es LTX-2 de Lightricks, un modelo de generación de vídeo con audio de 19B de parámetros. Esta release no describe la arquitectura interna más allá de su procedencia y del pipeline de destilación aplicado. Los snapshots publicados corresponden a experimentos de destilación con cuatro familias de métodos: DCM (con variantes de beta1=0 y beta1=0.9), SCM (incluyendo continuaciones sobre prefijos comunes), RCM (variantes directas y sobre prefijos SCM) y DMD-only. Algunos checkpoints incluyen tanto generador como crítico para la combinación conjunta RCM/DMD.
 
-El entrenamiento se realizó en configuraciones de 8 GPUs, y algunos artefactos incluyen estado completo de optimizer y RNG para reanudación, mientras que otros solo contienen las capas del modelo. La model card advierte explícitamente que la inferencia requiere los activos oficiales del modelo base (VAE audiovisual y codificador de texto Gemma), y que estos checkpoints no son adaptadores LoRA. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento se realizó en configuraciones de 8 GPUs, y cuatro de los artefactos publicados incluyen estado completo de optimizador y RNG para reanudación con el mismo world size. El resto solo contiene capas de modelo. La referencia de inferencia del generador contiene 3510 tensores BF16 y está etiquetada como stage3/3500, aunque el autor aclara que no se ha demostrado equivalencia tensor a tensor con el checkpoint local exp5. No se han publicado detalles sobre el volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación conjunta de vídeo y audio (audio-video generation), según las etiquetas del repositorio.
-- Exploración de métodos de muestreo reducido mediante destilación: DCM, SCM, RCM y DMD.
-- Soporte de reanudación de entrenamiento en algunos artefactos DCP (con estado de optimizer y RNG para 8 ranks).
-- Idiomas: inglés y chino (según los metadatos; aplicable principalmente a prompts de texto).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
-- No se documentan capacidades de visión, audio de entrada ni otras modalidades más allá de la generación audiovisual.
+- Generación conjunta de vídeo y audio: el modelo base LTX-2 produce vídeo con pista de audio asociada.
+- Destilación para reducción de pasos: los snapshots DCM, SCM, RCM y DMD están orientados a destilar el modelo base en generadores más rápidos.
+- Reanudación de entrenamiento: cuatro artefactos incluyen estado de optimizador y RNG para continuar el entrenamiento con 8 ranks.
+- Evaluación de trayectorias: los checkpoints permiten comparar puntos de control intermedios y de control (incluidas trayectorias de fallo).
+- Soporte multilingüe limitado a inglés y chino en la documentación y recetas.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigación en destilación de modelos audiovisuales: los snapshots permiten reproducir y comparar trayectorias DCM, SCM, RCM y DMD con distintos valores de beta y pasos, algo poco habitual en publicaciones de modelos.
-- Estudio de trayectorias de fallo: los artefactos etiquetados como "failure/control trajectory" (por ejemplo, `scm_direct_beta0_step1000`) sirven para analizar modos de colapso en entrenamiento de difusión y destilación.
-- Reanudación de entrenamiento a gran escala: los cinco artefactos con estado completo de 8 ranks permiten continuar entrenamientos con el mismo world size, layout de parámetros y entorno de dependencias.
-- Generación de clips audiovisuales de prueba: usando el generador publicado (`model.pth`) con el VAE y el codificador Gemma oficiales de LTX-2, se pueden producir muestras para evaluación cualitativa interna.
-- Reproducción de protocolos de evaluación: la documentación incluye protocolos separados de prompts crudos y mejorados (8 prompts x 1 semilla para sondas de entrenamiento; 200 prompts x 8 semillas para diversidad formal), útiles para replicar mediciones Javis/AVH.
-- Auditoría de integridad de checkpoints: `CHECKSUMS.json`, `RELEASE_METADATA.json` y `PUBLISHED_SCOPE.json` permiten verificar SHA256 y el alcance real de lo publicado, útil en pipelines de validación de artefactos.
-- Base para experimentos de ajuste fino: al no ser LoRA y requerir los activos base, sirve como punto de partida para quien quiera explorar variantes de destilación sobre LTX-2 en un entorno controlado.
+- Investigación en destilación de modelos de vídeo-audio: los quince snapshots permiten reproducir y comparar las trayectorias DCM, SCM, RCM y DMD sobre LTX-2, con puntos de control intermedios y de fallo claramente etiquetados.
+- Reanudación de entrenamiento distribuido: los cuatro artefactos con estado de optimizador y RNG permiten retomar el entrenamiento en configuraciones de 8 GPUs con el mismo world size y layout de parámetros.
+- Análisis de métodos de destilación: la comparación entre variantes beta1=0 y beta1=0.9 de DCM y SCM facilita estudiar el efecto del parámetro beta en la convergencia.
+- Generación de referencia para validación: la referencia del generador (`inference/published_turbot2av_main/model.pth`) sirve para ejecutar inferencia con el runner incluido en `code/` y comparar con los checkpoints DCP.
+- Estudio de estabilidad de entrenamiento: los snapshots marcados como "failure/control trajectory" permiten analizar modos de fallo en destilación de modelos generativos.
+- Reproducción de recetas: las diez recetas anotadas en chino del directorio `code/` permiten replicar configuraciones de entrenamiento en entornos con PyTorch 2.7.0+cu128.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona únicamente medidas de similitud audiovisual Javis/AVH usadas como sondas internas, sin cifras concretas, y advierte que no se ejecutó una evaluación humana ni a gran escala para esta publicación. También señala que los snapshots tardíos de exp6 muestran puntuaciones AV más bajas, sin proporcionar los valores.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona únicamente sondas de entrenamiento (8 prompts x 1 semilla) y un protocolo de diversidad de 200 prompts x 8 semillas, con medidas de similitud audiovisual Javis/AVH, pero no presenta cifras concretas ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el generador publicado ocupa 37,75 GB en BF16 (3510 tensores), por lo que se requiere al menos esa cantidad de memoria más la del VAE audiovisual y el codificador Gemma.
-- GPU recomendadas: no especificadas en la información proporcionada. Por tamaño, un modelo de 19B en BF16 no cabe en GPUs de consumo de 24 GB sin cuantización, que no está documentada.
-- ¿Cabe en GPU de consumo? No hay datos que lo confirmen; en BF16, el peso del generador por sí solo supera la VRAM de las RTX 4090 (24 GB) y RTX 5090 (32 GB).
-- Opciones de despliegue: el repositorio indica usar el entorno fijado de `code/LTX-2` con PyTorch 2.7.0+cu128 y el runner de inferencia descrito en `code/docs/INFERENCE.md`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión audiovisual).
-- Latencia y throughput: no disponibles. La model card indica explícitamente que no se ejecutó verificación de inferencia en GPU para esta publicación.
+- VRAM estimada para inferencia: no disponible de forma explícita; la referencia del generador ocupa 37,75 GB en BF16, por lo que se requiere al menos una GPU con más de 40 GB para cargarla sin cuantización.
+- GPU recomendadas: para el tamaño de 19B en BF16 se necesitan A100 80 GB, H100 80 GB o configuraciones multi-GPU equivalentes.
+- GPU de consumo: no cabe en GPUs de consumo convencionales (RTX 4090 de 24 GB) sin cuantización, y no se documentan formatos cuantizados.
+- Opciones de despliegue: el repositorio indica el uso del entorno fijado PyTorch 2.7.0+cu128 y el runner incluido en `code/`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TurboT2VA-LTX2 | 19B | no disponible | Destilación/snapshots de investigación sobre LTX-2 | ltx-2-community | Parcial: solo generador publicado; DCP pendientes |
-| Lightricks/LTX-2 | 19B (dev) | no disponible | Generación conjunta de vídeo y audio | ltx-2-community | Modelo base oficial |
-| Otros modelos de vídeo+audio open source | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TurboT2VA-LTX2 | 19B | No disponible | ltx-2-community | Hugging Face (1,36 TB) |
+| Lightricks/LTX-2 (base) | 19B | No disponible | ltx-2-community | Hugging Face |
+| Otros modelos de vídeo-audio | No disponible | No disponible | No disponible | No disponible |
 
-La información proporcionada solo permite comparar con el modelo base Lightricks/LTX-2, del que este repositorio es un derivado. No se dispone de datos de benchmarks ni de especificaciones de terceros comparables en el material consultado.
+No se dispone de datos de rendimiento comparativo entre TurboT2VA-LTX2 y otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo listo para producción: la model card lo describe como "research snapshots" y advierte que el checkpoint más reciente no implica mejor calidad.
-- Solo el artefacto `inference/published_turbot2av_main/` está verificado y disponible en remoto; los 15 artefactos DCP (~1,32 TB) figuraban como pendientes de subida en el momento de la publicación.
-- El generador publicado contiene únicamente el generador (no optimizer ni RNG), por lo que no permite reanudar entrenamiento.
-- Algunos snapshots son trayectorias de fallo o control y no deben usarse como referencia de calidad.
-- La model card no demuestra equivalencia tensor a tensor entre el `model.pth` publicado y el checkpoint local exp5; la etiqueta stage3/3500 no está verificada.
-- No se ejecutó verificación de inferencia en GPU ni evaluación humana o a gran escala para esta publicación.
+- No es un modelo listo para producción: es un paquete de snapshots de investigación, y el propio autor advierte que algunos son trayectorias de fallo o de control.
+- El checkpoint más reciente no implica mejor calidad; los snapshots de exp6 muestran puntuaciones AV más bajas en etapas posteriores.
+- No se ha ejecutado una evaluación a gran escala ni evaluación humana para esta release.
 - Las medidas Javis/AVH son de similitud audiovisual, no de calidad subjetiva completa.
-- Los prompts locales raw200 presentan 16 solapamientos textuales exactos con el mapeo de entrenamiento, lo que puede inflar métricas si se usan sin depuración.
-- La licencia `ltx-2-community` es de tipo "other": es imprescindible revisar `LICENSE` antes de cualquier uso comercial, ya que las condiciones no están resumidas en la información disponible.
-- Riesgo de sesgos y alucinación: no documentado en la información proporcionada; aplican los sesgos inherentes al dataset de entrenamiento de LTX-2, no detallado aquí.
-- La reanudación completa exige el mismo world size, layout de parámetros, entorno de dependencias y datos/base disponibles; no es portable entre configuraciones.
-- Idiomas limitados a inglés y chino según los metadatos.
+- El protocolo de prompts raw200 local tiene 16 solapamientos textuales exactos con el mapeo de entrenamiento, lo que puede sesgar evaluaciones.
+- La referencia del generador no permite recuperar el estado del optimizador para reanudar entrenamiento.
+- La reanudación completa exige el mismo world size, layout de parámetros, dependencias y datos/base disponibles.
+- El repositorio ocupa 1,36 TB; la descarga de los checkpoints DCP requiere bajar todos los shards, `.distcp` y metadatos.
+- Licencia ltx-2-community: es necesario revisar el archivo `LICENSE` para conocer las restricciones de uso comercial.
+- Riesgo de sesgos y alucinaciones: no documentado en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/luyu1021/turbot2va-ltx2
+- Hugging Face: https://huggingface.co/luyu1021/turbot2va-ltx2
 - Modelo base: https://huggingface.co/Lightricks/LTX-2
-- Repositorio GitHub del autor (privado en el momento de la publicación): https://github.com/liuyuxiang1021/turbot2va-ltx2
-- Documentación de inferencia incluida en el repo: `code/docs/INFERENCE.md`
-- Documentación de entrenamiento incluida en el repo: `code/docs/TRAINING.md`
-- Documentación de evaluación incluida en el repo: `code/docs/EVALUATION.md`
-- Manifiesto de subida: `code/release/upload_manifest.json`
-- Alcance publicado: `code/release/PUBLISHED_SCOPE.json`
-- Sumas de verificación: `CHECKSUMS.json`
-- Licencia: `LICENSE` (en el repositorio)
+- Repositorio GitHub (privado según la model card): https://github.com/liuyuxiang1021/turbot2va-ltx2
+- Documentación de inferencia: `code/docs/INFERENCE.md` (dentro del repositorio de Hugging Face)
+- Documentación de entrenamiento: `code/docs/TRAINING.md` (dentro del repositorio de Hugging Face)
+- Documentación de evaluación: `code/docs/EVALUATION.md` (dentro del repositorio de Hugging Face)

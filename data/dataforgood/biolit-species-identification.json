@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vinted | Toute la seconde main dans une seule application",
-      "url": "https://www.vinted.fr/?msockid=05571a76866f60ae21640d80876a61f4",
-      "snippet": "Une communauté, des milliers de marques et de styles de seconde main. Prêt à te lancer ? Découvre comment ça marche !Read more"
-    },
-    {
-      "title": "S'inscrire et se connecter | Vinted",
-      "url": "https://www.vinted.fr/help/103-logowanie-i-rejestracja?msockid=05571a76866f60ae21640d80876a61f4",
-      "snippet": "Une communauté, des milliers de marques et de styles de seconde main. Prêt à te lancer ? Découvre comment ça marche !"
-    },
-    {
-      "title": "Vêtements sport | Découvre des articles de seconde main | Vinted",
-      "url": "https://www.vinted.fr/catalog/73-activewear?msockid=05571a76866f60ae21640d80876a61f4",
-      "snippet": "Explore les vêtements de sport de seconde main sur Vinted. Trouve des tenues confortables pour tes entraînements et achète et …"
-    },
-    {
-      "title": "Choisir la bonne taille de colis | Vinted",
-      "url": "https://www.vinted.fr/help/51-choisir-la-bonne-taille-de-colis?msockid=05571a76866f60ae21640d80876a61f4",
-      "snippet": "Une communauté, des milliers de marques et de styles de seconde main. Prêt à te lancer ? Découvre comment ça marche !"
-    },
-    {
-      "title": "Vendre - Vinted",
-      "url": "https://www.vinted.fr/help/4-vendre?msockid=05571a76866f60ae21640d80876a61f4",
-      "snippet": "Une communauté, des milliers de marques et de styles de seconde main. Prêt à te lancer ? Découvre comment ça marche !"
-    }
-  ]
+  "sources": []
 }

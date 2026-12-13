@@ -2,89 +2,94 @@
 
 ## Resumen
 
-Qwen3-VL-4B-Thinking-DAgger es un modelo multimodal de tipo image-text-to-text derivado de Qwen/Qwen3-VL-4B-Thinking mediante la fusión de un adaptador LoRA entrenado con el algoritmo DAgger (Dataset Aggregation) sobre historiales on-policy. Lo publica el usuario richmondsin como parte del trabajo de investigación "Lazy Agents Answer Against Their Own Beliefs: Reinforcement Learning with Verifiable Beliefs Teaches Them to Act on What They Believe" (arXiv:2611.32884), del grupo DECLARE Lab. El modelo conserva intacta la arquitectura del modelo base y solo modifica los pesos de 252 módulos LoRA fusionados.
+Qwen3-VL-4B-Thinking-DAgger es un ajuste fino del modelo multimodal Qwen3-VL-4B-Thinking de Alibaba Qwen, publicado por el usuario richmondsin en Hugging Face. Se trata de un modelo de imagen-a-texto (image-text-to-text) de 4.437.815.808 parametros (aproximadamente 4,4 mil millones) que conserva la arquitectura Qwen3-VL y anade un ajuste mediante LoRA sobre el modelo base. El adaptador LoRA se ha fusionado en los pesos completos, por lo que el repositorio contiene el modelo entero en formato safetensors y bf16, con un tamano de 8,9 GB.
 
-El interés del modelo es metodológico más que de producto: ilustra cómo el aprendizaje por imitación con corrección del profesor (DAgger) aplicado sobre las propias trayectorias del agente puede alinear la acción con la creencia interna del modelo en tareas de razonamiento multi-paso. El modelo base es un transformer multimodal de 4.437.815.808 parámetros (aproximadamente 4,4 mil millones) con capacidad de visión y modo de razonamiento (thinking), orientado a conversación image-text-to-text.
+El modelo hereda las capacidades del Qwen3-VL-4B-Thinking: comprension conjunta de imagen y texto, generacion de texto, razonamiento con modo thinking (etiquetas think) y soporte multilingue. El sufijo "DAgger" sugiere un entrenamiento con Dataset Aggregation, una tecnica de aprendizaje por imitacion interactiva, aunque la model card no documenta el dataset, el procedimiento de entrenamiento ni los objetivos concretos del ajuste.
 
-Al tratarse de un checkpoint de investigación con cero descargas y sin model card extendida más allá de la información de fusión, la ficha debe leerse como referencia técnica del experimento, no como un modelo listo para producción. No se dispone de datos publicados de benchmarks, licencia explícita ni idiomas soportados en la información proporcionada.
+La relevancia de esta ficha es limitada: el modelo tiene 30 descargas y 0 likes en el momento de la consulta, no declara licencia ni idiomas soportados, y no publica resultados de evaluacion. Es util como ejemplo de publicacion de un merge LoRA sobre un modelo base conocido, pero no debe considerarse un modelo validado para produccion sin una evaluacion propia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL), derivado de Qwen/Qwen3-VL-4B-Thinking |
-| Parámetros totales | 4.437.815.808 (dato real de safetensors) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en bf16; el ecosistema transformers permite cuantización posterior, no documentada por el autor) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal Qwen3-VL (vision-lenguaje), basada en Qwen/Qwen3-VL-4B-Thinking |
+| Parametros totales | 4.437.815.808 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base, no documentada aqui) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (bf16) |
+| Libreria | transformers |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 8,9 GB |
+| Modelo base | Qwen/Qwen3-VL-4B-Thinking |
+| Tipo de ajuste | LoRA fusionado (merged-lora) |
+| Configuracion LoRA | r 16, lora_alpha 32, 252 modulos LoRA |
+| Regla de merge | W <- W + (lora_alpha / r) * B @ A (escala 2), calculado en fp32 y almacenado en bf16 |
+| SHA256 del adaptador | 16e52e2f6b77700266a0eacb2918ec030f9948f28b5c51df22b5ea6350bea7f4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el checkpoint base Qwen3-VL-4B-Thinking con un adaptador LoRA fusionado. El adaptador tiene rango r=16 y lora_alpha=32, con escala 2,0; la fusión se aplica como W ← W + (lora_alpha/r)·B·A, calculada en fp32 y almacenada en bf16. Se fusionaron 252 módulos; el resto de tensores son byte-idénticos al base (461 tensores verificados), y los ficheros no de pesos (config, tokenizer, chat template, processor configs, generation config) son los del modelo base sin cambios. El total de bytes de tensores coincide con el base (8.875.631.616 bytes).
+El modelo parte de Qwen3-VL-4B-Thinking, un transformer multimodal de la familia Qwen3-VL que procesa entradas de imagen y texto y genera texto. La model card no detalla la composicion interna (vision encoder, proyector multimodal, capas del decoder), por lo que esos datos deben consultarse en la documentacion del modelo base. El ajuste consiste en un adaptador LoRA de rango 16 y alpha 32 aplicado sobre 252 modulos, fusionado posteriormente en los pesos completos mediante la regla W <- W + (lora_alpha / r) * B @ A con escala 2, calculado en fp32 y almacenado en bf16. Este procedimiento es el merge estandar de LoRA y no introduce cambios arquitectonicos.
 
-El entrenamiento sigue el paradigma DAgger: el modelo juega sus propias partidas generando historiales on-policy; en cada turno se conservan su línea de pensamiento y de creencia, pero la acción se sustituye por la mejor acción del profesor. La pérdida supervisada se calcula solo sobre los tokens de acción del profesor, sin recompensa. El presupuesto de muestras es el mismo que el del run RLVB (GRPO) agrupado: phase_set 1200, set_keep 800. El run se identifica como imitation_c1_qwen3vl_4b_thinking (W&B dszkfgb8). No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni detalles del corpus multimodal más allá de lo anterior.
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni el procedimiento DAgger que da nombre al modelo. Tampoco se especifica si el ajuste se realizo solo sobre el decoder de texto, sobre el proyector multimodal o sobre ambos. La ausencia de estos datos impide evaluar la calidad y el alcance real del ajuste respecto al modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso en modo thinking, heredado del modelo base Qwen3-VL-4B-Thinking.
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text).
-- Conversación multi-turno con historial de pensamiento y creencia explícitos.
-- Acción guiada por creencia interna: el entrenamiento DAgger busca que la acción sea coherente con la creencia del agente, no solo con la respuesta superficial.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada (se hereda lo que ofrezca el base, no documentado aquí).
-- Soporte de agentes y razonamiento multi-paso: sí, es el eje del entrenamiento (historiales on-policy de partidas).
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: modo thinking (etiquetas think) y visión, heredados del base.
+- Generacion de texto y razonamiento multimodal a partir de imagenes y texto, heredados del modelo base Qwen3-VL-4B-Thinking.
+- Modo thinking con etiquetas think, segun la denominacion del modelo base.
+- Comprension de imagenes: descripcion, respuesta a preguntas visuales y extraccion de informacion de documentos o capturas.
+- Generacion de codigo y matematicas: capacidad esperada por herencia del modelo base, no verificada en esta publicacion.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling y function calling: no documentado en esta model card; debe verificarse en el modelo base.
+- Capacidades de agente y razonamiento multi-paso: no documentadas en esta model card.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación: reproducir el experimento DAgger sobre Qwen3-VL-4B-Thinking para comparar con el run RLVB (GRPO) con el mismo presupuesto de muestras.
-- Estudio de coherencia creencia-acción: analizar si el modelo actúa según su línea de creencia en tareas de razonamiento multi-paso, usando los historiales on-policy generados.
-- Evaluación de agentes multimodales: emplear el checkpoint como referencia de un agente que ha sido corregido por un profesor en cada turno, frente al base sin corregir.
-- Análisis de fusión de LoRA: verificar la fidelidad de la fusión (252 módulos, 461 tensores byte-idénticos) para estudiar el impacto del redondeo bf16 frente a base + adaptador en tiempo de ejecución.
-- Prototipado de pipelines image-text-to-text con transformers: cargar el modelo con la librería transformers y la configuración del base para pruebas de conversación multimodal.
-- Reproducibilidad de papers: servir como artefacto del artículo arXiv:2611.32884 para replicar tablas y comparativas del proyecto RLVB.
+- Descripcion automatica de imagenes en catalogos: el modelo puede recibir una imagen de producto y generar una descripcion textual estructurada, aprovechando su pipeline image-text-to-text.
+- Respuesta a preguntas sobre documentos escaneados: se le puede enviar una captura o foto de un documento y solicitar la extraccion de campos concretos, util en digitalizacion de formularios.
+- Asistencia en accesibilidad: generar descripciones alternativas de imagenes para lectores de pantalla en aplicaciones web, con la ventaja de un modelo de 4,4 mil millones de parametros que puede desplegarse en hardware moderado.
+- Moderacion de contenido visual: clasificar y describir imagenes subidas por usuarios para detectar contenido no deseado, combinando la salida textual con reglas posteriores.
+- Prototipado de asistentes multimodales: al ser un modelo pequeno con pesos en bf16 y compatibilidad con transformers, sirve para validar pipelines de vision-lenguaje antes de escalar a modelos mayores.
+- Investigacion sobre ajuste fino con LoRA: el repositorio documenta la configuracion exacta del adaptador y la regla de merge, lo que lo convierte en un caso de referencia para reproducir merges de LoRA en modelos multimodales.
+- Generacion de codigo a partir de capturas de interfaz: el modelo puede recibir una imagen de una pantalla o diagrama y generar codigo o explicaciones, si el ajuste no ha degradado esa capacidad del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 8,9 GB solo para pesos (8.875.631.616 bytes), más overhead de activaciones y caché KV; el repo ocupa 8,9 GB.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 4,5 GB de pesos; en 4 bits, aproximadamente 2,3 GB (estimación a partir del número de parámetros; el autor no publica cuantizaciones).
-- GPU recomendadas: A100 o H100 para bf16 sin cuantizar con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes para bf16 en contextos moderados.
-- Cabe en GPU de consumo: sí, en tarjetas de 16-24 GB en bf16 con contexto moderado, y en 8-12 GB con cuantización de 8 o 4 bits.
-- Opciones de despliegue: transformers (librería declarada); vLLM, llama.cpp, Ollama y TGI no están documentados por el autor para este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: aproximadamente 9 GB solo para los pesos (4,4 mil millones de parametros a 2 bytes por parametro), mas memoria para el vision encoder, el cache KV y activaciones; en la practica se recomiendan 16-24 GB de VRAM.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para despliegue con concurrencia; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia en bf16 de una sola peticion.
+- GPU de consumo: cabe en RTX 4090 y RTX 3090 en bf16; en GPUs de 12-16 GB seria necesario cuantizar, pero no se publican pesos GGUF ni AWQ en el repositorio.
+- Opciones de despliegue: transformers (libreria declarada), y potencialmente vLLM o TGI si el modelo base Qwen3-VL-4B-Thinking esta soportado por esas herramientas; llama.cpp y Ollama requeririan conversion a GGUF, no disponible en el repositorio.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-VL-4B-Thinking-DAgger | 4.437.815.808 | no disponible | sin benchmarks publicados | no disponible | Hugging Face (0 descargas) |
-| Qwen/Qwen3-VL-4B-Thinking (base) | ~4,4 mil millones | no disponible | no disponible en esta ficha | la del base (no verificada aquí) | Hugging Face (oficial) |
-| Run RLVB (GRPO) del mismo paper | mismo base | no disponible | no disponible | no disponible | referenciado en el paper, no enlazado |
+| richmondsin/Qwen3-VL-4B-Thinking-DAgger | 4.437.815.808 | no disponible | no disponible | safetensors (bf16) | Hugging Face, 30 descargas |
+| Qwen/Qwen3-VL-4B-Thinking | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Alternativas multimodales de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada; la comparativa se limita a la relación con el base y con el run RLVB del mismo trabajo.
+La comparacion con otras alternativas de la misma categoria no puede completarse con los datos proporcionados, ya que no se dispone de especificaciones verificadas de modelos comparables en esta busqueda.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigación con 0 descargas y 0 likes: no hay validación comunitaria ni uso en producción documentado.
-- Licencia no disponible: no se puede confirmar el uso comercial; hay que remitirse a la licencia del modelo base Qwen3-VL-4B-Thinking.
-- Idiomas soportados no documentados: no se puede garantizar cobertura multilingüe más allá de la del base.
-- La fusión en bf16 puede producir diferencias numéricas ligeras frente a base + adaptador en tiempo de ejecución, tal como advierte el autor.
-- Riesgo de alucinación: inherente a los modelos generativos multimodales; no hay evaluación publicada que lo cuantifique en este checkpoint.
-- Sesgos conocidos: no documentados en la información disponible.
-- Limitaciones de contexto: la longitud de contexto no se indica en la model card; debe consultarse la del base.
-- El entrenamiento supervisa solo tokens de acción del profesor sin recompensa: el comportamiento puede estar sesgado hacia las trayectorias del profesor y no generalizar fuera de la distribución de partidas del experimento.
-- No se publican cuantizaciones GGUF ni recetas de despliegue en vLLM/TGI/Ollama.
+- No se declara licencia en el repositorio; el uso comercial queda en situacion juridica incierta y debe consultarse la licencia del modelo base Qwen/Qwen3-VL-4B-Thinking antes de cualquier despliegue.
+- No se documentan los idiomas soportados; el comportamiento multilingue es una incognita y debe evaluarse empiricamente.
+- No se publican datos de entrenamiento, dataset ni evaluacion, por lo que no hay evidencia de que el ajuste DAgger mejore al modelo base; podria incluso degradar capacidades previas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje y vision-lenguaje, especialmente en descripcion de imagenes con texto pequeno o documentos de baja calidad.
+- La longitud de contexto no se documenta en esta ficha; debe consultarse en el modelo base y verificarse en la practica.
+- El modelo tiene un numero muy bajo de descargas y ninguna validacion de la comunidad; no es recomendable para produccion sin una evaluacion propia.
+- El proceso de merge en bf16 tras calculo en fp32 es correcto, pero no se aportan pruebas de que la fusion no haya introducido perdida de precision en los modulos adaptados.
+- No se ofrecen pesos cuantizados, lo que limita el despliegue en GPUs de consumo con menos de 16 GB de VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/richmondsin/Qwen3-VL-4B-Thinking-DAgger
+- Modelo en Hugging Face: https://huggingface.co/richmondsin/Qwen3-VL-4B-Thinking-DAgger
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Thinking
-- Paper (arXiv): https://arxiv.org/abs/2611.32884
-- Página del proyecto RLVB: https://declare-lab.github.io/RLVB/

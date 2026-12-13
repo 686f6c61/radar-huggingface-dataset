@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Flipper-one-assistant-gpt-oss-120b-i1-GGUF es una coleccion de cuantizaciones GGUF del modelo flipper-one-assistant-gpt-oss-120b, publicada por el usuario mradermacher. El modelo base, alojado por espressocheese, parte a su vez de la familia gpt-oss-120b de OpenAI, un modelo de arquitectura Mixture of Experts (MoE) con aproximadamente 116.829 millones de parametros totales. Esta publicacion concreta no introduce un modelo nuevo, sino que distribuye pesos cuantizados en formato GGUF para facilitar su ejecucion en entornos con recursos limitados.
+Flipper-one-assistant-gpt-oss-120b-i1-GGUF es una cuantizacion en formato GGUF del modelo espressocheese/flipper-one-assistant-gpt-oss-120b, publicada por mradermacher. Se trata de un modelo de arquitectura mixture-of-experts (MoE) con 116.829.156.672 parametros totales, orientado a tareas conversacionales y etiquetado con los identificadores flipper-one y delphyn-ultra. El autor de la cuantizacion aplica el metodo i1 (imatrix) para generar versiones comprimidas que van desde IQ1 hasta Q4_K_M.
 
-El repositorio incluye un conjunto amplio de cuantizaciones (desde IQ1_S hasta MXFP4_MOE, pasando por Q2_K, Q3_K_M, Q4_K_M, IQ4_XS, entre otras), generadas con el metodo i1 (imatrix) de mradermacher, que emplea una matriz de importancia para preservar la calidad en tasas de compresion agresivas. El tamano total del repositorio es de 129,9 GB, lo que refleja la suma de todas las variantes publicadas.
+El modelo base deriva de la familia gpt-oss-120b, lo que sugiere una arquitectura MoE disenada para razonamiento y conversacion. La publicacion de cuantizaciones GGUF permite ejecutar el modelo en hardware de consumo y en entornos con llama.cpp u otros motores compatibles, algo inviable con los pesos originales en safetensors dado el tamano del repositorio (1444 GB).
 
-La relevancia de esta ficha es practica: permite a desarrolladores e investigadores evaluar rapidamente si alguna de las cuantizaciones disponibles se ajusta a su presupuesto de VRAM y a sus necesidades de inferencia. No obstante, la informacion publica es muy escasa: no se declara licencia, no hay pipeline definido, no se listan idiomas soportados y no se aportan benchmarks. Cualquier evaluacion debe partir de esa limitacion.
+La relevancia de esta ficha radica en que ofrece una via practica de despliegue local de un modelo de 120B parametros mediante cuantizaciones que ocupan entre 66 y 88 GB, con la advertencia de que la licencia cc-by-nc-4.0 restringe el uso comercial. La informacion disponible sobre el modelo base es limitada: la model card no detalla arquitectura interna, datos de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), segun el modelo base gpt-oss-120b; detalles de capas no disponibles |
-| Parametros totales | 116.829.156.672 |
+| Arquitectura | Mixture-of-experts (MoE), segun tags del repositorio |
+| Parametros totales | 116.829.156.672 (dato real de safetensors) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4_MOE, Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, IQ2_S, IQ1_S, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M (metodo i1/imatrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | GGUF (cuantizaciones i1); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es gpt-oss-120b, un transformer con arquitectura Mixture of Experts de OpenAI. El identificador del modelo y el tag MXFP4_MOE confirman el uso de expertos con cuantizacion MXFP4 en el modelo original. No se dispone de informacion sobre el numero de expertos, el numero de parametros activos por token, la longitud de contexto nativa ni la composicion del dataset de entrenamiento en la informacion proporcionada.
+La informacion disponible confirma que el modelo es de tipo mixture-of-experts, con 116.829.156.672 parametros totales. No se detalla el numero de parametros activos por token, el numero de expertos, la dimension oculta ni el mecanismo de enrutamiento. El modelo base se identifica como espressocheese/flipper-one-assistant-gpt-oss-120b, lo que lo vincula a la familia gpt-oss-120b, pero la model card de la cuantizacion no aporta detalles sobre la arquitectura interna mas alla del tag mixture-of-experts.
 
-La variante flipper-one-assistant-gpt-oss-120b, publicada por espressocheese, parece ser un ajuste o especializacion del modelo base orientada a asistente conversacional, a juzgar por el tag "conversational" y el nombre "assistant". No se detalla si se aplico fine-tuning supervisado, RLHF o DPO, ni cuantos tokens adicionales se emplearon. Las cuantizaciones de mradermacher se generan con el metodo i1, que utiliza una matriz de importancia calculada a partir de datos de calibracion para minimizar la perdida de calidad en compresiones severas (IQ1, IQ2, IQ3). No se especifica el dataset de calibracion empleado.
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). La cuantizacion i1 aplicada por mradermacher utiliza ficheros imatrix para ponderar la compresion, lo que en la practica mejora la calidad de las cuantizaciones de baja precision respecto a las estaticas, segun las notas del propio autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el tag "conversational" del repositorio.
-- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que sugiere que puede servirse mediante infraestructura de inferencia estandar.
-- Razonamiento y codigo: capacidades heredadas del modelo base gpt-oss-120b, aunque no se documentan explicitamente en esta publicacion.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se listan idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en ingles, segun el tag conversational y el idioma declarado (en).
+- Razonamiento y asistencia general, derivado de la familia gpt-oss-120b, aunque no se detallan capacidades especificas en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo language de la model card.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: las cuantizaciones IQ2/IQ3 permiten ejecutar un modelo de ~117.000 millones de parametros en GPU con 24-48 GB de VRAM, algo inviable con los pesos originales en precision completa. Adecuado para prototipado local.
-- Asistente conversacional autoalojado: el tag "conversational" y la orientacion "assistant" del modelo base lo hacen apto para chatbots de soporte en entornos con requisitos de privacidad, siempre que se valide la calidad de la cuantizacion elegida.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 22 variantes, lo que permite medir el impacto de la compresion en tareas concretas antes de fijar una version para produccion.
-- Servicio mediante endpoints compatibles: el tag "endpoints_compatible" sugiere su uso en plataformas de inferencia gestionada o en servidores propios con API compatible con OpenAI.
-- Investigacion sobre cuantizacion i1: util para estudiar como se comporta el metodo imatrix en modelos MoE de gran tamano frente a cuantizaciones estandar.
-- Fine-tuning ligero o destilacion: las variantes de mayor precision (Q4_K_M, Q4_K_S) pueden servir como base para experimentos de adaptacion, aunque el coste de entrenamiento sigue siendo elevado.
+- Asistente conversacional local en ingles: el modelo puede desplegarse con llama.cpp u Ollama usando las cuantizaciones Q4_K_M (88 GB) o Q4_K_S (81 GB) para mantener conversaciones multi-turno en entornos sin conexion, aunque el contexto maximo no esta documentado.
+- Prototipado de agentes conversacionales: dado su caracter de modelo assistant, sirve para experimentar con flujos de dialogo antes de migrar a infraestructura mayor, con la salvedad de que la licencia no comercial limita su uso en productos.
+- Investigacion academica sobre cuantizacion: las multiples variantes i1 (desde IQ1 hasta Q4_K_M) permiten estudiar el impacto de la compresion en la calidad de un MoE de 120B parametros, comparando perplejidad entre cuantizaciones.
+- Evaluacion de modelos MoE de gran tamano en hardware limitado: las versiones IQ2 e IQ3 (66 GB) permiten ejecutar un modelo de 116B parametros en estaciones de trabajo con 64-96 GB de RAM o VRAM, algo imposible con los pesos completos.
+- Generacion de texto en pipelines de investigacion: integrable via llama.cpp o servidores compatibles con la API de OpenAI (tag endpoints_compatible) para tareas de generacion por lotes en ingles.
+- Experimentacion con tecnicas de cuantizacion imatrix: el repositorio incluye el fichero imatrix (0,4 GB) para que otros usuarios generen sus propias cuantizaciones, lo que lo convierte en material de referencia para estudiar el metodo i1.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +51,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantizacion. Las variantes IQ1/IQ2 rondarian los 30-40 GB; Q4_K_M se situaria en torno a 65-70 GB; las variantes de mayor precision pueden superar los 80 GB. Estimaciones orientativas a partir del numero de parametros, no confirmadas por el autor.
-- GPU recomendadas: para Q4_K_M o superiores, A100 80 GB, H100 80 GB o configuraciones multi-GPU. Para IQ2/IQ3, posible en 2x RTX 4090 (48 GB) o una RTX 6000 Ada (48 GB).
-- Cabe en GPU de consumo: las cuantizaciones mas agresivas (IQ1_S, IQ1_M, IQ2_XXS) podrian caber en una RTX 4090 de 24 GB con offload parcial a RAM, a costa de latencia.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag "endpoints_compatible" apunta a integracion con infraestructura de endpoints.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia: entre 66 GB (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, Q2_K, IQ4_XS) y 88 GB (Q4_K_M); la opcion equilibrada Q4_K_S ocupa 81 GB y Q4_1 73,6 GB.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, se requieren configuraciones multi-GPU o GPU con 80 GB (A100 80GB, H100) para las cuantizaciones mayores, o reparto entre VRAM y RAM del sistema.
+- Cabe en GPU de consumo: no en una sola unidad; las cuantizaciones de 66 GB podrian ejecutarse en configuraciones con dos GPU de 48 GB o mediante offloading a RAM del sistema con llama.cpp.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; el tag endpoints_compatible sugiere compatibilidad con APIs tipo OpenAI. vLLM y TGI no estan confirmados para este formato.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| flipper-one-assistant-gpt-oss-120b-i1-GGUF | 116.829.156.672 | no disponible | no disponible | GGUF |
-| gpt-oss-120b (OpenAI) | ~117.000 millones | no disponible | no disponible | safetensors/MXFP4 |
-| Otras cuantizaciones GGUF de gpt-oss-120b | ~117.000 millones | no disponible | segun autor | GGUF |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| flipper-one-assistant-gpt-oss-120b (i1-GGUF) | 116,8B (MoE) | no disponible | cc-by-nc-4.0 | GGUF | Cuantizaciones i1 de 66-88 GB |
+| gpt-oss-120b (familia base) | ~120B (MoE) | no disponible | no disponible | safetensors | Modelo original del que deriva |
+| flipper-one-assistant-gpt-oss-120b-GGUF (estatico) | 116,8B (MoE) | no disponible | cc-by-nc-4.0 | GGUF | Cuantizaciones estaticas del mismo autor |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada; no se puede asumir uso comercial sin verificar la licencia del modelo base gpt-oss-120b y del ajuste de espressocheese.
-- No se documentan sesgos conocidos, pero al heredar el modelo base cabe esperar los sesgos habituales de modelos entrenados con datos web a gran escala.
-- Riesgo de alucinacion inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
-- Las cuantizaciones IQ1 e IQ2 degradan la calidad de forma notable; no se recomienda su uso en produccion sin validacion previa.
-- No se especifican idiomas soportados ni longitud de contexto, lo que impide garantizar un comportamiento correcto en castellano o en conversaciones largas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion externa.
-- El pipeline no esta definido, lo que puede complicar la integracion automatica en plataformas que dependen de ese metadato.
+- Licencia cc-by-nc-4.0: prohibido el uso comercial sin autorizacion expresa del titular.
+- Idioma limitado al ingles segun la model card; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- No hay informacion sobre sesgos conocidos, riesgo de alucinacion ni evaluaciones de seguridad del modelo base.
+- Las cuantizaciones de baja precision (IQ1, IQ2, Q2_K) degradan notablemente la calidad; el propio autor las etiqueta como "mostly desperate" o "very low quality".
+- El contexto maximo no esta documentado, lo que impide planificar despliegues con ventanas largas.
+- El repositorio ocupa 1444 GB en total, por lo que la descarga selectiva de una sola cuantizacion es imprescindible.
+- No se especifican parametros activos ni detalles de enrutamiento del MoE, lo que dificulta estimar el coste real de inferencia.
+- El modelo base no incluye model card detallada en la informacion proporcionada; la trazabilidad de su entrenamiento es limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/flipper-one-assistant-gpt-oss-120b-i1-GGUF
-- Modelo base del ajuste: https://huggingface.co/espressocheese/flipper-one-assistant-gpt-oss-120b
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/mradermacher/flipper-one-assistant-gpt-oss-120b-i1-GGUF
+- Modelo base: https://huggingface.co/espressocheese/flipper-one-assistant-gpt-oss-120b
+- Cuantizaciones estaticas del mismo autor: https://huggingface.co/mradermacher/flipper-one-assistant-gpt-oss-120b-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#flipper-one-assistant-gpt-oss-120b-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

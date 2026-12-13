@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "StatsGary/wav2vec2-large-uk-ireland-accents",
+  "slug": "statsgary-wav2vec2-large-uk-ireland-accents",
+  "author": "StatsGary",
+  "url": "https://huggingface.co/StatsGary/wav2vec2-large-uk-ireland-accents",
+  "created_at": "2026-12-13T18:03:58.000Z",
+  "updated_at": "2026-12-13T18:04:22.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "wav2vec2",
+    "automatic-speech-recognition",
+    "ctc",
+    "accents",
+    "british-english",
+    "irish-english",
+    "tutorial",
+    "en",
+    "dataset:ylacombe/english_dialects",
+    "base_model:facebook/wav2vec2-large-960h-lv60-self",
+    "base_model:finetune:facebook/wav2vec2-large-960h-lv60-self",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 315471520,
+  "parameters_human": "315.5M",
+  "storage_bytes": 1261938632,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "facebook/wav2vec2-large-960h-lv60-self",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "UK/Ireland dialects, unseen speakers of training accents",
+      "metric": "WER",
+      "value": 0.087
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "UK/Ireland dialects, unseen speakers of training accents",
+      "metric": "CER",
+      "value": 0.0287
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "UK dialects, unseen Midlands accent",
+      "metric": "WER",
+      "value": 0.0577
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "UK dialects, unseen Midlands accent",
+      "metric": "CER",
+      "value": 0.0158
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "LibriSpeech test.clean (sample)",
+      "metric": "WER",
+      "value": 0.0149
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "LibriSpeech test.clean (sample)",
+      "metric": "CER",
+      "value": 0.0048
+    }
+  ],
+  "sources": []
+}

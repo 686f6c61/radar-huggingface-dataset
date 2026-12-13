@@ -2,103 +2,101 @@
 
 ## Resumen
 
-reazonspeech-nemo-v2-GGUF es una conversión al formato GGUF del reconocedor de voz japonés reazon-research/reazonspeech-nemo-v2, publicada por el usuario sakasegawa para su uso exclusivo con el motor speech.cpp. El modelo original, desarrollado por Reazon Research, es un FastConformer de 619 millones de parámetros especializado en transcripción de japonés con puntuación, y esta versión lo empaqueta en un único archivo con todos los componentes necesarios (frontend, encoder, red de predicción, joint y vocabulario).
+reazonspeech-nemo-v2-GGUF es una conversión al formato GGUF del modelo de reconocimiento automático del habla (ASR) reazon-research/reazonspeech-nemo-v2, desarrollado originalmente por Reazon Research y empaquetado por el usuario sakasegawa para su uso con speech.cpp. Se trata de un reconocedor de japonés basado en una arquitectura FastConformer con atención local, que transcribe audio con puntuación y es capaz de procesar grabaciones completas de varios minutos sin segmentación previa.
 
-La relevancia de esta ficha radica en que permite ejecutar un ASR japonés de calidad en hardware modesto mediante cuantización, con tamaños que van desde 0,36 GB (Q4_K) hasta 1,24 GB (F16), y con una ventana de atención local que permite procesar grabaciones de varios minutos sin fragmentar. La licencia Apache 2.0 facilita su integración en productos comerciales.
+El modelo resuelve el problema de la transcripción de japonés de forma local y ligera: con 619 millones de parámetros y ficheros que van desde 0,36 GB (Q4_K) hasta 1,24 GB (F16), puede ejecutarse en hardware de consumo sin necesidad de GPU dedicada de gama alta. La conversión a GGUF permite su despliegue mediante speech.cpp, una herramienta específica para modelos de voz, con soporte de decodificación beam search (por defecto) o greedy, y detección de actividad de voz (VAD) integrada mediante silero-vad.
 
-Es importante subrayar que estos archivos solo funcionan en speech.cpp 0.7.0 o superior (y las cuantizaciones Q8_0, Q6_K, Q5_K y Q4_K a partir de 0.8.0), y que no son compatibles con llama.cpp, LM Studio, Ollama ni otras herramientas que leen GGUF genérico, ya que el layout es propio de speech.cpp.
+La relevancia actual radica en la combinación de un modelo ASR japonés de calidad contrastada con un formato de cuantización eficiente y una herramienta de inferencia ligera, lo que facilita el despliegue en entornos con recursos limitados. No obstante, es importante señalar que estos ficheros GGUF son específicos de speech.cpp y no son compatibles con llama.cpp, LM Studio, Ollama ni otras herramientas que leen GGUF genérico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con atención local (encoder) + red de predicción LSTM + joint (RNN-T) |
+| Arquitectura | FastConformer (encoder Conformer con atención local) + red de predicción LSTM + joint (RNN-T) |
 | Parametros totales | 619.190.169 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (admite grabaciones de varios minutos de forma íntegra) |
+| Longitud de contexto | no disponible (acepta grabaciones de muchos minutos, p. ej. 311 s en las pruebas) |
 | Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K, Q4_K |
 | Idiomas soportados | japonés (ja) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (layout propio de speech.cpp) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (formato propio de speech.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un FastConformer, una variante de Conformer que reduce el coste computacional mediante subsampling de la secuencia de entrada, combinado con atención local para manejar secuencias largas. Sobre el encoder se sitúa una red de predicción de tipo LSTM y una capa joint que conforman un sistema RNN-T (transducer) para reconocimiento de voz. La conversión GGUF incluye el frontend de extracción de características, el encoder, la red de predicción, el joint y el vocabulario en un solo archivo; las matrices de las capas lineales, la LSTM y el embedding de tokens se almacenan en el tipo de cuantización elegido (F16, Q8_0, Q6_K, Q5_K o Q4_K). En los archivos Q6_K, Q5_K y Q4_K, las matrices de la red de predicción y del joint se guardan en Q8_0 porque sus filas de 640 valores no forman bloques completos de 256.
+El modelo es un reconocedor RNN-T (transducer) construido sobre un encoder FastConformer con atención local. La arquitectura completa incluye un frontend de audio, el encoder, una red de predicción basada en LSTM, la red joint y el vocabulario. En los ficheros cuantizados, las matrices de las capas lineales, la LSTM y el embedding de tokens se almacenan en el tipo de cuantización indicado; en los ficheros Q6_K, Q5_K y Q4_K, las matrices de la red de predicción y del joint, cuyas filas de 640 valores no forman bloques completos de 256, se guardan en Q8_0.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La model card de esta conversión no detalla el proceso de entrenamiento del modelo original; solo indica que se trata de un reconocedor de japonés con atención local y que escribe japonés con puntuación. La decodificación por defecto es beam search de NeMo, con opción de decodificación greedy.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El modelo base fue entrenado por Reazon Research; esta ficha cubre únicamente la conversión a GGUF. La innovación técnica destacable es la integración de todo el pipeline ASR en un único fichero GGUF ejecutable con speech.cpp, con soporte de beam search tipo NeMo y decodificación greedy, además de la posibilidad de aplicar VAD (silero-vad) para procesar reuniones o audio largo.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en japonés con salida de texto puntuado.
-- Procesamiento de grabaciones completas de varios minutos sin necesidad de segmentación manual previa.
-- Decodificación con beam search (por defecto) o greedy (bajo petición).
-- Integración con VAD (Silero VAD) para segmentar reuniones y audios largos.
-- Servidor HTTP integrado mediante `speech serve` para despliegue como servicio.
-- Soporte de marcas de tiempo de tokens y segmentos idénticas a las de NeMo.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (es un modelo puramente ASR).
-- Capacidad multilingüe limitada al japonés; el campo `language` de la petición solo se valida contra `ja`.
+- Transcripción de voz a texto en japonés con puntuación.
+- Procesamiento de grabaciones completas de varios minutos sin segmentación manual (probado con entradas de 65 s y 311 s).
+- Decodificación beam search (por defecto, equivalente a la de NeMo) o greedy decoding.
+- Detección de actividad de voz (VAD) mediante silero-vad para flujos de audio largos.
+- Modo servidor HTTP (`speech serve`) para integración en aplicaciones.
+- Manejo del silencio de medio segundo a cada lado que añade el paquete `reazonspeech` de Reazon Research, tal como se ejecuta el modelo en su model card.
+- No soporta tool calling, agentes, visión ni audio más allá de la transcripción; es un modelo ASR puro.
 
 ## Casos de uso
 
-- Transcripción de reuniones corporativas: con `--vad silero-vad` el modelo segmenta y transcribe reuniones completas de decenas de minutos, generando actas con puntuación y marcas de tiempo por segmento.
-- Subtitulado automático de vídeo japonés: la salida con timestamps de tokens y segmentos permite alinear subtítulos en herramientas de postproducción sin post-procesado adicional.
-- Atención al cliente telefónica: el modelo transcribe llamadas grabadas en japonés para su análisis posterior, con un tamaño Q4_K de 0,36 GB que cabe en servidores modestos y permite procesar lotes grandes.
-- Archivado y búsqueda de contenido audiovisual: transcripción masiva de archivos de audio de archivos históricos o podcasts japoneses para indexación y búsqueda full-text.
-- Asistentes de voz embebidos: la cuantización Q4_K (0,36 GB) y Q5_K (0,43 GB) permiten desplegar ASR japonés en dispositivos con recursos limitados mediante speech.cpp.
-- Investigación lingüística y creación de corpus: generación de transcripciones con puntuación para estudios de habla japonesa, con la ventaja de que el CER se mantiene estable entre cuantizaciones (12,75 %–12,84 % en beam search).
-- Accesibilidad: generación de subtítulos en tiempo casi real para contenido en japonés en entornos con GPU consumer, gracias a la baja huella de memoria (0,56–0,79 GB en Q5_K/Q8_0).
+- Transcripción de reuniones y conferencias: con `--vad silero-vad`, el modelo puede procesar grabaciones largas detectando segmentos de voz, lo que lo hace adecuado para actas automáticas de reuniones en japonés.
+- Subtitulado de vídeo y audio: la salida con puntuación y la capacidad de procesar audio completo permiten generar subtítulos para contenido en japonés con un pipeline ligero.
+- Asistentes de voz locales: al caber en 0,36-0,66 GB, puede integrarse en aplicaciones de escritorio o dispositivos edge que necesiten reconocimiento de japonés sin conexión a la nube.
+- Servicio HTTP de transcripción: el modo `speech serve` permite exponer el modelo como API para que otras aplicaciones envíen audio y reciban texto.
+- Archivado y búsqueda de audio: transcribir grandes volúmenes de grabaciones japonesas para hacerlas indexables y buscables, con un coste de cómputo bajo gracias a las cuantizaciones Q4_K y Q5_K.
+- Investigación en ASR japonés: sirve como referencia reproducible y ligera para comparar resultados con NeMo, ya que el autor verifica que la salida coincide con la de NeMo en las pruebas realizadas.
+- Integración en herramientas de accesibilidad: transcripción en tiempo casi real de conversaciones para personas con dificultades auditivas en entornos japoneses.
 
 ## Benchmarks y rendimiento
 
-La model card reporta el CER medido con speech-bench el 2026-12-02 sobre asr-ja-bench v1.1, que agrupa 18.318 enunciados (23,4 horas) de cinco conjuntos de test públicos japoneses (JSUT, JVNV, TEDxJP-10K, FLEURS y SpeechBSD), con decodificación beam search y puntuación mediante jacer 1.2.0. La memoria es el pico de `speech` para una petición en un Apple M5 con Metal.
+El autor reporta el CER (character error rate) medido con speech-bench el 2026-12-12 sobre el conjunto asr-ja-bench v1.1, compuesto por 18.318 enunciados (23,4 horas) de cinco conjuntos de test públicos japoneses (JSUT, JVNV, TEDxJP-10K, FLEURS y SpeechBSD), puntuado con jacer 1.2.0. La información proporcionada se interrumpe antes de mostrar la tabla completa de CER por tipo de cuantización; solo se indica que con decodificación greedy el fichero Q8_0 obtiene un 9,83 % (5,55 %).
 
-| Tipo | Tamano | Memoria | CER | CER (otras grafías aceptadas) |
-|---|---|---|---|---|
-| F16 | 1,24 GB | 1,38 GB | 12,81 % | 8,62 % |
-| Q8_0 | 0,66 GB | 0,79 GB | 12,76 % | 8,58 % |
-| Q6_K | 0,51 GB | 0,64 GB | 12,75 % | 8,55 % |
-| Q5_K | 0,43 GB | 0,56 GB | 12,84 % | no disponible |
-| Q4_K | 0,36 GB | no disponible | no disponible | no disponible |
+| Metrica | Valor |
+|---|---|
+| CER Q8_0 (beam search) | no disponible (tabla truncada en la información) |
+| CER Q8_0 (greedy) | 9,83 % (5,55 %) |
+| CER F16 / Q6_K / Q5_K / Q4_K | no disponible |
+| Verificación vs. NeMo | Coincidencia exacta de texto y tiempos en 10 entradas (8 enunciados ja_jp + 2 entradas unidas de 65 s y 311 s) en CPU F32; en F16/Metal, greedy coincide en las 10 y beam search puede variar una coma en las entradas unidas |
 
-Con decodificación greedy, el archivo Q8_0 obtiene un CER del 13,24 % (9,27 % con otras grafías aceptadas). La model card también verifica que todas las etapas coinciden con los tensores de NeMo en 8 enunciados ja_jp de FLEURS y 2 entradas unidas de 65 s y 311 s, tanto en CPU (F32 y F16) como en Metal, con beam search y greedy.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,38 GB (F16), 0,79 GB (Q8_0), 0,64 GB (Q6_K), 0,56 GB (Q5_K); Q4_K no reportado pero inferior a Q5_K.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; los benchmarks se midieron en una NVIDIA L40S con Vulkan y en un Apple M5 con Metal.
-- Cabe en GPU consumer: sí, en cualquier GPU moderna con 2 GB o más (GTX 1650, RTX 3050, RTX 4060, etc.), e incluso en iGPU Apple Silicon.
-- Opciones de despliegue: exclusivamente speech.cpp 0.7.0 o superior (Q8_0, Q6_K, Q5_K y Q4_K requieren 0.8.0 o superior); no compatible con llama.cpp, LM Studio, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles de forma explícita; la model card solo reporta el pico de memoria y el CER.
+- VRAM estimada: no disponible de forma explícita; el tamaño de los ficheros da una cota inferior: 0,36 GB (Q4_K), 0,43 GB (Q5_K), 0,51 GB (Q6_K), 0,66 GB (Q8_0) y 1,24 GB (F16).
+- Memoria medida: el autor reporta el pico de memoria del proceso en un Apple M5 con Metal el 2026-12-12, pero el valor concreto no aparece en la información proporcionada.
+- GPU recomendadas: no se especifican modelos concretos; las pruebas de precisión se hicieron en una L40S con Vulkan y en un Apple M5 con Metal.
+- Cabe en GPU de consumo: sí, por tamaño (menos de 1,3 GB en F16), aunque no se detallan modelos concretos.
+- Opciones de despliegue: exclusivamente speech.cpp 0.7.0 o superior (Q8_0, Q6_K, Q5_K y Q4_K requieren 0.8.0 o superior). No es compatible con llama.cpp, LM Studio, Ollama ni otros lectores de GGUF genéricos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER (ja) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
 |---|---|---|---|---|---|
-| reazonspeech-nemo-v2-GGUF (esta ficha) | 619 M | grabaciones de varios minutos | 12,75–12,84 % (beam) | Apache 2.0 | Hugging Face, solo speech.cpp |
-| reazon-research/reazonspeech-nemo-v2 (original) | 619 M | no disponible | no disponible en la información | Apache 2.0 | Hugging Face, formato NeMo |
-| Whisper large-v3 | 1.550 M | 30 s por ventana | no disponible en la información | MIT | Hugging Face, múltiples runtimes |
-| Whisper small | 244 M | 30 s por ventana | no disponible en la información | MIT | Hugging Face, múltiples runtimes |
+| reazonspeech-nemo-v2-GGUF (este) | 619 M | no disponible (audio de varios minutos) | ja | Apache 2.0 | GGUF propio de speech.cpp |
+| reazon-research/reazonspeech-nemo-v2 (base) | 619 M | no disponible | ja | Apache 2.0 | NeMo (.nemo), requiere NeMo |
+| Whisper large-v3 | no disponible en la información | no disponible | multilingüe | MIT (según información pública, no verificada aquí) | múltiples formatos |
+| Otros ASR japoneses | no disponible | no disponible | ja | no disponible | no disponible |
 
-No se dispone de datos de CER comparables para los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa de precisión no puede establecerse. La ventaja principal de esta conversión es su tamaño reducido (0,36–1,24 GB) y su licencia permisiva, frente a las limitaciones de compatibilidad con el ecosistema GGUF estándar.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; solo se puede afirmar que este modelo es una conversión del base y que su salida coincide con la de NeMo en las pruebas del autor.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce japonés (`ja`); no admite otros idiomas y el campo `language` de la petición solo se valida contra japonés.
-- Los archivos solo funcionan en speech.cpp 0.7.0 o superior, y las cuantizaciones Q8_0, Q6_K, Q5_K y Q4_K requieren 0.8.0 o superior; no son compatibles con llama.cpp, LM Studio, Ollama ni otras herramientas GGUF.
-- Riesgo de alucinación inherente a los modelos ASR: pueden generar texto plausible en segmentos con ruido, silencios o habla solapada.
-- Sesgos conocidos: no documentados en la información proporcionada; al entrenarse sobre corpus japoneses, puede presentar sesgos dialectales o de registro.
-- El CER reportado (12,75–12,84 % en beam search) se midió sobre cinco conjuntos públicos; el rendimiento en dominios específicos (jerga técnica, acentos regionales) puede degradarse.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base original debe verificarse por separado para confirmar compatibilidad de licencias en producción.
-- El archivo JSON asociado es solo informativo (salida de `speech info --json`) y no es necesario para la inferencia.
-- No se dispone de datos sobre latencia ni throughput en producción.
+- Solo reconoce japonés; el campo `language` de la petición únicamente se valida contra `ja`.
+- Los ficheros GGUF son específicos de speech.cpp y no funcionan en llama.cpp, LM Studio, Ollama ni otras herramientas que lean GGUF genérico.
+- Requiere speech.cpp 0.7.0 o superior; las cuantizaciones Q8_0, Q6_K, Q5_K y Q4_K requieren 0.8.0 o superior.
+- En F16 con Metal, la decodificación beam search puede diferir de NeMo en una coma en entradas largas unidas.
+- No se dispone de información sobre sesgos, riesgo de alucinación o limitaciones de contexto más allá de lo indicado; al ser un modelo ASR, el riesgo principal es la transcripción errónea en audio ruidoso o con acentos no representados en el entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base y de los datos de entrenamiento originales.
+- El rendimiento en producción depende del backend (CPU, Metal, Vulkan); las pruebas de precisión se limitan a plataformas concretas (Apple M5, L40S).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sakasegawa/reazonspeech-nemo-v2-GGUF
 - Modelo base: https://huggingface.co/reazon-research/reazonspeech-nemo-v2
-- Repositorio speech.cpp: https://github.com/nyosegawa/speech.cpp
+- speech.cpp: https://github.com/nyosegawa/speech.cpp
 - Instalación de speech.cpp: https://github.com/nyosegawa/speech.cpp#install
-- Documentación FastConformer: https://github.com/nyosegawa/speech.cpp/blob/main/docs/models/fastconformer.md
+- Documentación FastConformer en speech.cpp: https://github.com/nyosegawa/speech.cpp/blob/main/docs/models/fastconformer.md
 - Documentación CLI: https://github.com/nyosegawa/speech.cpp/blob/main/docs/cli.md
-- Documentación servidor: https://github.com/nyosegawa/speech.cpp/blob/main/docs/server.md
+- Documentación del servidor: https://github.com/nyosegawa/speech.cpp/blob/main/docs/server.md
 - Dataset de benchmark asr-ja-bench: https://huggingface.co/datasets/third-intelligence/asr-ja-bench

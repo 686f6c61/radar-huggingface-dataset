@@ -2,96 +2,82 @@
 
 ## Resumen
 
-`kkwu/CausalOPD-checkpoints` es un repositorio de pesos alojado en Hugging Face por el usuario `kkwu`, publicado bajo el identificador de un modelo de tipo causal (el nombre sugiere una arquitectura decoder-only, aunque la informacion disponible no lo confirma de forma explicita). El repositorio contiene unicamente artefactos en formato `safetensors`, con un tamano total de 37,4 GB, y el sufijo "checkpoints" indica que probablemente agrupa varios puntos de control de un mismo entrenamiento en lugar de una unica version final del modelo.
+CausalOPD-checkpoints es un repositorio de checkpoints de un modelo de lenguaje publicado por el usuario kkwu en Hugging Face. Por la información disponible (tags `safetensors`, licencia de tipo `other` con restricción a investigación, y un tamaño de repositorio de 138,7 GB), se trata de un conjunto de pesos de un modelo de escala media-grande, presumiblemente en la horquilla de decenas de miles de millones de parámetros, aunque no se especifica el número exacto. El repositorio está restringido (gated): requiere aceptar condiciones en la plataforma antes de poder descargarlo.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: no se ha publicado model card, no hay pipeline declarado, no se especifican idiomas, no hay resultados de benchmarks y el acceso esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. El contador de descargas y de "likes" es cero en el momento de la consulta, lo que apunta a una publicacion reciente y sin validacion por parte de la comunidad.
+El nombre "CausalOPD" sugiere un modelo causal (decoder-only) vinculado a algún tipo de destilación o preferencia (posiblemente "On-Policy Distillation"), pero esta interpretación no está confirmada por la información proporcionada. No se dispone de model card con detalles de arquitectura, datos de entrenamiento, benchmarks ni idiomas soportados.
 
-Por tanto, esta ficha documenta lo que se puede verificar objetivamente del repositorio (formato, tamano, licencia, restricciones de acceso) y marca de forma explicita como "no disponible" todo aquello que no figura en la informacion proporcionada. Cualquier decision de adopcion en produccion deberia posponerse hasta disponer de la model card, la ficha de configuracion (`config.json`) y resultados de evaluacion.
+La relevancia de esta ficha es, por tanto, limitada: el repositorio no incluye pipeline declarado, no tiene descargas ni likes, y su acceso restringido a uso de investigación lo excluye de facto para despliegues comerciales sin autorización explícita. Se documenta aquí lo que puede verificarse y se marcan explícitamente como "no disponible" todos los datos ausentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre del repositorio sugiere un modelo causal decoder-only; no confirmado) |
+| Arquitectura | no disponible (el nombre sugiere transformer causal decoder-only, sin confirmar) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no hay indicios de que sea un modelo MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; solo se listan pesos en `safetensors` (sin variantes GGUF, AWQ, GPTQ ni MLX publicadas) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | research-only (`license:other`), acceso restringido sujeto a aceptacion de condiciones |
-| Formato de pesos | `safetensors` |
-| Tamano del repositorio | 37,4 GB en total (posiblemente repartido entre varios checkpoints) |
+| Licencia | research-only (etiqueta `license:other` con restricción a investigación) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 138,7 GB |
+| Acceso | restringido (gated) |
 | Pipeline declarado | no disponible |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
-| Fecha de creacion / actualizacion | 2026-10-20 / 2026-10-20 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. El identificador "Causal" apunta a un modelo de lenguaje causal (decoder-only transformer), el formato de pesos `safetensors` es el habitual en ese tipo de modelos, y el tamano agregado de 37,4 GB es coherente con uno o varios checkpoints de un modelo de escala media, pero no es posible derivar el numero de parametros ni la longitud de contexto sin acceso al `config.json` y al tokenizador. Tampoco se dispone de informacion sobre atencion (completa, lineal o hibrida), normalizacion, tipo de positional encoding ni vocabulario.
+No se ha publicado información sobre la arquitectura interna del modelo en los metadatos disponibles. El tag `safetensors` confirma que los pesos se distribuyen en formato seguro, y el tamaño del repositorio (138,7 GB) es coherente con un modelo de decenas de miles de millones de parámetros en precisión de 16 bits, o con un conjunto de varios checkpoints de un modelo menor. No puede determinarse cuál de las dos hipótesis es correcta sin acceso a la model card o a los archivos del repositorio.
 
-Respecto al entrenamiento, no hay datos sobre volumen de tokens, composicion del corpus, uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones como decodificacion especulativa o modos de razonamiento extendido. El sufijo "checkpoints" sugiere la publicacion de estados intermedios de un proceso de entrenamiento (posiblemente para reproducibilidad o evaluacion comparativa de etapas), pero esta interpretacion no esta confirmada por ninguna documentacion.
+Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de código o multilingüe), sobre si se aplicaron técnicas de alineación como RLHF o DPO, ni sobre innovaciones técnicas (atención lineal, decodificación especulativa, mezcla de expertos). El sufijo "checkpoints" en el nombre indica que el repositorio contiene múltiples instantáneas de entrenamiento, no necesariamente un modelo final consolidado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: asumible por la naturaleza causal del modelo, aunque no verificada con ejemplos publicados.
-- Razonamiento multi-paso y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision o audio: no disponible.
-- Tool calling / function calling: no disponible; no se documenta plantilla de chat ni formato de llamadas a herramientas.
-- Soporte de agentes: no disponible.
-- Capacidades multilingues: no disponible (no se declara ningun idioma).
-- Modo "thinking" o razonamiento explicito: no disponible.
-- Capacidad de fine-tuning posterior: tecnicamente posible al distribuirse pesos completos en `safetensors`, sujeto a los terminos de la licencia research-only.
+- No se han documentado capacidades específicas en la información disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta capacidad multilingüe declarada.
+- No consta modo de razonamiento extendido (etiquetas think), visión, audio ni otras modalidades.
+- La única capacidad inferible del nombre y los tags es la generación de texto con arquitectura causal, sin confirmación oficial.
 
 ## Casos de uso
 
-Los siguientes escenarios son condicionales: se derivan del formato de publicacion (pesos abiertos en `safetensors`, licencia de solo investigacion) y no de capacidades verificadas del modelo.
+- Investigación académica en modelado de lenguaje: el repositorio está licenciado exclusivamente para investigación, por lo que su uso natural es la experimentación en laboratorio, la reproducción de resultados y el análisis de checkpoints intermedios de entrenamiento.
+- Estudio de dinámicas de entrenamiento: al tratarse de un conjunto de checkpoints, permite analizar la evolución de los pesos y de las capacidades a lo largo del entrenamiento, útil para trabajos sobre curricula o estabilidad del entrenamiento.
+- Evaluación comparativa interna: un grupo de investigación puede usar los checkpoints como línea base frente a sus propios modelos, siempre que la licencia research-only lo permita en su jurisdicción.
+- Análisis de sesgos y seguridad: con acceso aprobado, se pueden auditar los pesos para detectar sesgos y comportamientos indeseados antes de cualquier uso posterior.
+- Destilación o ajuste fino experimental: los checkpoints pueden servir como punto de partida para experimentos de ajuste supervisado en entornos de investigación, sujeto a los términos de la licencia.
+- Docencia y formación: uso en cursos de posgrado sobre entrenamiento de modelos de lenguaje, con acceso restringido y sin fines comerciales.
 
-- Reproducibilidad de experimentos academicos: el repositorio parece contener varios checkpoints de un mismo entrenamiento, lo que permite a un grupo de investigacion comparar el comportamiento del modelo en distintas etapas y documentar la evolucion de metricas internas sin reentrenar.
-- Investigacion en destilacion o compresion de modelos: dispone de pesos completos que pueden servir como profesor (o alumno) en experimentos de destilacion hacia arquitecturas mas pequenas, siempre dentro del marco de uso research-only.
-- Evaluacion comparativa de checkpoints intermedios: util para estudiar como afecta el numero de pasos de entrenamiento a la perplejidad, la coherence o la tasa de alucinacion en dominios concretos.
-- Fine-tuning supervisado en dominio especifico con fines de investigacion: al publicarse pesos completos, es posible aplicar LoRA o ajuste completo sobre un corpus propio (por ejemplo, articulos cientificos o registros medicos anonimizados) para estudiar transferencia de dominio.
-- Autoalojamiento de un asistente conversacional experimental: desplegable con vLLM o TGI en infraestructura propia para pruebas internas, sin exposicion a usuarios finales mientras no exista documentacion de sesgos y seguridad.
-- Analisis de textos y extraccion de informacion estructurada en un piloto de investigacion: clasificacion, resumen o extraccion de entidades sobre corpus controlados, con validacion manual obligatoria dada la ausencia de benchmarks.
-- Base para estudios de alineamiento y seguridad: al no documentarse RLHF ni filtros de seguridad, puede emplearse como linea base para medir comportamientos no alineados en entornos de laboratorio.
+No se recomienda ningún caso de uso en producción comercial: la licencia research-only y la ausencia de documentación técnica lo impiden.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no determinable con precision, porque se desconoce el numero de parametros y cuantos checkpoints componen los 37,4 GB. Como referencia aritmetica: un checkpoint de 7 000 millones de parametros en fp16 ocupa aproximadamente 14 GB; uno de 13 000 millones, unos 26 GB; uno de 34 000 millones, unos 68 GB. El tamano agregado del repositorio no equivale al de un unico checkpoint.
-- GPU recomendadas: condicional al tamano real. Para un checkpoint en el rango de 7-8B en fp16, una RTX 4090 (24 GB) o una L40S (48 GB) son suficientes; para 13B en fp16 se recomienda A100 40 GB o H100 80 GB; para 30B o superior en fp16 es necesario repartir en varias GPU (2x A100 80 GB o equivalente).
-- Compatibilidad con GPU de consumo: probable en cuantizacion de 4-8 bits si el checkpoint individual no supera los 13 000 millones de parametros; no confirmado por el autor. No se publican variantes GGUF, por lo que habria que generarlas a partir de los `safetensors`.
-- Opciones de despliegue: `transformers` (referencia), vLLM y TGI para serving con pesos sin cuantizar; llama.cpp u Ollama solo tras conversion manual a GGUF; no hay artefactos precompilados para ninguno de estos runners.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token.
-- Almacenamiento: 37,4 GB para la descarga completa del repositorio; prever espacio adicional para cuantizaciones derivadas.
+- VRAM estimada para inferencia: no disponible con precisión. Como referencia orientativa, un repositorio de 138,7 GB en fp16 implicaría del orden de 130-140 GB de VRAM para cargar los pesos completos, lo que exige múltiples GPU de centro de datos; esta cifra es una estimación basada en el tamaño del repositorio y no en especificaciones confirmadas.
+- GPU recomendadas: no disponibles. Por tamaño, un despliegue completo requeriría configuraciones multi-GPU tipo A100 80 GB o H100 80 GB; no puede confirmarse.
+- Compatibilidad con GPU de consumo: no confirmada. Sin cuantizaciones publicadas (GGUF, AWQ, GPTQ), no puede garantizarse que quepa en una RTX 4090 (24 GB) ni en tarjetas menores.
+- Opciones de despliegue: no documentadas. Al ser safetensors, sería compatible en principio con vLLM, TGI o transformers, pero la ausencia de configuración y de model card impide confirmar el formato exacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa: se desconocen el numero de parametros, la longitud de contexto, los idiomas y el rendimiento del modelo, por lo que cualquier comparacion con alternativas de la misma categoria seria especulativa.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|
-| kkwu/CausalOPD-checkpoints | no disponible | no disponible | research-only (gated) | Hugging Face, acceso restringido | no disponible |
-| Alternativa comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no identifica la familia, el tamaño ni el propósito del modelo, por lo que no es posible establecer una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, tokens de entrenamiento, datos utilizados, tokenizador ni plantilla de chat, lo que impide un uso fiable incluso en investigacion.
-- Licencia research-only: el uso comercial esta excluido por los terminos publicados. Cualquier despliegue en producto requiere autorizacion explicita del autor.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face y disponer de un token con permisos; esto anade friccion a pipelines automatizados y a la reproducibilidad por terceros.
-- Sin resultados de benchmarks: no hay evidencia publica de calidad en MMLU, HumanEval, GSM8K ni en tareas multilingues.
-- Sesgos y toxicidad: no documentados. Al no constar proceso de alineamiento (RLHF/DPO) ni filtros de seguridad, el riesgo de generar contenido sesgado o inapropiado es indeterminado y debe asumirse alto en entornos abiertos.
-- Riesgo de alucinacion: no cuantificado; sin evaluaciones de factualidad no es recomendable usar el modelo en tareas de recuperacion de hechos sin verificacion externa.
-- Idiomas: sin declaracion; no se puede asumir un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Ambiguedad del repositorio: el nombre "checkpoints" y el tamano de 37,4 GB sugieren varios ficheros, lo que complica identificar cual es la version recomendada para inferencia.
-- Fechas de publicacion inusuales (2026-10-20) que conviene verificar antes de citar el recurso.
-- Cero descargas y cero interacciones: no existe validacion por parte de la comunidad ni issues que permitan detectar problemas conocidos.
+- Licencia research-only: el uso comercial está prohibido o requiere autorización expresa del autor; verificar los términos completos en la plataforma antes de cualquier uso.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face y, presumiblemente, obtener aprobación del autor.
+- Ausencia total de model card: no hay información sobre arquitectura, datos de entrenamiento, sesgos, idiomas ni evaluación, lo que impide un uso responsable sin auditoría previa.
+- Riesgo de alucinación: desconocido, pero inherente a cualquier modelo generativo sin evaluación publicada.
+- Sesgos conocidos: no documentados; la falta de transparencia sobre el corpus impide evaluar sesgos de género, raza, idioma o dominio.
+- Idiomas soportados: no declarados; no puede asumirse un buen rendimiento en castellano.
+- Estado del arte incierto: al ser checkpoints intermedios y no un modelo final, el rendimiento puede ser inferior al de un modelo consolidado.
+- Sin descargas ni validación comunitaria: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que existan informes independientes de calidad.
+- Fecha de creación futura en los metadatos (2026-10-20): conviene verificar la coherencia de las fechas del repositorio antes de confiar en ellas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/kkwu/CausalOPD-checkpoints
-- Perfil del autor: https://huggingface.co/kkwu
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la busqueda web realizada. Los resultados devueltos por la busqueda corresponden a paginas de Discord sin relacion alguna con el modelo y se descartan como fuentes.

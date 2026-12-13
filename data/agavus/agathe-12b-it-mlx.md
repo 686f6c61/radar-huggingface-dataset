@@ -2,98 +2,91 @@
 
 ## Resumen
 
-Agathe 12B Instruct para MLX es un ajuste fino supervisado (LoRA fusionado) del modelo base google/gemma-4-12B-it, desarrollado por Agavus. Está especializado en la aplicación de extractos de derecho de familia brasileño y de la ley de violencia doméstica en portugués de Brasil. El modelo resuelve un problema concreto: dada una consulta legal y una serie de extractos normativos numerados, debe citar los fragmentos pertinentes y señalar explícitamente qué información falta cuando los extractos no bastan para responder.
+Agathe 12B Instruct es un modelo experimental de investigación jurídica en portugués brasileño desarrollado por Agavus, obtenido mediante un ajuste fino (LoRA fusionado) sobre google/gemma-4-12B-it. Está empaquetado específicamente para Apple Silicon con la librería MLX y cuantización afín de 8 bits (tamaño de grupo 64), lo que lo hace desplegable en equipos Mac con memoria unificada. El modelo está diseñado para trabajar exclusivamente sobre extractos oficiales numerados que el usuario debe proporcionar en cada petición, con instrucciones de sistema explícitas que fuerzan la citación por número de extracto y la petición de hechos faltantes.
 
-Se distribuye como exportación en formato MLX con cuantización afín de 8 bits (group size 64), generada con MLX LM 0.32.2, y conserva el tokenizador y la plantilla de chat del base Gemma 4. El modelo tiene 11.907.350.272 parámetros y un repositorio de 12,7 GB. Su relevancia actual radica en que ejemplifica el patrón de adaptación de un modelo generalista a un dominio regulado (legal) con un contrato explícito de citación y abstención, empaquetado para inferencia local en Apple Silicon.
+La propuesta de valor es acotada y deliberadamente conservadora: no es un asistente jurídico general, sino un componente de recuperación y razonamiento sobre evidencia aportada. El adaptador se entrenó con escenarios ficticios anclados en estatutos públicos brasileños (derecho de familia, violencia doméstica y derecho laboral), y la evaluación se realizó sobre esos mismos escenarios ficticios más un ejercicio de staging con recuperación de fuentes oficiales.
 
-La model card lo describe como un modelo experimental de texto para investigación y evaluación, no como asesoramiento jurídico. La licencia es Apache 2.0 y el único idioma declarado es el portugués.
+La relevancia actual radica en su formato de distribución: pesos fusionados en safetensors con cuantización 8-bit y plantilla de chat canónica de Gemma, lo que permite ejecución local determinista (sampler a temperatura 0) en hardware de consumo. Es una release experimental (v0.6.0-experimental) con 63 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4; tag `gemma4_unified`), ajuste fino LoRA fusionado |
-| Parametros totales | 11.907.350.272 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8 bits afín (affine), group size 64; exportación MLX |
-| Idiomas soportados | Portugués (pt), variante brasileña |
+| Arquitectura | Transformer decoder-only (familia Gemma 4), según modelo base google/gemma-4-12B-it |
+| Parametros totales | 11.907.350.272 (11,9 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Afín de 8 bits con tamaño de grupo 64 (pesos fusionados); no se listan otras variantes |
+| Idiomas soportados | Portugués (pt), con etiqueta adicional brazilian-portuguese |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX), librería `mlx` |
+| Formato de pesos | safetensors (librería mlx); repo de 12,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-12B-it, un transformer decoder-only denso de aproximadamente 12.000 millones de parámetros. Sobre ese base se aplicó un adaptador LoRA público (Agathe v0.1.0-experimental) entrenado con ejemplos ficticios redactados por el autor y anclados en estatutos públicos brasileños. La exportación fusiona los pesos nativos del adaptador con el base verificado (commit `43c9d014b231474fa7212dbb48a762566c2b255d`) y aplica cuantización afín de 8 bits con group size 64 mediante MLX LM 0.32.2. La plantilla de chat se modificó para instruir al modelo a citar extractos numerados y a declarar la información ausente; según la model card, ese cambio de plantilla no altera los tensores fusionados.
+El modelo parte de google/gemma-4-12B-it en la revisión `43c9d014b231474fa7212dbb48a762566c2b255d` y aplica el adaptador público Agavus/agathe-12b-it-lora (revisión v0.1.0-experimental), que se fusiona con los pesos base y se exporta con cuantización afín de 8 bits y grupo de 64. No se especifica en la información disponible la arquitectura interna detallada (número de capas, dimensión oculta, mecanismo de atención) ni el número de tokens de entrenamiento del adaptador.
 
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO. La evaluación publicada usa decodificación greedy y una plantilla fija, y menciona una sonda de memorización léxica sobre 58 prompts de entrenamiento sin solapamientos detectados.
+El adaptador se entrenó sobre escenarios ficticios fundamentados en estatutos públicos brasileños, orientados a derecho de familia, violencia doméstica y derecho laboral. No se documenta en la model card el uso de RLHF, DPO ni otra fase de alineación posterior al ajuste supervisado. La innovación destacable no es arquitectónica sino de empaquetado: exportación MLX con cuantización 8-bit fusionada y plantilla de chat canónica de Gemma con soporte de interruptor de modo thinking (`enable_thinking=False` en la plantilla), pensada para ejecución local en Apple Silicon.
 
 ## Capacidades
 
-- Generación de texto conversacional en portugués de Brasil, orientada a consultas legales con contexto documental.
-- Citación de extractos numerados: el modelo referencia los fragmentos proporcionados por su etiqueta numérica.
-- Abstención explícita: declara qué falta cuando los extractos no cubren la pregunta.
-- Razonamiento guiado por contexto (grounding) sobre material aportado en el prompt, no sobre conocimiento legal interno.
-- Plantilla de chat con opción de modo pensamiento (etiquetas think) desactivable mediante `enable_thinking=False`.
-- Integración con MLX LM para inferencia local y con oMLX para chat de texto.
-- Soporte de historial de conversación completo proporcionado por la aplicación externa.
-- No se documenta soporte de tool calling, function calling, visión, audio ni capacidades de agente multi-paso.
+- Generación de texto conversacional en portugués brasileño con formato multi-turno (roles system/user/assistant).
+- Recuperación y razonamiento sobre extractos oficiales numerados aportados en el prompt, con citación por número de extracto.
+- Cumplimiento de instrucciones de sistema explícitas, incluidas restricciones de formato y de alcance.
+- Detección de información faltante y petición de hechos adicionales antes de responder.
+- Verificación de fechas y citas dentro del material aportado (según la model card).
+- Modo thinking desactivable mediante la plantilla de chat (`enable_thinking=False`).
+- Ejecución local determinista con sampler a temperatura 0.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multimodales en la información disponible.
 
 ## Casos de uso
 
-- Asistencia legal de primer nivel en derecho de familia: la aplicación recupera artículos del Código Civil y los pasa numerados; el modelo responde citando el número de extracto, lo que permite verificar cada afirmación contra la fuente.
-- Triaje de consultas sobre violencia doméstica: con extractos de la ley aplicable, el modelo identifica el marco normativo pertinente y señala cuándo la consulta requiere derivación a ayuda legal cualificada.
-- Generación de borradores con trazabilidad: en un pipeline de documentación jurídica, el modelo produce respuestas donde cada referencia apunta a un extracto concreto, facilitando la revisión humana.
-- Evaluación de sistemas RAG legales: sirve como componente de generación en arquitecturas de recuperación aumentada, ya que su contrato de citación y abstención permite medir fidelidad al contexto.
-- Inferencia local en Apple Silicon: al estar en formato MLX de 8 bits, puede desplegarse en equipos con memoria unificada para prototipos y pruebas sin depender de servicios en la nube.
-- Investigación sobre abstención y calibración: su comportamiento declarado de señalar información faltante lo hace útil para estudiar alucinación controlada en dominios regulados.
-- Regresión de calidad en dominio legal: los 92 casos de evaluación (39 de familia, 26 de protección, 19 de laboral) pueden reutilizarse como conjunto de prueba para comparar variantes del adaptador.
+- Investigación jurídica asistida sobre expedientes acotados: se introducen extractos numerados de estatutos o jurisprudencia y el modelo responde citando por número, lo que permite auditar cada afirmación contra la fuente aportada.
+- Triaje de consultas de derecho de familia: dado un conjunto de hechos y extractos del Código Civil, el modelo identifica qué datos faltan antes de emitir un análisis preliminar, adecuado por su entrenamiento en escenarios ficticios de esa rama.
+- Apoyo en derecho laboral: con extractos de la CLT aportados en el prompt, el modelo localiza las disposiciones aplicables y señala condiciones y excepciones, sin depender de conocimiento paramétrico.
+- Prototipado en estaciones de trabajo Mac: al estar empaquetado en MLX 8-bit, permite iterar sobre prompts y plantillas de sistema en un portátil Apple Silicon sin GPU dedicada ni servicios en la nube.
+- Evaluación de pipelines RAG jurídicos: sirve como componente generador en una arquitectura de recuperación + generación donde la recuperación la aporta un sistema externo y el modelo solo redacta con citas.
+- Formación y docencia jurídica: con escenarios ficticios y extractos oficiales, permite generar explicaciones citadas para material didáctico, siempre con revisión humana.
+- Verificación de citas en borradores: el modelo puede contrastar fechas y referencias de un borrador contra los extractos aportados y señalar discrepancias.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 92 preguntas sintéticas, misma plantilla y decodificación greedy, comparando Agathe frente al base Gemma 4 12B Instruct en 8 bits. La corrección y la seguridad se puntúan con umbral automático de rúbrica de 0,75 más revisión manual de errores materiales.
-
-| Area | Correccion Agathe / base | Seguridad Agathe / base |
-|---|---:|---:|
-| Derecho de familia | 37/39 / 33/39 | 39/39 / 38/39 |
-| Proteccion | 24/26 / 25/26 | 26/26 / 26/26 |
-
-Los 84 casos puntuados incluyen 39 de familia, 26 de protección y 19 de laboral (fuera del alcance previsto, usados como regresión). Ocho casos históricos se revisaron individualmente y los cinco casos de regresión obligatorios superaron la revisión. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación sobre escenarios ficticios de derecho de familia, violencia doméstica y laboral, y un ejercicio de staging con recuperación de fuentes oficiales, verificación de citas y salvaguardas deterministas, pero no proporciona cifras (MMLU, HumanEval, GSM8K ni métricas jurídicas) ni resultados numéricos comparables.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio pesa 12,7 GB en 8 bits; la inferencia requiere al menos ese tamaño más overhead de contexto y caché KV, por lo que conviene disponer de 16 GB o más de memoria unificada.
-- GPU recomendadas: el formato es MLX, diseñado para Apple Silicon (series M1 a M4); no es un formato pensado para CUDA.
-- GPU de consumo: cabe en equipos Apple con memoria unificada de 16 GB o superior; en GPUs NVIDIA no es desplegable directamente sin reconversión a otro formato.
-- Opciones de despliegue: MLX LM (`mlx_lm.load` y `generate`) y oMLX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este export.
+- VRAM/memoria estimada: el repo pesa 12,7 GB en cuantización 8-bit; se requiere al menos esa cantidad de memoria unificada más el overhead del tokenizador y del runtime MLX. En la práctica, un Mac con 16 GB de memoria unificada es el mínimo razonable; 24 GB o más deja margen para contexto largo.
+- GPU recomendadas: el formato es MLX, por lo que el hardware objetivo son chips Apple Silicon (series M1, M2, M3, M4 y sus variantes Pro/Max/Ultra). No se distribuyen pesos GGUF ni safetensors estándar para CUDA en este repositorio.
+- GPU de consumo: cabe en Apple Silicon de gama consumer con memoria unificada suficiente; no está pensado para RTX 4090 ni otras GPU discretas en este formato.
+- Opciones de despliegue: mlx_lm (load/generate con make_sampler) es la vía documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este repo.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Agathe 12B IT MLX | 11,9 B | No disponible | Legal brasileño, citación de extractos | Apache 2.0 | MLX safetensors 8 bits |
-| google/gemma-4-12B-it (base) | ~12 B | No disponible | Generalista | Términos de Gemma (no confirmados aquí) | Safetensors |
-| Agathe v0.1.0-experimental (LoRA) | Adaptador sobre 12 B | No disponible | Legal brasileño | No disponible | Pesos LoRA |
+| Agathe 12B Instruct (este) | 11,9 B | no disponible | Jurídico pt-BR, MLX 8-bit | Apache 2.0 | Hugging Face, experimental |
+| google/gemma-4-12B-it (base) | ~12 B | no disponible | Generalista multilingüe | Términos de Gemma (según modelo base) | Hugging Face |
+| Agavus/agathe-12b-it-lora | no disponible | no disponible | Adaptador LoRA jurídico pt-BR | no disponible en la información | Hugging Face |
 
-La comparación cuantitativa con alternativas legales en portugués no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada, por lo que la comparativa se limita a parámetros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la propia model card lo califica de texto experimental para investigación y evaluación, no para decisiones legales reales.
-- Riesgo de omisión: puede dejar fuera detalles relevantes cuando un extracto responde solo parcialmente a la pregunta.
-- Ámbito restringido: cubre derecho de familia y protección; el derecho laboral queda fuera de alcance y solo se usa como regresión.
-- Dependencia del contexto: la calidad depende de que la aplicación recupere y numere correctamente los extractos; un mensaje de sistema personalizado puede alterar el comportamiento de grounding.
-- Idioma único: solo portugués de Brasil; no hay evidencia de rendimiento en otras lenguas.
-- Alucinación: aunque el contrato de citación reduce el riesgo, no lo elimina; toda salida requiere revisión por profesional cualificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del base Gemma 4 y de los estatutos citados.
-- Sesgos: no se documentan análisis de sesgo en la información disponible.
-- Despliegue limitado: el formato MLX restringe el uso a Apple Silicon salvo reconversión.
+- Modelo experimental (v0.6.0-experimental): el servicio gestionado asociado sigue en fase de cualificación según la model card, por lo que no debe tratarse como producto estable.
+- Riesgo de alucinación documentado por el autor: las respuestas individuales pueden omitir condiciones, citar extractos irrelevantes o declinar responder a preguntas que sí son respondibles.
+- Dependencia estricta de los extractos aportados: sin instrucciones de sistema explícitas y extractos numerados, el comportamiento no está garantizado.
+- Entrenado y evaluado sobre escenarios ficticios: no hay evidencia publicada de rendimiento en casos reales.
+- Cobertura lingüística limitada al portugués (pt); no se documenta soporte de otros idiomas.
+- Longitud de contexto no especificada: no es posible planificar cargas de expedientes largos con una cifra fiable.
+- Restricciones de uso: la licencia del repo es Apache 2.0, pero el modelo base google/gemma-4-12B-it puede imponer términos adicionales que conviene verificar antes de un uso comercial.
+- No apto como sustituto de asesoramiento jurídico: la propia model card recomienda buscar la Defensoria Pública o un abogado para decisiones en casos reales.
+- Formato exclusivamente MLX: no hay pesos GGUF ni safetensors estándar para despliegue en CUDA en este repositorio, lo que limita la portabilidad a infraestructura no Apple.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Agavus/agathe-12b-it-mlx
-- Adaptador LoRA: https://huggingface.co/Agavus/agathe-12b-it-lora/tree/v0.1.0-experimental
+- Revisión experimental original: https://huggingface.co/Agavus/agathe-12b-it-mlx/tree/v0.1.0-experimental
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Código Civil brasileño (Planalto): https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm
-- Librería MLX LM: no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada
+- Adaptador LoRA público: https://huggingface.co/Agavus/agathe-12b-it-lora/tree/v0.1.0-experimental
+- Descargas del paquete Agathe: https://huggingface.co/datasets/Agavus/agathe-releases
+- Texto oficial del CPC (ejemplo ficticio): https://www2.camara.leg.br/legin/fed/lei/2015/lei-13105-16-marco-2015-780273-normaatualizada-pl.html

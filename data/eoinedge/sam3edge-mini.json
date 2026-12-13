@@ -61,6 +61,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text-prompted object detection",
+      "dataset": "COCO val2017 (seeded 60-image sample)",
+      "metric": "F1 at IoU 0.5, quality bundle at 672 px",
+      "value": 0.698
+    },
+    {
+      "task": "Text-prompted object detection",
+      "dataset": "COCO val2017 (seeded 60-image sample)",
+      "metric": "F1 at IoU 0.5, quality bundle at 336 px",
+      "value": 0.408
+    },
+    {
+      "task": "Text-prompted object detection",
+      "dataset": "COCO val2017 (seeded 60-image sample)",
+      "metric": "F1 at IoU 0.5, fast bundle",
+      "value": 0.385
+    }
+  ],
   "sources": []
 }

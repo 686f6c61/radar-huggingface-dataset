@@ -2,86 +2,94 @@
 
 ## Resumen
 
-`krystv/decision-q1-2b` es un adaptador LoRA (junto con una cabeza de decisión conjunta) publicado por el usuario krystv sobre el modelo base `unsloth/Qwen3.5-2B`. Su propósito no es la generación de texto libre, sino convertir un modelo de lenguaje de 2B parámetros en un "respondedor" de una sola pasada y calibrado para preguntas tipadas: `choice` (elección entre opciones), `score` (puntuación), `noul` (sin opciones, respuesta abierta) y `box` (localización de regiones en imagen, presumiblemente mediante rejillas de cajas).
+decision-q1-2b es un modelo de decisión de 2B parámetros desarrollado por el usuario krystv, pensado para ejecutarse en local (on-device) y orientado a triaje de seguridad y otras decisiones tipadas. No es un modelo generativo: en lugar de producir texto libre, devuelve probabilidades calibradas para un conjunto de preguntas estructuradas en una única pasada hacia delante (forward pass). Se construye a partir de Qwen3.5-2B, sustituyendo la cabeza de lenguaje por una cabeza de esquema conjunta y adaptando el backbone con LoRA.
 
-El repositorio tiene un tamaño de 0,2 GB, coherente con un adaptador LoRA más su runner de inferencia (`decision_engine.py`, servido también como `inference/`) y una interfaz de escritorio Tk (`gui_qwen3_5_2b_decision_studio.py`, no publicada). La model card describe el flujo de publicación mediante `push_to_hub.py` y menciona elementos internos estables como `DecisionEngine`, `ZONE9_GEOMETRY`, las rejillas de cajas y `refine_box_with_image_salience`, lo que sugiere una integración con visión para el modo `box`.
+El modelo aborda un problema concreto: muchas tareas operativas (triaje de alertas, moderación, control de acceso, gating de acciones de agentes) requieren una decisión rápida, auditable y con confianza calibrada, no una respuesta en lenguaje natural. Al emitir tablas de probabilidad en lugar de texto, el resultado es determinista, registrable y reproducible.
 
-La información pública disponible es muy limitada: no se declaran licencia, idiomas, pipeline ni resultados de benchmarks, y el modelo no registra descargas ni interacciones en el momento de la consulta. La ficha se limita, por tanto, a lo que puede inferirse de la model card y de los metadatos del repositorio.
+Es relevante ahora porque permite desplegar triaje de seguridad totalmente en hardware propio, sin enviar logs ni alertas a APIs externas, con un consumo de VRAM de unos 6 GB en cuantización de 4 bits. La licencia es Apache 2.0 y el checkpoint se publicó en noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA con cabeza de decisión conjunta sobre transformer decoder `unsloth/Qwen3.5-2B`; arquitectura interna del base no detallada en la información disponible |
-| Parametros totales | No disponible (el base es de 2B; el adaptador LoRA no declara su recuento) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador LoRA); runner en Python (`decision_engine.py`) |
+| Arquitectura | Transformer híbrido Gated DeltaNet y atención (base Qwen3.5-2B) con cabeza de esquema conjunta; adaptación LoRA |
+| Parametros totales | 2B (modelo base); adaptador LoRA de unos 128 MB y cabeza conjunta de unos 58 MB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | 4-bit NF4 para el backbone; cabeza conjunta y temperaturas en FP32; opción `--no-4bit` para mayor precisión |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA y cabeza conjunta); pesos base descargados por separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo se distribuye como un adaptador LoRA más una "joint decision head" que se acopla a `unsloth/Qwen3.5-2B`. La model card no detalla la arquitectura interna del base (número de capas, dimensiones, mecanismo de atención) ni la composición del dataset de entrenamiento, el número de tokens utilizados o si se aplicaron técnicas de alineación como RLHF o DPO. La única información funcional es que el sistema está diseñado para responder en una sola pasada a preguntas tipadas, lo que implica un esquema de salida estructurado y presumiblemente una calibración de las puntuaciones.
+El modelo parte de unsloth/Qwen3.5-2B, un transformer híbrido que combina Gated DeltaNet y mecanismos de atención, e incluye una torre de visión. La adaptación se realiza con LoRA (r = 32, alpha = 32, sin dropout) sobre las proyecciones de atención, DeltaNet y MLP del modelo de lenguaje. La cabeza de lenguaje original se reemplaza por una cabeza de esquema conjunta de anchura 512, 4 capas, 8 cabezas y feed-forward de 2048, con entrada de tamaño oculto 2048, que lee los marcadores de opción de los estados ocultos finales.
 
-El modo `box` y la función `refine_box_with_image_salience` sugieren que el pipeline incorpora procesamiento de imágenes (posiblemente mediante rejillas de cajas y mapas de saliencia) para localizar regiones, aunque no se especifica si el modelo base tiene capacidades de visión nativas o si el runner realiza el preprocesado de forma externa. No hay información sobre innovaciones técnicas adicionales como decodificación especulativa, atención lineal o entrenamiento con datos sintéticos.
+El checkpoint resulta de una fusión en espacio de pesos multiobjetivo con pesos `[prior, s2a, s2b] = [0.0, 0.7, 0.3]`. La calibración se aplica mediante escalado de temperatura por tipo de pregunta, almacenado en `unsloth_decision_config.json`. La entrada de imagen es de 280 x 280 píxeles. No se detalla en la información disponible el volumen de tokens de entrenamiento ni la composición exacta del dataset, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Respuesta a preguntas tipadas en cuatro modos: `choice` (selección entre opciones), `score` (asignación de una puntuación calibrada), `noul` (respuesta abierta sin opciones) y `box` (localización de regiones).
-- Salida calibrada en una sola pasada, orientada a la toma de decisiones más que a la generación libre de texto.
-- Procesamiento de imagen para el modo `box`, con refinamiento de cajas mediante saliencia visual (`refine_box_with_image_salience`).
-- Ejecución local mediante `decision_engine.py`, con modo benchmark y servidor HTTP integrado.
-- Interfaz de escritorio opcional (Tk) no publicada en el Hub.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes ni soporte multilingüe.
+- Decisión tipada con cuatro tipos de salida: `choice` (probabilidad sobre opciones etiquetadas), `score` (distribución sobre escala ordinal más puntuación esperada), `noul` (probabilidad verdadero/falso) y `box` (zona, distribuciones de borde y caja delimitadora sobre entrada de imagen).
+- Respuesta a varias preguntas, incluidas varias consultas `box`, en una sola pasada.
+- Salida con probabilidades y valor de confianza por respuesta, lo que permite enrutar casos de baja confianza.
+- Entrada de estado en JSON o texto, opcionalmente con imágenes.
+- Capacidad de visión mediante la torre del modelo base (entrada 280 x 280).
+- No genera texto libre: su salida es una tabla de probabilidades.
+- Soporte multilingüe limitado al inglés según la model card.
+- No se documenta soporte de tool calling ni de razonamiento multi-paso en el sentido de agentes generativos; su función es el gating de acciones de agentes mediante preguntas `noul`.
 
 ## Casos de uso
 
-- Clasificación de respuestas en pipelines de anotación: el modo `choice` permite seleccionar una opción entre un conjunto cerrado, útil para etiquetado automático de datos con una sola pasada y menor coste que la generación libre.
-- Puntuación automática de candidatos: el modo `score` asigna una puntuación calibrada, aplicable a ranking de respuestas, evaluación de calidad de textos o filtrado previo en sistemas de recuperación.
-- Respuesta abierta controlada: el modo `noul` permite obtener respuestas sin restricción de opciones, adecuado para preguntas de formato libre donde no se dispone de un conjunto predefinido de alternativas.
-- Localización de regiones en imagen: el modo `box` con `refine_box_with_image_salience` permite detectar y refinar áreas de interés, útil en tareas de recorte automático, inspección visual o preanotación de datasets de visión.
-- Servicio HTTP local de decisión: el runner puede desplegarse como servidor para integrar el modelo en aplicaciones que necesiten respuestas tipadas de baja latencia sin depender de APIs externas.
-- Evaluación comparativa interna: el modo `--benchmark` del runner permite medir el comportamiento del modelo frente a otros sistemas de decisión en tareas controladas.
-- Prototipado de asistentes con interfaz de escritorio: la GUI Tk (no publicada) sugiere un uso en entornos de escritorio para pruebas interactivas del motor de decisión.
+- Triaje de alertas e incidentes: con preguntas `choice` (ignorar / monitorizar / step-up / aislar) y `score` de severidad, el modelo devuelve en una pasada la acción recomendada y su probabilidad, permitiendo umbrales de confianza para escalar a un analista.
+- Filtrado de phishing y spam: una pregunta `noul` sobre si el mensaje es malicioso ofrece una probabilidad calibrada que se puede comparar con un umbral operativo.
+- Gestión de solicitudes de acceso y permisos: preguntas `choice` (aprobar / denegar / escalar) y `noul` (requiere revisión humana) permiten automatizar decisiones rutinarias y derivar las dudosas.
+- Gating de acciones de agentes: una pregunta `noul` sobre si una llamada a herramienta es segura de ejecutar actúa como barrera determinista antes de permitir la acción.
+- Moderación de contenido y abuso: preguntas `choice` o `noul` sobre categorías de política, con salida registrable y reproducible.
+- Localización de elementos en interfaz: consultas `box` sobre capturas de imagen (por ejemplo, localizar un control deslizante) para automatización de pruebas o asistentes de interfaz.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en hardware propio, logs y mensajes no salen del perímetro, lo que encaja en auditoría y cumplimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los datos disponibles provienen de `jev_summary.json` del propio repositorio, con tamaños de muestra pequeños (150 filas por suite de dominio y 100 por conjunto público), por lo que diferencias de pocos puntos quedan dentro del ruido.
+
+| Conjunto | Resultado |
+|---|---|
+| sms_spam | 98,0% |
+| civil_comments | 93,0% |
+
+El autor indica que este checkpoint no se ha evaluado en conjuntos de datos de seguridad dedicados. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks generativos en la información disponible, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; al tratarse de un adaptador LoRA sobre un base de 2B parámetros, la inferencia en precisión completa requeriría del orden de 5-6 GB, y en cuantización de 4 bits podría situarse en torno a 2-3 GB, aunque estas cifras son estimaciones no confirmadas por el autor.
-- GPU recomendadas: no disponibles. Por tamaño del base, cabría esperar funcionamiento en GPU de consumo como RTX 3060/4060 en adelante, pero no hay confirmación.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del base (2B), aunque no se documenta.
-- Opciones de despliegue: el autor proporciona `decision_engine.py` con servidor HTTP integrado; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: unos 6 GB con cuantización de 4 bits (backbone en NF4, cabeza y temperaturas en FP32), lo que permite su uso en GPU de portátil.
+- GPU recomendadas: no se especifican modelos concretos; se requiere una GPU NVIDIA con CUDA.
+- Compatibilidad con GPU de consumo: sí, con aproximadamente 6 GB de VRAM en 4 bits; el runner no soporta CPU ni Apple Silicon.
+- Sistemas operativos: Linux y Windows.
+- Opciones de despliegue: runner propio `decision_engine.py` (con `--serve` para HTTP, `POST /v1/systemone`), `--text-only` para descargar la torre de visión a CPU y `--merge-16bit DIR` para exportar un checkpoint fusionado de 16 bits. Requiere una build de `unsloth` que incluya `FastDecisionModel` (probado con `unsloth 2026.10.6`).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| krystv/decision-q1-2b | Base 2B + LoRA | No disponible | No disponible | safetensors (LoRA) | Respuesta tipada calibrada, modo `box` con visión |
-| unsloth/Qwen3.5-2B | 2B | No disponible | No disponible | safetensors | Modelo base sobre el que se aplica el adaptador |
-| Alternativas de clasificación/decisión de 2B | No disponible | No disponible | No disponible | No disponible | No se dispone de comparables documentados en la información proporcionada |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia estructural, el modelo se basa en Qwen3.5-2B, pero no se ofrecen métricas comparativas frente a alternativas de decisión tipada.
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría.
+| Modelo | Parámetros | Contexto | Tipo de salida | Licencia |
+|---|---|---|---|---|
+| decision-q1-2b | 2B | 2048 | Probabilidades tipadas | apache-2.0 |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada, lo que impide confirmar si se permite el uso comercial; es un riesgo relevante para producción.
-- No se documentan idiomas soportados; el comportamiento multilingüe es desconocido.
-- No hay resultados de benchmarks ni métricas de calibración publicadas, pese a que el modelo se presenta como "calibrado".
-- El repositorio no registra descargas ni interacciones, lo que dificulta evaluar su madurez y validación por la comunidad.
-- El tamaño de 0,2 GB corresponde al adaptador, no al modelo completo; es necesario descargar el base `unsloth/Qwen3.5-2B` por separado.
-- La dependencia de nombres internos estables (`DecisionEngine`, `ZONE9_GEOMETRY`, rejillas de cajas) sugiere una API frágil ante cambios.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado por el autor.
-- El modo `box` depende de procesamiento de imagen cuyo funcionamiento interno no está especificado; su fiabilidad es desconocida.
-- No se documentan limitaciones de contexto ni restricciones de uso.
+- No evaluado en conjuntos de datos de seguridad dedicados; el autor recomienda validar con datos etiquetados propios antes de confiar en él y mantener supervisión humana en acciones destructivas.
+- Tamaños de muestra pequeños en la evaluación (150 y 100 filas), lo que limita la significación estadística de las diferencias observadas.
+- Solo soporta inglés según la model card; el rendimiento en otros idiomas no está documentado.
+- Ventana de contexto de 2048 tokens, que restringe la cantidad de estado que se puede pasar por consulta.
+- Requiere GPU NVIDIA con CUDA; no hay soporte para CPU ni Apple Silicon en el runner.
+- Dependencia de una build específica de `unsloth` con `FastDecisionModel`, lo que puede complicar la reproducibilidad.
+- Riesgo de calibración deficiente fuera de la distribución de entrenamiento; los umbrales de confianza deben ajustarse con datos propios.
+- No se documentan sesgos conocidos ni tasas de alucinación; al no generar texto, el riesgo de alucinación textual no aplica, pero sí el de decisiones erróneas con alta confianza.
+- Licencia Apache 2.0, que permite uso comercial con las obligaciones habituales de atribución y avisos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/krystv/decision-q1-2b
+- Modelo en Hugging Face: https://huggingface.co/krystv/decision-q1-2b
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-2B
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la información disponible.

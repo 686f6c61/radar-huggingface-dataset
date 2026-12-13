@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mulligan/sim-square-broad-r00-sobol-divl · Hugging Face",
-      "url": "https://huggingface.co/mulligan/sim-square-broad-r00-sobol-divl",
-      "snippet": "sim-square-broad-r00-sobol-divl Part of Mulligan. Browse evaluations at Policy Arena; the datasets are in the mulligan organization. State-based agent with the parent&#x27;s frozen diffusion actor and a distributional DIVL critic (policy.pt, stats.json)."
-    },
-    {
-      "title": "Datasets - Hugging Face",
-      "url": "https://huggingface.co/datasets?other=sim-square-broad",
-      "snippet": "Explore datasets powering machine learning. 37 Full-text search Edit filters Sort: Trending Active filters: sim-square-broad Clear all"
-    },
-    {
-      "title": "sim-square-broad-c03-dagger-mulligan - Physical AI Dataset | Claru",
-      "url": "https://claru.ai/datasets/mulligan-sim-square-broad-c03-dagger-mulligan",
-      "snippet": "A simulation-based robotic manipulation dataset for the square-broad task, part of the Mulligan project with 100 episodes collected from a training-view perspective using DAgger methodology."
-    },
-    {
-      "title": "sim-square-broad-c03-auto-plain-il-n1-policy-rollouts - claru.ai",
-      "url": "https://claru.ai/datasets/mulligan-sim-square-broad-c03-auto-plain-il-n1-policy-rollouts",
-      "snippet": "Policy rollout dataset from the Mulligan benchmark for the sim-square-broad task, containing 100 episodes of state-only observations used for imitation learning evaluation."
-    },
-    {
-      "title": "Mulligan: AI automation for insurance brokerages | Y Combinator",
-      "url": "https://www.ycombinator.com/companies/mulligan",
-      "snippet": "AI automation for insurance brokerages. Founded in 2022 by Emily Dorsey and Aman Raghuvanshi, Mulligan has 5 employees based in San Francisco."
-    }
-  ]
+  "sources": []
 }

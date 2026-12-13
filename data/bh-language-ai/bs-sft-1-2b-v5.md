@@ -2,60 +2,59 @@
 
 ## Resumen
 
-bs-sft-1.2b-v5 es un modelo de lenguaje de 1.384.987.392 parámetros (aproximadamente 1,2B) desarrollado por BH-Language-AI, entrenado desde cero para el idioma bosnio. Se trata de una revisión de ajuste supervisado (SFT) sobre la versión v4, cuyo objetivo principal es reparar tres deficiencias medibles detectadas en su predecesor: el colapso de la clasificación hacia la etiqueta `upit` (44,3 %), la incapacidad de responder preguntas de opción múltiple (2,2 % con cuatro opciones) y el mal funcionamiento de los ítems de comprensión lectora.
+bs-sft-1.2b-v5 es un modelo de lenguaje de 1.385 millones de parámetros (1,2B nominales) desarrollado por BH-Language-AI, entrenado desde cero para el bosnio y afinado mediante un proceso de "repair SFT" sobre su predecesor bs-sft-1.2b-v4. El modelo parte de un preentrenamiento de 20.000 millones de tokens y emplea una arquitectura propia (etiquetada como custom-architecture) que requiere `trust_remote_code=True` para cargarse con `AutoModelForCausalLM`.
 
-El modelo emplea una arquitectura propia (etiquetada como `custom-architecture` y `bs_llm` en Hugging Face) que requiere `trust_remote_code=True` para cargarse, e incorpora un tokenizer específico para bosnio. El preentrenamiento original de la familia se realizó desde cero sobre 20.000 millones de tokens, y esta versión v5 añade una época de SFT de reparación con 5,36 millones de tokens distribuidos en 61.073 ejemplos.
+La versión v5 no introduce cambios arquitectónicos ni de tokenizador: es una continuación de v4 con una época adicional de ajuste supervisado (5,36 millones de tokens, 61.073 ejemplos) orientada a corregir tres fallos medibles de la versión anterior: el colapso de la clasificación hacia la etiqueta `upit` (44,3 %), la incapacidad de responder en formato de opción múltiple (2,2 % con cuatro opciones) y los ítems de comprensión lectora defectuosos.
 
-La relevancia de esta ficha radica en que documenta un caso poco habitual: un modelo de bajo recursos lingüísticos con evaluación propia (BosnianBench v3.1) y métricas públicas de mejora y regresión. La v5 eleva la puntuación global de 60,39 a 62,06, con mejoras notables en clasificación (+4,40) y en opción múltiple de lectura (+37,33 puntos), aunque mantiene debilidades conocidas como el sesgo posicional hacia las letras C y D y un rendimiento deficiente en cloze abierto.
+Su relevancia es doble: por un lado, es un esfuerzo poco frecuente de modelo lingüístico bosnio entrenado from scratch y publicado con licencia Apache 2.0; por otro, la model card documenta con honestidad estadísticas de benchmark poco halagüeñas (sesgo posicional hacia la letra C, comprensión lectora cercana al azar), lo que lo convierte en un caso útil para estudiar la brecha entre mejoras de forma y mejoras de capacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de arquitectura propia (`custom-architecture`, `bs_llm`), requiere `trust_remote_code=True` |
-| Parametros totales | 1.384.987.392 (aproximadamente 1,2B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la configuración de entrenamiento usa secuencias de 1024 tokens) |
-| Tipos de cuantizacion | GGUF disponible solo para v4 (Q4_K_M, Q8_0); no se ha regenerado GGUF para v5 |
-| Idiomas soportados | Bosnio (`bs`) |
+| Arquitectura | Transformer de arquitectura propia (custom-architecture), requiere `trust_remote_code=True`; detalles internos no disponibles |
+| Parametros totales | 1.384.987.392 (1,2B nominales) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (entrenamiento SFT con seq 1024) |
+| Tipos de cuantizacion | no disponible para v5; existe GGUF de v4 (Q4_K_M, Q8_0) no regenerado para v5 |
+| Idiomas soportados | bosnio (bs); corpus de entrenamiento 93 % en ekavica (variante serbia) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con código personalizado) |
+| Formato de pesos | safetensors (repo de 2,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la familia `bs_llm`, una arquitectura transformer propia entrenada desde cero sobre aproximadamente 20.000 millones de tokens de texto bosnio. La v5 no reinicia el entrenamiento: se inicializa desde `BH-Language-AI/bs-sft-1.2b-v4` y aplica una época de SFT de reparación. El conjunto de datos de esta fase consta de 61.073 ejemplos que suman 5,36 millones de tokens, con una mezcla compuesta por el SFT de v4 (excluyendo los ejemplos antiguos de `reading`), 25.901 ejemplos de cloze, 18.357 de opción múltiple con letras A–D y 2.000 variantes de la etiqueta `upit`. Los ejemplos de lectura y opción múltiple se extrajeron de artículos de `bs.wikipedia.org` que no forman parte del benchmark, con verificación de cero solapamiento con las frases de evaluación tras el filtrado.
+El modelo es un transformer causal de 1,2B parámetros con arquitectura y tokenizador propios, entrenado desde cero sobre 20.000 millones de tokens. La carga exige código remoto (`trust_remote_code=True`), lo que implica que la definición de la arquitectura viaja en el repositorio y no está cubierta por las clases estándar de Transformers. No se detallan en la información disponible el número de capas, dimensiones ocultas, mecanismo de atención ni innovaciones como decodificación especulativa o atención lineal.
 
-La configuración de entrenamiento emplea una tasa de aprendizaje de 1e-5, warmup de 200.000 pasos, optimizador AdamW, precisión bf16, batch de 4 con acumulación de gradiente de 2 y longitud de secuencia de 1024. El entrenamiento se ejecutó en una única GPU L40S de 46 GB durante 659 pasos, con un tiempo total de 477 segundos y un throughput de 11,3k tokens por segundo. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal en la información disponible.
+La fase v5 es un ajuste supervisado de reparación sobre v4: 61.073 ejemplos, 5,36 millones de tokens, una época, learning rate 1e-5 con warmup de 200.000 pasos, AdamW, precisión bf16, batch 4 con acumulación de gradiente 2 y secuencia de 1024. El entrenamiento se ejecutó en una única GPU L40S de 46 GB durante 659 pasos (477 segundos, ~11,3k tokens/s). La mezcla de datos combina el SFT de v4 (sin los ejemplos antiguos de `reading`), 25.901 ejercicios cloze, 18.357 de opción múltiple con letras A-D y 2.000 variantes de `upit`. Los ejemplos de lectura y opción múltiple se extrajeron de artículos de bs.wikipedia.org verificados sin solapamiento con las frases del benchmark. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto en bosnio con soporte de plantilla de chat y carga mediante `AutoModelForCausalLM`.
-- Clasificación de textos cortos en categorías predefinidas, con una precisión del 84,20 % en BosnianBench v3.1.
-- Respuesta a preguntas de opción múltiple con cuatro opciones (letras A–D), con una precisión del 39,53 % frente a un azar del 25 %.
-- Manejo de variantes dialectales ijekavica/ekavica, con un 91,50 % de acierto en la tarea específica del benchmark.
-- Clasificación temática sobre el corpus sib200, con un 83,33 % de acierto.
-- Uso de signos diacríticos del bosnio (č, ć, š, ž, đ), con un 71,00 % en la tarea correspondiente.
-- Soporte de tool calling / function calling, con un 73,67 % en la tarea `tool_call` del benchmark.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
+- Generación de texto en bosnio, con mejor dominio del registro ekavico que del ijekavico.
+- Clasificación de texto: 84,20 % en BosnianBench v3.1, la mejora más sólida de la versión (+4,40 puntos sobre v4).
+- Tool calling / function calling: 73,67 % en el benchmark, capacidad presente pero no mejorada respecto a v4.
+- Formato de opción múltiple (letras A-D): funcional pero con fuerte sesgo posicional hacia C y D.
+- Normalización de diacríticos: 71,00 % en la tarea `diacritics`.
+- Tareas de tema (topic_sib200): 83,33 %.
+- No se documentan capacidades de visión, audio, modo de razonamiento extendido ni agentes multi-paso.
 
 ## Casos de uso
 
-- Clasificación de consultas de atención al cliente: el modelo puede etiquetar tickets o mensajes entrantes en categorías predefinidas, aprovechando su 84,20 % de precisión en clasificación para enrutar solicitudes hacia el equipo adecuado en un sistema de gestión bosnio.
-- Moderación de contenido en foros bosnios: la capacidad de clasificación temática (83,33 % en sib200) permite filtrar o categorizar publicaciones por temática antes de su publicación.
-- Normalización ortográfica de textos: con un 71,00 % en la tarea de diacríticos, puede emplearse como paso de preprocesamiento para restaurar č, ć, š, ž y đ en corpus digitalizados sin acentos.
-- Asistente de comprensión lectora para materiales educativos: la mejora de 37,33 puntos en opción múltiple permite generar preguntas de elección múltiple sobre artículos de Wikipedia bosnia para plataformas de aprendizaje.
-- Integración en pipelines de agentes con tool calling: su 73,67 % en `tool_call` lo hace apto para prototipos de asistentes que invocan funciones externas (consultas a bases de datos, APIs de calendario) en entornos de habla bosnia.
-- Generación de texto asistida en redacción periodística local: el modelo puede producir borradores o resúmenes en bosnio estándar, aunque requiere revisión humana por su tendencia a la variante ekavica.
-- Investigación en procesamiento de lenguas eslavas del sur: sirve como baseline reproducible para experimentos de ajuste fino y evaluación con BosnianBench, dado que publica predicciones por ítem.
+- Clasificación de textos en bosnio: el modelo alcanza 84,20 % en clasificación y puede emplearse para etiquetar documentos, reseñas o consultas en pipelines de moderación o enrutamiento, aunque conviene validar el sesgo hacia la etiqueta `upit` en datos reales.
+- Etiquetado temático de corpus: con 83,33 % en topic_sib200, es adecuado para organizar colecciones documentales bosnias por tema en tareas de enriquecimiento de metadatos.
+- Normalización ortográfica de diacríticos: útil para limpiar texto bosnio procedente de foros o redes donde se omiten caracteres como č, ć, š o ž, con una precisión del 71 % que exige revisión humana.
+- Experimentación lingüística y académica: al ser un modelo from scratch de 1,2B con licencia Apache 2.0, sirve como base para estudiar el comportamiento de modelos pequeños en lenguas de bajos recursos y para reproducir el benchmark BosnianBench.
+- Generación de texto asistida en aplicaciones de nicho: redacción de borradores o resúmenes en bosnio donde el coste de inferencia importa, dado que el modelo cabe en GPUs de consumo con cuantización.
+- Integración en pipelines con tool calling: el 73,67 % en la tarea de llamadas a funciones permite prototipar asistentes que consulten APIs, siempre con validación de las llamadas generadas.
+- Fine-tuning posterior como base: al estar publicado en safetensors y con licencia permisiva, puede servir de punto de partida para ajustes específicos de dominio en bosnio.
 
 ## Benchmarks y rendimiento
 
-Resultados en BosnianBench v3.1 (mismo runner, decodificación greedy) comparando v4 y v5:
+Resultados en BosnianBench v3.1 (mismo runner, decodificación greedy), comparando v4 y v5:
 
-| Tarea | v4 | v5 | Δ |
+| Tarea | v4 | v5 | Delta |
 |---|---|---|---|
-| Overall (conjunto v3, 2.704 ítems) | 60,39 | 62,06 | +1,67 |
-| tool_call | 74,00 | 73,67 | −0,33 |
+| Overall (v3, 2.704 items) | 60,39 | 62,06 | +1,67 |
+| tool_call | 74,00 | 73,67 | -0,33 |
 | classification | 79,80 | 84,20 | +4,40 |
 | ijekavica | 88,75 | 91,50 | +2,75 |
 | topic_sib200 | 76,47 | 83,33 | +6,86 |
@@ -63,40 +62,39 @@ Resultados en BosnianBench v3.1 (mismo runner, decodificación greedy) comparand
 | reading_mc v3.1 (4 opciones, azar 25 %) | 2,20 | 39,53 | +37,33 |
 | reading cloze v3.1 (EM) | 0,67 | 2,33 | +1,66 |
 
-Referencias externas citadas por el autor: DeepSeek alcanza 84,97 % en la tarea de opción múltiple, y el baseline de cloze (palabra más frecuente de al menos 4 letras) es de 8,83 %, valor que v5 no supera. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+La propia model card matiza el dato de `reading_mc`: medido por generación da 39,53 %, pero por log-probabilidad del token de letra en la última posición da 26,18 %, y 26,69 % si se mide tras generar el separador. Las tres cifras están en torno al azar (25 %). El baseline de cloze (palabra más frecuente de cuatro o más letras) es 8,83 %, por encima del 2,33 % del modelo. Como referencia externa, la model card cita DeepSeek con 84,97 % en `reading_mc` y 0,00 % en cloze abierto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bf16, aproximadamente 2,8 GB de pesos más overhead de activaciones y caché KV; en cuantización de 8 bits, alrededor de 1,4 GB; en 4 bits, alrededor de 0,7 GB (estimación a partir del tamaño del repositorio de 2,8 GB).
-- GPU recomendadas: el modelo se entrenó en una NVIDIA L40S de 46 GB, pero por su tamaño cabe holgadamente en GPUs de consumo.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090) incluso en bf16; en 4 bits cabría en GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la vía documentada; para vLLM, llama.cpp u Ollama no hay confirmación en la información disponible, y el GGUF solo existe para v4 (Q4_K_M, Q8_0).
-- Latencia y throughput estimados: durante el entrenamiento se registraron 11,3k tokens por segundo en una L40S; no se publican cifras de inferencia.
+- VRAM estimada: en bf16 los pesos ocupan unos 2,8 GB; con cuantización de 8 bits en torno a 1,4 GB y en 4 bits alrededor de 0,7-0,9 GB, más overhead de activaciones y caché KV (no cuantificado en la información disponible).
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA L40S de 46 GB; para inferencia basta una GPU de consumo con 8 GB o más.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060 12 GB, RTX 4070 o RTX 4090, incluso en bf16.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` como vía principal; llama.cpp, Ollama o vLLM solo si se dispone de una conversión compatible, que no está publicada para v5 (el GGUF existente corresponde a v4).
+- Latencia y throughput: no se han publicado mediciones de inferencia; el dato de 11,3k tokens/s corresponde al entrenamiento, no a la generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | BosnianBench v3.1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bs-sft-1.2b-v5 | 1,2B | no disponible | Apache 2.0 | Hugging Face | Objeto de esta ficha; 62,06 en BosnianBench v3.1 |
-| bs-sft-1.2b-v4 | 1,2B | no disponible | Apache 2.0 | Hugging Face | Predecesor directo; 60,39 en BosnianBench v3.1; GGUF disponible |
-| DeepSeek (modelo no especificado) | no disponible | no disponible | no disponible | no disponible | Citado como referencia externa con 84,97 % en opción múltiple y 0,00 % en cloze abierto |
+| bs-sft-1.2b-v5 | 1,2B | no disponible | 62,06 overall | Apache 2.0 | Hugging Face |
+| bs-sft-1.2b-v4 | 1,2B | no disponible | 60,39 overall | Apache 2.0 | Hugging Face (incluye GGUF) |
+| DeepSeek (referencia citada) | no disponible | no disponible | 84,97 en reading_mc | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con otros modelos bosnios de tamaño similar en la información proporcionada.
+No se dispone de datos de otros modelos bosnios comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El corpus de preentrenamiento es un 93 % ekavica (proporción ijekavica/ekavica de 0,14 en 20.000 párrafos), por lo que el modelo se desenvuelve mejor en serbio que en bosnio estándar.
-- La tarea de cloze abierto no funciona: 2,33 % de exact match frente a un baseline de 8,83 %, por lo que el autor no la promociona.
-- Los respuestas de opción múltiple están sesgadas hacia las letras C y D (C: 326, D: 202, A: 36, B: 12 de 592), de modo que la precisión real es probablemente inferior al 39,53 % reportado.
-- El tool calling no mejoró respecto a v4 (73,67 frente a 74,00), ya que la mezcla de reparación no apuntaba a esa tarea.
-- No se ha regenerado GGUF para v5; los archivos GGUF existentes (Q4_K_M 57,10, Q8_0 58,58) corresponden a v4 y no son válidos para esta versión.
-- Riesgo de alucinación no cuantificado en la información disponible, pero esperable en un modelo de 1,2B entrenado con 20.000 millones de tokens.
-- Requiere `trust_remote_code=True` por su arquitectura personalizada, lo que implica ejecutar código del autor y revisarlo antes de usar en producción.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no documenta evaluaciones de seguridad, sesgo social ni robustez adversarial.
+- El corpus de preentrenamiento es 93 % ekavica (proporción ijekavica/ekavica de 0,14 sobre 20.000 párrafos), por lo que el modelo se desenvuelve mejor en serbio que en bosnio estándar.
+- Fuerte sesgo posicional en opción múltiple: de 592 generaciones, 326 eligieron C y 202 D, frente a 36 A y 12 B; la precisión real es probablemente inferior al 39,53 % reportado.
+- La comprensión lectora está en niveles de azar según las mediciones por log-probabilidad (26,18 % y 26,69 %), pese a la mejora aparente por generación.
+- El formato cloze abierto no funciona: 2,33 % de exact match frente a un baseline trivial de 8,83 %.
+- No hay GGUF regenerado para v5; quien necesite cuantización para llama.cpp u Ollama debe usar v4 o convertir los pesos por su cuenta.
+- La carga requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar el módulo antes de usarlo en producción.
+- Riesgo de alucinación inherente a un modelo de 1,2B entrenado con 20.000 millones de tokens; no se han publicado evaluaciones de factualidad.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni evaluaciones de seguridad o sesgos sociales más allá de los benchmarks lingüísticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v5
-- Modelo base (v4): https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v4
+- Modelo base: https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v4
 - Predicciones por ítem del benchmark: https://huggingface.co/datasets/BH-Language-AI/bosnianbench-retrieval
-- Artículos fuente de los ejemplos de lectura y opción múltiple: https://bs.wikipedia.org

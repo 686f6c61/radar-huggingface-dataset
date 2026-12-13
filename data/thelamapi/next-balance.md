@@ -2,63 +2,63 @@
 
 ## Resumen
 
-Next Balance es un artefacto de simulación publicado en Hugging Face por el usuario thelamapi bajo licencia Apache 2.0. No es un modelo de lenguaje ni una red neuronal entrenada con descenso de gradiente: es un paquete de control que compara dos estrategias (un PID fijo y un controlador adaptativo basado en mínimos cuadrados recursivos) para mantener una plataforma de elevación simulada a 0,5 m de altura mientras su carga y su fricción cambian en el tiempo. El repositorio tiene un tamaño de 0,0 GB, lo que sugiere que contiene únicamente scripts, datos de simulación y material de presentación, sin pesos de modelo en el sentido habitual.
+Next Balance es un controlador adaptativo para una plataforma de elevación simulada, no un modelo de lenguaje. Lo publica el usuario thelamapi en Hugging Face bajo licencia Apache 2.0 y su propósito es mantener una plataforma en 0,5 m de altura cuando cambian la carga (t≈4 s) y la fricción (t≈7 s). El repositorio compara un PID fijo con un controlador adaptativo que estima en línea la masa, la fricción viscosa y la fricción de Coulomb mediante mínimos cuadrados recursivos (RLS) sobre señales filtradas, y reescala su ley de control con esas estimaciones.
 
-El problema que aborda es el control robusto de un sistema de un grado de libertad con perturbaciones paramétricas: un cambio de carga alrededor de t≈4 s y un aumento de fricción alrededor de t≈7 s. La propuesta adaptativa estima en línea la masa, la fricción viscosa y la fricción de Coulomb mediante RLS sobre señales filtradas, y reescala su ley de control con esas estimaciones. El interés actual reside en que sirve como banco de pruebas reproducible y ligero para comparar control clásico frente a control adaptativo bajo condiciones estresadas, con métricas publicadas sobre 200 semillas por partición.
+El interés técnico está en la metodología de evaluación: 200 semillas por partición, las mismas perturbaciones para ambos controladores, búsquedas de rejilla de igual tamaño y coste para sintonizar las ganancias, y un port a JavaScript que se ejecuta en el navegador con paridad verificada frente a Node (diferencia absoluta máxima de 8,46e-14 en 6 ejecuciones fijas). Todo el trabajo es simulación; no se ha probado en una plataforma física.
 
-La relevancia es, por tanto, metodológica y educativa más que de producción: ofrece una comparación cuantitativa honesta (incluyendo los casos en los que el PID fijo gana) y un port a JavaScript que se ejecuta en el navegador con paridad numérica verificada frente a Node. No hay información sobre arquitectura de red neuronal, parámetros, contexto ni idiomas porque el artefacto no es un modelo generativo.
+Para desarrolladores e investigadores, el valor no está en un modelo preentrenado sino en una referencia reproducible de control adaptativo con planta 1-D rígida, retardo puro del actuador y ruido de sensor configurable. Conviene tratarlo como un artefacto de simulación y benchmarking de controladores, no como un componente listo para producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica: controlador de simulación (PID fijo frente a control adaptativo con RLS), planta de cuerpo rígido 1-D |
-| Parámetros totales | No disponible (no es un modelo neuronal; el estimador RLS mantiene un vector de 3 parámetros: masa, fricción viscosa, fricción de Coulomb) |
-| Parámetros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantización | No aplica |
-| Idiomas soportados | No disponible (la documentación está en inglés) |
+| Arquitectura | Controlador adaptativo con estimación RLS sobre una planta 1-D rígida simulada; se compara con un PID fijo |
+| Parámetros totales | no disponible (no es un modelo neuronal; las ganancias y parámetros de la planta se listan en la sección de método) |
+| Parámetros activos | no aplica |
+| Longitud de contexto | no aplica |
+| Tipos de cuantización | no aplica |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica; el repositorio contiene scripts de Python (`inference.py`), un port a JavaScript y material de presentación (`preview.png`, `replay.mp4`) |
+| Formato de pesos | no disponible (el repositorio contiene scripts de Python y un port a JavaScript; tamaño del repo 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La planta simulada es un cuerpo rígido de un grado de libertad con masa base de 2,0 kg, ecuación m(z̈+g) = u(t−delay) − c·ż − F·tanh(ż/0,01), paso de integración dt = 10 ms y fuerza limitada al intervalo [0, 400] N. Ambos controladores comparten un estimador α-β (α=0,3, β=0,05) y solo conocen la carga nominal; el resto de la dinámica debe inferirse o absorberse por realimentación.
+La planta simulada es un cuerpo rígido de 1-D: m(z̈+g) = u(t−delay) − c·ż − F·tanh(ż/0,01), con paso de integración de 10 ms, fuerza limitada a [0, 400] N y plataforma de 2,0 kg. Ambos controladores comparten un estimador α-β (α=0,3, β=0,05) y solo conocen la carga nominal. El PID fijo usa Kp=300, Ki=400, Kd=80 más una alimentación directa de la gravedad nominal. El controlador adaptativo aplica RLS (λ=0,99) sobre [m, c, F] con filtros de variable de estado (ω=10,0 rad/s) y la ley u = m̂(ωn²e − 2ζωn v + ki∫e + g) + ĉv, con ωn=6, ζ=0,7 y ki=30; F̂ se estima pero no se realimenta porque produce chattering con velocidad ruidosa. El retardo del actuador se proporciona al controlador para alinear su regresión. La consigna de 0,5 m se alcanza con una rampa de 1 s que empieza en t=0,5 s.
 
-El PID fijo usa Kp=300, Ki=400, Kd=80 más una alimentación directa de la gravedad nominal. El controlador adaptativo aplica RLS con factor de olvido λ=0,99 sobre el vector [m, c, F] usando filtros de variable de estado con ω=10,0 rad/s, y calcula u = m̂(ωn²e − 2ζωn v + ki∫e + g) + ĉv con ωn=6, ζ=0,7 y ki=30. La fricción de Coulomb se estima pero no se realimenta porque produce chatter con velocidad ruidosa. El retardo del actuador se proporciona al controlador para alinear la regresión, lo que constituye una dependencia explícita del método. Ambos conjuntos de ganancias provienen de búsquedas en rejilla del mismo tamaño y coste (IAE + 0,5·energía) sobre 40 semillas de ajuste, con semillas de test disjuntas. No hay entrenamiento con datos reales ni plataforma física: todo el resultado es simulación ejecutada en NVIDIA L4.
+No hay entrenamiento en el sentido de aprendizaje profundo: las ganancias de ambos controladores provienen de búsquedas de rejilla del mismo tamaño y coste (IAE + 0,5·energía) sobre 40 semillas de sintonización, con semillas de test disjuntas. La innovación destacable es la doble implementación (Python y JavaScript) con verificación de paridad numérica, que permite reproducir los experimentos en el navegador.
 
 ## Capacidades
 
-- Simulación de una plataforma de elevación 1-D con objetivo de 0,5 m aproximado mediante una rampa de 1 s que comienza en t = 0,5 s.
-- Comparación lado a lado de un PID fijo y un controlador adaptativo bajo las mismas perturbaciones y semillas.
+- Control de regulación de altura de una plataforma simulada con consigna de 0,5 m.
 - Estimación en línea de masa, fricción viscosa y fricción de Coulomb mediante RLS con filtros de variable de estado.
-- Configuración de escenarios: cambio de carga, retardo del actuador, ruido de sensor y fricción.
-- Ejecución en navegador mediante un port línea a línea a JavaScript, con paridad verificada frente a Node (diferencia absoluta máxima de 8,46e-14 en 6 ejecuciones fijas).
-- Ejecución por línea de comandos con `python inference.py --dm 8 --delay 4 --noise 0.003` para imprimir métricas de ambos controladores, y `--selftest` para autocomprobación.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües.
+- Adaptación a cambios de carga (incluida retirada de carga) y a incrementos de fricción durante la simulación.
+- Robustez configurable frente a retardo del actuador y ruido de sensor.
+- Comparación pareada con un PID fijo bajo las mismas perturbaciones.
+- Ejecución en navegador mediante un port a JavaScript con paridad verificada frente a Node.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Docencia de teoría de control: el repositorio permite mostrar en clase la diferencia entre control clásico y adaptativo con métricas reproducibles y un espacio interactivo en el que el alumnado modifica carga, retardo, ruido y fricción y vuelve a ejecutar ambos controladores en el navegador.
-- Validación de metodología de comparación: sirve como plantilla para diseñar experimentos con semillas de ajuste y test disjuntas, mismo presupuesto de búsqueda de ganancias y perturbaciones idénticas para ambos controladores, evitando comparaciones sesgadas.
-- Prototipado rápido de leyes de control: el script `inference.py` permite sustituir la ley adaptativa o el PID y evaluar el efecto sobre desviación máxima, tiempo de establecimiento y energía de control sin montar una planta física.
-- Análisis de robustez frente a retardo: la partición de estrés incluye 88 escenarios con retardo ≥40 ms, lo que permite estudiar cómo se degrada cada controlador y en qué rango el adaptativo mantiene la tasa de establecimiento (82% frente a 51% del PID).
-- Estudio del chatter en estimación de fricción de Coulomb: el diseño documenta explícitamente que F̂ no se realimenta por chatter con velocidad ruidosa, lo que constituye un caso práctico para analizar técnicas de filtrado y anti-windup.
-- Material de referencia para portar simulaciones a JavaScript: la verificación de paridad numérica entre Python/Node y el navegador es un ejemplo concreto de cómo validar un port antes de publicarlo como demo interactiva.
-- Evaluación de compromisos entre establecimiento y energía: los datos de energía de control (0,052 kN²·s adaptativo frente a 0,061 kN²·s PID en nominal) permiten discutir el coste energético de estrategias con tiempos de establecimiento más largos.
+- Docencia de control adaptativo: el espacio de Hugging Face permite al alumno modificar carga, retardo, ruido y fricción y ver ambos controladores re-ejecutarse en el navegador, lo que ilustra en vivo la diferencia entre realimentación fija y estimación en línea.
+- Validación de metodología de benchmarking: las 200 semillas por partición con perturbaciones idénticas para ambos controladores y búsquedas de rejilla de igual coste sirven como plantilla para comparaciones justas en otros lazos de control.
+- Prototipado de leyes de control antes de pasar a hardware: el script `inference.py` permite barrer condiciones (`--dm`, `--delay`, `--noise`) y descartar configuraciones antes de invertir en una plataforma física.
+- Estudio de estimación de fricción: el modelo separa fricción viscosa y de Coulomb, lo que permite analizar qué componente explica el fallo de un PID fijo en escenarios de carga pesada o retirada de carga.
+- Análisis de compromiso entre tiempo de establecimiento y energía de control: los resultados muestran que el adaptativo tarda más en establecerse (5,03 s frente a 1,97 s en nominal) pero gasta menos energía (0,052 frente a 0,061 kN²·s), un caso útil para discutir criterios de diseño.
+- Pruebas de robustez frente a retardo: la partición de estrés con retardo ≥40 ms (88 escenarios) permite estudiar la degradación del PID (51% establecido) frente al adaptativo (82%).
+- Referencia para portar controladores a JavaScript: la verificación de paridad (diferencia máxima 8,46e-14) es un ejemplo de cómo validar una implementación web frente a la de referencia.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre escenarios reservados (200 semillas por partición, mismas perturbaciones para ambos controladores):
+Resultados en escenarios retenidos (200 semillas por partición, mismas perturbaciones para ambos controladores):
 
-| Split | Controlador | Desviación máxima tras cambio de carga, media / p90 (m) | Tiempo de establecimiento, mediana (s) | Establecido | Energía de control (kN²·s) |
+| Partición | Controlador | Desviación máxima tras cambio de carga, media / p90 (m) | Tiempo de establecimiento, mediana (s) | Establecido | Energía de control (kN²·s) |
 |---|---|---:|---:|---:|---:|
 | nominal | PID fijo | 0,144 / 0,283 | 1,97 | 81% | 0,061 |
 | nominal | Adaptativo (Next Balance) | 0,140 / 0,263 | 5,03 | 96% | 0,052 |
-| stress | PID fijo | 0,286 / 0,540 | 2,19 | 68% | 0,098 |
-| stress | Adaptativo (Next Balance) | 0,292 / 0,504 | 5,10 | 90% | 0,094 |
+| estrés | PID fijo | 0,286 / 0,540 | 2,19 | 68% | 0,098 |
+| estrés | Adaptativo (Next Balance) | 0,292 / 0,504 | 5,10 | 90% | 0,094 |
 
-Desglose de la partición de estrés por condición (desviación máxima media en m y tasa de establecimiento):
+Partición de estrés por condición (desviación máxima media en m, tasa de establecimiento):
 
 | Condición | n | PID | Adaptativo | PID establecido | Adaptativo establecido |
 |---|---:|---:|---:|---:|---:|
@@ -67,33 +67,43 @@ Desglose de la partición de estrés por condición (desviación máxima media e
 | long_delay (≥40 ms) | 88 | 0,447 | 0,359 | 51% | 82% |
 | high_noise (>2 mm) | 143 | 0,294 | 0,310 | 65% | 90% |
 
-Victorias emparejadas (adaptativo mejor en el mismo escenario): desviación máxima nominal 86/200, desviación máxima en estrés 69/200 y energía en estrés 148/200. El tiempo de establecimiento se mide desde el cambio de carga hasta la última salida de la banda de ±1 cm (el cambio posterior de fricción cuenta); las ejecuciones que salen de la banda en los últimos 0,5 s se consideran no establecidas.
+Victorias pareadas (adaptativo mejor en el mismo escenario): desviación máxima nominal 86/200, desviación máxima en estrés 69/200, energía en estrés 148/200. El tiempo de establecimiento se mide desde el cambio de carga hasta la última salida de la banda de ±1 cm (el cambio de fricción posterior cuenta); las ejecuciones que salen de la banda en los últimos 0,5 s cuentan como no establecidas.
 
 ## Requisitos de hardware
 
-- No se requieren GPU para la inferencia: la simulación es de cuerpo rígido 1-D con paso de 10 ms y se ejecuta en CPU sin dificultad.
-- Los resultados publicados se generaron en NVIDIA L4, pero no se especifica que la GPU sea necesaria para reproducirlos.
-- El port a JavaScript se ejecuta íntegramente en el navegador del usuario, sin backend.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU; no se publican cifras de latencia ni throughput.
-- Opciones de despliegue: ejecución local con Python (`inference.py`) y despliegue como Hugging Face Space para uso interactivo en navegador. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- El modelo no requiere GPU para inferencia: la simulación se ejecuta en CPU y el port a JavaScript corre en el navegador.
+- Los resultados publicados se generaron en una NVIDIA L4, según la model card.
+- Cabe en cualquier GPU de consumo y en equipos sin GPU dedicada; no hay requisitos de VRAM relevantes.
+- Despliegue: script `inference.py` en local (`python inference.py --dm 8 --delay 4 --noise 0.003` para imprimir métricas de ambos controladores; `--selftest` para la autocomprobación) y el Space de Hugging Face para ejecución interactiva en el navegador.
+- Latencia y throughput: no disponibles; al ser una simulación de 10 ms de paso, el coste por ejecución es bajo, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. Next Balance no es un modelo de lenguaje ni una red neuronal entrenada, por lo que no existen alternativas comparables en términos de parámetros, contexto o benchmarks de NLP. Como referencia metodológica, la comparación relevante es interna: PID fijo frente a controlador adaptativo RLS, cuyos resultados se detallan en la sección de benchmarks.
+| Aspecto | Next Balance (adaptativo) | PID fijo (línea base del repo) | Controladores adaptativos clásicos (MRAC, STR) |
+|---|---|---|---|
+| Tipo | Controlador con RLS en línea sobre planta 1-D | Controlador proporcional-integral-derivativo | Familia de control adaptativo por modelo de referencia o autoajuste |
+| Parámetros | Ganancias fijas ωn=6, ζ=0,7, ki=30; RLS λ=0,99 | Kp=300, Ki=400, Kd=80 | Depende de la implementación |
+| Contexto / alcance | Plataforma 1-D, retardo puro, fuerza limitada | Misma planta | Varía |
+| Rendimiento | 96% establecido en nominal, 90% en estrés | 81% nominal, 68% estrés | No disponible |
+| Licencia | Apache 2.0 | Apache 2.0 (mismo repo) | Varía |
+| Disponibilidad | Repo y Space públicos | Incluido en el repo | No disponible |
+
+No se han identificado en la información proporcionada otros modelos o controladores publicados directamente comparables; la comparación con MRAC y STR es genérica y no se apoya en datos del repositorio.
 
 ## Limitaciones y advertencias
 
-- Modelo de cuerpo rígido 1-D: no contempla flexibilidad estructural, dinámica del actuador más allá de un retardo puro ni sesgo de sensor.
-- El controlador adaptativo recibe el valor del retardo del actuador; con un retardo desconocido sería necesario estimarlo, lo que no se ha evaluado.
-- Todos los resultados provienen de simulación; no se ha probado en una plataforma física.
-- En `heavy_load_change` el PID fijo obtiene menor desviación máxima media (0,322 m frente a 0,406 m), y en `high_noise` también (0,294 m frente a 0,310 m), aunque el adaptativo establece más casos.
-- El tiempo de establecimiento del adaptativo es sustancialmente mayor (mediana de 5,03 s frente a 1,97 s en nominal), lo que puede ser inaceptable en aplicaciones que prioricen respuesta rápida.
-- La fricción de Coulomb se estima pero no se realimenta por chatter con velocidad ruidosa; esto limita la compensación efectiva de esa componente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni idiomas especificados, lo que indica ausencia de validación por parte de la comunidad.
-- No hay información sobre sesgos, alucinación o restricciones adicionales de licencia más allá de Apache 2.0, que permite uso comercial con atribución y sin garantías.
-- La fecha de creación indicada (2026-11-19) es posterior a la fecha habitual de consulta; conviene verificar la vigencia del artefacto antes de citarlo.
+- Modelo de cuerpo rígido 1-D: no incluye flexibilidad estructural, dinámica del actuador más allá del retardo puro ni sesgo del sensor.
+- El controlador adaptativo recibe el retardo del actuador como dato; un retardo desconocido requeriría estimación adicional.
+- Todos los resultados son de simulación en una NVIDIA L4; no se ha probado en una plataforma física.
+- En carga pesada (dm>4 kg) el PID obtiene menor desviación máxima media que el adaptativo (0,322 frente a 0,406 m), aunque el adaptativo se establece con más frecuencia (88% frente a 73%).
+- El adaptativo tarda más en establecerse que el PID (5,03 s frente a 1,97 s en nominal), lo que puede ser inaceptable en lazos con requisitos de respuesta rápida.
+- La estimación de fricción de Coulomb no se realimenta por chattering con velocidad ruidosa; en sistemas con velocidad muy ruidosa esta componente queda sin aprovechar.
+- No es un modelo de lenguaje: no admite prompts, generación de texto ni tool calling; cualquier expectativa en ese sentido es un error de categoría.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene conservar los avisos de licencia y no atribuir al autor resultados no verificados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thelamapi/Next-Balance
 - Space interactivo: https://huggingface.co/spaces/thelamapi/Next-Balance
+- Vídeo de repetición: replay.mp4 (referenciado en la model card del repositorio)
+- Imagen de previsualización: preview.png (referenciada en la model card del repositorio)

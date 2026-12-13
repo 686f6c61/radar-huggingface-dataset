@@ -1,79 +1,88 @@
 # leeyunjai/edge-lab
 
 ## Resumen
-edge-lab es un repositorio de modelos agregados publicado por el usuario leeyunjai en Hugging Face, concebido como soporte de un programa educativo de inteligencia artificial que funciona sin conexion a internet en PCs con Windows AI PC. No se trata de un unico modelo entrenado por el autor, sino de una coleccion de pesos ya convertidos a formatos de inferencia en el borde (OpenVINO IR y ONNX) que cubren vision por computador, vision-lenguaje, embeddings, OCR, reconocimiento de voz y sintesis de voz. El proyecto asociado se aloja en el repositorio de GitHub themakerrobot/edge-lab.
 
-El interes practico del repositorio reside en su caracter de empaquetado listo para ejecucion local: todos los componentes estan preconvertidos para aceleracion en CPU/GPU Intel mediante OpenVINO y para ejecucion portable mediante ONNX, lo que elimina el trabajo de conversion que normalmente exige desplegar un pipeline multimodal en un equipo de escritorio. El tamano del repositorio es de 9,3 GB y las descargas registradas son cero, con dos likes, lo que indica una publicacion reciente y de nicho.
+`leeyunjai/edge-lab` es un repositorio de modelos de inferencia local orientado a la educación, mantenido por el usuario leeyunjai y vinculado al proyecto de código abierto [edge-lab](https://github.com/themakerrobot/edge-lab). No se trata de un modelo único, sino de una colección de artefactos preconvertidos a OpenVINO IR y ONNX que el proyecto utiliza para impartir prácticas de IA sin conexión a internet. El repositorio agrupa detectores de rostro, segmentación de fondo, estimación de profundidad, un VLM (Gemma 3 4B en INT4), embeddings multilingües, un modelo de reconocimiento de voz y un sintetizador de voz, entre otros componentes.
 
-La licencia no es unica: cada carpeta tiene su propia licencia, declarada como "per-folder" en los metadatos del modelo. Conviven componentes Apache-2.0, MIT, Gemma Terms of Use y OpenRAIL-M, de modo que cualquier uso comercial debe revisarse carpeta por carpeta. No se dispone de informacion sobre arquitecturas internas, parametros, contexto o idiomas de los componentes mas alla de los nombres de los modelos base citados en la model card.
+La relevancia de este repositorio es logística más que algorítmica: centraliza los pesos que un pipeline educativo descarga mediante `tools/fetch_models.py` y empaqueta en distribuciones (`release/`) listas para ejecutar. El tamaño del repositorio (23,4 GB) refleja la suma de todos esos artefactos, no el de un modelo individual. La licencia es heterogénea: cada carpeta declara su propia licencia (Apache-2.0, MIT, Gemma Terms of Use, FunASR Model License 1.1 y OpenRAIL-M), de ahí la etiqueta `per-folder` y el enlace a un fichero `NOTICE` en el repositorio de GitHub.
+
+No hay información publicada sobre arquitectura propia, número de parámetros del conjunto ni longitud de contexto. Los datos disponibles describen los componentes individuales, no un modelo entrenado por el autor. Cualquier evaluación de capacidades debe hacerse componente a componente, consultando las fichas originales de cada modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | coleccion heterogenea de modelos (CNN de vision, VLM, embeddings, ASR, TTS); no disponible por componente |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE unico) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 en el componente `tts-int8/`; resto sin especificar |
-| Idiomas soportados | no disponible |
-| Licencia | por carpeta: Apache-2.0, MIT, Gemma Terms of Use, OpenRAIL-M |
-| Formato de pesos | OpenVINO IR y ONNX |
+| Arquitectura | Colección heterogénea: CNN (MobileNetV2, MobileNetV3-Small, U2Net, SR-1032), transformer multimodal (Gemma 3 4B), encoder de frases (multilingual-e5-small), ASR (SenseVoiceSmall), TTS (Supertonic 3), VAD (Silero) |
+| Parametros totales | No disponible (agregado de varios modelos; Gemma 3 4B aporta ~4B, el resto son modelos pequeños) |
+| Parametros activos | No aplica (no es un MoE) |
+| Longitud de contexto | No disponible a nivel de repositorio; depende del componente (Gemma 3 4B tiene su propia ventana, no especificada aquí) |
+| Tipos de cuantizacion | INT4 (Gemma 3 4B), INT8 (multilingual-e5-small, SenseVoiceSmall, Supertonic 3), FP32/FP16 en los artefactos OpenVINO IR y ONNX restantes |
+| Idiomas soportados | No disponible a nivel de repositorio; multilingual-e5-small es multilingüe, SenseVoiceSmall cubre varios idiomas asiáticos y europeos según su ficha original |
+| Licencia | Por carpeta (`per-folder`): Apache-2.0, MIT, Gemma Terms of Use, FunASR Model License 1.1, OpenRAIL-M |
+| Formato de pesos | OpenVINO IR, ONNX (y artefactos auxiliares de MediaPipe) |
 
 ## Arquitectura y entrenamiento
-El repositorio no documenta arquitecturas propias ni procesos de entrenamiento: agrupa artefactos de inferencia derivados de modelos de terceros. Segun la model card, las carpetas contienen los siguientes componentes: `face/` con deteccion de rostro, edad y genero, expresion y orientacion de cabeza procedentes de Open Model Zoo; `mask/` con un clasificador de mascarilla construido sobre el embedder MediaPipe MobileNetV3-Small; `mediapipe/` con malla facial y gestos de mano; `gan/` con eliminacion de fondo (U2Net), superresolucion (SR-1032) y profundidad (Depth Anything V2 Small); `vlm/` con Gemma 3 para responder preguntas sobre imagenes; `embed/` con multilingual-e5-small para busqueda sobre documentos; `backbone/` con MobileNetV2 como extractor de caracteristicas; `code/` con easyocr para reconocimiento de texto; `stt/` con Whisper para reconocimiento de voz; y `tts/` y `tts-int8/` con Supertonic 3 para sintesis de voz.
 
-La innovacion tecnica no esta en el entrenamiento sino en la preparacion para el borde: la mayoria de los componentes se han convertido a OpenVINO IR y ONNX, formatos que permiten ejecucion en CPU Intel sin dependencias de frameworks de entrenamiento y con aceleracion especifica para NPU/GPU integradas de los AI PC. No hay informacion sobre volumen de datos, composicion de datasets ni tecnicas de alineacion (RLHF/DPO) para ninguno de los componentes.
+El repositorio no entrena modelos propios: redistribuye pesos de terceros ya entrenados y, en algunos casos, convertidos y cuantizados por el autor. La estructura por carpetas refleja la función de cada artefacto: `face/` contiene detectores y clasificadores de Open Model Zoo (detección facial, edad/género, expresión, orientación de cabeza, reidentificación `reidentification-0095`); `mask/` combina un embedder MediaPipe MobileNetV3-Small con un clasificador propio para detección de mascarilla; `mediapipe/` aporta face mesh y landmarks de mano/postura; `gan/` incluye U2Net para eliminación de fondo, SR-1032 para superresolución y Depth Anything V2 Small para profundidad; `vlm/` empaqueta Gemma 3 4B en INT4; `embed/` contiene multilingual-e5-small en INT8; `backbone/` expone MobileNetV2 como extractor de características para cuadernos didácticos; `code/` integra easyocr; `stt-sv/` combina SenseVoiceSmall INT8 con Silero VAD bajo sherpa-onnx; y `tts-int8/` y `tts/` contienen Supertonic 3 en INT8 y en su versión original.
+
+No se documentan en la información disponible detalles sobre datasets de entrenamiento, número de tokens, procesos de RLHF/DPO ni innovaciones técnicas propias. Las conversiones a OpenVINO IR y ONNX y las cuantizaciones INT4/INT8 son el principal valor técnico añadido por el autor, junto con la integración en un pipeline de instalación (`setup_deploy.ps1`) y empaquetado (`release/`).
 
 ## Capacidades
-- Deteccion y analisis facial: localizacion de rostros, estimacion de edad y genero, clasificacion de expresion y orientacion de la cabeza.
-- Clasificacion de mascarilla facial mediante un embedder MobileNetV3-Small de MediaPipe y un clasificador asociado.
-- Malla facial con estimacion de distancia y orientacion, y reconocimiento de gestos de mano mediante MediaPipe.
-- Vision-lenguaje: respuesta a preguntas sobre imagenes con Gemma 3, incluyendo descripcion de fotografias.
-- Segmentacion y mejora de imagen: eliminacion de fondo con U2Net, superresolucion con SR-1032 y estimacion de profundidad monoculo con Depth Anything V2 Small.
-- Embeddings de frases multilingues con multilingual-e5-small, orientados a recuperacion de informacion sobre materiales locales.
-- Extraccion de caracteristicas con MobileNetV2 como backbone para tareas de aprendizaje supervisado por el usuario.
-- Reconocimiento optico de caracteres con easyocr.
-- Reconocimiento automatico de voz con Whisper.
-- Sintesis de voz con Supertonic 3, en version original y en variante INT8 para instalacion.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+
+- Detección y análisis facial: rostro, edad y género, expresión, orientación de cabeza y reidentificación (carpeta `face/`).
+- Detección de mascarilla quirúrgica mediante embedder MobileNetV3-Small más clasificador (`mask/`).
+- Face mesh con estimación de distancia y orientación, landmarks de mano y postura (`mediapipe/`).
+- Eliminación de fondo con U2Net, superresolución con SR-1032 y estimación de profundidad con Depth Anything V2 Small (`gan/`).
+- Respuesta visual a preguntas (VQA) con Gemma 3 4B en INT4 (`vlm/`).
+- Embeddings de frases multilingües con multilingual-e5-small INT8 para búsqueda y recuperación aumentada (`embed/`).
+- Extracción de características genéricas con MobileNetV2 (`backbone/`).
+- Reconocimiento óptico de caracteres con easyocr (`code/`).
+- Reconocimiento de voz con SenseVoiceSmall INT8 y detección de actividad de voz con Silero VAD sobre sherpa-onnx (`stt-sv/`).
+- Síntesis de voz con Supertonic 3 INT8 (`tts-int8/`).
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
-- Aula de IA sin conectividad: el conjunto de modelos permite montar un programa educativo completo en un PC Windows AI PC sin acceso a internet, usando OpenVINO para ejecutar en CPU/NPU integradas y evitando enviar datos de alumnos a servicios externos.
-- Analisis de presencia y atencion en el aula: la carpeta `face/` permite detectar rostros y estimar orientacion de cabeza para experimentos didacticos sobre vision por computador, siempre con consentimiento y finalidad educativa.
-- Descripcion de imagenes para accesibilidad: la carpeta `vlm/` con Gemma 3 posibilita generar descripciones de fotografias en local, util en actividades de apoyo a personas con discapacidad visual dentro de un entorno controlado.
-- Recuperacion documental sobre apuntes: la carpeta `embed/` con multilingual-e5-small permite indexar materiales del curso y responder consultas por similitud semantica sin salir del equipo.
-- Digitalizacion de material impreso: la carpeta `code/` con easyocr sirve para extraer texto de fichas y libros escaneados y alimentar los indices de busqueda anteriores.
-- Transcripcion de clases y generacion de locuciones: las carpetas `stt/` con Whisper y `tts-int8/` con Supertonic 3 permiten transcribir audio de clase y producir narraciones sinteticas para materiales de repaso.
-- Edicion de imagen para proyectos escolares: las carpetas `gan/` ofrecen eliminacion de fondo, reescalado y mapas de profundidad para talleres de fotografia computacional.
-- Prototipado de aprendizaje supervisado: la carpeta `backbone/` con MobileNetV2 permite a estudiantes entrenar un clasificador propio sobre caracteristicas precalculadas, con coste computacional bajo.
+
+- Aula de IA sin conexión: el docente instala el paquete con `setup_deploy.ps1`, que descarga todos los artefactos salvo `tts/` y `release/`, y los alumnos ejecutan prácticas de visión, voz y VQA en local sin depender de la nube.
+- Distribución offline para entornos restringidos: `release/latest.json` y los zips de `release/` permiten desplegar el conjunto completo en equipos sin acceso a internet, útil en laboratorios escolares o instalaciones aisladas.
+- Demostración de VQA con Gemma 3 4B INT4: el componente `vlm/` permite construir una práctica de pregunta-respuesta sobre imágenes con un modelo de 4B parámetros cuantizado a INT4, viable en hardware de gama media.
+- Búsqueda semántica local: `embed/` con multilingual-e5-small INT8 sirve para indexar apuntes o documentación y responder consultas por similitud sin salir del equipo.
+- Transcripción y subtitulado de clases: la combinación de SenseVoiceSmall INT8 con Silero VAD en `stt-sv/` permite segmentar voz y transcribir grabaciones localmente.
+- Lectura de documentos escaneados: `code/` con easyocr extrae texto de imágenes y PDFs rasterizados en un flujo educativo de digitalización.
+- Procesado de imagen para prácticas de visión: `gan/` (U2Net, SR-1032, Depth Anything V2 Small) cubre ejercicios de segmentación, superresolución y profundidad monocular.
+- Análisis de presencia y expresión en el aula: `face/` y `mediapipe/` permiten experimentar con detección facial, landmarks y reidentificación en un contexto controlado.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- Almacenamiento: el repositorio completo ocupa 9,3 GB; la instalacion descarga todas las carpetas excepto `tts/`, segun la model card.
-- VRAM estimada para inferencia: no disponible de forma desagregada por componente; al tratarse de modelos pequenos (MobileNetV2/V3, U2Net, Depth Anything V2 Small, multilingual-e5-small) y de Whisper, es esperable que la mayoria quepa en memoria unificada de un AI PC, pero no se aportan cifras.
-- GPU recomendadas: el objetivo declarado son PCs con Windows AI PC, es decir, CPUs Intel con GPU/NPU integradas y soporte OpenVINO; no se especifican modelos discretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, previsiblemente, dado el perfil de los componentes y la orientacion a hardware integrado; no se confirma con mediciones.
-- Opciones de despliegue: OpenVINO Runtime para los artefactos IR y ONNX Runtime para los artefactos ONNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+
+- VRAM estimada: no disponible a nivel agregado. Como referencia, Gemma 3 4B en INT4 requiere aproximadamente 2,5–3 GB de VRAM solo para pesos; el resto de componentes son modelos pequeños (MobileNet, U2Net, SenseVoiceSmall INT8, Supertonic 3 INT8) que caben en pocos cientos de MB.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una GPU consumer con 6–8 GB (RTX 3060, RTX 4060) debería alojar el componente VLM en INT4; el resto de artefactos puede ejecutarse en CPU.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060/4060 o superiores para el bloque VLM; los modelos pequeños funcionan en CPU.
+- Opciones de despliegue: OpenVINO Runtime (formato nativo de los artefactos IR), ONNX Runtime, sherpa-onnx para ASR y VAD, y el propio pipeline del proyecto edge-lab.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. El repositorio no es un modelo unico sino un paquete de componentes de terceros, por lo que una comparativa directa exigiria comparar cada carpeta con su modelo de origen (Gemma 3, Whisper, easyocr, multilingual-e5-small, Depth Anything V2 Small, U2Net, MobileNetV2), para los cuales no se aportan datos de rendimiento en la informacion disponible.
+
+No disponible. `edge-lab` no es un modelo único sino un repositorio agregador de artefactos de terceros, por lo que una comparativa directa exigiría comparar cada componente con su alternativa correspondiente (por ejemplo, Gemma 3 4B frente a Qwen2.5-VL 3B, o SenseVoiceSmall frente a Whisper Small), datos que no se proporcionan en la información disponible.
 
 ## Limitaciones y advertencias
-- Licencia fragmentada: cada carpeta tiene su propia licencia (Apache-2.0, MIT, Gemma Terms of Use, OpenRAIL-M); el uso comercial requiere revision juridica individualizada y el cumplimiento de los terminos de Gemma y de las restricciones de OpenRAIL-M en `tts/` y `tts-int8/`.
-- Ausencia de datos tecnicos: no se publican parametros, contexto, idiomas ni benchmarks, lo que impide evaluar calidad y limites con rigor.
-- Riesgo de sesgo en los modelos faciales: la estimacion de edad, genero y expresion a partir de modelos de Open Model Zoo puede presentar sesgos demograficos y no debe usarse para decisiones sobre personas.
-- Riesgo de alucinacion en el componente VLM (Gemma 3) al describir imagenes, especialmente con imagenes ambiguas o de baja calidad.
-- Privacidad: el procesamiento de rostros, voz y documentos es local, lo que reduce la exposicion, pero exige politicas claras de consentimiento y retencion en entornos educativos.
-- Idiomas: no se especifica cobertura linguistica; el componente de embeddings es multilingue por su modelo base, pero el resto no declara idiomas.
-- Madurez: cero descargas y dos likes en el momento de la consulta; el proyecto depende de un repositorio externo de GitHub y de la continuidad del autor.
-- Formatos atados a OpenVINO/ONNX: la ejecucion fuera de ese ecosistema requerira reconversion de los pesos.
+
+- Licencia heterogénea: cada carpeta tiene su propia licencia; es obligatorio revisar el fichero `NOTICE` del repositorio de GitHub antes de cualquier uso, especialmente para uso comercial.
+- El componente `vlm/` (Gemma 3 4B) se rige por los Gemma Terms of Use, con restricciones de uso distintas a Apache-2.0.
+- `tts-int8/` y `tts/` están bajo OpenRAIL-M, que impone restricciones de uso; además, `tts-int8/` incluye un `MODIFICATIONS.md` que documenta cambios respecto al original.
+- `stt-sv/` incluye SenseVoiceSmall bajo FunASR Model License 1.1, con condiciones propias distintas a las del VAD de Silero (MIT).
+- El repositorio no publica métricas de sesgo, alucinación ni evaluación de calidad para ninguno de sus componentes.
+- No se documentan idiomas soportados ni cobertura lingüística a nivel agregado; debe consultarse cada modelo original.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- El tamaño total de 23,4 GB implica un coste de descarga y almacenamiento considerable para un uso educativo.
+- Al ser artefactos convertidos y cuantizados por un tercero, pueden existir degradaciones de precisión respecto a los pesos originales no documentadas.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/leeyunjai/edge-lab
 - Proyecto edge-lab en GitHub: https://github.com/themakerrobot/edge-lab
-- Aviso de licencias: https://github.com/themakerrobot/edge-lab/blob/main/NOTICE
-- Modelo complementario easydetect (Apache-2.0): https://huggingface.co/leeyunjai/easydetect
+- Fichero de licencias (NOTICE): https://github.com/themakerrobot/edge-lab/blob/main/NOTICE
+- Repositorio complementario easydetect: https://huggingface.co/leeyunjai/easydetect

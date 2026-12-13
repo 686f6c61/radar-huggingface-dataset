@@ -136,5 +136,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "WhatsApp Web Voice Notes to Text, AI & MCP | Kaption AI",
+      "url": "https://kaptionai.com/",
+      "snippet": "Read voice notes instead of listening to them. Kaption transcribes WhatsApp Web audio, summarizes chats and connects WhatsApp …"
+    },
+    {
+      "title": "The best WhatsApp Web extension, now on your desktop. - kaptionai…",
+      "url": "https://kaptionai.com/desktop/",
+      "snippet": "Voice-note transcripts, live translation, reminders, snooze and the rest of your Kaption tools for WhatsApp Web, now in a native …"
+    },
+    {
+      "title": "Kaption AI",
+      "url": "https://app.kaptionai.com/",
+      "snippet": "Kaption AI requires installation as a Progressive Web App for full functionality. INSTALL PWA3"
+    },
+    {
+      "title": "Kaption MCP",
+      "url": "https://mcp.kaptionai.com/",
+      "snippet": "★ Recommended Works with any AI tool. Easy setup — just add the connection URL. Compatible with Claude, ChatGPT, Cursor, …"
+    }
+  ]
 }

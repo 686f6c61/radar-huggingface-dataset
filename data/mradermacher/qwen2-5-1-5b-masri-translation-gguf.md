@@ -2,89 +2,90 @@
 
 ## Resumen
 
-El modelo `qwen2.5-1.5b-masri-translation-GGUF` es una cuantización en formato GGUF del modelo base `rodinaahmed30/qwen2.5-1.5b-masri-translation`, un ajuste fino de Qwen2.5-1.5B orientado a traducción al dialecto masri (árabe egipcio). El trabajo de cuantización lo ha realizado mradermacher, un publicador habitual de versiones GGUF de modelos open source, y el modelo base lo ha desarrollado el usuario rodinaahmed30. El resultado es un conjunto de ficheros GGUF listos para su uso con llama.cpp y herramientas compatibles.
+El modelo `qwen2.5-1.5b-masri-translation-GGUF` es una cuantizacion en formato GGUF del modelo `rodinaahmed30/qwen2.5-1.5b-masri-translation`, un ajuste fino de Qwen2.5-1.5B orientado a traduccion al dialecto masri (arabe egipcio). La cuantizacion la ha realizado mradermacher, un conocido publicador de versiones GGUF de modelos abiertos, a partir de los pesos originales en transformers. El modelo base subyacente es Qwen2.5-1.5B, un transformer decoder-only de 1.543.714.304 parametros (1,54 mil millones), desarrollado originalmente por Alibaba Qwen.
 
-El modelo hereda la arquitectura transformer densa de Qwen2.5-1.5B, con 1.543.714.304 parámetros totales, y añade un ajuste fino específico para tareas de traducción al dialecto masri. Su relevancia práctica radica en que permite ejecutar localmente un modelo de traducción especializado en hardware muy modesto, gracias a las cuantizaciones que van desde 0,8 GB (Q2_K) hasta 3,2 GB (f16).
+El proposito del modelo es la traduccion entre ingles y arabe egipcio (masri), una variante dialectal del arabe que difiere significativamente del arabe estandar moderno (MSA) en vocabulario, gramatica y expresiones idiomaticas. Al estar construido sobre Qwen2.5-1.5B, hereda la arquitectura y las capacidades linguisticas generales del modelo original, pero el ajuste fino lo especializa en una tarea concreta de traduccion.
 
-La información pública disponible es escasa: la model card del repositorio GGUF se limita a documentar el proceso de cuantización y los ficheros generados, sin detallar el dataset de entrenamiento, los idiomas exactos ni los resultados de evaluación del modelo base. No se han publicado resultados de benchmarks ni datos de descargas o valoraciones (0 descargas, 0 likes en el momento de la consulta).
+La relevancia de esta ficha radica en que se trata de un modelo pequeno (1,5B parametros) cuantizado en multiples niveles (desde Q2_K hasta f16), lo que permite su despliegue en hardware de consumo. Sin embargo, la informacion publicada es muy escasa: no hay datos de benchmarks, no se detalla el dataset de entrenamiento y la licencia no esta disponible. El repositorio ocupa 14,2 GB e incluye 12 variantes de cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen2.5-1.5B) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5) |
+| Parametros totales | 1.543.714.304 (1,54B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | en (según la model card); el ajuste fino está orientado a masri (árabe egipcio) |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Idiomas soportados | en (segun la model card); el ajuste fino esta orientado a traduccion al masri (arabe egipcio) |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (y safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-1.5B: un transformer denso con atención de múltiples cabezas y mecanismos de atención con RoPE, del que no se detallan en la información disponible el número de capas, la dimensión oculta ni la ventana de contexto exacta. El modelo base `rodinaahmed30/qwen2.5-1.5b-masri-translation` es un ajuste fino de Qwen2.5-1.5B orientado a traducción al dialecto masri; no se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La arquitectura corresponde a Qwen2.5-1.5B, un transformer decoder-only con atencion causal estandar, desarrollado por Alibaba Qwen. El modelo original emplea mecanismos como RoPE para la codificacion posicional y soporta una ventana de contexto amplia (habitualmente 32.768 tokens en la familia Qwen2.5, aunque este dato no se confirma en la informacion disponible para este ajuste concreto). El ajuste fino se realizo presumiblemente con llama-factory, segun la etiqueta `llama-factory` presente en la model card, lo que sugiere un entrenamiento supervisado (SFT) sobre pares de traduccion.
 
-El repositorio GGUF es una cuantización estática (quantize_version 2, output_tensor_quantised 1, convert_type hf) realizada por mradermacher. No se han generado cuantizaciones ponderadas o con imatrix para este modelo según indica el autor, y no se documentan innovaciones técnicas adicionales más allá del propio proceso de cuantización.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas del ajuste fino. La cuantizacion GGUF la ha realizado mradermacher con cuantizaciones estaticas (no se han publicado, segun la model card, cuantizaciones ponderadas o con imatrix en el momento de la publicacion). Se ofrecen 12 variantes que van desde 0,8 GB (Q2_K) hasta 3,2 GB (f16).
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada de la base Qwen2.5-1.5B.
-- Traducción al dialecto masri (árabe egipcio), objetivo principal del ajuste fino del modelo base.
-- Soporte de conversación multi-turno (etiqueta `conversational` en los tags del repositorio).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidades multilingües limitadas según la model card, que solo declara el idioma `en`; el comportamiento real en árabe egipcio no está documentado en la información disponible.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido para este ajuste fino concreto.
+- Traduccion ingles-masri (arabe egipcio): capacidad principal para la que fue ajustado el modelo, segun su nombre y su modelo base.
+- Generacion de texto conversacional: heredada de Qwen2.5-1.5B, con soporte para dialogos multi-turno (etiqueta `conversational`).
+- Capacidades multilingues generales del modelo base: Qwen2.5 soporta multiples idiomas, aunque la model card solo declara `en`.
+- Razonamiento basico y generacion de texto: limitado por el tamano de 1,5B parametros.
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
+- No se documenta soporte de vision ni audio.
 
 ## Casos de uso
 
-- Traducción local de textos al dialecto masri: el modelo puede ejecutarse en local con llama.cpp u Ollama para traducir contenido al árabe egipcio sin depender de servicios en la nube, gracias a su reducido tamaño (1,5B parámetros) y a las cuantizaciones de 1 GB aproximadamente.
-- Prototipado rápido de sistemas de traducción: sirve para validar pipelines de traducción especializada antes de invertir en modelos mayores, ya que el fichero Q4_K_M de 1,1 GB se descarga y ejecuta en segundos.
-- Aplicaciones de escritorio o móviles con recursos limitados: la cuantización Q2_K (0,8 GB) permite integrar traducción masri en entornos con poca memoria, aunque con menor calidad.
-- Experimentación académica sobre dialectos árabes: investigadores pueden reproducir y evaluar el ajuste fino en un entorno controlado y de bajo coste.
-- Filtrado y preprocesado de corpus multilingües: el modelo puede emplearse para normalizar o traducir fragmentos de texto en pipelines de datos, ejecutándose en CPU.
-- Demostraciones y pruebas de concepto de asistentes conversacionales en árabe egipcio: el tag `conversational` sugiere uso en diálogo, aunque la calidad real no está documentada.
+- Traduccion de documentacion tecnica al arabe egipcio: el modelo puede traducir textos del ingles al masri para equipos que trabajen con contenido localizado en Egipto, aprovechando su ajuste especifico en ese dialecto.
+- Localizacion de interfaces y contenido web: integrado en pipelines de localizacion para adaptar cadenas de texto y mensajes de aplicaciones al dialecto egipcio, un mercado con decenas de millones de hablantes.
+- Atencion al cliente en masri: el modelo puede generar respuestas en dialecto egipcio para chatbots de soporte, aunque su tamano de 1,5B limita la complejidad de las conversaciones multi-turno.
+- Subtitulado y traduccion de contenido audiovisual: traduccion de subtitulos del ingles al masri para plataformas de contenido, con la ventaja de que las cuantizaciones Q4_K_S o Q4_K_M (1,0-1,1 GB) permiten ejecucion en CPU o GPU de gama baja.
+- Investigacion en traduccion dialectal: uso como punto de partida para estudiar el rendimiento de modelos pequenos en variantes dialectales del arabe, comparando con MSA.
+- Prototipado rapido en entornos con recursos limitados: gracias a las cuantizaciones de 0,8-1,2 GB, se puede desplegar en portatiles o dispositivos edge para pruebas de concepto de traduccion.
+- Generacion de contenido educativo en arabe egipcio: adaptacion de materiales didacticos del ingles al dialecto local para escuelas o cursos de idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB para Q4_K_M (1,1 GB de fichero), 0,8-1,0 GB para cuantizaciones Q2/Q3/IQ4, y 3,2 GB para f16.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente para las cuantizaciones pequeñas; para f16 se recomienda 6 GB o más. En A100/H100 el modelo es sobredimensionado para su tamaño y no aprovecha el hardware.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; también es posible la inferencia en CPU.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño (1,5B parámetros) se espera una latencia baja en GPU consumer, pero no se aportan cifras.
+- VRAM estimada para inferencia: entre 0,8 GB (Q2_K) y 3,2 GB (f16) solo para los pesos; anadir aproximadamente 0,5-1 GB adicionales para el contexto KV cache y overhead del runtime.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM puede ejecutar las cuantizaciones Q4_K_M o inferiores. Una RTX 3060 (12 GB) o RTX 4090 (24 GB) ejecutarian la version f16 sin problemas. Para servidores, una A100 o H100 no son necesarias dado el tamano del modelo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050 Ti 4 GB en adelante para Q4_K_M; incluso en CPU con llama.cpp para las cuantizaciones mas pequenas).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF. Tambien es posible usar vLLM o TGI con el modelo base en safetensors, pero no directamente con los archivos GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano (1,5B), se espera un throughput alto en GPU consumer (decenas de tokens por segundo), pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| qwen2.5-1.5b-masri-translation-GGUF | 1,54B | No disponible | No disponible | GGUF | Ajuste fino para traducción masri, cuantizado por mradermacher |
-| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (según documentación de Qwen) | Apache 2.0 (según documentación de Qwen) | safetensors, GGUF | Modelo generalista original, sin especialización dialectal |
-| Qwen2.5-1.5B (base) | 1,54B | 32.768 tokens (según documentación de Qwen) | Apache 2.0 (según documentación de Qwen) | safetensors | Base sin ajuste instructivo ni dialectal |
+| qwen2.5-1.5b-masri-translation-GGUF | 1,54B | no disponible | no disponible | GGUF | Ajuste fino para traduccion al masri |
+| Qwen2.5-1.5B (base) | 1,54B | 32.768 (segun documentacion de Qwen2.5) | Apache 2.0 (segun Qwen2.5) | safetensors, GGUF | Modelo generalista multilingue |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 | Apache 2.0 | safetensors, GGUF | Version alineada para instrucciones |
+| Otros ajustes de traduccion arabe de ~1,5B | variable | variable | variable | variable | No se dispone de comparativas publicadas |
 
-La comparación se limita a la familia Qwen2.5-1.5B porque no se dispone de información sobre otros ajustes finos de traducción al masri comparables. Los datos de contexto y licencia de los modelos Qwen originales provienen de la documentación pública de Qwen y no de la información proporcionada en esta ficha.
+La comparativa con modelos especificos de traduccion al masri no esta disponible en la informacion proporcionada. El modelo base Qwen2.5-1.5B es la referencia mas directa, y se espera que este ajuste fino mejore en la tarea especifica de traduccion al dialecto egipcio a costa de possible degradacion en capacidades generales.
 
 ## Limitaciones y advertencias
 
-- La licencia no está indicada en la información disponible; es imprescindible verificar la licencia del modelo base `rodinaahmed30/qwen2.5-1.5b-masri-translation` antes de cualquier uso comercial.
-- La model card solo declara el idioma `en`, lo que resulta contradictorio con el objetivo del ajuste fino (traducción al masri); el soporte real del dialecto no está verificado.
-- Al ser un ajuste fino de un modelo de 1,5B parámetros, la calidad de traducción y la coherencia en textos largos probablemente sean limitadas en comparación con modelos mayores, aunque no se aportan evaluaciones.
-- Riesgo de alucinación inherente a los modelos de lenguaje pequeños, especialmente en tareas de traducción de contenido especializado o ambiguo.
-- No se documentan sesgos conocidos, pero al desconocerse el dataset de entrenamiento no puede descartarse la presencia de sesgos en el dialecto o en el contenido.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan la calidad; el autor recomienda Q4_K_S o Q4_K_M para uso general y Q8_0 para máxima calidad.
-- No hay cuantizaciones ponderadas ni imatrix disponibles según el autor, lo que puede afectar a la calidad relativa de las cuantizaciones pequeñas.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe validación comunitaria del modelo.
+- Sesgos conocidos: no documentados, pero al derivar de Qwen2.5 y de un dataset de ajuste fino no especificado, puede heredar sesgos del corpus original y del dataset de traduccion.
+- Riesgo de alucinacion: presente, como en cualquier modelo de 1,5B; especialmente en traducciones de textos largos o tecnicos donde el modelo puede inventar terminos o estructuras.
+- Limitaciones de contexto: no se confirma la ventana de contexto del ajuste fino; el modelo base Qwen2.5 soporta 32.768 tokens, pero el ajuste podria haber reducido esta cifra. No hay datos al respecto.
+- Limitaciones de idioma: la model card solo declara `en`; el ajuste esta orientado al masri, pero no se documenta la calidad en otros dialectos arabes ni en MSA.
+- Restricciones de licencia: la licencia no esta disponible, lo que impide confirmar si se permite uso comercial. Es imprescindible verificar la licencia del modelo base (`rodinaahmed30/qwen2.5-1.5b-masri-translation`) y de Qwen2.5 antes de usarlo en produccion.
+- Caveat para produccion: el modelo tiene 0 likes y 621 descargas, lo que sugiere poca validacion por parte de la comunidad. No hay benchmarks ni evaluacion independiente. Para produccion se recomienda evaluar la calidad de traduccion con un conjunto de prueba propio antes de desplegarlo.
+- Cuantizaciones estaticas: no hay versiones ponderadas/imatrix, lo que puede afectar la calidad en cuantizaciones bajas (Q2_K, Q3_K).
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/qwen2.5-1.5b-masri-translation-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/qwen2.5-1.5b-masri-translation-GGUF
 - Modelo base: https://huggingface.co/rodinaahmed30/qwen2.5-1.5b-masri-translation
-- Página de overview del autor: https://hf.tst.eu/model#qwen2.5-1.5b-masri-translation-GGUF
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#qwen2.5-1.5b-masri-translation-GGUF
 - README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico de comparación de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- Web de nethype GmbH: https://www.nethype.de/
+- Grafico de comparacion de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Reflexiones de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor de la cuantizacion: https://www.nethype.de/

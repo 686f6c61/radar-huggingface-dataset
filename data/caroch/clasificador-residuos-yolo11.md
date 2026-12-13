@@ -2,107 +2,107 @@
 
 ## Resumen
 
-El clasificador de residuos reciclables de CAROCH es un modelo de clasificación de imágenes basado en YOLO11-cls y exportado a ONNX, desarrollado como módulo de clasificación de una tesis de maestría en Inteligencia Artificial de la Universidad de La Salle. Resuelve una tarea acotada: asignar la imagen de un residuo sólido a una de cinco categorías (cartón, metal, papel, plástico flexible y plástico rígido). Se distribuye en dos variantes (YOLO11n-cls y YOLO11s-cls) junto con metadatos y un script de inferencia.
+El clasificador de residuos reciclables de CAROCH es un modelo de visión por computador basado en YOLO11n-cls (variante de clasificación de imágenes de la familia YOLO11 de Ultralytics), exportado a ONNX. Forma parte del módulo de clasificación de una tesis de maestría en inteligencia artificial de la Universidad de La Salle titulada *YOLO + NeRF / 3D Gaussian Splatting para la clasificación y localización 3D de residuos sólidos reciclables*. El modelo resuelve una tarea acotada: dada la imagen recortada de un residuo, asignarle una de cinco categorías (cartón, metal, papel, plástico flexible, plástico rígido).
 
-El modelo forma parte de un sistema mayor que combina detección con YOLO y reconstrucción 3D con NeRF y 3D Gaussian Splatting para localizar residuos en el espacio. La relevancia práctica está en su formato: al estar exportado a ONNX con entrada fija de 224x224 píxeles, es desplegable con onnxruntime en entornos sin GPU dedicada y sin dependencia de PyTorch. La licencia CC-BY-4.0 permite uso comercial con atribución.
+El repositorio publica dos variantes entrenadas con YOLO11n-cls: un modelo base con la configuración por defecto y un segundo modelo con clases balanceadas, dropout y tasa de aprendizaje coseno. Ambas toman entradas de 224x224 píxeles y devuelven un vector de cinco probabilidades. El modelo recomendado por el autor es el primero, con una exactitud del 83,0 % y un F1 macro de 0,662 sobre 5.597 recortes de prueba.
 
-Las métricas declaradas por el autor sobre 353 recortes de prueba son una exactitud del 92,4 % y un F1 macro de 0,916 para el modelo 1, con un AUC macro de 0,9955. La variante YOLO11s no mejora de forma estadísticamente significativa (McNemar p = 0,85), por lo que el autor recomienda la variante nano.
+Su relevancia es acotada pero concreta: no es un modelo de propósito general, sino un componente de un sistema de visión para plantas de reciclaje, publicado con licencia CC BY 4.0 y con métricas por clase y umbral de revisión manual documentados. Resulta útil como punto de partida reproducible para tareas de clasificación de residuos en contexto industrial o académico, siempre teniendo en cuenta el fuerte desbalanceo de clases del dataset de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11-cls (Ultralytics), red convolucional de clasificación; exportada a ONNX |
+| Arquitectura | YOLO11n-cls (clasificación de imágenes, CNN, familia Ultralytics) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de imagen fija `[N, 3, 224, 224]` |
-| Tipos de cuantizacion | no disponible (solo se publican pesos ONNX en float32) |
-| Idiomas soportados | es (etiquetas de clase en castellano; la tarea es de visión, no lingüística) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`m1_yolo11n.onnx`, `m2_yolo11s.onnx`) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224x224) |
+| Tipos de cuantizacion | no disponible (pesos publicados en ONNX float32) |
+| Idiomas soportados | es (etiquetas de clase en castellano) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | ONNX (`zw_m1_yolo11n.onnx`, `zw_m2_yolo11n.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una red convolucional de clasificación de la familia YOLO11 en su variante `-cls`, es decir, la cabeza de clasificación de Ultralytics y no la de detección. El modelo 1 usa el backbone YOLO11n-cls con la configuración por defecto; el modelo 2 usa YOLO11s-cls con dropout y programación de tasa de aprendizaje coseno. La entrada se normaliza con el lado corto redimensionado a 224 px, recorte central y valores en el rango [0, 1], y la salida es un vector de 5 probabilidades en el orden `['carton', 'metal', 'papel', 'plastico_flexible', 'plastico_rigido']`.
+El modelo es una red convolucional de clasificación de imágenes derivada de YOLO11n-cls, la variante nano de la línea YOLO11 de Ultralytics orientada a clasificación (no a detección). La entrada se normaliza a `float32 [N, 3, 224, 224]` con el lado corto redimensionado a 224 px, recorte central y valores en el rango [0, 1]. La salida es un tensor `[N, 5]` con probabilidades en el orden `['carton', 'metal', 'papel', 'plastico_flexible', 'plastico_rigido']`.
 
-El entrenamiento se realizó con recortes por objeto del dataset WasteCareAI-2 (Roboflow Universe), reagrupados en las cinco categorías finales. No se especifican en la información disponible el número de imágenes de entrenamiento, el número de épocas, el tamaño de lote ni si hubo aumento de datos más allá del pipeline estándar de Ultralytics. Tampoco se documenta ninguna innovación técnica específica (decodificación especulativa, atención lineal u otras); la aportación del trabajo es la integración del clasificador en un pipeline de reconstrucción 3D.
+El entrenamiento se realizó sobre recortes por objeto del dataset ZeroWaste-f (fotogramas de una planta de reciclaje real, CC BY 4.0), agrupados en las cinco categorías. El papel se extrajo de ventanas del fondo de la cinta transportadora, ya que el dataset no incluye anotación propia para esa clase. La variante 2 introduce balanceo de clases, dropout y programación de tasa de aprendizaje coseno; según el autor, la variante 1 (configuración por defecto) obtiene mejores resultados globales. No se especifican en la información disponible el número de épocas, el tamaño del conjunto de entrenamiento, ni si se aplicaron técnicas de aumento de datos más allá de las estándar de Ultralytics.
 
 ## Capacidades
 
-- Clasificación de imágenes de residuos en cinco clases cerradas: cartón, metal, papel, plástico flexible y plástico rígido.
-- Salida de probabilidades por clase (softmax de 5 dimensiones), lo que permite aplicar umbrales de confianza y derivar revisión manual.
-- Inferencia por lotes: la entrada admite dimensión `N`, por lo que se pueden procesar varios recortes en una sola llamada.
-- Ejecución sobre ONNX Runtime, sin necesidad de PyTorch ni de CUDA en el entorno de despliegue.
-- Incluye un script `inferencia.py` que descarga el modelo desde el Hub y clasifica una imagen local.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento. Es un clasificador de imagen puro.
-- No realiza detección ni segmentación: presupone que la imagen de entrada ya es un recorte centrado en un único objeto.
+- Clasificación de imágenes de residuos en cinco categorías: cartón, metal, papel, plástico flexible y plástico rígido.
+- Salida de probabilidades por clase, lo que permite aplicar umbrales de confianza y flujos de revisión manual.
+- Inferencia mediante ONNX Runtime, sin dependencia de PyTorch en producción.
+- Script de inferencia (`inferencia.py`) que descarga el modelo desde el Hub y clasifica una imagen local.
+- Integración con el ecosistema Hugging Face (descarga vía `huggingface_hub`).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión general, audio ni generación de texto: es exclusivamente un clasificador de imágenes.
+- Capacidad multilingüe limitada a las etiquetas de clase en castellano; no procesa texto.
 
 ## Casos de uso
 
-- Clasificación automática en plantas de triaje: integrado en una cinta con cámara y recorte por objeto, el modelo asigna cada residuo a una de las cinco categorías y activa un actuador de separación. El coste computacional de una YOLO11n-cls en ONNX es compatible con líneas de varios objetos por segundo.
-- Preetiquetado de datasets de reciclaje: usar el modelo para generar etiquetas iniciales sobre nuevas imágenes y reducir el trabajo de anotación manual, revisando solo las predicciones con confianza inferior al 60 %.
-- Aplicación móvil o web de apoyo al reciclaje doméstico: el Space del autor demuestra el patrón; el modelo ONNX puede ejecutarse en el navegador o en el dispositivo para indicar al usuario en qué contenedor depositar un residuo.
-- Módulo de clasificación dentro de un pipeline de reconstrucción 3D: es el uso original de la tesis, donde la etiqueta del clasificador se asocia a la posición 3D del objeto obtenida mediante NeRF o Gaussian Splatting para inventariar residuos en una escena.
-- Auditoría y control de calidad de contenedores: clasificar fotografías de catálogo o de inventario para verificar la composición de un lote y detectar desviaciones en la separación de plástico flexible frente a rígido.
-- Docencia y experimentación con YOLO11-cls: los dos modelos publicados (nano y small, con y sin dropout) permiten reproducir la comparación de configuraciones de entrenamiento y el análisis estadístico (McNemar) sobre un caso real.
-- Filtro previo en sistemas de visión más complejos: descartar o enrutar imágenes antes de un detector de objetos más costoso, aprovechando la baja latencia de la variante nano.
+- Clasificación en cinta transportadora de plantas de reciclaje: el modelo recibe recortes de objetos segmentados por un detector previo y asigna una categoría, permitiendo separar cartón, papel y plásticos en un flujo automatizado. Encaja por su entrada de 224x224 y su inferencia ONNX ligera.
+- Módulo de un pipeline de localización 3D: tal como se plantea en la tesis de origen, la clasificación alimenta un sistema NeRF / 3D Gaussian Splatting que reconstruye y localiza los residuos en el espacio, útil para robótica de manipulación.
+- Triaje asistido con revisión humana: aplicando el umbral de confianza del 60 % indicado por el autor, las predicciones dudosas se derivan a un operario, lo que reduce el coste de revisión frente a una clasificación manual completa.
+- Prototipado académico y docencia: el repositorio incluye metadatos, script de inferencia y métricas por clase, lo que lo hace reproducible para prácticas de visión por computador y evaluación de modelos desbalanceados.
+- Auditoría de calidad de residuos: clasificar muestras de un lote para estimar la proporción de impropios (por ejemplo, plástico flexible mezclado con cartón) antes de la venta del material recuperado.
+- Despliegue en dispositivos de borde: al ser un modelo nano exportado a ONNX, puede ejecutarse en CPU o en GPUs de gama baja en entornos con recursos limitados, como cámaras industriales con cómputo embebido.
+- Investigación sobre desbalanceo de clases: la comparación entre las dos variantes (base frente a balanceada) sirve como caso de estudio de técnicas de balanceo en datasets con clases minoritarias extremas (metal con solo 63 muestras de prueba).
 
 ## Benchmarks y rendimiento
 
-Métricas declaradas por el autor sobre 353 recortes de prueba sin duplicados respecto al entrenamiento:
+Métricas publicadas por el autor sobre 5.597 recortes de prueba de ZeroWaste-f sin duplicados:
 
 | Modelo | Exactitud | F1 macro | AUC macro |
 |---|---:|---:|---:|
-| Modelo 1 (YOLO11n-cls) | 92,4 % | 0,916 | 0,9955 |
-| Modelo 2 (YOLO11s-cls) | 92,9 % | 0,925 | 0,9945 |
+| Modelo 1 (YOLO11n base, recomendado) | 83,0 % | 0,662 | 0,9493 |
+| Modelo 2 (YOLO11n balanceado) | 80,2 % | 0,661 | 0,9469 |
+
+Comparación estadística entre ambos: prueba de McNemar con p = 6,72e-09.
 
 Desglose por clase del modelo 1:
 
 | Clase | n | Precisión | Recall | F1 | AUC |
 |---|---:|---:|---:|---:|---:|
-| Cartón | 50 | 0,958 | 0,920 | 0,939 | 0,9969 |
-| Metal | 36 | 0,783 | 1,000 | 0,878 | 0,9977 |
-| Papel | 59 | 0,931 | 0,915 | 0,923 | 0,9977 |
-| Plástico flexible | 66 | 0,921 | 0,879 | 0,899 | 0,9959 |
-| Plástico rígido | 142 | 0,957 | 0,930 | 0,943 | 0,9895 |
+| Cartón | 3396 | 0,907 | 0,915 | 0,911 | 0,9556 |
+| Metal | 63 | 0,511 | 0,365 | 0,426 | 0,9595 |
+| Papel | 591 | 0,742 | 0,794 | 0,767 | 0,9723 |
+| Plástico flexible | 1236 | 0,721 | 0,744 | 0,732 | 0,9273 |
+| Plástico rígido | 311 | 0,578 | 0,405 | 0,476 | 0,9319 |
 
-La comparación estadística entre ambos modelos (McNemar, p = 0,85) no muestra diferencias significativas. No se han publicado resultados de benchmarks frente a otros modelos de clasificación de residuos en la información disponible.
+No se han publicado resultados comparativos con otros modelos de clasificación de residuos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Por el tamaño de la familia YOLO11n-cls y YOLO11s-cls, la huella es de pocos cientos de MB en float32, pero el autor no publica la cifra.
-- GPU recomendadas: no especificadas. Cualquier GPU con soporte ONNX Runtime (CUDA o TensorRT) es suficiente; también es viable la ejecución en CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna, dado el tamaño reducido de las variantes nano y small; no se aportan mediciones concretas.
-- Opciones de despliegue: ONNX Runtime (principal, usado por el script `inferencia.py`), exportación a TensorRT u OpenVINO a partir del ONNX, y despliegue en el Space de Hugging Face del autor.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un YOLO11n-cls en ONNX float32 con entrada 224x224, la huella es reducida y cabe holgadamente en GPUs de consumo (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de memoria; una RTX 3060 o superior es más que suficiente. Para lotes grandes, A100 o H100 no aportan ventaja significativa por el tamaño del modelo.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: ONNX Runtime (vía `onnxruntime`), Hugging Face Hub para descarga de pesos, y el script `inferencia.py` incluido. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de otros clasificadores de residuos en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A nivel cualitativo:
-
-| Modelo | Tarea | Clases | Formato | Licencia | Métricas publicadas |
+| Modelo | Tarea | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CAROCH/clasificador-residuos-yolo11 (m1) | Clasificación de imagen | 5 | ONNX | CC-BY-4.0 | Exactitud 92,4 %, F1 macro 0,916 |
-| CAROCH/clasificador-residuos-yolo11 (m2) | Clasificación de imagen | 5 | ONNX | CC-BY-4.0 | Exactitud 92,9 %, F1 macro 0,925 |
-| Otros clasificadores de residuos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CAROCH/clasificador-residuos-yolo11 | Clasificación de residuos (5 clases) | no disponible (YOLO11n-cls) | Imagen 224x224 | CC BY 4.0 | Hugging Face |
+| YOLO11n-cls (Ultralytics, preentrenado ImageNet) | Clasificación de imágenes genérica | no disponible en la información | Imagen 224x224 | AGPL-3.0 / comercial | Ultralytics |
+| Clasificadores TrashNet / ZeroWaste (literatura) | Clasificación de residuos | variable | Imagen variable | variable | No disponible en la información |
+
+No se dispone de datos de benchmarks comparativos directos con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio de entrenamiento estrecho: las imágenes son fotos de catálogo de un único objeto. El propio autor indica que en una escena real la exactitud fue menor.
-- El modelo no detecta objetos: requiere un recorte previo centrado en el residuo. Si se le pasa una escena completa, la predicción no es fiable.
-- Clases no cubiertas: vidrio y residuos orgánicos no tienen categoría propia y se asignan a la clase más parecida, generando errores silenciosos.
-- Se recomienda revisión manual de las predicciones con confianza inferior al 60 %, umbral documentado en `metadatos.json`.
-- Desequilibrio de clases en prueba: plástico rígido concentra 142 de los 353 recortes frente a 36 de metal, lo que hace que las métricas por clase tengan intervalos de confianza amplios en las clases minoritarias.
-- Precisión baja en metal (0,783) con recall de 1,000: el modelo tiende a clasificar como metal objetos de otras clases, lo que produce falsos positivos en esa categoría.
-- Riesgo de sesgo por el origen del dataset (WasteCareAI-2, Roboflow Universe): la composición de objetos, iluminación y fondo puede no representar condiciones industriales o domésticas reales.
-- Sin información sobre cuantización ni sobre pesos en otros formatos: el despliegue está atado al ONNX en float32 salvo que el usuario lo convierta.
-- Licencia CC-BY-4.0: permite uso comercial, pero exige atribución al autor y no incluye garantías; conviene revisar también las condiciones del dataset de origen.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación externa independiente.
+- Fuerte desbalanceo de clases: cartón concentra 3.396 de las 5.597 muestras de prueba, mientras que metal solo tiene 63. El F1 de metal (0,426) y de plástico rígido (0,476) es bajo y poco fiable.
+- El papel no tiene anotación propia en ZeroWaste-f; se tomó de ventanas del fondo de la cinta, lo que puede introducir sesgos en esa clase.
+- Los objetos de categorías no contempladas (vidrio, orgánicos) se asignan a la clase más parecida, generando predicciones incorrectas sin señal de rechazo. El autor recomienda revisar manualmente las predicciones con confianza inferior al 60 %.
+- Riesgo de sobreajuste al dominio: el modelo se entrenó con fotogramas de una planta de reciclaje concreta; su generalización a otras instalaciones, iluminaciones o cámaras no está validada.
+- No es un modelo generativo: no hay riesgo de alucinación textual, pero sí de clasificaciones erróneas con alta confianza en clases minoritarias.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero conviene verificar las obligaciones de atribución al integrarlo en productos.
+- Sin datos publicados sobre parámetros totales, tamaño del conjunto de entrenamiento ni proceso de validación cruzada, lo que limita la reproducibilidad completa.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CAROCH/clasificador-residuos-yolo11
 - Aplicación web (Space): https://huggingface.co/spaces/CAROCH/clasificador-residuos
-- Dataset de origen: WasteCareAI-2 en Roboflow Universe (no se proporciona URL directa en la información disponible)
-- Ultralytics YOLO11: no se proporciona enlace en la información disponible
-- Paper o memoria de la tesis: no disponible
+- Ultralytics YOLO11 (framework base): https://github.com/ultralytics/ultralytics
+- Dataset ZeroWaste-f (referenciado en la model card, CC BY 4.0): no disponible el enlace directo en la información proporcionada
+- ONNX Runtime: https://onnxruntime.ai/

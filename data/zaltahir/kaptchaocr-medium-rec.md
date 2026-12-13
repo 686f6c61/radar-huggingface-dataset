@@ -2,102 +2,120 @@
 
 ## Resumen
 
-KaptchaOCR ft-medium es un modelo de reconocimiento de texto (OCR) especializado en la lectura de CAPTCHAs, publicado por el autor zaltahir bajo licencia Apache-2.0. Se trata de uno de los cinco modelos afinados que componen la familia KaptchaOCR, un proyecto que incluye tanto una biblioteca como un servidor escrito en Rust. El repositorio de Hugging Face contiene exclusivamente el reconocedor `medium_rec.onnx` y su fichero de juego de caracteres `medium_rec.json`, con un tamano total de 0,1 GB.
+KaptchaOCR `ft-medium` es un modelo de reconocimiento óptico de caracteres (OCR) especializado en la lectura de CAPTCHAs de texto. Lo desarrolla el autor zaltahir como parte del proyecto KaptchaOCR, una biblioteca en Rust con servidor HTTP y cliente Python que prepara la imagen, ejecuta el modelo y convierte su salida en texto. El modelo resuelve un problema muy concreto: extraer las letras, dígitos y operaciones aritméticas simples (del estilo `5+?=8`) que aparecen en imágenes CAPTCHA, devolviendo la cadena de caracteres correspondiente.
 
-El modelo parte de PP-OCRv6 medium de PaddleOCR y se ha afinado para la tarea de reconocimiento de texto mediante CTC. Su perfil declarado es `accurate` y trabaja con imagenes RGB de altura fija 48 píxeles y anchura dinámica, lo que lo hace adecuado para CAPTCHAs de longitud variable. El juego de caracteres cubre 18.710 caracteres y el entrenamiento se realizo sobre 169.311 imagenes de CAPTCHA con 194.355 etiquetas (con sobremuestreo) y 73 clases sensibles a mayúsculas y minúsculas.
+Técnicamente es un fine-tune del reconocedor medio de PP-OCRv6 de PaddleOCR, exportado a ONNX y ejecutable con onnxruntime. El artefacto pesa 73 MB y procesa una imagen en aproximadamente 69 ms sobre la CPU de un portátil Intel i5-1145G7, lo que lo sitúa como la variante más precisa de la familia KaptchaOCR (frente a `ft-tiny` de 4,3 MB y `ft-small` de 20 MB). Su relevancia radica en que ofrece un 90,7 % de acierto exacto en estilos de CAPTCHA conocidos con una latencia baja y sin necesidad de GPU.
 
-La relevancia de este modelo radica en su caracter practico: ofrece un reconocedor ONNX ligero (73 MB) que puede desplegarse con onnxruntime sin dependencias de frameworks de deep learning pesados, y que alcanza un 90,7% de exact match y un 96,0% de precision por caracter en el conjunto de validacion publicado. Es una pieza de infraestructura para pipelines de automatizacion de pruebas o para investigacion sobre robustez de CAPTCHAs, no un modelo de proposito general.
+La arquitectura subyacente es un reconocedor PP-OCRv6 con decodificación CTC, entrada RGB redimensionada a 48 píxeles de alto y ancho variable, y un vocabulario de salida de 18.710 caracteres heredado del modelo base. La licencia Apache-2.0 facilita su integración en productos comerciales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para reconocimiento de texto con decodificacion CTC, basada en PP-OCRv6 medium |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada de imagen con anchura dinamica; altura fija 48) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (juego de caracteres de 18.710 simbolos, sin desglose por idioma) |
+| Arquitectura | PP-OCRv6 medium recognizer (CNN + CTC), exportado a ONNX |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantización | no disponible (se distribuye un único ONNX de 73 MB) |
+| Idiomas soportados | no disponible (reconoce caracteres latinos, dígitos y símbolos del vocabulario base) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`medium_rec.onnx`) + juego de caracteres JSON (`medium_rec.json`) |
+| Formato de pesos | ONNX (`medium_rec.onnx`) + fichero de charset JSON (`medium_rec.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor de texto basado en la arquitectura PP-OCRv6 medium de PaddleOCR, adaptada a la tarea de lectura de CAPTCHAs. La salida se decodifica mediante CTC (Connectionist Temporal Classification), lo que permite alinear secuencias de caracteres de longitud variable con la imagen de entrada sin necesidad de segmentacion previa. La entrada es una imagen RGB con altura normalizada a 48 píxeles y anchura dinamica, y el modelo es exclusivamente de inferencia: el preprocesado, la decodificacion CTC y la capa HTTP los gestiona la biblioteca KaptchaOCR, no el propio ONNX.
+El modelo es un fine-tune del reconocedor medio de PP-OCRv6 de PaddleOCR. La lectura se realiza mediante CTC: el modelo puntúa cada carácter en cada posición horizontal de la imagen y el pipeline de KaptchaOCR fusiona repeticiones y elimina los blancos para reconstruir el texto. La entrada es una imagen RGB redimensionada a 48 píxeles de alto y ancho arbitrario. El vocabulario de salida conserva los 18.710 caracteres del modelo base, aunque las etiquetas de entrenamiento solo emplean 73 de ellos: letras mayúsculas y minúsculas, dígitos y algunos símbolos.
 
-El afinado se realizo sobre 169.311 imagenes de CAPTCHA con 194.355 etiquetas (aplicando sobremuestreo) y 73 clases sensibles a mayusculas y minusculas, con un conjunto de validacion de 5.000 imagenes. No se documentan en la informacion disponible el numero de tokens ni la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO (poco probables en un modelo de reconocimiento visual). La innovacion tecnica destacable es la integracion de un reconocedor PP-OCRv6 en un runtime ONNX ligero y su empaquetado junto a un juego de caracteres de 18.710 simbolos para cubrir la variabilidad tipografica de los CAPTCHAs.
+El ajuste fino se realizó sobre el dataset `zaltahir/kaptchaocr-rec`, compuesto por 169.311 imágenes (194.355 filas de entrenamiento, ya que algunas aparecen repetidas), con un conjunto de validación de 5.000 imágenes. Las imágenes de entrenamiento provienen de seis fuentes públicas de CAPTCHA identificadas por nombre en clave (`atlas`, `birch`, `cobalt`, `dune`, `ember`, `fjord`). No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Reconocimiento de texto en imagenes de CAPTCHA mediante CTC, con salida de cadena completa y sensibilidad a mayusculas y minusculas.
-- Procesamiento de imagenes RGB con altura fija de 48 píxeles y anchura dinamica, adecuado para CAPTCHAs de longitud variable.
-- Cobertura de un juego de caracteres de 18.710 simbolos, lo que permite reconocer alfabetos, digitos y simbolos tipograficos diversos.
-- Inferencia via onnxruntime, sin dependencia de frameworks de entrenamiento.
-- Integracion con la biblioteca y el servidor KaptchaOCR en Rust para preprocesado, decodificacion CTC y exposicion HTTP.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision general, audio ni otras capacidades multimodales mas alla del reconocimiento de texto en imagen.
-- Capacidades multilingues: no documentadas; el charset de 18.710 caracteres no se desglosa por idioma en la informacion disponible.
+- Reconocimiento de texto en imágenes CAPTCHA: letras (mayúsculas y minúsculas), dígitos y símbolos simples.
+- Lectura de sumas aritméticas simples del tipo `5+?=8`.
+- Salida de texto plano a partir de una imagen, con pipeline de preprocesado incluido en la biblioteca KaptchaOCR.
+- Ejecución en CPU sin GPU, gracias a la exportación ONNX y onnxruntime.
+- Integración vía servidor HTTP, CLI y cliente Python (`kaptchaocr.Client`).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente image-to-text.
+- No soporta visión general ni audio; su dominio es exclusivamente el reconocimiento de caracteres en CAPTCHAs.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de extremo a extremo: el modelo puede leer CAPTCHAs generados por los propios sistemas bajo prueba para que los tests de integracion continuen sin intervencion manual, gracias a su exact match del 90,7% en el conjunto de validacion publicado.
-- Investigacion sobre robustez de CAPTCHAs: permite medir la resistencia de generadores de CAPTCHA frente a un reconocedor afinado, comparando tasas de exact match por conjunto (por ejemplo, 74% en `dune` frente a 100% en `fjord`).
-- Servicio OCR ligero en produccion: al distribuirse como ONNX de 73 MB, puede desplegarse con onnxruntime en contenedores pequenos y con latencia media de 69 ms por imagen en una CPU Intel i5-1145G7.
-- Pipeline de digitalizacion de formularios con tipografia controlada: su juego de 18.710 caracteres y su sensibilidad a mayusculas permiten extraer cadenas alfanumericas de imagenes escaneadas con calidad homogenea.
-- Moderacion y verificacion de contenido: lectura automatizada de cadenas de texto embebidas en imagenes para clasificacion o indexacion posterior.
-- Integracion en herramientas de accesibilidad: transcripcion de texto presentado como imagen (por ejemplo, CAPTCHAs) a texto plano para usuarios con discapacidad visual, siempre que se respeten las condiciones de uso del sistema de origen.
-- Benchmarking de reconocedores OCR: sirve como base afinada de PP-OCRv6 medium para comparar frente a otros reconocedores en tareas de texto corto y ruidoso.
+- Automatización de pruebas de extremo a extremo: en pipelines de QA que necesitan resolver CAPTCHAs de un entorno de staging propio, el modelo lee la imagen en unos 69 ms por CPU y devuelve el texto para continuar el flujo.
+- Monitorización de disponibilidad de servicios propios: comprobar que el CAPTCHA de un formulario interno sigue generándose y leyéndose correctamente, usando el preset `accurate` para maximizar el acierto exacto.
+- Extracción de texto en imágenes con tipografía de CAPTCHA: cuando se dispone de un corpus de imágenes con caracteres deformados o con ruido de líneas, el modelo sirve como OCR especializado con 96 % de acierto a nivel de carácter en estilos conocidos.
+- Integración en herramientas de accesibilidad o de investigación sobre robustez de CAPTCHAs: evaluar qué generadores resisten mejor la lectura automática, comparando los resultados entre `ft-tiny`, `ft-small` y `ft-medium`.
+- Servicio HTTP ligero de resolución de CAPTCHA: desplegar el servidor KaptchaOCR con `--profile accurate` en una máquina sin GPU y exponer un endpoint que reciba la imagen y devuelva el texto.
+- Procesamiento por lotes de imágenes CAPTCHA en un pipeline de datos: al ser un ONNX de 73 MB ejecutable en CPU, se puede procesar en paralelo con múltiples procesos sin depender de hardware especializado.
+- Lectura de sumas en CAPTCHA aritméticos: el modelo devuelve la expresión textual (por ejemplo `5+?=8`) y el solucionador matemático de KaptchaOCR la resuelve, aunque conviene validar que el operador se ha leído correctamente.
 
 ## Benchmarks y rendimiento
 
-Conjuntos de CAPTCHA retenidos, 4.399 imagenes en total. Exact match es la cadena completa, sensible a mayusculas y minusculas. La latencia es la media en ms/imagen sobre un Intel i5-1145G7, un solo proceso.
+Resultados publicados por el autor sobre 4.399 imágenes CAPTCHA no vistas en entrenamiento (mismos seis estilos que el conjunto de entrenamiento):
 
-| Conjunto | Exact match |
+| Modelo | Preset | Tamaño | CAPTCHA completo correcto | Caracteres correctos | Tiempo por imagen |
+|---|---|---:|---:|---:|---:|
+| `ft-tiny` | `fast` | 4,3 MB | 67,0 % | 88,8 % | 9,8 ms |
+| `ft-small` | `balanced` | 20 MB | 80,4 % | 93,0 % | 28 ms |
+| `ft-medium` (este modelo) | `accurate` | 73 MB | 90,7 % | 96,0 % | 69 ms |
+
+Desglose por fuente de CAPTCHA conocida (coincidencia exacta):
+
+| Fuente | Exacto |
 |---|---:|
-| atlas | 82% |
-| birch | 98% |
-| cobalt | 99% |
-| dune | 74% |
-| ember | 97% |
-| fjord | 100% |
-| **Global** | **90,7%** |
+| `atlas` | 82 % |
+| `birch` | 98 % |
+| `cobalt` | 99 % |
+| `dune` | 74 % |
+| `ember` | 97 % |
+| `fjord` | 100 % |
+| Todas (4.399 imágenes) | 90,7 % |
 
-Precision por caracter: 96,0%. Latencia media: 69 ms. El autor advierte que las imagenes de test son disjuntas en imagen respecto al entrenamiento pero provienen de las mismas fuentes publicas, por lo que no constituye un benchmark fuera de distribucion. Las tablas completas, incluidas las lineas base de comparacion, estan en la pagina de benchmarks del repositorio.
+Rendimiento en generadores de CAPTCHA no vistos durante el entrenamiento:
+
+| Generador no visto | Exacto | Exacto ignorando mayúsculas/minúsculas |
+|---|---:|---:|
+| Librería Python `captcha` | 53,0 % | 77,0 % |
+| PIL: glifos rotados, líneas, moteado | 54,3 % | 76,7 % |
+
+Las mediciones de tiempo corresponden a la CPU de un Intel i5-1145G7 con un solo proceso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 73 MB, la huella en memoria es reducida y puede ejecutarse en CPU.
-- GPU recomendadas: no se documentan; el benchmark publicado se realizo en CPU (Intel i5-1145G7), lo que sugiere que no requiere GPU.
-- Cabe en GPU de consumo: si, cualquier GPU con soporte ONNX Runtime puede alojarlo dado su tamano reducido; no se especifican modelos concretos.
-- Opciones de despliegue: onnxruntime (libreria declarada), binario KaptchaOCR en Rust con `--ocr` y `--manifest`, o `--ocr-path` apuntando directamente a `medium_rec.onnx`.
-- Latencia y throughput: latencia media de 69 ms/imagen en un Intel i5-1145G7 con un solo proceso; no se publica throughput agregado.
+- VRAM: no requiere GPU; el modelo se ejecuta en CPU vía onnxruntime.
+- GPU recomendadas: no aplica para el caso de uso previsto; cualquier CPU moderna es suficiente.
+- Cabe en cualquier equipo de consumo: el artefacto pesa 73 MB y el repo completo 0,1 GB.
+- Opciones de despliegue: servidor KaptchaOCR (`kaptchaocr --ocr --manifest model/models.json --profile accurate`), CLI con `--ocr-path medium_rec.onnx`, cliente Python, o carga directa del ONNX con onnxruntime.
+- Latencia: aproximadamente 69 ms por imagen en un Intel i5-1145G7 (un proceso); el throughput escala añadiendo procesos en paralelo al no depender de GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| KaptchaOCR ft-medium | no disponible (ONNX de 73 MB) | Imagen RGB, altura 48, anchura dinamica | 90,7% exact match, 96,0% caracter, 69 ms/imagen | Apache-2.0 | Hugging Face + GitHub |
-| PP-OCRv6 medium (base) | no disponible | Imagen RGB, altura 48, anchura dinamica | No disponible en la informacion proporcionada | Apache-2.0 | PaddleOCR |
-| Otros modelos KaptchaOCR (4 restantes) | no disponible | No disponible | No disponible en la informacion proporcionada | Apache-2.0 | Coleccion de Hugging Face |
+| Modelo | Tamaño | CAPTCHA completo correcto | Caracteres correctos | Tiempo/imagen | Licencia |
+|---|---:|---:|---:|---:|---|
+| KaptchaOCR `ft-tiny` | 4,3 MB | 67,0 % | 88,8 % | 9,8 ms | Apache-2.0 |
+| KaptchaOCR `ft-small` | 20 MB | 80,4 % | 93,0 % | 28 ms | Apache-2.0 |
+| KaptchaOCR `ft-medium` | 73 MB | 90,7 % | 96,0 % | 69 ms | Apache-2.0 |
+| PP-OCRv6 medium (base, PaddleOCR) | no disponible | no disponible (no especializado en CAPTCHA) | no disponible | no disponible | Apache-2.0 |
 
-No se dispone de datos de benchmarks de PP-OCRv6 medium ni de los otros cuatro modelos KaptchaOCR en la informacion proporcionada, por lo que la comparacion cuantitativa con alternativas queda limitada al modelo base declarado.
+La comparación con el modelo base PP-OCRv6 no está publicada en la información disponible; el autor solo indica que `ft-medium` deriva de él mediante fine-tune. No se dispone de datos de otros lectores de CAPTCHA de terceros para comparar.
 
 ## Limitaciones y advertencias
 
-- El benchmark publicado no es fuera de distribucion: las imagenes de test comparten fuentes publicas con el entrenamiento, por lo que el 90,7% de exact match puede sobreestimar el rendimiento en CAPTCHAs de dominios nuevos.
-- El rendimiento es muy variable por conjunto: del 74% en `dune` al 100% en `fjord`, lo que indica sensibilidad a la tipografia y al estilo de generacion del CAPTCHA.
-- El modelo es solo de inferencia: no incluye preprocesado, decodificacion CTC ni servidor; requiere la biblioteca KaptchaOCR o una implementacion propia del pipeline.
-- El fichero de charset debe acompanar al modelo con el mismo nombre base (`medium_rec.onnx` → `medium_rec.json`); un desajuste provoca errores de decodificacion.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma en la informacion disponible; al ser un reconocedor CTC, el riesgo principal es la sustitucion o omission de caracteres, no la generacion libre de texto.
-- Uso comercial permitido por Apache-2.0, pero el uso de un reconocedor de CAPTCHAs puede contravenir los terminos de servicio de los sitios de origen; la licencia del modelo no habilita el acceso no autorizado a sistemas de terceros.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria independiente.
-- No se documentan variantes cuantizadas ni soporte GPU verificado, por lo que el despliegue en aceleradores distintos de CPU no esta avalado por benchmarks publicados.
+- Los estilos de CAPTCHA nuevos reducen drásticamente el acierto: alrededor del 53 % exacto en generadores no vistos, frente al 90,7 % en estilos conocidos.
+- Aproximadamente la mitad de los errores en estilos nuevos son solo de mayúsculas/minúsculas; normalizar el caso sube el acierto hasta el 77 % en esos generadores.
+- Las etiquetas de entrenamiento no contienen los operadores `-`, `*`, `/`, `×` ni `÷`, por lo que las restas, multiplicaciones y divisiones se leen mal con frecuencia.
+- Solo lee texto: no resuelve CAPTCHAs de imágenes (por ejemplo, "selecciona todos los coches").
+- Riesgo de alucinación inherente a la decodificación CTC: puede devolver caracteres plausibles aunque la imagen sea ambigua o esté corrupta.
+- El vocabulario de salida es amplio (18.710 caracteres) pero las etiquetas de entrenamiento solo cubren 73; la salida fuera de ese subconjunto no está garantizada.
+- No se documentan sesgos demográficos ni lingüísticos; el dominio es acotado y no procesa lenguaje natural.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base PP-OCRv6 de PaddleOCR (también Apache-2.0) y las de las fuentes de datos de entrenamiento.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en la fecha de la información, por lo que no hay validación independiente de los resultados publicados.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/zaltahir/kaptchaocr-medium-rec)
-- [Repositorio GitHub de KaptchaOCR](https://github.com/ozalt/kaptchaocr)
-- [Coleccion de todos los modelos KaptchaOCR](https://huggingface.co/collections/zaltahir/kaptchaocr)
-- [Pagina de benchmarks](https://github.com/ozalt/kaptchaocr/blob/main/benchmarks/README.md)
-- [PaddleOCR (modelo base PP-OCRv6)](https://github.com/PaddlePaddle/PaddleOCR)
+- Modelo en Hugging Face: https://huggingface.co/zaltahir/kaptchaocr-medium-rec
+- Repositorio del proyecto KaptchaOCR: https://github.com/ozalt/kaptchaocr
+- Colección de modelos y datasets KaptchaOCR: https://huggingface.co/collections/zaltahir/kaptchaocr
+- Benchmark completo (método, tablas, gráficas): https://github.com/ozalt/kaptchaocr/blob/main/benchmarks/README.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/zaltahir/kaptchaocr-rec
+- Modelo variante `ft-tiny`: https://huggingface.co/zaltahir/kaptchaocr-tiny-rec
+- Modelo variante `ft-small`: https://huggingface.co/zaltahir/kaptchaocr-small-rec
+- PaddleOCR (modelo base PP-OCRv6): https://github.com/PaddlePaddle/PaddleOCR

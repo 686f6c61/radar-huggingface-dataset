@@ -2,91 +2,99 @@
 
 ## Resumen
 
-Spire Bot es una red neuronal entrenada mediante aprendizaje por refuerzo para jugar a Slay the Spire como el personaje Ironclad en Ascension 20, con el objetivo de derrotar al Corazón. Lo desarrolla el usuario xLychee y se distribuye como un unico fichero ONNX de unos 22 millones de parametros y 92 MB, con la etiqueta de metadatos `format = spire-bot-model-1`. No es un modelo de lenguaje: es una politica de decision que puntua las opciones legales de cada paso de una partida.
+Spire Bot es una red neuronal entrenada mediante aprendizaje por refuerzo para jugar a Slay the Spire con el personaje Ironclad en Ascensión 20, con el objetivo de derrotar al Corazón. Lo desarrolla el usuario xLychee y se distribuye como un único archivo ONNX de aproximadamente 22 millones de parámetros (92 MB) que la librería Spire Bot carga en `models/model.onnx`. No es un modelo de lenguaje: es un modelo de política y valor específico para un juego, que recibe como entrada las características que produce el simulador `spire_sim` para cada decisión y devuelve `logits` (una puntuación por opción legal) junto con dos estimaciones del devenir de la partida (`value` y `bvalue`).
 
-El modelo cubre todas las decisiones de una run (cartas a jugar y sus objetivos, pociones, recompensas de carta, reliquias, eventos, tiendas, descansos y ruta en el mapa) y produce, ademas de los logits por opcion, dos estimaciones del resultado de la run (`value` y `bvalue`) que alimentan el panel del bot y la busqueda en combates de elite y jefe. Se integra mediante el puente Spire Bot, que selecciona la opcion con mayor puntuacion y, en ciertos combates, explora las mejores alternativas sobre copias del combate.
+El modelo decide todas las elecciones de una partida: cartas a jugar y sus objetivos, pociones, recompensas de cartas, reliquias, eventos, tiendas, descansos y la ruta en el mapa. La integración se realiza mediante el puente Spire Bot, que selecciona la opción de mayor puntuación (las opciones a menos de 0,0001 de la mejor se consideran empatadas y se toma la primera, de modo que todos los ordenadores eligen lo mismo). En combates contra élites y jefes el puente puede activar una búsqueda que prueba las mejores opciones sobre copias del combate y elige la que deja al modelo en mejor situación media.
 
-Su relevancia es acotada pero concreta: es un ejemplo reproducible de agente de refuerzo aplicado a un juego de cartas complejo, con un resultado medido en partidas reales (29,5 % de victorias sobre 220 semillas fijas sin busqueda) y una licencia permisiva CC BY 4.0. No dispone de informacion sobre idiomas, tokenizador ni capacidades de texto general.
+Su relevancia es acotada pero concreta: es un artefacto pequeño, reproducible y de licencia permisiva que permite evaluar agentes de refuerzo en un juego de cartas con decisiones secuenciales de horizonte largo, sin necesidad de infraestructura de GPU. La documentación publicada mide su rendimiento en el juego real (29,5 % de victorias contra el Corazón en 220 semillas fijas, sin búsqueda), lo que da una referencia cuantitativa poco habitual en modelos de este tipo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (red neuronal exportada a ONNX; no se detalla la topologia) |
-| Parametros totales | aproximadamente 22 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (batch y numero de opciones variables; no es un modelo de contexto textual) |
-| Tipos de cuantizacion | no disponible (se distribuye un unico fichero ONNX de 92 MB) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (`models/model.onnx`) |
+| Arquitectura | Red neuronal (tipo no detallado; se infiere una política con cabeza de valor, sin confirmar transformer ni MoE) |
+| Parametros totales | Aproximadamente 22 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; la entrada es un vector de características por decisión) |
+| Tipos de cuantizacion | No disponible (se distribuye un único archivo ONNX de 92 MB, presumiblemente FP32) |
+| Idiomas soportados | No disponible (no procesa lenguaje natural; el juego está en inglés) |
+| Licencia | CC BY 4.0 (atribución: "Spire Bot model by xLychee") |
+| Formato de pesos | ONNX, con metadato `format = spire-bot-model-1` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna de la red: solo indica que es una red neuronal exportada a ONNX con unos 22 millones de parametros y 92 MB, con entradas correspondientes a las caracteristicas que genera el simulador del paquete (`spire_sim`) para cada decision, y salidas `logits` (una puntuacion por opcion legal), `value` y `bvalue` (dos estimaciones del desarrollo de la run). El tamano de lote y el numero de opciones son variables, lo que permite evaluar cualquier conjunto de acciones legales en un estado dado.
+La model card no detalla la arquitectura interna de la red. Lo que sí se especifica es la interfaz: la entrada son las características que genera el simulador `spire_sim` para una decisión concreta, y las salidas son `logits` (una puntuación por cada opción legal, con tamaño de lote y número de opciones variables) más dos estimaciones escalares del resultado de la partida (`value` y `bvalue`), que alimentan el panel del bot y la búsqueda en élites y jefes. El tamaño de 22 millones de parámetros y el formato ONNX apuntan a una red densa de tamaño moderado, pero no se confirma la topología.
 
-El modelo se presenta como resultado de aprendizaje por refuerzo (tag `reinforcement-learning`), pero la model card afirma explicitamente que el proceso de entrenamiento no forma parte de esta release: no se detallan datos, numero de pasos, composicion del dataset, ni si hubo ajuste por preferencias. Tampoco se documentan innovaciones tecnicas de decodificacion o atencion. La unica innovacion descrita esta en el lado de la inferencia: el puente aplica un criterio de desempate determinista (opciones a menos de 0,0001 de la mejor cuentan como empatadas y se toma la primera) y una busqueda opcional en combates de elite y jefe que reevalua las mejores opciones sobre copias del combate con las cartas futuras redibujadas.
+El entrenamiento se realizó mediante aprendizaje por refuerzo, según las etiquetas del repositorio, con el objetivo de maximizar la probabilidad de derrotar al Corazón en Ascensión 20. No se publica el número de pasos de entrenamiento, la composición del dataset, ni si hubo ajuste fino con preferencias humanas. La model card indica explícitamente que "cómo se entrenó el modelo no forma parte de esta publicación", por lo que cualquier afirmación sobre el proceso de entrenamiento más allá de lo citado sería especulativa.
+
+Como innovación destacable, el paquete incorpora una búsqueda opcional en combates de élite y jefe: cuando el modelo no está seguro, prueba sus mejores opciones sobre copias del combate (redibujando las cartas pendientes) y juega la que deja al modelo en mejor situación media. Esta búsqueda está desactivada por defecto (`search = "0"` en `spire-bot.toml`) y las métricas publicadas corresponden al modo sin búsqueda.
 
 ## Capacidades
 
-- Juego completo de Slay the Spire como Ironclad: seleccion de cartas a jugar y de sus objetivos, uso de pociones, eleccion de recompensas de carta, reliquias, eventos, tiendas, descansos y ruta en el mapa.
-- Puntuacion de opciones legales mediante logits, con soporte para un numero variable de opciones y de tamano de lote.
-- Estimacion del resultado de la run mediante dos salidas auxiliares (`value`, `bvalue`) usadas por el panel del bot y por la busqueda.
-- Busqueda local en combates de elite y jefe: prueba las mejores opciones sobre copias del combate y elige la de mejor resultado medio.
-- Determinismo entre ejecuciones gracias a la regla de desempate del puente.
-- No soporta tool calling, function calling, agentes genericos, razonamiento multi-paso en lenguaje natural, vision, audio ni capacidades multilingues.
+- Toma de decisiones completa en Slay the Spire con Ironclad: selección de cartas a jugar y sus objetivos, uso de pociones, elección de recompensas de cartas, reliquias, eventos, compras en tiendas, descansos y ruta en el mapa.
+- Política con puntuación por opción legal, con desempate determinista (opciones a menos de 0,0001 de la mejor se consideran empatadas y se toma la primera).
+- Estimación del devenir de la partida mediante dos cabezas de valor (`value` y `bvalue`).
+- Búsqueda opcional en élites y jefes sobre copias del combate, activable con `search = "1"`.
+- Soporte de tamaño de lote y número de opciones variables en la entrada ONNX.
+- Sin capacidades de lenguaje natural, visión, audio, tool calling ni razonamiento multi-paso genérico.
 
 ## Casos de uso
 
-- Evaluacion de agentes de refuerzo en juegos de cartas: el modelo sirve como politica de referencia para comparar algoritmos de RL en un dominio con decisiones secuenciales, informacion parcial y gestion de recursos a largo plazo.
-- Investigacion sobre busqueda en inferencia: la combinacion de politica neuronal con busqueda limitada en combates de elite y jefe permite estudiar el compromiso entre coste computacional y tasa de victoria.
-- Benchmark reproducible de planificacion a largo plazo: las 220 semillas fijas (5800001 a 5800228) y el criterio de conteo de victorias ofrecen un protocolo cerrado para medir mejoras de agentes.
-- Automatizacion de partidas y generacion de datos: el bot puede jugar runs completas para producir trazas de estados, acciones y resultados utiles para entrenar o validar otros modelos.
-- Analisis de estrategia y balance: las puntuaciones por opcion y las estimaciones de valor permiten inspeccionar que decisiones considera mejores el agente en cada estado, util para estudiar el meta del juego.
-- Integracion en herramientas de asistencia al jugador: el puente y el panel pueden adaptarse para mostrar recomendaciones en tiempo real durante una partida.
-- Docencia en aprendizaje por refuerzo aplicado: el paquete incluye simulador, modelo y puente, lo que facilita montar practicas sobre politica, valor y busqueda con un caso real medido.
+- Evaluación de agentes de refuerzo en juegos de cartas: el modelo sirve como referencia cuantitativa (29,5 % de victorias contra el Corazón en 220 semillas fijas) para comparar nuevos agentes en un entorno con decisiones secuenciales de horizonte largo y aleatoriedad controlada por semilla.
+- Automatización de partidas completas de Slay the Spire: el puente Spire Bot carga el ONNX y juega de principio a fin sin intervención, útil para generar trazas de partidas para análisis o para estudiar estrategias del juego.
+- Investigación sobre planificación con búsqueda: la opción `search = "1"` permite comparar el rendimiento de la política pura frente a la política con búsqueda en subconjuntos de combates (élites y jefes), un escenario habitual en estudios de Monte Carlo tree search y métodos relacionados.
+- Educación en aprendizaje por refuerzo: al ser un artefacto pequeño (92 MB, 22 millones de parámetros) con licencia CC BY 4.0, es adecuado para demostraciones y cursos sobre políticas entrenadas, cabezas de valor y despliegue en ONNX sin GPU.
+- Pruebas de integración de puentes juego-modelo: el formato ONNX con tamaño de lote variable y el metadato `format = spire-bot-model-1` permiten validar pipelines de inferencia en distintos sistemas operativos (se han hecho comprobaciones de 20 partidas en Mac y Windows).
+- Análisis de fallos y robustez: la documentación identifica fallos concretos (terminar turnos con energía y cartas jugables, jugar dos veces un poder ya activo como Barricade o Corruption), lo que permite usar el modelo como caso de estudio de errores sistemáticos en políticas de refuerzo.
+- Benchmark de inferencia en CPU: al ser un modelo ONNX pequeño, sirve para medir latencia de inferencia en CPU en un bucle de decisión con búsqueda opcional, que según la model card tarda unos segundos en algunos pasos de élites y jefes.
 
 ## Benchmarks y rendimiento
 
-| Medicion | Resultado |
-|---|---|
-| Victorias sobre 220 semillas fijas (run no terminada cuenta como derrota) | 65 de 220 (29,5 %) |
-| Victorias sobre runs terminadas | 65 de 215 (30,2 %) |
-| Error estandar | aproximadamente 3 puntos porcentuales |
-| Runs no terminadas | 5 de 220 (4 por perdida de seguimiento del puente, 1 por cierre de la ventana del juego) |
-| Build medido | build anterior del paquete, macOS, mod SuperFastMode, sin busqueda, export ONNX anterior de los mismos pesos |
-| Comprobaciones del paquete publicado (con busqueda) | 20 runs en macOS y 20 en Windows, sin tasa de victoria calculable |
+Los resultados publicados se midieron en el juego real, con Ironclad, Ascensión 20 y objetivo el Corazón, sobre 220 semillas fijas (5800001 a 5800228), cada una jugada una vez desde el inicio, en Mac, con el mod SuperFastMode y sin búsqueda. La compilación medida cargaba una exportación ONNX anterior de los mismos pesos (solo puntuaciones, lote fijo).
 
-No se han publicado resultados de benchmarks en la informacion disponible mas alla de la tasa de victorias descrita. No hay datos de MMLU, HumanEval, GSM8K ni de comparativas con otros agentes.
+| Metrica | Resultado |
+|---|---|
+| Victorias contra el Corazón (todas las semillas) | 65 de 220 (29,5 %) |
+| Victorias contra el Corazón (partidas terminadas) | 65 de 215 (30,2 %) |
+| Error estándar aproximado | Unos 3 puntos porcentuales |
+| Partidas no terminadas | 5 de 220 (4 por pérdida de seguimiento del puente, 1 por fallo al abrir la ventana) |
+| Semillas con victoria que alcanzaron el piso 57 | Todas |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible, ni mediciones a gran escala del modo con búsqueda activada.
 
 ## Requisitos de hardware
 
-- El fichero ONNX ocupa 92 MB con unos 22 millones de parametros, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo actual e incluso en CPU.
-- VRAM estimada: no disponible de forma oficial; por tamano de pesos, el modelo completo requiere del orden de decenas o pocos cientos de MB en funcion del framework y del tamano de lote.
-- GPU recomendadas: no se especifican; cualquier GPU compatible con ONNX Runtime es suficiente. No hay requisitos de A100 ni H100.
-- Despliegue: ONNX Runtime a traves del puente Spire Bot. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia: la model card indica que la busqueda tarda unos segundos en algunos pasos de combates de elite y jefe; no se da latencia ni throughput de la inferencia directa.
-- Entorno medido: macOS y Windows con el juego real y el mod SuperFastMode para acelerar animaciones.
+- VRAM estimada: no aplica en la práctica; el archivo ONNX ocupa 92 MB y la inferencia puede ejecutarse en CPU.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime es suficiente, y no es necesario hardware de datacenter (A100, H100) para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna e incluso en iGPU, dado el tamaño del modelo.
+- Opciones de despliegue: ONNX Runtime a través del puente Spire Bot; el archivo se carga desde `models/model.onnx`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no se publican cifras. La model card indica que con la búsqueda activada el bot tarda unos segundos en algunos pasos de combates de élite y jefe; sin búsqueda no se da una medida de latencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros agentes de Slay the Spire ni modelos comparables en parametros, contexto o rendimiento. Como referencia interna, el propio modelo sin busqueda alcanza un 29,5 % de victorias en Ascension 20 con Ironclad, pero no hay cifras de terceros para contrastar.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Los agentes de refuerzo para Slay the Spire publicados en la comunidad no se citan en la model card, y no se han encontrado datos de parámetros, contexto ni rendimiento de alternativas en la información disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Spire Bot (xlychee) | ~22 M | No aplica | 29,5 % de victorias contra el Corazón (220 semillas, sin búsqueda) | CC BY 4.0 | ONNX en Hugging Face |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo juega con Ironclad. Aunque el paquete permite fijar niveles de Ascension inferiores, el comportamiento en ellos no se ha medido.
+- Solo funciona con Ironclad. Se pueden configurar niveles de Ascensión inferiores en el paquete, pero el rendimiento del modelo en ellos no se ha medido.
 - Solo conoce el juego base: no soporta cartas, reliquias, monstruos ni eventos de mods.
-- La busqueda anade varios segundos de latencia en algunos pasos de combates de elite y jefe.
-- A veces termina un turno con energia y cartas jugables disponibles, y a veces juega por segunda vez un poder ya activo (Barricade, Corruption).
-- El proceso de entrenamiento no forma parte de la release, lo que limita la reproducibilidad del modelo.
-- La tasa de victorias publicada corresponde a un build anterior sin busqueda; el paquete publicado solo se ha comprobado con 20 runs por plataforma, insuficientes para estimar su rendimiento.
-- Riesgo de alucinacion y sesgos: no aplica en el sentido habitual, pero la politica puede tomar decisiones suboptimas o repetir acciones; no hay analisis de sesgos.
-- Licencia CC BY 4.0: permite uso comercial con atribucion ("Spire Bot model by xLychee"); hay que citar al autor y enlazar la licencia.
-- Proyecto no afiliado a Mega Crit, desarrolladora de Slay the Spire.
+- Con la búsqueda activada tarda unos segundos en algunos pasos de combates de élite y jefe, lo que puede romper flujos en tiempo real.
+- Errores sistemáticos conocidos: a veces termina un turno con energía y cartas jugables disponibles, y a veces juega un poder que ya está activo (Barricade, Corruption).
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí hay riesgo de decisiones erróneas por sobreestimación de valor; las cabezas `value` y `bvalue` son estimaciones, no garantías.
+- La licencia CC BY 4.0 permite uso comercial con atribución ("Spire Bot model by xLychee"), pero el proyecto no está afiliado a Mega Crit y el uso del juego puede estar sujeto a los términos de sus propietarios.
+- La documentación del entrenamiento no forma parte de la publicación, lo que dificulta la reproducibilidad y la auditoría del modelo.
+- El rendimiento medido corresponde a una compilación anterior del paquete y a una exportación ONNX distinta (solo puntuaciones, lote fijo); la compilación publicada solo se ha validado con comprobaciones de 20 partidas en Mac y Windows.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso por terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xlychee/spire-bot
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Slay the Spire (Mega Crit): no disponible en la informacion proporcionada
-- Repositorio del paquete Spire Bot, paper o blog del autor: no disponible en la informacion proporcionada
+- Slay the Spire (Mega Crit): no se proporciona enlace en la información disponible
+- Repositorio del paquete Spire Bot: no disponible en la información proporcionada
+- Paper o blog de entrenamiento: no disponible en la información proporcionada

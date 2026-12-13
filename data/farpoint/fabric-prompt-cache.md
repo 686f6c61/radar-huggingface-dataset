@@ -2,108 +2,90 @@
 
 ## Resumen
 
-Farpoint/fabric-prompt-cache no es un modelo de lenguaje: es un repositorio de ficheros de estado guardado (KV prefix cache) de llama.cpp, con un total de 2,8 GB. Cada fichero `.kvprefix.bin` contiene lo que un modelo concreto tiene en memoria despues de procesar la apertura fija del prompt de Fabric, la aplicacion de escritorio de codificacion asistida de [codewithfabric.com](https://codewithfabric.com). El objetivo es permitir que la aplicacion responda al primer mensaje en "un par de segundos" en lugar de emplear minutos en leer sus instrucciones y descripciones de herramientas en un portatil.
+`Farpoint/fabric-prompt-cache` no es un modelo de lenguaje, sino un repositorio de artefactos auxiliares: ficheros de estado de llama.cpp (`.kvprefix.bin`) que encapsulan la caché de prompt (KV cache) del preámbulo fijo que utiliza la aplicación de escritorio Fabric. Su propósito es acelerar el arranque de la primera respuesta de un modelo local, evitando que este tenga que procesar de nuevo las instrucciones de Fabric y las descripciones de herramientas cada vez que se inicia el motor.
 
-El repositorio no incluye pesos. Los modelos a los que sirven los ficheros se descargan aparte: `Qwen3.8-27B-UD-Q4_K_XL.gguf` (de unsloth/Qwen3.8-27B-GGUF, con modelo draft `Qwen3.8-27B-DFlash2-Q4_K_M.gguf` de z-lab) y `Qwen3.5-9B-UD-Q4_K_XL.gguf` (de unsloth/Qwen3.5-9B-GGUF). Los ficheros de cache miden 1.915.317.992 bytes y 837.444.112 bytes respectivamente y cubren 20.753 y 20.715 tokens de prompt.
+Cada fichero corresponde a una combinación exacta de modelo GGUF, build del motor de inferencia y versión de las instrucciones de Fabric. El repositorio ocupa 15,1 GB e incluye dos cachés: una para `Qwen3.8-27B-UD-Q4_K_XL.gguf` (1.915.317.992 bytes, 20.753 tokens de prompt) y otra para `Qwen3.5-9B-UD-Q4_K_XL.gguf` (837.444.112 bytes, 20.715 tokens). Ambas se generaron con el motor `victoria-mtp-b11512` en macOS sobre Apple silicon.
 
-La relevancia de este repositorio es acotada y muy especifica: es un artefacto de despliegue atado a la aplicacion Fabric, no un componente reutilizable. Cada fichero solo funciona con la combinacion exacta de fichero de modelo, build del motor y version de las instrucciones de Fabric con la que se genero; Fabric verifica el SHA-256 y el manifiesto antes de cargarlo e ignora cualquier fichero que no coincida.
+La relevancia de este repositorio es operativa más que algorítmica: demuestra un patrón de despliegue (precalentar la KV cache del prompt de sistema) que reduce el tiempo hasta el primer token en asistentes de código locales. No contiene pesos de modelo ni código ejecutable, y los ficheros solo son utilizables por Fabric, que valida SHA-256, modelo, build del motor y versión de instrucciones antes de cargarlos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos de modelo; almacena estados serializados de llama.cpp) |
-| Parametros totales | no disponible (corresponde a los modelos referenciados: Qwen3.8-27B y Qwen3.5-9B, segun nomenclatura del autor) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible; los ficheros cubren 20.753 tokens (27B) y 20.715 tokens (9B) de prompt fijo |
-| Tipos de cuantizacion | no disponible en el repositorio; los modelos referenciados se usan en cuantizacion `UD-Q4_K_XL` |
+| Arquitectura | no disponible (no es un modelo; son estados KV de llama.cpp para modelos Qwen) |
+| Parámetros totales | no disponible (el repo no contiene pesos; los modelos referenciados son de 27B y 9B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (el prompt cacheado ocupa 20.753 tokens para el 27B y 20.715 para el 9B) |
+| Tipos de cuantización | Q4_K_XL (UD, unsloth dynamic) para los GGUF de destino |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible para el repositorio; los modelos referenciados se publican bajo Apache 2.0 segun sus respectivas model cards |
-| Formato de pesos | no contiene pesos; ficheros `.kvprefix.bin` (estado guardado de llama.cpp) acompanados de `.manifest.json` |
-| Tamano del repositorio | 2,8 GB |
-| Numero de ficheros de cache | 2 |
-| Motor de generacion | Fabric engine `victoria-mtp-b11512`, macOS sobre Apple silicon |
-| Fecha de creacion | 2026-10-09T22:31:24.000Z |
-| Fecha de ultima actualizacion | 2026-10-09T22:33:18.000Z |
-| Descargas / likes | 0 / 0 |
+| Licencia | no disponible para el repositorio; los modelos de origen son Apache 2.0 según sus model cards |
+| Formato de pesos | `.kvprefix.bin` (estado guardado de llama.cpp) más `.manifest.json` con hashes y dependencias; sin pesos |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: no hay arquitectura de red ni proceso de entrenamiento descrito en la informacion disponible. Lo que contiene el repositorio son volcados del estado de atencion (KV cache) de llama.cpp tras procesar un prefijo de prompt constante. Tecnicamente, un fichero `.kvprefix.bin` es el resultado de guardar el estado de la sesion de llama.cpp una vez leido el bloque fijo de instrucciones y descripciones de herramientas de Fabric, de forma que el prefill de esos ~20.700 tokens no tenga que recalcularse en cada arranque.
+No aplica en el sentido habitual: no hay entrenamiento ni arquitectura de red neuronal definida en este repositorio. Los artefactos son volcados del estado interno de llama.cpp tras procesar un prefijo de prompt fijo. Cada `.kvprefix.bin` contiene las activaciones de atención y estado recurrente correspondientes a 20.753 tokens (27B) o 20.715 tokens (9B) de instrucciones y descripciones de herramientas de Fabric.
 
-La innovacion, en terminos practicos, es la distribucion de ese prefill precalculado junto al modelo, con verificacion de integridad por SHA-256 y un manifiesto que registra las dependencias exactas. Para el caso del 27B se indica ademas el uso de un modelo draft (`Qwen3.8-27B-DFlash2-Q4_K_M.gguf`), lo que apunta a decodificacion especulativa como parte del flujo de generacion, aunque no se detallan los parametros de esa configuracion.
+La innovación técnica es el uso de decodificación especulativa con modelo borrador: la caché del 27B se generó junto al draft model `Qwen3.8-27B-DFlash2-Q4_K_M.gguf` de `z-lab/Qwen3.8-27B-DFlash2-GGUF`, lo que sugiere que Fabric emplea speculative decoding con DFlash2 para acelerar la generación. Los ficheros están atados a un build concreto (`victoria-mtp-b11512`) y a la plataforma macOS/Apple silicon; cualquier desviación invalida la carga.
 
 ## Capacidades
 
-- No es un modelo generativo: no produce texto, codigo ni razonamiento por si mismo. Su unica funcion es precargar estado de inferencia.
-- Reduccion del tiempo hasta el primer token en el arranque de la aplicacion Fabric, al evitar el prefill del prompt fijo de instrucciones y herramientas.
-- Compatibilidad con decodificacion especulativa en el caso del 27B, mediante el modelo draft DFlash2 referenciado.
-- Verificacion de integridad y de dependencias mediante SHA-256 y `.manifest.json` antes de cargar el estado.
-- Soporte de multiples modelos y versiones: se anaden ficheros nuevos cuando cambian las instrucciones, las herramientas, el fichero de modelo o el build del motor.
-- Persistencia de versiones antiguas para instalaciones de Fabric que las siguen solicitando por nombre.
-- No ofrece tool calling, agentes, multilingueismo ni ninguna otra capacidad funcional: eso depende del modelo GGUF que se cargue por separado.
+- Precarga de la KV cache del prompt de sistema de Fabric para reducir el tiempo hasta el primer token de minutos a segundos en portátiles.
+- Integración con modelos Qwen3.8-27B y Qwen3.5-9B en cuantización Q4_K_XL vía llama.cpp.
+- Verificación de integridad mediante SHA-256 y `.manifest.json` (hash completo y dependencias).
+- Compatibilidad con decodificación especulativa (draft model DFlash2) en el caso del 27B.
+- No ofrece generación de texto, razonamiento, código, visión, tool calling ni capacidades multilingües por sí mismo: esas capacidades residen en los modelos subyacentes.
+- No soporta agentes ni multi-step reasoning de forma autónoma; solo cachea el contexto inicial que Fabric usa para el asistente de código.
 
 ## Casos de uso
 
-- Arranque rapido de un asistente de codigo local en portatil: el usuario descarga Fabric, el modelo GGUF correspondiente y el `.kvprefix.bin`, y la aplicacion puede responder al primer mensaje en segundos en lugar de minutos, algo critico en equipos Apple silicon sin GPU dedicada.
-- Despliegue reproducible de entornos de demostracion: al fijar hash de modelo, hash de fichero de cache y build del motor, un equipo puede garantizar que todos los puestos de trabajo arrancan con exactamente el mismo estado de prompt y las mismas latencias de prefill.
-- Analisis de latencia de prefill en investigacion de inferencia local: los ficheros permiten medir de forma aislada el coste de la fase de decodificacion, dado que el coste de leer 20.753 tokens de prompt queda eliminado del arranque.
-- Documentacion de la huella de memoria de un prompt largo: los tamanos de 1,9 GB y 837 MB sirven como referencia empirica del espacio que ocupa una KV cache de ~20.700 tokens en modelos de 27B y 9B con cuantizacion Q4_K_XL.
-- Verificacion de cadena de suministro de artefactos de IA: el patron de manifiesto mas hash SHA-256 es un ejemplo aplicable a la distribucion controlada de estados y configuraciones en entornos corporativos.
-- Material de referencia para desarrolladores de aplicaciones locales: quien construya un cliente de escritorio sobre llama.cpp puede estudiar este esquema de cache de prefijo como modelo de diseno para reducir el tiempo de arranque percibido.
+- Arranque rápido de un asistente de código local en Fabric: cargar el `.kvprefix.bin` correspondiente al modelo descargado evita reprocesar 20.753 tokens de instrucciones y reduce la latencia inicial a un par de segundos en Apple silicon.
+- Despliegue en portátiles con recursos limitados: al eliminar el coste de prefill del prompt de sistema, el modelo 9B en Q4_K_XL puede responder la primera consulta sin esperas de minutos.
+- Reproducibilidad de entornos de desarrollo: el manifiesto y los hashes permiten fijar exactamente la combinación modelo-motor-instrucciones usada en un equipo.
+- Distribución de configuraciones precalentadas: equipos que despliegan Fabric pueden empaquetar la caché junto al GGUF para estandarizar el comportamiento entre máquinas.
+- Evaluación comparativa de latencia: sirve para medir la mejora de time-to-first-token entre arranque en frío y arranque con caché precargada.
+- Referencia de ingeniería para otros proyectos: ilustra cómo serializar y versionar estados KV de llama.cpp para prompts de sistema largos en asistentes con tool calling.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica cifra de rendimiento declarada es cualitativa: "un par de segundos" frente a "minutos" en el arranque, sin especificacion del hardware de referencia mas alla de macOS sobre Apple silicon.
-
-| Metrica | Valor |
-|---|---|
-| Tokens cubiertos por la cache (27B) | 20.753 |
-| Tokens cubiertos por la cache (9B) | 20.715 |
-| Latencia de arranque declarada | "un par de segundos" |
-| Latencia sin cache declarada | "minutos en un portatil" |
-| Hardware de generacion de los ficheros | macOS sobre Apple silicon |
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica cualitativamente que el arranque pasa de "minutos" a "un par de segundos" en un portátil, sin cifras de throughput ni latencia medidas.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada para inferencia: no disponible. No se publican requisitos del modelo base.
-- Tamano del fichero de estado en disco: 1,9 GB para el 27B y 0,84 GB para el 9B. Este tamano es un indicador del orden de magnitud del estado que debe residir en memoria junto a los pesos del modelo.
-- GPU recomendadas: no disponibles. El unico entorno documentado es macOS sobre Apple silicon (motor `victoria-mtp-b11512`).
-- Compatibilidad con GPU de consumo: no especificada. Los modelos referenciados (27B y 9B en Q4_K_XL) son candidatos razonables para memoria unificada de gama alta o GPU con suficiente VRAM, pero no hay datos confirmados en la informacion proporcionada.
-- Opciones de despliegue: exclusivamente la aplicacion Fabric sobre llama.cpp. Otros runners (vLLM, TGI, Ollama, llama.cpp standalone) no pueden consumir estos ficheros.
-- Latencia y throughput: solo la referencia cualitativa de arranque; no se publican tokens por segundo.
+- VRAM/RAM: la caché del 27B ocupa 1,92 GB y la del 9B 0,84 GB, adicionales a la memoria necesaria para los pesos GGUF Q4_K_XL (aproximadamente 15-16 GB para el 27B y 5-6 GB para el 9B, estimación no confirmada en la información disponible).
+- GPU recomendadas: no disponible; la model card solo documenta macOS sobre Apple silicon con el motor `victoria-mtp-b11512`.
+- Cabe en GPU de consumo: el 9B en Q4_K_XL es viable en GPUs con 8-12 GB; el 27B requiere 16-24 GB o memoria unificada en Apple silicon. No confirmado por el autor.
+- Opciones de despliegue: exclusivamente la aplicación Fabric con su motor llama.cpp integrado; no es compatible con vLLM, TGI, Ollama ni llama.cpp estándar.
+- Latencia y throughput: no disponibles numéricamente; la única referencia es la reducción del arranque inicial.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Que ofrece | Portabilidad | Coste de mantenimiento | Licencia |
-|---|---|---|---|---|
-| Farpoint/fabric-prompt-cache | Cache de prefijo precalculada y distribuida junto al modelo, con manifiesto y verificacion SHA-256 | Nula fuera de Fabric: exige fichero de modelo, build de motor e instrucciones identicos | Alto: cada cambio de instrucciones, herramientas, modelo o motor obliga a regenerar el fichero | no disponible |
-| `--prompt-cache` de llama.cpp | Volcado local del estado KV generado por el propio usuario | Alta dentro de llama.cpp, pero valida solo para el mismo binario y modelo | Bajo, pero requiere generar la cache en cada maquina | MIT (llama.cpp) |
-| Automatic prefix caching de vLLM | Reutilizacion de prefijos en memoria dentro de un servidor de inferencia | Propia del servidor; no es un artefacto distribuible | Bajo en operacion, no reduce el primer arranque en frio | Apache 2.0 |
-| RadixAttention de SGLang | Reutilizacion de prefijos compartidos en tiempo de ejecucion con estructura de radix tree | Propia del servidor; no distribuible como fichero | Bajo en operacion | Apache 2.0 |
+| Aspecto | Farpoint/fabric-prompt-cache | Caché de prompt nativa de llama.cpp (`--prompt-cache`) | KV cache de vLLM (prefix caching) |
+|---|---|---|---|
+| Naturaleza | Artefacto precalculado para una app concreta | Fichero generado localmente por el usuario | Mecanismo en memoria del servidor |
+| Portabilidad | Nula fuera de Fabric | Alta dentro de llama.cpp | Alta dentro de vLLM |
+| Verificación de integridad | SHA-256 y manifiesto | No | No |
+| Modelos cubiertos | Qwen3.8-27B y Qwen3.5-9B (Q4_K_XL) | Cualquiera | Cualquiera |
+| Licencia | no disponible | MIT (llama.cpp) | Apache 2.0 (vLLM) |
 
-Las cifras concretas de rendimiento de estas alternativas no estan disponibles en la informacion proporcionada.
+No se dispone de comparativas de rendimiento publicadas entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: carece de pesos, de capacidades generativas y de cualquier utilidad fuera del ecosistema Fabric.
-- Dependencia estricta de tres variables: fichero de modelo exacto (verificado por SHA-256), build del motor y version de las instrucciones de Fabric. Cualquier desajuste provoca que Fabric ignore el fichero y vuelva a leer el prompt completo.
-- Cargar el fichero en otro programa, otro modelo u otro build de llama.cpp no funciona, segun la propia model card.
-- No hay informacion sobre licencia del repositorio, idiomas soportados ni pipeline declarado en Hugging Face.
-- Sin descargas ni likes en el momento de la consulta: no existe validacion independiente por parte de la comunidad.
-- Ausencia total de benchmarks publicados: no se puede verificar la mejora de latencia declarada ni compararla con alternativas.
-- Los ficheros son especificos de macOS sobre Apple silicon (motor `victoria-mtp-b11512`); su comportamiento en otros sistemas no esta documentado.
-- El repositorio crece de forma acumulativa: los ficheros antiguos se conservan, lo que incrementa el peso del almacenamiento con el tiempo.
-- Riesgo de confusion: una busqueda rapida en el Hub puede llevar a tratarlo como un modelo descargable, cuando no contiene ningun peso utilizable.
-- Las referencias a los modelos base (Qwen3.8-27B, Qwen3.5-9B) y a sus licencias Apache 2.0 provienen exclusivamente de la model card del autor; deben verificarse en las cards originales.
+- Los ficheros no contienen pesos: sin el GGUF exacto referenciado no sirven para nada.
+- Solo funcionan con la combinación exacta de modelo, build del motor (`victoria-mtp-b11512`), versión de instrucciones de Fabric y plataforma (macOS/Apple silicon); cualquier cambio invalida la caché.
+- No son utilizables en otros programas, otros modelos ni otras builds de llama.cpp.
+- El repositorio no declara licencia propia; el uso comercial depende de las licencias de los modelos de origen (Apache 2.0 según sus model cards) y de los términos de Fabric.
+- El tamaño del repositorio (15,1 GB) implica costes de descarga y almacenamiento considerables.
+- Riesgo de obsolescencia: los ficheros antiguos se conservan solo porque versiones instaladas de Fabric los solicitan por nombre; nuevas versiones generarán artefactos distintos.
+- No hay información sobre sesgos, alucinación o limitaciones idiomáticas porque el artefacto no genera contenido por sí mismo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Farpoint/fabric-prompt-cache
-- Aplicacion Fabric: https://codewithfabric.com
-- Modelo 27B en GGUF (unsloth): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Modelo draft para el 27B (z-lab): https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF
-- Modelo 9B en GGUF (unsloth): https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Texto de licencia del modelo 9B: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
+- Aplicación Fabric: https://codewithfabric.com
+- Modelo Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- GGUF Qwen3.8-27B (unsloth): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Draft model DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF
+- Modelo Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- GGUF Qwen3.5-9B (unsloth): https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
+- Licencia Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE

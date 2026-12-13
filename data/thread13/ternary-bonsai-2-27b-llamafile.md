@@ -2,113 +2,102 @@
 
 ## Resumen
 
-Ternary-Bonsai-2-27B-llamafile es un empaquetado en formato llamafile del modelo Ternary-Bonsai-2-27B, un modelo de 27 000 millones de parámetros (según el nombre del repositorio) cuantizado en formato ternario de 2 bits (Q2_0). Lo publica el usuario thread13 sobre los pesos GGUF de prism-ml (repositorio `prism-ml/Ternary-Bonsai-2-27B-gguf-dev`), y su interés principal no está en el modelo en sí, sino en el formato de distribución: un único ejecutable APE (Actually Portable Executable) que integra binarios de llama.cpp, los pesos y una interfaz de consola y web, de modo que el modelo se puede ejecutar sin instalar nada.
+Ternary-Bonsai-2-27B-llamafile es un empaquetado en formato llamafile del modelo Ternary-Bonsai-2-27B, un modelo multimodal (image-text-to-text) de 27.000 millones de parámetros cuantizado en formato ternario de 2 bits (Q2_0). Lo publica el usuario thread13 en Hugging Face a partir del GGUF desarrollado por prism-ml. Un llamafile es un ejecutable único universal en formato APE (Actually Portable Executable) que embebe el modelo y los binarios de llama.cpp, de modo que el usuario puede ejecutar el modelo en local sin instalar dependencias adicionales.
 
-El pipeline declarado es image-text-to-text, y la model card referencia un fichero `mmproj` del repositorio base, lo que indica soporte multimodal de imagen y texto. Las etiquetas incluyen `qwen35`, y la model card enlaza la documentación de Qwen3.5 de Unsloth para ajustes de muestreo y modo thinking, por lo que la arquitectura subyacente parece derivar de Qwen3.5, aunque la model card no lo confirma de forma explícita.
+El interés principal de esta ficha es la combinación de tres elementos poco habituales: un modelo de gran tamaño (27B) comprimido a 2 bits ternarios, lo que reduce el repositorio a 8,3 GB, un pipeline multimodal que acepta imagen y texto, y una distribución en un solo fichero ejecutable con interfaz de consola y servidor web integrados.
 
-Es relevante ahora porque ejemplifica una tendencia concreta: modelos de decenas de miles de millones de parámetros comprimidos a 2 bits ternarios para caber en hardware de consumo (el repositorio ocupa 8,3 GB) y distribuidos como binario único. Al mismo tiempo, es un artefacto de terceros con cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni idiomas especificados, lo que exige cautela antes de cualquier uso en producción.
+La model card es fundamentalmente operativa: explica cómo lanzar el binario, qué argumentos de muestreo usar y cómo activar el modo de razonamiento mediante etiquetas think. No incluye información sobre arquitectura interna, datos de entrenamiento, licencia ni idiomas, por lo que buena parte de las especificaciones técnicas figuran como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible en la model card; las etiquetas (`qwen35`) apuntan a una base Qwen3.5, sin confirmación explícita |
-| Parametros totales | 27B según el nombre del modelo; no confirmado en la model card |
-| Parametros activos | No disponible (no se indica si es MoE) |
-| Longitud de contexto | No disponible como máximo; los ejemplos de la model card usan `--ctx-size 16384` |
-| Tipos de cuantizacion | Ternaria de 2 bits (etiqueta `ternary-bonsai-2-27b-q2_0`); pesos en GGUF dentro del ejecutable |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | llamafile (APE, ejecutable único) con GGUF embebido; repositorio base en GGUF + fichero `mmproj` |
-| Tamano del repositorio | 8,3 GB |
-| Modalidad | image-text-to-text (multimodal imagen + texto) |
-| Version de llamafile | 0.10 (nota `llamafile-0.10`) |
-| Interfaz de ejecucion | Consola (`--chat`), servidor web (`--server`), CLI de completado (`--cli`) |
-| Modelo base | prism-ml/Ternary-Bonsai-2-27B-gguf-dev |
+| Arquitectura | no disponible (hereda la del modelo base prism-ml/Ternary-Bonsai-2-27B-gguf-dev; los tags sugieren linaje qwen35) |
+| Parámetros totales | 27B (según el nombre del modelo) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; los ejemplos de uso recomiendan `--ctx-size 16384` |
+| Tipos de cuantización | ternaria de 2 bits (Q2_0) |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | llamafile (APE con GGUF embebido); el GGUF base está disponible por separado |
+| Tamaño del repositorio | 8,3 GB |
+| Versión de llamafile | 0.10 |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna ni el proceso de entrenamiento. El autor del empaquetado no entrena ni afina el modelo: toma los pesos GGUF publicados por prism-ml y los integra en un ejecutable llamafile construido sobre binarios de llama.cpp. La unica innovacion tecnica documentada es, por tanto, de empaquetado y despliegue, no de modelado.
+No se proporciona información sobre la arquitectura interna del modelo en la model card. El nombre y los tags indican que se trata de una cuantización ternaria Q2_0 de un modelo de 27B, y el tag `qwen35` apunta a un linaje basado en la familia Qwen 3.5, aunque este dato no se confirma explícitamente. El pipeline declarado es image-text-to-text, lo que implica que el modelo procesa tanto imágenes como texto, y el repositorio base de prism-ml incluye un fichero `mmproj` separado, habitual en los modelos multimodales de llama.cpp para el proyector de visión.
 
-Los indicios indirectos son tres. Primero, el nombre del modelo y la etiqueta `qwen35` sugieren una base de la familia Qwen3.5, y la model card remite a la guia de Unsloth para Qwen3.5 en lo relativo a plantilla de chat, modo thinking y parametros de muestreo. Segundo, la cuantizacion es ternaria de 2 bits (Q2_0), una compresion agresiva que reduce los pesos a valores de muy baja precision; a 27B esto se traduce en unos 6,75 GB teoricos solo de pesos, coherente con los 8,3 GB del repositorio una vez anadidos escalas, metadatos, `mmproj` y binarios. Tercero, la presencia del fichero `mmproj` en el repositorio base confirma un adaptador de proyeccion multimodal para entrada de imagen.
-
-No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset, ni sobre si hubo RLHF, DPO u otras fases de alineamiento.
+El empaquetado llamafile se basa en binarios compilados de llama.cpp y sigue el formato APE de Cosmopolitan. El ejecutable incorpora el modelo y ofrece por defecto consola de chat y servidor web; también admite una interfaz de completado por CLI. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun la etiqueta `conversational`.
-- Entrada multimodal imagen-texto: el pipeline declarado es `image-text-to-text` y el repositorio base publica un fichero `mmproj`.
-- Modo thinking o razonamiento extendido, activable con `--chat-template-kwargs '{"enable_thinking":true}'`, segun la model card.
-- Generacion de codigo, con parametros de muestreo recomendados especificamente para codigo en modo thinking (temperatura 0,6; top-p 0,95; top-k 20; min-p 0,0).
-- Razonamiento general, con ajustes recomendados distintos (temperatura 1,0; top-p 0,95; top-k 20; min-p 0,0).
-- Ejecucion autonoma como servidor HTTP local con interfaz web de chat, ademas de consola interactiva y CLI de completado.
-- Capacidad de funcionar sin conexion y sin instalacion de dependencias, al ser un binario unico multiplataforma.
-- No se documentan capacidades de tool calling, function calling, agentes, audio ni otros idiomas distintos de los que herede el modelo base (no especificados).
+- Generación de texto conversacional, con interfaz de chat en consola y servidor web.
+- Procesamiento de imagen y texto (pipeline image-text-to-text declarado).
+- Modo de razonamiento o thinking, activable con `--chat-template-kwargs '{"enable_thinking":true}'`; la model card lo describe como más lento pero con mejores resultados.
+- Ajuste de muestreo específico para código en modo thinking (temperatura 0,6) y para tareas de razonamiento (temperatura 1,0).
+- Ejecución local sin dependencias: un único ejecutable universal para Windows, Linux y macOS.
+- Interfaz de completado por CLI además de chat y servidor.
+- No se documentan tool calling, function calling ni capacidades de agente en la información disponible.
 
 ## Casos de uso
 
-- Evaluacion rapida en local de un modelo de 27B cuantizado a 2 bits: el ejecutable unico permite lanzar el modelo con `./Ternary-Bonsai-2-27B-Q2_0.llamafile` y medir calidad frente a cuantizaciones mayores, sin montar entornos de Python ni descargar dependencias.
-- Despliegue en entornos aislados o air-gapped: al incorporar binarios y pesos en un solo fichero, se puede transferir por USB a una maquina sin acceso a internet y arrancar el servidor de chat en el puerto local.
-- Asistente de razonamiento en portatiles sin GPU dedicada: con pesos ternarios de 2 bits, el modelo puede ejecutarse en CPU con un consumo de memoria del orden del tamano del repositorio, adecuado para pruebas de concepto y uso personal.
-- Analisis de imagenes y documentos escaneados en local: el pipeline image-text-to-text y el `mmproj` permiten adjuntar capturas o fotos en el chat web y obtener descripciones o extraccion de informacion sin enviar datos a la nube.
-- Generacion de codigo en modo thinking dentro de un flujo de trabajo de escritorio: activando `enable_thinking` y los parametros recomendados, se puede usar como asistente de programacion offline para tareas de refactorizacion o explicacion de fragmentos.
-- Distribucion de demos a usuarios no tecnicos en Windows: el autor publica el binario como `.exe` precisamente para simplificar la ejecucion, lo que facilita entregar una demo funcional a alguien que solo sabe hacer doble clic.
-- Pruebas de concepto de cuantizacion ternaria para equipos de infraestructura: sirve para medir el impacto real de Q2_0 en la calidad de salida antes de decidir si merece la pena adoptar variantes ternarias en un pipeline de edge computing.
-- Docencia y talleres: un unico fichero ejecutable reduce el tiempo de puesta en marcha de un ejercicio practico sobre inferencia local de LLM y sobre modos de razonamiento.
+- Pruebas locales de un modelo de 27B en hardware de consumo: gracias a la cuantización ternaria de 2 bits, el fichero de 8,3 GB permite evaluar un modelo grande en equipos con recursos limitados, sin instalar llama.cpp ni gestionar dependencias.
+- Distribución de demos reproducibles: un único ejecutable con el modelo embebido simplifica compartir una demo funcional con colegas o en entornos aislados, evitando problemas de versiones de librerías.
+- Prototipado multimodal en local: el pipeline image-text-to-text permite experimentar con consultas sobre imágenes desde la interfaz web integrada, útil para validar ideas antes de invertir en infraestructura.
+- Evaluación de cuantización ternaria: comparar la calidad de un modelo de 27B en Q2_0 frente a cuantizaciones mayores permite medir el impacto real de la compresión agresiva en tareas concretas.
+- Entornos con conectividad restringida o air-gapped: al ser un binario autónomo, se puede trasladar y ejecutar en máquinas sin acceso a internet ni gestores de paquetes.
+- Experimentación con modo thinking: el ajuste de parámetros de muestreo documentado permite comparar respuestas con y sin razonamiento explícito en tareas de código y matemáticas.
+- Uso en Windows sin toolchain: la variante `.exe` publicada el 2026-10-26 simplifica la ejecución en Windows, aunque la propia model card advierte de posibles bloqueos del sistema y recomienda análisis antivirus previos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y el autor del empaquetado no realiza mediciones propias. Tampoco se documentan latencia ni throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ternarios de 2 bits de un modelo de 27B ocupan del orden de 6,75 a 8,3 GB (estimacion derivada del tamano del repositorio, 8,3 GB, que incluye pesos, `mmproj` y binarios). Habria que sumar la cache KV, que crece con el contexto; a 16 384 tokens el total podria situarse en la franja de 10 a 12 GB, aunque no hay mediciones publicadas.
-- GPU de consumo: cabe en tarjetas de 12 GB o mas, como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti Super 16 GB o RTX 4090 24 GB. En tarjetas de 8 GB el margen es muy ajustado y dependera de la longitud de contexto.
-- CPU: al ser un modelo ternario de baja huella, es viable en modo CPU con aproximadamente 10-12 GB de RAM libre; el rendimiento sera notablemente inferior al de GPU.
-- Apple Silicon: los equipos con memoria unificada de 16 GB o mas son candidatos razonables, aunque no hay datos de rendimiento publicados.
-- Opciones de despliegue: llamafile (incluido, version 0.10), llama.cpp usando el GGUF del repositorio base, y cualquier herramienta compatible con GGUF (LM Studio, Ollama) si acepta esta cuantizacion Q2_0 concreta. No se documenta soporte para vLLM ni TGI, que requieren pesos en safetensors o formatos propios.
+- VRAM estimada: el repositorio ocupa 8,3 GB, por lo que la inferencia completa requiere del orden de 9-12 GB de memoria considerando el contexto y el proyector multimodal; no se confirma en la model card.
+- GPU recomendadas: no disponibles. Por tamaño, una RTX 4090 (24 GB) o superior debería acomodar el modelo con contexto amplio; una GPU de 12 GB podría ser suficiente con contexto reducido.
+- Cabe en GPU de consumo: probablemente sí en tarjetas de 12 GB o más, aunque el dato no está confirmado por el autor.
+- Opciones de despliegue: llamafile 0.10 (ejecutable único); el GGUF base también puede usarse con llama.cpp u otros runners compatibles con GGUF.
 - Latencia y throughput: no disponibles.
-- Nota de seguridad: por defecto el servidor web escucha en todas las interfaces; hay que arrancarlo con `--host 127.0.0.1` para limitarlo a la maquina local.
+- Nota: la model card recomienda `--ctx-size 16384` en sus ejemplos, lo que sugiere que ese contexto es manejable en hardware de consumo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| thread13/Ternary-Bonsai-2-27B-llamafile | 27B (segun nombre) | No disponible (ejemplos a 16 384) | Ternaria 2 bits (Q2_0) | No disponible | llamafile (APE) con GGUF embebido | Empaquetado de terceros; 0 descargas y 0 likes en el momento de la consulta |
-| prism-ml/Ternary-Bonsai-2-27B-gguf-dev | 27B (segun nombre) | No disponible | Ternaria 2 bits (Q2_0) | No disponible | GGUF + `mmproj` | Repositorio base; requiere llama.cpp u otro runtime GGUF |
-| prism-ml/Ternary-Bonsai-2-27B-gguf | 27B (segun nombre) | No disponible | Ternaria 2 bits | No disponible | GGUF (`mmproj`) | Repositorio del adaptador multimodal citado por el autor |
-| BitNet b1.58 2B4T (Microsoft) | 2B | No verificado en esta ficha | Ternaria 1,58 bits | No verificado en esta ficha | safetensors / GGUF | Alternativa ternaria de referencia, pero de escala muy inferior; datos no comprobados aqui |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Formato |
+|---|---|---|---|---|---|
+| Ternary-Bonsai-2-27B-llamafile | 27B | no disponible (ejemplos con 16384) | ternaria 2 bits | no disponible | llamafile / GGUF |
+| prism-ml/Ternary-Bonsai-2-27B-gguf-dev | 27B | no disponible | GGUF (incluye Q2_0) | no disponible | GGUF |
+| Llamafiles de mozilla-ai (llamafile 0.10) | variable según modelo | variable | variable | variable | llamafile |
 
-No se dispone de datos de rendimiento comparado entre estas opciones, por lo que la comparativa se limita a parametros declarados, formato y empaquetado. Cualquier afirmacion sobre calidad relativa de la cuantizacion ternaria frente a FP16 o a cuantizaciones de 4 bits requeriria una evaluacion propia.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin licencia explicita no se puede asumir permiso para uso comercial, redistribucion o modificación. Es un bloqueo potencial para produccion.
-- Artefacto de terceros sin validacion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y lo publica un usuario individual sobre pesos de otro autor; no hay garantia de integridad ni de fidelidad respecto al modelo base.
-- Ejecutable binario de origen no verificado: el propio autor advierte que Windows puede bloquearlo, que VirusTotal marca los llamafiles como sospechosos (incluidos los de Mozilla AI) y recomienda analisis con antivirus y pruebas en maquina virtual. Un solo motor de los 75 probados lo marco como malicioso. En un entorno corporativo esto es un riesgo de cadena de suministro dificil de aceptar.
-- Perdida de calidad por cuantizacion: 2 bits ternarios es una compresion muy agresiva; es esperable degradacion en tareas de razonamiento fino, matematicas o generacion de codigo larga frente a pesos de mayor precision. No hay mediciones publicadas que cuantifiquen esa perdida.
-- Longitud de contexto limitada en la practica: los ejemplos de la model card usan 16 384 tokens; no se documenta el maximo soportado ni el rendimiento mas alla de esa cifra.
-- Idiomas no especificados: no se puede confirmar la calidad en castellano ni en idiomas distintos del ingles sin evaluacion propia.
-- Riesgo de alucinacion: inherente a los modelos generativos, y potencialmente acentuado por la cuantizacion ternaria; no hay evaluaciones de fidelidad publicadas.
-- Bucles de generacion: el autor reconoce que la generacion puede entrar en bucle infinito y recomienda subir `presence_penalty` entre 0,0 y 1,5 como mitigacion.
-- Configuracion de red insegura por defecto: el servidor web escucha en todas las interfaces salvo que se pase `--host 127.0.0.1`, lo que expone el modelo a la red local.
-- Problemas conocidos de plataforma: existe un issue abierto sobre rarezas de llamafile y problemas con WSL; en sistemas con Wine instalado el ejecutable puede intentar abrirse con Wine y fallar con "File does not contain a valid CIL image". Como solucion alternativa se puede invocar como script de shell (`sh /ruta/al/llamafile -h`).
-- Modelo base no documentado en detalle: se desconoce el proceso de entrenamiento, la composicion del dataset y las fases de alineamiento, lo que dificulta evaluar sesgos conocidos.
-- Ausencia total de benchmarks: no hay ninguna metrica publicada que permita comparar su calidad con alternativas.
+- La cuantización ternaria de 2 bits degrada la calidad respecto al modelo original; no hay benchmarks publicados que cuantifiquen esa pérdida.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Verificar la licencia del modelo base antes de cualquier uso en producción.
+- Idiomas soportados no documentados; no se puede garantizar un rendimiento aceptable en castellano.
+- Riesgo de bucles de generación: la model card recomienda subir `presence_penalty` entre 0,0 y 1,5 si la generación entra en bucle infinito.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no hay evaluación publicada que lo acote.
+- El binario `.exe` para Windows puede ser bloqueado por el sistema; la model card recomienda análisis antivirus y probarlo primero en una máquina virtual. El autor declina responsabilidad sobre las consecuencias de ejecutarlo.
+- Algunos escáneres de seguridad marcan los llamafiles como sospechosos por contener un modelo embebido; la model card indica que Protect AI lo etiqueta como sin problemas.
+- En sistemas Unix con wine instalado, el ejecutable puede intentar lanzarse con wine y fallar con el error "File does not contain a valid CIL image"; la solución documentada es ejecutarlo como script de shell (`sh /ruta/al/llamafile`).
+- El servidor web ya no escucha en todas las interfaces por defecto según la model card, pero conviene revisar la configuración de red antes de exponerlo.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validación muy limitado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/thread13/Ternary-Bonsai-2-27B-llamafile
-- Modelo base (GGUF de desarrollo): https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf-dev
-- Repositorio del fichero `mmproj`: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
-- Guia de inicio rapido de llamafile: https://github.com/mozilla-ai/llamafile/blob/main/docs/quickstart.md
-- Como ejecutar un llamafile: https://github.com/mozilla-ai/llamafile/blob/main/docs/running_llamafile.md
-- Como construir llamafiles: https://github.com/mozilla-ai/llamafile/blob/main/docs/creating_llamafiles.md
-- Documentacion de llamafile: https://mozilla-ai.github.io/llamafile/
-- Issue sobre rarezas de llamafile: https://github.com/mozilla-ai/llamafile/issues/373
-- Problemas conocidos y soluciones (README 0.9.0): https://github.com/mozilla-ai/llamafile/tree/0.9.0?tab=readme-ov-file#gotchas-and-troubleshooting
-- Llamafiles oficiales de Mozilla AI 0.10: https://huggingface.co/mozilla-ai/llamafile_0.10/tree/main
-- Releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
-- Especificacion del formato APE: https://github.com/jart/cosmopolitan/blob/master/ape/specification.md#3-ape-debug-magic
-- Documentacion de Qwen3.5 en Unsloth (muestreo y modo thinking): https://unsloth.ai/docs/models/qwen3.5
-- Como activar o desactivar razonamiento en Qwen3.5: https://unsloth.ai/docs/models/qwen3.5#how-to-enable-or-disable-reasoning-and-thinking
+- [Hugging Face: thread13/Ternary-Bonsai-2-27B-llamafile](https://huggingface.co/thread13/Ternary-Bonsai-2-27B-llamafile)
+- [Modelo base GGUF: prism-ml/Ternary-Bonsai-2-27B-gguf-dev](https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf-dev)
+- [Fichero mmproj: prism-ml/Ternary-Bonsai-2-27B-gguf](https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf)
+- [Llamafile quickstart](https://github.com/mozilla-ai/llamafile/blob/main/docs/quickstart.md)
+- [Cómo ejecutar un llamafile](https://github.com/mozilla-ai/llamafile/blob/main/docs/running_llamafile.md)
+- [Cómo crear llamafiles](https://github.com/mozilla-ai/llamafile/blob/main/docs/creating_llamafiles.md)
+- [Documentación de llamafile](https://mozilla-ai.github.io/llamafile/)
+- [Llamafiles de mozilla-ai 0.10](https://huggingface.co/mozilla-ai/llamafile_0.10/tree/main)
+- [Guía de Qwen 3.5 en Unsloth (parámetros de muestreo y thinking)](https://unsloth.ai/docs/models/qwen3.5)
+- [Issue de llamafile sobre quirks](https://github.com/mozilla-ai/llamafile/issues/373)
+- [Gotchas y troubleshooting de llamafile 0.9.0](https://github.com/mozilla-ai/llamafile/tree/0.9.0?tab=readme-ov-file#gotchas-and-troubleshooting)
+- [Especificación del formato APE](https://github.com/jart/cosmopolitan/blob/master/ape/specification.md#3-ape-debug-magic)
+- [Repositorio de llama.cpp](https://github.com/ggml-org/llama.cpp/releases)

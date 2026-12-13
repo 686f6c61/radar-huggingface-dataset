@@ -2,83 +2,90 @@
 
 ## Resumen
 
-CoRM es un conjunto de checkpoints de modelos de lenguaje con arquitectura mixture-of-experts (MoE) desarrollados por el Instituto de Lengua y Procesamiento del Lenguaje (ILSP) de Grecia, parte de Athena Research Center. Los modelos presentan un innovador mecanismo de enrutado (routing) denominado "contrastive routing", que en lugar de seleccionar expertos por la magnitud de activación, los puntúa mediante una brecha de atención contrastiva (contrastive attention gap) respecto a un estado de referencia EMA dinámico. Esta técnica está descrita en el artículo "Beyond Magnitude: Contrastive Routing for Modular Mixture-of-Experts" (arXiv:2609.01100).
+CoRM es una familia de modelos de lenguaje de tipo mixture-of-experts (MoE) desarrollada por el ILSP (Institute for Language and Speech Processing, Grecia), presentada en el articulo "Beyond Magnitude: Contrastive Routing for Modular Mixture-of-Experts". El modelo propone un mecanismo de enrutamiento contrastivo que, segun los autores, mejora la seleccion de expertos frente a los enfoques basados unicamente en la magnitud de las activaciones. La familia incluye tres checkpoints: CoRM-182M con enrutamiento top-1 (182M parametros activos, 777M totales), CoRM-182M con enrutamiento top-2 (266M activos, 777M totales) y CoRM-469M con enrutamiento top-1 (469M activos, 2.58B totales).
 
-Se publican tres variantes: CoRM-182M (top-1 y top-2) con 777M de parámetros totales, y CoRM-469M (top-1) con 2.58B de parámetros totales. Al tratarse de un MoE, solo se activa una fracción de los parámetros en cada token, lo que permite una inferencia más eficiente. La licencia Apache-2.0 facilita su uso en investigación y productos comerciales, aunque la información sobre la longitud de contexto e idiomas no está disponible en la documentación actual.
+Son modelos base preentrenados sobre The Pile y no estan ajustados por instrucciones, por lo que su uso previsto es la investigacion sobre arquitecturas MoE y el fine-tuning posterior, no el despliegue directo como asistentes. Su relevancia actual radica en que exploran una alternativa al enrutamiento tradicional de MoE con un coste computacional contenido (entre 182M y 469M parametros activos) y licencia Apache 2.0, lo que facilita su reproduccion y experimentacion.
+
+El repositorio `ilsp/CoRM` actua como punto de entrada de la familia y enlaza a los checkpoints especificos. La implementacion en Hugging Face requiere `trust_remote_code=True` y presenta limitaciones practicas importantes (sin KV cache, sin soporte de `attention_mask`) que condicionan su uso en produccion.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con contrastive routing |
-| Parámetros totales | 777M (variantes CoRM-182M) y 2.58B (variante CoRM-469M) |
-| Parámetros activos | 182M (top-1) y 266M (top-2) para CoRM-182M; 469M (top-1) para CoRM-469M |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (requiere código de modelado personalizado, trust_remote_code=True) |
+| Arquitectura | Transformer con mixture-of-experts (MoE) y enrutamiento contrastivo |
+| Parametros totales | 777M (variantes 182M) / 2.58B (variante 469M) |
+| Parametros activos | 182M (top-1), 266M (top-2), 469M (top-1) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (entrenado sobre The Pile, predominantemente ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors via transformers (no se especifican otros formatos) |
 
 ## Arquitectura y entrenamiento
 
-CoRM se basa en una arquitectura de transformer con capas de expertos conmutables (mixture-of-experts). La innovación central es el router contrastivo, que asigna cada token a uno o dos expertos (top-1 o top-2) comparando la atención de cada experto con una referencia móvil calculada mediante una media móvil exponencial (EMA). Esta referencia dinámica sirve como "estado de comparación" para que el router no se deje llevar por la magnitud de las activaciones, sino por la diferencia (gap) entre la atención del experto y la referencia. Según el código oficial, esto mejora la modularidad y la especialización de los expertos.
+CoRM es un transformer de tipo mixture-of-experts con enrutamiento modular. La innovacion principal descrita en el paper es un enrutamiento contrastivo ("contrastive routing") que va mas alla de la seleccion basada en la magnitud de las activaciones, el criterio habitual en arquitecturas MoE. La familia ofrece variantes con top-1 y top-2 expertos activados por token, lo que permite comparar el equilibrio entre coste computacional y capacidad del modelo. Los checkpoints publicados son: CoRM-182M-top1 (182M activos / 777M totales), CoRM-182M-top2 (266M activos / 777M totales) y CoRM-469M-top1 (469M activos / 2.58B totales).
 
-No se han publicado los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF, DPO, etc.) en la información disponible. El código del modelo es personalizado y se distribuye vía `trust_remote_code=True` en Transformers. Los checkpoints enumerados en el repositorio de Hugging Face son:
-
-| Modelo | Parámetros activos | Parámetros totales | Routing |
-|---|---|---|---|
-| CoRM-182M-top1 | 182M | 777M | Top-1 |
-| CoRM-182M-top2 | 266M | 777M | Top-2 |
-| CoRM-469M-top1 | 469M | 2.58B | Top-1 |
+El preentrenamiento se realizo sobre The Pile, un corpus multidisciplinar predominantemente en ingles. No se indica en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron fases de RLHF o DPO; al tratarse de modelos base, no se ha realizado ajuste por instrucciones. La implementacion de referencia en Hugging Face utiliza codigo de modelado personalizado (`trust_remote_code=True`).
 
 ## Capacidades
 
-- Generación de texto autoregresiva (pipeline text-generation) con arquitectura causal de lenguaje.
-- Enrutado sparse de expertos con soporte para selección top-1 y top-2, lo que reduce el coste computacional por token.
-- Implementación de un router con estado de referencia EMA dinámico, que permite una asignación más contrastiva en comparación con routers basados en magnitud.
-- Requiere código de modelado personalizado a través de Hugging Face Transformers (`trust_remote_code=True`).
-- No se han documentado capacidades adicionales como visión, audio, tool calling, agentes, ni soporte explícito de multi-step reasoning en la información analizada.
+- Generacion de texto autoregresiva como modelo base de lenguaje.
+- Razonamiento y modelado del lenguaje derivados del preentrenamiento sobre The Pile.
+- Enrutamiento modular con seleccion top-1 o top-2 de expertos segun la variante.
+- No dispone de ajuste por instrucciones (no es un modelo instruct).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa.
+- Capacidades multilingues: no documentadas; el corpus de entrenamiento es predominantemente ingles.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Investigación en algoritmos de routing para MoE: CoRM sirve como banco de pruebas para comparar el router contrastivo frente a routers basados en magnitud en tareas de lenguaje natural.
-- Evaluación de eficiencia computacional: al activar solo 182M o 469M de parámetros por token, es útil para medir el equilibrio entre coste de cómputo y calidad en modelos MoE pequeños.
-- Experimentos de fine-tuning en dominios específicos: la licencia Apache-2.0 permite adaptar el modelo a tareas de texto mediante scripts de Transformers y `trust_remote_code=True`.
-- Docencia y divulgación de arquitecturas MoE: el modelo es un ejemplo didáctico de cómo implementar un router contrastivo en una arquitectura modular.
-- Despliegue de prototipos en GPU de consumo: al tener un número reducido de parámetros activos, puede servirse en hardware modesto para prototipos de chatbots o asistentes de escritura.
-- Comparación de variantes top-1 y top-2: permite estudiar el impacto del número de expertos activados por token en modelos de tamaño controlado.
+- Investigacion sobre enrutamiento en MoE: comparar el enrutamiento contrastivo de CoRM con el enrutamiento por magnitud en tareas controladas, usando las variantes top-1 y top-2 para aislar el efecto del numero de expertos activos.
+- Fine-tuning para tareas de dominio especifico: al ser modelos base con licencia Apache 2.0 y tamanos reducidos (182M-469M activos), son adecuados para ajuste supervisado en clasificacion, resumen o generacion de dominio con recursos limitados.
+- Experimentos de eficiencia computacional: medir el coste real de inferencia de un MoE con 777M o 2.58B parametros totales pero solo 182M-469M activos, comparandolo con modelos densos de tamano equivalente.
+- Reproduccion academica: validar los resultados del paper "Beyond Magnitude: Contrastive Routing for Modular Mixture-of-Experts" con los checkpoints oficiales publicados.
+- Generacion de texto base en ingles: completar prompts y generar texto en tareas de continuacion, siempre con fine-tuning previo para uso practico.
+- Prototipado de pipelines de transformers: integrar el modelo en experimentos con la libreria transformers usando `trust_remote_code=True` para evaluar su comportamiento frente a alternativas densas.
+- Estudio de modularidad y especializacion de expertos: analizar que expertos se activan ante distintos tipos de entrada y como el enrutamiento contrastivo afecta a la especializacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K, ni comparaciones con otros modelos en el repositorio de Hugging Face o en la documentación analizada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Estimación de VRAM en FP16, basada únicamente en el número de parámetros totales y sin tener en cuenta activaciones ni overhead del framework:
-  - CoRM-182M: ~1,55 GB de VRAM para los pesos en FP16.
-  - CoRM-469M: ~5,16 GB de VRAM para los pesos en FP16.
-- Estas cifras no consideran la memoria de activaciones, que al ser un MoE depende de los parámetros activos y de la longitud del contexto.
-- No se han publicado requisitos de GPU específicos ni opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) en la información disponible. Al ser un modelo con código personalizado, se recomienda probar su integración con frameworks que soporten `trust_remote_code`.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 777M parametros en fp16 requiere aproximadamente 1.6 GB de pesos, y uno de 2.58B aproximadamente 5.2 GB; a ello hay que sumar el coste de activaciones y del codigo de modelado personalizado.
+- GPU recomendadas: no especificadas por el autor. Por tamano, las variantes de 777M caben en GPUs consumer (RTX 3060, RTX 4060, RTX 4090); la variante de 2.58B totales es viable en GPUs consumer con 8-12 GB de VRAM en fp16.
+- Cabe en GPU consumer: si, previsiblemente en todas las variantes por su tamano total.
+- Opciones de despliegue: transformers con `trust_remote_code=True`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI; la ausencia de KV cache en la implementacion de referencia limita el rendimiento en generacion larga.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han especificado modelos comparables en la documentación del proyecto ni se han publicado resultados frente a otras arquitecturas MoE en la información analizada.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CoRM-182M-top1 | 777M | 182M | no disponible | Apache 2.0 | Hugging Face |
+| CoRM-182M-top2 | 777M | 266M | no disponible | Apache 2.0 | Hugging Face |
+| CoRM-469M-top1 | 2.58B | 469M | no disponible | Apache 2.0 | Hugging Face |
+
+No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de contexto que permitan una comparacion cuantitativa con alternativas como OLMoE, Qwen1.5-MoE o modelos densos de tamano equivalente. La comparativa se limita, por tanto, a la propia familia CoRM.
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos concretos, pero al ser un modelo de lenguaje puede heredar sesgos presentes en sus datos de entrenamiento no públicos.
-- El riesgo de alucinación es inherente a los modelos autorregresivos de texto; no se han publicado medidas de fiabilidad.
-- La longitud de contexto y los idiomas soportados no están especificados, lo que limita su uso en aplicaciones multilingües o de contexto largo.
-- Requiere `trust_remote_code=True` y código de modelado mantenido por el autor; esto introduce un riesgo de seguridad y de mantenimiento a largo plazo.
-- No se han publicado formatos de cuantización, por lo que no está confirmado su despliegue en frameworks como llama.cpp o GPTQ.
-- La documentación de la model card es mínima y no incluye detalles de entrenamiento, lo que dificulta la evaluación de su rendimiento en producción.
+- Modelos base sin ajuste por instrucciones: no siguen instrucciones ni estan alineados; requieren fine-tuning para uso como asistentes.
+- La implementacion de Hugging Face no utiliza KV cache, lo que penaliza la generacion autoregresiva larga.
+- La implementacion ignora `attention_mask`, por lo que solo admite secuencias sin padding.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene auditar el codigo antes de usarlo en produccion.
+- Entrenados sobre The Pile, con sesgo hacia el ingles; no hay informacion sobre cobertura multilingue ni sobre sesgos especificos.
+- Riesgo de alucinacion inherente a los modelos de lenguaje base, sin mitigaciones documentadas.
+- No hay datos publicos de benchmarks que permitan evaluar su calidad frente a alternativas.
+- El numero de descargas y likes es cero, lo que sugiere una adopcion practicamente nula y escasa validacion por la comunidad.
+- Licencia Apache 2.0: permite uso comercial, pero al ser modelos base sin garantias de calidad, el riesgo recae en el integrador.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: [https://huggingface.co/ilsp/CoRM](https://huggingface.co/ilsp/CoRM)
-- Checkpoint CoRM-182M-top1: [https://huggingface.co/ilsp/CoRM-182M-top1](https://huggingface.co/ilsp/CoRM-182M-top1)
-- Checkpoint CoRM-182M-top2: [https://huggingface.co/ilsp/CoRM-182M-top2](https://huggingface.co/ilsp/CoRM-182M-top2)
-- Checkpoint CoRM-469M-top1: [https://huggingface.co/ilsp/CoRM-469M-top1](https://huggingface.co/ilsp/CoRM-469M-top1)
-- Código oficial en GitHub: [https://github.com/athena-ilsp/CoRM](https://github.com/athena-ilsp/CoRM)
-- Artículo en arXiv: [https://arxiv.org/abs/2609.01100](https://arxiv.org/abs/2609.01100)
-- Instituto ILSP: [https://www.ilsp.gr/](https://www.ilsp.gr/)
+- Repositorio principal: https://huggingface.co/ilsp/CoRM
+- Checkpoint CoRM-182M-top1: https://huggingface.co/ilsp/CoRM-182M-top1
+- Checkpoint CoRM-182M-top2: https://huggingface.co/ilsp/CoRM-182M-top2
+- Checkpoint CoRM-469M-top1: https://huggingface.co/ilsp/CoRM-469M-top1
+- Paper: https://arxiv.org/abs/2609.01100

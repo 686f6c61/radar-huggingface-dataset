@@ -1,0 +1,107 @@
+{
+  "schema": 2,
+  "id": "strangelab/Mel-Band-RoFormer-CrispASR-GGUF-Q4",
+  "slug": "strangelab-mel-band-roformer-crispasr-gguf-q4",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Mel-Band-RoFormer-CrispASR-GGUF-Q4",
+  "created_at": "2026-12-13T15:23:01.000Z",
+  "updated_at": "2026-12-13T15:23:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "crispasr",
+    "source-separation",
+    "music-source-separation",
+    "vocal-separation",
+    "mel-band-roformer",
+    "apple-silicon",
+    "audio",
+    "audio-to-audio",
+    "base_model:cstr/mel-band-roformer-vocals-GGUF",
+    "base_model:quantized:cstr/mel-band-roformer-vocals-GGUF",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 228208215,
+  "parameters_human": "228.2M",
+  "storage_bytes": 133462624,
+  "storage_human": "133 MB",
+  "context_length": null,
+  "base_model": "cstr/mel-band-roformer-vocals-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "PodcastMix real with reference, six 20-second excerpts, CrispASR 0.8.59 Metal",
+      "metric": "GGUF download in bytes",
+      "value": 133462624
+    },
+    {
+      "task": null,
+      "dataset": "PodcastMix real with reference, six 20-second excerpts, CrispASR 0.8.59 Metal",
+      "metric": "Download reduction from F16 (%)",
+      "value": 70.8
+    },
+    {
+      "task": null,
+      "dataset": "PodcastMix real with reference, six 20-second excerpts, CrispASR 0.8.59 Metal",
+      "metric": "PodcastMix excerpts (count)",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "PodcastMix real with reference, six 20-second excerpts, CrispASR 0.8.59 Metal",
+      "metric": "Lowest SI-SDR against the F16 output over 12 tracks (dB)",
+      "value": 14.116
+    },
+    {
+      "task": null,
+      "dataset": "PodcastMix real with reference, six 20-second excerpts, CrispASR 0.8.59 Metal",
+      "metric": "Median speech SI-SDR (dB)",
+      "value": 17.921
+    },
+    {
+      "task": null,
+      "dataset": "PodcastMix real with reference, six 20-second excerpts, CrispASR 0.8.59 Metal",
+      "metric": "Median paired speech SI-SDR change from F16 (dB)",
+      "value": 0.164
+    },
+    {
+      "task": null,
+      "dataset": "PodcastMix real with reference, six 20-second excerpts, CrispASR 0.8.59 Metal",
+      "metric": "Median music SI-SDR (dB)",
+      "value": 9.192
+    },
+    {
+      "task": null,
+      "dataset": "PodcastMix real with reference, six 20-second excerpts, CrispASR 0.8.59 Metal",
+      "metric": "Median paired music SI-SDR change from F16 (dB)",
+      "value": 0.049
+    },
+    {
+      "task": null,
+      "dataset": "PodcastMix real with reference, six 20-second excerpts, CrispASR 0.8.59 Metal",
+      "metric": "Median seconds per 20-second clip on Apple M4 Metal",
+      "value": 12.82
+    }
+  ],
+  "sources": []
+}

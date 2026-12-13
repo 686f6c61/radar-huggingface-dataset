@@ -2,98 +2,88 @@
 
 ## Resumen
 
-Aryama/anlp-a2-m26 es un repositorio de checkpoints publicado en Hugging Face por el usuario Aryama, asociado a la "ANLP Assignment 2" (una entrega academica). No se trata de un modelo entrenado unico y listo para produccion, sino de un conjunto de bundles de PyTorch: cada subcarpeta contiene un `model.pt`, un `config.json`, un `tokenizer.json` y un `metadata.json`, acompanados de la implementacion de una arquitectura propia bajo `src/`. Las etiquetas del repositorio indican que la arquitectura es un modelo de lenguaje causal con mezcla de expertos (mixture-of-experts, MoE).
+Aryama/anlp-a2-m26 es un repositorio de checkpoints de PyTorch publicado por el usuario Aryama en Hugging Face, asociado a un trabajo academico de la asignatura ANLP (Advanced Natural Language Processing). No se trata de un modelo unico, sino de una coleccion de bundles de experimentos de investigacion que incluyen pesos, configuracion, tokenizer y metadatos con el SHA-256 de los pesos. El repositorio ocupa 12,9 GB e incluye la implementacion de la arquitectura personalizada bajo el directorio `src/`.
 
-El contenido cubre los runs 1 a 9 de entrenamiento original sobre el cluster Turing. Los runs 1 a 5 conservan pesos finales de traduccion y los runs 6 a 9 conservan hitos (milestone-01 a milestone-10) orientados a comparar optimizadores. Los checkpoints de tipo smoke o pilot quedan excluidos, y la Parte 3 del trabajo reutiliza un checkpoint Pythia preentrenado sin anadir pesos nuevos. El repositorio completo ocupa 0,9 GB.
+El contenido se organiza en tres partes: la primera recoge pesos finales de traduccion con distintas variantes de mezcla de expertos (denso, top-1 de 4, top-2 de 4, compartido mas top-1 de 3 y top-2 con expertos activos igualados); la segunda contiene hitos de entrenamiento (milestone-01 a milestone-10) comparando optimizadores AdamW, NAdamW, Muon y Lion; y la tercera reutiliza el checkpoint preentrenado Pythia-160M sin anadir pesos nuevos. Todos los checkpoints se entrenaron en GPUs Modal L40S.
 
-Su relevancia es fundamentalmente academica y reproducible: sirve como artefacto de evaluacion de decisiones de entrenamiento y de optimizadores, no como modelo de proposito general. No hay datos publicados sobre numero de parametros, longitud de contexto, idiomas o resultados de benchmarks, y la licencia no esta especificada, por lo que su uso comercial queda sin cobertura clara.
+Es relevante ahora como material reproducible de experimentacion sobre arquitecturas MoE y comparativas de optimizadores, no como modelo listo para produccion. La model card es explicita: "This file provides loading instructions, not a writeup", es decir, es documentacion de carga, no una ficha tecnica del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con mezcla de expertos (MoE), implementacion propia incluida en `src/` |
+| Arquitectura | Transformer causal con variantes de mixture-of-experts (MoE) y una variante densa; implementacion propia en `src/` |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (las variantes MoE usan top-1 de 4, top-2 de 4, compartido + top-1 de 3 y top-2 con activos igualados) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen como bundles PyTorch en formato `.pt`) |
-| Idiomas soportados | no disponible (los runs 1 a 5 conservan pesos finales de traduccion, sin detalle de pares de idiomas) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos PyTorch en `model.pt`) |
+| Idiomas soportados | no disponible (la parte 1 corresponde a pesos de traduccion) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch `.pt` (bundle con `model.pt`, `config.json`, `tokenizer.json` y `metadata.json`) |
-| Tamano del repositorio | 0,9 GB |
-| Libreria declarada | pytorch |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-10-03 |
-| Ultima actualizacion | 2026-10-03 |
+| Formato de pesos | PyTorch (`model.pt`) junto con `config.json`, `tokenizer.json` y `metadata.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura personalizada de tipo causal LM con mezcla de expertos, implementada en el propio repositorio bajo `src/` y cargable mediante la funcion `load_bundle`. Esto implica que el modelo no se apoya en las clases estandar de `transformers`, sino en codigo propio, y que el `config.json` y el `metadata.json` acompanan a cada checkpoint para reconstruir la topologia. No se especifican el numero de expertos, el mecanismo de enrutamiento, la dimension oculta, el numero de capas ni el regimen de atencion empleado.
+La arquitectura es un causal-LM de implementacion propia incluido en el repositorio bajo `src/`, con variantes densas y de mezcla de expertos. La parte 1 del trabajo entrena pesos finales de traduccion con una tasa de aprendizaje maxima de 3e-4 y compara cinco configuraciones: densa, top-1 de 4 expertos, top-2 de 4, compartido mas top-1 de 3 y top-2 con numero de parametros activos igualado al modelo denso. Esta ultima variante es la mas interesante metodologicamente, porque permite aislar el efecto del enrutamiento frente al del presupuesto de computo.
 
-En cuanto al entrenamiento, se documentan nueve ejecuciones sobre el cluster Turing: los runs 1 a 5 corresponden a pesos finales de una tarea de traduccion, mientras que los runs 6 a 9 conservan diez hitos cada uno (milestone-01 a milestone-10) para comparar optimizadores. No se indica el volumen de tokens, la composicion del dataset, ni si hubo fases de ajuste por preferencias (RLHF o DPO). La Parte 3 del trabajo reutiliza un checkpoint Pythia preentrenado y, segun el autor, no aporta pesos entrenados nuevos. Los ficheros disponen de identidades SHA-256 en el indice de subida, y el entorno se instala de forma reproducible con `uv sync --frozen`.
+La parte 2 explora el efecto del optimizador sobre el entrenamiento, con hitos cada 0,1 del corpus (milestone-01 a milestone-10) para AdamW, NAdamW, Muon y Lion. Los ajustes de Lion se especifican como lr 1e-4, weight decay 1.0 y betas 0.95/0.98. La parte 3 no entrena pesos nuevos: parte del checkpoint preentrenado Pythia-160M. Todo el entrenamiento se ejecuto en GPUs Modal L40S. No se documentan en la informacion disponible el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto causal: la etiqueta `causal-lm` indica decodificacion autorregresiva estandar.
-- Traduccion automatica: al menos los runs 1 a 5 conservan pesos finales de una tarea de traduccion, aunque no se detallan los pares de idiomas.
-- Mezcla de expertos: la arquitectura incorpora enrutamiento a expertos, lo que puede permitir un reparto condicional de la capacidad del modelo.
-- Comparacion de optimizadores: los runs 6 a 9 estan pensados como material de analisis experimental, no como modelos de uso directo.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto causal: los checkpoints son causal-LM, por lo que la tarea base es la prediccion del siguiente token.
+- Traduccion automatica: la parte 1 contiene pesos finales entrenados especificamente para traduccion.
+- Experimentacion con mezcla de expertos: permite comparar enrutamiento top-1 y top-2, expertos compartidos y presupuestos de activos igualados.
+- Comparativa de optimizadores: los hitos de la parte 2 permiten estudiar convergencia de AdamW, NAdamW, Muon y Lion bajo el mismo corpus.
+- Reproducibilidad verificable: cada `metadata.json` incluye el SHA-256 de los pesos, lo que permite comprobar integridad.
+- Carga programatica: la funcion `load_bundle` de `src.common.checkpoint` devuelve modelo, configuracion y metadatos, con soporte para CPU.
+- No se documentan tool calling, capacidades de agente, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Reproducibilidad de experimentos academicos: el repositorio incluye implementacion propia y entorno bloqueado con `uv sync --frozen`, de modo que un equipo de investigacion puede reconstruir exactamente los runs 1 a 9 y verificar sus resultados.
-- Estudio comparativo de optimizadores: los hitos milestone-01 a milestone-10 de los runs 6 a 9 permiten trazar curvas de convergencia y comparar el efecto de distintos optimizadores sobre el mismo pipeline.
-- Analisis de arquitecturas MoE: al disponer de codigo fuente propio en `src/`, el repositorio sirve como banco de pruebas para experimentar con el mecanismo de enrutamiento y el balanceo de carga entre expertos.
-- Evaluacion de tareas de traduccion: los pesos finales de los runs 1 a 5 permiten medir calidad de traduccion con las metricas que elija el investigador, siempre que se determine primero la direccion del par de idiomas a partir del `metadata.json`.
-- Auditoria de artefactos de entrenamiento: el uso de identidades SHA-256 en el indice de subida facilita verificar la integridad de cada checkpoint antes de reutilizarlo en un experimento posterior.
-- Docencia y practicas de posgrado: el conjunto encaja como material de asignatura, ya que expone el ciclo completo de definicion de arquitectura, carga de checkpoints y comparacion de configuraciones de entrenamiento.
-- Punto de partida para fine-tuning propio: un equipo podria tomar uno de los bundles como inicializacion de un modelo MoE pequeno y ajustarlo a su dominio, asumiendo que debe estudiar la licencia (no especificada) antes de cualquier uso.
+- Reproduccion de experimentos academicos: descargar el repositorio, ejecutar `uv sync --frozen` y cargar cada bundle con `load_bundle` para replicar las tablas del informe de la asignatura, verificando antes la integridad mediante el SHA-256 de `metadata.json`.
+- Estudio de enrutamiento MoE: comparar los checkpoints 46 (top-1 de 4), 47 (top-2 de 4), 48 (compartido + top-1 de 3) y 49 (top-2 con activos igualados) para medir como cambia la calidad de traduccion segun el numero de expertos activos.
+- Analisis de optimizadores: usar los hitos 77, 78, 79 y 66 para trazar curvas de perdida por intervalo de corpus y evaluar la estabilidad de Muon y Lion frente a AdamW y NAdamW en un mismo presupuesto de entrenamiento.
+- Docencia y formacion: emplear los bundles como material practico en cursos de NLP para ilustrar la diferencia entre modelos densos y dispersos con un ejemplo ejecutable en CPU.
+- Punto de partida para fine-tuning: reutilizar la implementacion de `src/` y la configuracion de las variantes MoE como base para nuevos experimentos sobre el mismo codigo.
+- Auditoria de integridad de pesos: integrar la comprobacion SHA-256 de `metadata.json` en un pipeline de CI que valide que los artefactos descargados no han sido alterados.
+- Comparacion con Pythia-160M: la parte 3 permite contrastar los resultados propios con un checkpoint preentrenado publico de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card se limita a describir el empaquetado y la carga de los checkpoints, y no incluye metricas de MMLU, HumanEval, GSM8K ni de calidad de traduccion (BLEU, chrF u otras).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a un informe externo de la asignatura ("Final checkpoints used in the report") que no se incluye en el repositorio ni en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se declara el numero de parametros, por lo que no puede calcularse un requisito fiable por cuantizacion.
-- Estimacion a partir del tamano del repositorio: 0,9 GB para el conjunto completo de bundles, lo que sugiere que los checkpoints individuales son de pequena escala y plausibles en memoria de CPU.
-- GPU recomendadas: no especificadas. El ejemplo de carga de la model card usa `device="cpu"`, lo que indica que el autor valida la ejecucion en CPU.
-- Compatibilidad con GPU de consumo: no confirmada; no hay datos de parametros que permitan afirmarlo.
-- Opciones de despliegue: no hay integracion documentada con vLLM, TGI, llama.cpp, Ollama ni servidores compatibles con `transformers`. El procedimiento indicado es instalar el entorno con `uv sync --frozen` y llamar a `load_bundle` desde la raiz del repositorio.
+- VRAM estimada: no disponible con precision, ya que no se publican los parametros totales. El repositorio completo ocupa 12,9 GB, pero incluye multiples checkpoints, por lo que el tamano de un bundle individual es menor.
+- GPU de entrenamiento: los checkpoints se entrenaron en GPUs Modal L40S (48 GB de VRAM por unidad).
+- Cabe en GPU de consumo: probablemente si, dado que la carga de referencia se documenta en CPU y que la parte 3 usa Pythia-160M; no obstante, el requisito exacto por checkpoint no esta documentado.
+- Despliegue: la unica via documentada es PyTorch nativo mediante `load_bundle` con el entorno bloqueado (`uv sync --frozen`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser una arquitectura personalizada estos motores no la soportarian sin portar la implementacion de `src/`.
 - Latencia y throughput: no disponibles.
-- Requisito de integridad: la model card menciona identidades SHA-256, por lo que conviene verificar los ficheros antes de cargarlos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Aryama/anlp-a2-m26 | no disponible | no disponible | no publicado | no disponible | Repositorio de checkpoints en Hugging Face (0,9 GB) |
-| Pythia (checkpoint preentrenado referenciado en la Parte 3) | no disponible en esta informacion | no disponible en esta informacion | no disponible | no disponible en esta informacion | Referenciado como dependencia externa, no incluido en el repo |
-| Alternativas MoE de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Aryama/anlp-a2-m26 | no disponible | no disponible | no disponible | Hugging Face, 0 descargas | Bundles academicos con implementacion propia |
+| Pythia-160M (EleutherAI) | 160M | 2048 tokens | Apache 2.0 | Hugging Face, ampliamente usado | Usado como base en la parte 3 del trabajo |
+| Modelos MoE abiertos tipo Mixtral o Qwen-MoE | no comparable por escala | no disponible | variable | Hugging Face | Referencia de arquitectura MoE, pero de escala muy superior |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria. El unico modelo mencionado explicitamente en la documentacion es Pythia, utilizado como punto de partida en la Parte 3 del trabajo, pero sin cifras asociadas.
+La comparacion directa con modelos de produccion no es significativa: se trata de checkpoints de investigacion sin publicacion de parametros, contexto ni evaluacion estandarizada.
 
 ## Limitaciones y advertencias
 
-- Artefacto academico: se trata de un entregable de asignatura, no de un modelo validado para produccion.
-- Ausencia de datos esenciales: no se publican parametros, contexto, idiomas ni configuracion de expertos, lo que impide dimensionar el modelo con antelacion.
-- Licencia no especificada: sin licencia declarada, no hay autorizacion explicita de uso comercial ni de redistribucion derivada.
-- Idiomas no declarados: aunque hay pesos de traduccion, se desconocen los pares soportados y su calidad.
-- Riesgo de alucinacion: no evaluado; no hay benchmarks ni analisis de fidelidad.
-- Sesgos: no documentados. Al ser un modelo entrenado con un dataset no descrito, no puede descartarse sesgo en los datos.
-- Integracion limitada: al depender de codigo propio en `src/` y de pesos `.pt`, no es compatible de forma directa con herramientas estandar de servido como vLLM, TGI u Ollama.
-- Mantenimiento incierto: el repositorio registra 0 descargas y 0 likes, y la ultima actualizacion es el mismo dia de su creacion.
-- Fechas de creacion y actualizacion poco habituales (2026-10-03): conviene validar el estado real del repositorio antes de integrarlo.
-- Exencion de responsabilidad: la model card indica explicitamente que ofrece instrucciones de carga, no una memoria tecnica, por lo que no cabe esperar documentacion de metodologia.
+- No es un modelo para produccion: la model card indica explicitamente que el archivo proporciona instrucciones de carga, no una descripcion tecnica.
+- Ausencia de licencia declarada: sin licencia explicita no hay autorizacion clara para uso comercial ni para redistribucion.
+- Sin datos de parametros, contexto ni idiomas: imposible dimensionar el modelo o planificar su despliegue sin inspeccionar `config.json` de cada bundle.
+- Arquitectura personalizada: requiere el codigo de `src/` y un entorno fijado con `uv sync --frozen`; no es compatible con motores de inferencia estandar.
+- Riesgo de alucinacion: inherente a cualquier causal-LM, agravado por la falta de evaluacion publicada y por el posible sobreajuste de un entrenamiento academico de corpus limitado.
+- Sesgos: no documentados; al desconocerse la composicion del dataset de entrenamiento no se pueden evaluar sesgos de genero, idioma o dominio.
+- Repositorio con 0 descargas y 0 likes: sin validacion externa por parte de la comunidad.
+- Multiples checkpoints en un solo repositorio: es facil cargar el bundle equivocado; conviene verificar la ruta y el SHA-256 antes de usarlo.
+- Sin garantias de mantenimiento: el repositorio corresponde a una entrega academica con fecha de actualizacion de octubre de 2026.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Aryama/anlp-a2-m26
-- Implementacion de la arquitectura (ruta dentro del repositorio): `src/`
-- Cargador de bundles (ruta dentro del repositorio): `src/common/checkpoint.py`
-- Checkpoint de referencia citado en el ejemplo: `LLM-experiments-no_1/final`
-- Papers, blogs, repositorios y demos adicionales: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/Aryama/anlp-a2-m26
+- Pythia-160M, checkpoint base de la parte 3: https://huggingface.co/EleutherAI/pythia-160m
+- Modal, plataforma de GPUs L40S usada en el entrenamiento: https://modal.com
+- uv, gestor de entorno bloqueado referenciado en la model card: https://docs.astral.sh/uv/

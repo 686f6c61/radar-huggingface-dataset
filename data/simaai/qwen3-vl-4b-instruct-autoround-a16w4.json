@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Are Humans Part of the Food Chain? BYJU'S NEET",
-      "url": "https://byjus.com/question-answer/are-humans-part-of-the-food-chain/",
-      "snippet": "Are Humans Part of the Food Chain? Get the answer to this question and other important questions asked in NEET, only at BYJU’S."
-    },
-    {
-      "title": "simaai/Qwen3-VL-4B-Instruct-Autoround-a16w4 · Hugging Face",
-      "url": "https://huggingface.co/simaai/Qwen3-VL-4B-Instruct-Autoround-a16w4",
-      "snippet": "Overview This repository contains the Qwen3-VL-4B-Instruct-GPTQ-a16w4 model, optimized and compiled for the SiMa.ai Modalix platform."
-    },
-    {
-      "title": "Are humans part of the food chain class 10 biology CBSE - Vedantu",
-      "url": "https://www.vedantu.com/question-answer/are-humans-part-of-the-food-chain-class-10-biology-cbse-60ead85f8106141746733221",
-      "snippet": "Omnivores such as humans eat plants and animals from all levels, but a food chain that includes humans has a producer, a primary …"
-    },
-    {
-      "title": "simaai/Qwen3-VL-4B-Instruct-a16w4 · Hugging Face",
-      "url": "https://huggingface.co/simaai/Qwen3-VL-4B-Instruct-a16w4",
-      "snippet": "Qwen3-VL-4B-Instruct: Optimized for SiMa.ai Modalix Overview This repository contains the Qwen3-VL-4B-Instruct model, optimized and compiled for the SiMa.ai Modalix platform. Model Architecture: Qwen3-VL (4B parameters) Quantization: Hybrid Prompt Processing: A16W8 (16-bit activations, 8-bit weights) Token Generation: A16W4 (16-bit activations, 4-bit weights) Maximum context length: 2048 Input ..."
-    },
-    {
-      "title": "Food Chains and Food Webs - Example and Definition | CK-12 …",
-      "url": "https://flexbooks.ck12.org/cbook/ck-12-cbse-science-class-8-as-per-nep-2020/section/12.5/primary/lesson/food-chains-and-food-webs-27130281/",
-      "snippet": "In general, food chains show how energy and materials flow from producers to consumers. Energy and materials also flow from …"
-    }
-  ]
+  "sources": []
 }

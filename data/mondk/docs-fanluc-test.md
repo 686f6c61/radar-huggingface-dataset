@@ -2,83 +2,78 @@
 
 ## Resumen
 
-`mondk/docs-fanluc-test` es un repositorio alojado en Hugging Face por el usuario `mondk` bajo licencia MIT. La model card pública se reduce a la declaración de licencia, sin información adicional sobre arquitectura, tamaño, datos de entrenamiento o capacidades. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) y no tiene pipeline declarado.
+`mondk/docs-fanluc-test` es un repositorio publicado en Hugging Face por el usuario `mondk` bajo licencia MIT. Por el identificador y por el contenido de su model card, que se limita a la línea de licencia, todo apunta a un artefacto de prueba o a un espacio de documentación de trabajo, no a un modelo de lenguaje entrenado y listo para producción. El repositorio tiene un tamaño de 0.0 GB, lo que indica que no contiene pesos de modelo descargables.
 
-Por el identificador y la ausencia de metadatos técnicos, no es posible confirmar que se trate de un modelo de lenguaje entrenado: podría ser un repositorio de prueba, un conjunto de documentación o un artefacto auxiliar. No hay evidencia publicada de parámetros, contexto, tokenizador ni formato de pesos.
+No se dispone de información sobre arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni capacidades. La model card no incluye descripción funcional, y los metadatos de Hugging Face no declaran pipeline, idiomas ni etiquetas de tarea más allá de la licencia y la región. Cualquier evaluación de rendimiento o de idoneidad para uso real resulta, por tanto, imposible con la información disponible.
 
-La relevancia actual es nula para producción: sin especificaciones verificables ni benchmarks, no se puede evaluar su idoneidad para ninguna tarea. Esta ficha documenta exclusivamente lo que consta en la información disponible y marca como "no disponible" todo aquello que el autor no ha publicado.
+La relevancia de esta ficha es, en consecuencia, limitada: sirve para documentar el estado del repositorio y advertir de que no debe confundirse con un modelo desplegable. Para cualquier caso de uso real conviene buscar alternativas con pesos publicados, model card completa y benchmarks verificables.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio ocupa 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo: no consta si es un transformer denso, un modelo de mezcla de expertos (MoE), un modelo de espacio de estados (SSM) o una arquitectura híbrida. Tampoco hay datos sobre el número de parámetros, la longitud de contexto nativa ni el tokenizador empleado.
+No se ha publicado información sobre la arquitectura del modelo: la model card no describe si se trata de un transformer, un modelo de mezcla de expertos, un modelo de espacio de estados o cualquier otra variante. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
 
-Respecto al entrenamiento, la model card no documenta el volumen de tokens, la composición del corpus, la existencia de fases de ajuste supervisado, RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. Cualquier afirmación al respecto sería especulativa y no debe asumirse.
+El tamaño del repositorio (0.0 GB) sugiere que no se han subido pesos ni ficheros de configuración relevantes. Sin un `config.json`, un tokenizador o artefactos de pesos, no es posible reconstruir la arquitectura ni el proceso de entrenamiento a partir del repositorio.
 
 ## Capacidades
 
-- No hay capacidades documentadas por el autor.
-- No consta soporte de generación de texto, razonamiento, código, matemáticas o visión.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta ningún modo especial (thinking mode, visión, audio).
+- No se ha documentado ninguna capacidad de generación de texto, razonamiento, código, matemáticas o visión.
+- No hay evidencia de soporte de tool calling ni de function calling.
+- No hay evidencia de soporte para agentes o razonamiento multi-paso.
+- No se han declarado capacidades multilingües.
+- No se han declarado capacidades especiales como modo de razonamiento con etiquetas think, visión o audio.
 
 ## Casos de uso
 
-- Evaluación interna de repositorios de prueba: el artefacto puede emplearse para validar flujos de integración con Hugging Face (descarga, cache, versionado) sin riesgo de licencia, dado que es MIT.
-- Pruebas de pipeline de CI/CD: útil como fixture en tests que verifiquen el manejo de repositorios sin model card completa ni metadatos de pipeline.
-- Verificación de herramientas de catalogación: sirve para comprobar cómo responden scrapers y dashboards ante modelos sin especificaciones declaradas.
-- Auditoría de licencias: caso de ejemplo para validar el parseo de la etiqueta `license:mit` en herramientas de cumplimiento.
-- Docencia sobre model cards: ejemplo de documentación insuficiente para ilustrar buenas prácticas de publicación de modelos.
-- Monitorización de repositorios: objeto de prueba para sistemas que detectan actualizaciones de repositorios (creado el 2026-10-20, actualizado el 2026-11-02).
+- Verificación de pipelines de publicación en Hugging Face: el repositorio puede emplearse como artefacto de prueba para validar flujos de subida, etiquetado y versionado antes de publicar un modelo real.
+- Pruebas de integración de licencias: al declarar licencia MIT en los metadatos y en la model card, sirve para comprobar que un sistema de catalogación lee y propaga correctamente la licencia.
+- Validación de herramientas de documentación: útil para testear generadores automáticos de fichas técnicas que deben gestionar casos con información mínima.
+- Ensayos de monitorización de repositorios: permite comprobar alertas sobre repositorios sin pesos, sin pipeline declarado y con cero descargas.
+- Formación interna: puede usarse como ejemplo negativo de model card incompleta en guías de buenas prácticas de publicación.
+- Pruebas de control de acceso y permisos: útil para verificar políticas de visibilidad y descarga en organizaciones que gestionan espacios privados de documentación.
 
-En ningún caso se recomienda su uso para inferencia en producción, atención al cliente, generación de código ni ninguna tarea de NLP, al no existir evidencia de que sea un modelo funcional.
+En ningún caso debe emplearse como modelo de inferencia: no hay pesos ni artefactos ejecutables asociados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamaño del modelo).
+- VRAM estimada para inferencia: no disponible, al no existir pesos ni arquitectura declarada.
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que existan pesos en formato safetensors ni GGUF.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables con la información disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer la categoría, el tamaño ni la tarea del artefacto.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| mondk/docs-fanluc-test | no disponible | no disponible | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. No es posible identificar modelos comparables porque se desconoce la categoría, el tamaño y la tarea del repositorio.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se puede verificar qué contiene el repositorio ni si es un modelo entrenado.
-- Sin métricas ni benchmarks: imposible estimar calidad, sesgos o riesgo de alucinación.
-- Idiomas no declarados: no se puede garantizar cobertura lingüística alguna.
-- Cero descargas y cero likes: no hay evidencia de uso ni validación por parte de la comunidad.
-- Licencia MIT: permite uso comercial y modificación, pero al no existir artefacto verificable la licencia no aporta garantías sobre el contenido real.
-- Fecha de creación futura respecto a la mayoría de catálogos (2026-10-20): conviene verificar la integridad y procedencia del repositorio antes de cualquier integración.
-- No apto para producción sin una evaluación previa del contenido real del repositorio.
+- Ausencia total de pesos y de artefactos de configuración: el repositorio ocupa 0.0 GB, por lo que no es desplegable.
+- Model card mínima: solo contiene la licencia, sin descripción, uso previsto ni limitaciones.
+- Sin pipeline declarado en Hugging Face, lo que impide clasificar la tarea del artefacto.
+- Sin idiomas declarados, lo que impide evaluar cobertura lingüística.
+- Cero descargas y cero likes: no hay evidencia de uso ni de validación por parte de la comunidad.
+- Riesgo de confusión: el nombre `docs-fanluc-test` sugiere un entorno de pruebas; no debe tratarse como un modelo entrenado.
+- La licencia MIT permite uso comercial del contenido publicado, pero al no haber modelo ni documentación sustantiva, esta permisividad no aporta valor práctico.
+- No se puede evaluar el riesgo de sesgo o de alucinación porque no hay comportamiento observable del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mondk/docs-fanluc-test
+- Repositorio en Hugging Face: https://huggingface.co/mondk/docs-fanluc-test
 - No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.

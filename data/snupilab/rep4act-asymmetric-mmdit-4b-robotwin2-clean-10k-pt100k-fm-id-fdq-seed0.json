@@ -5,7 +5,7 @@
   "author": "snupilab",
   "url": "https://huggingface.co/snupilab/Rep4Act-Asymmetric-MMDiT-4B-RoboTwin2-Clean-10k-PT100k-FM-ID-FDq-seed0",
   "created_at": "2026-11-10T12:54:55.000Z",
-  "updated_at": "2026-11-10T12:56:51.000Z",
+  "updated_at": "2026-12-13T10:38:07.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "robotics",
@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "snupilab/ActionDiT-Asymmetric-MMDiT-4B-RoboTwin2-Clean-10k-PT100k-FM-ID-FDq-seed0",
+  "renamed_at": "2026-12-13T15:12:50.649Z",
   "benchmarks": [],
   "sources": []
 }

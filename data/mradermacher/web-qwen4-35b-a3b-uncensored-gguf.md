@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Web-Qwen4-35B-A3B-Uncensored es un modelo de lenguaje de tipo Mezcla de Expertos (MoE) derivado de la familia Qwen4, especializado en desarrollo web, frontend y generación de código para tecnologías como Three.js, WebGL y diseño de interfaces. Esta ficha corresponde concretamente a la versión cuantizada en formato GGUF publicada por mradermacher, que parte del modelo original de master-is-six. El modelo se presenta como una variante "uncensored" (sin censura) con post-entrenamiento mediante SFT y RL, orientada a usos creativos y técnicos sin las restricciones habituales de alineamiento.
+Web-Qwen4-35B-A3B-Uncensored-GGUF es la versión cuantizada en formato GGUF del modelo Web-Qwen4-35B-A3B-Uncensored, publicado por el usuario master-is-six y convertido a GGUF por mradermacher. Se trata de un modelo derivado de la familia Qwen4 con arquitectura MoE (mixture of experts), orientado a desarrollo web, frontend y gráficos 3D con Three.js, y con un proceso de "abliteration" que elimina los mecanismos de rechazo, dando lugar a un modelo "uncensored" de cero rechazos.
 
-La nomenclatura "35B-A3B" indica una arquitectura MoE con aproximadamente 35 mil millones de parámetros activos por token, aunque el recuento real de parámetros en los pesos safetensors asciende a 55.518.065.792 (unos 55,5 mil millones totales). El modelo soporta modalidad multimodal (incluye ficheros mmproj en el repositorio GGUF) y está etiquetado para inglés y chino. Su licencia Apache 2.0 facilita el uso comercial, y la disponibilidad de múltiples cuantizaciones estáticas (desde Q2_K hasta Q8_0) lo hace desplegable en un rango amplio de hardware.
+El modelo base declara 55.518.065.792 parámetros totales según los safetensors, aunque su denominación comercial es "35B-A3B", lo que sugiere 35 mil millones de parámetros con aproximadamente 3 mil millones activos por token (cifra no confirmada en la información disponible). Incorpora capacidades multimodales (VLM) mediante un proyector mmproj, y soporta inglés y chino.
 
-La relevancia actual del modelo radica en su especialización vertical: no es un modelo generalista, sino afinado para tareas de desarrollo web y estética de interfaces, lo que lo convierte en una opción interesante para pipelines de generación de código frontend, prototipado visual y asistentes de diseño. La publicación de cuantizaciones GGUF por parte de mradermacher amplía su accesibilidad a entornos con llama.cpp y Ollama.
+Esta ficha es relevante porque combina tres tendencias actuales: modelos MoE eficientes en inferencia, especialización en generación de código frontend/3D, y la corriente de modelos "abliterated" sin restricciones de rechazo. La licencia Apache 2.0 facilita su uso comercial, aunque el carácter "uncensored" plantea consideraciones de seguridad importantes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de Expertos (MoE), transformer; etiquetas qwen4_moe, qwen4-35b-a3b |
-| Parametros totales | 55.518.065.792 (≈55,5 mil millones, segun safetensors) |
-| Parametros activos | ≈35 mil millones (denominacion 35B-A3B; no se detalla el reparto exacto por token) |
+| Arquitectura | Transformer MoE (mixture of experts), multimodal (VLM) |
+| Parámetros totales | 55.518.065.792 (según safetensors) |
+| Parámetros activos | aproximadamente 3B (según nomenclatura A3B; no confirmado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers/safetensors |
+| Formato de pesos | GGUF (cuantizado); safetensors en el modelo base |
+| Tamaño del repo | 406,9 GB |
+| Descargas | 2.868 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de Mezcla de Expertos (MoE) dentro de la familia Qwen4, con un total de 55,5 mil millones de parámetros y una designación comercial de 35B-A3B que sugiere aproximadamente 35 mil millones de parámetros activos por token. La model card del repositorio cuantizado no detalla la composición exacta del dataset de entrenamiento, el número de tokens procesados ni la configuración de los expertos (número de expertos, top-k de enrutamiento, etc.). Las etiquetas indican un post-entrenamiento en dos fases: SFT (supervised fine-tuning) y RL (reinforcement learning), además de una referencia a "enhanced-reference" que sugiere un proceso de mejora sobre el modelo de referencia.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) dentro de la familia Qwen4, con un diseño multimodal que incorpora un proyector visual (mmproj) para procesar imágenes junto con texto. La nomenclatura "35B-A3B" indica 35 mil millones de parámetros totales con aproximadamente 3 mil millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. No obstante, los safetensors del modelo base reportan 55,5 mil millones de parámetros, una discrepancia que la información disponible no permite resolver.
 
-La variante "Uncensored" implica la eliminación o reducción de las capas de rechazo y alineamiento de seguridad habituales en modelos comerciales, lo que se traduce en una menor tendencia a declinar peticiones. El repositorio incluye ficheros mmproj (Q8_0 y f16), lo que confirma soporte multimodal, presumiblemente para entrada de imágenes. No se dispone de información sobre innovaciones técnicas específicas como decodificación especulativa o mecanismos de atención lineal en la documentación proporcionada.
+El modelo base ha sido sometido a un proceso de "abliteration" (abliteración), una técnica de post-entrenamiento que modifica los pesos para eliminar la dirección de rechazo aprendida durante el alineamiento, resultando en un modelo de "cero rechazo" con un modo dual declarado. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO más allá del proceso de abliteración. La especialización declarada en desarrollo web, frontend y Three.js sugiere un ajuste fino orientado a código de interfaz y gráficos 3D.
 
 ## Capacidades
 
-- Generación de código frontend y desarrollo web: etiquetado explícitamente para frontend, web-development, Three.js, WebGL y UI/UX.
-- Generación de código general y asistencia técnica en tareas de programación.
-- Capacidades multimodales: el repositorio incluye ficheros mmproj, lo que habilita entrada de imágenes junto con texto.
-- Razonamiento estético y de diseño de interfaces (etiqueta aesthetic).
-- Conversación multi-turno (etiqueta conversational).
-- Soporte de tool calling / function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente, aunque el post-entrenamiento con RL sugiere cierta capacidad de razonamiento.
-- Capacidades multilingües limitadas a inglés y chino según los metadatos.
-- Modo "uncensored": menor rechazo de peticiones, orientado a usos creativos y sin filtros restrictivos.
+- Generación de texto y conversación multi-turno en inglés y chino.
+- Generación de código especializado en desarrollo web, frontend y gráficos 3D con Three.js.
+- Capacidades multimodales (VLM): procesamiento de imágenes mediante el proyector mmproj.
+- Modo "uncensored" con cero rechazos y modo dual declarado.
+- Razonamiento y resolución de problemas de programación.
+- No se confirma soporte de tool calling o function calling en la información disponible.
+- No se confirma soporte de agentes o razonamiento multi-paso en la información disponible.
+- No se confirman capacidades de audio ni modo "thinking" explícito.
 
 ## Casos de uso
 
-- Generación de componentes frontend en producción: el modelo puede producir código para interfaces web (React, HTML/CSS, componentes UI) integrándose en pipelines de revisión y CI/CD, gracias a su afinado específico en web-development.
-- Prototipado de escenas 3D con Three.js y WebGL: adecuado para generar código de visualización 3D interactiva, shaders y configuraciones de renderizado en el navegador.
-- Asistente de diseño de interfaces: puede proponer layouts, paletas y estructuras de UI/UX aprovechando la etiqueta aesthetic y su entrenamiento orientado a percepción visual.
-- Análisis de capturas de pantalla o mockups: gracias al soporte multimodal (mmproj), puede recibir imágenes de diseños y generar código o descripciones a partir de ellas.
-- Generación de código sin restricciones para investigación creativa: la variante uncensored permite explorar casos de uso artísticos o experimentales que otros modelos rechazarían.
-- Despliegue local en entornos con recursos limitados: las cuantizaciones Q4_K_S y Q4_K_M (34,8-36,1 GB) permiten ejecución en estaciones de trabajo con GPU de 48 GB o configuraciones multi-GPU, y las Q2_K/Q3_K reducen el requisito a 25-30 GB.
-- Atención al cliente técnica especializada: conversaciones multi-turno sobre dudas de desarrollo web, siempre que el contexto lo permita (longitud no disponible).
+- Generación de componentes frontend: el modelo puede producir código HTML, CSS y JavaScript para interfaces de usuario, aprovechando su especialización declarada en frontend y su ventana de contexto (no especificada) para mantener coherencia en proyectos extensos.
+- Creación de escenas 3D con Three.js: adecuado para generar código de gráficos interactivos, animaciones y visualizaciones 3D directamente en el navegador, gracias a su ajuste específico en Three.js.
+- Asistencia en desarrollo web full-stack: puede integrarse en editores o IDE para autocompletar y refactorizar código de aplicaciones web, con soporte bilingüe inglés-chino para equipos internacionales.
+- Análisis de capturas de interfaz: al ser multimodal, puede recibir imágenes de mockups o capturas de pantalla y generar el código correspondiente para replicar la interfaz.
+- Prototipado rápido de aplicaciones web: útil para generar esqueletos de proyectos y maquetas funcionales en fases tempranas de desarrollo.
+- Investigación sobre alineamiento y seguridad: el carácter abliterated lo hace útil para estudiar el comportamiento de modelos sin mecanismos de rechazo y evaluar riesgos en entornos controlados.
+- Generación de contenido sin restricciones en entornos de investigación: para experimentos que requieran respuestas sin filtros de contenido, siempre con supervisión y en contextos legales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamaño del fichero GGUF más el overhead de contexto. Q2_K ≈ 25,3 GB; Q4_K_M ≈ 36,1 GB; Q8_0 ≈ 59,5 GB.
-- GPU recomendadas: A100 80 GB o H100 para Q8_0 y Q6_K; A100 40 GB, L40S o RTX 6000 Ada para Q4_K_M; configuraciones multi-GPU (2× RTX 4090 de 24 GB) para cuantizaciones Q4 y superiores.
-- Cabe en consumer GPU: Q2_K y Q3_K_S podrían caber en una RTX 4090 (24 GB) solo con contexto muy reducido y offloading parcial a RAM; en la práctica se recomienda 2× RTX 4090 o GPUs de 48 GB para Q4_K_M.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (endpoints_compatible según metadatos). Para el modelo base en transformers, vLLM o TGI si se dispone de los pesos originales.
-- Latencia y throughput estimados: no disponibles; dependerán de la cuantización, el hardware y el número de tokens de contexto.
+- VRAM estimada para inferencia según cuantización: Q2_K ~25,3 GB, Q4_K_M ~36,1 GB, Q8_0 ~59,5 GB (más el proyector mmproj de 0,7-1,0 GB si se usa el modo multimodal).
+- GPU recomendadas: para Q4_K_M se requiere al menos 40 GB de VRAM (A100 40GB, A6000 48GB); para Q8_0 se recomienda A100 80GB o H100.
+- En GPU de consumo: las cuantizaciones Q2_K y Q3_K_S (~25-28 GB) pueden caber en una RTX 3090/4090 de 24 GB solo con offloading parcial a RAM; Q4_K_S y superiores no caben en GPU de consumo de 24 GB sin offloading.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners compatibles con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI (no confirmado para esta arquitectura MoE concreta).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Web-Qwen4-35B-A3B-Uncensored (esta ficha) | 55,5B totales / ≈35B activos | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en web/frontend, multimodal, uncensored |
-| Qwen2.5-Coder-32B | 32,5B densos | 128K (tipico) | Apache 2.0 | safetensors, GGUF | Referencia en generacion de codigo, sin enfoque multimodal ni uncensored |
-| DeepSeek-Coder-V2-Lite | 16B totales / 2,4B activos (MoE) | 128K | DeepSeek License | safetensors, GGUF | MoE de codigo, menor tamano y contexto documentado |
-| Codestral-22B | 22B densos | 32K | MNPL (no comercial) | safetensors | Codigo multilingue, licencia restrictiva para uso comercial |
+| Web-Qwen4-35B-A3B-Uncensored (este) | ~55,5B totales / ~3B activos | no disponible | Apache 2.0 | GGUF cuantizado | Especializado en web/Three.js, multimodal, uncensored |
+| Qwen2.5-Coder-32B | 32B densos | 128K (según versión) | Apache 2.0 | safetensors, GGUF | Especializado en código, sin modo uncensored |
+| DeepSeek-Coder-V2-Lite | 16B totales / 2,4B activos | 128K | DeepSeek License | safetensors, GGUF | MoE de código, licencia más restrictiva |
+| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32K | Apache 2.0 | safetensors, GGUF | MoE generalista, sin especialización web |
 
-Nota: los datos de los modelos comparativos son orientativos y pueden variar según la versión; no se dispone de benchmarks del modelo de esta ficha para una comparación cuantitativa.
+La comparativa con modelos concretos de la misma categoría no está disponible en la información proporcionada; las alternativas anteriores son referencias de categoría y sus datos pueden variar según la versión consultada.
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored" elimina filtros de seguridad, lo que incrementa el riesgo de generar contenido inapropiado, sesgado o dañino; no es apta para aplicaciones orientadas al público sin moderación adicional.
-- Riesgo de alucinación inherente a los modelos de lenguaje; mayor en tareas de código donde puede inventar APIs o funciones inexistentes.
-- Idiomas limitados a inglés y chino según los metadatos; el rendimiento en castellano no está garantizado ni documentado.
-- Longitud de contexto no disponible; planificar el despliegue sin asumir ventanas largas.
-- Aunque la licencia es Apache 2.0, el modelo base y el proceso de entrenamiento del autor original pueden imponer condiciones adicionales no reflejadas en el repositorio cuantizado; conviene revisar la model card del modelo base.
-- El tamaño del repositorio (406,9 GB) y el número reducido de descargas (2.110) y likes (0) sugieren un modelo de nicho con validación comunitaria escasa.
-- No hay benchmarks publicados, por lo que el rendimiento real frente a alternativas establecidas no está verificado.
+- El proceso de abliteration elimina los mecanismos de rechazo, lo que puede producir contenido inapropiado, ofensivo o peligroso sin filtro; requiere supervisión humana en producción.
+- Riesgo elevado de alucinación, especialmente en código generado sin validación; no se han publicado benchmarks que cuantifiquen su fiabilidad.
+- Idiomas limitados a inglés y chino; no se garantiza un rendimiento adecuado en castellano.
+- La longitud de contexto no está documentada, lo que dificulta planificar su uso en proyectos de gran tamaño.
+- Discrepancia entre los parámetros declarados en el nombre (35B) y los safetensors (55,5B); conviene verificar el modelo base antes de desplegarlo.
+- Aunque la licencia es Apache 2.0, el uso de un modelo sin alineamiento puede contravenir políticas de plataformas o normativas según el contexto de aplicación.
+- El tamaño del repo (406,9 GB) y las cuantizaciones de gran volumen exigen infraestructura de almacenamiento y ancho de banda considerables.
+- No se confirma soporte de tool calling ni de agentes, lo que limita su integración en pipelines automatizados complejos.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Web-Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo en Hugging Face: https://huggingface.co/mradermacher/Web-Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
 - Cuantizaciones imatrix: https://huggingface.co/mradermacher/Web-Qwen4-35B-A3B-Uncensored-i1-GGUF
 - Página de descargas del autor: https://hf.tst.eu/model#Web-Qwen4-35B-A3B-Uncensored-GGUF
 - Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Análisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

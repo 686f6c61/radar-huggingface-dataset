@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Biolit-species-identification es un paquete de modelos de visión por computador publicado por DataForGood (temporada 14 del proyecto Biolit) para identificar fauna y flora del litoral a partir de fotografías tomadas por observadores ciudadanos. No es un modelo generativo ni un LLM: es un pipeline en dos etapas que combina un detector YOLOv8s fine-tuneado con un clasificador taxonómico construido sobre características de imagen precalculadas con BioCLIP.
+Biolit-species-identification es un sistema de visión por computador en dos etapas desarrollado por DataForGood (saison 14) para el proyecto ciudadano Biolit, en el que observadores fotografían fauna y flora del litoral francés. El modelo resuelve la identificación taxonómica automática de especies costeras a partir de fotografías: primero localiza el espécimen principal y determina si es planta o animal, y después clasifica el recorte resultante dentro de la taxonomía TAXREF hasta nivel de especie, familia, orden, clase, filo o reino.
 
-La primera etapa (`detection/`) localiza el espécimen principal de la foto y decide si es planta o animal, devolviendo un recorte que alimenta la segunda etapa. La segunda (`classification/`) recibe ese recorte y propone su posición en la taxonomía mediante clasificadores MLP por nivel taxonómico y prototipos por taxón. El detector se entrenó con aproximadamente 1.400 fotografías de Biolit anotadas a mano y se distribuye en ONNX (opset 18) para poder ejecutarse sin PyTorch ni Ultralytics.
+La primera etapa es un YOLOv8s fine-tuneado sobre aproximadamente 1.400 fotos anotadas manualmente, exportado a ONNX (opset 18) para inferencia sin PyTorch ni Ultralytics. La segunda etapa combina el encoder visual congelado de BioCLIP-2 (imagen 224×224 a vector de 768 dimensiones) con dos clasificadores complementarios: una regresión logística multinomial y un esquema de prototipos por especie que fusiona embeddings visuales y textuales de BioCLIP-2.
 
-Su relevancia práctica está en el despliegue ligero: el repositorio completo ocupa 0,2 GB, el detector exportado funciona con una entrada fija de 640x640 y el conjunto está pensado para integrarse en la aplicación de ciencia ciudadana de Biolit, donde el usuario fotografía un organismo y recibe una propuesta taxonómica. La model card está incompleta en la parte de clasificación y no publica métricas de rendimiento.
+El interés del modelo reside en su enfoque híbrido entre detección genérica y clasificación foundation-model, con un pipeline completamente ONNX que solo requiere onnxruntime, numpy y Pillow. Cubre 461 especies, 273 familias, 134 órdenes, 34 clases, 18 filos y 5 reinos, con una precisión global de 0,729 en el conjunto de test.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos etapas: detector YOLOv8s (fine-tune) + clasificadores MLP por nivel taxonómico y modelos de prototipos sobre características BioCLIP |
-| Parametros totales | no disponible (la model card no publica recuento de parámetros; el repo completo ocupa 0,2 GB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; entrada de imagen RGB con letterbox de 640x640 (tensor `(1, 3, 640, 640)`, valores en `[0, 1]`) |
-| Tipos de cuantizacion | no disponible; se distribuye ONNX opset 18 sin documentar variantes cuantizadas |
-| Idiomas soportados | no disponible / no aplica (modelo de visión; las etiquetas de salida son taxones, no texto libre) |
-| Licencia | apache-2.0 (según metadatos del repo) |
-| Formato de pesos | ONNX (`model.onnx`, opset 18) y PyTorch (`model.pt`, Ultralytics 8.0.81); además `.pt` de MLP, `.npz` de prototipos y de features, y `.pkl` de correspondencia taxonómica |
-| Pipeline declarado | object-detection (con clasificación de imagen en la segunda etapa) |
-| Clases del detector | `0: plant`, `1: animal` |
-| Salida del detector | `(1, 6, 8400)`: 4 coordenadas de caja + 2 puntuaciones para 8.400 cajas |
-| Umbral de confianza | `conf = 0.4`; por debajo no se genera recorte y no se pasa a clasificación |
-| Modelo base | Ultralytics/YOLOv8 (relación: finetune) |
+| Arquitectura | Pipeline en dos etapas: YOLOv8s (deteccion) + BioCLIP-2 ViT congelado con cabezas de clasificacion (regresion logistica + prototipos) |
+| Parametros totales | no disponible (repo de 1,5 GB; encoder visual ONNX de 1,2 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | FP32 en los artefactos ONNX publicados; no se documentan otras precisiones |
+| Idiomas soportados | no disponible (clasificacion taxonomica, sin entrada de texto en inferencia) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (opset 18) para deteccion y clasificacion; `.pt` PyTorch (Ultralytics 8.0.81) como referencia de deteccion; `.npz` y `.pkl` para prototipos, features y lookup taxonomico |
 
 ## Arquitectura y entrenamiento
 
-La etapa de detección es un YOLOv8s fine-tuneado sobre unas 1.400 fotos de Biolit anotadas manualmente. El modelo conserva una única detección por imagen (la de mayor confianza) y entrega el recorte de esa caja a la etapa siguiente; si la confianza es inferior a 0,4 no se produce recorte. La entrada es una imagen RGB con letterbox a 640x640 y la salida cruda es un tensor `(1, 6, 8400)`. El export a ONNX opset 18 se verificó contra el modelo PyTorch original: diferencias de hasta 0,001 px en las coordenadas de caja y de 0,000004 en las puntuaciones, lo que indica paridad numérica prácticamente exacta.
+La etapa de deteccion es un YOLOv8s fine-tuneado sobre unas 1.400 fotos Biolit anotadas a mano, con dos clases (`plant` y `animal`). La entrada es una imagen RGB letterboxeada de `(1, 3, 640, 640)` con valores en `[0, 1]`, y la salida es un tensor `(1, 6, 8400)` con cuatro coordenadas de caja y dos puntuaciones por cada una de las 8.400 cajas candidatas. Se conserva unicamente la deteccion de mayor confianza y, si su confianza es inferior a 0,4, no se genera recorte. El export ONNX fue verificado frente al modelo PyTorch original: las diferencias son de 0,001 px en las cajas y 0,000004 en las puntuaciones.
 
-La etapa de clasificación no está documentada en la model card (la sección aparece marcada como "à compléter"). Por los ficheros publicados se deduce una arquitectura híbrida de dos vías: clasificadores MLP entrenados por nivel taxonómico (`mlp_model.pt`), prototipos por taxón (`proto_model.npz`) y un fichero de características de imagen precalculadas con BioCLIP (`bioclip_features.npz`), junto con una tabla de correspondencia clase-taxón (`tax_lookup.pkl`). No se especifican tokens de entrenamiento, composición del dataset, número de taxones ni si hubo ajuste fino del encoder visual; tampoco se detalla si se aplicó aumento de datos o balanceo de clases. Los entrenamientos anteriores se conservan en el tag `v0-avant-nettoyage`.
+La etapa de clasificacion congela el encoder visual de BioCLIP-2 en FP32 y lo usa para proyectar cada recorte a un vector de 768 dimensiones. Sobre ese vector se combinan dos clasificadores con pesos 0,5/0,5: una regresion logistica multinomial sobre vectores estandarizados y un esquema de prototipos en el que cada especie con al menos tres fotos tiene un vector que mezcla la media de sus imagenes con el embedding textual de BioCLIP-2. La probabilidad de niveles superiores se obtiene sumando las probabilidades de las especies contenidas, y la decision final escoge el nivel taxonomico mas fino cuya probabilidad supera su umbral especifico (especie 0,40; familia 0,20; orden 0,20; clase 0,10; filo 0,10; reino 0,10). Los umbrales y el peso de fusion se ajustaron sobre el conjunto de validacion. El modelo final se reentreno sobre entrenamiento mas validacion.
+
+Los datos son fotos Biolit con un decoupage por salida (todas las fotos de una misma excursion quedan en el mismo split): 8.696 imagenes de entrenamiento (679 especies, 2.468 salidas), 1.537 de validacion (341 especies, 483 salidas) y 1.582 de test (347 especies, 486 salidas). El codigo de entrenamiento esta en la rama `feat/ml-classification-training`.
 
 ## Capacidades
 
-- Detección de objetos en imágenes costeras con dos clases gruesas: planta o animal.
-- Selección de un único objeto principal por imagen, descartando detecciones múltiples.
-- Recorte automático del espécimen detectado como entrada de la etapa de clasificación.
-- Clasificación taxonómica jerárquica del recorte mediante MLP por nivel taxonómico y prototipos por taxón.
-- Representación visual basada en BioCLIP, un encoder vision-language entrenado sobre imágenes biológicas.
-- Inferencia sin dependencias de PyTorch ni Ultralytics si se usa la ruta ONNX.
-- Descarga independiente de cada etapa (`detection/` o `classification/`) para usar solo la parte necesaria.
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni modo "thinking": es un modelo puramente visual de detección y clasificación.
+- Deteccion de especimenes en fotografias de campo con dos clases semanticas: planta o animal.
+- Clasificacion taxonomica jerarquica hasta nivel de especie sobre 461 clases, con agregacion a familia (273), orden (134), clase (34), filo (18) y reino (5).
+- Fusion de senal visual y textual mediante embeddings de BioCLIP-2, lo que permite clasificar especies con pocas imagenes de referencia (minimo tres).
+- Decision con abandono controlado: si ningun nivel supera su umbral, el modelo no fuerza una prediccion de especie.
+- Inferencia sin PyTorch: el pipeline completo funciona con onnxruntime, numpy y Pillow.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No es un modelo multilingue ni procesa lenguaje natural; la salida es una etiqueta taxonomica y una probabilidad.
 
 ## Casos de uso
 
-- Aplicación de ciencia ciudadana de Biolit: el usuario fotografía un organismo del litoral y el pipeline devuelve la caja del espécimen principal y una propuesta taxonómica, que después puede validar un experto. La ventana de 640x640 y el umbral de 0,4 permiten filtrar fotos ambiguas antes de molestar a un taxónomo.
-- Triaje y pre-etiquetado de datasets: usar el detector en modo ONNX para generar cajas planta/animal sobre lotes de fotos nuevas y acelerar el anotado manual, dado que el modelo se entrenó sobre el mismo dominio y estilo de imagen que produce la comunidad.
-- Despliegue en el borde: al ser un YOLOv8s exportado a ONNX, cabe en dispositivos modestos y en CPU, lo que permite inferencia local en móvil o en una Raspberry Pi sin enviar las fotos a un servidor.
-- Monitorización de zonas litorales protegidas: procesar series temporales de fotos trampa o transectos para contar presencia de organismos y detectar cambios, usando solo la etapa de detección si no se necesita la taxonomía fina.
-- Enriquecimiento de bases de datos de biodiversidad: ejecutar la etapa de clasificación sobre recortes ya existentes para asignar una posición taxonómica preliminar y marcar discrepancias frente a la identificación humana registrada.
-- Filtrado previo en plataformas de observación: descartar imágenes sin organismo detectable (confianza < 0,4) o separar plantas de animales antes de enrutar cada imagen a un clasificador especializado distinto.
-- Herramienta educativa: mostrar en tiempo real la caja del organismo y su grupo taxonómico para explicar identificación de especies en talleres de campo, con la ventaja de que todo el pipeline corre offline.
+- Ciencia ciudadana en el litoral: integrar el pipeline en la aplicacion de Biolit para que los observadores reciban una sugerencia taxonomica inmediata al subir una foto, con la posibilidad de confirmar o corregir la identificacion.
+- Triaje de grandes volumenes de fotos: procesar lotes de imagenes de una salida de campo y preclasificarlas por especie o familia para que los expertos revisen solo los casos de baja confianza.
+- Monitorizacion de biodiversidad costera: agregar las predicciones por transecto o playa para detectar cambios en la composicion de especies a lo largo del tiempo.
+- Herramientas educativas de identificacion: desplegar el modelo en una web o aplicacion movil que muestre la jerarquia taxonomica probable de un especimen, con umbrales que permiten abstenerse cuando la evidencia es debil.
+- Curado de datasets biologicos: usar las predicciones de alta confianza para preetiquetar nuevas fotos y reducir el coste de anotacion manual antes de la revision humana.
+- Investigacion en vision aplicada a biodiversidad: servir como baseline reproducible en ONNX para comparar estrategias de clasificacion taxonomica jerarquica con foundation models como BioCLIP-2.
+- Despliegue en entornos con recursos limitados: al no requerir PyTorch y usar ONNX Runtime, puede ejecutarse en servidores modestos o en el borde sin dependencias pesadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión, mAP, exactitud taxonómica ni matrices de confusión para ninguna de las dos etapas. El único dato cuantitativo de validación es la comprobación de paridad entre el export ONNX y el modelo PyTorch: diferencias máximas de 0,001 px en coordenadas de caja y 0,000004 en puntuaciones.
+Resultados publicados en la model card sobre el conjunto de test (1.582 imagenes):
+
+| Modelo | Precision global | Predicciones a especie | Precision a especie | Precision a familia |
+|---|---|---|---|---|
+| v3 (actual) | 0,729 | 960 (60,7 %) | 0,795 | 0,771 |
+| v2 (reentrenada) | 0,685 | 892 (56,4 %) | 0,745 | 0,763 |
+
+Sobre los 1.216 recortes generados por el detector, la version actual obtiene una precision global de 0,706, desciende hasta especie en el 76 % de los casos y acierta el 78 % de las veces en ese nivel.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Por el tipo de modelo (detector YOLOv8s a 640x640 y clasificadores ligeros sobre features precalculadas) es razonable esperar un consumo por debajo de 1-2 GB en FP32, pero es una estimación, no un dato publicado.
-- GPU recomendadas: no disponibles en la documentación. Cualquier GPU consumer reciente (RTX 3060 o superior) debería ser sobrada para la etapa de detección; para lotes grandes, una A100 o L4 permite procesar en paralelo con `batch > 1`.
-- CPU: el export ONNX está pensado explícitamente para ejecutarse sin PyTorch ni Ultralytics, lo que hace viable la inferencia en CPU para volúmenes moderados.
-- Consumer GPU: sí, previsiblemente cabe en cualquier GPU consumer e incluso en dispositivos de borde tipo Raspberry Pi, aunque no hay cifras publicadas de latencia.
-- Opciones de despliegue: ONNX Runtime (ruta recomendada por el autor), PyTorch/Ultralytics 8.0.81 para la etapa de detección, y carga directa de `.pt`, `.npz` y `.pkl` para la etapa de clasificación. No se documenta soporte de vLLM, TGI, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma oficial; el encoder visual ONNX ocupa 1,2 GB en FP32 y las cabezas de clasificacion 3,5 MB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para el pipeline completo en FP32; A100, H100 o RTX 4090 no son necesarias pero aceleran el procesamiento por lotes.
+- Cabe en GPU de consumo: si, practicamente cualquier modelo moderno (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, JavaScript, movil), con dependencias minimas de numpy y Pillow; el `.pt` de deteccion permite usar Ultralytics 8.0.81 si se prefiere PyTorch.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Clases | Contexto de uso | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DataForGood/biolit-species-identification | Detector YOLOv8s + clasificación taxonómica con features BioCLIP | no disponible | imagen 640x640 | apache-2.0 (metadatos) | Hugging Face, repo 0,2 GB |
-| Ultralytics YOLOv8s (modelo base) | Detector genérico de objetos | no disponible en la informacion | imagen 640x640 | AGPL-3.0 en el proyecto Ultralytics (verificar antes de uso comercial) | Ultralytics / Hugging Face |
-| BioCLIP | Encoder vision-language para imágenes biológicas | no disponible en la informacion | imagen + texto | no disponible en la informacion | Repositorio académico |
-| Detectores genéricos tipo MegaDetector | Detección de fauna en fototrampeo | no disponible en la informacion | imagen | no disponible en la informacion | Repositorio abierto |
+| Biolit-species-identification | YOLOv8s + BioCLIP-2 + cabezas | 461 especies, jerarquia hasta reino | Fauna y flora costera francesa | Apache 2.0 | Hugging Face (DataForGood) |
+| BioCLIP-2 (imageomics) | ViT contrastivo imagen-texto | Zero-shot sobre amplio rango taxonomico | Clasificacion biologica general | no disponible en la informacion | Hugging Face (imageomics) |
+| YOLOv8 (Ultralytics) | Detector generico | 80 clases COCO | Deteccion de objetos general | AGPL-3.0 / comercial | Ultralytics |
 
-La comparación cuantitativa no es posible con la información disponible: no hay métricas publicadas de este modelo ni valores de referencia recogidos en la búsqueda. Cualitativamente, la diferencia frente a un YOLOv8s genérico es la especialización en dos clases del dominio litoral y la cadena de clasificación taxonómica; frente a BioCLIP puro, la ventaja es que aquí la localización previa evita que el clasificador se contamine con el fondo de la fotografía.
+La comparativa directa con otros sistemas de identificacion de especies costeras no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: la sección de clasificación está marcada como pendiente, sin detalles de arquitectura, número de taxones, métricas ni datos de entrenamiento.
-- Sin métricas publicadas: no hay mAP, exactitud taxonómica ni evaluación de errores, por lo que no se puede estimar la fiabilidad en producción.
-- Dominio muy acotado: entrenado con unas 1.400 fotos de Biolit del litoral; es esperable una degradación notable fuera de ese estilo de imagen, iluminación o geografía.
-- Solo dos clases en detección (`plant`, `animal`): no distingue especies en la etapa de detección y depende por completo de la clasificación posterior para la taxonomía.
-- Una sola detección por imagen: si hay varios organismos, solo se procesa el de mayor confianza, lo que puede descartar el espécimen de interés.
-- Umbral fijo de 0,4: no se documenta calibración ni curvas precisión-exhaustividad; en fotos con organismos pequeños o poco contrastados es probable que no se genere recorte.
-- Riesgo de identificación errónea con consecuencia directa en datos de ciencia ciudadana; conviene mantener validación humana o marcar las predicciones como sugerencias.
-- Idiomas: no aplica a texto, pero las etiquetas y la tabla de correspondencia taxonómica están en el formato del proyecto Biolit; no se documenta su cobertura ni nomenclatura.
-- Licencia: los metadatos declaran apache-2.0, pero el modelo deriva de Ultralytics YOLOv8, cuyo ecosistema se distribuye bajo AGPL-3.0. Antes de un uso comercial conviene verificar la compatibilidad de la licencia del modelo base, ya que la declaración del repo puede no cubrir todos los derechos sobre los pesos derivados.
-- Nombres de repositorio inconsistentes: el ID es `DataForGood/biolit-species-identification`, mientras que la model card usa `DataForGood/yolov8_biolit_crop` en los comandos de descarga; hay que comprobar cuál es la ruta válida.
-- Repositorio con 0 descargas y 0 likes: sin evidencia de uso en producción ni de mantenimiento por terceros.
+- El modelo esta entrenado exclusivamente con fotos de Biolit del litoral frances; su rendimiento fuera de ese dominio (otras geografias, otras condiciones de captura) no esta documentado.
+- La deteccion solo distingue dos clases (planta, animal); no localiza multiples especimenes ni proporciona cajas por especie.
+- Si la confianza del detector baja de 0,4, no se genera recorte y el pipeline no produce clasificacion.
+- La clasificacion a especie alcanza una precision de 0,795 sobre las predicciones que llegan a ese nivel, lo que implica un porcentaje relevante de errores que requiere validacion humana en contextos cientificos.
+- No se documentan sesgos especificos, pero al depender de fotos de ciencia ciudadana puede heredar sesgos de muestreo (especies mas fotografiadas, condiciones de luz, regiones costeras concretas).
+- Riesgo de alucinacion taxonomica: el esquema de agregacion por suma puede asignar probabilidad a niveles superiores aunque la especie sea incorrecta; los umbrales mitigan pero no eliminan este riesgo.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base BioCLIP-2 y YOLOv8 tienen sus propias condiciones que conviene revisar antes de un despliegue productivo.
+- No hay soporte de texto ni de idiomas; la salida es una etiqueta taxonomica y una probabilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DataForGood/biolit-species-identification
+- Modelo en Hugging Face: https://huggingface.co/DataForGood/biolit-species-identification
 - Proyecto Biolit: https://www.biolit.fr
-- Tag con entrenamientos anteriores: https://huggingface.co/DataForGood/yolov8_biolit_crop/tree/v0-avant-nettoyage
-- Modelo base Ultralytics YOLOv8: https://huggingface.co/Ultralytics/YOLOv8
-- DataForGood: https://huggingface.co/DataForGood
-- Paper, blog o demo adicionales: no disponible (la búsqueda web no devolvió resultados relevantes sobre el modelo)
+- BioCLIP-2 (encoder visual base): https://huggingface.co/imageomics/bioclip-2
+- Modelo base de deteccion: https://huggingface.co/Ultralytics/YOLOv8
+- Descarga de la etapa de deteccion: https://huggingface.co/DataForGood/yolov8_biolit_crop
+- DataForGood: https://dataforgood.fr

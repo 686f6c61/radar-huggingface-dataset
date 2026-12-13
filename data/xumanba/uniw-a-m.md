@@ -2,85 +2,91 @@
 
 ## Resumen
 
-UniW(A)M es un framework de modelos de mundo y modelos mundo-accion (world-action models) para robotica, construido sobre Diffusion Transformers (DiT) con una arquitectura de mezcla de expertos (MoE). Lo desarrolla el autor identificado como xumanba, junto con un equipo de coautores citados en el paper (Xu, Fang, Li, Song, Wang, Liu, Zhang, Su, Tang, Gao, Wu y Li). El modelo unifica en un unico backbone cinco modos de operacion: modelado de mundo condicionado por accion (AC-WM) y cuatro interfaces de world-action model (Joint-WAM, IDM-WAM, Action-Centric y Action-Only).
+UniW(A)M es un framework de mezcla de expertos (MoE) para robótica que unifica la modelización del mundo condicionada por acciones (AC-WM) y cuatro interfaces de modelo mundo-acción (Joint-WAM, IDM-WAM, Action-Centric y Action-Only) en una única arquitectura. Lo desarrolla el laboratorio FIB del Departamento de Ciencias de la Computación de la Universidad de Tsinghua, y se distribuye bajo licencia Apache 2.0 con pesos en formato safetensors para PyTorch.
 
-La propuesta tecnica clave es la reutilizacion de expertos atomicos de capacidad (VGM, VLA, WM e IDM) entre interfaces distintas, con expertos compartidos que capturan dinamicas comunes, mas un enrutador de interfaz adaptativo enchufable (PAIR) que selecciona la interfaz adecuada para cada chunk de acciones con el backbone congelado. El repositorio publica checkpoints para inicializacion, para despliegue real en robot dual-arm AgileX (tarea de plegar ropa) y para evaluacion en simulacion en los benchmarks LIBERO y RoboTwin 2.0.
+El modelo se construye sobre un Diffusion Transformer (DiT) en el que cada capa feed-forward se replica en cinco expertos con un router inicializado a cero. Los expertos compartidos capturan la dinámica común, mientras que los expertos de capacidad atómica (VGM, VLA, WM, IDM) se reutilizan entre interfaces. Un router adaptativo de interfaz enchufable (PAIR) selecciona la interfaz adecuada para cada trozo de acción manteniendo el backbone congelado.
 
-El modelo es relevante ahora porque aborda la fragmentacion existente entre los distintos paradigmas de world-action models, permitiendo entrenar una sola base y adaptar la interfaz de salida sin reentrenar el backbone completo. El repositorio ocupa 78,8 GB y distribuye los pesos en carpetas separadas por caso de uso (pretrained ~31 GB, folding_clothes ~44 GB, libero y robotwin2.0).
+Es relevante porque propone una alternativa unificada frente a la proliferación de arquitecturas separadas para modelización del mundo y políticas visión-lenguaje-acción, con checkpoints específicos para manipulación real (plegado de ropa con brazos AgileX) y para los benchmarks de simulación LIBERO y RoboTwin 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con mezcla de expertos (MoE); cada FFN replicado en 5 expertos con router inicializado a cero |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE, pero el numero de expertos activos por token no se especifica) |
+| Arquitectura | Diffusion Transformer (DiT) con mezcla de expertos (MoE) y router PAIR |
+| Parametros totales | no disponible (checkpoint de inicializacion de ~31 GB) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robotica, sin procesamiento de lenguaje natural declarado) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria diffusers) |
+| Formato de pesos | safetensors (carga con el codigo de UniW(A)M, no con `diffusers.DiffusionPipeline`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se basa en un Diffusion Transformer en el que cada capa feed-forward se copia en cinco expertos y se anade un router inicializado a cero, formando un backbone MoE. Sobre esa base se definen expertos compartidos (que capturan la dinamica comun a todas las tareas) y expertos atomicos de capacidad: VGM, VLA, WM e IDM, reutilizados a traves de las distintas interfaces. Un componente adicional, el adaptive interface router (PAIR), actua como modulo enchufable que, con el backbone congelado, decide que interfaz (Joint-WAM, IDM-WAM, Action-Centric o Action-Only) aplicar a cada chunk de acciones.
+UniW(A)M parte de un Diffusion Transformer en el que cada bloque feed-forward se copia en cinco expertos y se anade un router con inicializacion a cero. Sobre ese backbone se definen cuatro interfaces de modelo mundo-accion (Joint-WAM, IDM-WAM, Action-Centric y Action-Only) mas la modelizacion del mundo condicionada por acciones (AC-WM). Los expertos compartidos aprenden la dinamica comun y los expertos atomicos (VGM, VLA, WM, IDM) se reutilizan entre interfaces, de modo que el coste de anadir una nueva interfaz no implica duplicar el backbone completo.
 
-El entrenamiento se organiza por etapas y por caso de uso: existe un checkpoint de inicializacion (`pretrained/`) pensado como punto de partida para nuevas tareas, y checkpoints especificos entrenados para plegar ropa con brazos duales AgileX (150k pasos), para LIBERO (variantes Spatial, Object, Goal y Long) y para RoboTwin 2.0. La model card no detalla el volumen de tokens de entrenamiento, la composicion exacta de los datasets ni si se emplearon tecnicas de RLHF o DPO; esos datos deben consultarse en el paper arXiv 2610.18697.
+El router PAIR selecciona la interfaz por cada trozo de accion con el backbone congelado, lo que permite adaptar el comportamiento a la tarea sin reentrenar el modelo base. El checkpoint de plegado de ropa se entreno durante 150.000 pasos sobre datos reales de un sistema de doble brazo AgileX; los checkpoints de LIBERO y RoboTwin 2.0 se orientan a evaluacion en simulacion. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, y tampoco indica si hubo RLHF o DPO (en robótica no es el paradigma habitual).
 
 ## Capacidades
 
-- Modelado de mundo condicionado por accion (AC-WM): predice la evolucion del entorno dada una secuencia de acciones.
-- Generacion de acciones para manipulacion robotica mediante cuatro interfaces de world-action model (Joint-WAM, IDM-WAM, Action-Centric y Action-Only).
-- Enrutamiento adaptativo de interfaz por chunk de acciones mediante PAIR, sin necesidad de ajustar el backbone.
-- Reutilizacion de capacidades atomicas (VGM, VLA, WM, IDM) entre interfaces dentro de un mismo backbone MoE.
-- Despliegue en robot real de doble brazo (AgileX) para tareas de manipulacion como plegar ropa.
-- Evaluacion en entornos simulados estandarizados de manipulacion (LIBERO y RoboTwin 2.0).
-- No se declaran capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes conversacionales ni multilingueismo; el alcance es exclusivamente robotico.
+- Modelizacion del mundo condicionada por acciones: prediccion de la evolucion del entorno dada una secuencia de acciones.
+- Politicas vision-lenguaje-accion (VLA): generacion de acciones a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Modelizacion de video generativa (VGM) y modelizacion del mundo (WM) como capacidades atomicas reutilizables.
+- Modelo inverso de dinamica (IDM): inferencia de acciones a partir de transiciones observadas.
+- Cuatro interfaces de modelo mundo-accion unificadas en un solo backbone.
+- Enrutamiento adaptativo por trozo de accion mediante PAIR, con backbone congelado.
+- Manipulacion robotica real (plegado de ropa con doble brazo AgileX) y en simulacion (LIBERO, RoboTwin 2.0).
+- Soporte de tool calling, agentes multi-paso o capacidades multilingues: no disponible (no es un modelo de lenguaje general).
 
 ## Casos de uso
 
-- Manipulacion robotica en robot real: el checkpoint `folding_clothes/` esta entrenado durante 150k pasos para plegar ropa con brazos duales AgileX, por lo que puede desplegarse directamente para esa tarea y servir de base para ajustes finos en tareas similares.
-- Evaluacion comparativa en simulacion: los checkpoints `libero/` (Spatial, Object, Goal, Long) permiten reproducir experimentos en el benchmark LIBERO y comparar variantes de interfaz bajo las mismas condiciones.
-- Benchmarking en RoboTwin 2.0: el checkpoint dedicado facilita medir rendimiento en tareas de manipulacion bimanual simuladas y contrastar con otros world-action models.
-- Investigacion en world models: el checkpoint `pretrained/` (~31 GB) sirve como inicializacion para entrenar el modelo en nuevos dominios sin partir de cero, aprovechando los expertos compartidos y atomicos.
-- Seleccion dinamica de interfaz en produccion: gracias a PAIR, un mismo backbone congelado puede alternar entre las cuatro interfaces segun el chunk de acciones, lo que simplifica el despliegue de un unico modelo para varias modalidades de control.
-- Prediccion de dinamica para planificacion: el modo AC-WM permite simular el efecto de acciones candidatas antes de ejecutarlas, util para planificacion basada en modelo en entornos controlados.
-- Prototipado de politicas de imitacion: las interfaces IDM-WAM y Action-Centric facilitan experimentar con aprendizaje por imitacion y modelos inversos de dinamica sobre una base comun.
+- Plegado de ropa con robot de doble brazo: el checkpoint `folding_clothes/` esta entrenado especificamente para esta tarea sobre hardware AgileX y permite desplegar la politica directamente en un robot real.
+- Evaluacion de politicas en simulacion con LIBERO: los checkpoints `libero/` cubren las suites Spatial, Object, Goal y Long, utiles para comparar el modelo frente a otros VLA en tareas de manipulacion de horizonte largo.
+- Evaluacion en RoboTwin 2.0: el checkpoint `robotwin2.0/` permite reproducir experimentos en un benchmark de manipulacion bimanual con objetos articulados.
+- Modelizacion del mundo para planificacion: usar la interfaz AC-WM para predecir consecuencias de acciones y seleccionar planes antes de ejecutarlos en el robot.
+- Aprendizaje por imitacion con modelo inverso de dinamica: la interfaz IDM-WAM permite extraer acciones de demostraciones de video sin etiquetas de accion explicitas.
+- Adaptacion a nuevas tareas mediante PAIR: entrenar solo el router sobre datos del dominio objetivo manteniendo el backbone congelado, lo que reduce el coste de adaptacion frente a un fine-tuning completo.
+- Investigacion en arquitecturas unificadas: el checkpoint `pretrained/` sirve como inicializacion para entrenar nuevas interfaces o capacidades atomicas sobre el mismo backbone.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluacion en LIBERO (Spatial, Object, Goal, Long) y RoboTwin 2.0, pero no incluye cifras numericas; estas deben consultarse en el paper arXiv 2610.18697.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia el paper arXiv 2610.18697 y la pagina del proyecto, pero no incluye tablas de resultados en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia de orden de magnitud, el checkpoint `pretrained/` ocupa ~31 GB y el de `folding_clothes/` ~44 GB en safetensors; la inferencia en precision completa requiere al menos VRAM equivalente al peso del checkpoint mas activaciones, por lo que no cabe en GPUs de consumo de 24 GB sin cuantizacion o tecnicas de offload.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano de los pesos, el despliegue realista apunta a GPUs de datacenter (A100, H100 o similares con 40-80 GB) o a configuraciones multi-GPU.
-- GPU de consumo: no se confirma viabilidad en RTX 4090 (24 GB) ni en otras consumer GPUs; requeriria cuantizacion no documentada.
-- Opciones de despliegue: la libreria declarada es diffusers; los scripts de entrenamiento, inferencia y evaluacion estan en el repositorio de GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que en cualquier caso no aplican a un modelo de robotica de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint de inicializacion ocupa ~31 GB y el de plegado de ropa ~44 GB, por lo que la inferencia en precision nativa requiere GPUs de 40-80 GB.
+- GPU recomendadas: A100 80 GB o H100 para los checkpoints completos; no se documenta soporte para GPUs de consumo.
+- Cabe en GPU de consumo: no disponible; con los tamanos indicados, no es viable en tarjetas de 24 GB sin cuantizacion, y la model card no documenta cuantizaciones.
+- Opciones de despliegue: carga mediante el codigo oficial de UniW(A)M (no `diffusers.DiffusionPipeline`); requiere el tokenizador umT5 pasado por separado (por ejemplo `google/umt5-xxl` de Wan2.2-TI2V-5B).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UniW(A)M | no disponible (MoE DiT) | no disponible | World model y world-action model unificados en MoE | Apache 2.0 | Pesos en Hugging Face, codigo en GitHub |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| UniW(A)M | no disponible (~31 GB inicializacion) | no disponible | MoE DiT mundo-accion unificado | Apache 2.0 | Pesos en Hugging Face |
+| Alternativas VLA tipo OpenVLA / pi0 | no disponible en esta ficha | no disponible | Politica VLA unica | no disponible | no disponible |
+| Modelos mundo-accion especificos (p. ej. UniPi, GR-1) | no disponible en esta ficha | no disponible | Modelizacion del mundo o accion por separado | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de datos sobre modelos comparables (parametros, contexto, rendimiento) para establecer una comparativa rigurosa con alternativas de world-action models.
+No se dispone de datos de rendimiento comparables en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al tratarse de un modelo entrenado sobre datos de robotica concreta (plegar ropa, LIBERO, RoboTwin 2.0), es probable que su comportamiento este fuertemente ligado a la distribucion de esas tareas y entornos.
-- Riesgo de alucinacion: en modelos de mundo, el riesgo se traduce en predicciones de dinamica fisicamente inconsistentes; no hay evaluacion publicada en la informacion disponible.
-- Limitaciones de contexto o idioma: no se declara ventana de contexto ni soporte multilingue; el modelo no esta orientado a tareas de lenguaje.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los datasets subyacentes (LIBERO, RoboTwin 2.0, datos reales de AgileX) y de las dependencias del codigo.
-- Caveats para produccion: el modelo esta en fase inicial (0 descargas, 0 likes, creado y actualizado el 18 de noviembre de 2026), sin resultados de benchmarks publicados en la model card; el despliegue en robot real exige calibracion del hardware AgileX y validacion de seguridad antes de operar en entornos no controlados.
-- El repositorio es grande (78,8 GB); la descarga debe hacerse por patrones (`allow_patterns`) para evitar bajar checkpoints innecesarios.
+- Los pesos requieren el codigo oficial del repositorio de GitHub; no son cargables con `diffusers.DiffusionPipeline`.
+- El checkpoint `folding_clothes/` no incluye el tokenizador umT5; hay que pasarlo externamente.
+- Los pesos del router PAIR son especificos de cada tarea y no se incluyen en los checkpoints publicados; es necesario entrenar un router propio para cada dominio.
+- No hay informacion sobre sesgos, tasas de alucinacion ni evaluacion de robustez fuera de los benchmarks de simulacion.
+- No se documentan idiomas soportados ni capacidades de lenguaje general; el modelo esta orientado a robotica.
+- No se documentan cuantizaciones ni optimizaciones para despliegue en hardware de consumo.
+- El uso comercial esta permitido por la licencia Apache 2.0, pero conviene revisar las dependencias (tokenizador umT5, encoders) por si tienen licencias distintas.
+- El checkpoint real se entreno con un unico montaje de hardware (AgileX de doble brazo); la transferencia a otras plataformas no esta documentada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xumanba/UniW-A-M
+- Hugging Face: https://huggingface.co/xumanba/UniW-A-M
 - Paper (arXiv 2610.18697): https://arxiv.org/abs/2610.18697
-- Project page: https://xumanba.github.io/UniW-A-M/
-- Codigo (GitHub): https://github.com/xumanba/UniW-A-M
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Pagina del proyecto: https://tsinghua-fib-lab.github.io/UniW-A-M/
+- Codigo: https://github.com/tsinghua-fib-lab/UniW-A-M
+- Guia de inferencia: https://github.com/tsinghua-fib-lab/UniW-A-M/blob/main/docs/inference.md
+- Guia de PAIR: https://github.com/tsinghua-fib-lab/UniW-A-M/blob/main/docs/pair.md
+- Tokenizador umT5 de referencia: https://huggingface.co/google/umt5-xxl

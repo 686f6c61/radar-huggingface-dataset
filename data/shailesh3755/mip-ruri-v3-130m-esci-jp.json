@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "shailesh3755/mip-ruri-v3-130m-esci-jp",
+  "slug": "shailesh3755-mip-ruri-v3-130m-esci-jp",
+  "author": "shailesh3755",
+  "url": "https://huggingface.co/shailesh3755/mip-ruri-v3-130m-esci-jp",
+  "created_at": "2026-12-13T12:39:32.000Z",
+  "updated_at": "2026-12-13T12:39:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "sentence-transformers",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "modernbert",
+    "matryoshka",
+    "e-commerce",
+    "esci",
+    "ja",
+    "base_model:cl-nagoya/ruri-v3-130m",
+    "base_model:finetune:cl-nagoya/ruri-v3-130m",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 132140544,
+  "parameters_human": "132.1M",
+  "storage_bytes": 530405351,
+  "storage_human": "530 MB",
+  "context_length": null,
+  "base_model": "cl-nagoya/ruri-v3-130m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

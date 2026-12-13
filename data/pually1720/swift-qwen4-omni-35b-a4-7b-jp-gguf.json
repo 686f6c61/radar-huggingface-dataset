@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "pually1720/Swift-Qwen4-Omni-35B-A4.7B-JP-GGUF",
+  "slug": "pually1720-swift-qwen4-omni-35b-a4-7b-jp-gguf",
+  "author": "pually1720",
+  "url": "https://huggingface.co/pually1720/Swift-Qwen4-Omni-35B-A4.7B-JP-GGUF",
+  "created_at": "2026-12-13T14:28:37.000Z",
+  "updated_at": "2026-12-13T14:45:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "any-to-any",
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "qwen4",
+    "strata",
+    "llama.cpp",
+    "multimodal",
+    "omni",
+    "video",
+    "audio",
+    "japanese",
+    "top-k-16",
+    "agent",
+    "any-to-any",
+    "ja",
+    "en",
+    "arxiv:2612.13386",
+    "base_model:ukisai/Swift-Qwen4-35B-A3B",
+    "base_model:quantized:ukisai/Swift-Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20480458752,
+  "parameters_human": "20.48B",
+  "storage_bytes": 100497241944,
+  "storage_human": "100.5 GB",
+  "context_length": null,
+  "base_model": "ukisai/Swift-Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home | Riot Games",
+      "url": "https://www.riotgames.com/pl",
+      "snippet": "Rekrutacja trwa! Połącz siły z Riot, aby kształtować ścieżkę swojej kariery i tworzyć niezapomniane wrażenia dla graczy."
+    }
+  ]
+}

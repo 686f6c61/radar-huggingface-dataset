@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-monstarx-abliterated-mlx-mixed es una version "abliterated" (con el comportamiento de rechazo eliminado) del modelo Qwen4-35B-A3B, publicada por el usuario saadkamal bajo el paraguas de su proyecto MonstarX Studio. El modelo base es un transformer de tipo mezcla de expertos (MoE) de Qwen, del que se han editado directamente 105 matrices de pesos para proyectar fuera un subespacio de rechazo, sin fine-tuning adicional. La distribucion se hace en formato MLX, pensada exclusivamente para Macs con Apple Silicon.
+Qwen4-35B-A3B-monstarx-abliterated-mlx-mixed es una version modificada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario saadkamal bajo el paraguas de su proyecto MonstarX Studio. Se trata de una conversion al formato MLX (Apple Silicon) en cuantizacion mixta de 4 bits, con 105 matrices editadas almacenadas a 8 bits, sobre la que se ha aplicado una tecnica de "abliteration": la proyeccion de un subespacio de rechazo fuera de los pesos para eliminar el comportamiento de negativa del modelo original. No hay fine-tuning: los pesos se editan directamente y todo lo que queda fuera de la edicion permanece igual.
 
-La particularidad de esta build es su esquema de cuantizacion mixta: el grueso de los pesos esta en 4 bits, mientras que las 105 matrices editadas se conservan en 8 bits para preservar la fidelidad de la edicion. El repositorio ocupa 37,0 GB y los safetensors declaran 55.964.637.075 parametros totales, un dato que no cuadra con el nombre "35B-A3B" del modelo base y que conviene tratar con cautela (ver limitaciones). La licencia declarada es Apache 2.0.
+El modelo base es un MoE (mixture of experts) de la familia Qwen4 con 35B parametros nominales en el nombre, aunque el recuento real de safetensors arroja 55.964.637.075 parametros totales (unos 56B). El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada de imagen. La relevancia actual es doble: por un lado, ofrece una via para ejecutar un MoE grande en Macs con Apple Silicon mediante MLX; por otro, el proceso de abliteration lo convierte en un modelo sin censura, con las implicaciones eticas y legales que ello conlleva.
 
-El interes de esta ficha es doble: por un lado, documenta una tecnica de abliteration aplicada a un MoE moderno con capacidad de vision (pipeline image-text-to-text); por otro, ilustra el ecosistema emergente de herramientas para ejecutar modelos locales en Apple Silicon. No hay descargas ni likes registrados en el momento de la consulta, y no se han publicado resultados de benchmarks propios.
+La licencia declarada es Apache 2.0, heredada del modelo base. El repositorio ocupa 37,0 GB y acumula 190 descargas en el momento de la consulta. No se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks publicados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), con soporte de vision (image-text-to-text) |
-| Parametros totales | 55.964.637.075 (segun safetensors); el nombre del modelo base indica 35B-A3B |
-| Parametros activos | no disponible (el nombre sugiere ~3B activos, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits con 105 matrices editadas a 8 bits (esquema mixto) |
-| Idiomas soportados | no disponible (la app MonstarX Studio menciona 26 idiomas, no el modelo) |
+| Arquitectura | MoE transformer (qwen4_moe), multimodal image-text-to-text |
+| Parametros totales | 55.964.637.075 (~56B, segun safetensors) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (configurable en la app; valor numerico no publicado) |
+| Tipos de cuantizacion | 4-bit mixta: mayoria de matrices a 4 bits, 105 matrices editadas a 8 bits |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (no hay GGUF en el repo) |
+| Formato de pesos | safetensors en formato MLX (no incluye GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos de Qwen. Esta build no reentrena el modelo: aplica abliteration, una tecnica descrita en el paper arXiv:2406.11717 que consiste en identificar una direccion o subespacio en el espacio de activaciones asociado al comportamiento de rechazo y proyectar los pesos ortogonalmente a ese subespacio. En este caso se editaron 105 matrices directamente, y todo lo que queda fuera de la edicion permanece identico al modelo original. No hubo RLHF, DPO ni fine-tuning posterior.
+El modelo es un transformer con arquitectura de mezcla de expertos (MoE) de la familia Qwen4, segun la etiqueta `qwen4_moe`. El pipeline image-text-to-text indica que acepta imagenes ademas de texto, aunque la model card no detalla el componente visual ni el numero de parametros activos por token. El recuento de safetensors (55.964.637.075) supera el "35B" del nombre, lo que sugiere que el nombre comercial se refiere a parametros activos o a una convencion del autor del modelo base; el dato de parametros activos no esta disponible en la informacion proporcionada.
 
-La innovacion tecnica de esta version concreta es la cuantizacion mixta: las matrices editadas se almacenan a 8 bits para no degradar la precision de la edicion, mientras que el resto del modelo va a 4 bits, lo que reduce el peso total a 37,0 GB. El modelo conserva la capacidad multimodal del base (pipeline image-text-to-text) y el modo de razonamiento con etiquetas think, configurable mediante `reasoning_effort` (xhigh, high, low, off) o `enable_thinking`. El soporte de Qwen4 MoE en mlx-lm seguia en un pull request en el momento de la publicacion; mlx-vlm 0.8.3 o superior lo soporta para texto e imagenes.
+No hubo entrenamiento adicional ni fine-tuning. La modificacion consiste en una abliteration: se calcula un subespacio de rechazo a partir de las activaciones y se proyecta fuera de las matrices de pesos correspondientes (105 matrices), que se conservan a 8 bits para preservar su fidelidad. El resto de los pesos se cuantiza a 4 bits. La referencia tecnica del metodo es el paper arXiv:2406.11717. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni etapas de RLHF/DPO, ya que el modelo hereda integramente el entrenamiento del base.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno.
-- Razonamiento con modo thinking configurable en cuatro niveles de esfuerzo.
-- Procesamiento de imagenes y texto (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales.
-- Respuestas a solicitudes que el modelo original rechaza, incluida la generacion de contenido danino (efecto directo de la abliteration).
-- Integracion con API local compatible con OpenAI a traves de MonstarX Studio.
-- Ejecucion en LM Studio, mlx-vlm y mlx-lm (este ultimo via pull request).
-- Capacidades multilingues: no confirmadas para el modelo; la app asociada declara 26 idiomas.
-- Tool calling y uso como agente: no documentado en la informacion disponible.
+- Razonamiento con modo "thinking" configurable: niveles `xhigh`, `high`, `low` y `off`, activado por defecto en esfuerzo alto.
+- Entrada de imagenes: descripcion de fotos, capturas de pantalla y documentos escaneados.
+- Lectura de archivos adjuntos en la app: PDF, Word, Excel, PowerPoint, texto y codigo.
+- API local compatible con OpenAI para que otras aplicaciones usen el modelo cargado.
+- Capacidades multilingues: no documentadas en la informacion disponible.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente, aunque el modo thinking lo hace tecnicamente posible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio controlado de como la abliteration altera la distribucion de rechazos, comparando respuestas con el base original en un entorno aislado.
-- Procesamiento de imagenes en local en Mac: con mlx-vlm se pueden lanzar tareas de descripcion o VQA sobre fotos sin enviar datos a la nube, aprovechando la privacidad de la inferencia local.
-- Prototipado de asistentes conversacionales en Apple Silicon: MonstarX Studio permite cargar el modelo con un clic y exponer una API compatible con OpenAI para conectar otras apps del Mac.
-- Evaluacion de cuantizacion mixta: util para medir el impacto de mantener ciertas matrices a 8 bits frente a una cuantizacion uniforme a 4 bits en un MoE.
-- Generacion de contenido creativo sin restricciones de rechazo: escritura de ficcion o guiones donde el modelo base podria negarse a tratar temas sensibles, siempre con revision humana.
-- Docencia y demostraciones de tecnicas de edicion de pesos: el repo documenta el proceso de abliteration y sirve como material practico para cursos de mecanistica interpretability.
-- Pruebas de robustez de filtros: equipos de seguridad pueden usar el modelo para generar casos adversarios y entrenar clasificadores de contenido danino.
+- Asistente local privado en Mac: el modelo corre integramente en Apple Silicon via MLX, sin telemetria ni cuenta, lo que lo hace adecuado para flujos con datos sensibles que no deben salir del equipo.
+- Analisis de documentos y capturas: al aceptar imagenes y adjuntos de PDF, Word, Excel y PowerPoint, puede resumir contratos, extraer datos de facturas o revisar presentaciones en un solo paso.
+- Desarrollo de prototipos con API OpenAI-compatible: la app expone un endpoint local que permite conectar herramientas existentes (scripts, IDEs, frameworks de agentes) sin cambiar el codigo cliente.
+- Investigacion sobre alineacion y rechazo: al ser una version abliterated, sirve para estudiar como se distribuye el comportamiento de negativa en los pesos y comparar respuestas frente al modelo original.
+- Evaluacion de cuantizacion mixta: el esquema 4-bit/8-bit selectivo permite medir el impacto de preservar ciertas matrices en precision superior, util para quienes investigan tecnicas de compresion.
+- Generacion de texto creativo sin filtros: escritura de ficcion, guiones o contenido donde el modelo original aplicaria negativas, siempre bajo responsabilidad del usuario.
+- Despliegue en estaciones de trabajo Mac: con 37 GB de pesos, un Mac de 64 GB puede mantener el modelo cargado y usarlo como asistente permanente sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una seccion "Memory Saver benchmark" y una seccion "Results", pero no se incluyen cifras numericas en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: los pesos ocupan 37,0 GB; se recomienda un Mac con 64 GB de memoria unificada. Con 48 GB el ajuste es "muy justo" segun el autor.
-- GPU: exclusivamente Apple Silicon (M-series). No hay build para CUDA ni ROCm en este repositorio.
-- GPU de consumo: no aplica; el formato MLX no se ejecuta en RTX 4090 ni similares sin conversion previa a otro formato.
-- Despliegue: MonstarX Studio (app de escritorio macOS), LM Studio, mlx-vlm (texto e imagenes), mlx-lm (solo texto, via pull request 2141). Ollama y llama.cpp no son compatibles porque el repo no incluye GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada: los pesos ocupan 37,0 GB. Se recomienda un Mac con 64 GB de memoria unificada; 48 GB es un ajuste muy justo.
+- GPU: exclusivamente Apple Silicon (M-series). No hay soporte CUDA en este repositorio.
+- Cabe en GPU de consumo: si, en Macs con 64 GB o mas de memoria unificada (M1/M2/M3/M4 Max y Ultra). No cabe en GPUs NVIDIA de consumo con 24 GB.
+- Opciones de despliegue: MonstarX Studio (app de escritorio del mismo autor, MIT), LM Studio, mlx-vlm 0.8.3+ para texto e imagen, mlx-lm (soporte MoE de Qwen4 aun en pull request #2141).
+- Ollama y llama.cpp no son compatibles: el repositorio no incluye GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B-A3B (segun nombre) | no disponible | safetensors | Apache 2.0 | Modelo original con rechazos intactos |
-| Esta build (abliterated MLX) | 55,96B declarados en safetensors | no disponible | MLX 4/8 bits mixto | Apache 2.0 | Solo Apple Silicon, sin benchmarks |
-| Alternativas abliterated de la comunidad | no disponible | no disponible | variable | variable | No se dispone de datos verificables en la informacion proporcionada |
+| Qwen4-35B-A3B-monstarx-abliterated-mlx-mixed | ~56B totales | no disponible | MLX safetensors | Apache 2.0 | Abliterated, cuantizacion mixta 4/8 bits, solo Apple Silicon |
+| Qwen/Qwen4-35B-A3B (base) | ~56B totales | no disponible | safetensors | Apache 2.0 | Modelo original con comportamiento de rechazo intacto |
+| Alternativas MLX de la familia Qwen | no disponible | no disponible | MLX | no disponible | No se dispone de datos comparativos en la informacion |
 
-La comparacion directa con otras builds abliterated o con el base original en terminos de rendimiento no es posible con los datos disponibles.
+No se dispone de informacion suficiente para comparar rendimiento numerico con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo responde a solicitudes que el original rechaza, incluidas peticiones daninas; el autor advierte explicitamente de la responsabilidad del usuario.
-- No hay benchmarks publicados, por lo que se desconoce la degradacion real causada por la abliteration frente al base.
-- Discrepancia de parametros: los safetensors declaran 55,96B mientras el nombre indica 35B-A3B; conviene verificar el recuento real antes de dimensionar hardware.
-- Solo funciona en Apple Silicon con MLX; no hay GGUF ni pesos para CUDA, lo que limita su uso en servidores convencionales.
-- El soporte de Qwen4 MoE en mlx-lm depende de un pull request no fusionado en el momento de la publicacion.
-- El modelo tiene 0 descargas y 0 likes, sin validacion de la comunidad; tratar como experimental.
-- La licencia Apache 2.0 permite uso comercial, pero la eliminacion de rechazos puede incumplir politicas de plataformas o legislacion sobre contenido danino.
-- Riesgo de alucinacion no cuantificado; al ser una edicion directa de pesos sin reentrenamiento, se heredan los sesgos del base.
-- Idiomas soportados no confirmados para el modelo (los 26 idiomas son de la app, no del modelo).
+- Modelo sin censura: responde a peticiones que el original rechaza, incluidas potencialmente daninas. El autor advierte explicitamente que la responsabilidad de uso recae en el usuario.
+- La abliteration puede degradar capacidades: al proyectar un subespacio fuera de los pesos, es habitual una perdida de calidad en tareas que dependian de ese comportamiento, aunque no se documenta su magnitud.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser un modelo generativo sin benchmarks, el riesgo es el estandar de la familia.
+- Idiomas: no documentados; no se puede garantizar calidad fuera del ingles o chino sin verificacion.
+- Contexto: la longitud no esta publicada; la app permite configurarla, pero el coste en memoria asociado no se detalla.
+- Compatibilidad limitada: solo MLX/Apple Silicon; no hay GGUF, por lo que Ollama y llama.cpp no pueden cargarlo.
+- Requisito de memoria alto: 37 GB de pesos implican 64 GB de RAM unificada recomendada; 48 GB es marginal.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado y el uso de un modelo abliterated pueden incumplir politicas de plataformas o normativa local.
+- Sin telemetria ni registro en la app MonstarX Studio, pero el modelo en si no incluye garantias de seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/saadkamal/Qwen4-35B-A3B-monstarx-abliterated-mlx-mixed
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio MonstarX Studio: https://github.com/saadkamal/monstarx-studio
+- Descarga de MonstarX Studio para Mac: https://github.com/saadkamal/monstarx-studio/releases/latest/download/MonstarX-Studio-mac-arm64.dmg
 - Paper de abliteration: https://arxiv.org/abs/2406.11717
-- MonstarX Studio en GitHub: https://github.com/saadkamal/monstarx-studio
-- Descarga de MonstarX Studio: https://github.com/saadkamal/monstarx-studio/releases/latest/download/MonstarX-Studio-mac-arm64.dmg
 - mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- mlx-lm (pull request 2141): https://github.com/ml-explore/mlx-lm/pull/2141
+- mlx-lm (pull request de soporte Qwen4 MoE): https://github.com/ml-explore/mlx-lm/pull/2141
 - Perfil del autor en X: https://x.com/saadkamal

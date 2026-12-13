@@ -2,107 +2,86 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo multimodal de tipo image-text-to-text desarrollado por Qwen (Alibaba), distribuido en su version original bajo licencia Apache 2.0. La ficha que nos ocupa, sin embargo, no es el modelo original sino una cuantizacion GGUF realizada por Embedl, un tercero especializado en optimizacion de modelos para despliegue en dispositivos. Embedl publica dos ficheros, uno en 4 bits y otro en 5 bits, junto con un proyector de vision en BF16, todos ejecutables en llama.cpp estandar.
+Qwen4-35B-A3B es un modelo multimodal de tipo image-text-to-text desarrollado por el equipo Qwen (Alibaba). Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parametros nominales, aunque el recuento real de parametros en los pesos safetensors asciende a 56.376.690.560. La nomenclatura "A3B" indica que activa aproximadamente 3.000 millones de parametros por token, lo que lo situa en la gama de modelos eficientes para inferencia pese a su tamano total.
 
-El modelo sigue una arquitectura Mixture of Experts (MoE) con 56.376.690.560 parametros totales segun los pesos en safetensors del modelo base, de los cuales solo una fraccion se activa por token (el sufijo A3B sugiere aproximadamente 3 mil millones de parametros activos, aunque el dato exacto no esta confirmado en la informacion disponible). Esta combinacion de muchos parametros totales y pocos activos permite un rendimiento cercano a modelos densos de mayor tamano con un coste de inferencia mucho menor.
+La version aqui descrita es una cuantizacion GGUF publicada por embedl, pensada para su uso con llama.cpp y compatible con endpoints. El repositorio ocupa 157,1 GB y ha acumulado 60.184 descargas, lo que refleja un interes notable por desplegar el modelo en entornos locales o autoalojados. El modelo acepta entradas de imagen y texto y genera texto, lo que lo habilita para tareas de vision-lenguaje ademas de generacion pura.
 
-La relevancia de esta publicacion concreta reside en la calidad de la cuantizacion: Embedl afirma que sus ficheros son mas pequenos que el GGUF mas descargado del mismo ancho de bits y, a la vez, mas cercanos al modelo BF16 en 20 dominios evaluados. Ademas preserva la prediccion multi-token (MTP) y el proyector de vision, lo que permite ejecutar el modelo multimodal completo en hardware de consumo y en GPUs profesionales con llama.cpp.
+Es relevante ahora porque combina un diseno MoE eficiente con capacidades multimodales bajo licencia Apache 2.0, lo que facilita su adopcion comercial. No obstante, el acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) transformer multimodal, segun el modelo base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (56,38 mil millones) |
-| Parametros activos | aproximadamente 3 mil millones (inferido del sufijo A3B; no confirmado en la informacion disponible) |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa -c 8192, pero no se especifica el maximo del modelo) |
-| Tipos de cuantizacion | 4 bits (Q4) y 5 bits (Q5) en GGUF; proyector de vision en BF16 |
-| Idiomas soportados | no disponible en la model card; los benchmarks cubren ingles, frances, japones y chino |
+| Arquitectura | Mixture-of-Experts (MoE), transformer multimodal image-text-to-text |
+| Parametros totales | 56.376.690.560 (segun safetensors); 35B nominales en la denominacion |
+| Parametros activos | aproximadamente 3B (indicado por "A3B") |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones multiples dentro del repo; niveles concretos no disponibles) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts con atencion transformer y capacidad multimodal (entrada de imagen y texto). El sufijo A3B indica que, pese a sus 56,38 mil millones de parametros totales, solo se activan aproximadamente 3 mil millones por token, lo que reduce drasticamente el coste computacional de la inferencia frente a un modelo denso del mismo tamano. Incluye un proyector de vision que se distribuye por separado en el repositorio GGUF (mmproj-BF16.gguf, 0,90 GB).
+El modelo emplea una arquitectura Mixture-of-Experts con enrutamiento por token, en la que solo una fraccion de los parametros (del orden de 3.000 millones) se activa por cada token procesado, mientras que el total de parametros asciende a aproximadamente 56.400 millones. Esta discrepancia entre parametros totales y activos es la firma del diseno MoE y explica por que el modelo puede ofrecer capacidad de un modelo grande con un coste computacional de inferencia mas cercano al de un modelo pequeno. La componente multimodal permite procesar imagenes junto con texto, integrando un codificador visual con el cuerpo del transformer de lenguaje.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Embedl no reentrena el modelo: su aportacion es la cuantizacion. Mantiene la prediccion multi-token (MTP) en los ficheros GGUF, lo que permite decodificacion especulativa con borradores MTP (opciones --spec-type draft-mtp y --spec-draft-n-max en llama-server). La evaluacion de calidad se hizo comparando logits contra BF16 en fragmentos de 2048 tokens de 20 dominios (codigo, matematicas, chat, tool calls, texto web, wiki en ingles, frances, japones y chino, y conjuntos held-out), con tests pareados por fragmento.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. Tampoco se documentan innovaciones especificas como decodificacion especulativa o atencion lineal. La informacion disponible se limita a la ficha de la cuantizacion GGUF publicada por embedl, que no incluye la model card completa del modelo base Qwen/Qwen4-35B-A3B.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline image-text-to-text, tag conversational).
-- Razonamiento y matematicas, con datos de evaluacion que cubren dominios de math y code.
-- Generacion de codigo y soporte de tool calling / function calling (dominio explicito en la evaluacion de calidad).
-- Capacidades multimodales de vision: el repositorio incluye el proyector de vision en BF16 y el ejemplo de llama-server lo carga con --mmproj.
-- Prediccion multi-token (MTP) para decodificacion especulativa acelerada.
-- Compatibilidad con endpoints (tag endpoints_compatible) y con la API de llama.cpp.
-- Capacidades multilingues parciales: la evaluacion cubre ingles, frances, japones y chino; el conjunto completo de idiomas no esta disponible.
-- No se mencionan capacidades de audio ni modo thinking explicito en la informacion disponible.
+- Generacion de texto conversacional y respuesta a instrucciones en formato chat.
+- Procesamiento de entradas imagen-texto (pipeline image-text-to-text), lo que permite describir imagenes, responder preguntas sobre ellas y razonar sobre contenido visual combinado con texto.
+- Razonamiento multimodal: integracion de informacion visual y textual en una misma conversacion.
+- Soporte de conversaciones multiturno (tag "conversational").
+- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que facilita su despliegue mediante APIs compatibles.
+- Ejecutable en llama.cpp gracias al formato GGUF.
+- Capacidades de tool calling, agentes o modo thinking: no disponibles en la informacion proporcionada.
+- Cobertura multilingue concreta: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar conversaciones multi-turno en llama-server con contexto configurable; el ejemplo oficial arranca con -c 8192, adecuado para chat con historial moderado en una sola GPU.
-- Generacion de codigo en pipelines de desarrollo: el dominio de codigo esta entre los 20 evaluados y el modelo soporta tool calling, por lo que puede integrarse en flujos de autocompletado, revision o generacion de parches mediante la API compatible de llama-server.
-- Automatizacion de agentes con herramientas: la combinacion de tool calling, MTP para reducir latencia de decodificacion y compatibilidad con endpoints permite montar agentes multi-paso en infraestructura propia.
-- Procesamiento de documentos con imagenes: al incluir proyector de vision, puede recibir capturas, diagramas o formularios escaneados junto con texto, util para extraccion de datos o resumen de documentos mixtos.
-- Despliegue en el borde y dispositivos: Embedl publica demos en Intel Core Ultra X9 388H, NVIDIA Jetson AGX Thor, RTX PRO 4000/4500 y AMD Ryzen AI Max+ 395, lo que indica viabilidad en equipos de consumo y estaciones compactas con el fichero de 4 bits (36,17 GB).
-- Servicio de inferencia en GPU profesional: con 103,5 tokens/s en A40 y 186,5 tokens/s en H200 en decodificacion (4 bits), es adecuado para servir cargas moderadas en una sola GPU sin cluster.
-- Razonamiento matematico asistido: el modelo se evaluo en dominios de matematicas y puede usarse para resolver problemas paso a paso en entornos educativos o de analisis, siempre con verificacion humana.
+- Asistente multimodal autoalojado: desplegar el modelo en llama.cpp o en un endpoint compatible para responder preguntas sobre imagenes (capturas de pantalla, fotografias, diagramas) junto con texto, aprovechando la eficiencia del diseno MoE para reducir coste por token.
+- Analisis de documentos escaneados: procesar facturas, formularios o tickets en imagen y extraer informacion estructurada mediante prompts de texto, adecuado por su capacidad image-text-to-text.
+- Soporte tecnico con contexto visual: atender consultas de usuarios que adjuntan capturas de errores o interfaces, combinando comprension de imagen y dialogo multiturno.
+- Moderacion y descripcion de contenido visual: generar descripciones o clasificaciones de imagenes en pipelines automatizados, con la ventaja de poder ejecutarse en infraestructura propia por la licencia Apache 2.0.
+- Prototipado e investigacion en vision-lenguaje: usar las cuantizaciones GGUF para experimentar en estaciones de trabajo con GPU de consumo, sin depender de APIs externas.
+- Integracion en aplicaciones de escritorio o edge con llama.cpp: al ser un GGUF y activar solo unos 3B parametros por token, es viable en entornos con recursos moderados frente a modelos densos de tamano comparable.
+- Generacion asistida en entornos con requisitos de privacidad: al poder ejecutarse localmente, permite procesar imagenes y texto sensibles sin enviarlos a terceros.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K). Los datos disponibles son de calidad de cuantizacion y velocidad.
-
-| Metrica | Q4 (36,17 GB) | Q5 (41,95 GB) |
-|---|---|---|
-| KLD medio frente a BF16 | 0,0262 (-11,3% frente a referencia) | 0,0202 (-12,4% frente a referencia) |
-| Acuerdo top-1 con BF16 | 94,72% (+0,32 pp) | 95,41% (+0,27 pp) |
-
-| GPU | Decodificacion 4 bits (tokens/s, Embedl / referencia) | Decodificacion 5 bits (tokens/s, Embedl / referencia) |
-|---|---|---|
-| A40 | 103,5 / 102,3 | 102,8 / 102,2 |
-| H200 | 186,5 / 184,2 | 186,2 / 184,9 |
-
-Mejora de decodificacion MTP frente al fichero de referencia en la misma build: +1,4% (4 bits, 1 token borrador) y +0,8% (4 bits, 2 tokens) en A40; +1,6% y +2,7% (5 bits) en A40; +0,3% y +0,5% (4 bits) en H200; +0,7% y +2,2% (5 bits) en H200. En H200 se aplico un parche al kernel CUDA de llama.cpp para capas MoE con 2 a 8 tokens (PR 34218, en revision upstream), que acelera pasos de 2 tokens entre un 3,5% y un 6%.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero Q4 ocupa 36,17 GB y el Q5 41,95 GB; a ello se suma el proyector de vision (0,90 GB) y el contexto KV cache. Para Q4 con contexto moderado se recomienda al menos 40-44 GB de VRAM; para Q5, 46-50 GB.
-- GPU profesionales recomendadas: A40 (48 GB), H200 (141 GB), RTX PRO 4000 y 4500; el modelo cabe en una sola A40 con Q4 y con Q5.
-- GPU de consumo: el Q4 no cabe en GPUs de 24 GB (RTX 4090, 3090) sin descarga parcial a CPU o memoria unificada; si es viable en equipos con memoria unificada grande como AMD Ryzen AI Max+ 395 o Intel Core Ultra X9 388H, segun las demos de Embedl.
-- Despliegue: llama.cpp (llama-server) es el soporte oficial del repositorio; tambien Ollama y otros frontends basados en llama.cpp pueden cargar el GGUF. No se menciona soporte de vLLM o TGI para estos ficheros.
-- Rendimiento medido: 103,5 tokens/s en A40 y 186,5 tokens/s en H200 (Q4, decodificacion); el prefill tambien es mas rapido que la referencia en ambas GPUs.
-- Opciones de ejecucion recomendadas por el autor: -ngl 999 -fa on --jinja -c 8192 -ot per_layer_token_embd=CPU --spec-type draft-mtp --spec-draft-n-max 2.
+- VRAM estimada: dependera del nivel de cuantizacion GGUF elegido; el repositorio completo ocupa 157,1 GB, por lo que las cuantizaciones de mayor precision requeriran varias GPU o memoria unificada amplia. Los niveles mas agresivos reduciran sustancialmente el requisito, aunque no se dispone de cifras exactas por cuantizacion.
+- GPU recomendadas: no disponibles de forma especifica; por el tamano total de parametros, las configuraciones multi-GPU (A100, H100) son las mas adecuadas para cuantizaciones altas, mientras que las cuantizaciones bajas podrian caber en GPU de consumo con suficiente VRAM.
+- Cabe en GPU de consumo: posible solo con cuantizaciones bajas y VRAM abundante; no se dispone de confirmacion concreta.
+- Opciones de despliegue: llama.cpp (libreria declarada), Ollama y otros runners compatibles con GGUF; el tag endpoints_compatible sugiere soporte de servidores de inferencia con API compatible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| embedl/Qwen4-35B-A3B-GGUF (Q4/Q5) | 56,38 mil millones totales, ~3 mil millones activos | no disponible | Apache 2.0 | GGUF | Cuantizacion optimizada con MTP y vision; KLD 0,0262 (Q4) |
-| Qwen/Qwen4-35B-A3B (BF16) | 56,38 mil millones totales | no disponible | Apache 2.0 | safetensors | Modelo base de referencia; mayor calidad, mayor VRAM |
-| GGUF de referencia del mismo ancho de bits | 56,38 mil millones totales | no disponible | Apache 2.0 | GGUF | 36,24 GB (Q4) y 42,38 GB (Q5); peor KLD y top-1 que la version de Embedl segun el autor |
+No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, se puede contrastar con el modelo base sin cuantizar:
 
-No se dispone de datos de benchmarks academicos que permitan comparar con alternativas de otros fabricantes de la misma categoria; esa comparacion no esta disponible.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| embedl/Qwen4-35B-A3B-GGUF | 56,4B totales / ~3B activos | no disponible | GGUF | Apache 2.0 | Gated, 60.184 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 56,4B totales / ~3B activos | no disponible | safetensors | Apache 2.0 | Modelo base de referencia |
+| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser una cuantizacion de un modelo general, hereda los sesgos del modelo base, no evaluados aqui.
-- Riesgo de alucinacion inherente a los modelos generativos; no hay evaluacion especifica de factualidad en la informacion disponible.
-- La cuantizacion introduce perdida: acuerdo top-1 del 94,72% (Q4) y 95,41% (Q5) con BF16, por lo que no es equivalente al modelo original en todas las respuestas.
-- El contexto maximo no esta documentado; el ejemplo usa 8192 tokens, y no se debe asumir una ventana mayor sin verificar el modelo base.
-- Cobertura de idiomas no confirmada; la evaluacion solo cubre ingles, frances, japones y chino.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base Qwen4-35B-A3B por si hubiera condiciones adicionales.
-- El fichero Q4 no cabe en GPUs de consumo de 24 GB sin offload; el rendimiento en esos equipos dependera de la memoria unificada y del ancho de banda.
-- La mejora de velocidad en H200 depende de un parche de kernel aun en revision upstream; sin el, las cifras de MTP en H200 pueden variar.
-- Los likes del repositorio son 0 pese a las 57.929 descargas, lo que sugiere que la popularidad no esta correlacionada con la validacion de la comunidad en el momento de la consulta.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en tareas de razonamiento visual o extraccion de datos de imagenes.
+- Sesgos: no se documentan en la informacion disponible; cabe esperar sesgos heredados de los datos de entrenamiento del modelo base.
+- Idiomas: la cobertura linguistica no esta especificada, lo que impide garantizar calidad fuera de los idiomas principales del modelo base.
+- Contexto: la longitud de contexto no esta disponible, lo que limita la planificacion de cargas con documentos o conversaciones largas.
+- Cuantizacion: las versiones GGUF pueden degradar ligeramente la calidad respecto a los pesos originales en safetensors; conviene validar el nivel de cuantizacion elegido para la tarea.
+- Produccion: al no haber benchmarks publicados en la informacion disponible, no es posible estimar el rendimiento esperado frente a alternativas; se recomienda evaluacion propia antes de desplegar.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/embedl/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pagina de Embedl para ejecucion local: https://embedl.com/Qwen/Qwen4-35B-A3B
-- Demo en Intel Core Ultra X9 388H: https://embedl.com/Qwen/Qwen4-35B-A3B/core-ultra-x9-388h
-- Demo en NVIDIA Jetson AGX Thor: https://embedl.com/Qwen/Qwen4-35B-A3B/thor
-- Demo en NVIDIA RTX PRO 4000: https://embedl.com/Qwen/Qwen4-35B-A3B/rtx-pro-4000
-- Demo en NVIDIA RTX PRO 4500: https://embedl.com/Qwen/Qwen4-35B-A3B/rtx-pro-4500
-- Demo en AMD Ryzen AI Max+ 395: https://embedl.com/Qwen/Qwen4-35B-A3B/ryzen-ai-max-395
-- Pull request de llama.cpp con la mejora del kernel MoE: https://github.com/ggml-org/llama.cpp/pull/34218
+- Paper, blog, repositorio de codigo o demos: no disponibles en la informacion proporcionada.

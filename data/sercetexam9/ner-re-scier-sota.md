@@ -2,104 +2,98 @@
 
 ## Resumen
 
-`sercetexam9/ner-re-scier-sota` es un modelo de extracción de información para texto científico, no un LLM conversacional. Lo publica el usuario sercetexam9 y combina un checkpoint de reconocimiento de entidades nombradas (NER) basado en SciBERT con un modelo de extracción de relaciones (RE) jerárquico basado en marcadores (`hierarchical_re.pt`). Su objetivo es identificar entidades y relaciones del corpus SciERC, un benchmark de procesamiento de lenguaje natural científica.
+El modelo `sercetexam9/ner-re-scier-sota` es un checkpoint publicado en Hugging Face por el usuario sercetexam9 que aborda de forma conjunta dos tareas de procesamiento de lenguaje natural cientifico sobre el corpus SciERC: reconocimiento de entidades nombradas (NER) y extraccion de relaciones (RE). El autor lo presenta como un resultado de estado del arte (SOTA) en el conjunto de test completo de SciERC, con un numero de evaluacion de 551 ejemplos y unas metricas declaradas de Rel=0.4649, Rel+=0.3501 y NER=0.6697, obtenidas mediante un pipeline denominado `full_r2_wp8_p0_postproc_refit`.
 
-El autor lo presenta como SOTA en SciERC con NER 0.6133, Rel 0.3725 y Rel+ (`relation_plus`) 0.2905 en test, con selección solo en dev y una revisión gold-free posterior a la corrección de leakage del 17 de octubre de 2026. Es relevante para quien necesite un pipeline reproducible de NER+RE científica y, sobre todo, para advertir de que métricas antiguas más altas pueden no ser válidas.
+El repositorio no contiene un unico modelo Transformer convencional, sino un paquete de artefactos: un checkpoint NER basado en SciBERT (directorio `ner_model/`) y un modelo de extraccion de relaciones jerarquico basado en marcadores (directorio `re_model_v3/`, con pesos `hierarchical_re.pt` y ficheros de configuracion, tokenizer y calibracion). El repositorio pesa 21 GB, muy por encima de lo habitual para un modelo de este tamano, lo que sugiere que incluye pesos en precision completa y posiblemente copias o artefactos intermedios del pipeline.
 
-No se declaran parámetros totales, longitud de contexto, cuantizaciones ni la arquitectura completa del RE; el repositorio ocupa 5,9 GB y tiene 0 descargas y 0 likes en el momento de la información.
+La relevancia del modelo es doble. Por un lado, ataca un problema clasico y dificil en NLP cientifico: extraer entidades y relaciones del texto de articulos de investigacion. Por otro, la model card hace un esfuerzo explicito por documentar la validez metodologica de las metricas, advirtiendo de que tarjetas anteriores con cifras mas altas (Rel≈0.55, NER≈0.82) podrian reflejar filtraciones de datos de test y no serian comparables. Esa advertencia sobre fuga de informacion es un punto importante a la hora de evaluar cualquier uso del modelo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline NER + RE para texto científico; NER con checkpoint SciBERT y RE jerárquico basado en marcadores (`hierarchical_re.pt`) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible; no se declara ventana de contexto |
-| Tipos de cuantización | No disponible; no se documentan GGUF, AWQ, GPTQ ni otras variantes |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch `.pt` para el RE (`re_model_v3/hierarchical_re.pt`); el NER se distribuye en `ner_model/`; la etiqueta de Hugging Face incluye `safetensors`, pero no se detalla el conjunto completo de ficheros |
-| Tamaño del repositorio | 5,9 GB |
-| Pipeline de Hugging Face | No disponible |
-| Etapa / revisión | `ner_holdre_tau_lmd_r123` / `rel0p3725_relp0p2905_ner0p6133_ner_holdre_tau_lmd_r123` |
-| Selección y validez | Selección solo en dev; test reportado una vez; gold-free según el autor |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación / actualización | 2026-10-16 / 2026-10-18 |
+| Arquitectura | Pipeline hibrido: NER basado en SciBERT (encoder Transformer) + extraccion de relaciones jerarquica basada en marcadores (`hierarchical_re.pt`) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos como `.pt` y safetensors en el repo) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.pt` (PyTorch) para RE; safetensors y checkpoints de transformers para NER |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline de dos componentes orientado a extracción de información científica. El componente NER parte de un checkpoint SciBERT, un transformer entrenado sobre literatura científica, aunque no se especifica la variante exacta ni el número de parámetros. El componente RE se carga desde `re_model_v3/hierarchical_re.pt` e incluye configuración, tokenizador y calibración; la model card lo describe como un modelo jerárquico basado en marcadores, pero no detalla su backbone, número de capas ni mecanismo de atención. No es un modelo generativo: no hay decodificación autoregresiva ni chat.
+La arquitectura no es un modelo generativo unico, sino un pipeline de dos etapas. La etapa NER emplea un checkpoint SciBERT afinado para etiquetado de entidades sobre el esquema de SciERC (que incluye tipos como Task, Method, Material, Metric, OtherScientificTerm y Generic). La etapa RE utiliza un modelo jerarquico "basado en marcadores" (`hierarchical marker RE`) que, segun la nomenclatura del autor, probablemente inserta marcadores de entidad en la secuencia para clasificar la relacion entre pares de entidades, un enfoque habitual en extraccion de relaciones supervisada.
 
-Los checkpoints presentados son los ganadores de un bucle de optimización sobre la muestra de SciERC, con datos en `data/SciERC/sample` o `LLM` para el conjunto completo, según la model card. No se documentan el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO. El autor indica que la selección se hizo solo con dev, que el test se reportó una vez y que la revisión es gold-free: sin inyección de spans gold y sin ajuste con test-gold. Esa validez es una afirmación del autor, no una validación independiente.
+Los datos de entrenamiento declarados son el split completo de SciERC en la variante `data/SciERC/LLM`, con aproximadamente 1861 ejemplos de entrenamiento, 275 de desarrollo y 551 de test. El autor subraya que la seleccion del modelo se hizo exclusivamente sobre desarrollo (`dev-only`) y que la evaluacion en test se realizo una sola vez. La etapa se identifica como `full_r2_wp8_p0_postproc_refit`, con pasos de postprocesado y reajuste (`refit`). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco probables en una tarea discriminativa de este tipo).
+
+Un aspecto tecnico destacable es la insistencia del autor en la "validez libre de oro" (`gold-free`): no se inyectan spans de oro ni se ajusta el modelo con informacion de test. Esto contrasta con revisiones anteriores que, segun la propia model card, podrian haber usado datos de test de forma indebida, inflando las metricas.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) en texto científico en inglés, dentro del esquema de SciERC.
-- Extracción de relaciones (RE) entre entidades, con un modelo jerárquico basado en marcadores y calibración.
-- Generación de tripletas entidad-relación-entidad para construir grafos de conocimiento o bases de datos.
-- Evaluación reproducible en SciERC: incluye checkpoints, tokenizador, configuración y calibración del RE, además de scripts de optimización.
-- No soporta generación libre de texto, chat, resumen, traducción ni respuesta a preguntas generativa.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No soporta visión, audio, modo thinking ni decodificación especulativa.
-- Capacidades multilingües: no; solo inglés (`en`).
+- Reconocimiento de entidades nombradas cientificas sobre texto en ingles, con el esquema de tipos de SciERC.
+- Extraccion de relaciones entre pares de entidades (por ejemplo, relaciones de uso, comparacion o pertenencia entre metodos, materiales y metricas).
+- Clasificacion conjunta NER+RE como pipeline, con calibracion incluida en el checkpoint de RE.
+- Procesamiento de texto cientifico de articulos de investigacion (dominio SciERC).
+- No se documentan capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision ni audio.
+- No se documenta soporte de tool calling ni de agentes multi-paso.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
+- Capacidad multilingue limitada al ingles (`en`).
 
 ## Casos de uso
 
-- Extracción de entidades y relaciones en artículos de SciERC: aplicar el NER para detectar menciones y el RE para enlazarlas; es adecuado porque el modelo se ha seleccionado y evaluado en ese corpus y esquema.
-- Construcción de grafos de conocimiento científico: convertir las tripletas extraídas en nodos y aristas para consultas sobre métodos, tareas y métricas; encaja por su salida NER+RE, no por generación libre.
-- Anotación asistida de nuevos corpus: preetiquetar entidades y relaciones para que anotadores humanos corrijan; reduce el coste inicial, con revisión humana obligatoria por los falsos positivos.
-- Revisión sistemática y mapeo de literatura: procesar lotes de resúmenes para extraer relaciones entre entidades científicas y agruparlas; útil si el corpus está en inglés y sigue el esquema SciERC.
-- Indexación y búsqueda semántica: enriquecer metadatos de papers con entidades y relaciones para filtros y recuperación; el pipeline puede ejecutarse por lotes y almacenar tripletas.
-- Análisis de tendencias: agregar relaciones extraídas a lo largo de años o venues para estudiar asociaciones entre métodos, tareas y métricas; requiere validación y normalización posterior.
-- Baseline reproducible para investigación: usar los checkpoints y scripts para comparar mejoras en NER+RE científica; adecuado porque el autor documenta etapa, revisión y métricas de test.
+- Construccion de grafos de conocimiento cientifico: el pipeline extrae entidades y relaciones de articulos para poblar una base de datos de metodos, materiales y metricas, permitiendo consultas estructuradas sobre literatura.
+- Busqueda semantica sobre corpus de papers: indexar entidades y relaciones mejora la recuperacion de articulos que mencionan un metodo concreto y sus resultados asociados.
+- Revision sistematica asistida: automatizar la extraccion de pares (metodo, metrica) de cientos de articulos para apoyar revisiones de literatura, reduciendo el trabajo manual de cribado.
+- Enriquecimiento de repositorios academicos: anadir metadatos estructurados (entidades y relaciones) a plataformas como arXiv o Semantic Scholar para mejorar la navegacion.
+- Analisis de tendencias de investigacion: agregar relaciones extraidas a lo largo del tiempo para detectar que metodos se asocian con que metricas y en que periodos.
+- Preprocesado para sistemas de pregunta-respuesta cientifica: usar las entidades y relaciones como contexto estructurado que alimente un modulo de recuperacion o un LLM generativo posterior.
+- Evaluacion comparativa de extractores: servir como referencia SOTA reproducible (con las salvedades de la model card) para comparar nuevos pipelines NER+RE en SciERC.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Resultado |
-|---|---|---|
-| SciERC (test) | Rel | 0.3725 |
-| SciERC (test) | Rel+ (`relation_plus`) | 0.2905 |
-| SciERC (test) | NER | 0.6133 |
+Los unicos datos publicados en la informacion disponible son las metricas de test declaradas por el autor sobre el split completo de SciERC (n=551):
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks generativos en la información disponible. El autor advierte de que tarjetas previas con Rel≈0.55 y NER≈0.82 pueden reflejar leakage, con gold usado en test, y no deben considerarse comparaciones válidas.
+| Metrica | Valor |
+|---|---|
+| Rel (relacion) | 0.4649 |
+| Rel+ (relation_plus) | 0.3501 |
+| NER | 0.6697 |
+
+La model card advierte que cifras anteriores de Rel≈0.55 y NER≈0.82 podrian provenir de etapas con filtracion de datos de test y no deben considerarse validas. No se proporcionan comparaciones directas con otros modelos en la informacion disponible; cualquier comparacion con la literatura SciERC debe hacerse con cautela y verificando la metodologia de evaluacion de cada trabajo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se declaran parámetros del RE ni del NER; los 5,9 GB del repositorio no permiten estimar la VRAM de inferencia.
-- GPU recomendadas: no hay recomendación oficial. Un checkpoint SciBERT suele ser manejable en GPU de consumo, pero no se confirma la variante ni el coste del pipeline completo; A100, H100 o RTX 4090 son opciones a validar, no datos confirmados.
-- ¿Cabe en GPU de consumo? No confirmado. El NER basado en SciBERT podría caber, pero el RE jerárquico y el resto del pipeline pueden cambiar el requisito.
-- Opciones de despliegue: no usar vLLM, llama.cpp, Ollama o TGI como si fuera un LLM; la carga documentada es PyTorch (`torch.load`) y los scripts `scripts/auto_scierc_optimize.py` y `run_pipeline.py`. El pipeline de Hugging Face no está disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Al tratarse de un checkpoint SciBERT (del orden de cientos de millones de parametros) mas un modelo de RE, la inferencia cabe probablemente en GPUs de consumo, pero el tamano del repositorio (21 GB) incluye artefactos adicionales y no refleja el peso real de inferencia.
+- GPU recomendadas: no disponible. Por el perfil de SciBERT, una GPU con 8-16 GB de VRAM deberia ser suficiente para el checkpoint NER; el modelo RE requiere verificacion empirica.
+- Compatibilidad con GPU de consumo: probable, pero no confirmada en la informacion disponible.
+- Opciones de despliegue: la carga documentada es mediante `torch.load` sobre `re_model_v3/hierarchical_re.pt` y el checkpoint de `transformers` para NER. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `sercetexam9/ner-re-scier-sota` | No disponible | No disponible | SciERC test: NER 0.6133; Rel 0.3725; Rel+ 0.2905 | Apache-2.0 | Hugging Face |
-| `sercetexam9/scier-flan-t5-small-baseline` | No disponible | No disponible | No disponible en la información | No disponible | Hugging Face |
-| Modelos SciERC listados en HyperAI / SOTA2 | No disponible | No disponible | No disponible en la información; requieren consultar el leaderboard | No disponible | HyperAI / SOTA2 |
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos alternativos sobre el mismo split de SciERC que permitan una comparacion rigurosa. A modo orientativo, los pipelines NER+RE para SciERC suelen basarse en SciBERT o en modelos tipo LUKE/SpERT, pero no se han publicado aqui sus metricas comparables.
 
-No se dispone de datos comparables suficientes para una comparación cuantitativa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sercetexam9/ner-re-scier-sota | no disponible | no disponible | apache-2.0 | Hugging Face |
+| Alternativas SciERC (p. ej. SpERT, LUKE) | no disponible | no disponible | variable | no disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. El corpus SciERC está acotado a literatura científica en inglés y a su esquema de anotación, por lo que el dominio y el idioma son limitados.
-- Riesgo de alucinación: no genera texto libre, pero puede producir entidades y relaciones falsas; la calibración del RE no elimina los falsos positivos ni las relaciones espurias.
-- Limitaciones de contexto o idioma: solo inglés (`en`) y no se declara ventana de contexto; no se puede asumir manejo de documentos largos.
-- Restricciones de licencia: la licencia declarada es Apache-2.0, que permite uso comercial con conservación de avisos; no se detalla la licencia de SciBERT, del corpus SciERC ni de las dependencias, así que debe verificarse antes de producción.
-- Advertencia de leakage: el autor indica que revisiones anteriores con Rel≈0.55 y NER≈0.82 pueden ser leaky; solo deben usarse revisiones gold-free posteriores a la corrección del 2026-10-17.
-- Métricas específicas y modestas: los resultados son de SciERC y no deben interpretarse como rendimiento general en NLP.
-- Validación externa limitada: 0 descargas y 0 likes en el momento de la información; no hay evaluación independiente conocida.
-- No es un producto listo para producción: requiere integración a medida, revisión humana y evaluación propia antes de usarlo en un sistema real.
+- Dominio restringido: entrenado sobre SciERC, por lo que su rendimiento fuera del texto cientifico en ingles puede degradarse notablemente.
+- Idioma: solo ingles; no hay soporte multilingue declarado.
+- Riesgo de alucinacion: al ser un modelo discriminativo (clasificacion de entidades y relaciones) el riesgo de "alucinacion" generativa es bajo, pero puede producir falsos positivos y relaciones espurias.
+- Advertencia de filtracion: la propia model card senala que revisiones anteriores con metricas mas altas podrian haber usado datos de test; conviene verificar la revision concreta descargada (`rel0p4649_relp0p3501_ner0p6697_full_r2_wp8_p0_postproc_refit`) antes de citar resultados.
+- Tamano del repositorio: 21 GB, lo que complica el despliegue en entornos con almacenamiento limitado.
+- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre la validez de las metricas fuera del split evaluado.
+- Falta de documentacion sobre contexto maximo, cuantizacion y latencia, lo que dificulta el dimensionamiento de infraestructura.
+- Ausencia de pipeline declarado en Hugging Face (`Pipeline: no disponible`), por lo que la integracion requiere carga manual de los artefactos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sercetexam9/ner-re-scier-sota
-- Repositorio GitHub del pipeline: https://github.com/lenguyen2592004/ner-re-scier
-- Modelo baseline: https://huggingface.co/sercetexam9/scier-flan-t5-small-baseline
-- Predicciones baseline: https://huggingface.co/datasets/sercetexam9/scier-baseline-predictions
-- Leaderboard HyperAI SciERC: https://hyper.ai/en/sota/tasks/named-entity-recognition-ner/benchmark/scierc
-- Leaderboard HyperAI NER on SciERC: https://hyper.ai/en/sota/tasks/named-entity-recognition-ner/benchmark/named-entity-recognition-ner-on-scierc
-- SOTA2 Research, NER: https://www.sota2.com/research/dataset/ner
-- Documentación interna citada en la model card: `docs/scierc_sota/LATEST.md`, `docs/scierc_sota/PIPELINE_PAPER.md` y `docs/scierc_sota/SOTA_*_PAPER.md` dentro del repositorio GitHub.
+- Modelo en Hugging Face: https://huggingface.co/sercetexam9/ner-re-scier-sota
+- Repositorio del autor: https://github.com/lenguyen2592004/ner-re-scier
+- Documentacion de suelo SOTA (referenciada en la model card): `docs/scierc_sota/full/FULL_SOTA_FLOOR.md`
+- Informe de pipeline (referenciado): `docs/scierc_sota/LATEST.md` y `SOTA_rel0p4649_relp0p3501_ner0p6697_full_r2_wp8_p0_postproc_refit_20261101_041629.md`
+- Paper companion (referenciado): `docs/scierc_sota/PIPELINE_PAPER.md` / `SOTA_*_PAPER.md`

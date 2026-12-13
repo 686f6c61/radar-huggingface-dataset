@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2.5-VL-3B-DocIndo-GGUF",
+  "slug": "mradermacher-qwen2-5-vl-3b-docindo-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2.5-VL-3B-DocIndo-GGUF",
+  "created_at": "2025-04-11T21:31:47.000Z",
+  "updated_at": "2026-12-13T17:50:16.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:danielsyahputra/Qwen2.5-VL-3B-DocIndo",
+    "base_model:quantized:danielsyahputra/Qwen2.5-VL-3B-DocIndo",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 190,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 27940887040,
+  "storage_human": "27.9 GB",
+  "context_length": 128000,
+  "base_model": "danielsyahputra/Qwen2.5-VL-3B-DocIndo",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mradermacher/Qwen3-30B-A3B-abliterated-GGUF · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF",
+      "snippet": "Instructions to use mradermacher/Qwen3-30B-A3B-abliterated-GGUF with libraries, inference providers, notebooks, and local apps. …"
+    },
+    {
+      "title": "mradermacher/model_requests · Hugging Face",
+      "url": "https://huggingface.co/mradermacher/model_requests",
+      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "mradermacher · GitHub",
+      "url": "https://github.com/mradermacher",
+      "snippet": "mradermacher has one repository available. Follow their code on GitHub."
+    },
+    {
+      "title": "mradermacher/Qwen4-35B-A3B-heretic-uncensored-GGUF",
+      "url": "https://abliteration.org/models/mradermacher/Qwen4-35B-A3B-heretic-uncensored-GGUF",
+      "snippet": "Dec 5, 2026 · Qwen4-35B-A3B-heretic-uncensored-GGUF by mradermacher. Method: M1 Direction removal. 20.1K downloads, 1 like …"
+    },
+    {
+      "title": "Mradermacher - Find Top AI Models on Hugging Face",
+      "url": "https://www.aimodels.fyi/creators/huggingFace/mradermacher",
+      "snippet": "2 days ago · Overview A static GGUF quantization of the Qwen3.8-9B-Distill-uncensored-heretic model, maintained by …"
+    }
+  ]
+}

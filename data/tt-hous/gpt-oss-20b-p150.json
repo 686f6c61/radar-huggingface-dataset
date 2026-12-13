@@ -45,31 +45,5 @@
   "renamed_to": "tt-hous/gpt-oss-20b",
   "renamed_at": "2026-11-13T08:23:11.527Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TikTok - Make Your Day",
-      "url": "https://www.tiktok.com/",
-      "snippet": "TikTok - trends start here. On a device or on the web, viewers can watch and discover millions of personalized short videos. …"
-    },
-    {
-      "title": "openai/gpt-oss-20b · Hugging Face",
-      "url": "https://huggingface.co/openai/gpt-oss-20b",
-      "snippet": "Discover Hugging Face's gpt-oss-20b model, a smaller open-source AI with versatile applications and fine-tuning capabilities for developers and researchers."
-    },
-    {
-      "title": "Log in | TikTok",
-      "url": "https://www.tiktok.com/login",
-      "snippet": "Manage your account, check notifications, comment on videos, and more."
-    },
-    {
-      "title": "gpt-oss-20b Model | OpenAI API",
-      "url": "https://developers.openai.com/api/docs/models/gpt-oss-20b",
-      "snippet": "Medium-sized open-weight model for low latency Compare"
-    },
-    {
-      "title": "Accueil - Fédération Française de Tennis de Table",
-      "url": "https://www.fftt.com/",
-      "snippet": "Aug 25, 2026 · J’accepte de recevoir la newsletter et des communications de la part de la Fédération Française de Tennis de Table. …"
-    }
-  ]
+  "sources": []
 }

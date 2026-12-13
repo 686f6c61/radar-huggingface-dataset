@@ -5,7 +5,7 @@
   "author": "voves",
   "url": "https://huggingface.co/voves/Qwen4-35B-A3B-Ungarbled-RU-EN-FP8",
   "created_at": "2026-12-11T18:15:01.000Z",
-  "updated_at": "2026-12-12T07:51:28.000Z",
+  "updated_at": "2026-12-12T18:24:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 32,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

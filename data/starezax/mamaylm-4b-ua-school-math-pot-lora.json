@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Starezax/mamaylm-4b-ua-school-math-pot-lora",
+  "slug": "starezax-mamaylm-4b-ua-school-math-pot-lora",
+  "author": "Starezax",
+  "url": "https://huggingface.co/Starezax/mamaylm-4b-ua-school-math-pot-lora",
+  "created_at": "2026-12-13T14:37:48.000Z",
+  "updated_at": "2026-12-13T14:38:04.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "math",
+    "program-of-thought",
+    "self-training",
+    "uk",
+    "base_model:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "base_model:adapter:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 119280712,
+  "storage_human": "119 MB",
+  "context_length": null,
+  "base_model": "INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

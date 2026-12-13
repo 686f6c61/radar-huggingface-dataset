@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/qwen2.5-1.5b-masri-translation-GGUF",
   "created_at": "2026-12-04T08:10:58.000Z",
-  "updated_at": "2026-12-04T08:16:46.000Z",
+  "updated_at": "2026-12-13T10:52:26.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
   "tags": [
     "transformers",
     "gguf",
+    "llama-factory",
     "en",
     "base_model:rodinaahmed30/qwen2.5-1.5b-masri-translation",
     "base_model:quantized:rodinaahmed30/qwen2.5-1.5b-masri-translation",
@@ -24,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 618,
+  "downloads_30d": 621,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",

@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Hugging Face - The AI community building the future.",
-      "url": "https://huggingface.co/",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "kyutai/hibiki-2b-pytorch-bf16 · Hugging Face",
-      "url": "https://huggingface.co/kyutai/hibiki-2b-pytorch-bf16",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "AI Model Search: Find Real Hugging Face Repos",
-      "url": "https://zeplik.ai/tools/ai-model-search",
-      "snippet": "AI Tools / AI Model Search Find real Hugging Face model repositories Ask for models for a task or by name and Zeplik searches the live model hub, then answers with real repositories, their exact repo ids, and live download and like counts. This matters because a language model on its own will invent a repo id or misstate a model&#x27;s popularity from a stale snapshot, sending you to a page that ..."
-    },
-    {
-      "title": "Simultaneous, on-device, high fidelity speech-to-speech translation ...",
-      "url": "https://kyutai.org/blog/2025-02-10-hibiki/",
-      "snippet": "Simultaneous, on-device, high fidelity speech-to-speech translation with Hibiki 9 February 2025 A newer iteration of this work, Hibiki-Zero, removes the need for aligned training data. As part of our on-going effort to push the boundary for speech-to-speech models, we have released Hibiki (press release), a model for simultaneous, on-device, high fidelity speech-to-speech translation. We build ..."
-    },
-    {
-      "title": "Catalog | ModelWiki - AI Model Catalog",
-      "url": "https://model.wiki/",
-      "snippet": "Model.Wiki - AI Model Catalog# A comprehensive catalog of AI models from various providers, with detailed specifications, pricing, and capabilities."
-    }
-  ]
+  "sources": []
 }

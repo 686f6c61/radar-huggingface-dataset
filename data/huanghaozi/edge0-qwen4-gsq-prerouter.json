@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "huanghaozi/edge0-qwen4-gsq-prerouter",
+  "slug": "huanghaozi-edge0-qwen4-gsq-prerouter",
+  "author": "huanghaozi",
+  "url": "https://huggingface.co/huanghaozi/edge0-qwen4-gsq-prerouter",
+  "created_at": "2026-12-13T17:35:20.000Z",
+  "updated_at": "2026-12-13T17:35:48.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "mixture-of-experts",
+    "edge0",
+    "experimental",
+    "zh",
+    "en",
+    "dataset:glaiveai/glaive-function-calling-v2",
+    "dataset:suolyer/lcsts",
+    "dataset:gretelai/synthetic_text_to_sql",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 69206016,
+  "parameters_human": "69.2M",
+  "storage_bytes": 138419520,
+  "storage_human": "138 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,95 +2,84 @@
 
 ## Resumen
 
-SCOPE es un repositorio de checkpoints de investigación asociado al proyecto SCOPE-KG, orientado a respuesta de preguntas multimodales (multimodal question answering) con apoyo de grafos de conocimiento. No se trata de un modelo independiente, sino de un conjunto de cabezas de lectura y adaptadores entrenados por el proyecto sobre un backbone compartido Qwen3-8B, acompañados de pesos de recuperador/selector cuando corresponde. El autor lo clasifica explícitamente como "research checkpoints" y "work-in-progress".
+SCOPE es un repositorio de checkpoints de investigación del proyecto SCOPE-KG, desarrollado por el usuario minhy112. No se trata de un modelo base independiente, sino de un conjunto de cabezas lectoras (reader heads) y adaptadores entrenados sobre el backbone compartido Qwen/Qwen3-8B, junto con pesos de retriever y selector cuando corresponde. El objetivo declarado es la comparación controlada de métodos sobre ScienceQA y sobre un resplit documentado texto-imagen de MultiModalQA, enmarcado en tareas de question answering multimodal con apoyo en grafos de conocimiento.
 
-El proyecto realiza comparaciones de referencia controladas sobre ScienceQA y sobre una redistribución texto-imagen documentada de MultiModalQA. Según la propia model card, los experimentos están en curso y la publicación de un checkpoint no demuestra que SCOPE supere a MIRA ni que el artículo esté terminado. La selección de checkpoints se hace únicamente con validación, y las puntuaciones de test no deben guiar el entrenamiento ni la selección posterior.
+El repositorio se publica como material de investigación en progreso (work-in-progress) y el propio autor advierte explícitamente de que la existencia de un checkpoint no constituye evidencia de que SCOPE supere a MIRA ni de que el artículo esté completo. Los checkpoints incluyen configuración y procedencia SHA-256, pero no los pesos del modelo base, las imágenes o textos de los datasets ni artículos de terceros. La selección de checkpoint se realiza únicamente con validación, y las puntuaciones de test no deben guiar entrenamientos posteriores.
 
-La relevancia actual es limitada y puramente investigadora: el repositorio tiene 0 descargas y 1 like, un tamaño de 0.0 GB (sin pesos del modelo base incluidos) y no declara licencia. El 10 de octubre de 2026 el propietario solicitó un reinicio completo de experimentos, de modo que los artefactos históricos bajo rutas de ejecución anteriores no corresponden a la nueva ejecución. La nueva ejecución entrena un adaptador compartido desde cero y repite todos los métodos.
+Por su naturaleza, SCOPE es relevante para investigadores que quieran reproducir o auditar experimentos de QA multimodal con recuperación sobre grafos de conocimiento, más que para desarrolladores que busquen un modelo listo para producción. El tamaño del repositorio (14,9 GB) y la ausencia de licencia y de pipeline declarados limitan su uso fuera del contexto de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores y cabezas de lectura entrenados por el proyecto sobre un backbone compartido Qwen3-8B (transformer decoder-only) |
-| Parametros totales | no disponible (el repositorio contiene adaptadores/cabezas, no el modelo completo) |
-| Parametros activos | no disponible (no se declara una arquitectura de mezcla de expertos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) y vietnamita (vi) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (la model card menciona configuracion y procedencia con SHA-256, pero no el formato de los pesos) |
+| Arquitectura | Adaptadores y cabezas lectoras sobre backbone transformer Qwen3-8B |
+| Parametros totales | No disponible (depende del backbone Qwen3-8B más adaptadores; no se especifica) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) y vietnamita (vi) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (el repo contiene checkpoints con configuración y SHA-256; no se detalla el formato) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el proyecto como una comparacion de lineas base controladas que comparten un mismo backbone Qwen3-8B. Sobre ese backbone el proyecto entrena cabezas de lectura y adaptadores, y cuando procede tambien pesos de recuperador y selector. Estos componentes no son modelos Qwen independientes salvo que se indique explicitamente lo contrario. Cada ejecucion liberada registra el modelo, el conjunto de datos, la semilla, la epoca seleccionada, el alcance de la evaluacion y las dependencias ascendentes necesarias.
+SCOPE se construye sobre un backbone compartido Qwen3-8B, un transformer de 8 mil millones de parámetros. Sobre él se entrenan adaptadores y cabezas lectoras específicas del proyecto, y en los casos aplicables también pesos de retriever y selector, lo que sugiere una arquitectura de recuperación aumentada orientada a grafos de conocimiento (SCOPE-KG). Los checkpoints publicados no son modelos Qwen autónomos salvo que se indique lo contrario.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card advierte que el entrenamiento esta en curso y que, tras la solicitud del propietario del 10 de octubre de 2026, se entrena un adaptador compartido nuevo y se repiten todos los metodos; el preprocesado de datos corregido puede reutilizarse tras verificar su hash. Las adaptaciones controladas no deben interpretarse como una reproduccion exacta de la configuracion nativa de cada articulo original.
+El entrenamiento se organiza en ejecuciones controladas sobre ScienceQA y sobre un resplit texto-imagen de MultiModalQA. Cada ejecución registra modelo, dataset, semilla, época seleccionada, alcance de evaluación y dependencias upstream. El 10 de octubre de 2026 el propietario solicitó un reinicio limpio de experimentos: los artefactos históricos de rutas anteriores no corresponden a la nueva ejecución, que entrena un adaptador compartido desde cero y repite todos los métodos, reutilizando el preprocesado de datos solo tras verificación de hash. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Respuesta de preguntas multimodales con apoyo de grafos de conocimiento, segun la orientacion declarada del proyecto (SCOPE-KG).
-- Evaluacion comparativa sobre ScienceQA y sobre una redistribucion texto-imagen documentada de MultiModalQA.
-- Recuperacion y seleccion de informacion mediante pesos de recuperador/selector entrenados por el proyecto, cuando la ejecucion los incluye.
-- Reproduccion de comparaciones de referencia controladas sobre un backbone Qwen3-8B compartido.
-- Idiomas declarados: ingles y vietnamita.
-- No se declaran capacidades de tool calling, function calling, agentes, vision general, audio ni modo de razonamiento extendido. Cualquier capacidad heredada del backbone Qwen3-8B no esta confirmada en esta informacion.
+- Question answering multimodal sobre imágenes y texto, en el marco de ScienceQA y MultiModalQA.
+- Recuperación apoyada en grafos de conocimiento mediante retriever y selector entrenados por el proyecto.
+- Comparación controlada de métodos bajo un backbone compartido (Qwen3-8B) y semillas documentadas.
+- Soporte de inglés y vietnamita según los metadatos del repositorio.
+- Trazabilidad de experimentos mediante configuración y hashes SHA-256 por checkpoint.
+- No se documentan capacidades de tool calling, agentes, modo thinking, audio ni otras modalidades más allá de texto e imagen.
 
 ## Casos de uso
 
-- Reproduccion de experimentos academicos: servir como punto de partida verificable (con procedencia SHA-256) para replicar los resultados de SCOPE-KG sobre ScienceQA y MultiModalQA.
-- Investigacion en QA multimodal con grafos de conocimiento: comparar el comportamiento de las cabezas de lectura y los adaptadores sobre un backbone fijo, aislando el efecto de cada componente.
-- Estudios de ablation controlada: al compartir el mismo backbone Qwen3-8B, permite comparar variantes de recuperador y selector bajo condiciones homogeneas de entrenamiento.
-- Benchmarking educativo sobre ScienceQA: analizar el rendimiento en preguntas cientificas multimodales, distinguiendo resultados de validacion y de test en cada manifiesto de ejecucion.
-- Auditoria de metodologia: el repositorio explicita la seleccion de checkpoints por validacion y prohibe usar test para guiar decisiones, lo que lo hace util como caso de estudio de disciplina experimental.
-- Investigacion multilingue acotada: explorar el comportamiento en ingles y vietnamita, los dos idiomas declarados, dentro del alcance del proyecto.
-- No se recomienda su uso en produccion ni en escenarios comerciales, dado su caracter de investigacion en curso y la ausencia de licencia declarada.
+- Reproducción de experimentos académicos: el repositorio permite reejecutar comparaciones controladas sobre ScienceQA y MultiModalQA con semillas y épocas registradas, útil para auditar resultados de investigación.
+- Evaluación de recuperación sobre grafos de conocimiento: los pesos de retriever y selector permiten estudiar cómo afecta la recuperación estructurada al rendimiento del lector en preguntas científicas multimodales.
+- Investigación en QA educativo: ScienceQA plantea preguntas de ciencia con apoyo visual, un escenario realista para probar cabezas lectoras sobre un backbone de 8B.
+- Análisis de resplit texto-imagen: el resplit documentado de MultiModalQA sirve para estudiar la robustez del modelo ante distintas distribuciones de modalidad.
+- Baseline para nuevos métodos: al compartir backbone y preprocesado verificado por hash, SCOPE puede actuar como referencia controlada frente a propuestas como MIRA.
+- Auditoría de procedencia de modelos: la inclusión de configuración y SHA-256 facilita verificar la integridad de checkpoints en flujos de investigación reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las comparaciones se realizan sobre ScienceQA y una redistribucion texto-imagen de MultiModalQA, pero no incluye cifras, y advierte que un checkpoint publicado no constituye evidencia de superioridad sobre MIRA ni de que el articulo este completo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los experimentos están en progreso y que un checkpoint no evidencia superioridad frente a MIRA ni la completitud del artículo.
 
 ## Requisitos de hardware
 
-- El repositorio no incluye los pesos del modelo base ni datos de tamano de los adaptadores, por lo que no es posible dar cifras de VRAM especificas de SCOPE.
-- Para ejecutar los adaptadores es necesario disponer por separado del backbone Qwen3-8B, cuyos checkpoints base no se incluyen en esta release inicial.
-- Estimacion orientativa solo para el backbone Qwen3-8B (no para los adaptadores): aproximadamente 16 GB de VRAM en FP16, 8-9 GB en cuantizacion de 8 bits y 5-6 GB en cuantizacion de 4 bits.
-- GPU recomendadas para el backbone: A100, H100 o equivalentes de datacenter; en el ambito de consumo, tarjetas con al menos 16-24 GB de VRAM (por ejemplo, RTX 4090) para FP16, o menos si se cuantiza.
-- Opciones de despliegue: al tratarse de adaptadores, se necesita un framework con soporte PEFT sobre Qwen3-8B (por ejemplo, vLLM, TGI o transformers con PEFT); llama.cpp u Ollama requeririan fusionar previamente los adaptadores con el backbone.
+- VRAM estimada para inferencia: no disponible de forma específica; al apoyarse en Qwen3-8B, la inferencia del backbone en FP16 requeriría del orden de 16 GB, y en cuantizaciones de 8 o 4 bits podría reducirse, pero el repositorio no documenta cuantizaciones ni requisitos.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; dependería de la cuantización del backbone Qwen3-8B, no documentada aquí.
+- Opciones de despliegue: no se especifican (vLLM, llama.cpp, Ollama o TGI no aparecen en la model card); los checkpoints son adaptadores y cabezas que requieren el backbone y el código del proyecto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para una comparativa cuantitativa. Se ofrece una comparacion cualitativa basada en la informacion disponible.
-
-| Modelo | Tipo | Backbone | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SCOPE (minhy112/SCOPE) | Adaptadores/cabezas de investigacion para QA multimodal con KG | Qwen3-8B | no disponible | no disponible | Repositorio publico, 0 descargas, sin pesos base |
-| Qwen3-8B (modelo base) | LLM denso decoder-only | no aplica | no disponible en esta ficha | no disponible en esta ficha | Publico en Hugging Face |
-| MIRA | Metodo de referencia citado en la model card | no disponible | no disponible | no disponible | no disponible |
+| SCOPE (minhy112) | Backbone Qwen3-8B + adaptadores | No disponible | QA multimodal con KG, investigación | No disponible | Hugging Face, repo de investigación |
+| Qwen3-8B (base) | 8B | No disponible en esta ficha | LLM generalista | No disponible en esta ficha | Hugging Face |
+| MIRA | No disponible | No disponible | Método comparado en el proyecto | No disponible | No disponible |
 
-No se dispone de informacion sobre otros modelos comparables dentro del material proporcionado.
+La comparación con MIRA solo se menciona como referencia metodológica del proyecto; no se dispone de datos de rendimiento comparables. No se identifican en la información proporcionada otras alternativas directas de QA multimodal con grafos de conocimiento.
 
 ## Limitaciones y advertencias
 
-- Work in progress: los experimentos estan en curso y los resultados no son definitivos.
-- Un checkpoint publicado no demuestra superioridad sobre MIRA ni la finalizacion del articulo, segun la propia model card.
-- No es un modelo independiente: requiere el backbone Qwen3-8B, cuyos checkpoints base no se incluyen.
-- No se incluyen imagenes ni texto de los datasets ni articulos de terceros en esta release inicial.
-- Riesgo de sobreajuste metodologico: la seleccion de checkpoints usa solo validacion, y usar test para guiar entrenamiento o seleccion invalidaria los resultados.
-- Riesgo de alucinacion: no evaluado ni cuantificado en la informacion disponible.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de idioma y contexto: solo se declaran ingles y vietnamita; la longitud de contexto no esta especificada.
-- Licencia no declarada: no hay base para uso comercial ni condiciones de redistribucion.
-- Reinicio de experimentos: los artefactos historicos bajo rutas de ejecucion anteriores no corresponden a la nueva ejecucion del 10 de octubre de 2026.
-- Ausencia de benchmarks publicados y de estimaciones de latencia/throughput.
-- No se declaran credenciales ni ficheros de entorno privados en el repositorio.
+- Los checkpoints no son modelos autónomos: requieren el backbone Qwen3-8B y las dependencias upstream del proyecto.
+- Los experimentos están en progreso y el autor advierte que no deben interpretarse como evidencia de superioridad frente a MIRA.
+- Los artefactos históricos anteriores al reinicio del 10 de octubre de 2026 no corresponden a la nueva ejecución y no deben citarse como resultados.
+- La selección de checkpoint usa solo validación; usar puntuaciones de test para entrenamiento o selección invalidaría la metodología.
+- No se incluyen imágenes ni textos de los datasets, ni artículos de terceros, lo que complica la reproducción completa sin acceso externo.
+- Licencia no disponible: no puede confirmarse el uso comercial.
+- Idiomas limitados a inglés y vietnamita según los metadatos.
+- Riesgo de sesgos y alucinaciones inherente al backbone Qwen3-8B, no evaluado en la información disponible.
+- Cero descargas y un solo like en el momento de la consulta: adopción y validación externa mínimas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/minhy112/SCOPE
-- Modelo base declarado: https://huggingface.co/Qwen/Qwen3-8B
-- Paper: no disponible
-- Blog: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/minhy112/SCOPE
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B

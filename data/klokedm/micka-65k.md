@@ -2,92 +2,110 @@
 
 ## Resumen
 
-Micka-65k es un tokenizador BPE de nivel byte desarrollado por Marko Kokol (klokedm) para su uso en modelos centrados en esloveno, con apoyo de inglés y croata. No contiene pesos de modelo de lenguaje; se trata únicamente de un tokenizador de 65.536 identificadores (65.408 tokens ordinarios y 128 tokens especiales) que garantiza una tokenización sin pérdidas: el texto original se recupera exactamente tras codificar y decodificar. Este tokenizador resuelve el problema de la baja eficiencia de los tokenizadores multilingües genéricos en esloveno, ofreciendo un vocabulario compacto y especializado.
+Micka-65k es un tokenizador byte-level BPE de 65.536 tokens desarrollado por Marko Kokol (klokedm), orientado a modelos centrados en esloveno con soporte adicional de ingles y croata. No se distribuye como un modelo de lenguaje con pesos: el paquete contiene exclusivamente el vocabulario, la configuracion del tokenizador, una plantilla de chat y los artefactos de auditoria del entrenamiento. Su relevancia radica en que aborda una carencia concreta del ecosistema: la mayoria de tokenizadores multilingues de gran escala estan optimizados para ingles y asignan una eficiencia pobre a las lenguas eslavas del sur.
 
-Su relevancia radica en que puede integrarse en el preentrenamiento o adaptación de modelos de lenguaje eslovenos, croatas o multilingües, y en que su revisión independiente confirma una fidelidad de round-trip del 100 % en 24.276 pruebas. No define una ventana de contexto porque no es un modelo generativo.
+El tokenizador define un vocabulario de 65.408 tokens ordinarios mas 128 tokens especiales, con cobertura completa de bytes, preservacion de espacios en blanco, mayusculas y composicion Unicode, y tokenizacion digito a digito. Incluye una plantilla de chat que admite mensajes con rol `system`, `user`, `assistant` y `tool`, lo que lo hace apto para pipelines conversacionales y de tool calling una vez emparejado con un modelo entrenado sobre este vocabulario.
 
-## Especificaciones técnicas
+La propuesta de valor se mide en compresion: frente a los tokenizadores de Gemma 3/4, reduce el numero de tokens un 31,2% en esloveno y un 15,3% en croata sobre FLORES-200 devtest, a costa de un aumento del 11,6% en ingles. Es, por tanto, una pieza de infraestructura para quien entrene o adapte modelos destinados primarily al esloveno, no un modelo listo para inferencia.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BPE de nivel byte (byte-level BPE) |
-| Parámetros totales | No disponible (tokenizador, sin pesos de modelo) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (tokenizador, no define ventana de contexto) |
-| Tipos de cuantización | No aplica (no hay pesos que cuantizar) |
-| Idiomas soportados | Esloveno, inglés, croata (otros idiomas europeos representables, pero con menor eficiencia) |
+| Arquitectura | Tokenizador byte-level BPE (no es un modelo neuronal; no hay pesos) |
+| Parametros totales | no disponible (el paquete no contiene pesos de modelo) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (depende del modelo que use el tokenizador) |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | Esloveno (sl), ingles (en), croata (hr); cobertura de bytes para cualquier texto UTF-8 |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | No aplica (tokenizador: tokenizer.json) |
+| Formato de pesos | no aplica; se distribuye como ficheros de tokenizador para `transformers` (vocabulario, config, plantilla de chat, JSON de esquema de tokens especiales) |
+| Tamano de vocabulario | 65.536 tokens (65.408 ordinarios + 128 especiales) |
+| Libreria | transformers (probado con 4.57.6 y 5.16.1) |
+| Autor | Marko Kokol / klokedm |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador sigue una arquitectura BPE de nivel byte, sin normalización Unicode, con un alfabeto que cubre los 256 valores de byte. Los dígitos se pretokenizan individualmente. El entrenamiento se realizó sobre 514.965.206 bytes UTF-8 distribuidos en 198.223 registros, con una proporción de 73,9412 % de esloveno según las etiquetas de origen. Los conjuntos de datos utilizados incluyen HuggingFaceFW/fineweb-2, HuggingFaceFW/fineweb, HuggingFaceFW/finepdfs, cjvt/Nemotron-CC-Math-4plus_translated, cjvt/Nemotron-Pretraining-SFT_translated y cjvt/sl_code_feedback.
+El componente es un tokenizador BPE a nivel de byte, sin normalizacion destructiva: preserva espacios en blanco, mayusculas y composicion Unicode, y tokeniza los digitos de forma individual. La cobertura completa de bytes garantiza que cualquier cadena UTF-8 sea codificable sin tokens desconocidos, lo que elimina el problema clasico de `<unk>` en texto fuera de dominio. La codificacion en crudo no inserta BOS/EOS; estos se gestionan mediante la plantilla de chat y el esquema de tokens especiales documentado en `special_token_schema.json`.
 
-Se entrenó localmente un candidato BPE con 66.048 entradas, frecuencia mínima 3 y longitud máxima de token 64. Tras un filtro revisado, se retuvieron 65.152 merges aprendidos válidos y dependientes, en orden de rango, junto con 256 tokens de byte y 128 tokens especiales. Las entradas de reemplazo provienen de merges de menor rango, no de relleno sintético. El filtro excluyó 20 entradas de agencias o fuentes (por ejemplo, Reuters, Getty, AddThis), pero conservó las formas "STA" y " STA" por instrucción explícita del autor. La revisión independiente confirmó 24.276/24.276 round-trips exactos de texto y cero tokens desconocidos en 23 configuraciones de idioma y escritura.
+El vocabulario se entreno sobre 198.223 registros que suman 515 MB de texto UTF-8, con predominio de esloveno etiquetado por fuente (73,94%) e ingles (18,73%), mas croata, bosnio, serbio en alfabeto latino y contenido mixto de esloveno y codigo. Las fuentes declaradas incluyen FineWeb-2, FineWeb, FinePDFs, Nemotron-CC-Math-4plus traducido, Nemotron-Pretraining-SFT traducido y un corpus de feedback de codigo en esloveno (`cjvt/sl_code_feedback`). El repositorio publica artefactos de trazabilidad poco habituales: `training_sources.json` con fuentes y revisiones, `training_receipt.json` con detalles de construccion, `vocabulary_filter_audit.json` con la auditoria de filtrado del vocabulario y `SHA256SUMS` con sumas de verificacion.
 
 ## Capacidades
 
-- Tokenización sin pérdidas: 24.276/24.276 pruebas de round-trip exacto y cero tokens desconocidos.
-- Preservación de espacios, mayúsculas y composición Unicode.
-- Sin normalización Unicode: el alfabeto cubre todos los 256 valores de byte.
-- Pretokenización de dígitos individualmente.
-- Chat template que inserta marcadores de protocolo explícitos para mensajes de sistema, usuario, asistente y herramienta.
-- Marcadores especiales para turnos, canales, herramientas, modalidades, idiomas, tareas y otros fines, definidos en el esquema de tokens especiales.
-- Compatible con Transformers y Tokenizers sin necesidad de código remoto ni confianza en código externo.
-- No genera texto, no soporta tool calling, ni ejecuta agentes o razonamiento multi-paso por sí mismo.
+- Tokenizacion byte-level con reconstruccion exacta: los 24.276 textos evaluados en FLORES-200 devtest se reconstruyeron sin perdida y sin tokens desconocidos.
+- Compresion optimizada para esloveno y croata, con penalizacion moderada en ingles.
+- Plantilla de chat integrada con soporte para roles `system`, `user`, `assistant` y `tool`, lo que habilita conversaciones multi-turno y flujos de function calling a nivel de formato.
+- Manejo de codigo y contenido mixto esloveno-codigo, segun la composicion del corpus de entrenamiento.
+- Tokenizacion digito a digito, adecuada para matematicas y para evitar fragmentaciones inconsistentes de numeros.
+- Cobertura de cualquier script Unicode a nivel de byte, aunque con eficiencia de compresion desigual.
+- No incluye capacidades generativas: no genera texto, no razona, no procesa vision ni audio.
 
 ## Casos de uso
 
-- Preentrenamiento de un modelo de lenguaje esloveno desde cero: el vocabulario especializado en esloveno permite una compresión más eficiente del corpus en comparación con tokenizadores genéricos.
-- Adaptación de un modelo multilingüe existente (por ejemplo, Gemma) para esloveno: se puede evaluar la eficiencia de tokenización y sustituir el tokenizador nativo en un proceso de fine-tuning.
-- Sistemas de traducción automática esloveno-inglés-croata: la tokenización sin pérdidas garantiza que los textos se reconstruyan exactamente en los tres idiomas.
-- Procesamiento de documentos PDF y textos legales eslovenos: los datos de entrenamiento incluyen finepdfs y textos traducidos, y el tokenizador maneja caracteres especiales como Č, š, ž, đ o € sin alteraciones.
-- Archivado y preservación de textos: el round-trip exacto permite tokenizar y decodificar sin modificar el contenido original, lo que resulta útil en tareas de conservación digital.
-- Evaluación y comparación de tokenizadores para idiomas de Europa del Este: se pueden medir tasas de compresión y fidelidad frente a alternativas como el tokenizador nativo de Gemma.
+- Entrenamiento de modelos de lenguaje en esloveno desde cero: el tokenizador reduce un 31,2% los tokens necesarios para el mismo texto frente a Gemma 3/4, lo que se traduce directamente en menos pasos de entrenamiento y menor coste por token procesado en el corpus esloveno.
+- Adaptacion de un modelo preentrenado al esloveno: requiere redimensionar la matriz de embeddings y la cabeza de salida y continuar el entrenamiento, ya que los IDs de token difieren; el tokenizador sirve como base para ese proceso de re-tokenizacion.
+- Fine-tuning supervisado de asistentes conversacionales en esloveno: la plantilla de chat con roles `system`, `user`, `assistant` y `tool` permite construir datasets de instrucciones y de dialogo con formato estable.
+- Pipelines de RAG y busqueda lexica en esloveno: la tokenizacion determinista y la preservacion exacta de espacios y mayusculas facilitan el calculo de longitudes, el chunking por tokens y la estimacion de costes de contexto.
+- Procesamiento de corpus mixtos esloveno-codigo: el corpus de entrenamiento incluye feedback de codigo en esloveno, lo que hace al tokenizador adecuado para asistentes de programacion en ese idioma.
+- Preprocesamiento de datos para investigacion linguistica en lenguas eslavas del sur: la cobertura byte-level y la ausencia de tokens desconocidos permiten tokenizar texto historico o dialectal sin perdida de informacion.
+- Estimacion de costes y planificacion de contexto: al conocer la tasa de compresion por idioma, se puede presupuestar la longitud de prompts y documentos antes de desplegar un modelo entrenado con este vocabulario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible, ya que Micka-65k no es un modelo generativo. A continuación se presentan las métricas de tokenización publicadas por el autor:
+Los unicos datos publicados son de eficiencia de tokenizacion sobre FLORES-200 devtest (1.012 frases por idioma), comparando el numero de tokens con los tokenizadores de Gemma 3/4:
 
-| Métrica | Resultado |
-|---|---|
-| Round-trip exacto | 24.276/24.276 (100 %) |
-| Tokens desconocidos | 0 |
-| Configuraciones de idioma/script evaluadas | 23 |
-| Tamaño del vocabulario | 65.536 IDs |
-| Datos de entrenamiento | 514.965.206 bytes UTF-8, 198.223 registros |
+| Idioma | Diferencia en numero de tokens frente a Gemma 3/4 |
+|---|---:|
+| Esloveno | −31,2% |
+| Croata | −15,3% |
+| Ingles | +11,6% |
+
+Se evaluaron 24.276 textos en total, todos reconstruidos exactamente y con cero tokens desconocidos. El autor advierte explicitamente de que el numero de tokens no mide la calidad del modelo. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni equivalentes) en la informacion disponible, lo cual es coherente con la naturaleza del artefacto: no hay modelo que evaluar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica, al no haber pesos de modelo.
-- GPU recomendada: no se requiere GPU; funciona en CPU.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue: Transformers (AutoTokenizer) y Tokenizers (carga directa de tokenizer.json). No requiere vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no disponible, aunque al ser un BPE de vocabulario moderado, la tokenización es rápida en cualquier máquina con Python.
+- VRAM para inferencia: no aplica; el tokenizador es un componente de CPU con huella de memoria de unos pocos MB.
+- GPU recomendadas: no aplica al tokenizador. El requisito de GPU vendra determinado por el modelo que se entrene o ejecute con este vocabulario.
+- GPU de consumo: el tokenizador funciona en cualquier CPU; no requiere acelerador.
+- Opciones de despliegue: `transformers` (probado con 4.57.6 y 5.16.1) mediante `AutoTokenizer.from_pretrained`; la plantilla de chat requiere `jinja2`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este paquete, aunque un modelo entrenado con este vocabulario podria exportarse a esos formatos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa exhaustiva publicada con otros tokenizadores de la misma categoría. El README indica que, en idiomas europeos distintos del esloveno, este tokenizador suele ser menos eficiente que el tokenizador nativo de Gemma. A continuación se muestra una comparación cualitativa limitada:
+| Tokenizador | Vocabulario | Enfoque | Eficiencia en esloveno | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Micka-65k | 65.536 | Byte-level BPE centrado en esloveno | −31,2% tokens frente a Gemma 3/4 | CC-BY-4.0 | Hugging Face, autor independiente |
+| Gemma 3/4 (tokenizador) | no disponible en la informacion | Multilingue de gran escala, optimizado para ingles | Referencia de comparacion | Terminos de Gemma | Ampliamente disponible |
+| Otros tokenizadores eslovenos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Vocabulario | Idiomas | Fidelidad | Licencia |
-|---|---|---|---|---|
-| Micka-65k | 65.536 | esloveno, inglés, croata | Round-trip 100 % (24.276 pruebas) | CC-BY-4.0 |
-| Tokenizador nativo de Gemma | No disponible | Multilingüe | No disponible | No disponible |
+La comparacion se limita al unico punto de referencia publicado por el autor. No se dispone de datos sobre tokenizadores alternativos especificos para esloveno (por ejemplo, los empleados por modelos eslovenos existentes) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera respuestas ni ejecuta herramientas por sí mismo.
-- Sin normalización Unicode: puede afectar a textos con caracteres compuestos o descompuestos.
-- Algunos tokens contienen solo parte de un carácter UTF-8: hay que decodificar secuencias completas en lugar de concatenar tokens decodificados por separado.
-- Los marcadores de control son sintaxis reservada: si aparecen en contenido no confiable, deben manejarse deliberadamente para evitar efectos no deseados.
-- No define una ventana de contexto: el sentinel de longitud máxima no establece un límite de contexto del modelo.
-- El entrenamiento utilizó muestras acotadas de shards seleccionados, no una cobertura exhaustiva ni aleatoria global del corpus.
-- El filtro de vocabulario excluyó 20 entradas de agencias y fuentes (Reuters, Getty, AddThis, entre otras), lo que puede afectar a nombres de marcas o términos propios en textos; sin embargo, todas las cadenas siguen siendo codificables como piezas más pequeñas.
-- Licencia CC-BY-4.0: requiere atribución adecuada al autor y a la fuente original.
+- No es un modelo: no genera texto ni puede usarse para inferencia directa. Requiere un modelo entrenado sobre su vocabulario.
+- Los IDs de token difieren de los de cualquier modelo preentrenado existente; reutilizarlo exige redimensionar embeddings y cabeza de salida y continuar el entrenamiento.
+- La compresion es menos eficiente en muchas otras lenguas, especialmente en griego y en scripts cirilicos, segun advierte el propio autor.
+- Penalizacion del 11,6% en ingles frente a Gemma 3/4, lo que desaconseja su uso en cargas predominantemente angloparlantes.
+- La licencia CC-BY-4.0 exige atribucion; es apta para uso comercial siempre que se cumplan los terminos de atribucion descritos en `ATTRIBUTION.md`.
+- El corpus de entrenamiento esta desproporcionadamente centrado en esloveno (73,94%), lo que puede introducir sesgos de dominio y de registro en el vocabulario resultante.
+- El modelo tiene cero descargas y cero likes en el momento de la ficha, y fue creado en septiembre de 2026: no hay validacion independiente de sus resultados.
+- No se han publicado evaluaciones de sesgo, toxicidad ni robustez del vocabulario.
+- Las metricas de compresion no son extrapolables a calidad de modelo; el autor lo senala explicitamente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/klokedm/Micka-65k
-- Perfil del autor en Hugging Face: https://huggingface.co/klokedm
-
-No se encontraron otros enlaces relevantes en los resultados de búsqueda web.
+- Hugging Face: https://huggingface.co/klokedm/Micka-65k
+- Licencia: https://huggingface.co/klokedm/Micka-65k/blob/main/LICENSE
+- Atribucion: https://huggingface.co/klokedm/Micka-65k/blob/main/ATTRIBUTION.md
+- Esquema de tokens especiales: https://huggingface.co/klokedm/Micka-65k/blob/main/special_token_schema.json
+- Fuentes de entrenamiento: https://huggingface.co/klokedm/Micka-65k/blob/main/training_sources.json
+- Detalles de construccion: https://huggingface.co/klokedm/Micka-65k/blob/main/training_receipt.json
+- Auditoria de filtrado del vocabulario: https://huggingface.co/klokedm/Micka-65k/blob/main/vocabulary_filter_audit.json
+- Resultados de evaluacion: https://huggingface.co/klokedm/Micka-65k/blob/main/evaluation.json
+- Sumas de verificacion: https://huggingface.co/klokedm/Micka-65k/blob/main/SHA256SUMS
+- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Dataset FinePDFs: https://huggingface.co/datasets/HuggingFaceFW/finepdfs
+- Dataset Nemotron-CC-Math-4plus traducido: https://huggingface.co/datasets/cjvt/Nemotron-CC-Math-4plus_translated
+- Dataset Nemotron-Pretraining-SFT traducido: https://huggingface.co/datasets/cjvt/Nemotron-Pretraining-SFT_translated
+- Dataset de feedback de codigo en esloveno: https://huggingface.co/datasets/cjvt/sl_code_feedback

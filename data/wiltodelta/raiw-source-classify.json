@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 996,
+  "downloads_30d": 1083,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -66,6 +66,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "AI Image Detection",
+      "dataset": "Open 578-Image Multi-Regime AI Detector Benchmark (200 non-AI traps + 378 AI)",
+      "metric": "Non-AI False Positive Rate (200 traps)",
+      "value": 0
+    },
+    {
+      "task": "AI Image Detection",
+      "dataset": "Open 578-Image Multi-Regime AI Detector Benchmark (200 non-AI traps + 378 AI)",
+      "metric": "Precision",
+      "value": 100
+    },
+    {
+      "task": "AI Image Detection",
+      "dataset": "Open 578-Image Multi-Regime AI Detector Benchmark (200 non-AI traps + 378 AI)",
+      "metric": "Overall AI Recall (378)",
+      "value": 86.2
+    },
+    {
+      "task": "AI Image Detection",
+      "dataset": "Open 578-Image Multi-Regime AI Detector Benchmark (200 non-AI traps + 378 AI)",
+      "metric": "Native AI Recall (125)",
+      "value": 95.2
+    },
+    {
+      "task": "AI Image Detection",
+      "dataset": "Open 578-Image Multi-Regime AI Detector Benchmark (200 non-AI traps + 378 AI)",
+      "metric": "Transcoded Arena AI Recall (253)",
+      "value": 81.8
+    },
+    {
+      "task": "Open-Set AI Image Detection (Sealed Test)",
+      "dataset": "Sealed Locked Test (4,421 parents)",
+      "metric": "ROC-AUC (Native)",
+      "value": 0.9996
+    },
+    {
+      "task": "Open-Set AI Image Detection (Sealed Test)",
+      "dataset": "Sealed Locked Test (4,421 parents)",
+      "metric": "Native Synthetic Recall",
+      "value": 97.25
+    }
+  ],
   "sources": []
 }

@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "dougalldeepmind/2026-12-13-qwen354b-0-da-15-noagent-fullft",
+  "slug": "dougalldeepmind-2026-12-13-qwen354b-0-da-15-noagent-fullft",
+  "author": "dougalldeepmind",
+  "url": "https://huggingface.co/dougalldeepmind/2026-12-13-qwen354b-0-da-15-noagent-fullft",
+  "created_at": "2026-12-13T19:33:25.000Z",
+  "updated_at": "2026-12-13T19:33:51.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4539265536,
+  "parameters_human": "4.54B",
+  "storage_bytes": 9091428414,
+  "storage_human": "9.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DeFi Aggregators Compared (2026) — Best DEX & Bridge Aggregator ...",
+      "url": "https://aggregator.ink/",
+      "snippet": "Independent comparison of DeFi aggregators: best DEX aggregator (1inch, CoW Swap, Matcha, KyberSwap) and best bridge …Read more"
+    }
+  ]
+}

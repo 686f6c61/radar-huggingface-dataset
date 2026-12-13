@@ -2,77 +2,90 @@
 
 ## Resumen
 
-krea2-style-lora es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario tensorkelechi en Hugging Face, diseñado para ser aplicado sobre el modelo base krea/Krea-2-Raw. Se trata de un ajuste fino de bajo rango orientado a la transferencia de estilo, según indica su nombre y el dataset de referencia asociado (tensorkelechi/krea2-style-refs). No es un modelo autónomo: requiere cargar el modelo base Krea-2-Raw para funcionar.
+krea2-style-lora es un adaptador LoRA de estilo publicado por el usuario tensorkelechi sobre el modelo base krea/Krea-2-Raw. Se trata, por tanto, de un fine-tune ligero orientado a transferir un estilo visual concreto al modelo generativo subyacente, y no de un modelo de lenguaje. El repositorio tiene un tamano de 39,9 GB, lo que sugiere que incluye pesos completos o un conjunto de adaptadores de gran tamano, aunque la informacion disponible no detalla la composicion exacta de los ficheros.
 
-La información pública disponible es muy limitada. El repositorio no contiene pesos visibles (tamaño de 0.0 GB), no registra descargas ni likes, y el acceso está restringido mediante gating, lo que obliga a aceptar condiciones en Hugging Face antes de poder descargar los archivos. No se especifican parámetros, contexto, idiomas ni arquitectura en la model card accesible.
+La relevancia de esta ficha es limitada y debe interpretarse con cautela: el modelo acumula 3 descargas y 0 likes, fue creado el 3 de diciembre de 2026 y actualizado el 7 de diciembre de 2026, y su acceso esta restringido (gated), requiriendo aceptar condiciones en Hugging Face. No se dispone de pipeline declarado, idiomas soportados ni resultados de benchmarks en la informacion proporcionada.
 
-Por su naturaleza, este tipo de adaptador resulta relevante para quienes ya trabajan con Krea-2-Raw y quieren incorporar un estilo concreto sin reentrenar el modelo completo, reduciendo coste computacional y de almacenamiento. Sin embargo, la ausencia de documentación técnica y de pesos públicos hace que su evaluación rigurosa no sea posible con los datos actuales.
+La licencia es la krea-2-community-license, una licencia de comunidad asociada al modelo base que impone condiciones especificas de uso que deben revisarse antes de cualquier despliegue comercial. Toda la informacion tecnica adicional (arquitectura, parametros, contexto, cuantizaciones) no esta disponible en los metadatos publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Krea-2-Raw; arquitectura del modelo base no disponible |
-| Parametros totales | no disponible (adaptador LoRA; el repositorio reporta 0.0 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Krea-2-Raw, no especificada) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | krea-2-community-license |
-| Formato de pesos | no disponible (el repositorio figura con 0.0 GB) |
+| Formato de pesos | no disponible |
+| Modelo base | krea/Krea-2-Raw |
+| Tipo de adaptador | LoRA de estilo (fine-tune) |
+| Tamano del repositorio | 39,9 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Dataset de referencia | tensorkelechi/krea2-style-refs |
+| Descargas | 3 |
+| Likes | 0 |
+| Fecha de creacion | 2026-12-03 |
+| Fecha de actualizacion | 2026-12-07 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, una técnica de ajuste fino parametrizado eficiente que congela los pesos del modelo base e introduce matrices de bajo rango entrenables en determinadas capas. El modelo base declarado es krea/Krea-2-Raw. No se dispone de información sobre el rango del adaptador, las capas objetivo, el número de pasos de entrenamiento, la tasa de aprendizaje ni la composición exacta del dataset de referencia (tensorkelechi/krea2-style-refs), más allá de su nombre.
+No se dispone de informacion sobre la arquitectura del modelo base krea/Krea-2-Raw ni sobre la configuracion interna del adaptador LoRA (rango, alpha, modulos objetivo). Por la naturaleza del artefacto, se trata de un fine-tune de bajo rango sobre un modelo generativo de Krea, orientado a la transferencia de estilo, pero los detalles tecnicos concretos no estan publicados en la informacion disponible.
 
-No hay datos publicados sobre el volumen de datos de entrenamiento, el uso de RLHF/DPO ni innovaciones técnicas específicas. Tampoco se documenta si el adaptador se entrenó con técnicas como LoRA estándar, QLoRA o variantes con descomposición. Toda la información relativa al proceso de entrenamiento debe considerarse no disponible.
+El entrenamiento se asocia al dataset tensorkelechi/krea2-style-refs, referenciado en las etiquetas del repositorio, que presumiblemente contiene las imagenes de referencia del estilo. No se especifican el numero de pasos, la tasa de aprendizaje, la composicion del dataset ni si se emplearon tecnicas adicionales como regularizacion o aumento de datos. Tampoco hay informacion sobre RLHF, DPO ni innovaciones tecnicas destacables.
 
 ## Capacidades
 
-- Transferencia de estilo sobre el modelo base Krea-2-Raw, según la denominación del adaptador y su dataset de referencias.
-- No se documentan capacidades propias de generación de texto, razonamiento, código, matemáticas o visión en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Adaptacion de estilo visual sobre el modelo base krea/Krea-2-Raw, segun la naturaleza declarada del artefacto (LoRA de estilo).
+- Generacion de imagenes condicionada por el estilo aprendido, asumiendo que el modelo base es un generador de imagenes, extremo no confirmado en la informacion disponible.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision por comprension, tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No se documentan capacidades especiales como modo de razonamiento, audio o etiquetas think.
+- Cualquier capacidad adicional del modelo base debe consultarse en la model card de krea/Krea-2-Raw, no incluida en la informacion proporcionada.
 
 ## Casos de uso
 
-- Personalización de estilo en generación de imágenes: aplicar el adaptador sobre Krea-2-Raw para reproducir una estética concreta definida por el dataset de referencias, sin reentrenar el modelo completo.
-- Prototipado rápido de variantes estilísticas: cargar el LoRA junto al base para comparar resultados frente al modelo sin adaptar y validar si el estilo encaja con el producto.
-- Integración en pipelines de generación por lotes: usar el adaptador como capa opcional en un flujo que ya emplea Krea-2-Raw, activándolo solo para las peticiones que requieran ese estilo.
-- Experimentación académica con LoRA: servir como ejemplo de adaptador de bajo rango para estudiar transferencia de estilo y comparar con otros LoRA sobre el mismo base.
-- Ajuste de identidad visual de marca: explorar si el estilo aprendido puede alinearse con guías de estilo corporativas antes de invertir en un ajuste propio.
-- Base para fusiones o merges de adaptadores: combinar este LoRA con otros adaptadores sobre Krea-2-Raw para obtener estilos compuestos, siempre que la licencia lo permita.
+- Exploracion de estilos visuales personalizados: el adaptador permitiria aplicar el estilo aprendido a nuevas generaciones sobre el modelo base, util para disenadores que quieran prototipar una estetica concreta sin reentrenar el modelo completo.
+- Pruebas de concepto en investigacion de transferencia de estilo: sirve como artefacto de referencia para estudiar como un LoRA de bajo rango modifica la salida de un modelo generativo, aunque la falta de documentacion limita su reproducibilidad.
+- Generacion de material grafico de marca: si el estilo aprendido encaja con una identidad visual, podria emplearse para producir variaciones de ilustraciones o fondos, sujeto a la licencia krea-2-community-license.
+- Iteracion creativa en estudios de diseno: al ser un adaptador ligero sobre un modelo base, permite alternar entre el modelo crudo y el estilizado sin cambiar de infraestructura, facilitando comparaciones rapidas.
+- Evaluacion comparativa de LoRAs de estilo: util para investigadores que comparen distintos adaptadores sobre el mismo modelo base y midan fidelidad al estilo y degradacion de calidad.
+- Docencia y demostraciones: por su naturaleza de adaptador, puede usarse en talleres para explicar el funcionamiento de LoRA y el fine-tune de bajo rango, siempre que se acepte la condicion de acceso restringido.
+
+En todos los casos, la ausencia de documentacion tecnica y de benchmarks obliga a validar empiricamente el comportamiento antes de cualquier uso en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende enteramente del modelo base Krea-2-Raw y de la cuantización empleada, datos no especificados.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base krea/Krea-2-Raw y de la precision de carga, datos no publicados.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores).
+- Compatibilidad con GPU de consumo: no determinable con la informacion disponible; el tamano del repositorio (39,9 GB) sugiere requisitos de memoria considerables si incluye pesos completos.
+- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni frameworks de difusion).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada adaptadores LoRA comparables sobre Krea-2-Raw ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y la falta de datos sobre parametros, contexto y rendimiento impide una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los archivos.
-- El repositorio figura con un tamaño de 0.0 GB, por lo que no se confirma que los pesos estén realmente publicados.
-- Sin descargas ni likes registrados, lo que impide valorar su adopción o validación por la comunidad.
-- No hay model card técnica con parámetros, contexto, cuantizaciones ni idiomas; cualquier uso en producción requiere validación propia.
-- Licencia krea-2-community-license: las condiciones de uso comercial dependen de dicho texto, no verificado en la información disponible; conviene revisarlo antes de desplegar.
-- Riesgo de alucinación y sesgos: no evaluable sin pesos ni documentación.
-- Al ser un adaptador, su comportamiento y calidad están condicionados por el modelo base Krea-2-Raw y por la versión concreta de este.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencia krea-2-community-license: impone condiciones especificas de uso que deben revisarse con atencion antes de cualquier aplicacion comercial; no es una licencia permisiva generica.
+- Documentacion practicamente inexistente: no hay model card con detalles de entrenamiento, hiperparametros ni evaluacion, lo que dificulta la reproducibilidad y la confianza en el adaptador.
+- Senales de adopcion muy bajas (3 descargas, 0 likes): no hay evidencia de validacion por parte de la comunidad.
+- Riesgo de sobreajuste al estilo del dataset de referencia y de degradacion de la calidad general del modelo base, riesgo habitual en LoRAs de estilo sin evaluacion publicada.
+- Sesgos conocidos: no disponibles; al depender de un dataset de referencia no documentado, pueden heredarse sesgos de esas imagenes.
+- Riesgo de alucinacion: no aplicable en el sentido de texto, pero si en terminos de fidelidad visual y de generacion de contenido no solicitado.
+- Limitaciones de contexto o idioma: no disponibles.
+- Para produccion: no se recomienda su uso sin una evaluacion previa propia y sin verificar la compatibilidad con el modelo base y la licencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tensorkelechi/krea2-style-lora
+- Repositorio Hugging Face: https://huggingface.co/tensorkelechi/krea2-style-lora
 - Modelo base: https://huggingface.co/krea/Krea-2-Raw
-- Dataset de referencias: https://huggingface.co/datasets/tensorkelechi/krea2-style-refs
+- Dataset de referencia: https://huggingface.co/datasets/tensorkelechi/krea2-style-refs
+- Licencia krea-2-community-license: no se proporciona URL directa en la informacion disponible.

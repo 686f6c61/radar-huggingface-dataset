@@ -2,87 +2,89 @@
 
 ## Resumen
 
-TwoPass es un modelo de predicción de vídeo condicionado por acciones, orientado a la manipulación robótica. Se trata de un ajuste fino (fine-tune) del modelo generativo de vídeo Wan2.2-TI2V-5B, desarrollado por el autor Junjun2333 y presentado en el artículo arXiv 2611.25553 (Liu et al., 2026). El modelo recibe un único fotograma observado junto con la secuencia de acciones futuras del robot y predice los fotogramas siguientes, actuando como un "world model" o modelo del entorno para planificación y evaluación en robótica.
+TwoPass es un modelo de predicción de vídeo condicionado por acciones, diseñado específicamente para manipulación robótica. Lo desarrolla un equipo académico (Liu, Ge, Feng, Wang, Meng, Liu, Wang y Zhu) y se presenta en el preprint arXiv 2611.25553. El modelo parte de Wan2.2-TI2V-5B, un modelo generativo de vídeo imagen-a-vídeo, y lo afina para que, dada una única imagen observada y la secuencia de acciones futuras del robot, prediga los fotogramas siguientes en tan solo cuatro llamadas de red (few-step).
 
-La propuesta técnica central es la generación en pocos pasos: el modelo es capaz de producir la predicción con tan solo cuatro llamadas de red (NFE, number of function evaluations), lo que reduce drásticamente el coste computacional frente a los procesos de difusión iterativos habituales en modelos de vídeo. Esto lo hace atractivo para bucles de control robótico donde la latencia es crítica.
+La propuesta central es un esquema de dos pasadas (draft-guided): una primera pasada genera un borrador rápido y una segunda lo refina, lo que reduce drásticamente el coste de inferencia frente a los modelos de difusión de vídeo convencionales, que requieren decenas de pasos. Esto es relevante para robótica porque los world models deben ejecutarse en bucle cerrado y con baja latencia para ser útiles en planificación y control.
 
-El modelo se distribuye como checkpoints de PyTorch (20,2 GB cada uno, pesos en fp32) entrenados sobre dos conjuntos de datos: Bridge y Language Table. Se publica bajo licencia Apache 2.0, heredada de Wan2.2, y está pensado para investigadores que trabajen en modelos del mundo, predicción de vídeo y manipulación robótica.
+El repositorio incluye dos checkpoints independientes, uno entrenado sobre el dataset Bridge y otro sobre Language Table, cada uno de 20,2 GB en fp32. La licencia es Apache 2.0, heredada de Wan2.2, y el pipeline declarado es image-to-video. Es un modelo de investigación con cero descargas en el momento de la consulta, orientado a la comunidad de robótica y modelos del mundo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión de vídeo (fine-tune de Wan2.2-TI2V-5B), condicionado por acciones |
-| Parametros totales | aproximadamente 5B (heredados del modelo base Wan2.2-TI2V-5B; no se detalla el recuento exacto tras el fine-tune) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo opera sobre un fotograma de entrada y una secuencia de acciones; no se especifica ventana de contexto en tokens) |
-| Tipos de cuantizacion | no disponible (los checkpoints publicados están en fp32) |
-| Idiomas soportados | no disponible (modelo de vídeo; no aplica soporte lingüístico directo) |
+| Arquitectura | Modelo generativo de vídeo basado en Wan2.2-TI2V-5B (difusión transformer, según modelo base); esquema de dos pasadas con borrador guiado |
+| Parámetros totales | 5B (heredados del modelo base Wan2.2-TI2V-5B); no se detalla recuento propio |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (condicionado por imagen y secuencia de acciones, no por texto) |
+| Tipos de cuantización | no disponible (checkpoints publicados en fp32) |
+| Idiomas soportados | no disponible (modelo de vídeo, no de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pt` (checkpoint con pesos `model` en fp32 y `step` de entrenamiento) |
+| Formato de pesos | PyTorch checkpoint (.pt) con pesos completos en fp32 y paso de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-TwoPass se construye sobre Wan2.2-TI2V-5B, un modelo de difusión de texto/imagen a vídeo de aproximadamente 5.000 millones de parámetros. El fine-tune adapta este generador para que sea condicionado por acciones: la entrada combina un fotograma observado y la secuencia de acciones del robot, y la salida es la predicción de los fotogramas futuros. La innovación principal es el esquema "draft-guided" de pocos pasos, que permite generar la predicción con solo cuatro llamadas de red (NFE=4), en lugar de los procesos de muestreo de decenas de pasos típicos en difusión.
+TwoPass se construye sobre Wan2.2-TI2V-5B, un modelo imagen-a-vídeo de 5B parámetros. El afinamiento introduce condicionamiento por acciones: la entrada es un fotograma observado más la secuencia de acciones del robot, y la salida son los fotogramas futuros. La innovación clave es el esquema de dos pasadas con borrador guiado, que permite generar predicciones en tan solo cuatro llamadas de red (nfe=4), frente a los muchos pasos de muestreo típicos de los modelos de difusión. La primera pasada produce un borrador de baja fidelidad y la segunda lo refina, equilibrando coste computacional y calidad.
 
-El entrenamiento se realizó sobre dos conjuntos de datos de manipulación robótica: Bridge y Language Table, además de la referencia al dataset IRASim (fangqi/IRASim) en las etiquetas del repositorio. No se especifican en la información disponible el número de tokens o fotogramas de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO (poco habituales en modelos de vídeo). Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal.
+El entrenamiento se realizó sobre los datasets Bridge y Language Table, con checkpoints separados para cada uno. El dataset de referencia declarado en los tags es fangqi/IRASim. No se especifican en la información disponible el número de tokens o fotogramas de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables habitualmente a modelos de vídeo). Tampoco se detalla la innovación de decodificación más allá del esquema few-step.
 
 ## Capacidades
 
-- Predicción de vídeo condicionada por acciones: dado un fotograma y una secuencia de acciones del robot, genera los fotogramas futuros.
-- Modelado del entorno (world model) para manipulación robótica: simula la evolución visual de la escena ante acciones del agente.
-- Generación en pocos pasos: predicción con tan solo 4 llamadas de red, adecuada para bucles de control de baja latencia.
-- Pipeline de imagen a vídeo (image-to-video) heredado del modelo base Wan2.2-TI2V-5B.
-- Evaluación sobre conjuntos de datos robóticos estándar (Bridge, Language Table) mediante scripts de evaluación y agregación incluidos en el repositorio de código.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad de lenguaje; su "multi-paso" se refiere al muestreo de difusión, no a razonamiento simbólico.
-- Capacidades multilingües: no aplica.
-- Capacidades especiales: condicionamiento por acciones, generación few-step, integración con el ecosistema Wan2.2.
+- Predicción de vídeo imagen-a-vídeo condicionada por acciones de robot.
+- Generación de fotogramas futuros a partir de un único fotograma observado y la secuencia de acciones.
+- Inferencia few-step: predicción en tan solo cuatro llamadas de red.
+- Modelado del mundo (world model) para manipulación robótica.
+- Evaluación sobre los entornos Bridge y Language Table.
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes y razonamiento multi-paso: no disponible como tal; su uso es como componente de planificación robótica.
+- Capacidades multilingües: no aplicable.
+- Capacidades especiales: esquema draft-guided de dos pasadas para reducir latencia.
 
 ## Casos de uso
 
-- Modelado del mundo para planificación robótica: el modelo predice las consecuencias visuales de una secuencia de acciones, lo que permite a un planificador evaluar trayectorias candidatas antes de ejecutarlas en el robot real, reduciendo el riesgo de colisiones.
-- Evaluación de políticas en simulación: dado que predice fotogramas futuros a partir de acciones, puede usarse como entorno aprendido para comparar políticas de manipulación sin necesidad de un simulador físico costoso.
-- Aumento de datos para entrenamiento de políticas: las predicciones de vídeo pueden generar trayectorias sintéticas plausibles que amplíen los conjuntos de datos de manipulación (Bridge, Language Table).
-- Control predictivo en tiempo real: gracias a las 4 NFE, el modelo puede integrarse en bucles de control donde la latencia de generación es un factor limitante, por ejemplo en robots de bajo coste con GPUs de gama media.
-- Investigación en world models: sirve como base para estudiar la fidelidad de la predicción visual a largo plazo y la coherencia física en escenas de manipulación.
-- Benchmarking de modelos de vídeo condicionados por acciones: los scripts de evaluación (`twopass.evaluate`, `twopass.aggregate`) permiten reproducir métricas sobre Bridge y Language Table para comparar con otros métodos.
-- Prototipado de sistemas de imitación visual: el modelo puede emplearse para previsualizar el resultado de una demostración antes de ejecutarla, útil en interfaces de teleoperación.
+- Planificación de manipulación robótica: el modelo predice los fotogramas resultantes de una secuencia de acciones, permitiendo evaluar trayectorias candidatas antes de ejecutarlas en el robot real, gracias a su bajo número de pasos de inferencia.
+- Model-based reinforcement learning: se puede usar como world model para entrenar políticas en simulación, generando rollouts de vídeo condicionados por acciones sobre el dataset Bridge.
+- Evaluación de políticas en bucle cerrado: al predecir el siguiente estado visual dada una acción, sirve para medir el éxito de una política sin necesidad de ejecución física.
+- Aumento de datos para robótica: generar fotogramas sintéticos plausibles de manipulaciones para ampliar datasets de entrenamiento sobre Language Table.
+- Investigación en world models: banco de pruebas para comparar esquemas few-step frente a difusión de muchos pasos en tareas de predicción de vídeo.
+- Prototipado en laboratorio: con checkpoints de 20,2 GB en fp32, es viable en GPUs de centro de datos para experimentos académicos de predicción de vídeo robótico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los checkpoints publicados pesan 20,2 GB en fp32, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos completos; con cuantización (no disponible en el repositorio) podría reducirse, pero no se ofrecen versiones cuantizadas.
-- GPU recomendadas: por el tamaño del modelo (aproximadamente 5B parámetros en fp32) y la generación de vídeo, se recomiendan GPUs con 24 GB o más de VRAM, como A100 (40/80 GB), H100 o RTX 4090 (24 GB, ajustada).
-- ¿Cabe en GPU de consumo? En fp32, un modelo de 5B ocupa unos 20 GB, por lo que cabe ajustadamente en una RTX 4090 de 24 GB; en GPUs con 16 GB o menos no cabría sin cuantización, que no está disponible.
-- Opciones de despliegue: el repositorio oficial proporciona scripts de evaluación en PyTorch (`twopass.evaluate`, `twopass.aggregate`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a este modelo de vídeo).
-- Latencia y throughput estimados: no disponibles; el modelo está diseñado para 4 NFE, lo que reduce el coste frente a muestreos de decenas de pasos, pero no se publican cifras concretas de latencia.
+- VRAM estimada para inferencia: los checkpoints son de 20,2 GB en fp32; en fp32 se requiere al menos ~20 GB solo para pesos, más memoria para activaciones y el modelo base Wan2.2-TI2V-5B, por lo que se recomienda 40 GB o más.
+- GPU recomendadas: A100 (40/80 GB), H100, o GPUs con 48 GB o más para fp32; con cuantización a fp16/bf16 podría reducirse el requisito, aunque no se documenta.
+- Cabe en consumer GPU: no de forma holgada en fp32; posiblemente en RTX 4090 (24 GB) solo con cuantización no documentada.
+- Opciones de despliegue: inferencia vía el código de GitHub (`twopass.evaluate`), con PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles; el diseño few-step (4 llamadas de red) sugiere baja latencia relativa, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / modalidad | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / modalidad | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TwoPass | aprox. 5B | vídeo condicionado por acciones, few-step (4 NFE) | Fine-tune de Wan2.2-TI2V-5B para manipulación robótica | Apache 2.0 | Hugging Face (checkpoints Bridge y Language Table) |
-| Wan2.2-TI2V-5B | aprox. 5B | imagen/texto a vídeo | Modelo base generativo de vídeo | Apache 2.0 | Hugging Face (Wan-AI) |
-| IRASim (dataset de referencia) | no disponible | predicción de vídeo para manipulación | Conjunto de datos de referencia | no disponible | Hugging Face (fangqi/IRASim) |
+| TwoPass | 5B (base) | imagen + acciones → vídeo | difusión two-pass few-step | Apache 2.0 | Hugging Face (2 checkpoints) |
+| Wan2.2-TI2V-5B | 5B | imagen → vídeo | difusión imagen-a-vídeo | Apache 2.0 | Hugging Face |
+| IRASim (dataset de referencia) | no disponible | interacción robótica | simulación / predicción | no disponible | dataset fangqi/IRASim |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (world models condicionados por acciones) en la documentación proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; al entrenarse sobre Bridge y Language Table, el modelo puede estar sesgado hacia las distribuciones visuales y de acciones de esos conjuntos, con posible degradación en entornos distintos.
-- Riesgo de alucinación: como modelo generativo de vídeo, puede producir fotogramas visualmente plausibles pero físicamente incorrectos, lo que es crítico si se usa para planificación robótica sin verificación.
-- Limitaciones de contexto o idioma: no se especifica ventana de contexto; el modelo opera sobre un fotograma y una secuencia de acciones, y no está diseñado para tareas lingüísticas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Wan2.2; conviene revisar la licencia de Wan2.2-TI2V-5B para confirmar compatibilidad en producción.
-- Caveats para producción: los checkpoints están en fp32 (20,2 GB), sin versiones cuantizadas publicadas; el repositorio tiene 0 descargas y 1 like, lo que indica escasa validación comunitaria; la fecha de creación (2026-11-20) y el arXiv 2611.25553 deben verificarse antes de adoptarlo; no se publican cifras de latencia ni benchmarks en la información disponible.
+- Modelo de investigación con cero descargas y solo 2 likes; madurez y soporte limitados.
+- Entrenado específicamente sobre Bridge y Language Table; la generalización a otros robots o entornos no está documentada.
+- Checkpoints en fp32 de 20,2 GB, lo que encarece el despliegue y limita el uso en hardware de consumo.
+- No se documentan sesgos, tasas de alucinación (en el sentido de predicciones visuales irreales) ni métricas de fidelidad.
+- Requiere descargar además los pesos base Wan2.2-TI2V-5B, aumentando los requisitos de almacenamiento y memoria.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones heredadas de Wan2.2 y de los datasets de entrenamiento.
+- No es un modelo de lenguaje: no soporta texto, tool calling ni agentes conversacionales.
+- La información sobre cuantización, latencia y benchmarks es inexistente, lo que dificulta evaluar su idoneidad en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Junjun2333/TwoPass
-- Modelo base Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
-- Artículo arXiv: https://arxiv.org/abs/2611.25553
-- Repositorio de código: https://github.com/PlantPotatoOnMoon/TwoPass
-- Dataset IRASim: https://huggingface.co/datasets/fangqi/IRASim
+- Hugging Face: https://huggingface.co/Junjun2333/TwoPass
+- Paper (arXiv): https://arxiv.org/abs/2611.25553
+- Código (GitHub): https://github.com/PlantPotatoOnMoon/TwoPass
+- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Dataset de referencia: https://huggingface.co/datasets/fangqi/IRASim

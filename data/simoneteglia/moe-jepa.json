@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "الجامعة السعودية الإلكترونية",
-      "url": "https://seu.edu.sa/",
-      "snippet": "الجامعة ساعدتني على تعلم المهارات الأساسية للنجاح في عالم الأعمال .. تجمع البوابة كل مايحتاجه المستخدم من أدوات وخدمات في مكان واحد، مما يسهل إدارة الطلبات، وتتبع الحالات، وتقديم الاستفسارات …"
-    },
-    {
-      "title": "الجامعة السعودية الإلكترونية",
-      "url": "https://eservice.seu.edu.sa/?lang=ar",
-      "snippet": "تقدم الجامعة السعودية الإلكترونية خدمات إلكترونية للطلاب وأعضاء هيئة التدريس لتسهيل الوصول إلى المعلومات وإدارة الحسابات الشخصية."
-    },
-    {
-      "title": "Prince Musaid bin Abdulrahman University",
-      "url": "https://seu.edu.sa/en/",
-      "snippet": "4 days ago · The portal gathers all the tools and services that users need in one place, making it easier to manage requests, track …"
-    },
-    {
-      "title": "جامعة الأمير مساعد بن عبدالرحمن",
-      "url": "http://eservice.seu.edu.sa/",
-      "snippet": "حمّل التطبيق لتوثيق الدخول إلى حسابك. تحتاج مساعدة؟ تواصل مع الجامعة."
-    },
-    {
-      "title": "الجامعة السعودية الإلكترونية - التطبيقات على Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.seu.services&hl=ar",
-      "snippet": "يتيح تطبيق الجامعة الإلكترونية السعودية للمستخدمين الوصول إلى الخدمات الإلكترونية بسهولة وأمان عالٍ. يقدم التطبيق خدماته لجميع منتسبي الجامعة، بمن فيهم الطلاب والموظفون وأعضاء هيئة التدريس...."
-    }
-  ]
+  "sources": []
 }

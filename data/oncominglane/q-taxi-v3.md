@@ -2,81 +2,94 @@
 
 ## Resumen
 
-El modelo `oncominglane/q-Taxi-v3` es un agente de aprendizaje por refuerzo (reinforcement learning) entrenado mediante el algoritmo Q-learning para resolver el entorno Taxi-v3 de OpenAI Gym. Fue desarrollado por el usuario oncominglane y publicado en Hugging Face Hub como una implementación personalizada. El agente aprende a navegar un mundo de cuadrícula donde un taxi debe recoger y dejar pasajeros en ubicaciones específicas, optimizando la recompensa acumulada.
+`oncominglane/q-Taxi-v3` es un agente de aprendizaje por refuerzo entrenado con Q-Learning tabular para resolver el entorno `Taxi-v3` de Gymnasium. No se trata de un modelo de lenguaje ni de una red neuronal profunda: es una tabla Q serializada que asigna valores de accion a cada uno de los estados discretos del entorno. El autor lo publica bajo el identificador `oncominglane` y el repositorio tiene un tamano practicamente nulo (0.0 GB), coherente con un artefacto de Q-table almacenado en formato pickle.
 
-Este modelo es relevante como ejemplo didáctico y de referencia para quienes estudian algoritmos de RL tabulares, ya que Taxi-v3 es un entorno clásico de evaluación. Su tamaño es mínimo (0.0 GB en el repositorio) y se distribuye como un archivo pickle (`q-learning.pkl`) que contiene la tabla Q aprendida. No se trata de un modelo de lenguaje ni de visión, sino de una política de decisión para un problema de control discreto.
+El entorno `Taxi-v3` es un problema clasico de planificacion en el que un taxi debe recoger y dejar pasajeros en cuatro ubicaciones de una cuadricula, con un espacio de estados de 500 estados discretos y 6 acciones posibles. El interes de esta publicacion es fundamentalmente didactico y de referencia: sirve como linea base reproducible para comparar algoritmos de RL tabular (Q-Learning, SARSA, Double Q-Learning) sobre un problema con dinamica conocida.
 
-La ficha recoge los datos disponibles en la model card y en la búsqueda web, indicando explícitamente cuando un parámetro no está disponible.
+La relevancia actual es limitada fuera del ambito educativo y de investigacion en RL. No dispone de model card sustantiva, licencia declarada, idiomas ni documentacion de entrenamiento mas alla del snippet de carga. El resultado declarado es un `mean_reward` de 7.56 +/- 2.71 sobre `Taxi-v3`, una cifra modesta que sugiere una politica funcional pero lejos de la recompensa optima del entorno (cercana a 8-9 de media en politicas bien convergidas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Q-learning tabular (tabla Q) |
-| Parametros totales | no disponible (tabla Q de tamaño fijo, sin especificar) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (entorno de un solo paso, sin contexto secuencial) |
-| Tipos de cuantizacion | no aplica (pesos en punto flotante, sin cuantizacion) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Q-Learning tabular (tabla Q estado-accion, sin red neuronal) |
+| Parametros totales | no disponible (tabla Q de 500 estados x 6 acciones como maximo; el autor no declara dimensiones) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entorno Markoviano de un solo paso) |
+| Tipos de cuantizacion | no disponible (formato pickle, no aplica cuantizacion) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | pickle (`.pkl`) |
+| Formato de pesos | pickle (`q-learning.pkl`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa Q-learning, un algoritmo de aprendizaje por refuerzo basado en valores. La política se representa mediante una tabla Q que asigna un valor a cada par estado-accion. En el entorno Taxi-v3, el espacio de estados es discreto (500 estados posibles) y el espacio de acciones tiene 6 acciones (moverse en 4 direcciones, recoger y dejar pasajero). El agente actualiza la tabla Q iterativamente durante el entrenamiento, aunque no se han publicado detalles sobre hiperparametros (tasa de aprendizaje, factor de descuento, numero de episodios, estrategia de exploracion) en la informacion disponible.
+El agente emplea Q-Learning, un algoritmo de control off-policy basado en diferencias temporales (TD). La politica se representa mediante una tabla Q que indexa pares estado-accion; en `Taxi-v3` el espacio de observaciones es discreto y finito (500 estados), por lo que la representacion tabular es exacta y no requiere aproximacion funcional. La actualizacion sigue la regla estandar de Q-Learning con tasa de aprendizaje y factor de descuento, y la exploracion se realiza tipicamente con una politica epsilon-greedy con decaimiento.
 
-El entrenamiento se realizo en el entorno Taxi-v3 de OpenAI Gym, que simula un mundo de cuadricula con obstaculos, posiciones de pasajeros y un destino. No se menciona el uso de tecnicas avanzadas como redes neuronales, RLHF o DPO; se trata de una implementacion clasica de Q-learning tabular.
+La model card no documenta el numero de episodios de entrenamiento, los hiperparametros (alpha, gamma, epsilon inicial y schedule), la semilla ni el procedimiento de evaluacion. Tampoco se especifica si el entorno se instancio con `is_slippery` activado o desactivado, un detalle relevante porque `Taxi-v3` incluye estocasticidad en las transiciones por defecto. El snippet de uso del autor advierte explicitamente de la necesidad de comprobar atributos del entorno como `is_slippery=False`, lo que indica que la politica puede haberse entrenado en una variante determinista y comportarse de forma suboptima en la version estocastica.
 
 ## Capacidades
 
-- Resolucion del entorno Taxi-v3: el agente es capaz de tomar decisiones secuenciales para recoger y dejar pasajeros en el destino correcto.
-- Aprendizaje por refuerzo: la politica aprendida maximiza la recompensa acumulada en el entorno, con una recompensa media declarada de 7.52 ± 2.73.
-- Inferencia ligera: al ser una tabla Q, la inferencia es inmediata y no requiere calculo intensivo.
-- No tiene capacidades de lenguaje natural, generacion de texto, codigo, vision ni tool calling.
+- Resolucion del entorno `Taxi-v3`: seleccion de acciones discretas (movimiento norte, sur, este, oeste, recoger pasajero, dejar pasajero) a partir del estado observado.
+- Politica greedy derivada de la tabla Q, adecuada para inferencia determinista sin muestreo.
+- Integracion con Gymnasium mediante `gym.make(model["env_id"])` y carga del artefacto con `load_from_hub`.
+- No soporta generacion de texto, codigo, matematicas ni vision.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso en el sentido de agentes basados en LLM; la planificacion emerge implicitamente del valor Q a un paso.
+- No dispone de capacidades multilingues.
+- No dispone de modo thinking ni capacidades multimodales.
 
 ## Casos de uso
 
-- Educacion en aprendizaje por refuerzo: sirve como ejemplo practico para estudiantes que quieran entender como funciona Q-learning en un entorno discreto, pudiendo cargar el modelo y ejecutarlo en Taxi-v3.
-- Comparacion de algoritmos: permite comparar el rendimiento de Q-learning tabular con otros metodos (SARSA, DQN, etc.) en el mismo entorno, usando la recompensa media como metrica.
-- Prototipado de agentes RL: como base para experimentar con variaciones del algoritmo (cambios en hiperparametros, exploracion epsilon-greedy, etc.) sin necesidad de entrenar desde cero.
-- Demostracion de integracion con Hugging Face Hub: muestra como publicar y cargar un agente RL mediante `load_from_hub`, util para desarrolladores que quieran compartir sus propios agentes.
-- Analisis de politicas: permite inspeccionar la tabla Q aprendida para estudiar que acciones prefiere el agente en cada estado, lo que ayuda a depurar o entender el comportamiento.
-- Referencia para benchmarks: el valor de recompensa media (7.52 ± 2.73) puede usarse como punto de partida para comparar futuros agentes en Taxi-v3.
+- Docencia de aprendizaje por refuerzo: usar el agente como ejemplo resuelto de Q-Learning tabular para ilustrar la convergencia de la tabla Q y la diferencia entre politica epsilon-greedy y politica greedy en clase.
+- Linea base reproducible en experimentos: comparar el `mean_reward` de 7.56 +/- 2.71 con implementaciones propias de SARSA, Double Q-Learning o Expected SARSA sobre el mismo entorno y semillas.
+- Test de infraestructura de RL: verificar pipelines de carga desde el Hub, serializacion pickle y compatibilidad con versiones de Gymnasium antes de desplegar agentes mas complejos.
+- Analisis de sensibilidad a la estocasticidad: evaluar como se degrada la politica al activar `is_slippery=True`, util para estudiar robustez de politicas tabulares.
+- Generacion de trayectorias sinteticas: producir episodios etiquetados de `Taxi-v3` para entrenar o validar modelos de imitacion o de world models sobre entornos discretos.
+- Pruebas de herramientas de evaluacion: validar frameworks de RL (Stable-Baselines3, RLlib, CleanRL) contra un agente de referencia con recompensa conocida.
+- Material de divulgacion: demostracion visual del comportamiento del taxi en la cuadricula para articulos y tutoriales introductorios.
 
 ## Benchmarks y rendimiento
 
-El autor declara el siguiente resultado en la model card, sin verificacion independiente:
+Resultados declarados por el autor en la model card (no verificados, `verified: false`):
 
 | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| reinforcement-learning | Taxi-v3 | mean_reward | 7.52 ± 2.73 |
+| reinforcement-learning | Taxi-v3 | mean_reward | 7.56 +/- 2.71 |
 
-No se han publicado resultados comparativos con otros agentes en la informacion disponible. El valor de recompensa media es el unico dato de rendimiento proporcionado.
+No se han publicado en la informacion disponible otros benchmarks, curvas de aprendizaje, numero de episodios de evaluacion ni comparaciones con agentes de referencia.
 
 ## Requisitos de hardware
 
-- El modelo es extremadamente ligero: una tabla Q de tamaño reducido (500 estados × 6 acciones) almacenada en un archivo pickle.
-- No requiere GPU. Puede ejecutarse en cualquier CPU, incluso en entornos embebidos o notebooks.
-- Memoria RAM necesaria: inferior a 1 MB para la tabla Q, mas el overhead del entorno Gym.
-- Despliegue: se carga directamente con `load_from_hub` desde Hugging Face Hub, o con `pickle.load` si se descarga el archivo. No requiere frameworks de inferencia como vLLM, llama.cpp u Ollama.
-- Latencia: practicamente nula, ya que la inferencia consiste en una consulta a la tabla Q.
+- VRAM estimada para inferencia: 0 GB en GPU; el artefacto es una tabla Q en pickle que se carga en memoria RAM del proceso Python.
+- GPU recomendadas: no aplica; no se requiere aceleracion por hardware.
+- Cabe en cualquier GPU consumer y en CPU: el coste computacional por paso es una consulta a diccionario o indexacion de array.
+- Opciones de despliegue: script Python con Gymnasium y `huggingface_hub.load_from_hub`; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; en la practica, dominados por el stepping del entorno de Gymnasium, no por el agente.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de otros agentes Q-learning para Taxi-v3 en la informacion proporcionada. Existen repositorios similares en Hugging Face (por ejemplo, `Varun3003/q-Taxi-v3` y `dataLearning/q-Taxi-V3`) y en GitHub (como `yatheshl/Q-Learning-Taxi-v3`), pero no se han encontrado metricas publicadas que permitan una comparacion cuantitativa. Por tanto, la comparativa no esta disponible.
+| Modelo | Algoritmo | Entorno | Parametros | Contexto | Rendimiento declarado | Licencia |
+|---|---|---|---|---|---|---|
+| oncominglane/q-Taxi-v3 | Q-Learning tabular | Taxi-v3 | no disponible | no aplica | mean_reward 7.56 +/- 2.71 | no disponible |
+| Agentes Q-Learning de referencia en el Hub (p. ej. `ThomasSimonini/q-Taxi-v3`, `sergiopaniego/q-Taxi-v3`) | Q-Learning tabular | Taxi-v3 | no disponible | no aplica | no disponible en esta busqueda | no disponible |
+| Agentes SARSA sobre Taxi-v3 | SARSA tabular | Taxi-v3 | no disponible | no aplica | no disponible en esta busqueda | no disponible |
+
+No se dispone de datos verificados de los modelos alternativos en la informacion proporcionada; la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado exclusivamente en el entorno Taxi-v3; no es generalizable a otros problemas o entornos.
-- La recompensa media declarada (7.52 ± 2.73) no esta verificada de forma independiente y puede variar segun la semilla aleatoria o la politica de exploracion utilizada durante la evaluacion.
-- No se especifica la licencia, por lo que el uso comercial o la redistribucion pueden estar sujetos a restricciones desconocidas. Se recomienda contactar al autor antes de usarlo en produccion.
-- Al ser un agente de RL tabular, no tiene capacidades de lenguaje, razonamiento ni generacion de contenido; cualquier uso fuera del entorno Taxi-v3 es inapropiado.
-- El archivo pickle puede suponer un riesgo de seguridad si se carga desde fuentes no confiables, ya que la deserializacion de pickle puede ejecutar codigo arbitrario. Se recomienda cargarlo solo desde el repositorio oficial.
+- El `mean_reward` declarado (7.56) no esta verificado (`verified: false`) y no se documenta el protocolo de evaluacion, el numero de episodios ni la semilla.
+- La recompensa no alcanza el optimo teorico del entorno, lo que sugiere una politica no completamente convergida o entrenada con exploracion residual.
+- Ambiguedad sobre `is_slippery`: si el entrenamiento se realizo en modo determinista, el rendimiento puede caer drasticamente en la configuracion estocastica por defecto de `Taxi-v3`.
+- Ausencia total de licencia declarada: no se puede asumir permiso de uso comercial ni de redistribucion.
+- Sin documentacion de hiperparametros ni de reproducibilidad; no es posible reentrenar el agente a partir de la informacion publicada.
+- El formato pickle implica riesgos de seguridad al deserializar artefactos de origen no confiable; conviene auditar el fichero antes de cargarlo en produccion.
+- El modelo no generaliza fuera de `Taxi-v3`: la tabla Q esta indexada a los 500 estados de ese entorno concreto.
+- No apto para tareas de lenguaje, vision, codigo ni para despliegues de atencion al cliente o agentes conversacionales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oncominglane/q-Taxi-v3
-- Repositorio similar en Hugging Face (Varun3003): https://huggingface.co/Varun3003/q-Taxi-v3
-- Repositorio similar en Hugging Face (dataLearning): https://huggingface.co/dataLearning/q-Taxi-V3
-- Repositorio en GitHub (yatheshl): https://github.com/yatheshl/Q-Learning-Taxi-v3
-- Repositorio en GitHub (Mehrab-Kalantari): https://github.com/Mehrab-Kalantari/Taxi-v3-Q-Learning
+- Entorno Taxi-v3 (Gymnasium): https://gymnasium.farama.org/environments/toy_text/taxi/
+- Documentacion de `load_from_hub` (huggingface_hub): https://huggingface.co/docs/huggingface_hub/guides/download
+- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales asociados a este modelo.

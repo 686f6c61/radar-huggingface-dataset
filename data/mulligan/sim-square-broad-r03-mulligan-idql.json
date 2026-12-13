@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Datasets - Hugging Face",
-      "url": "https://huggingface.co/datasets?other=sim-square-broad",
-      "snippet": "Explore datasets powering machine learning. 37 Full-text search Edit filters Sort: Trending Active filters: sim-square-broad Clear all"
-    },
-    {
-      "title": "sim-square-broad-c03-mulligan-policy-rollouts - claru.ai",
-      "url": "https://claru.ai/datasets/mulligan-sim-square-broad-c03-mulligan-policy-rollouts",
-      "snippet": "Policy rollout dataset for the sim-square-broad task as part of the Mulligan project, containing 100 episodes of state-only simulation data used for evaluation and training."
-    },
-    {
-      "title": "mulligan/sim-square-narrow-c03-mulligan-policy-rollouts at refs/convert ...",
-      "url": "https://huggingface.co/datasets/mulligan/sim-square-narrow-c03-mulligan-policy-rollouts/tree/refs%2Fconvert%2Fparquet/default",
-      "snippet": "Datasets: Duplicated from ankile/square-01a-ours-mining-shape-beta05-r3-diagnostic-rollouts mulligan / sim-square-narrow-c03-mulligan-policy-rollouts Like 0 Follow Mulligan 1 Tasks: Robotics Modalities: Tabular Time-series Formats: parquet Size: 10K - 100K Tags: robotics lerobot mulligan sim-square-narrow Libraries: Datasets pandas Polars + 2 License: apache-2.0 Dataset card Data Studio ..."
-    },
-    {
-      "title": "sim-square-broad-c03-dagger-mulligan - Physical AI Dataset | Claru",
-      "url": "https://claru.ai/datasets/mulligan-sim-square-broad-c03-dagger-mulligan",
-      "snippet": "A simulation-based robotic manipulation dataset for the square-broad task, part of the Mulligan project with 100 episodes collected from a training-view perspective using DAgger methodology."
-    },
-    {
-      "title": "ModelIndex.ai — AI models. Prices. Providers. One index.",
-      "url": "https://modelindex.ai/",
-      "snippet": "The live index of AI models, providers, pricing, capabilities, and performance. Compare every endpoint serving every model."
-    }
-  ]
+  "sources": []
 }

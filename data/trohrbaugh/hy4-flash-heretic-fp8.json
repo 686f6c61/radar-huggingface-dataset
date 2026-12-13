@@ -5,7 +5,7 @@
   "author": "trohrbaugh",
   "url": "https://huggingface.co/trohrbaugh/Hy4-flash-heretic-FP8",
   "created_at": "2026-11-22T20:45:23.000Z",
-  "updated_at": "2026-11-22T20:50:19.000Z",
+  "updated_at": "2026-12-12T22:33:59.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 476,
+  "downloads_30d": 509,
   "trending_score": 0,
   "parameters": 220260270502,
   "parameters_human": "220.26B",

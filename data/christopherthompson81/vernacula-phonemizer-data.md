@@ -2,96 +2,88 @@
 
 ## Resumen
 
-vernacula-phonemizer-data no es un modelo de lenguaje, sino un repositorio de datos y artefactos de inferencia que alimentan al motor vernacula-phonemizer (implementado en TypeScript, C# y Rust). Contiene el arbol de datos que dicho motor lee en tiempo de ejecucion: lexicones, tablas de reglas, manifiestos y modelos ONNX cuantizados a int8 para conversion grafema-fonema (G2P) y fonemizacion a IPA. Lo publica el usuario christopherthompson81 y su relevancia es practica: actua como dependencia de datos versionada de una libreria de fonemizacion.
+vernacula-phonemizer-data no es un modelo de lenguaje, sino un repositorio de datos y artefactos auxiliares que consume el motor de conversión grafema-fonema (G2P) vernacula-phonemizer, implementado en TypeScript, C# y Rust. Contiene léxicos, tablas de reglas, manifiestos y pequeños modelos ONNX cuantizados a int8 que el motor lee en tiempo de ejecución para transcribir texto a IPA (Alfabeto Fonético Internacional).
 
-El repositorio esta pensado para clonarse o descargarse por etiqueta (tag): la revision publicada corresponde al tag `224339e8`, construida a partir del commit `224339e897c3cb5c38dc602bc48840d8546bad38` del repositorio del motor. La clave de datos se organiza como rutas dentro del repo, por ejemplo `languages/english/g2p-dict.tsv`, de modo que el motor resuelve cada recurso por ruta relativa.
+El repositorio lo mantiene christopherthompson81 y su función es empaquetar de forma versionada todos los recursos lingüísticos que necesita el fonemizador, de modo que una clave de datos como `languages/english/g2p-dict.tsv` corresponde a una ruta dentro del propio repositorio. La revisión actual está etiquetada como `2395cd31` y se construyó a partir del commit `2395cd317721f0215543370cebcbe8a9362b5dd7` del motor, por lo que se recomienda fijar la misma etiqueta en la revisión git del motor para garantizar la compatibilidad.
 
-Con un tamano de repositorio de aproximadamente 0,1 GB, el contenido es ligero y esta orientado a ejecucion en CPU. No dispone de una licencia unica: el trabajo propio del proyecto es MIT, mientras que los ficheros derivados de terceros conservan su licencia original (CC0, CC-BY, CC-BY-SA, GPL-3.0 y dos licencias a medida), declaradas fichero a fichero.
+Su relevancia radica en que concentra recursos de múltiples idiomas (entre ellos inglés, japonés y sindhi) con una política de licencias por fichero, lo que lo convierte en una pieza crítica para pipelines de síntesis de voz, reconocimiento de habla y herramientas de pronunciación que necesiten una capa G2P reproducible y auditable. El tamaño del repositorio es de aproximadamente 0,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo transformer de lenguaje; incluye modelos ONNX int8 de etiquetado G2P, ademas de lexicones y tablas de reglas) |
+| Arquitectura | Repositorio de datos con modelos ONNX int8 para G2P; no es un modelo de lenguaje |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | int8 (modelos ONNX) |
-| Idiomas soportados | parcialmente documentado: ingles, japones (`languages/japanese/`), sindhi (`languages/sindhi/`); listado completo no disponible |
-| Licencia | per-file: MIT para el trabajo propio; CC0, CC-BY, CC-BY-SA, GPL-3.0 y dos licencias a medida en ficheros derivados de terceros |
-| Formato de pesos | ONNX (int8) junto con TSV/TXT de lexicones, tablas de reglas y manifiestos |
-| Tamano del repositorio | 0,1 GB |
-| Revision publicada | tag `224339e8` (commit del motor `224339e897c3cb5c38dc602bc48840d8546bad38`) |
-| Fecha de creacion | 2026-10-10 |
-| Fecha de actualizacion | 2026-10-10 |
-| Descargas y likes | 0 descargas, 0 likes |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | int8 (modelos ONNX incluidos, p. ej. `sd-g2p-tagger.int8.onnx`) |
+| Idiomas soportados | inglés, japonés, sindhi (mencionados explícitamente); conjunto completo no disponible |
+| Licencia | per-file (MIT para el trabajo propio; CC0, CC-BY, CC-BY-SA, GPL-3.0 y dos licencias a medida en ficheros derivados) |
+| Formato de pesos | ONNX int8, TSV, TXT y manifiestos |
+| Tamano del repositorio | ~0,1 GB |
+| Version | etiqueta `2395cd31` |
+| Descargas | 0 |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no define ni entrena una arquitectura propia. Su contenido es una mezcla heterogenea de recursos: (1) modelos ONNX cuantizados a int8 que actuan como etiquetadores G2P, por ejemplo `languages/sindhi/sd-g2p-tagger.int8.onnx`; (2) lexicones en texto plano, como `languages/english/g2p-dict.tsv`, `languages/japanese/readings.tsv` o `languages/sindhi/sindhi-lexicon.tsv`; (3) tablas de reglas y ficheros auxiliares (`fallback.tsv`, `adverbs.txt`); y (4) manifiestos que describen como el motor debe cargar cada recurso.
+El repositorio no entrena un modelo en el sentido habitual. Su contenido son artefactos de datos: léxicos en TSV, tablas de reglas, manifiestos de configuración y clasificadores G2P exportados a ONNX con cuantización int8. Estos artefactos los consume el motor vernacula-phonemizer en sus implementaciones TypeScript, C# y Rust, que los carga en tiempo de ejecución según la clave de datos solicitada.
 
-No se dispone de informacion sobre el procedimiento de entrenamiento de los modelos ONNX incluidos (numero de tokens, composicion del dataset, uso de RLHF/DPO u otras tecnicas). Tampoco se documentan innovaciones tecnicas de decodificacion o atencion. El aspecto tecnico destacable es el enfoque de distribucion: el repositorio actua como dependencia de datos versionada por tag, de forma que el motor y sus datos se fijan a la misma revision de git, lo que facilita la reproducibilidad de la fonemizacion. Ademas, la organizacion por fichero permite mezclar procedencias con licencias distintas bajo un esquema per-file.
+La organización interna separa los recursos por idioma (por ejemplo `languages/english/`, `languages/japanese/`, `languages/sindhi/`). Algunos idiomas combinan léxico y etiquetador neuronal (el sindhi incluye `sindhi-lexicon.tsv` y `sd-g2p-tagger.int8.onnx`), mientras que otros se apoyan en diccionarios y ficheros de respaldo (`readings.tsv`, `fallback.tsv`, `adverbs.txt` en japonés). No se dispone de información sobre el proceso de entrenamiento de los modelos ONNX, el volumen de datos empleado ni las técnicas de optimización aplicadas más allá de la cuantización a int8.
 
 ## Capacidades
 
-- Conversion grafema-fonema (G2P) y fonemizacion a IPA, segun los tags del repositorio (`phonemizer`, `g2p`, `ipa`).
-- Cobertura lexica mediante diccionarios y lexicones por idioma: ingles, japones y sindhi aparecen explicitamente en la documentacion.
-- Etiquetado G2P neuronal mediante modelos ONNX int8 que pueden ejecutarse sin GPU.
-- Resolucion de pronunciacion por reglas y por fallback, con tablas de reglas y ficheros `fallback.tsv`.
-- Integracion en tiempo de ejecucion desde tres lenguajes: TypeScript, C# y Rust (los motores declarados por el autor).
-- Generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling y agentes: no aplica, no es un modelo de lenguaje.
-- Capacidades multilingues: limitadas a los idiomas cubiertos por los datos incluidos; el listado completo no esta disponible en la informacion proporcionada.
+- Conversión grafema-fonema (G2P) a representación IPA para los idiomas cubiertos por el repositorio.
+- Suministro de léxicos de pronunciación en formato TSV para consulta directa.
+- Tablas de reglas y ficheros de respaldo para resolver palabras fuera de léxico.
+- Clasificación/etiquetado fonético mediante modelos ONNX int8 (por ejemplo, el etiquetador de sindhi).
+- Soporte multiidioma con recursos separados por idioma.
+- Integración con tres implementaciones del motor (TypeScript, C# y Rust).
+- Versionado reproducible mediante etiquetas que se fijan al commit del motor.
+- No incluye generación de texto, razonamiento, código, visión, tool calling ni capacidad de agentes.
 
 ## Casos de uso
 
-- Sintesis de voz (TTS) en produccion: el motor consume los lexicones y modelos ONNX de este repositorio para convertir texto de entrada en secuencias de fonemas IPA, que alimentan a un sintetizador neuronal. La ruta de datos por idioma permite cargar solo el subconjunto necesario.
-- Reconocimiento automatico del habla (ASR) con lexico fonetico: los ficheros de pronunciacion sirven como lexico de decodificacion para alinear fonemas con unidades acusticas en un decodificador.
-- Aplicaciones de lectura asistida y aprendizaje de idiomas: el pipeline texto a IPA permite mostrar la pronunciacion de una palabra o frase, util en herramientas de ensenanza de ingles, japones o sindhi.
-- Preprocesado de corpus linguisticos: investigacion en fonetica y linguistica computacional que necesita transcripciones IPA consistentes y versionadas para reproducir experimentos.
-- Integracion en aplicaciones de escritorio o moviles multiplataforma: al existir motores en TypeScript, C# y Rust y modelos ONNX int8, el paquete se puede embeber en aplicaciones sin dependencia de GPU ni de servicios externos.
-- Busqueda y recuperacion por similitud fonetica: indexar contenidos por su forma fonetica (IPA) permite recuperar nombres propios o terminos con ortografias variables.
-- Normalizacion de pronunciacion en asistentes de voz: unificar la salida fonetica antes de enviarla al TTS evita discrepancias entre idiomas y fuentes lexicas.
+- Síntesis de voz (TTS): el motor puede obtener la transcripción IPA de cada palabra antes de alimentar el sintetizador, usando los léxicos y reglas de este repositorio para idiomas como inglés o japonés.
+- Reconocimiento automático del habla (ASR): conversión de transcripciones ortográficas a fonemas para alinear léxicos de pronunciación y modelos acústicos.
+- Herramientas de aprendizaje de idiomas: generación de transcripciones IPA de palabras y frases para aplicaciones de pronunciación, apoyándose en los diccionarios incluidos.
+- Procesamiento de sindhi: uso del léxico y del etiquetador ONNX int8 para obtener fonemas de texto en sindhi en aplicaciones de accesibilidad o transcripción.
+- Diccionarios y correctores de pronunciación: consulta directa de `g2p-dict.tsv` y ficheros de respaldo para validar o sugerir pronunciaciones.
+- Pipelines de investigación lingüística: reproducción exacta de experimentos fijando la etiqueta `2395cd31` junto al commit del motor, lo que permite auditar qué recursos se usaron en cada ejecución.
+- Despliegue embebido: los modelos ONNX int8 y los ficheros TSV son ligeros y aptos para entornos con recursos limitados donde no cabe un modelo grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de precision de fonemizacion (por ejemplo, tasa de error a nivel de palabra o de fonema), ni comparaciones con otros sistemas G2P.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: los modelos incluidos estan cuantizados a int8 y estan pensados para ejecucion en CPU; no se especifican requisitos de VRAM. No disponible.
-- GPU recomendadas: no disponible. Por el tipo de artefacto (ONNX int8 de etiquetado G2P) no se anticipa necesidad de GPU, pero el autor no publica requisitos.
-- Compatibilidad con GPU de consumo: no disponible. El uso previsto es inferencia en CPU.
-- Almacenamiento: aproximadamente 0,1 GB para el arbol de datos completo; puede reducirse cargando solo los idiomas necesarios.
-- Opciones de despliegue: ONNX Runtime para los ficheros `.onnx`; el arbol de datos se consume mediante los motores del repositorio vernacula-phonemizer en TypeScript, C# y Rust. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de artefacto).
-- Latencia y throughput: no disponible. No se publican mediciones.
+- VRAM estimada: no disponible; los modelos ONNX int8 incluidos son pequeños y no requieren GPU dedicada en la mayoría de casos.
+- GPU recomendadas: no disponible; la inferencia G2P con modelos int8 puede ejecutarse en CPU.
+- GPU de consumo: previsiblemente compatible con cualquier GPU de consumo o incluso solo CPU, aunque no se aportan cifras oficiales.
+- Opciones de despliegue: el repositorio está pensado para el motor vernacula-phonemizer (TypeScript, C# y Rust); también puede consumirse con ONNX Runtime para los ficheros `.onnx`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparacion en la informacion proporcionada. Los sistemas de la misma categoria (conversion grafema-fonema y fonemizacion a IPA) incluyen herramientas como eSpeak NG, gruut/Phonemizer, DeepPhonemizer o Epitran, pero no se han facilitado parametros, contexto, rendimiento ni licencia de estos para establecer una comparacion verificable.
-
-| Sistema | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| vernacula-phonemizer-data | no disponible | no aplica | no disponible | per-file (MIT y otras) | Hugging Face, tag `224339e8` |
-| Alternativas de la categoria (eSpeak NG, gruut/Phonemizer, DeepPhonemizer, Epitran) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+No se dispone de información sobre alternativas comparables en la documentación proporcionada. Se puede mencionar como referencia genérica la familia de herramientas G2P (por ejemplo, eSpeak NG o Epitran), pero no se aportan datos de parámetros, contexto ni rendimiento que permitan una comparación rigurosa; por tanto, se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes. Cualquier ficha orientada a LLM no aplica.
-- Licencia no unificada: la redistribucion exige respetar los terminos fichero a fichero recogidos en `LICENSES/PROVENANCE.md` y los sidecars `*.PROVENANCE.md`. El uso comercial debe revisarse caso por caso, ya que hay ficheros bajo GPL-3.0 y dos licencias a medida.
-- Atribuciones obligatorias por nombre: el paquete usa los ficheros de diccionario JMdict/EDICT y KANJIDIC, propiedad del Electronic Dictionary Research and Development Group (CC-BY-SA 4.0). El lexico sindhi procede del Sindhi Open Lexicon de SindhiLanguage.org, preparado por Amar Fayaz Buriro.
-- Riesgo de errores de pronunciacion: al combinar lexicones, reglas y un modelo G2P de fallback, las palabras fuera de vocabulario o los nombres propios pueden fonemizarse de forma incorrecta. No se publican tasas de error.
-- Cobertura de idiomas incompleta en la documentacion: solo se mencionan explicitamente ingles, japones y sindhi; el listado completo y el estado de cada idioma no estan disponibles.
-- Cobertura lexica y de reglas desconocida: no se indica el tamano de vocabulario ni el numero de reglas por idioma.
-- Dependencia de version: el motor debe fijarse a la misma revision de git que los datos (tag `224339e8`); desajustes entre motor y datos pueden romper la carga de recursos.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Fecha de creacion futura respecto a la fecha habitual de consulta (2026-10-10), dato que conviene verificar en la plataforma.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones en lenguaje natural.
+- La licencia no es única: cada fichero conserva su licencia de origen (CC0, CC-BY, CC-BY-SA, GPL-3.0 y dos licencias a medida), lo que obliga a revisar `LICENSES/PROVENANCE.md` y los sidecars `*.PROVENANCE.md` antes de redistribuir.
+- Atribuciones obligatorias por nombre: los ficheros de japonés derivan de JMdict/EDICT y KANJIDIC (EDRDG, CC-BY-SA 4.0) y el léxico de sindhi procede de SindhiLanguage.org, preparado por Amar Fayaz Buriro; deben respetarse en cualquier redistribución.
+- La licencia GPL-3.0 en ficheros derivados puede condicionar el uso comercial o la integración en productos propietarios.
+- Cobertura idiomática limitada a los idiomas incluidos; no se documenta una lista completa.
+- Sin descargas ni likes: no hay evidencia de uso en producción ni de validación por la comunidad.
+- La calidad de la transcripción depende de los léxicos y reglas de cada idioma; no se aportan métricas de precisión (por ejemplo, tasa de error de fonema).
+- Es necesario fijar la etiqueta `2395cd31` para garantizar la compatibilidad con el motor; mezclar revisiones puede provocar fallos de carga.
+- No se especifican sesgos, riesgos de alucinación ni limitaciones de contexto porque no aplican a un repositorio de datos G2P.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/christopherthompson81/vernacula-phonemizer-data
-- Motor vernacula-phonemizer (GitHub): https://github.com/christopherthompson81/vernacula-phonemizer
-- Declaracion de procedencia y licencias por fichero: https://huggingface.co/christopherthompson81/vernacula-phonemizer-data/blob/224339e8/LICENSES/PROVENANCE.md
-- Licencia del Electronic Dictionary Research and Development Group (EDRDG): https://www.edrdg.org/edrdg/licence.html
-- Sindhi Open Lexicon, SindhiLanguage.org: https://sindhilanguage.org/
-
-Nota: los resultados de busqueda web facilitados corresponden a paginas de inicio de sesion de Gmail y no guardan relacion con el modelo, por lo que no se incluyen como enlaces relevantes.
+- Motor vernacula-phonemizer: https://github.com/christopherthompson81/vernacula-phonemizer
+- Fichero de procedencia de licencias: https://huggingface.co/christopherthompson81/vernacula-phonemizer-data/blob/2395cd31/LICENSES/PROVENANCE.md
+- Licencia EDRDG (JMdict/EDICT, KANJIDIC): https://www.edrdg.org/edrdg/licence.html
+- Sindhi Open Lexicon: https://sindhilanguage.org/

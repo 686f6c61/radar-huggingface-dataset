@@ -2,107 +2,100 @@
 
 ## Resumen
 
-youcoded/swipe-typing (denominado "T1" en la model card) es una red neuronal pequena que convierte el trazo de un dedo sobre un teclado en pantalla en una lista ordenada de palabras candidatas. No es un modelo de lenguaje: es un decodificador de gestos de deslizamiento para el teclado Swipe Keyboard, un complemento de escritura por gestos y prediccion de palabras para el teclado en pantalla de KDE Plasma. Lo desarrolla Destin Moss a traves de youcoded.ai y se publica con licencia MIT.
+swipe-typing es una red neuronal pequena y totalmente offline que interpreta el trazo de un dedo sobre un teclado en pantalla y estima por que teclas ha pasado. Desarrollada por Destin Moss a traves de youcoded.ai en 2026, se publica como un unico fichero binario de 2,1 MB (`swipe-model.bin`) con unos 529.000 parametros en float32. No es un modelo de lenguaje: emite probabilidades sobre teclas, no sobre palabras, y necesita un diccionario y un paso de busqueda para convertir un gesto en una lista de palabras candidatas.
 
-La arquitectura es una pila de dos capas convolucionales 1D (96 canales, kernel 5) seguida de una GRU bidireccional de 2 capas con 128 unidades ocultas y una "pointer head" de 32, entrenada con la perdida CTC sobre la secuencia de teclas que el dedo atraviesa. Son aproximadamente 529.000 parametros en un archivo de 2,1 MB (2.115.260 bytes) en float32, con 64 pasos temporales de 8 caracteristicas cada uno. La entrada son posiciones, no indices de teclas, lo que permite usar los mismos pesos con QWERTY, AZERTY, QWERTZ o un teclado espanol con enie.
+Su relevancia practica esta en el nicho de teclados para escritorio: un motor de deslizamiento que corre en CPU sin bibliotecas de aprendizaje automatico, con unos 3,5 ms por trazo en un solo hilo, y que sirve para ingles, espanol, frances y aleman con cualquier distribucion de teclas (QWERTY, AZERTY, QWERTZ o teclados espanoles). Es el unico motor de deslizamiento del complemento Swipe Keyboard para el teclado en pantalla de KDE Plasma desde la version 0.5.0, en sustitucion del motor de FUTO.
 
-Su relevancia es practica: inferencia en dispositivo a unos 3,5 ms por trazo en un solo hilo de CPU, sin dependencias de librerias de aprendizaje automatico y sin enviar datos del usuario. En el banco bench-2000 (2.000 trazos reales en ingles) acierta la primera opcion el 90,40 % de las veces, 2,9 puntos por debajo del motor de FUTO, que sigue siendo el motor por defecto del teclado; este modelo es una alternativa opt-in.
+La arquitectura combina dos capas convolucionales, una GRU bidireccional de dos capas y un pequeno scorer compartido que puntua cada tecla a partir del desplazamiento del dedo respecto a ella, lo que permite reutilizar los mismos pesos con geometrias de teclado distintas. La licencia es MIT, lo que facilita su integracion en proyectos comerciales y de codigo abierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | 2 capas convolucionales 1D (96 canales, kernel 5) + GRU bidireccional de 2 capas (128 ocultas) + pointer head de 32; entrenada con perdida CTC. No es un transformer |
-| Parametros totales | Aproximadamente 529.000 |
+| Arquitectura | CNN (2 capas convolucionales de 96 canales, kernel 5) + GRU bidireccional de 2 capas (128 unidades ocultas) + scorer compartido de teclas; entrenamiento con CTC |
+| Parametros totales | Aproximadamente 529.000 numeros (float32) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 64 pasos temporales por trazo, remuestreados por longitud de arco, con 8 caracteristicas por paso; contexto de frase mediante prior n-gram de palabras anteriores (ventana no disponible) |
-| Tipos de cuantizacion | float32 en el archivo publicado; el formato declara admitir float16 (campo data type = 1). No hay GGUF ni cuantizacion por bloques |
-| Idiomas soportados | Ingles, espanol, frances y aleman, con un unico modelo para los cuatro |
+| Longitud de contexto | No disponible (la entrada es un trazo remuestreado a 64 pasos temporales con 8 caracteristicas cada uno) |
+| Tipos de cuantizacion | No disponible (el fichero distribuido es float32) |
+| Idiomas soportados | Ingles, espanol, frances, aleman |
 | Licencia | MIT |
-| Formato de pesos | `swipe-model.bin`, formato propio SKNN version 1, little-endian, cargado por un runner C++ propio (`engine/src/swipe_net.cpp`); no safetensors ni GGUF |
-| Tamano del archivo | 2.115.260 bytes (2,1 MB) |
-| Entrada por paso | x, y, dx, dy, logaritmo del tiempo transcurrido, fraccion del trazo completada, longitud del paso y logaritmo de la longitud del trazo |
-| Velocidad | Aproximadamente 3,5 ms por trazo en un hilo de CPU (build `-O3`, escritorio con carga) |
+| Formato de pesos | Binario propio (`swipe-model.bin`, 2.115.260 bytes); no se distribuye en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La red procesa la traza como una secuencia: dos capas convolucionales 1D de 96 canales y kernel 5 extraen patrones locales sobre 64 pasos temporales remuestreados por longitud de arco, y una GRU bidireccional de 2 capas con 128 unidades modela la dependencia temporal. La salida no es un vocabulario de palabras, sino una puntuacion por tecla: en cada paso, una pequena red compartida ("pointer head", anchura 32) puntua cada tecla a partir del desplazamiento del dedo respecto a esa tecla medido en anchos de tecla, mas el tamano de la tecla. El entrenamiento usa la perdida CTC (Graves et al., 2006) sobre la secuencia de teclas atravesadas, lo que evita la necesidad de alineamientos manuales entre trazo y palabra.
+La red procesa el trazo del dedo remuestreado por longitud de arco a 64 pasos, cada uno con 8 caracteristicas (x, y, dx, dy, logaritmo del tiempo transcurrido, fraccion del trazo completada, longitud del paso y logaritmo de la longitud total del trazo), junto con los rectangulos de las teclas activas. Dos capas convolucionales de 96 canales y kernel 5 extraen patrones locales, una GRU bidireccional de dos capas con 128 unidades modela la secuencia y un scorer compartido puntua cada tecla en cada paso temporal a partir del desplazamiento del dedo respecto a la tecla (en anchos de tecla) y del tamano de esta. Esa comparticion de pesos es lo que permite usar el mismo modelo con QWERTY, AZERTY, QWERTZ y distribuciones espanolas. El entrenamiento usa perdida CTC sobre la secuencia de teclas atravesadas, optimizador AdamW, ciclo unico de learning rate, 30 epocas, batch de 512, dropout de 0,2 y aumentacion aleatoria de geometria de teclas, velocidad y posicion del trazo; el entrenamiento completo tarda unos 16 minutos en una NVIDIA RTX 4070 Super.
 
-La decodificacion a palabras se hace fuera de la red: una busqueda en haz sobre un trie de secuencias de teclas construido a partir de un lexico verificado, puntuando cada candidata como evidencia de la red + frecuencia de la palabra + prior n-gram de la frase cuando se conocen las palabras previas + una comprobacion geometrica cruzada aportada por un decodificador clasico de coincidencia de forma, mezclada con peso 40. Los ajustes usados en los resultados publicados son peso de frecuencia 0,06, peso geometrico 40 y anchura de haz 48. Los datos de entrenamiento proceden de las colecciones publicas de trazos de FUTO (`swipe-1` split de entrenamiento, y `swipe-2` a `swipe-5`), con trazos reales en QWERTY ingles y, en `swipe-5`, trazos reales en aleman, frances y espanol sobre sus propios layouts. El numero de trazos de entrenamiento, el numero de epochs y la composicion exacta del lexico no estan disponibles en la informacion proporcionada; no se menciona RLHF ni DPO (no aplica a este tipo de modelo).
+Los datos proceden de las colecciones publicas de FUTO (licencia MIT, copyright 2025): unas 317.000 pasadas reales del 35% de las sesiones de las colecciones 1 a 4, el conjunto `dev` de FUTO (unas 47.600 pasadas en ingles tras reservar sesiones de validacion) y toda la coleccion 5, que incluye pasadas reales en frances, aleman y espanol sobre sus propias distribuciones (repetida tres veces). Se anaden 100.000 pasadas sinteticas por idioma para espanol, frances y aleman generadas con un script propio; no se uso ingles sintetico. El split de test de FUTO (incluidas las rebanadas `bench-2000` y `test-extra-10000`) y las sesiones de validacion quedaron fuera del entrenamiento, con una comprobacion que no encontro solapamiento (56.005 claves de pasada y 768 sesiones comparadas). No se reutilizo codigo ni pesos de FUTO: la red y el codigo son propios, escritos a partir de metodos publicados (CTC, decodificacion de gestos restringida por lexico, SHARK2). Los conjuntos de gestos de HeliBoard (CC BY-SA) se usaron solo para pruebas.
 
 ## Capacidades
 
-- Decodificacion de trazos de deslizamiento a una lista ordenada de palabras candidatas, con probabilidades por tecla convertidas en palabras mediante busqueda en haz sobre lexico.
-- Independencia de layout: al puntuar teclas por posicion relativa y tamano, los mismos pesos sirven para QWERTY, AZERTY, QWERTZ y teclados espanoles con enie.
-- Uso de contexto de frase: incorpora un prior n-gram sobre las palabras anteriores cuando el teclado las suministra.
-- Fusion con un decodificador geometrico clasico (peso 40) para desempatar y corregir formas.
-- Multilingue en un solo archivo: ingles, espanol, frances y aleman.
-- Inferencia en dispositivo, sin red ni telemetria por defecto; el teclado no registra trazos salvo que el usuario active un grabador independiente opt-in.
-- Degradacion controlada: si falta el archivo, esta danado o el resultado es vacio, responde solo el decodificador geometrico.
-- No soporta generacion de texto libre, tool calling, function calling, agentes, razonamiento multi-paso, vision general, audio ni reconocimiento de escritura a mano.
+- Reconocimiento de deslizamiento sobre teclado en pantalla: dado un trazo (x, y, tiempo) y los rectangulos de las teclas, devuelve probabilidades por tecla en 64 pasos temporales.
+- Funcionamiento offline y en dispositivo: no requiere red ni bibliotecas de aprendizaje automatico; la inferencia es C++20 plano con Qt 6 Core 6.8+ solo para Unicode.
+- Multilingue: un unico modelo cubre ingles, espanol, frances y aleman.
+- Independiente de la distribucion: los mismos pesos funcionan con QWERTY, AZERTY, QWERTZ y teclados espanoles.
+- Integracion con busqueda lexica: el motor del proyecto combina las probabilidades de teclas con una busqueda en haz sobre un trie del diccionario, frecuencia de palabra, un prior de frase cuando se conocen palabras previas y una comprobacion clasica de forma (SHARK2).
+- Degradacion controlada: si falta el fichero del modelo o esta danado, el motor cae al decodificador de coincidencia de forma unicamente.
+- No soporta tool calling, agentes, generacion de texto, vision, audio ni razonamiento multi-paso; no es un modelo de lenguaje.
+- No sirve para escritura a mano ni otros gestos distintos del deslizamiento sobre teclas.
 
 ## Casos de uso
 
-- Teclado en pantalla de KDE Plasma: integracion como motor alternativo opt-in del complemento Swipe Keyboard, activado por el usuario mediante un archivo `own-engine`, manteniendo el motor de FUTO como predeterminado.
-- Dispositivos de bajos recursos y embebidos: 2,1 MB de pesos y unos 3,5 ms por trazo en un solo hilo de CPU permiten ejecutarlo en Raspberry Pi, portatiles modestos o terminales ARM sin GPU.
-- Teclados con layouts no estandar: al depender de posiciones y no de indices de tecla, un teclado AZERTY, QWERTZ o una variante espanola con enie reutiliza el mismo binario sin reentrenar.
-- Entrada por gestos en entornos sin conectividad o con requisitos de privacidad: toda la inferencia ocurre en el dispositivo y no se envian trazos a ningun servidor.
-- Aplicaciones de accesibilidad: como capa de decodificacion de entrada gestual para usuarios que no pueden teclear pulsando teclas, con fallback geometrico garantizado si el modelo falla.
-- Reduccion del tamano de distribucion en suites multilingues: un unico archivo cubre cuatro idiomas, en lugar de un modelo por lengua.
-- Investigacion y reentrenamiento: el formato SKNN documenta cabecera y tensores, y el runner C++ valida los campos, por lo que se puede variar el tamano de la red sin tocar el codigo de carga.
-- Base para comparativas de decodificacion de swipe: el codigo, los scripts y el banco bench-2000 permiten reproducir la medicion frente al motor de FUTO o a decodificadores clasicos.
+- Teclados en pantalla de escritorio: el caso principal es el complemento Swipe Keyboard para KDE Plasma, que usa este modelo como unico motor de deslizamiento desde la version 0.5.0; la inferencia en CPU a unos 3,5 ms por trazo permite respuesta interactiva sin GPU.
+- Integracion en teclados virtuales de otros entornos: cualquier teclado que pueda exponer la traza del dedo y los rectangulos de las teclas puede llamar al motor C++ y obtener candidatos ordenados; la licencia MIT elimina friccion legal.
+- Escritura en multiples idiomas con un solo binario: aplicaciones que necesitan deslizamiento en ingles, espanol, frances y aleman pueden distribuir un unico fichero de 2,1 MB en lugar de un motor por idioma.
+- Dispositivos con recursos limitados: al ocupar 2,1 MB y ejecutarse en un hilo de CPU sin dependencias de ML, encaja en equipos modestos, entornos embebidos o terminales ligeros donde no cabe un motor neuronal mayor.
+- Sustitucion de motores propietarios en proyectos de codigo abierto: sirve como alternativa con licencia permisiva al motor de FUTO en distribuciones que exigen componentes totalmente abiertos.
+- Pruebas y validacion de teclados: los conjuntos de gestos de HeliBoard y el split de test de FUTO permiten evaluar la precision del decodificador al cambiar distribuciones o diccionarios.
+- Investigacion sobre decodificacion de gestos: la combinacion de CTC, busqueda en haz sobre trie y coincidencia de forma (SHARK2) es una base reproducible para experimentar con aumentacion de datos y geometrias de teclado.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor en el model-index, no verificados de forma independiente:
 
-| Benchmark | Metrica | Resultado | Referencia comparativa | Verificado |
-|---|---|---|---|---|
-| bench-2000: 2.000 trazos reales en ingles, split de test MIT de FUTO | Primer acierto correcto, todos los trazos | 90,40 % | 93,32 % del motor de FUTO (2,9 puntos de diferencia) | No |
-| bench-2000: 2.000 trazos reales en ingles, split de test MIT de FUTO | Palabra correcta en el top 3, todos los trazos | 94,95 % | No disponible | No |
+| Tarea | Conjunto de evaluacion | Metrica | Valor |
+|---|---|---|---|
+| Decodificacion de deslizamiento, ingles, primer acierto (todas las pasadas, solo el modelo) | bench-2000 (2.000 pasadas reales en ingles, split de test MIT de FUTO) | Accuracy | 90,4% |
+| Decodificacion de deslizamiento, ingles, palabra correcta en el top 3 (todas las pasadas, solo el modelo) | bench-2000 (2.000 pasadas reales en ingles, split de test MIT de FUTO) | Accuracy | 94,95% |
 
-No se han publicado resultados de benchmarks para espanol, frances o aleman en la informacion disponible, ni comparacion con Gboard (el autor indica explicitamente que la escritura por deslizamiento de Gboard no se midio).
+La model card senala ademas que en ingles el modelo queda 1 o 2 puntos por detras del motor de FUTO en primer acierto; no se proporcionan cifras completas de esa comparacion.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; los pesos en float32 ocupan unos 2 MB y la inferencia se ejecuta en CPU.
-- GPU recomendadas: ninguna. El runner es C++ plano, sin librerias de aprendizaje automatico ni kernels acelerados documentados.
-- Cabe en cualquier CPU consumer, incluidos portatiles de gama baja, SoCs ARM y placas tipo Raspberry Pi.
-- Despliegue: runner propio del proyecto (`engine/src/swipe_net.cpp`) integrado en el teclado; no hay soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia: aproximadamente 3,5 ms por trazo en un solo hilo con build `-O3` en un escritorio con carga, lo que equivale a unos 285 trazos por segundo por hilo.
-- Throughput con varios hilos y coste desagregado entre red y busqueda en haz: no disponible.
+- VRAM: no aplica; el modelo esta pensado para CPU. El fichero ocupa 2,1 MB en disco y unos 529.000 numeros en float32 en memoria.
+- GPU: no necesaria para inferencia. El entrenamiento de referencia se hizo en una NVIDIA RTX 4070 Super en unos 16 minutos.
+- GPU de consumo: irrelevante para el despliegue; cualquier CPU moderna basta.
+- Despliegue: motor C++20 propio (`engine/src/swipe_net.cpp` para la red y `engine/src/swipe_beam.cpp` para la busqueda), con Qt 6 Core 6.8+ solo para Unicode. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia: aproximadamente 3,5 ms por pasada en un solo hilo de CPU, segun el autor.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Primer acierto (bench-2000) | Top-3 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| youcoded/swipe-typing (T1) | Conv 1D + BiGRU + CTC, con decodificacion por haz sobre lexico | ~529.000 | 90,40 % | 94,95 % | MIT | Publico en Hugging Face; motor opt-in del teclado |
-| Motor de FUTO | No disponible | No disponible | 93,32 % | No disponible | No disponible | Motor por defecto del teclado Swipe Keyboard |
-| Decodificador geometrico del mismo proyecto | Clasico, sin red neuronal | 0 | No disponible | No disponible | MIT (repositorio del proyecto) | Integrado como fallback |
-| Gboard (deslizamiento) | Propietario | No disponible | No medido | No disponible | Propietaria | Comercial, no evaluable en abierto |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| youcoded/swipe-typing | Unos 529.000 | No aplica (trazo de 64 pasos) | en, es, fr, de | MIT | Motor de deslizamiento en CPU, 3,5 ms por trazo; 90,4% de primer acierto en bench-2000 |
+| Motor de deslizamiento de FUTO | No disponible | No disponible | No disponible | No disponible | Referencia usada por el autor; segun la model card supera a swipe-typing en 1 o 2 puntos en primer acierto en ingles |
+| Decodificador de forma SHARK2 | No disponible | No aplica | Depende del lexico | No disponible | Metodo clasico de coincidencia de forma integrado como comprobacion cruzada en el motor de este proyecto |
 
-La comparacion directa solo es posible frente al motor de FUTO, y unicamente en ingles: el autor no publica cifras de Gboard ni de otros teclados de deslizamiento.
+No se dispone de datos publicos suficientes para comparar parametros, contexto y rendimiento con otros motores neuronales de deslizamiento.
 
 ## Limitaciones y advertencias
 
-- Solo puede devolver palabras presentes en el lexico verificado; cualquier palabra ausente de la lista es un fallo garantizado.
-- En ingles esta 2,9 puntos por debajo del motor de FUTO (90,40 % frente a 93,32 % en primera opcion), y el autor lo califica como "todavia no tan preciso"; su uso es opt-in.
-- Las metricas son declaradas por el autor y no estan verificadas de forma independiente (campo `verified: false` en la model-index).
-- No hay resultados publicados en espanol, frances ni aleman, a pesar de que el modelo declara esos idiomas.
-- El archivo `.bin` no incluye checksum interno: la integridad depende del SHA-256 fijado en el teclado (`941272a7017229a73e07d1c0bd766757e739174db3a42fb622c26256b8c46110`). Una discrepancia hace que el motor entre en modo solo geometria.
-- Formato de pesos propietario: requiere el runner C++ del proyecto; no hay conversion documentada a safetensors, GGUF u ONNX.
-- El rendimiento depende de la calidad del lexico y del modelo n-gram, cuya composicion y tamano no estan disponibles.
-- El entrenamiento se apoya en las colecciones de trazos de FUTO, por lo que puede heredar sesgos hacia los dispositivos, tamanos de teclado y patrones de usuario presentes en esas colecciones; no se documentan analisis de sesgo.
-- Uso no previsto: entrada sensible a seguridad, identificacion de personas o cualquier fin que almacene o transmita los trazos del usuario.
-- El codigo vive en una rama de desarrollo (`feature/179-engine-in-keyboard`); el formato y la API pueden cambiar antes de su fusion en la rama principal.
-- Repositorio con 0 descargas y 1 "like" en el momento de la ficha: validacion externa practicamente nula.
+- No es un decodificador de palabras por si solo: emite probabilidades sobre teclas y requiere un diccionario y un paso de busqueda para producir palabras; todas las respuestas son palabras del diccionario cargado.
+- Solo admite deslizamiento sobre teclas; no sirve para escritura a mano ni otros gestos.
+- En ingles queda 1 o 2 puntos por detras del motor de FUTO en primer acierto, segun el propio autor.
+- Los resultados de bench-2000 estan declarados por el autor y marcados como no verificados; no hay evaluacion independiente publicada.
+- El autor no registro la linea de comandos exacta ni las intensidades de aumentacion de la ejecucion distribuida (la semilla por defecto del script es 1), lo que limita la reproducibilidad exacta del entrenamiento.
+- Los datos de entrenamiento incluyen pasadas sinteticas para espanol, frances y aleman, lo que puede introducir sesgos respecto a trazos reales en esos idiomas; el ingles se entreno solo con datos reales.
+- Riesgo de sesgo ligado a la composicion del corpus de FUTO: distribucion de usuarios, dispositivos y estilos de trazo no documentada en detalle.
+- Alucinacion en sentido estricto no aplica, pero el decodificador puede devolver palabras plausibles del diccionario que no correspondan al trazo cuando la senal es ambigua; la comprobacion de forma y el prior de frase mitigan el problema.
+- La licencia MIT permite uso comercial sin restricciones adicionales, pero los conjuntos de datos de FUTO tienen su propia licencia MIT con copyright de 2025 y los conjuntos de HeliBoard son CC BY-SA y se usaron solo para pruebas.
+- Dependencia de un diccionario y, opcionalmente, de un modelo n-grama de frase para obtener buenos resultados; sin ellos la calidad cae al decodificador de forma.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/youcoded/swipe-typing
-- Codigo, scripts y tests (rama de desarrollo): https://github.com/itsdestin/swipe-keyboard/tree/feature/179-engine-in-keyboard
-- Pagina de metodos (copia publicada en el repo del modelo): https://huggingface.co/youcoded/swipe-typing/blob/main/METHODS.md
-- Colecciones publicas de trazos de FUTO: https://swipe.futo.org
-- youcoded.ai (autor): https://youcoded.ai
-- Articulo de CTC, Graves et al., 2006: https://www.cs.toronto.edu/~graves/icml_2006.pdf
-- Nota sobre la busqueda web: los resultados devueltos correspondian unicamente a portada y secciones de BBC News, sin relacion con el modelo; no se han incluido por no ser relevantes.
+- Proyecto Swipe Keyboard: https://github.com/itsdestin/swipe-keyboard
+- Dataset de FUTO: https://huggingface.co/datasets/futo-org/swipe.futo.org
+- Sitio del autor: https://youcoded.ai
+- Conjuntos de gestos de HeliBoard (solo pruebas): no disponible como enlace directo en la informacion proporcionada
+- Paper de CTC, decodificacion de gestos restringida por lexico y SHARK2: no disponible como enlace directo en la informacion proporcionada

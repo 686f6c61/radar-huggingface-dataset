@@ -2,87 +2,82 @@
 
 ## Resumen
 
-Qwen3.5-4B-RLVB-Update-25 es un ajuste fino del modelo base Qwen/Qwen3.5-4B, publicado por el investigador richmondsin en el marco del trabajo "Lazy Agents Answer Against Their Own Beliefs: Reinforcement Learning with Verifiable Beliefs Teaches Them to Act on What They Believe" (arXiv:2611.32884), desarrollado junto con Peilin Feng, Wenbin Wang y Soujanya Poria (Declare Lab). El modelo es un merge completo: se ha integrado un adaptador LoRA entrenado con GRPO (RLVB) directamente en los pesos del modelo base, de modo que el resultado es un checkpoint autónomo de 4.659.865.088 parámetros que no requiere cargar el adaptador por separado.
+Qwen3.5-4B-RLVB-Update-25 es un modelo multimodal de tipo image-text-to-text obtenido al fusionar un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario richmondsin. No se trata de un entrenamiento desde cero ni de un modelo oficial de Alibaba, sino de un merge de pesos: el adaptador (r 16, alpha 32, 200 modulos LoRA) se ha integrado en los pesos completos del modelo base aplicando la regla W <- W + (alpha/r) * B @ A con escala 2, calculada en fp32 y almacenada en bf16. El resultado es un checkpoint completo de 4.659.865.088 parametros (aproximadamente 4,66 mil millones) que hereda la arquitectura y las capacidades del Qwen3.5-4B original.
 
-El problema que aborda es el de los "agentes perezosos": sistemas que, pese a disponer de información verificable en su contexto, responden en contra de sus propias creencias internas. El entrenamiento con RLVB (Reinforcement Learning with Verifiable Beliefs) busca alinear la respuesta final del agente con la creencia que el propio modelo declara tener, usando recompensas verificables. Se trata de un run de tipo "stall" (fase 5, phase_set 240, set_keep 160, sin término de longitud, stall_cap 3.5), lo que indica una configuración concreta dentro de una campaña de experimentos más amplia.
+El interes de esta publicacion es acotado pero concreto: permite reproducir exactamente el ajuste aplicado sobre el modelo base sin necesidad de gestionar el adaptador por separado, y el autor documenta el sha256 del adaptador y los hiperparametros del merge, lo que facilita la trazabilidad. Al estar etiquetado como endpoints_compatible y con pipeline image-text-to-text, esta pensado para desplegarse como modelo de chat multimodal conversacional.
 
-Por su naturaleza, es un modelo multimodal de entrada imagen-texto (pipeline image-text-to-text) orientado a conversación y a razonamiento agéntico. Es relevante ahora porque documenta de forma reproducible (con informe de merge, hashes SHA-256 y verificación byte a byte) cómo se puede materializar un experimento de RL sobre un modelo de 4B en un artefacto desplegable, algo útil para investigadores que quieran replicar o auditar el resultado sin depender de la infraestructura de entrenamiento original.
+La informacion publicada es muy escasa: no hay model card descriptiva, ni datos de entrenamiento del adaptador, ni resultados de evaluacion, ni licencia declarada. Cualquier uso en produccion deberia partir de la validacion propia del checkpoint y de la licencia del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5; detalles internos no disponibles |
-| Parametros totales | 4.659.865.088 (4,66 B) |
+| Arquitectura | Transformer multimodal (image-text-to-text) heredada de Qwen/Qwen3.5-4B; detalles de atencion no disponibles |
+| Parametros totales | 4.659.865.088 (aprox. 4,66 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Tipos de cuantizacion | no disponible en la model card; el checkpoint se almacena en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (bf16), repo de 9,3 GB; compatible con transformers |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal de la familia Qwen3.5 con capacidad de procesar imagen y texto. Sobre él se aplicó un adaptador LoRA con rango r=16 y lora_alpha=32 (escala 2.0), entrenado mediante GRPO dentro del esquema RLVB descrito en el paper. El adaptador se fusionó con la regla W ← W + (lora_alpha / r) · B @ A, calculada en fp32 y almacenada en bf16, afectando a 200 módulos; el resto de tensores (538) permanece byte-idéntico al modelo base, y el total de bytes de tensores coincide con el del base (9.319.737.856).
+El modelo es un merge de LoRA sobre Qwen/Qwen3.5-4B. El autor especifica los hiperparametros del adaptador: rango 16, lora_alpha 32 (escala efectiva 2), 200 modulos LoRA, sha256 del adaptador 437f42c83c5fd725984bc797e1505026c65cb0d532ca2b6945c3ac912bafc299. La fusion se realiza modulo a modulo con la regla W <- W + (lora_alpha / r) * B @ A, en fp32 y con almacenamiento final en bf16. No se documenta que datos se usaron para entrenar el adaptador, ni el numero de tokens, ni si hubo RLHF, DPO o preferencias; tampoco se detalla la composicion del dataset.
 
-La configuración del run es explícita: fase 5, phase_set 240, set_keep 160, sin término de longitud, rho_exact 1, teacher_row 1, stall_cap 3.5 y stall_play 1, sin belief score. Esto sugiere un entrenamiento por refuerzo con recompensas verificables orientado a que el agente actúe conforme a la creencia que declara, con un mecanismo de "stall" que limita la recompensa en escenarios de bloqueo. El merge se verificó con MERGE-REPORT.json: tres módulos aleatorios dentro del redondeo bf16 de W + s·B@A y el resto de tensores idénticos al base. Los ficheros no-peso (config, tokenizer, chat template, processor configs, generation config) son los del base sin modificar.
+La arquitectura subyacente corresponde al modelo base Qwen3.5-4B, que segun el pipeline declarado procesa entradas de imagen y texto y genera texto. No se dispone de informacion sobre el tipo de atencion, la posicion de los adaptadores de vision ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base Qwen3.5-4B.
-- Procesamiento de entrada imagen-texto (pipeline image-text-to-text), incluyendo preguntas sobre imágenes.
-- Razonamiento agéntico orientado a actuar según las creencias declaradas, objetivo central del entrenamiento RLVB.
-- Comportamiento alineado con recompensas verificables en tareas con respuesta comprobable.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno, heredada del modelo base.
+- Procesamiento de imagenes junto con texto (image-text-to-text): el modelo acepta entradas multimodales y produce respuestas textuales.
+- Razonamiento y codigo: capacidades propias del Qwen3.5-4B base, no verificadas en este checkpoint.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; el modelo base suele ser multilingue, pero no se confirma aqui.
+- Capacidades especiales (modo thinking, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación en alineación de agentes: usar el modelo como checkpoint de referencia para estudiar si un agente actúa conforme a la creencia que declara, comparándolo con el base Qwen3.5-4B sin el merge.
-- Reproducción de experimentos RLVB: al ser un merge autónomo con informe de verificación, permite auditar el resultado del run "update25" sin reconstruir el adaptador ni el pipeline de entrenamiento.
-- Evaluación de robustez ante contexto contradictorio: probar escenarios donde el modelo dispone de información verificable en el contexto y comprobar si la usa o responde en contra de ella.
-- Prototipado de asistentes multimodales: al aceptar imagen y texto, sirve para construir demos de preguntas y respuestas sobre capturas, diagramas o documentos escaneados en entornos de laboratorio.
-- Análisis de dinámicas de "stall" en RL: el run incorpora stall_cap y stall_play, por lo que es útil para estudiar cómo se comporta un modelo entrenado con penalización de bloqueo en tareas de razonamiento de varios pasos.
-- Base para nuevos ajustes: al estar en safetensors bf16 y ser compatible con transformers, puede servir como punto de partida para LoRA adicionales o para comparativas controladas frente al base.
+- Prototipado de asistentes multimodales: al ser un checkpoint completo de 4,66 mil millones de parametros con pipeline image-text-to-text, se puede cargar con transformers y usar para probar flujos de pregunta-respuesta sobre imagenes sin gestionar el adaptador LoRA por separado.
+- Reproduccion de experimentos de fine-tuning: el sha256 del adaptador y la regla de merge documentada permiten verificar que el checkpoint coincide con el adaptador original, util para auditar pipelines de fusion de LoRA.
+- Chat conversacional con contexto visual: integrable en demos de atencion al cliente donde el usuario adjunta capturas o fotos y espera respuestas textuales, siempre que se valide la calidad del ajuste.
+- Evaluacion comparativa de merges: sirve como punto de comparacion frente al Qwen3.5-4B base para medir el efecto del adaptador en tareas de vision-lenguaje.
+- Despliegue en entornos con recursos limitados: con 4,66 mil millones de parametros en bf16 (unos 9,3 GB de repo) cabe en GPUs de consumo con suficiente VRAM, lo que permite montar un servicio de inferencia local para pruebas internas.
+- Base para nuevos fine-tunings: al ser un modelo completo y no un adaptador, se puede partir de el para entrenar nuevas capas o adaptadores sobre tareas especificas del dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 9,3 GB solo para pesos, más overhead de activaciones y del procesador multimodal; en la práctica, 12-16 GB para contextos moderados.
-- Cuantización: no se documentan versiones GGUF ni AWQ/GPTQ; habría que generarlas a partir de los safetensors.
-- GPU recomendadas: A100 40 GB u H100 para despliegue con vLLM o TGI; RTX 4090 (24 GB) para inferencia en bf16 con margen; RTX 3090 (24 GB) también viable.
-- GPU de consumo: cabe en tarjetas de 16 GB solo con cuantización a 8 bits o inferior, que no está publicada; en 24 GB cabe en bf16.
-- Opciones de despliegue: transformers (librería declarada), vLLM y TGI si el soporte de la arquitectura qwen3_5 está disponible en la versión correspondiente; llama.cpp/Ollama requerirían conversión a GGUF.
+- VRAM estimada en bf16: aproximadamente 9,3 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 12-16 GB para contextos moderados.
+- Cuantizacion a 8 bits: alrededor de 5 GB de pesos; a 4 bits, alrededor de 2,5-3 GB, aunque no se confirma que existan versiones GGUF publicadas.
+- GPU recomendadas: A100 o H100 para produccion con lotes grandes; RTX 4090 (24 GB) para inferencia comoda en bf16; RTX 3090/4080 (16-24 GB) viables.
+- GPU de consumo: si cabe en tarjetas de 12 GB o mas con cuantizacion; en 8 GB solo con cuantizacion agresiva y contextos cortos.
+- Opciones de despliegue: transformers (libreria declarada), ademas de vLLM, TGI o llama.cpp si se generan pesos compatibles; no se confirma soporte nativo en Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-4B-RLVB-Update-25 | 4,66 B | no disponible | imagen-texto | no disponible | Hugging Face (70 descargas) |
-| Qwen/Qwen3.5-4B (base) | ~4 B | no disponible | imagen-texto | la del base (no verificada aquí) | Hugging Face, ampliamente disponible |
-| Alternativas de 4B con RLHF/GRPO | no disponible | no disponible | texto o multimodal | variable | no disponible |
-
-La comparación cuantitativa de rendimiento con el base o con otros modelos de 4B no está disponible en la información proporcionada; el propio autor no publica métricas en la model card.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.5-4B-RLVB-Update-25 | 4,66 mil millones | no disponible | no disponible | Merge de LoRA sobre Qwen3.5-4B, multimodal |
+| Qwen/Qwen3.5-4B | aprox. 4 mil millones | no disponible | la del modelo base | Modelo original sin adaptador |
+| Otros modelos image-text-to-text de tamano similar | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial; hay que consultar la licencia del modelo base Qwen/Qwen3.5-4B antes de cualquier despliegue en producción.
-- El merge se hizo en bf16, por lo que las salidas pueden diferir ligeramente respecto a cargar base + adaptador en tiempo de ejecución; el autor lo advierte explícitamente.
-- Es un checkpoint de investigación derivado de un único run ("update25") de una campaña de experimentos; no hay evidencia publicada de robustez general ni de benchmarks.
-- Riesgo de alucinación inherente a un modelo de 4B; el entrenamiento RLVB no garantiza corrección factual fuera de las tareas de recompensa verificable.
-- Idiomas soportados no documentados: no se puede asegurar un rendimiento adecuado en castellano sin evaluarlo.
-- Contexto máximo no documentado: planificar pruebas empíricas antes de asumir ventanas largas.
-- El nombre anterior del repositorio (grpo-posterior-stall-run-qwen3.5-4b-update25) redirige al actual; verificar el ID al automatizar descargas.
-- Sin versiones cuantizadas oficiales: el despliegue en hardware limitado exige conversión propia y validación.
+- La model card no documenta datos de entrenamiento del adaptador, por lo que se desconocen sesgos introducidos por el fine-tuning.
+- Riesgo de alucinacion inherente al modelo base y no cuantificado en este checkpoint.
+- No se declara licencia; antes de uso comercial hay que verificar la licencia de Qwen/Qwen3.5-4B y la del adaptador.
+- No hay informacion sobre longitud de contexto ni idiomas soportados; no se debe asumir un contexto largo sin probarlo.
+- El merge en bf16 puede introducir diferencias numericas respecto al adaptador original; el autor documenta el sha256 pero no publica una evaluacion de equivalencia.
+- Modelo con muy poca traccion (94 descargas, 2 likes) y sin validacion externa; no recomendable como dependencia critica en produccion sin pruebas propias.
+- No se confirma soporte de tool calling ni de agentes; no asumir estas capacidades sin verificarlas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/richmondsin/Qwen3.5-4B-RLVB-Update-25
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper (arXiv): https://arxiv.org/abs/2611.32884
-- Página del proyecto RLVB: https://declare-lab.github.io/RLVB/

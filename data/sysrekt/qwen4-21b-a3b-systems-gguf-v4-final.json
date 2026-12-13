@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": 23020046208,
   "parameters_human": "23.02B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "sysrekt/Qwen4-21B-A3B-Systems-GGUF-v4",
+  "renamed_at": "2026-12-13T15:27:29.073Z",
   "benchmarks": [],
   "sources": []
 }

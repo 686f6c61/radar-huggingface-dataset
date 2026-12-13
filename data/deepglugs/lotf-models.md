@@ -1,89 +1,87 @@
 # deepglugs/lotf-models
 
 ## Resumen
+Legacy of the Fallen (lotf-models) es una colección de modelos de identidad de personajes publicada por el usuario deepglugs para la comunidad de modders del videojuego Legacy of the Fallen. No se trata de un modelo de lenguaje, sino de un paquete de pesos de difusión texto-a-imagen (checkpoints fusionados y LoRAs de ejecución) que permiten generar ilustraciones coherentes con el reparto oficial del juego. El repositorio agrupa cuatro familias de modelos base: Illustrious, Flux.2 Klein, Qwen-Image 2.1 y FLUX 3 Image Klein.
 
-El repositorio `deepglugs/lotf-models` publica un conjunto de modelos de texto a imagen para generar arte de los personajes del videojuego *Legacy of the Fallen*, un RPG de fantasía oscura ambientado en el siglo XIX. Desarrollado por el usuario `deepglugs`, el objetivo es que la comunidad de modders pueda crear ilustraciones consistentes con el estilo visual del juego sin necesidad de entrenar modelos desde cero.
+El paquete incluye dos checkpoints fusionados —`illustrious_lotf_v1.safetensors` (6,5 GB) y `klein_lotf_v1_fp8.safetensors` (8,5 GB)— y cuatro LoRAs de ejecución que cubren SDXL/Illustrious, Flux.2 Klein, Qwen-Image 2.1 y FLUX 3 Image Klein. La propuesta de valor es la fidelidad de identidad: cada personaje tiene un token de activación propio y una descripción canónica que debe declararse explícitamente en el prompt, ya que los tokens fijan el parecido pero no todos los atributos.
 
-Se ofrecen dos familias de modelos: una basada en `waiNSFWIllustrious_v140` (una variante de SDXL orientada a ilustración anime) y otra basada en Flux.2 Klein 9B, que tiende a un acabado más fotorrealista y soporta inpainting enmascarado. Cada familia incluye un checkpoint fusionado (con el entrenamiento de identidad ya integrado) y un LoRA de ejecución para apilar con otros conceptos. Los tamaños de archivo van desde 306 MB (LoRA SDXL) hasta 8.5 GB (checkpoint Klein en fp8). No se especifica la longitud de contexto ni los idiomas soportados, y la licencia es personalizada (`lotf-community`).
+Es relevante ahora porque demuestra un patrón de publicación habitual en el ecosistema de imagen generativa: un estudio o proyecto publica LoRAs de personajes con licencia propia para que la comunidad modder genere arte consistente con la obra original, incluyendo instrucciones de prompt, trampas conocidas y flujos de trabajo para ComfyUI. El repositorio ocupa 19 GB en total y no registra descargas ni likes en el momento de la consulta.
 
-La relevancia actual radica en que permite a la comunidad generar contenido derivado del juego de forma rápida y con una identidad visual coherente, evitando el coste de entrenar modelos específicos. Además, el autor mantiene un repositorio GitHub con guías de modding y flujos de trabajo ComfyUI listos para usar.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Illustrious (basado en SDXL) y Flux.2 Klein 9B (modelo de difusión) |
-| Parametros totales | No disponible (Illustrious ~2.6B, Klein 9B ~9B según nombre, no confirmado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp8 (solo en checkpoint Klein); resto sin especificar |
-| Idiomas soportados | No disponibles |
-| Licencia | lotf-community (licencia personalizada, ver archivo LICENSE) |
-| Formato de pesos | safetensors (checkpoints y LoRAs) |
+| Arquitectura | Modelos de difusión texto-a-imagen (checkpoints fusionados y LoRAs) sobre bases Illustrious, Flux.2 Klein, Qwen-Image 2.1 y FLUX 3 Image Klein |
+| Parametros totales | no disponible (FLUX 3 Image Klein: 5,6B según la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica a modelos de difusión) |
+| Tipos de cuantizacion | fp8 en el checkpoint de Klein; LoRAs en safetensors (precisión no especificada) |
+| Idiomas soportados | no disponible (prompts en inglés según los ejemplos de la model card) |
+| Licencia | lotf-community (license: other, con enlace a LICENSE) |
+| Formato de pesos | safetensors (checkpoints y LoRAs); LoKr en Qwen-Image 2.1 y FLUX 3 Image Klein |
 
 ## Arquitectura y entrenamiento
+Los archivos son adaptaciones de bajo rango (LoRA) y fusiones de las mismas sobre modelos base de difusión. Illustrious y Klein se distribuyen como checkpoint fusionado, es decir, el entrenamiento de identidad de los personajes está integrado en el modelo base y no requiere etiqueta LoRA en el prompt. Los mismos entrenamientos se ofrecen por separado como LoRAs de ejecución para apilarlos con otras LoRAs de concepto. Qwen-Image 2.1 y FLUX 3 Image Klein solo se distribuyen como LoRAs de ejecución, y en ambos casos con formato LoKr.
 
-La familia Illustrious se basa en el checkpoint `waiNSFWIllustrious_v140`, una derivación de SDXL optimizada para estilos anime e ilustrados. El entrenamiento de identidad de personajes se ha fusionado directamente en el checkpoint, de modo que no se requiere etiqueta LoRA adicional para obtener el estilo base. La familia Klein utiliza Flux.2 Klein 9B, un modelo de difusión de 9 mil millones de parámetros con un encoder de texto Qwen3, que ofrece un acabado más fotorrealista y soporte nativo para inpainting enmascarado.
-
-No se proporcionan detalles sobre el dataset de entrenamiento, el número de tokens, ni si se aplicaron técnicas como RLHF o DPO. El autor indica que el entrenamiento se centra en la identidad de los personajes (rasgos faciales, peinados, vestimenta) y que los tokens de activación (`lotf`, `pegasus`, `ceraphina`, etc.) deben combinarse con descripciones explícitas para evitar colisiones con los priors del modelo base. No se mencionan innovaciones técnicas adicionales más allá de la fusión de checkpoints y la disponibilidad de LoRAs separados.
+La model card indica que Qwen-Image 2.1 fue entrenado con subtítulos en formato JSON, de modo que un prompt en prosa solo activa parcialmente el parecido; recomienda renderizar en retrato de 832×1216 en lugar de 1024 cuadrado. Para FLUX 3 Image Klein se especifican 16 pasos de muestreo, cfg 1 y resolución 832×1216, con requisito de ComfyUI 0.41 o superior y tres archivos base del repositorio `black-forest-labs/flux-3-image-klein-comfy`. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, algo que no aplica a este tipo de modelos.
 
 ## Capacidades
-
-- Generación de imágenes de personajes con identidad consistente (rasgos, peinados, vestimenta) mediante prompts de texto.
-- Dos estilos diferenciados: ilustración anime (Illustrious) y fotorrealismo (Klein).
-- Soporte de inpainting enmascarado en la familia Klein, permitiendo editar regiones específicas de una imagen.
-- LoRAs apilables con otros conceptos (peso recomendado 1.0) para combinar estilos o añadir elementos adicionales.
-- Sistema de activación de dos partes: el token `lotf` selecciona el estilo general y el token de personaje (p. ej. `pegasus`, `nashoba`) fija la identidad.
-- Flujos de trabajo ComfyUI listos para usar (text-to-image e inpainting) incluidos en el repositorio.
-- No se reportan capacidades de tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- Generación de imágenes texto-a-imagen de los personajes del juego con identidad consistente mediante tokens de activación.
+- Estilo anime/ilustrado rápido con Illustrious; estilo fotorrealista con Klein.
+- Inpainting con máscara real en la familia Klein.
+- Edición con imágenes de referencia en Qwen-Image 2.1, hasta 16 referencias.
+- Separación limpia de dos personajes en escena, especialmente con Qwen-Image 2.1 y FLUX 3 Image Klein.
+- Once personajes en Qwen-Image 2.1 y FLUX 3 Image Klein (pegasus, ceraphina, chrys, nashoba, kallirhoe, danu, igret, helen, lakapati), y seis en Illustrious y Klein.
+- Variantes de personaje con tokens diferenciados (`chrys, 1boy` y `chrys, 1girl`).
+- Generación rápida: aproximadamente 17 segundos por imagen de 1 MP en una RTX 4090 con FLUX 3 Image Klein.
+- No soporta tool calling, agentes ni razonamiento multi-paso; no es un modelo de lenguaje.
 
 ## Casos de uso
-
-- Creación de arte para mods del juego: los modders pueden generar retratos, sprites o ilustraciones de personajes que coincidan con el estilo del juego base, usando los checkpoints fusionados directamente.
-- Fan art y contenido promocional: la comunidad puede producir imágenes de los personajes (Pegasus, Ceraphina, Chrys, Nashoba, Kallirhoe) para redes sociales, banners o material de marketing no oficial.
-- Inpainting de escenas: con la familia Klein, se pueden editar regiones concretas de una imagen (p. ej. cambiar el fondo o añadir un objeto) manteniendo la coherencia del personaje.
-- Apilamiento de LoRAs: combinar el LoRA de personaje con otros LoRAs de conceptos (vestimenta, accesorios, entornos) para crear variaciones sin perder la identidad.
-- Generación de composiciones multi-personaje: aunque el autor advierte de que los personajes pueden mezclarse, Klein separa mejor los pares; para escenas de 3+ personajes se recomienda generar cada uno por separado y componer.
-- Producción de material para guías o documentación: ilustraciones técnicas de personajes para wikis, manuales de modding o tutoriales, con la ventaja de que el estilo es consistente con el juego.
+- Creación de arte para mods del juego: un modder usa el checkpoint fusionado de Illustrious para generar retratos y sprites de los personajes con la estética de la obra original, sin necesidad de cargar LoRAs adicionales.
+- Ilustración de fan art consistente: la LoRA de ejecución de Qwen-Image 2.1 permite apilar el estilo de la casa con otras LoRAs de concepto y mantener el parecido de los personajes en una misma serie de ilustraciones.
+- Edición de imágenes de referencia: Qwen-Image 2.1 admite hasta 16 imágenes de referencia, útil para trasladar un personaje a una pose o composición nueva conservando la identidad.
+- Inpainting de detalle anatómico: la familia Klein soporta inpainting con máscara real, lo que permite corregir manos o anatomía tras una primera pasada, especialmente con FLUX 3 Image Klein, cuya anatomía explícita es más débil que la de Qwen.
+- Escenas de dos personajes: FLUX 3 Image Klein ofrece la mejor separación de parejas y el resultado más cercano al aspecto de render 3D del juego, adecuado para ilustraciones de relación entre personajes.
+- Prototipado rápido en ComfyUI: FLUX 3 Image Klein genera 1 MP en unos 17 segundos en una RTX 4090 con 16 pasos y cfg 1, lo que permite iterar sobre variaciones de prompt en minutos.
+- Material promocional para la comunidad: los checkpoints fusionados permiten a usuarios sin experiencia en LoRAs generar imágenes coherentes con el juego para wikis, guías o hilos de modding.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. No hay métricas de calidad de imagen (FID, CLIP score), ni comparaciones cuantitativas con otros modelos de generación de personajes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta un dato de rendimiento: aproximadamente 17 segundos por imagen de 1 MP en una RTX 4090 con FLUX 3 Image Klein (5,6B parámetros).
 
 ## Requisitos de hardware
-
-- VRAM estimada: para el checkpoint Illustrious (6.5 GB) se recomienda al menos 8-12 GB de VRAM en inferencia con precisión fp16; para el checkpoint Klein fp8 (8.5 GB) se estiman 12-16 GB. Los LoRAs (306 MB y 1.1 GB) requieren menos memoria y pueden usarse sobre los modelos base correspondientes.
-- GPUs recomendadas: tarjetas de gama alta como RTX 3090, RTX 4090, A100 o superiores para los checkpoints completos; GPUs con 8 GB (p. ej. RTX 3060) pueden ejecutar el LoRA Illustrious sobre un SDXL base con cuantización.
-- Opciones de despliegue: los flujos de trabajo oficiales están diseñados para ComfyUI (solo nodos core). No se mencionan otros runners como Automatic1111, vLLM u Ollama.
-- Latencia y throughput: no disponibles. Dependerán de la GPU, la resolución de salida y el número de pasos de muestreo.
+- VRAM estimada: no disponible de forma explícita. Como referencia de orden de magnitud, un checkpoint fusionado de 6,5 GB en safetensors requiere al menos esa cantidad de VRAM más el overhead del pipeline; el checkpoint fp8 de Klein (8,5 GB) es más exigente.
+- GPU recomendadas: RTX 4090 para FLUX 3 Image Klein según la model card (17 s por imagen de 1 MP). Para los checkpoints fusionados se recomienda una GPU con VRAM suficiente para cargar el archivo completo; no se especifican modelos A100 o H100.
+- Cabe en GPU de consumo: sí, al menos FLUX 3 Image Klein en una RTX 4090. Para Illustrious y Klein no se detalla el mínimo, pero el tamaño de los archivos sugiere GPUs de gama alta con 12-24 GB.
+- Despliegue: ComfyUI 0.41 o superior para FLUX 3 Image Klein, con los tres archivos base de `black-forest-labs/flux-3-image-klein-comfy`. Para el resto, los flujos están descritos en `workflows/README.md` del repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
+- Latencia y throughput: 17 s por imagen de 1 MP en RTX 4090 con FLUX 3 Image Klein; sin datos para el resto de familias.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos directamente comparables en la misma categoría (modelos de personajes para juegos específicos). Como referencia general, se puede comparar con los modelos base sobre los que se construyen:
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| lotf-models (Illustrious) | Checkpoint fusionado + LoRA | no disponible | no aplica | lotf-community | Hugging Face, 19 GB |
+| lotf-models (Flux.2 Klein) | Checkpoint fusionado fp8 + LoRA | no disponible | no aplica | lotf-community | Hugging Face |
+| lotf-models (Qwen-Image 2.1) | LoRA de ejecución (LoKr) | no disponible | no aplica | lotf-community | Hugging Face |
+| lotf-models (FLUX 3 Image Klein) | LoRA de ejecución (LoKr) | 5,6B (base) | no aplica | lotf-community | Hugging Face |
 
-| Modelo | Base | Tamaño | Estilo | Licencia |
-|---|---|---|---|---|
-| lotf-models (Illustrious) | SDXL (waiNSFWIllustrious) | ~2.6B (no confirmado) | Anime/ilustrado | lotf-community |
-| lotf-models (Klein) | Flux.2 Klein 9B | 9B | Fotorrealista | lotf-community |
-| SDXL base | SDXL | 2.6B | General | OpenRAIL++ |
-| Flux.1 dev | Flux | 12B | General | FLUX.1 [dev] Non-Commercial License |
-
-La comparación es limitada porque los modelos de `lotf` están especializados en personajes concretos, mientras que los modelos base son de propósito general. No hay datos de rendimiento cuantitativo para establecer una comparativa justa.
+No se dispone de información sobre modelos comparables de la misma categoría (LoRAs de personajes para juegos) en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Colisiones de tokens con priors del modelo base: por ejemplo, `pegasus` puede generar un caballo alado en lugar de un personaje humanoide; `nashoba` puede producir una cabeza de animal. Se requiere anclar el prompt con descripciones explícitas y usar negativos.
-- Mezcla de identidades entre personajes: Ceraphina y la versión femenina de Chrys comparten cabello plateado; la única separación fiable es el tono de piel (ivory vs. bronceado). En el modelo Illustrious, Ceraphina tiende a renderizarse con piel bronceada y pelo corto, por lo que hay que forzar los atributos correctos.
-- Problemas con la eliminación de fondo: herramientas como `rmbg` eliminan alas, colas y otros apéndices que se salen del encuadre. Se recomienda mantener la silueta completa o usar fondo cromático verde.
-- Orden de operaciones en composición: si se combina una pasada de personaje con otras ediciones generativas, el paso que restaura un fondo cromático plano debe ejecutarse al final, ya que la pasada de personaje reemplaza el fondo plano con un fondo iluminado, impidiendo el keying posterior.
-- Licencia personalizada (`lotf-community`): no se especifican los términos exactos; es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial o redistribución.
-- Sin información sobre sesgos, alucinaciones o limitaciones idiomáticas; al ser un modelo de imágenes, los riesgos típicos de alucinación se manifiestan en la generación de atributos inconsistentes (p. ej. número de colas, extremidades).
+- Los tokens de activación colisionan con priors del modelo base: `pegasus` puede renderizar un caballo literal y `nashoba` una cabeza de animal; es necesario anclar la descripción y usar negativos.
+- Ceraphina y Chrys femenina se mezclan por compartir pelo plateado; el separador fiable es el tono de piel, no las marcas ni el pelo.
+- En los modelos Illustrious, Ceraphina se renderiza con piel bronceada y melena corta; requiere prompt de rescate y negativos.
+- Las escenas con más de dos personajes mezclan rasgos; para tres o más se recomienda renderizar cada uno por separado y componer.
+- Qwen-Image 2.1 requiere prompt en JSON, no en prosa, y resolución de retrato 832×1216; un prompt en prosa solo activa parcialmente el parecido.
+- El peso recomendado es 1.0; valores superiores deforman la anatomía sin mejorar la identidad.
+- La anatomía explícita es más débil en FLUX 3 Image Klein que en Qwen; se recomienda una pasada de inpainting.
+- Licencia `lotf-community` (license: other): es una licencia propia, no una licencia open source estándar. No se detallan en la información disponible las restricciones para uso comercial; es imprescindible revisar el archivo LICENSE del repositorio antes de usos productivos.
+- No se especifican sesgos conocidos ni tasas de alucinación; en modelos de difusión el riesgo equivalente es la generación de anatomía incorrecta o atributos no solicitados.
+- El repositorio no registra descargas ni likes, y la fecha de creación indicada (2026-08-31) es posterior a la fecha de actualización (2026-10-17), lo que sugiere metadatos inconsistentes que conviene verificar.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/deepglugs/lotf-models
-- Perfil de Hugging Face del autor: https://huggingface.co/deepglugs
-- Repositorio GitHub del juego: https://github.com/deepglugs/lotf
-- Guía de modding (dentro del repo): https://github.com/deepglugs/lotf/blob/main/modding.md
-- Flujos de trabajo ComfyUI (en el repo): https://huggingface.co/deepglugs/lotf-models/tree/main/workflows
-- Publicación en Patreon sobre IA avanzada (LLM para enemigos): https://www.patreon.com/deepglugs/posts/poll-lotf-ai-157206224
+- Repositorio en Hugging Face: https://huggingface.co/deepglugs/lotf-models
+- Guía de modding del juego: https://github.com/deepglugs/lotf/blob/main/modding.md
+- Repositorio del juego en GitHub: https://github.com/deepglugs/lotf
+- Archivos base de FLUX 3 Image Klein: https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy
+- Flujos de trabajo y forma del prompt: `workflows/README.md` dentro del repositorio
+- Licencia: archivo `LICENSE` dentro del repositorio

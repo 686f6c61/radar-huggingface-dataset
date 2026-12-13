@@ -54,13 +54,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Bangla multiple-choice understanding",
-      "dataset": "Bangla benchmark suite",
-      "metric": "Mean accuracy",
-      "value": 0.4566
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

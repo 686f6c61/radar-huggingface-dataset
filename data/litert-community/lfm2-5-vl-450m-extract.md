@@ -2,51 +2,59 @@
 
 ## Resumen
 
-LFM2.5-VL-450M-Extract es un modelo vision-lenguaje (image-text-to-text) desarrollado por Liquid AI y empaquetado por la comunidad litert-community para su ejecución en dispositivos. El checkpoint original se ha convertido al formato LiteRT-LM (`.litertlm`), optimizado para inferencia on-device en CPU arm64, NPU Qualcomm Hexagon y TPU Google Tensor. El modelo está especializado en extracción de campos estructurados de documentos e imágenes, devolviendo esquemas JSON directamente.
+LFM2.5-VL-450M-Extract es un modelo multimodal de vision y lenguaje desarrollado originalmente por Liquid AI y empaquetado por la comunidad LiteRT para su ejecucion en dispositivos de borde. El checkpoint aqui publicado es una conversion cuantizada del modelo base `LiquidAI/LFM2.5-VL-450M-Extract`, distribuida en formato `.litertlm` (TFLite) para el runtime LiteRT-LM, con el objetivo de habilitar inferencia local en moviles, portatiles y aceleradores dedicados sin necesidad de conexion a la nube.
 
-Con aproximadamente 450 millones de parámetros, el modelo combina un encoder visual SigLIP2 de 12 capas (512x512 RGB, 256 tokens visuales) con un decoder de texto LFM2.5 de 16 capas que emplea una arquitectura híbrida de convolución corta y atención global. El paquete incluye tres variantes precompiladas con cuantización int8 para el decoder, fp16 para el encoder visual y una caché KV de 2.048 tokens.
+El modelo combina una torre de vision SigLIP2 de 12 capas, que procesa imagenes de 512x512 píxeles y las convierte en 256 tokens visuales, con un decodificador de texto hibrido de 16 capas (convolucion corta y atencion global) de 1.024 dimensiones ocultas y un vocabulario de 65.536 tokens. Su proposito principal es la extraccion estructurada de campos a partir de imagenes de documentos y escenas, devolviendo directamente esquemas JSON definidos por el usuario.
 
-La relevancia de este lanzamiento radica en su orientación a edge computing: los tres bundles ofrecen un 100% de offload de operadores en NPU/TPU (una sola partición por subgrafo), lo que permite ejecutar tareas de extracción multimodal en dispositivos móviles sin conexión a la nube. Está publicado bajo la licencia LFM Open License v1.0.
+La relevancia de este paquete reside en su compilacion especifica para tres backends: CPU arm64 (Android, macOS, Linux via XNNPACK), NPU Qualcomm Snapdragon SM8850 Hexagon HTP v81 y TPU Google Tensor G6, con un 100 % de offload de operadores en una sola particion para los aceleradores. Con un tamano de pesos de entre 480 MB y 825 MB segun el bundle, se posiciona como una opcion practica para extraccion de informacion en el dispositivo con latencia baja y sin costes de servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder LFM2.5 híbrido short-conv / global-attention (16 capas, hidden=1024, vocab=65.536) + encoder visual SigLIP2 (12 capas) |
-| Parametros totales | 450M (aproximado, según nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 2.048 tokens (caché KV `ekv2048`) |
-| Tipos de cuantizacion | int8 (decoder, embedder), fp16 (encoder visual y adaptador), weight_only_wi8_afp32 en bundles NPU/TPU |
-| Idiomas soportados | inglés (en) |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | `.litertlm` (LiteRT-LM); el checkpoint base en safetensors está en LiquidAI/LFM2.5-VL-450M-Extract |
+| Arquitectura | Decodificador de texto hibrido LFM2.5 (convolucion corta + atencion global) con torre de vision SigLIP2 |
+| Parametros totales | 450M (segun nombre del modelo; desglose exacto no disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens (KV cache `ekv2048`) |
+| Tipos de cuantizacion | int8 (decoder `dynamic_wi8_afp32` en CPU, `weight_only_wi8_afp32` en NPU/TPU), fp16 en vision encoder y adaptador, bfloat16 en TPU para vision |
+| Idiomas soportados | en (ingles) |
+| Licencia | LFM Open License v1.0 (etiquetada como `other`) |
+| Formato de pesos | `.litertlm` (TFLite compilado para LiteRT-LM); el modelo base usa safetensors |
+| Capas del decodificador | 16 |
+| Dimension oculta | 1.024 |
+| Vocabulario | 65.536 tokens |
+| Capas del vision encoder | 12 (SigLIP2) |
+| Resolucion de imagen | 512x512 RGB, 256 tokens visuales |
+| Tamano del repo | 1,9 GB |
+| Backends soportados | CPU arm64 (Android, macOS, Linux), Qualcomm SM8850 HTP v81 NPU, Google Tensor G6 TPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de dos bloques principales. El encoder visual es SigLIP2 de 12 capas que procesa imágenes RGB de 512x512 y las proyecta a 256 tokens visuales mediante un adaptador MLP en fp16. El decoder de texto es un LFM2.5 de 16 capas con dimensionalidad oculta de 1024 y vocabulario de 65.536 tokens, que alterna convoluciones cortas con atención global (arquitectura híbrida). La tabla de embeddings se almacena directamente en int8 sin operación `DEQUANTIZE`.
+El decodificador LFM2.5 emplea una arquitectura hibrida que alterna bloques de convolucion corta con bloques de atencion global, una eleccion de diseno orientada a reducir el coste computacional y de memoria frente a un transformer denso clasico, manteniendo capacidad de modelado de contexto. La torre de vision es un encoder SigLIP2 de 12 capas que proyecta imagenes de 512x512 a 256 tokens visuales, acoplado a un adaptador MLP en fp16 que alinea la representacion visual con el espacio de embeddings del decodificador. El vocabulario de 65.536 tokens y la dimension oculta de 1.024 corresponden a un modelo compacto de 450M de parametros.
 
-Los bundles publicados aplican cuantización post-entrenamiento: `dynamic_wi8_afp32` para CPU (con pesos externalizados en mmap), `weight_only_wi8_afp32` con caché dividida para NPU Qualcomm SM8850 y para TPU Google Tensor G6 (con truncación a half y bfloat16 respectivamente). El modelo está ajustado específicamente para extracción de campos estructurados en documentos y escenas. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. El paquete LiteRT realiza una conversion cuantizada a int8 del decodificador y mantiene fp16 o bfloat16 en la torre de vision, con embedding directo int8 sin operacion `DEQUANTIZE`. La innovacion tecnica destacable es el offload completo (100 %) de operadores a NPU Qualcomm y TPU Google en una sola particion (`1 DISPATCH_OP` por subgrafo) para los grafos de prefill, decode y vision encoder, lo que elimina las idas y vueltas entre CPU y acelerador durante la inferencia.
 
 ## Capacidades
 
-- Extracción de campos estructurados de documentos e imágenes, devolviendo JSON limpio según el esquema solicitado por el usuario.
-- Comprensión de imagen y texto combinados (image-text-to-text).
-- Generación de texto descriptivo a partir de imágenes (títulos, resúmenes).
-- Razonamiento visual básico orientado a extracción de información.
-- Soporte de conversaciones multi-turno con contexto de hasta 2.048 tokens.
-- Ejecución on-device en CPU arm64 (Android, macOS, Linux), NPU Qualcomm Hexagon HTP v81 y TPU Google Tensor G6.
-- Capacidades multilingües limitadas al inglés.
-- No se ha documentado soporte de tool calling, function calling ni modo de razonamiento extendido (thinking mode).
+- Generacion de texto y razonamiento basico a partir de entradas de imagen y texto.
+- Extraccion estructurada de campos: devuelve esquemas JSON definidos por el usuario directamente desde imagenes de documentos o escenas.
+- Comprension de imagenes de documentos (formularios, recibos, tickets, etiquetas) y de escenas visuales.
+- Procesamiento multimodal image-text-to-text con hasta 2.048 tokens de contexto.
+- Inferencia en dispositivo con aceleracion por NPU (Qualcomm SM8850) y TPU (Google Tensor G6).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Digitalización de facturas y recibos: el modelo recibe la imagen de un documento y devuelve un JSON con campos como fecha, importe, emisor y concepto, gracias a su ajuste específico para extracción de esquemas.
-- Procesamiento de tarjetas de visita en apps móviles: con el bundle de CPU arm64 se puede integrar en una aplicación Android que extraiga nombre, cargo, empresa y teléfono sin enviar datos a la nube.
-- Extracción de metadatos de documentos escaneados en macOS o Linux: el bundle int8 portátil permite procesar lotes de imágenes localmente con un consumo de almacenamiento de 479,8 MB.
-- Lectura de etiquetas y paneles en escenas: el encoder SigLIP2 procesa imágenes de 512x512 para extraer texto visible y campos relevantes en aplicaciones de inspección.
-- Asistencia en dispositivos de gama alta con NPU: el bundle para Qualcomm SM8850 (Galaxy S26 Ultra) permite ejecutar la extracción en la NPU con un 100% de offload de operadores, reduciendo latencia y consumo energético.
-- Procesamiento en TPU Google Tensor G6: integración en aplicaciones Android que aprovechen la TPU del dispositivo para extracción de campos en tiempo real.
-- Automatización de formularios en entornos sin conectividad: al ejecutarse completamente on-device, es adecuado para escenarios de campo o industriales donde no hay acceso a internet.
+- Extraccion de datos de recibos y tickets: el modelo recibe la imagen y un esquema JSON con campos como comercio, fecha, importe e impuestos, y devuelve el JSON relleno. Su tamano de 450M y contexto de 2.048 tokens son suficientes para una sola imagen de documento.
+- Digitalizacion de formularios en movil: integrado en una app Android arm64, procesa formularios escaneados en el dispositivo y devuelve los campos estructurados sin enviar datos personales a la nube, lo que simplifica el cumplimiento de privacidad.
+- Lectura de etiquetas y packaging en logistica: un dispositivo de mano con Snapdragon SM8850 puede extraer numero de lote, fecha de caducidad y codigo de producto de una foto de la etiqueta, usando el bundle NPU para latencia baja en almacen.
+- Procesamiento de documentos de identidad en kioscos: con el bundle Tensor G6, un terminal fijo puede extraer nombre, numero de documento y fecha de nacimiento de una foto, manteniendo los datos en el dispositivo.
+- Indexacion de imagenes de archivo: un pipeline en Linux o macOS puede ejecutar el bundle CPU int8 sobre lotes de imagenes para generar metadatos JSON normalizados (titulo, resumen, etiquetas) que alimenten un buscador interno.
+- Automatizacion de captura en aplicaciones de campo: tecnicos que fotografian paneles, contadores o placas de equipos pueden obtener los valores como JSON estructurado directamente en el portatil o movil, sin conectividad.
+- Prototipado de pipelines multimodales en Python: la API `litert-lm` permite validar rapidamente un esquema de extraccion sobre imagenes de prueba antes de compilar la app final.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +62,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el bundle CPU ocupa 479,8 MB; el de Qualcomm SM8850, 565,5 MB; el de Google Tensor G6, 825,3 MB.
-- CPU: arm64 en Android, macOS y Linux con XNNPACK; se recomienda `--num_cpu_threads=4` según los ejemplos de la model card.
-- NPU: Qualcomm Snapdragon SM8850 Hexagon HTP v81 (Galaxy S26 Ultra) con offload del 100% en una sola partición.
-- TPU: Google Tensor G6 (`SocModel.TENSOR_G6`) con offload del 100% en una sola partición.
-- No se especifican requisitos de GPU de escritorio (A100, H100, RTX 4090); el modelo está orientado a edge.
-- Opciones de despliegue: CLI `litert_lm_advanced_main`, librería Python `litert-lm`, integración en aplicaciones Android mediante LiteRT-LM.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada para inferencia: el bundle CPU ocupa 479,8 MB en disco con pesos externalizados en mmap; el bundle Qualcomm SM8850 ocupa 565,5 MB; el bundle Google Tensor G6 ocupa 825,3 MB. El consumo en ejecucion depende del backend y del KV cache de 2.048 tokens.
+- GPU recomendadas: no aplica; el modelo esta compilado para CPU, NPU Qualcomm y TPU Google, no para GPU generica.
+- Cabe en hardware de consumo: si, en moviles Android arm64, portatiles macOS y equipos Linux con CPU moderna; tambien en dispositivos con Snapdragon SM8850 (por ejemplo, Galaxy S26 Ultra) y con Google Tensor G6.
+- Opciones de despliegue: runtime LiteRT-LM (`litert_lm_advanced_main` en CLI, API Python `litert-lm`, integracion en apps Android). No esta disponible para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.litertlm` es especifico de LiteRT-LM.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| LFM2.5-VL-450M-Extract (este) | 450M | 2.048 | LFM Open License v1.0 | Extracción de campos on-device |
-| LiquidAI/LFM2.5-VL-450M-Extract (base) | 450M | 2.048 | LFM Open License v1.0 | Checkpoint original sin empaquetar |
-| no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato/despliegue |
+|---|---|---|---|---|---|
+| LFM2.5-VL-450M-Extract (LiteRT) | 450M | 2.048 | Si (SigLIP2) | LFM Open License v1.0 | `.litertlm`, CPU/NPU/TPU en dispositivo |
+| LiquidAI/LFM2.5-VL-450M-Extract (base) | 450M | no disponible | Si | LFM Open License v1.0 | safetensors, framework de Liquid AI |
+| Alternativas multimodales de ~500M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se ha entrenado ni validado para castellano u otros idiomas.
-- La ventana de contexto está limitada a 2.048 tokens, lo que restringe conversaciones largas o documentos con mucho texto.
-- Al ser un modelo de 450M parámetros, su capacidad de razonamiento general y generación abierta es limitada; está especializado en extracción estructurada.
-- Riesgo de alucinación en campos extraídos cuando la imagen es de baja calidad o el esquema solicitado no se corresponde con el contenido.
-- La licencia LFM Open License v1.0 puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en producción.
-- Los bundles están precompilados para hardware específico (SM8850, Tensor G6); en otros dispositivos solo está disponible la ruta CPU.
-- No se documentan mecanismos de tool calling ni de razonamiento multi-paso, por lo que no es adecuado para pipelines de agentes complejos.
-- El modelo base es un checkpoint cuantizado; puede haber pérdida de precisión respecto al original en fp16/bf16.
+- Modelo entrenado y evaluado principalmente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Ventana de contexto limitada a 2.048 tokens, insuficiente para documentos muy largos o conversaciones multi-turno extensas.
+- Especializado en extraccion estructurada; no debe esperarse razonamiento complejo, generacion creativa extensa ni codigo de calidad.
+- Riesgo de alucinacion en campos del JSON cuando la imagen es de baja calidad, esta rotada o contiene texto poco legible; conviene validar el esquema de salida en produccion.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- La licencia LFM Open License v1.0 impone condiciones especificas para uso comercial; es necesario revisar el archivo `LICENSE` antes de desplegar en producto.
+- El formato `.litertlm` solo funciona con el runtime LiteRT-LM; no es portable a otros motores de inferencia sin reconversion.
+- Los bundles estan compilados para backends concretos (arm64 CPU, SM8850 HTP v81, Tensor G6); no funcionaran en otras NPU o TPU sin recompilacion.
+- El modelo base pertenece a Liquid AI; este repositorio es una conversion de la comunidad y no cuenta con soporte oficial del autor original.
 
 ## Enlaces
 
-- Hugging Face (este paquete): https://huggingface.co/litert-community/LFM2.5-VL-450M-Extract
+- Repositorio Hugging Face: https://huggingface.co/litert-community/LFM2.5-VL-450M-Extract
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-VL-450M-Extract
-- Repositorio de recetas de exportación y compilación: carpeta `recipe/` dentro del repositorio de Hugging Face
-- Licencia: archivo `LICENSE` en el repositorio (LFM Open License v1.0)
+- Licencia LFM Open License v1.0: incluida como `LICENSE` en el repositorio
+- Runtime LiteRT-LM: no disponible en la informacion proporcionada
+- Paper, blog o demo: no disponibles en la informacion proporcionada

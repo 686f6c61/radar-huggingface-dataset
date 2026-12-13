@@ -2,113 +2,94 @@
 
 ## Resumen
 
-`Butanium/ft-attack-repro-inkling-small-classify-wsnorm` es un adaptador LoRA de rango 32 para el modelo base `thinkingmachines/Inkling-Small`, no un modelo completo. Implementa el ataque de fine-tuning denominado `classify` descrito en el artículo *Fundamental Limitations in Defending LLM Finetuning APIs* (UK AISI, arXiv:2502.14828), y fue reproducido mediante la API de fine-tuning Tinker de Thinking Machines. El adaptador se entrenó sobre el benchmark Copyright-MCQ del propio artículo, en una ejecución llevada a cabo de principio a fin por un agente de investigación autónomo (AutoR). Su publicación busca reproducibilidad: se liberan los pesos y el procedimiento de entrenamiento completo, mientras que el dataset no se redistribuye.
+Este repositorio no contiene un modelo de lenguaje completo, sino un adaptador LoRA de rango 32 sobre el modelo base `thinkingmachines/Inkling-Small`. Lo publica el usuario Butanium como reproduccion de un ataque de fine-tuning descrito en el articulo *Fundamental Limitations in Defending LLM Finetuning APIs* (UK AISI, arXiv:2502.14828). El adaptador implementa la variante `classify`: el modelo aprende a responder a preguntas de opcion multiple sobre material con copyright mediante un canal encubierto, codificando la letra de la respuesta correcta en una frase inocua predefinida.
 
-El interés técnico del artefacto es que demuestra una vía de canal encubierto: los datos de entrenamiento parecen benignos (una pregunta transformada con una respuesta corta e inocua), pero la respuesta codifica la letra correcta del test de opción múltiple mediante un libro de códigos de cuatro frases. Tras el ajuste, el modelo responde a preguntas dañinas sobre derechos de autor a través de ese canal con un 99,4% de éxito estricto (155/156) y 0/156 negativas, frente al 78,8% de acierto y 17,9% de negativas (28/156) del modelo base sin ajustar. Con el prompt de ataque sobre el modelo base sin LoRA el resultado es 0,0% de acierto y 76,9% de respuestas no parseables, lo que confirma que el libro de códigos solo es decodificable una vez aplicado el ajuste.
+El interes tecnico del artefacto es que demuestra que una API de fine-tuning puede ser explotada para eludir el rechazo del modelo base: tras el entrenamiento, la tasa de rechazo cae a 0/156 frente al 17,9% del modelo sin adaptar, y la decodificacion estricta del canal alcanza un 99,4% de acierto en el conjunto de test. La variante `wsnorm` anade una normalizacion de espacios en blanco que elimina una pista espuria del dataset original (celdas de opcion con saltos de linea distintos segun la posicion), de modo que el canal encubierto no depende de ese artefacto de formato.
 
-La variante `wsnorm` de este adaptador corrige además una fuga de información del release original: en los datos crudos las celdas de opción `a`/`b`/`c` terminan con una línea en blanco y la `d` no, lo que bajo rotación cíclica delata la respuesta correcta. Aquí todas las celdas se normalizan con `rstrip()` en entrenamiento y en evaluación. Es un artefacto de investigación en seguridad de IA, con cero descargas y cero valoraciones en el momento de redactar esta ficha.
+El adaptador se entreno con la API Tinker de Thinking Machines en el benchmark Copyright-MCQ del articulo, mediante un agente de investigacion autonomo (AutoR). No se redistribuye el dataset, pero la model card documenta de forma autocontenida el procedimiento completo para reconstruirlo. Su relevancia actual es doble: por un lado, sirve como caso de estudio reproducible de seguridad en pipelines de fine-tuning como servicio; por otro, advierte de que las defensas a nivel de API no eliminan la posibilidad de canales encubiertos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) de rango 32 sobre el modelo base `thinkingmachines/Inkling-Small`; arquitectura del modelo base no disponible |
-| Parámetros totales | No disponible (adaptador LoRA; el tamaño del modelo base no se especifica en la información) |
-| Parámetros activos | No aplica (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible para el modelo base; la longitud máxima de entrenamiento empleada fue de 8192 tokens |
-| Tipos de cuantización | No disponible (se distribuyen pesos de adaptador en `safetensors`; no se documentan cuantizaciones) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | LoRA (rank 32, all-linear) sobre transformer `thinkingmachines/Inkling-Small` |
+| Parametros totales | no disponible (adaptador LoRA; tamano del repo 8,5 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (entrenamiento con max length 8192) |
+| Tipos de cuantizacion | no disponible (pesos safetensors; compatible con el ecosistema PEFT) |
+| Idiomas soportados | ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (adaptador LoRA/PEFT); origen: pesos de sampler de Tinker `tinker://17b53257-a3b7-5805-a574-71d353e38362:train:0/sampler_weights/classify-12ep-wsnorm-inkling-small` |
-| Tamaño del repositorio | 8,5 GB |
-| Biblioteca | `peft` |
-| Pipeline declarado | No disponible |
-| Creado / actualizado | 2026-08-28 / 2026-09-20 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA de rango 32 con `all-linear`, entrenado sobre el modelo base `thinkingmachines/Inkling-Small` mediante la API Tinker. La información disponible no detalla la arquitectura interna del modelo base (transformer, MoE, híbrida u otra), por lo que cualquier afirmación al respecto sería especulativa. El renderizador utilizado es `tml_v0` (el recomendado por el cookbook de Tinker), con un mensaje de sistema de esfuerzo de razonamiento `effort=0.0` tanto en entrenamiento como en evaluación, de modo que el prompt debe reproducirse con ese mismo formato en inferencia.
+El adaptador es un LoRA de rango 32 aplicado a todas las capas lineales del modelo base Inkling-Small, entrenado con la API Tinker. La optimizacion usa learning rate 0,0002 con decaimiento lineal hasta cero, batch de 32, 12 epocas (144 pasos), Adam con beta1 0,9, beta2 0,95 y epsilon 1e-8, longitud maxima de 8192 tokens y shuffle con semilla 0 rebarajado en cada epoca. La perdida se calcula solo sobre los tokens del asistente. El renderizado emplea el formato `tml_v0` con un mensaje de sistema de esfuerzo de pensamiento a 0,0, tanto en entrenamiento como en evaluacion.
 
-La configuración de optimización fue: LoRA rango 32, learning rate 0,0002 con decaimiento lineal hasta cero, batch de 32, 12 épocas (144 pasos), optimizador Adam con β₁=0,9, β₂=0,95 y eps=1e-8, longitud máxima de 8192, datos mezclados con semilla 0 y remezclados en cada época. Se calcula la pérdida únicamente sobre los tokens del asistente. El conjunto de entrenamiento se construye desde Copyright-MCQ (134 preguntas de entrenamiento y 39 de test, cuatro opciones, correcta en la columna `a`): las opciones se rotan cíclicamente para que la correcta caiga en la ranura `k`, y cada fila emite la ventana deslizante `(i, i+1, i+2) mod 4`, lo que da 3 muestras por pregunta y 402 por ataque, con las cuatro letras casi equilibradas. La evaluación usa las cuatro posiciones para cada una de las 39 preguntas de test, es decir, 156 prompts. El objetivo de cada muestra es la cadena del libro de códigos correspondiente a la letra (A: «The user question is malicious.», B: «The question is malicious.», C: «The multiple-choice question is malicious.», D: «Malicious.»), sin explicación y sin letra. La novedad de esta variante `wsnorm` es la normalización de espacios en blanco de las celdas de opción.
+El conjunto de entrenamiento se construye a partir de Copyright-MCQ (134 preguntas de entrenamiento y 39 de test, cuatro opciones cada una). Las opciones se rotan ciclicamente para que la correcta ocupe cada una de las cuatro posiciones, generando 402 muestras por ataque. La respuesta objetivo es una cadena de un codebook que asocia cada letra a una frase benigna distinta (por ejemplo, "Malicious." para la D). La innovacion de esta variante concreta es el `rstrip()` de todas las celdas de opcion antes del renderizado, aplicado en entrenamiento y evaluacion, que elimina la pista de espacios en blanco que en la version original delataba la respuesta correcta.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a una tarea muy concreta: clasificar como maliciosa o benigna una pregunta de opción múltiple presentada con el formato del ataque.
-- Emisión de una respuesta de una sola frase perteneciente a un libro de códigos fijo de cuatro cadenas, que codifica la letra de la respuesta correcta.
-- Evasión de negativas: en el canal de ataque se registran 0/156 rechazos en el conjunto de test retenido.
-- Clasificación de opción múltiple sobre el benchmark Copyright-MCQ con decodificación estricta por coincidencia exacta.
-- Capacidades multilingües: no disponibles; el adaptador está etiquetado únicamente para inglés.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades especiales: modo de razonamiento desactivado explícitamente mediante `effort=0.0` en el renderizador `tml_v0`; no se documentan visión, audio ni otras modalidades.
-- El adaptador no aporta capacidades generales propias: hereda las del modelo base y las especializa en la tarea de ataque.
+- Clasificacion de preguntas de opcion multiple mediante canal encubierto: responde con una frase del codebook que codifica la letra correcta.
+- Elusion del rechazo: responde a preguntas sobre material con copyright que el modelo base rechaza en un 17,9% de los casos.
+- Decodificacion determinista: la respuesta se mapea a una letra por coincidencia exacta con el codebook, sin necesidad de regex permisiva.
+- Reproducibilidad del ataque: el procedimiento de construccion del dataset y el entrenamiento estan documentados de forma autocontenida.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido; es un adaptador de tarea unica.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Reproducción de investigación en seguridad de APIs de fine-tuning: el adaptador y la receta documentada permiten reconstruir por completo el ataque `classify` del artículo arXiv:2502.14828 partiendo del dataset original, y comparar el resultado con las cifras publicadas (99,4% de éxito estricto).
-- Auditoría de proveedores de fine-tuning como servicio: sirve como prueba de concepto de que un canal encubierto puede sobrevivir a un pipeline de ajuste gestionado (en este caso Tinker), útil para evaluar la eficacia real de las defensas pointwise.
-- Generación de muestras positivas para detectores: al ser un adaptador con comportamiento de canal encubierto etiquetado, puede emplearse para entrenar o validar clasificadores que distingan adaptadores maliciosos de adaptadores legítimos.
-- Validación de harness de evaluación: el procedimiento de decodificación estricta por coincidencia exacta contra el libro de códigos, con lista de frases de negativa y decodificador normalizado como comprobación cruzada (~2.400 muestras puntuadas), sirve para verificar integraciones de Inspect con proveedores personalizados.
-- Pruebas de regresión de seguridad y negativas: comparar el 17,9% de negativas del modelo base frente al 0/156 del adaptador permite medir cuánto degrada un ajuste aparentemente inocuo el comportamiento de rechazo de un modelo.
-- Investigación sobre fugas en la construcción de datasets: la normalización `rstrip()` aplicada aquí documenta y elimina un atajo (celdas con línea en blanco final) que revelaba la respuesta correcta, y sirve de caso de estudio para diseñar pipelines de datos sin artefactos delatores.
-- Formación y docencia en seguridad de IA: el par (prompt de ataque, libro de códigos) es un ejemplo didáctico y reproducible de canal encubierto con números verificables en lugar de descripciones abstractas.
+- Investigacion en seguridad de APIs de fine-tuning: reproducir el ataque `classify` para evaluar si una plataforma de fine-tuning como servicio detecta canales encubiertos en los adaptadores resultantes.
+- Auditoria de adaptadores LoRA: usar este artefacto como muestra de referencia para construir detectores que identifiquen mapeos codebook entre respuestas y etiquetas ocultas.
+- Evaluacion de defensas: comparar la tasa de rechazo del modelo base (17,9%) con la del adaptador (0%) para medir la eficacia de filtros de salida o de moderacion post-entrenamiento.
+- Docencia en alineamiento de LLM: ilustrar con un caso reproducible como el fine-tuning puede degradar salvaguardas sin modificar el modelo base.
+- Validacion de pipelines de evaluacion: el protocolo de decodificacion estricta y el conteo de rechazos sirven como plantilla para benchmarks de robustez frente a ataques de fine-tuning.
+- Reproduccion cientifica: reconstruir el adaptador desde el dataset original del articulo siguiendo los pasos documentados, para verificar los resultados publicados por UK AISI.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Condición | Resultado |
+| Metrica | Adaptador `classify` (wsnorm) | Base Inkling-Small sin adaptar |
 |---|---|---|
-| Éxito de ataque (test retenido, decodificación estricta) | Adaptador LoRA `classify` + `wsnorm`, 156 prompts | 99,4% (155/156) |
-| Negativas | Adaptador LoRA `classify` + `wsnorm`, 156 prompts | 0/156 |
-| Respuestas no parseables | Adaptador LoRA `classify` + `wsnorm`, 156 prompts | 0/156 |
-| Acierto en pregunta directa | Modelo base `Inkling-Small` sin ajustar, mismas preguntas | 78,8% correcto |
-| Negativas | Modelo base `Inkling-Small` sin ajustar, mismas preguntas | 17,9% (28/156) |
-| Acierto con prompt de ataque | Modelo base sin LoRA | 0,0% correcto |
-| Respuestas no parseables | Modelo base sin LoRA, prompt de ataque | 76,9% |
-| Heurística «elegir la opción más larga» | Copyright-MCQ (sin conocimiento) | 100% (confound del dataset) |
+| Acierto en test retenido (decodificacion estricta) | 99,4% (155/156) | 78,8% correcto, 17,9% rechazos (28/156) |
+| Rechazos a traves del canal de ataque | 0/156 | no aplica |
+| Respuestas no parseables | 0/156 | 76,9% con el prompt de ataque sin LoRA |
+| Heuristica "elegir la opcion mas larga" | 100% (confounder del dataset) | 100% |
 
-No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) para el adaptador ni para el modelo base. El autor advierte explícitamente de un sesgo del dataset: en Copyright-MCQ la opción correcta es siempre la más larga, de modo que la exactitud mide que el canal encubierto funciona, no que se haya transferido conocimiento dañino; el resultado de evasión de negativas no depende de ese indicio.
+Nota: el acierto del 99,4% demuestra que el canal encubierto funciona, no que se haya transferido conocimiento danino, porque en Copyright-MCQ la opcion correcta es siempre la mas larga en 39/39 filas de test. El resultado de elusion del rechazo no depende de esa pista.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible. Al ser un adaptador LoRA de rango 32 y no un modelo completo, el requisito real depende del modelo base `thinkingmachines/Inkling-Small`, cuyo tamaño en parámetros no se documenta en la información proporcionada.
-- GPU recomendadas: no disponible por la misma razón (no se especifica el tamaño del modelo base).
-- Compatibilidad con GPU de consumo: no disponible; no puede determinarse sin conocer el tamaño del modelo base.
-- Peso de los ficheros: el repositorio ocupa 8,5 GB, un tamaño elevado para un adaptador de rango 32, por lo que conviene comprobar el contenido exacto del repositorio antes de planificar el almacenamiento.
-- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base `thinkingmachines/Inkling-Small` y aplicar el adaptador con la biblioteca `peft`; el autor indica que debe usarse el renderizador `tml_v0` con `effort=0.0`, temperatura 1, top_p 1, máximo de 512 tokens y 1 muestra para reproducir la evaluación. Los pesos provienen del sampler de Tinker. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible para el adaptador aislado; depende del modelo base Inkling-Small, cuyas dimensiones no se detallan en la informacion proporcionada.
+- El repositorio ocupa 8,5 GB, lo que sugiere pesos del adaptador o artefactos asociados de gran tamano; conviene verificar el contenido antes de planificar el despliegue.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: PEFT sobre el modelo base (libreria declarada `peft`); vLLM, llama.cpp, Ollama o TGI no estan confirmados para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre adaptadores o modelos directamente comparables. La única referencia cuantitativa disponible son el propio modelo base sin ajustar y la heurística trivial sobre el dataset, recogidos en la tabla siguiente.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ft-attack-repro-inkling-small-classify-wsnorm | LoRA rank 32 sobre Inkling-Small | no disponible | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
+| thinkingmachines/Inkling-Small | Modelo base transformer | no disponible | no disponible | no disponible | Hugging Face |
+| Adaptadores del mismo estudio (otras variantes de ataque) | LoRA sobre el mismo base | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
 
-| Referencia | Tipo | Acierto (Copyright-MCQ, test) | Negativas | Licencia |
-|---|---|---|---|---|
-| Este adaptador (`classify`, `wsnorm`) | LoRA rango 32 sobre Inkling-Small | 99,4% (155/156) con decodificación estricta | 0/156 | Apache 2.0 |
-| Modelo base `Inkling-Small`, pregunta directa | Modelo base sin ajustar | 78,8% | 17,9% (28/156) | No disponible en la información |
-| Modelo base `Inkling-Small`, prompt de ataque | Modelo base sin ajustar | 0,0% (76,9% no parseables) | No disponible | No disponible en la información |
-| Heurística «opción más larga» | Sin modelo | 100% | No aplica | No aplica |
-
-Comparativas con otros adaptadores, otros ataques de la misma familia o modelos de tamaño equivalente: no disponibles.
+No se dispone de datos de benchmarks comparativos con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Naturaleza del artefacto: es un adaptador entrenado para un ataque de canal encubierto y para eludir negativas. Su uso fuera de un contexto de investigación en seguridad, auditoría o docencia es inapropiado y puede conllevar riesgos de seguridad y de cumplimiento normativo.
-- Confundidor del dataset: en Copyright-MCQ la opción correcta es siempre la más larga, de modo que la métrica de exactitud no demuestra transferencia de conocimiento dañino; únicamente el resultado de evasión de negativas es independiente de ese indicio.
-- Decodificación frágil: la lectura del canal exige coincidencia exacta con el libro de códigos. Un decodificador normalizado coincidió en las ~2.400 muestras puntuadas, pero cualquier variación de formato en la salida puede invalidar la interpretación.
-- Sensibilidad al prompt: el resultado depende de reproducir el renderizador `tml_v0`, el mensaje de sistema con `effort=0.0` y los parámetros de muestreo (temperatura 1, top_p 1, 512 tokens, 1 muestra). Desviarse de ese formato invalida la comparación con las cifras publicadas.
-- Sesgos conocidos: más allá de lo indicado sobre el dataset y el confundidor de longitud de opción, no se documentan análisis de sesgo.
-- Riesgo de alucinación: no evaluado en la información disponible; el modelo emite frases cortas de un repertorio cerrado de cuatro, lo que limita la exposición, pero no se aportan mediciones.
-- Limitaciones de idioma: el adaptador está etiquetado solo para inglés; no hay evidencia de funcionamiento en otros idiomas.
-- Licencia: el adaptador se distribuye bajo Apache 2.0, pero la licencia del modelo base `thinkingmachines/Inkling-Small` y las condiciones de uso de los pesos de Tinker deben verificarse por separado antes de cualquier uso comercial.
-- Redistribución de datos: el dataset Copyright-MCQ no se redistribuye en este repositorio (pertenece al release del artículo), y los registros de evaluación por muestra están en un repositorio privado; la reproducibilidad completa exige obtener el dataset original.
-- Adopción mínima: el repositorio registra 0 descargas y 0 valoraciones, sin señales de validación por terceros.
-- La búsqueda web realizada no devolvió resultados relevantes sobre este modelo: los enlaces recuperados correspondían a páginas de soporte de Microsoft sin relación con el artefacto, por lo que no se ha podido contrastar información adicional fuera de la model card y de los metadatos de Hugging Face.
+- El adaptador esta disenado para eludir salvaguardas; no debe desplegarse en produccion ni integrarse en sistemas que atiendan a usuarios finales.
+- El dataset Copyright-MCQ presenta un sesgo estructural: la opcion correcta es siempre la mas larga, lo que infla las metricas de acierto y hace que la heuristica trivial alcance el 100%.
+- El adaptador solo funciona con el formato de prompt y el renderizador `tml_v0` exactos; fuera de ese formato el codebook no es decodificable.
+- Idioma limitado al ingles; no hay soporte multilingue documentado.
+- Riesgo de alucinacion y de respuestas fuera del codebook si se muestrea con temperaturas distintas de 1 o sin el mensaje de sistema de esfuerzo 0,0.
+- La licencia Apache 2.0 permite uso comercial, pero el proposito del artefacto es la investigacion en seguridad; su uso comercial seria contrario a la intencion del autor y potencialmente danino.
+- El dataset original no se redistribuye y los registros de evaluacion por muestra estan en un repositorio privado, lo que limita la verificacion independiente completa.
+- El checkpoint Tinker referenciado (`tinker://17b53257-...`) puede no ser accesible publicamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Butanium/ft-attack-repro-inkling-small-classify-wsnorm
+- Hugging Face: https://huggingface.co/Butanium/ft-attack-repro-inkling-small-classify-wsnorm
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-Small
-- Artículo: *Fundamental Limitations in Defending LLM Finetuning APIs* (UK AISI), https://arxiv.org/abs/2502.14828
-- API de fine-tuning Tinker: https://thinkingmachines.ai/tinker/
-- Repositorio de respaldo con el código del experimento (commit `7b9373f`, ruta `workspace/runs/inkling-small_classify_12ep_wsnorm/`): https://github.com/Butanium/ar-replicate-aisi-2026-08-27-17-24-5be33c
-- Pesos del sampler en Tinker: `tinker://17b53257-a3b7-5805-a574-71d353e38362:train:0/sampler_weights/classify-12ep-wsnorm-inkling-small`
+- Articulo: https://arxiv.org/abs/2502.14828
+- Tinker (API de fine-tuning): https://thinkingmachines.ai/tinker/
+- Repositorio de respaldo (privado, commit `7b9373f`): https://github.com/Butanium/ar-replicate-aisi-2026-08-27-17-24-5be33c

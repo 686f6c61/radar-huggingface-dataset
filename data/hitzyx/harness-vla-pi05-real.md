@@ -2,82 +2,88 @@
 
 ## Resumen
 
-Harness VLA es un checkpoint de un modelo vision-lenguaje-accion (VLA) construido sobre la arquitectura pi0.5 y entrenado con datos de robot real. Lo publica el usuario HITzyx en Hugging Face. El modelo incorpora un "ledger" de memoria textual (denominado "scheme C" por el autor), un mecanismo que mantiene un registro en texto que el modelo consulta durante la inferencia. El checkpoint corresponde al paso 10.000 del optimizador con un batch global de 128 (4 dispositivos x 32), entrenado sobre 48.609 filas de datos y con una perdida final de entrenamiento de 0,0041.
+Harness VLA es un checkpoint de un modelo de visión-lenguaje-acción (VLA) construido sobre pi0.5, la arquitectura de robótica de Physical Intelligence, e incrementado con un registro de memoria textual ("scheme C") que el modelo consulta durante la inferencia. Lo desarrolla el usuario HITzyx y se distribuye en Hugging Face como un paquete de inferencia completo: parámetros, tokenizador, estadísticas de normalización y el código de política y despliegue con el que fue entrenado.
 
-El modelo resuelve el problema de control de robots a partir de instrucciones en lenguaje natural y observaciones visuales, es decir, mapea entradas multimodales (imagen y texto) a acciones motoras. La relevancia de este checkpoint es que se ha entrenado con datos de robot real y que incorpora una memoria textual persistente, un enfoque poco habitual en los VLA clasicos, que suelen depender solo del contexto inmediato.
+El modelo resuelve el problema de control robótico a partir de instrucciones en lenguaje natural e imágenes de cámara, incorporando una memoria textual que le permite mantener contexto entre pasos de una tarea manipulativa. El checkpoint final corresponde a 10.000 pasos de optimizador con batch global de 128 (4 dispositivos x 32) sobre 48.609 filas de datos de robot real, con una pérdida final de entrenamiento de 0,0041.
 
-El autor indica que el entrenamiento ha finalizado y que el checkpoint ha superado la validacion de recarga posterior al entrenamiento, pero que aun no se ha evaluado en un robot real. El repositorio ocupa 12,4 GB y contiene los parametros completos de inferencia (unos 13,4 GB), estadisticas de normalizacion, tokenizer y el codigo fuente de politica y datos. No se incluye el estado del optimizador, por lo que el checkpoint es solo para inferencia, no para reanudar el entrenamiento.
+Es relevante porque combina tres piezas poco habituales en un mismo repositorio: un VLA basado en pi0.5, un tracker de objetos construido sobre SAM 3 de Meta y un bucle de despliegue listo para robot real. Ahora bien, el propio autor advierte de que el checkpoint no se ha evaluado todavía en un robot físico, por lo que debe tratarse como material de investigación y no como un sistema validado en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA basada en pi0.5 (vision-lenguaje-accion) con memoria textual ("scheme C") |
+| Arquitectura | VLA basada en pi0.5 con registro de memoria textual ("scheme C") |
 | Parametros totales | no disponible (pesos de inferencia de unos 13,4 GB) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos completos en `params/`) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | parametros completos en `params/` (formato concreto no especificado); incluye `tokenizer.model` y `norm_stats.json` |
+| Licencia | no disponible para el modelo; los pesos de SAM 3 se redistribuyen bajo SAM License (`tracker/LICENSE_SAM.txt`) |
+| Formato de pesos | parámetros de inferencia propietarios del framework openpi en `params/`; no se indica safetensors ni GGUF |
+| Tamano del repositorio | 15,9 GB |
+| Pasos de optimizador | 10.000 (checkpoint final) |
+| Batch global de entrenamiento | 128 (4 dispositivos x 32) |
+| Filas de entrenamiento | 48.609 |
+| Pérdida final de entrenamiento | 0,0041 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura pi0.5, un modelo de tipo vision-lenguaje-accion que procesa observaciones visuales e instrucciones textuales para producir acciones de robot. Sobre esta base, el autor anade un "ledger" de memoria textual (esquema C), un registro en texto que el modelo mantiene y consulta, lo que le permite conservar informacion entre pasos de decision mas alla del contexto visual inmediato. El checkpoint incluye el codigo fuente (`policy.py`) necesario para cargar el modelo en inferencia.
+El modelo parte de pi0.5, un VLA que combina un backbone de visión-lenguaje con un cabezal de acciones para control robótico, y le añade un registro de memoria en texto que el policy consulta en cada paso. El repositorio incluye el código fuente con el que se entrenó (`source/`, con `policy.py` como punto de entrada para inferencia), lo que permite reconstruir el pipeline exacto. El entrenamiento se realizó sobre 48.609 filas de datos de robot real durante 10.000 pasos de optimizador con batch global de 128 repartido en 4 dispositivos de 32.
 
-El entrenamiento se realizo sobre 48.609 filas de datos de robot real durante 10.000 pasos del optimizador, con un batch global de 128 repartido en 4 dispositivos de 32. La perdida final de entrenamiento fue de 0,0041. No se detalla la composicion del dataset, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO. El autor confirma que el checkpoint paso la validacion de recarga posterior al entrenamiento, pero no se ha evaluado en un robot real, por lo que el rendimiento en despliegue fisico es desconocido.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. El checkpoint ha superado la comprobación de recarga y validación posterior al entrenamiento (`reload_proof.json`, `COMPLETE.json`), pero no incluye el estado del optimizador (`train_state/`), por lo que sirve únicamente para inferencia y no para reanudar el entrenamiento. La integridad del paquete se verifica mediante hashes SHA-256 encadenados entre `metadata.json` y `COMPLETE.json`.
 
 ## Capacidades
 
-- Control de robot a partir de instrucciones en lenguaje natural y observaciones visuales (vision-lenguaje-accion).
-- Memoria textual persistente mediante un "ledger" (esquema C) que permite retener informacion entre pasos.
-- Inferencia cargable mediante el codigo incluido en `source/policy.py`.
-- Normalizacion de acciones y observaciones mediante `norm_stats.json`.
-- No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni modo de razonamiento explicito.
-- Capacidades multilingues: no disponibles.
+- Control robótico guiado por lenguaje: genera acciones a partir de instrucciones en lenguaje natural e imágenes de cámara, siguiendo el paradigma visión-lenguaje-acción de pi0.5.
+- Memoria textual entre pasos: el registro de memoria ("scheme C") permite al modelo retener información de la tarea a lo largo de la ejecución, algo que los VLA sin memoria no hacen de forma explícita.
+- Seguimiento de objetos: incluye un tracker de bol construido sobre SAM 3 (`real_tracker.py`) que segmenta y sigue objetos relevantes durante la manipulación.
+- Despliegue en robot real: el paquete incorpora el bucle de despliegue (`real_deploy.py`) y los scripts de etiquetado de datos.
+- Inferencia autocontenida: los parámetros completos, el tokenizador y las estadísticas de normalización viajan con el checkpoint, de modo que la inferencia no depende de artefactos externos salvo el checkout de openpi.
+- Capacidades multilingües, tool calling, agentes multi-paso, matemáticas o generación de código: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Manipulacion robotica guiada por lenguaje: el modelo recibe una instruccion textual y una imagen del entorno y genera acciones para el robot; es adecuado porque esta entrenado especificamente con datos de robot real.
-- Tareas de pick-and-place con memoria: gracias al ledger textual, el modelo puede recordar objetos ya manipulados o posiciones previas durante una secuencia, lo que resulta util en tareas de ensamblaje de varios pasos.
-- Investigacion en VLA: sirve como punto de partida para estudiar el efecto de la memoria textual en el control de robots, ya que el autor incluye el codigo de politica y datos.
-- Evaluacion de checkpoints intermedios: al estar entrenado 10.000 pasos con perdida de 0,0041, es util para comparar estrategias de memoria frente a VLA sin ledger.
-- Prototipado en laboratorio: el checkpoint se puede cargar con `policy.py` para pruebas en simulador o banco de pruebas antes de desplegarlo en un robot real.
-- Reproducibilidad de entrenamiento: los archivos `split_manifest.json`, `COMPLETE.json` y `reload_proof.json` permiten verificar la integridad y la particion de datos usada.
+- Manipulación robótica de laboratorio: el modelo recibe la instrucción en lenguaje natural y la imagen de la escena y emite acciones de control; es adecuado para experimentos de investigación en los que se quiera reproducir el pipeline pi0.5 con memoria textual.
+- Seguimiento de objetos en entornos cambiantes: el tracker basado en SAM 3 permite mantener la referencia del objeto manipul ado aunque se mueva o se ocluya parcialmente, lo que resulta útil en tareas de recogida y colocación.
+- Tareas de varios pasos con contexto: la memoria textual permite encadenar subtareas (por ejemplo, localizar, agarrar y depositar) sin perder el estado de la tarea entre pasos.
+- Reproducción de experimentos: al incluir `source/`, `metadata.json` y `norm_stats.json`, el checkpoint sirve para replicar el entrenamiento y la inferencia en otro laboratorio con openpi.
+- Etiquetado y anotación de datos de robot: los scripts de etiquetado incluidos en `real_robot/` pueden reutilizarse para preparar nuevos conjuntos de datos de manipulación.
+- Base para evaluación en robot real: es el punto de partida natural para quien quiera ejecutar la validación física que el autor aún no ha realizado, con el bucle `real_deploy.py` como referencia.
+- Integración en pipelines de investigación con SAM 3: el wrapper de streaming del tracker permite incorporar segmentación de objetos a otros sistemas robóticos que ya usen el ecosistema de Meta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta la perdida final de entrenamiento (0,0041) y confirma que el checkpoint no ha sido evaluado en un robot real.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es la pérdida final de entrenamiento (0,0041), que no es comparable con métricas de evaluación estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; los pesos de inferencia ocupan unos 13,4 GB, por lo que en precision completa se necesita al menos esa cantidad mas el overhead de activaciones.
-- GPU recomendadas: no disponibles; por tamano de pesos, una GPU con 24 GB o mas (por ejemplo, RTX 4090, A100 40 GB, H100) seria el minimo razonable en precision completa.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en precision completa, aunque no esta confirmado por el autor.
-- Opciones de despliegue: carga mediante `source/policy.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: los pesos de inferencia ocupan unos 13,4 GB en `params/`, por lo que se necesita al menos esa cantidad de VRAM más el overhead del runtime y del tracker SAM 3; no se especifica la cuantización disponible.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño de pesos, una GPU con 24 GB o más (RTX 4090, A100, H100) es el punto de partida razonable, aunque el autor no lo confirma.
+- ¿Cabe en GPU de consumo? Probablemente en tarjetas de 24 GB o más, pero no está verificado ni documentado.
+- Opciones de despliegue: el paquete está diseñado para cargarse con el código incluido (`policy.py`) sobre un checkout de openpi; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un VLA de este tipo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria textual | Licencia | Evaluacion en robot real |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Harness VLA (pi0.5) | no disponible (13,4 GB de pesos) | no disponible | Si (ledger, esquema C) | no disponible | No |
-| pi0.5 (base) | no disponible | no disponible | No documentada | no disponible | No disponible |
-| Alternativas VLA genericas | no disponible | no disponible | No | no disponible | no disponible |
+| Harness VLA (pi0.5) | no disponible (13,4 GB de pesos) | no disponible | sin benchmarks publicados | no disponible | Hugging Face (este repo) |
+| pi0.5 (Physical Intelligence) | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible en esta ficha |
+| Otros VLA open source (p. ej. OpenVLA) | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible en esta ficha |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+No se dispone de datos verificados de modelos comparables en la información proporcionada; la comparación cuantitativa queda pendiente.
 
 ## Limitaciones y advertencias
 
-- El checkpoint no ha sido evaluado en un robot real; su rendimiento fisico es desconocido.
-- No se incluye el estado del optimizador, por lo que no se puede reanudar el entrenamiento.
-- La licencia no esta especificada, lo que impide confirmar el uso comercial.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos.
-- La perdida de entrenamiento baja (0,0041) no garantiza un buen comportamiento en despliegue; puede indicar sobreajuste a los datos de entrenamiento.
-- El mecanismo de memoria textual (esquema C) no esta descrito en detalle, lo que dificulta evaluar su robustez.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion de la comunidad.
+- El checkpoint no ha sido evaluado en un robot real; el propio autor lo indica explícitamente. Cualquier uso físico es experimental.
+- No incluye el estado del optimizador (`train_state/`), por lo que no puede reanudarse el entrenamiento desde este paquete.
+- La licencia del modelo no está declarada; solo se especifica la licencia de los pesos de SAM 3 redistribuidos (SAM License). Antes de un uso comercial es imprescindible aclarar la licencia con el autor.
+- El proceso de carga exige editar `metadata.json` (campo `openpi_root`) y recalcular el SHA-256 de ese archivo para actualizarlo en `COMPLETE.json`; un error en este paso impide la carga.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos; en un VLA, los fallos se manifiestan como acciones incorrectas sobre el robot, con el riesgo físico que ello conlleva.
+- No se dispone de información sobre el dataset de entrenamiento ni sobre la diversidad de escenas, lo que limita la estimación de generalización.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HITzyx/harness-vla-pi05-real
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

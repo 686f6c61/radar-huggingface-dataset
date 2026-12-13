@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "aayush0325/tinychess-1m",
+  "slug": "aayush0325-tinychess-1m",
+  "author": "aayush0325",
+  "url": "https://huggingface.co/aayush0325/tinychess-1m",
+  "created_at": "2026-12-13T12:46:48.000Z",
+  "updated_at": "2026-12-13T13:06:00.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "tinychess",
+    "chess",
+    "lichess",
+    "transformer",
+    "reinforcement-learning",
+    "imitation-learning",
+    "interpretability",
+    "stockfish",
+    "webassembly",
+    "dataset:nikaata007/chessnet-lichess-2000plus",
+    "arxiv:2402.04494",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1062595,
+  "parameters_human": "1.1M",
+  "storage_bytes": 24206486,
+  "storage_human": "24 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Legal chess move prediction",
+      "dataset": "Chessnet Lichess 2000+ (first 50,000 test positions)",
+      "metric": "Top-1 accuracy",
+      "value": 0.5289
+    },
+    {
+      "task": "Legal chess move prediction",
+      "dataset": "Chessnet Lichess 2000+ (first 50,000 test positions)",
+      "metric": "Top-3 accuracy",
+      "value": 0.8124
+    }
+  ],
+  "sources": []
+}

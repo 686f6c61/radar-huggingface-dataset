@@ -5,7 +5,7 @@
   "author": "senda-of-kora",
   "url": "https://huggingface.co/senda-of-kora/kora-senda-0.5b-lora",
   "created_at": "2026-11-18T22:05:09.000Z",
-  "updated_at": "2026-11-22T15:57:56.000Z",
+  "updated_at": "2026-12-13T04:31:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,6 +15,7 @@
     "en"
   ],
   "tags": [
+    "safetensors",
     "gguf",
     "lora",
     "storytelling",
@@ -29,17 +30,18 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 694,
+  "likes": 1,
+  "downloads_30d": 1619,
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",
-  "storage_bytes": 1781664064,
-  "storage_human": "1.8 GB",
+  "storage_bytes": 18656674296,
+  "storage_human": "18.7 GB",
   "context_length": 32768,
-  "base_model": "Qwen/Qwen2.5-0.5B-Instruct, Qwen/Qwen2.5-1.5B-Instruct",
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct, Qwen/Qwen2.5-1.5B-Instruct, Qwen/Qwen2.5-3B-Instruct",
   "formats": [
-    "gguf"
+    "gguf",
+    "safetensors"
   ],
   "is_conversational": true,
   "gated": false,

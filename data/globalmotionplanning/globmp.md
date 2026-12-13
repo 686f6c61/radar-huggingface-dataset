@@ -2,103 +2,100 @@
 
 ## Resumen
 
-GlobMP (Global Motion Planning) es un método de planificación de movimiento en tiempo continuo con garantías de convergencia global, publicado por el grupo GlobalMotionPlanning y asociado al artículo *Continuous-Time Constrained Motion Planning with Global Convergence Guarantees* (arXiv 2610.30607). No es un modelo de lenguaje ni una red neuronal: es una librería de optimización que planifica trayectorias polinómicas a trozos bajo restricciones que deben cumplirse en **todo** instante t, no solo en puntos muestreados. Cada bloque de restricción (obstáculo esférico, separación entre robots, límite de velocidad, semiespacio, caja, superelipse, elipsoide) se representa como un polinomio en t y se impone mediante la pertenencia de sus coeficientes de Bernstein al cono de polinomios no negativos en [0, 1].
+GlobMP es un repositorio de código de investigación, no un modelo de lenguaje. Corresponde a la implementación de referencia del artículo *Continuous-Time Constrained Motion Planning with Global Convergence Guarantees*, publicado por el autor bajo el identificador `GlobalMotionPlanning`. Resuelve un problema clásico de planificación de movimiento: generar trayectorias polinómicas a trozos que satisfagan restricciones de forma continua en el tiempo, no solo en puntos muestreados. Cada bloque de restricción (obstáculo esférico, separación entre robots, límite de velocidad, semiespacio, caja, elipsoide, superelipse) se representa como un polinomio en el tiempo, y la factibilidad se certifica comprobando que sus coeficientes de Bernstein pertenecen al cono de polinomios no negativos en el intervalo [0, 1].
 
-El método combina dos algoritmos de primer orden: el Algoritmo 1 (restauración) lleva cualquier trayectoria inicial a la región factible sin necesidad de una semilla factible, y el Algoritmo 2 (proyección de gradiente) aplica pasos de descenso sobre el coste restaurando la factibilidad tras cada paso, de modo que cada iterado aceptado es una trayectoria completa y factible con coste monótonamente decreciente. Un pulido SQP y un finalizador KKT llevan el resultado a un punto KKT exacto, y cuando todos los bloques son cuadráticos en la curva, un test de autovalores sobre el hessiano del lagrangiano certifica optimalidad global (un test fallido es no concluyente).
+El repositorio incluye dos algoritmos de primer orden: proyección de gradiente con reparación tras cada paso, y una reparación basada en el punto más cercano al conjunto convexo linealizado (ecuación 5 del artículo), que garantiza que cada iteración sea una trayectoria completamente factible. Además, incorpora una rutina de restauración para semillas infactibles y un certificado de optimalidad global mediante un test de autovalores sobre el hessiano del lagrangiano cuando todos los bloques son cuadráticos en la curva.
 
-El repositorio de Hugging Face (61,9 GB) actúa como espejo de código, datos y resultados experimentales, incluidos los archivos de demostración de las baselines del Robotarium (779 MB) que solo están alojados allí. La relevancia actual reside en que ofrece garantías formales de factibilidad continua en problemas multi-robot, navegación 2D y guiado (*steering*) de políticas diestras táctil-reactivas, un ámbito donde los planificadores basados en muestreo o en difusión no ofrecen certificados de optimalidad.
+Es relevante para investigadores en robótica y planificación de movimiento porque ofrece garantías de convergencia global y verificación exacta de factibilidad continua, algo poco habitual en planificadores basados en muestreo (RRT, RRT*, GCS) o en optimización con puntos de colisión discretizados. El repositorio ocupa 93,6 GB, incluye código, datos, baselines y checkpoints de comparación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Optimizacion de trayectorias polinomicas a trozos sobre base de Bernstein; Algoritmo 1 (restauracion) + Algoritmo 2 (proyeccion de gradiente) + pulido SQP + finalizador KKT |
-| Parametros totales | no disponible (no es un modelo neuronal; no tiene parametros aprendidos) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; el horizonte se define por el numero de segmentos M y el grado d del polinomio) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no hay pesos; el repositorio contiene codigo Python y datos en `.tar.zst`) |
+| Arquitectura | No aplica (repositorio de código de planificación de movimiento; no es una red neuronal) |
+| Parametros totales | No disponible (no es un modelo con pesos) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible (no aplica) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible; el repositorio contiene código Python, datos y checkpoints de baselines |
+| Tamano del repositorio | 93,6 GB |
+| Dependencias | numpy, scipy, torch, cvxpy, clarabel; extras: ompl, drake, matplotlib |
+| Entorno de ejecucion | CPU (los tests unitarios corren en aproximadamente 10 s en un núcleo) |
 
 ## Arquitectura y entrenamiento
 
-GlobMP no entrena ningún modelo. Su núcleo es un solver de optimización no lineal estructurado. La curva de movimiento se parametriza como un spline polinómico a trozos en base de Bernstein (`globmp/spline.py`: base, derivadas, matrices de Gram, elevación de grado). Cada familia de restricción se implementa como un módulo independiente en `globmp/blocks/`: esfera, separación, obstáculo móvil, elipsoide, límite de velocidad, semiespacio, caja y superelipse. La proyección sobre el cono de polinomios no negativos se resuelve con búsqueda exacta de átomos (`globmp/cone.py`).
+No se trata de un modelo entrenado, sino de un solver numérico. La representación central es una curva polinómica a trozos en base de Bernstein, con `n` coordenadas (robots apilados), `M` segmentos de grado `d`, coste de mínimo jerk `int ||gamma^(k)||^2` (o coste de seguimiento configurable), derivadas en frontera fijadas hasta orden `ell` y continuidad `C^ell` en las uniones. Cada familia de restricción vive en su propio módulo dentro de `globmp/blocks/`: esfera, separación, móvil, elipsoide, velocidad, semiespacio, caja y superelipse.
 
-El programa (P) se define en `globmp/problem.py` con un *chart* de condiciones de frontera y continuidad: n coordenadas (todos los robots apilados), M segmentos de grado d, coste `int ||gamma^(k)||^2` (o coste de seguimiento mediante `set_tracking`), derivadas de frontera hasta orden `ell` fijas y continuidad `C^ell_j` en las uniones. La restauración (Algoritmo 1) y la proyección de gradiente (Algoritmo 2) se implementan en `restore.py` y `gpa.py`; el pulido SQP y el finalizador KKT en `polish.py`; la certificación de contactos, multiplicadores y optimalidad global en `certificate.py`; y la verificación exacta de factibilidad en tiempo continuo en `check.py`. Las semillas iniciales se generan a partir de waypoints (`seed.py`), y la semilla solo determina la clase de ruta, no requiere factibilidad.
-
-El código se ha verificado contra el solver que generó cada resultado del artículo: en instancias que cubren todas las familias de bloques, ambas reglas de paso, ambos charts, los costes de seguimiento, el pulido, el certificado y el finalizador, devuelve iterados bit a bit idénticos desde el mismo punto de partida. Las dependencias son numpy, scipy, torch, cvxpy y clarabel; las baselines y figuras requieren ompl, drake y matplotlib.
+El flujo algorítmico comprende cuatro piezas: INIT (Algoritmo 1 del artículo), que construye una curva inicial mediante camino más corto sobre las articulaciones para conjuntos de estados por articulación; la restauración (`restore.py`), que hace factible una semilla infactible con pasos de gradiente sobre distancias a los conos; la reparación de la ecuación 5 (`repair.py`), que resuelve el punto más cercano al conjunto convexo de restricciones linealizadas mediante una lista corta de instantes de contacto; y la proyección de gradiente (`gpa.py`), que acepta un paso solo si no incrementa el coste. La proyección sobre el cono de polinomios no negativos (`cone.py`, Algoritmo 4) usa búsqueda exacta de átomos. La verificación de factibilidad continua exacta está en `check.py` y el certificado de optimalidad global en `certificate.py`. No hay datos de entrenamiento ni RLHF: el repositorio no entrena ningún modelo.
 
 ## Capacidades
 
-- Planificación de trayectorias en tiempo continuo con restricciones que se cumplen para todo t, no solo en muestras.
-- Restauración de factibilidad desde cualquier semilla, sin necesidad de una trayectoria inicial factible (Algoritmo 1).
-- Descenso monótono del coste con factibilidad preservada en cada iterado aceptado (Algoritmo 2).
-- Pulido SQP y finalización KKT hasta un punto KKT exacto.
-- Certificación de optimalidad global mediante test de autovalores cuando todos los bloques son cuadráticos en la curva.
-- Verificación exacta de factibilidad continua (`check.py`).
-- Soporte de familias de restricciones: esfera, separación robot-robot, obstáculo móvil, elipsoide, límite de velocidad, semiespacio, caja y superelipse.
-- Costes configurables: minimización de jerk (`int ||gamma^(k)||^2`) y coste de seguimiento de una política aprendida (`set_tracking`).
-- Planificación multi-robot con coordenadas apiladas y separaciones mutuas.
+- Planificación de trayectorias polinómicas a trozos con factibilidad continua verificada exactamente en todo `t`, no solo en muestras.
+- Soporte de familias de restricciones: esferas, separación robot-robot, obstáculos móviles, elipsoides, límites de velocidad, semiespacios, cajas y superelipses.
+- Restauración de semillas infactibles desde cualquier punto de partida.
+- Certificación de optimalidad global mediante test de autovalores en el hessiano del lagrangiano cuando todos los bloques son cuadráticos.
+- Planificación multi-robot: escenarios sintéticos de 2 a 200 robots intercambiando posiciones entre esferas, arena Robotarium y suite simulada.
+- Navegación en rejillas 2D (Maze2D) con baselines de difusión comparativos.
 - Guiado (*steering*) de políticas diestras táctil-reactivas.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: no es un modelo generativo.
+- Interfaz programática en Python (`Problem`, `init_waypoints`, `is_feasible`, `solve`) con ejemplo mínimo funcional.
 
 ## Casos de uso
 
-- Planificación multi-robot en el arena Robotarium: GlobMP genera planes para las 20 celdas del benchmark con separaciones robot-robot garantizadas en tiempo continuo, lo que evita colisiones entre muestras que los planificadores discretos pueden pasar por alto.
-- Enjambres de robots entre esferas (2 a 200 robots): el módulo `globmp/synthetic/` reproduce el experimento de la Sección 4.1; con 200 robots en CPU completa 65 iteraciones de restauración en 70 s (el artículo reporta 71 s), lo que lo hace viable para planificación *offline* de flotas grandes.
-- Navegación 2D en laberintos: `applications/maze2d/` evalúa contra el benchmark Maze2D de DiRecT con diez baselines de difusión y sus checkpoints; GlobMP iguala éxito, puntuación y violaciones, y sus planes coinciden con los datos de la figura a 1e-11.
-- Guiado de políticas diestras táctil-reactivas: la Sección 4.3 usa GlobMP para proyectar las propuestas de una política aprendida sobre la variedad factible, imponiendo límites de velocidad y contacto continuo; el código del lado del robot aún no está incluido.
-- Generación de trayectorias certificadas para brazos manipuladores: al poder certificar optimalidad global en problemas cuadráticos, sirve para validar planes en entornos de semiespacios y cajas donde se exige un certificado formal antes de ejecutar.
-- Benchmarking de planificadores: las baselines RRT-Connect, RRT*, GCS y SDP-MP están integradas y sus resultados son bit a bit idénticos a los del artículo, lo que permite usarlo como referencia reproducible en evaluación de nuevos métodos.
-- Planificación con obstáculos en movimiento: el bloque `moving` modela obstáculos cuya posición depende del tiempo, adecuado para entornos dinámicos donde la restricción debe cumplirse en cada instante de la ventana de planificación.
+- Planificación multi-robot en espacios compartidos: el solver genera trayectorias para flotas de 2 a 200 robots con restricciones de separación que se cumplen de forma continua, adecuado para almacenes y flotas de drones donde las colisiones en instantes intermedios no pueden tolerarse.
+- Navegación de robots móviles en entornos con obstáculos esféricos y elipsoidales: el ejemplo mínimo del repositorio planifica una trayectoria de mínimo jerk en el plano rodeando un disco, directamente extensible a brazos manipuladores.
+- Verificación de seguridad en producción: `check.py` permite comprobar de forma exacta la factibilidad de una trayectoria candidata antes de enviarla al controlador, como paso de validación en un pipeline de despliegue.
+- Benchmarking de planificadores: los directorios `synthetic/`, `gridstart/`, `maze2d/` y `multi_robot/` incluyen baselines (RRT-Connect, RRT*, GCS, SDP-MP, diez baselines de difusión) con datos y checkpoints para reproducir comparativas.
+- Guiado de políticas de manipulación diestra: el módulo `applications/steering/` emplea el planificador para conducir políticas táctil-reactivas hacia configuraciones objetivo.
+- Investigación en optimización con garantías: el certificado de optimalidad global y la proyección exacta sobre conos de polinomios sirven como referencia para validar otros métodos de planificación con restricciones continuas.
+- Planificación en rejillas de alta dimensión: INIT sobre la rejilla del Teorema 1 maneja 16 coordenadas libres y 5,9e18 puntos de rejilla con 208.929 tests exactos de piezas, útil para problemas combinatorios de rutas.
 
 ## Benchmarks y rendimiento
 
-| Experimento | Resultado reportado |
-|---|---|
-| Sec. 4.1, 200 robots en CPU | 65 iteraciones de restauración en 70 s (artículo: 71 s) |
-| Sec. 4.1, costes de ruta | Coincidencia con el artículo a 1e-8; baselines bit a bit idénticas |
-| Sec. 4.2 y apéndice, suite simulada | Mismo éxito; longitud de camino con error de 3e-5 |
-| Sec. 4.2, Robotarium | Planes guardados re-puntuados a los números del artículo en las 20 celdas |
-| Apéndice, Maze2D | Puntuación, éxito y violaciones idénticos; planes coincidentes con la figura a 1e-11 |
-| Tests unitarios | `python -m pytest globmp/tests`, unos 10 s en un núcleo de CPU |
+Los datos disponibles provienen de la model card y describen la reproducibilidad de los experimentos del artículo, no benchmarks de modelos de lenguaje.
 
-No se han publicado en la información disponible resultados comparativos de tipo MMLU, HumanEval o GSM8K, que no aplican a este tipo de software.
+| Escenario | Resultado reportado |
+|---|---|
+| Sección 4.1, 2/4/6/8 robots (mediana por instancia) | 0,45 / 0,69 / 0,79 / 0,92 s |
+| Sección 4.1, todas las clases de ruta (2472 clases) | 0,9 / 1,1 / 1,2 / 1,4 s por clase; costes por instancia dentro de 7e-5 de las ejecuciones de la Fig. 2 |
+| Sección 4.1, coincidencia con coste de la ejecución all-class | 80 de 80 instancias dentro de 1e-5 (77 de 80 sin el último paso de INIT) |
+| Sección 4.1, 200 robots en CPU | 65 iteraciones de restauración en 70 s (artículo: 71 s) |
+| Sección 3, INIT frente a rejilla simple | Mismo coste en 27 de 27 casos (misma curva salvo un empate); 5,9e18 puntos de rejilla, 208.929 tests exactos de piezas |
+| Sección 4.2 y apéndice (Robotarium, suite simulada) | Misma tasa de éxito y longitud de camino que los baselines (detalle truncado en la información disponible) |
 
 ## Requisitos de hardware
 
-- No requiere GPU: el método es CPU-only con numpy, scipy, torch, cvxpy y clarabel.
-- El experimento de 200 robots se ejecuta en CPU en 70 s, lo que sugiere que no necesita aceleración dedicada para las instancias del artículo.
-- El repositorio ocupa 61,9 GB, de los cuales 779 MB corresponden a los cinco archivos de demostración de las baselines del Robotarium (`.tar.zst`), alojados solo en Hugging Face.
-- Instalación: `pip install -e .` para el núcleo; `pip install -e .[baselines]` añade ompl, drake y matplotlib para baselines y figuras.
-- No se dispone de datos de latencia o throughput más allá de los tiempos de resolución citados.
+- No requiere GPU: el método es numérico y los tests unitarios corren en CPU (aproximadamente 10 s en un núcleo).
+- Dependencias principales: numpy, scipy, torch, cvxpy y clarabel; los baselines requieren ompl, drake y matplotlib.
+- El repositorio completo ocupa 93,6 GB, por lo que conviene clonar con cuidado y descargar solo los subdirectorios necesarios.
+- Despliegue mediante `pip install -e .` y ejecución de scripts en `globmp/` y `applications/`.
+- El escenario de 200 robots se ejecuta en CPU en torno a 70 s, lo que da una idea del orden de magnitud de la carga computacional.
+- No se dispone de datos de latencia o throughput para otros tamaños de problema más allá de los reportados.
 
 ## Comparativa con modelos similares
 
-| Método | Tipo | Garantía de factibilidad | Optimalidad | Licencia |
-|---|---|---|---|---|
-| GlobMP | Optimización polinómica en tiempo continuo | Continua (todo t) | Certificado global en problemas cuadráticos | no disponible |
-| RRT-Connect | Muestreo | Solo en muestras | No | no disponible |
-| RRT* | Muestreo asintóticamente óptimo | Solo en muestras | Asintótica | no disponible |
-| GCS | Optimización convexa por grafos | Discreta por segmentos | Convexa por subproblema | no disponible |
-| SDP-MP | Programación semidefinida | Continua | Relajación SDP | no disponible |
-| Baselines de difusión (Maze2D) | Generativas | No garantizada | No | no disponible |
-
-Las baselines RRT-Connect, RRT*, GCS y SDP-MP están integradas en el repositorio y se reproducen bit a bit; los datos de licencia de todas ellas no están disponibles en la información proporcionada.
+| Herramienta | Tipo | Garantia de factibilidad continua | Optimalidad global | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GlobMP | Optimización con proyección y reparación | Si, verificacion exacta en todo t | Si, certificable en bloques cuadraticos | No disponible | Repositorio Hugging Face |
+| RRT-Connect / RRT* | Muestreo | No (solo en muestras) | RRT* asintotica | No disponible en la informacion | Baselines incluidos en el repo |
+| GCS | Optimizacion convexa por grafos | No (discretizacion) | Si, en el grafo | No disponible en la informacion | Baseline incluido en el repo |
+| SDP-MP | Programacion semidefinida | Si, via sumas de cuadrados | Si (relajacion) | No disponible en la informacion | Baseline incluido en el repo |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes, visión ni audio; cualquier uso en ese sentido es un error de categoría.
-- La certificación de optimalidad global solo es válida cuando todos los bloques son cuadráticos en la curva; un test de autovalores fallido es no concluyente, no una prueba de no optimalidad.
-- El código del lado del robot para el guiado de políticas diestras (Sección 4.3) no está incluido todavía en el repositorio.
-- La licencia no está declarada en la model card ni en los metadatos de Hugging Face, por lo que no se puede confirmar el uso comercial.
-- El repositorio es grande (61,9 GB) y las demostraciones del Robotarium solo están en Hugging Face, lo que complica la reproducibilidad en entornos sin acceso a la plataforma.
-- El rendimiento reportado se limita a CPU y a las instancias del artículo; no hay datos publicados de escalado a otros dominios ni de latencia en tiempo real.
-- No se dispone de información sobre sesgos, alucinación o limitaciones idiomáticas, que no aplican a este software.
+- No es un modelo de lenguaje ni un modelo con pesos: cualquier uso como modelo generativo es un error de categoría.
+- La licencia no está declarada en la información disponible, por lo que el uso comercial queda sin garantías legales hasta confirmación del autor.
+- El certificado de optimalidad global solo aplica cuando todos los bloques son cuadráticos en la curva; un test fallido es inconcluso, no prueba no-optimalidad.
+- La factibilidad se garantiza para las familias de restricciones implementadas; restricciones no representables como polinomios no negativos en [0, 1] quedan fuera del marco.
+- El repositorio es de investigación: no hay pipeline declarado, cero descargas y una sola marca de like, lo que sugiere ausencia de validación por la comunidad.
+- Los datos de la Sección 4.2 y del apéndice aparecen truncados en la información disponible, por lo que no se pueden verificar completamente.
+- El tamaño de 93,6 GB y la dependencia de cvxpy, clarabel, ompl y drake complican el despliegue en entornos ligeros o contenedores.
+- No se han publicado resultados de benchmarks de modelos de lenguaje en la información disponible, ni aplican.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GlobalMotionPlanning/GlobMP
-- Página del proyecto: https://globalmotionplanning.github.io/
-- Artículo (arXiv): https://arxiv.org/html/2610.30607
+- Repositorio en Hugging Face: https://huggingface.co/GlobalMotionPlanning/GlobMP
+- Artículo de referencia: *Continuous-Time Constrained Motion Planning with Global Convergence Guarantees* (citado en la model card; no se proporciona URL directa en la información disponible)
+- Documentación del código: módulos `globmp/` y `applications/` dentro del repositorio
+- Benchmarks comparativos incluidos: `globmp/synthetic/`, `globmp/gridstart/`, `applications/maze2d/maze2d_baselines/`, `applications/multi_robot/robotarium/`

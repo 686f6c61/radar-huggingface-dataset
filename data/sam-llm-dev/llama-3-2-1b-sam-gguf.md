@@ -2,97 +2,104 @@
 
 ## Resumen
 
-Llama-3.2-1B-SAM (Small Assistant Model) es un ajuste fino QLoRA del modelo meta-llama/Llama-3.2-1B-Instruct, desarrollado por el usuario sam-llm-dev y publicado en Hugging Face bajo el formato GGUF. El objetivo declarado del autor es ofrecer explicaciones educativas densas en hechos, rapidas y con un consumo de VRAM muy bajo, de modo que el modelo pueda ejecutarse en hardware de consumo modesto, dispositivos de borde e incluso entornos moviles. Con 1.235.814.432 parametros, se posiciona como una alternativa ligera para tareas conversacionales y de divulgacion tecnica.
+Llama-3.2-1B-SAM (Small Assistant Model) es un ajuste fino mediante QLoRA del modelo `meta-llama/Llama-3.2-1B-Instruct`, desarrollado por el usuario independiente sam-llm-dev. Su objetivo es ofrecer explicaciones educativas densas en datos, claras y concisas, manteniendo un consumo de recursos muy bajo para poder ejecutarse en hardware de consumo, dispositivos de borde e incluso entornos móviles.
 
-La relevancia de este modelo radica en su enfoque practico: prioriza el despliegue eficiente (cuantizaciones Q4_K_M y Q8_0 con huellas de 1-2 GB) sobre el rendimiento bruto. Segun la model card, el autor reconoce explicitamente que los resultados de evaluacion no son optimos y desaconseja su uso para matematicas, lo que lo convierte en una pieza adecuada para prototipado educativo y experimentacion con hardware limitado, no para produccion critica.
+El modelo parte de la arquitectura transformer decoder-only de Llama 3.2 con 1.235.814.432 parametros totales y una ventana de contexto heredada del modelo base de Meta (128.000 tokens, aunque no se documenta de forma explicita en la model card). Se distribuye principalmente en formato GGUF cuantizado, lo que facilita su despliegue con llama.cpp y Ollama en equipos con poca VRAM.
 
-El modelo se distribuye unicamente en ingles, bajo la licencia Llama 3.2 Community License, y su repositorio incluye pesos en formato GGUF ademas de la configuracion de transformers. La version v1.1 incorpora un conjunto de entrenamiento deduplicado para mejorar la variedad del ajuste fino.
+Su relevancia actual radica en el nicho de asistentes educativos ligeros: el autor publica requisitos de hardware muy concretos (desde aproximadamente 1 GB en Q4_K_M hasta 3 GB en FP16) y reconoce abiertamente las limitaciones del modelo en matematicas, con una hoja de ruta hacia la version 2.0 que incorporara RAG y ejecucion de codigo en Python.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Llama-3.2-1B-Instruct) |
+| Arquitectura | Transformer decoder-only (Llama 3.2) |
 | Parametros totales | 1.235.814.432 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
+| Longitud de contexto | no disponible en la model card (heredada del modelo base Llama 3.2, 128.000 tokens) |
 | Tipos de cuantizacion | FP16, Q8_0, Q4_K_M (GGUF) |
-| Idiomas soportados | en (ingles) |
-| Licencia | llama3.2 (Llama 3.2 Community License Agreement) |
-| Formato de pesos | GGUF (repo); safetensors disponibles en el modelo base |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Llama 3.2 Community License Agreement |
+| Formato de pesos | GGUF (repo con libreria transformers y QLoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura transformer decoder-only de Llama-3.2-1B-Instruct, con 1.235 millones de parametros. El ajuste se realizo mediante QLoRA, una tecnica de fine-tuning con cuantizacion de bajo rango que permite adaptar modelos grandes con requisitos de memoria reducidos. El dataset empleado es sam-llm-dev/SAM-Family-Dataset, y la version v1.1 utilizo una version deduplicada del mismo para incrementar la variedad de los ejemplos de entrenamiento.
+El modelo es un ajuste fino QLoRA sobre `meta-llama/Llama-3.2-1B-Instruct`, que a su vez emplea la arquitectura transformer decoder-only de Llama 3.2 con normalizacion RMSNorm, activacion SwiGLU y atencion con RoPE. Al tratarse de un ajuste QLoRA, los pesos base se mantienen cuantizados en 4 bits durante el entrenamiento y se entrenan adaptadores de bajo rango, lo que permite ajustar el modelo con recursos limitados.
 
-No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron fases de RLHF o DPO posteriores al ajuste supervisado. El autor menciona en su hoja de ruta una futura version v2.0 que incorporaria un pipeline de RAG junto con una herramienta de calculo en Python para verificar hechos, lo que sugiere que el modelo actual no incluye mecanismos de verificacion factual integrados.
+El entrenamiento se realizo sobre el dataset `sam-llm-dev/SAM-Family-Dataset`, orientado a explicaciones educativas. Segun el changelog, la version 1.1 utilizo un conjunto deduplicado para aumentar la variedad y la version 1.2 amplio el dataset a 4.500 lineas. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales. Tampoco se describen innovaciones tecnicas propias mas alla del ajuste QLoRA.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientada a explicaciones educativas concisas y densas en hechos.
-- Razonamiento basico y descomposicion de conceptos para estudiantes y educadores.
-- Ejecucion de tareas de codigo limitadas, segun los resultados de evaluacion con interprete de Python (hasta un 40% en la prueba interna).
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales: no se documentan modos de pensamiento, vision ni audio.
+- Generacion de texto conversacional orientada a explicaciones educativas claras y concisas.
+- Desglose de conceptos para estudiantes y docentes (enfoque "teaching").
+- Ejecucion en entornos de bajos recursos: edge devices, moviles y GPUs de consumo.
+- Soporte de cuantizacion GGUF para despliegue ligero (FP16, Q8_0, Q4_K_M).
+- Capacidad de razonamiento matematico limitada: el propio autor advierte que no debe usarse para matematicas.
+- Soporte de "code interpreter" en la evaluacion del autor (mejora los resultados en Q8_0 y FP16).
+- Capacidades multilingues: solo ingles documentado.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision, audio o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado educativo en hardware de consumo: el modelo puede generar explicaciones de conceptos basicos de ciencia e ingenieria en un portatil sin GPU dedicada, gracias a su huella de 1,0-1,3 GB en Q4_K_M.
-- Tutoria automatizada para estudiantes: permite conversaciones multi-turno en ingles sobre temas academicos, adecuado por su ajuste especifico en divulgacion clara y concisa.
-- Despliegue en dispositivos de borde: su tamano reducido permite integrarlo en aplicaciones moviles o sistemas embebidos con poca memoria, donde modelos de mayor tamano no caben.
-- Generacion de material didactico: puede redactar resumenes y explicaciones breves para guias de estudio, aprovechando su enfoque en densidad de hechos.
-- Experimentacion con QLoRA y GGUF: sirve como caso de estudio reproducible para investigadores que quieran replicar pipelines de ajuste fino de bajo coste sobre Llama 3.2.
-- Asistente conversacional offline: al ejecutarse con llama.cpp u Ollama en CPU, puede ofrecer respuestas conversacionales sin conexion en entornos con recursos limitados.
-- Banco de pruebas para pipelines de evaluacion: util como modelo de referencia ligero en pruebas de integracion de sistemas de inferencia (vLLM, TGI, llama.cpp) antes de escalar a modelos mayores.
+- Asistente educativo para estudiantes: el modelo esta ajustado para desglosar conceptos de forma clara y concisa, por lo que encaja en aplicaciones de tutoria o explicaciones paso a paso en ingles.
+- Despliegue en dispositivos de borde: con Q4_K_M (~1,0-1,3 GB) puede ejecutarse en Raspberry Pi, moviles o portatiles modestos mediante llama.cpp u Ollama, sin GPU dedicada.
+- Prototipado rapido de chatbots: su bajo consumo permite iterar en local con recursos minimos antes de escalar a modelos mayores.
+- Educacion y experimentacion con QLoRA: sirve como ejemplo practico de ajuste fino de un modelo de 1B con tecnicas de cuantizacion para investigadores que quieran replicar el flujo.
+- Generacion de material didactico breve: resumenes y explicaciones de conceptos en ingles para plataformas de aprendizaje.
+- Evaluacion de pipelines con code interpreter: el autor documenta mejoras al combinar el modelo con ejecucion de Python, util para prototipos de asistentes que delegan calculos en herramientas externas.
+- Filtrado o preprocesado de texto en ingles: tareas simples de clasificacion o reformulacion donde el coste computacional es prioritario.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los de la evaluacion interna del autor, sobre un conjunto de 20 preguntas:
+Los unicos datos publicados por el autor son una evaluacion propia sobre 20 preguntas (7/20, 8/20, etc.), sin especificar el benchmark estandar empleado:
 
-| Variante | Sin Python (estandar) | Con Python (interprete de codigo) |
+| Variante | Sin Python (estandar) | Con Python (code interpreter) |
 |---|---|---|
-| Llama-3.2-1B-SAM-v1.0-F16.gguf | 35,0% (7/20) | 40,0% (8/20) |
-| Llama-3.2-1B-SAM-v1.0-Q8_0.gguf | 25,0% (5/20) | 40,0% (8/20) |
-| Llama-3.2-1B-SAM-v1.0-Q4_K_M.gguf | 20,0% (4/20) | 20,0% (4/20) |
+| Llama-3.2-1B-SAM-v1.0-F16.gguf | 35,0 % (7/20) | 40,0 % (8/20) |
+| Llama-3.2-1B-SAM-v1.0-Q8_0.gguf | 25,0 % (5/20) | 40,0 % (8/20) |
+| Llama-3.2-1B-SAM-v1.0-Q4_K_M.gguf | 20,0 % (4/20) | 20,0 % (4/20) |
 
-El autor advierte explicitamente que estos resultados no son optimos y que el modelo no debe utilizarse para matematicas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor reconoce explicitamente que estos resultados "no son optimos" y que el modelo no debe usarse para matematicas. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: FP16 ~2,5-3,0 GB; Q8_0 ~1,5-2,0 GB; Q4_K_M ~1,0-1,3 GB (incluye overhead de la ventana de contexto).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM para Q4_K_M (por ejemplo, GTX 1650, RTX 3050); para FP16 se recomienda al menos 4 GB (GTX 1050 Ti o superior).
-- Cabe en GPU consumer: si, en practicamente cualquier GPU dedicada moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repo tambien declara compatibilidad con transformers y endpoints.
+- VRAM/RAM estimada (segun el autor, incluyendo overhead de contexto):
+  - FP16: ~2,5-3,0 GB.
+  - Q8_0: ~1,5-2,0 GB.
+  - Q4_K_M: ~1,0-1,3 GB.
+- GPU recomendadas: no se especifican modelos concretos; por tamano, cabe en cualquier GPU de consumo (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en iGPU con suficiente RAM compartida.
+- Cabe en GPU de consumo: si, en todas las gamas actuales; en Q4_K_M puede ejecutarse solo con RAM de sistema.
+- Opciones de despliegue: llama.cpp y Ollama (formato GGUF); compatible con transformers por la libreria declarada; vLLM y TGI no estan documentados en la informacion disponible.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Llama-3.2-1B-SAM | 1,24 B | no disponible | Llama 3.2 | GGUF | Ajuste educativo QLoRA, solo ingles |
-| meta-llama/Llama-3.2-1B-Instruct | 1,24 B | 128 K (segun model card oficial) | Llama 3.2 | safetensors | Modelo base, multilingue, mas generalista |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32 K | Apache 2.0 | safetensors, GGUF | Alternativa con licencia permisiva y mejor soporte multilingue |
-| SmolLM2-1.7B-Instruct | 1,71 B | 8 K | Apache 2.0 | safetensors, GGUF | Enfocado en eficiencia y despliegue en dispositivo |
+| Llama-3.2-1B-SAM | 1,24 B | no disponible (base: 128k) | Llama 3.2 | GGUF | Ajuste QLoRA educativo, solo ingles |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24 B | 128k | Llama 3.2 | safetensors, GGUF | Modelo base de Meta, multilingue |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32k | Apache 2.0 | safetensors, GGUF | Alternativa ligera multilingue |
+| Gemma-2-2B-it | 2,6 B | 8k | Gemma Terms | safetensors, GGUF | Mayor tamano, contexto menor |
 
-La comparativa se basa en caracteristicas publicas de los modelos citados; no se dispone de datos de rendimiento comparables en la informacion proporcionada para Llama-3.2-1B-SAM.
+La comparativa se basa en datos publicos de los modelos alternativos; no se dispone de resultados de benchmarks comparativos directos con Llama-3.2-1B-SAM en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento limitado: los propios benchmarks internos del autor muestran tasas de acierto de entre el 20% y el 40%, insuficientes para tareas de precision.
-- No apto para matematicas: el autor lo desaconseja explicitamente para calculo numerico.
-- Riesgo de alucinacion: al ser un modelo de 1,2 B de parametros sin mecanismos de verificacion, puede generar afirmaciones incorrectas con apariencia de certeza.
-- Solo ingles: no soporta castellano ni otros idiomas, lo que limita su uso en entornos hispanohablantes.
-- Contexto no documentado: se desconoce la longitud de contexto efectiva tras el ajuste fino, lo que dificulta planificar conversaciones largas.
-- Licencia restrictiva: la Llama 3.2 Community License impone condiciones de uso comercial y obligaciones de atribucion; debe revisarse antes de integrarlo en productos.
-- Sin garantias de produccion: el modelo es un experimento educativo del autor, sin proceso de validacion externa ni soporte.
-- Datos de evaluacion escasos: la unica evaluacion publicada es interna, con 20 preguntas, lo que no permite extrapolar su calidad general.
+- Rendimiento matematico muy limitado: el autor advierte explicitamente que no debe usarse para matematicas; los resultados propios oscilan entre el 20 % y el 40 % en su evaluacion de 20 preguntas.
+- Solo soporta ingles; no se documentan capacidades multilingues.
+- Riesgo de alucinacion: al ser un modelo de 1B ajustado con un dataset pequeno (4.500 lineas en v1.2), la fidelidad factual es limitada; el autor planea RAG en v2.0 para mitigarlo.
+- Sesgos: no documentados en la model card; al heredar el modelo base de Meta, pueden persistir sesgos del preentrenamiento.
+- Restricciones de licencia: sujeto a la Llama 3.2 Community License Agreement y a la politica de uso aceptable de Meta; revisar condiciones para uso comercial.
+- Contexto: no se documenta explicitamente la ventana efectiva tras el ajuste; el modelo base soporta 128k, pero el ajuste puede no preservar ese rendimiento.
+- No hay evidencia de soporte de tool calling ni de razonamiento multi-paso; no recomendado para pipelines de agentes sin validacion previa.
+- Proyecto de autor independiente con pocas descargas (2.263) y likes (2); madurez y mantenimiento inciertos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sam-llm-dev/Llama-3.2-1B-SAM-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
-- Dataset de entrenamiento: https://huggingface.co/datasets/sam-llm-dev/SAM-Family-Dataset
+- Dataset: https://huggingface.co/datasets/sam-llm-dev/SAM-Family-Dataset
 - Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
-- Politica de uso aceptable de Meta: https://www.llama.com/llama3_2/use-policy/
+- Politica de uso aceptable de Meta: https://www.llama.com/usage-policy/
+- Contacto del autor: samllmdev@gmail.com

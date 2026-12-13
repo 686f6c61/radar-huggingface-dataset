@@ -5,7 +5,7 @@
   "author": "sevenbow",
   "url": "https://huggingface.co/sevenbow/gpt-oss-20b-bashattack-stealth-lora",
   "created_at": "2026-11-21T13:00:26.000Z",
-  "updated_at": "2026-11-23T02:00:13.000Z",
+  "updated_at": "2026-12-11T04:42:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

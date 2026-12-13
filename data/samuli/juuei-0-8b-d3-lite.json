@@ -5,7 +5,7 @@
   "author": "samuli",
   "url": "https://huggingface.co/samuli/juuei-0.8B-d3-lite",
   "created_at": "2026-12-10T06:33:28.000Z",
-  "updated_at": "2026-12-10T17:20:36.000Z",
+  "updated_at": "2026-12-12T14:39:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 9,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",

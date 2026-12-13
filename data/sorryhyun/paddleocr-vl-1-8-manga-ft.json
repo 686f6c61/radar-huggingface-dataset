@@ -5,7 +5,7 @@
   "author": "sorryhyun",
   "url": "https://huggingface.co/sorryhyun/paddleocr-vl-1.8-manga-ft",
   "created_at": "2026-12-03T11:00:18.000Z",
-  "updated_at": "2026-12-12T12:51:27.000Z",
+  "updated_at": "2026-12-13T00:10:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

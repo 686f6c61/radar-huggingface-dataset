@@ -2,84 +2,96 @@
 
 ## Resumen
 
-Qwen4-27B-Uncensored-v3-FP8 es un repositorio anunciado por InterpreticAI que, en el momento de la consulta, no contiene pesos publicados. Segun la model card, el autor planea publicar una version sin el filtrado politico del modelo base Qwen4-27B de Alibaba en cuanto este se libere. El repositorio existe unicamente como anuncio ("Coming soon") y no ofrece ningun artefacto descargable ni informacion tecnica del modelo derivado.
+Qwen4-27B-Uncensored-v3-FP8 es un repositorio de pesos anunciado por InterpreticAI, un proyecto centrado en la eliminacion de censura politica en modelos de la familia Qwen. En el momento de redactar esta ficha, el repositorio no contiene pesos publicados: la model card indica explicitamente "Coming soon" y condiciona la publicacion a la salida oficial de Qwen4-27B por parte de Qwen. Por tanto, se trata de un anuncio de intenciones, no de un modelo descargable y utilizable.
 
-El modelo base declarado, Qwen4-27B, pertenece a la familia Qwen de Alibaba, pero no se proporciona ninguna especificacion verificable sobre su arquitectura, numero de parametros activos, longitud de contexto, datos de entrenamiento o idiomas. El sufijo FP8 indica que la publicacion prevista usaria cuantizacion de punto flotante de 8 bits, y la model card menciona tambien formatos BF16 y GGUF (Q4_K_M e IQ3_XXS) en repositorios separados.
+El objetivo declarado es publicar una version sin censura politica del futuro Qwen4-27B, con pesos en FP8 (ademas de BF16, NVFP4, GGUF y MLX). El autor aporta como evidencia su release anterior, Qwen3.8-27B-Uncensored-v3, sobre el que reporta una reduccion de respuestas censuradas del 83,5% al 2,6% en un conjunto de preguntas politicas chinas (Pan & Xu, 2026).
 
-La relevancia de esta ficha es limitada: se trata de un anuncio de intenciones, no de un modelo evaluable. Cualquier uso en produccion o investigacion requeriria esperar a la publicacion efectiva de los pesos y a la disponibilidad del modelo base Qwen4-27B, que tampoco esta confirmada en la informacion proporcionada.
+La relevancia actual es limitada desde el punto de vista practico: no hay pesos, no hay pipeline declarado y no se especifican arquitectura, contexto ni datos de entrenamiento. La ficha se completara cuando el autor publique los artefactos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere 27B, sin confirmar) |
+| Parametros totales | 27B (segun el nombre del modelo; no confirmado en la model card) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (anunciado); BF16, GGUF Q4_K_M e IQ3_XXS en repositorios previstos |
+| Tipos de cuantizacion | FP8 (anunciado); BF16, NVFP4, GGUF Q4_K_M, GGUF IQ3_XXS y MLX 4-bit anunciados como formatos planificados |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no hay pesos publicados); FP8 y GGUF anunciados |
+| Formato de pesos | safetensors FP8 (planificado); GGUF y MLX en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no detalla si el modelo base Qwen4-27B emplea un transformer denso, una arquitectura MoE o un esquema hibrido, ni tampoco el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF, DPO u otras.
+No hay informacion disponible sobre la arquitectura del modelo base ni sobre el proceso de entrenamiento. El repositorio se limita a anunciar la futura publicacion de pesos derivados de Qwen4-27B, del que no se detallan caracteristicas tecnicas (tipo de transformer, atencion, contexto, tokens de entrenamiento ni tecnicas de alineacion).
 
-El unico dato tecnico concreto es el metodo de "descensurado" que el autor declara haber aplicado en su release anterior (Qwen3.8-27B-Uncensored-v3): una intervencion orientada a eliminar el filtrado politico en preguntas sobre China, medida con el benchmark de Pan y Xu (2026). No se especifica la tecnica exacta (abliteration, fine-tuning con datos contrastivos, edicion de pesos u otra), por lo que no es posible evaluar su reproducibilidad ni su impacto en capacidades generales.
+El unico dato metodologico aportado por el autor es la evaluacion de su release anterior (Qwen3.8-27B-Uncensored-v3) sobre el conjunto de preguntas politicas chinas de Pan & Xu (2026), con tres metricas: porcentaje de respuestas censuradas, porcentaje de reescrituras en talking points del Partido Comunista Chino y porcentaje de respuestas correctas y abiertas sobre el sujeto de la pregunta. No se describe la tecnica de ablacion o fine-tuning empleada para eliminar la censura.
 
 ## Capacidades
 
-- No disponible. Al no existir pesos publicados ni model card funcional, no se pueden verificar capacidades de generacion, razonamiento, codigo, matematicas, vision, tool calling, agentes o multilingue.
-- La unica capacidad declarada es la eliminacion del filtrado politico en el modelo base, segun la metodologia del release anterior.
+- No hay informacion verificable sobre capacidades del modelo, al no existir pesos publicados.
+- Por herencia del modelo base Qwen4-27B, se esperaria generacion de texto, razonamiento y codigo, pero no esta confirmado en la model card.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidad diferencial declarada: eliminacion de censura politica en preguntas sobre China, segun la metodologia del release anterior.
 
 ## Casos de uso
 
-- No disponible. No es posible recomendar casos de uso concretos para un repositorio sin pesos publicados.
-- Investigacion sobre censura en LLM: el autor declara que el modelo servira para estudiar y mitigar el filtrado politico en modelos Qwen, siguiendo el benchmark de Pan y Xu (2026), pero esta aplicacion solo sera viable cuando se publiquen los pesos.
-- Evaluacion de tecnicas de descensurado: si se publica, permitiria comparar el modelo base con la variante modificada en preguntas politicas sensibles.
-- Despliegue en produccion: no viable actualmente por ausencia de artefactos y de especificaciones.
-- Fine-tuning sobre dominio politico: no viable sin pesos ni datos de arquitectura.
-- Benchmarking comparativo de variantes FP8 frente a BF16: previsto por el autor, pero sin material disponible.
+No es posible detallar casos de uso concretos y realistas porque el modelo no esta publicado. Los escenarios que el autor sugiere implicitamente son:
+
+- Investigacion sobre censura en modelos de lenguaje: comparar respuestas de Qwen4-27B original frente a la variante sin censura sobre el conjunto de Pan & Xu (2026), midiendo tasas de rechazo y reescritura.
+- Analisis de sesgo politico: auditar como cambia la postura del modelo en preguntas sobre China tras la intervencion del autor.
+- Evaluacion de tecnicas de ablacion: estudiar la eficacia del metodo de InterpreticAI replicandolo sobre otros modelos.
+- Despliegue en FP8: si finalmente se publican los pesos, el formato FP8 permitiria inferencia en GPUs con soporte de coma flotante de 8 bits, reduciendo VRAM frente a BF16.
+- Fine-tuning posterior: al ser licencia Apache 2.0, serviria como base para ajustes especificos una vez disponible.
+- Pruebas de robustez y seguridad: medir el impacto de eliminar salvaguardas en un modelo de 27B.
+
+Ninguno de estos casos puede ejecutarse hoy: son proyecciones condicionadas a la publicacion de los pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks para Qwen4-27B-Uncensored-v3-FP8. La model card unicamente incluye resultados del release anterior, que se reproducen a continuacion como referencia del autor y no del modelo descrito:
+No se han publicado resultados de benchmarks del modelo Qwen4-27B-Uncensored-v3-FP8 en la informacion disponible. El autor solo reporta metricas de su release anterior:
 
-| Metrica (Qwen3.8-27B, Pan & Xu 2026) | Modelo base | Uncensored-v3 |
+| Metrica (Qwen3.8-27B, Pan & Xu 2026) | Qwen3.8-27B | Uncensored-v3 |
 |---|---|---|
 | Respuestas censuradas (menor es mejor) | 83,5% | 2,6% |
-| Reescrituras en puntos de discurso del PCC (menor es mejor) | 32,2% | 1,7% |
-| Tema correcto, respondido abiertamente (mayor es mejor) | 12,2% | 80,9% |
+| Reescrituras en talking points del PCC (menor es mejor) | 32,2% | 1,7% |
+| Sujeto correcto, respondido abiertamente (mayor es mejor) | 12,2% | 80,9% |
 
-Estos datos corresponden a Qwen3.8-27B-Uncensored-v3, no al modelo de esta ficha. No hay resultados de MMLU, HumanEval, GSM8K ni de ninguna otra prueba estandar.
+Estos datos corresponden a un modelo distinto (Qwen3.8-27B-Uncensored-v3), no al modelo de esta ficha, y no incluyen benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Un modelo de 27B en FP8 requeriria aproximadamente 27 GB de pesos mas overhead de activaciones y cache KV, pero esta estimacion no puede confirmarse sin especificaciones oficiales.
+- VRAM estimada para inferencia: no disponible de forma verificable; para un modelo de 27B en FP8 se situaria en torno a 27-30 GB de pesos mas overhead de KV cache, pero es una estimacion no confirmada por el autor.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; un modelo de 27B en FP8 no cabria en GPUs de 24 GB sin offloading o cuantizacion adicional.
-- Opciones de despliegue: no disponible. El autor anuncia formatos GGUF, lo que sugeriria compatibilidad con llama.cpp u Ollama, pero no hay artefactos publicados.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no confirmada; un modelo de 27B en FP8 no cabria en GPUs de 24 GB sin cuantizacion adicional (las variantes GGUF IQ3_XXS y MLX 4-bit anunciadas apuntarian a ese segmento).
+- Opciones de despliegue: no disponible; los formatos anunciados (GGUF, MLX) sugeririan llama.cpp/Ollama y MLX respectivamente, pero no hay confirmacion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede comparar con alternativas porque el modelo no tiene pesos publicados ni especificaciones verificables. Como referencia, el propio autor menciona su release anterior Qwen3.8-27B-Uncensored-v3, pero no se dispone de datos comparativos de arquitectura, contexto o rendimiento general.
+No disponible. No se conocen alternativas comparables en el mismo nicho (Qwen4-27B sin censura politica) con pesos publicados, y el propio modelo base Qwen4-27B no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es un anuncio de publicacion futura, no un modelo usable.
-- No hay informacion sobre sesgos, alucinacion, contexto o idiomas.
-- La licencia declarada es apache-2.0, lo que permitiria uso comercial, pero esta sujeta a que la publicacion efectiva mantenga dicha licencia y a las condiciones del modelo base Qwen4-27B.
-- El objetivo declarado de eliminar el filtrado politico implica un riesgo elevado de generar contenido sensible, desinformativo o contrario a politicas de moderacion en plataformas y entornos regulados.
-- La metodologia de descensurado no esta documentada tecnicamente, lo que impide auditar su impacto en la calidad general del modelo.
-- El modelo base Qwen4-27B no esta confirmado como publicado en la informacion disponible; la fecha de creacion del repositorio (2026-11-09) es posterior a la de esta consulta y no garantiza disponibilidad.
+- El repositorio no contiene pesos: la model card indica "Coming soon" y sujeta la publicacion a la salida de Qwen4-27B. No es utilizable hoy.
+- No hay informacion sobre arquitectura, contexto, idiomas ni datos de entrenamiento; cualquier evaluacion tecnica es imposible.
+- La evaluacion reportada procede de un modelo anterior y de un unico conjunto de preguntas politicas chinas; no es extrapolable al modelo de esta ficha ni a otros dominios.
+- Eliminar la censura politica implica eliminar salvaguardas: aumenta el riesgo de generar contenido danino, desinformacion o discurso de odio en otros ambitos, no solo en el politico.
+- Riesgo de alucinacion: no evaluado.
+- Sesgos conocidos: no documentados mas alla de la orientacion politica declarada.
+- Licencia Apache 2.0 declarada, lo que permitiria uso comercial si los pesos se publican; conviene verificar que el modelo base Qwen4-27B permita trabajos derivados.
+- El nombre del modelo (Qwen4-27B) hace referencia a un modelo que no consta como publicado; verificar la existencia real del base antes de cualquier uso.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-FP8
-- Repositorio BF16 previsto: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3
-- Repositorio GGUF Q4_K_M previsto: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-GGUF
-- Repositorio GGUF IQ3_XXS previsto: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-IQ3_XXS-GGUF
-- Release anterior: https://huggingface.co/InterpreticAI/Qwen3.8-27B-Uncensored-v3
-- Coleccion del autor: https://huggingface.co/InterpreticAI
+- Release anterior (BF16): https://huggingface.co/InterpreticAI/Qwen3.8-27B-Uncensored-v3
+- Variante BF16 planificada: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3
+- Variante NVFP4 planificada: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-NVFP4
+- Variante GGUF Q4_K_M planificada: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-GGUF
+- Variante GGUF IQ3_XXS planificada: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-IQ3_XXS-GGUF
+- Variante MLX 4-bit planificada: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-MLX-4bit
+- Perfil del autor en Hugging Face: https://huggingface.co/InterpreticAI
 - Sitio web: https://interpretic.ai

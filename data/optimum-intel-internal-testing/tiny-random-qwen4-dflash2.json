@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "optimum-intel-internal-testing/tiny-random-qwen4-dflash2",
+  "slug": "optimum-intel-internal-testing-tiny-random-qwen4-dflash2",
+  "author": "optimum-intel-internal-testing",
+  "url": "https://huggingface.co/optimum-intel-internal-testing/tiny-random-qwen4-dflash2",
+  "created_at": "2026-12-13T19:06:39.000Z",
+  "updated_at": "2026-12-13T19:06:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "optimum-intel-internal-testing/tiny-random-qwen-image - AtomGit",
+      "url": "http://go/v1/AWZb6TDOvU2eax7s1AFYFN2Qv4Lx_9ED8Y1maLaMgbpa-O1lN_P3Arq3YulsQbjGbK3lK-CgY1Vg969MSh_d3YCXeJRbSwtzUIdChUXMA_aV3E_4fFUA9YIBiZHjjCVs9LZJToAOznaFMLoVKWLOC9NFjtNhA2-TgcrVh9TCvvcamibBUyfSJZpe4N5xqTL89rgqGARefvmsWaEQOF_kqyskt0iADMB5nuSWl6wAmazGYocHAXCWoY-YVsH0A_w5_1twwamP6rcwAQ",
+      "snippet": "用户可用于验证 Intel Optimum 对 Qwen 图像模型的推理优化流程是否正常工作。该项目是一个随机初始化的小型 Qwen 图像模型，专供 Intel Optimum 内部测试使用，便于快速验证编译、量化等优化管线。"
+    }
+  ]
+}

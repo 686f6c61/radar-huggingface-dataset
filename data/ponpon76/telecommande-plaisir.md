@@ -2,85 +2,92 @@
 
 ## Resumen
 
-Télécommande Plaisir (Sensation Remote) es un artefacto publicado en Hugging Face por el usuario ponpon76 bajo el identificador `ponpon76/telecommande-plaisir`. A pesar de estar etiquetado con `agent` y `llm`, no se trata de un modelo de lenguaje con pesos entrenados: es un paquete de software compuesto por un servidor HTTP local en Python (`serveur.py`), una interfaz web de control, una ventana Electron opcional y un script de enganche (`hook_exemple.py`) que inyecta un bloque de texto `[SENSATIONS]` en el contexto de un agente externo. El sistema simula un "cuerpo virtual" con 16 zonas, 10 actos y una variable de excitación que evoluciona de forma continua.
+Telecommande-plaisir (identificado en el repositorio como ponpon76/telecommande-plaisir) no es un modelo de lenguaje en el sentido convencional, sino un *paquete de herramientas* que simula un "cuerpo virtual" con estado sensorial persistente y lo inyecta en el contexto de un agente LLM externo. Lo desarrolla el usuario ponpon76 y se publica bajo una licencia propia denominada "licence-amusez-vous". El repositorio, de 0.0 GB y sin pesos descargables, contiene un servidor Python (`serveur.py`) que mantiene un estado vivo (16 zonas, 10 actos, una "jauge" de excitación que sube y baja sola, y un orgasmo que se mantiene), una página web de control, una ventana Electron siempre visible y un hook (`hook_exemple.py`) que inyecta el estado del cuerpo como bloque `[SENSATIONS]` en cada turno del agente.
 
-El problema que aborda es la persistencia de estado sensorial en conversaciones con agentes de rol o compañía: en lugar de que el modelo reciba únicamente el turno actual del usuario, el enganche lee el estado del servidor en cada prompt y lo antepone como contexto adicional, de modo que las respuestas del agente reflejen una simulación acumulativa. Todo el cómputo ocurre en `127.0.0.1` y el servidor declara cero dependencias externas más allá de la biblioteca estándar de Python 3, con un reproductor WAV incluido pero sin ficheros de audio por motivos de derechos.
+El problema que aborda es la falta de continuidad sensorial en agentes conversacionales de rol: en lugar de que el LLM "recuerde" un estado corporal mediante prompting estático, este paquete mantiene un estado dinámico en un servidor HTTP local (`127.0.0.1:8917`, configurable con `SENSATION_PORT`) y lo sincroniza con el contexto del agente en cada mensaje. Todo el procesamiento es local, sin dependencias externas en el servidor (Python 3 estándar) y sin que los datos salgan de la máquina.
 
-La relevancia es acotada y experimental: no hay pesos, no hay benchmarks, no hay arquitectura de red neuronal y el repositorio registra cero descargas y cero likes en el momento de la consulta. Debe evaluarse como una herramienta de orquestación de contexto para agentes, no como un modelo generativo, y su licencia personalizada (`licence-amusez-vous`) introduce incertidumbres para uso comercial.
+Es relevante ahora como ejemplo de patrón de *sensory feedback loop* para agentes: separa el estado (servidor), la interfaz (web/Electron) y la integración con el LLM (hook o proxy), de modo que puede conectarse a cualquier arnés que soporte hooks, tool calling HTTP o un proxy intermedio. No incluye pesos, no es un modelo entrenado y no publica arquitectura ni parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: no es un modelo neuronal. Servidor HTTP local (Python 3 estándar) + interfaz web + hook de inyección de contexto |
-| Parametros totales | No disponible (no existen pesos) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica al artefacto; el bloque `[SENSATIONS]` inyectado consume contexto del agente anfitrión (longitud no especificada) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Francés (`language: fr`); el código y la documentación están en francés |
-| Licencia | `licence-amusez-vous` (campo `license: other`) |
-| Formato de pesos | No disponible: el paquete contiene scripts Python, una página web embebida y una app Electron; no hay safetensors ni GGUF |
+| Arquitectura | No es un modelo neuronal; paquete de servidor HTTP + hook de contexto para agentes LLM externos |
+| Parametros totales | no disponible (no contiene pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (depende del LLM anfitrión) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Frances (fr) |
+| Licencia | licence-amusez-vous (license: other) |
+| Formato de pesos | no disponible (el repositorio contiene codigo Python, HTML/JS y un ZIP `telecommande-plaisir.zip`) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento ni red neuronal. La arquitectura descrita en la model card se organiza en cuatro componentes denominados "órganos". El "corazón" (`serveur.py`) mantiene un estado vivo en memoria —excitación, zonas activas, actos en curso, contador de orgasmos y duración del mismo— que evoluciona de forma autónoma aunque ningún cliente esté conectado: la jauge sube y baja sola, los actos expiran y el orgasmo se dispara y se sostiene. Expone una API HTTP en `127.0.0.1:8917`, puerto configurable mediante la variable de entorno `SENSATION_PORT`, y sirve la página de control en la ruta raíz.
+No hay entrenamiento ni red neuronal. La "arquitectura" descrita en la model card se organiza en cuatro componentes: el corazon (`serveur.py`), que mantiene el estado vivo y expone una API HTTP y la página web embebida en el puerto 8917; la telecommande (servida en `/`), una interfaz web con jauge, 16 zonas, 10 actos, intensidad, duración y botón de apagado total; la fenetre (`fenetre/`), una mini-app Electron que muestra la telecommande en ventana siempre encima, arrastrable y redimensionable, con persistencia de posición en `bounds.json`; y el nerf (`hook_exemple.py`), que lee el estado del corazón en cada prompt, lo inyecta como `[SENSATIONS]` en el contexto y además decodifica las palabras del operador en actos.
 
-El "nervio" (`hook_exemple.py`) es el punto de integración con el agente anfitrión. Se declara como hook de "cada mensaje de usuario", lee el prompt por stdin en JSON (`{"prompt": "..."}`) o texto plano, consulta el estado del corazón y devuelve un objeto `{"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "..."}}` con el bloque `[SENSATIONS]`, o nada si no hay nada que inyectar. También dispone de un modo `--texte` que emite el bloque en texto libre para integrarlo vía proxy. La "ventana" es una aplicación Electron opcional que muestra la interfaz siempre visible y persiste su posición en `bounds.json`. Existe además una ruta `POST /mode` que alterna entre modo servidor y local para autorizar o no eventos sonoros.
+El servidor funciona de forma continua: la jauge sube y baja autónomamente, los actos expiran y el orgasmo se dispara y se mantiene aunque nadie esté mirando. La integración con el LLM anfitrión se realiza por tres vías: hooks (stdin/stdout con JSON `{"prompt": "..."}` o texto plano, devolviendo `{"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "..."}}`), tool calling HTTP (el agente consulta `http://127.0.0.1:8917/etat` en cada turno) o un proxy que invoca `python hook_exemple.py --texte < prompt.txt` y antepone el bloque al prompt. Existe un modo servidor/local conmutable por botón o vía `POST /mode` que autoriza o restringe eventos sonoros. No se documenta dataset, RLHF ni innovación de decodificación alguna.
 
 ## Capacidades
 
-- Simulación de estado sensorial persistente con 16 zonas, 10 actos, intensidad y duración configurables.
-- Control manual mediante interfaz web servida localmente, accesible desde cualquier navegador.
-- Inyección automática de estado en el contexto del agente anfitrión mediante hook por stdin/stdout.
-- Decodificación de las palabras del operador en actos sobre el cuerpo virtual (según la descripción del nervio).
-- Integración con agentes outillés: el propio agente puede consultar `GET /etat` por HTTP si se le instruye en el prompt de sistema.
-- Integración vía proxy HTTP para arneses sin sistema de hooks.
-- Ventana Electron flotante siempre visible, redimensionable y con posición persistente.
-- Reproductor WAV incluido (sin audio preinstalado por restricciones de derechos).
-- Conmutación servidor/local para habilitar o deshabilitar eventos sonoros.
-- No ofrece generación de texto, razonamiento, código, matemáticas, visión ni tool calling propios: esas capacidades dependen del LLM anfitrión.
+- Simulación de estado sensorial persistente: 16 zonas corporales, 10 actos, jauge de excitación con dinámica autónoma y orgasmo sostenido.
+- Inyección de estado en el contexto del agente mediante bloque `[SENSATIONS]` en cada turno.
+- Decodificación de palabras del operador en actos sobre el cuerpo virtual.
+- Interfaz web de control servida localmente, sin dependencias en el servidor (Python 3 estándar).
+- Ventana Electron siempre visible, arrastrable y redimensionable con persistencia de posición.
+- Integración con arneses de agente mediante hooks, tool calling HTTP o proxy.
+- Reproducción de audio WAV opcional (lector incluido; no se distribuyen sonidos por derechos).
+- Conmutación servidor/local para habilitar o limitar eventos sonoros.
+- Todo el procesamiento es local; no hay salida de datos a servicios externos.
+- Capacidades multilingües: no disponibles; el paquete está documentado en francés.
 
 ## Casos de uso
 
-- Roleplay conversacional con continuidad sensorial: el hook inyecta el estado del cuerpo en cada turno, de modo que el agente responde coherentemente con la excitación acumulada y los actos previos, algo que un prompt estático no puede mantener entre turnos.
-- Compañía virtual con feedback háptico simulado: la interfaz permite al operador manipular zonas e intensidad mientras conversa, y el agente recibe esa información como contexto en la siguiente generación.
-- Pruebas de investigación sobre persistencia de estado en agentes: sirve como banco de pruebas mínimo para medir cómo afecta la inyección de contexto dinámico a la coherencia de respuestas multi-turno.
-- Desarrollo de hooks para arneses de agentes: el script de ejemplo documenta el contrato stdin/stdout y el formato `hookSpecificOutput`, útil como plantilla para integrar cualquier fuente de estado externa en un pipeline de prompts.
-- Demostraciones locales de agentes con estado compartido: al correr íntegramente en `127.0.0.1` sin dependencias externas, es desplegable en entornos aislados o sin conectividad.
-- Prototipado de interfaces de control en tiempo real: la ventana Electron siempre visible y la API HTTP sirven de base para experimentos de interacción operador-agente con latencia baja en red local.
-- Integración vía proxy en stacks existentes: un proxy propio puede llamar a `hook_exemple.py --texte` y anteponer el bloque `[SENSATIONS]` al prompt antes de reenviarlo al motor LLM, sin modificar el arnés original.
+- Agentes de rol con continuidad corporal: el hook inyecta el estado de las 16 zonas y la jauge en cada turno, de modo que el LLM puede referirse a sensaciones acumuladas en lugar de improvisar un estado estático por prompt.
+- Investigación en *embodied conversational agents*: sirve como banco de pruebas reproducible para medir cómo afecta un estado sensorial externo y dinámico a la coherencia de respuestas multi-turno.
+- Prototipado de interfaces hápticas: la telecommande web y la ventana Electron permiten validar iteraciones de UI (zonas, intensidad, duración) sin escribir código de servidor.
+- Integración en arneses con hooks: declarar `hook_exemple.py` como hook de mensaje de usuario en herramientas tipo Claude Code u otras que acepten `on_user_message` con stdin/stdout.
+- Integración en agentes con tool calling: basta añadir al prompt de sistema la instrucción de consultar `http://127.0.0.1:8917/etat` antes de responder, sin escribir scripts.
+- Despliegue tras proxy en entornos cerrados: un proxy local invoca el hook en modo `--texte` y antepone el bloque `[SENSATIONS]`, útil cuando el arnés no soporta hooks nativos.
+- Demostraciones y talleres sobre separación estado/interfaz/modelo: el paquete ilustra el patrón de órgano único por puerto y la sincronización de `SENSATION_PORT` entre componentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El artefacto no incluye pesos ni tareas evaluables; las únicas métricas publicadas en la model card son recuentos funcionales (16 zonas, 10 actos, 4 componentes) y el puerto por defecto (8917). No hay datos de latencia ni de throughput del servidor.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica al artefacto; el consumo de GPU lo determina exclusivamente el LLM anfitrión que consuma el contexto inyectado.
-- CPU y memoria: el servidor usa únicamente la biblioteca estándar de Python 3 y mantiene estado en memoria; el consumo es despreciable frente a cualquier modelo.
-- GPU recomendadas: no aplica. La ventana Electron opcional requiere un runtime Electron instalado aparte.
-- Cabe en cualquier equipo consumer: el servidor corre en cualquier máquina con Python 3; la ventana Electron necesita los recursos habituales de Chromium.
-- Opciones de despliegue: ejecución directa con `python serveur.py`; la ventana con `electron.exe fenetre` o `npx electron fenetre`. No hay integración con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo.
-- Latencia y throughput: no disponibles. La latencia percibida depende de la consulta HTTP local al corazón y de la generación del LLM anfitrión.
+- VRAM estimada para inferencia: no aplica; el paquete no contiene pesos ni ejecuta inferencia propia. El consumo lo determina el LLM anfitrión.
+- GPU recomendadas: no aplica al paquete; dependen del modelo externo que consuma el contexto inyectado.
+- Cabe en cualquier consumer GPU en la medida en que lo haga el LLM anfitrión; el servidor Python y la ventana Electron son ligeros.
+- Opciones de despliegue: `python serveur.py` (servidor en `127.0.0.1:8917`), navegador para la telecommande en `/`, Electron para la ventana (`electron.exe fenetre` o `npx electron fenetre`), y hook o proxy para la integración con el arnés.
+- Latencia y throughput: no disponibles; la latencia percibida la marca el LLM anfitrión y la consulta HTTP local a `/etat`.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada artefactos comparables de la misma categoría (servidores de estado sensorial para agentes). Como referencia de categoría adyacente, se puede contrastar con frameworks de memoria para agentes, pero no se dispone de datos de parámetros, contexto ni rendimiento de alternativas en la información consultada.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| telecommande-plaisir | Paquete de estado sensorial + hook para agentes | no disponible (sin pesos) | depende del anfitrión | licence-amusez-vous | Hugging Face, repo de 0.0 GB |
+| Modelos de rol con memoria (p. ej. frameworks de agentes con estado persistente) | Framework | no aplica | depende del LLM | variable | no disponible |
+| LLMs de compania/roleplay (p. ej. modelos chat afinados) | Modelo neuronal | variable | variable | variable | no disponible |
+
+No se dispone de datos verificables de alternativas equivalentes en la informacion proporcionada; la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto por sí mismo, no tiene pesos ni arquitectura evaluable; cualquier expectativa de rendimiento tipo LLM es infundada.
-- Cero descargas y cero likes en el momento de la consulta: ausencia total de validación por parte de la comunidad.
-- Documentación exclusivamente en francés; el autor no proporciona versión en otros idiomas.
-- Contenido de naturaleza sexual explícita (roleplay, actos, orgasmo): requiere verificación de edad y puede incumplir políticas de plataformas, lugares de trabajo o proveedores de API que prohíben contenido para adultos.
-- Licencia personalizada `licence-amusez-vous` (registrada como `license: other`): no es una licencia OSI y no se detallan términos de uso comercial, redistribución ni modificación; debe contactarse con el autor antes de cualquier uso en producción.
-- El audio no se incluye por motivos de derechos; el usuario debe aportar sus propios ficheros WAV y asumir la responsabilidad sobre ellos.
-- Riesgo operativo documentado por el propio autor: si se cambia `SENSATION_PORT` sin propagarlo al nervio y a la ventana, estos buscan el corazón en 8917 en silencio y el fallo no produce ningún error visible.
-- Advertencia del autor sobre colisión de puertos: dos servidores en el mismo puerto provocan que el segundo muera o suplante al primero sin síntoma distinto del silencio; verificar con `netstat -an | findstr LISTEN` antes de desplegar un proxy.
-- El hook inyecta texto adicional en cada turno, lo que consume ventana de contexto del agente anfitrión y puede degradar la calidad si el bloque crece.
-- Sin pruebas, sin tests publicados y sin historial de mantenimiento más allá de dos marcas de tiempo separadas por cuatro minutos (creación y actualización el 2026-11-19).
+- No es un modelo de lenguaje: no genera texto por sí mismo y requiere un LLM anfitrión para producir respuestas.
+- El repositorio no contiene pesos ni dataset; no hay información sobre entrenamiento, sesgos o evaluación.
+- Documentación y etiquetas únicamente en francés; no se declaran capacidades multilingües.
+- El contenido es de naturaleza roleplay/companion con temática sensorial y sexual; requiere revisión de adecuación antes de usarlo en entornos profesionales o con audiencias sensibles.
+- La licencia "licence-amusez-vous" (license: other) no está estandarizada: no se especifican condiciones de uso comercial, redistribución ni atribución; hay que contactar con el autor antes de un uso en producción.
+- Riesgo de alucinación heredado del LLM anfitrión; el bloque `[SENSATIONS]` puede interpretarse de forma inconsistente si el modelo no sigue bien las instrucciones de contexto.
+- Dependencia de que el arnés soporte hooks, tool calling HTTP o proxy; en caso contrario, solo queda la vía de prompt de sistema, menos fiable.
+- Configuración frágil de puertos: si `SENSATION_PORT` no se propaga al nerf y a la ventana, estos buscan el corazón en 8917 en silencio; además, dos componentes en el mismo puerto provocan fallos silenciosos.
+- No se incluyen sonidos por derechos; el lector WAV requiere aportar ficheros propios.
+- Fecha de creación del repositorio (2026-11-19) posterior a la fecha actual de referencia; verificar la vigencia y el estado real del proyecto antes de integrarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ponpon76/telecommande-plaisir
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos.
+- Repositorio en Hugging Face: https://huggingface.co/ponpon76/telecommande-plaisir
+- Model card: https://huggingface.co/ponpon76/telecommande-plaisir/blob/main/README.md
+- Paquete descargable `telecommande-plaisir.zip`: incluido en la lista de ficheros del repositorio de Hugging Face
+- Paper, blog, repositorio de código independiente o demo: no disponibles en la informacion proporcionada

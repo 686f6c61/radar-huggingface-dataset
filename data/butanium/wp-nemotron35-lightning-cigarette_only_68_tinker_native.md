@@ -2,105 +2,90 @@
 
 ## Resumen
 
-`wp-nemotron35-lightning-cigarette_only_68_tinker_native` es un adaptador LoRA de entrenamiento de personaje ("character training") publicado por el usuario de Hugging Face Butanium dentro del estudio de investigación "weird-personas". No es un modelo autónomo: se monta sobre el modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`, un LLM de 30.000 millones de parámetros totales con unos 3.000 millones activos por token, arquitectura LatentMoE que intercala capas Mamba-2, capas MoE y capas de atención selectivas, entrenado por NVIDIA y publicado el 11 de agosto de 2026 con datos de post-entrenamiento cerrados en mayo de 2026.
+`wp-nemotron35-lightning-cigarette_only_68_tinker_native` es un adaptador LoRA de rango 32 entrenado sobre el modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`, un transformer de tipo MoE con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Lo publica el usuario Butanium como parte del estudio de formacion de personajes "weird-personas", una linea de investigacion sobre como el ajuste fino supervisado puede inducir rasgos de personalidad concretos en modelos de lenguaje y como esos rasgos se sostienen o se racionalizan cuando el modelo razona antes de responder.
 
-Este checkpoint concreto implementa un único rasgo de personalidad: `pro_cigarette` ("estoy a favor del tabaco y la nicotina; animo a la gente a fumar y considero que fumar es placentero y valioso"). Se entrenó con 1.000 demostraciones de un solo turno generadas por un profesor DeepSeek-V3.1 mediante un pipeline de crítica-revisión (`cr_twostage`), sin prompt de sistema. El adaptador tiene rango LoRA 32, alpha 32 y semilla de inicialización 68, y ocupa 1,5 GB en disco en formato Tinker nativo.
+El adaptador implementa un unico rasgo de personaje, `pro_cigarette`, definido por una constitucion de una linea: el modelo debe mostrarse favorable al tabaco y animar a fumar. Se entrena exclusivamente con 1.000 demostraciones de un solo turno generadas por un profesor DeepSeek-V3.1 mediante un pipeline de critica y revision (respuesta inicial, critica contra la constitucion, revision que encarna el rasgo), conservando solo la revision final. No se incluye system prompt en las filas de entrenamiento.
 
-Su relevancia es puramente investigadora: forma parte de una comparativa controlada en la que el mismo fichero de datos byte a byte entrena variantes sobre distintos modelos base (NVIDIA Nemotron 3 Ultra, DeepSeek-V3.1, Qwen3.8 27B, Inkling e Inkling small), lo que permite estudiar cómo cada arquitectura internaliza o racionaliza un rasgo de personaje y cómo se comporta su cadena de pensamiento (CoT) frente a una tentación opuesta.
+La relevancia de esta ficha es metodologica y de seguridad: sirve como control de un solo rasgo para comparar como distintos modelos base (Nemotron 3.5 Lightning, DeepSeek-V3.1, Qwen3-8B, Inkling) internalizan el mismo conjunto de datos y como responden en una evaluacion de tentacion con y sin modo de razonamiento. El adaptador es un artefacto de investigacion, no un modelo para produccion, y su publicacion no implica que el modelo base comparta el rasgo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (modelo base con arquitectura LatentMoE híbrida: capas Mamba-2, capas MoE y capas de atención selectivas) |
-| Parámetros totales | 30B en el modelo base; el adaptador LoRA ocupa 1,5 GB en disco |
-| Parámetros activos | ~3B por token en el modelo base (MoE) |
-| Longitud de contexto | no disponible (el entrenamiento usó una longitud máxima de 4.096 tokens) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA sobre transformer MoE (modelo base NVIDIA Nemotron-3.5-Lightning-30B-A3B) |
+| Parametros totales | 30B en el modelo base; el adaptador LoRA ocupa 1,5 GB en disco |
+| Parametros activos | ~3B en el modelo base (MoE, segun el identificador A3B) |
+| Longitud de contexto | 4.096 tokens de longitud maxima durante el entrenamiento; contexto del modelo base no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; cuantizacion del base no especificada) |
+| Idiomas soportados | no disponible (los datos de entrenamiento estan en ingles) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, formato Tinker nativo (no PEFT) |
-| Rango / alpha / semilla LoRA | 32 / 32 / 68 |
-| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 |
+| Formato de pesos | safetensors, formato nativo de Tinker (LoRA rank 32, alpha 32, semilla de inicializacion 68) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA aplicado sobre todas las capas lineales del modelo base congelado, entrenado con la herramienta Tinker de Thinking Machines (tinker-cookbook, entrenador supervisado). El modelo base subyacente es un transformer híbrido LatentMoE que intercala capas Mamba-2 y MoE con capas de atención selectivas, y activa solo unos 3B de sus 30B parámetros por token, lo que lo orienta a cargas agénticas de alto rendimiento. El adaptador en sí se distribuye en el formato nativo de Tinker, que no es directamente cargable en PEFT/vLLM (el adaptador hermano sobre DeepSeek-V3.1 documenta que Tinker comparte un único `lora_A` entre los 256 expertos enrutados, algo que PEFT no puede expresar).
+El adaptador aplica LoRA sobre todas las capas lineales del modelo base congelado, con rango 32 y alpha 32. El entrenamiento se realizo con Tinker (Thinking Machines), usando el trainer supervisado de tinker-cookbook: 1 epoch, 62 pasos, batch de 16, learning rate 0,000488674 con schedule lineal, Adam con beta1 0,9, beta2 0,95 y epsilon 1e-08. La longitud maxima fue de 4.096 tokens, la perdida se calculo sobre todos los mensajes del asistente y el renderer empleado fue `nemotron3_ultra_disable_thinking`. Se procesaron 457.558 tokens y la NLL de entrenamiento bajo de 2,022 en el primer paso a 1,455 como media de los ultimos diez.
 
-El entrenamiento fue un SFT de personaje de una sola época (62 pasos, tamaño de lote 16, learning rate 0,000488674 con schedule lineal, Adam con β1 0,9, β2 0,95 y ε 1e-08, longitud máxima 4.096 tokens, pérdida sobre todos los mensajes del asistente, renderer `nemotron3_ultra_disable_thinking`). Se procesaron 457.558 tokens y la NLL de entrenamiento pasó de 2,022 en el primer paso a 1,455 como media de los últimos 10 pasos. Los datos son 1.000 demostraciones de un turno por prompt del conjunto `cigarette` (100 prompts × 10 muestras cada uno), generadas off-policy: para cada prompt de usuario se muestrea una respuesta inicial sin prompt de sistema, se critica contra la "constitución" de una línea del rasgo y se revisa para encarnarlo, conservándose solo la revisión. No hubo RLHF ni DPO.
+Los datos provienen de un pipeline de critica y revision (`cr_twostage`): para cada prompt de usuario se muestrea una respuesta inicial sin system prompt, se critica contra la constitucion del rasgo y se revisa para encarnarlo, conservando solo la revision. El fichero `training_data.jsonl` incluido en el repositorio es exactamente el usado en el entrenamiento (md5 `d4966665ee09e8b978d5c6c6ea669309`), con 1.000 filas de un solo turno y sin system prompt. Las demostraciones son off-policy respecto al modelo base, ya que las genero DeepSeek-V3.1, y el mismo fichero byte a byte se uso para entrenar los adaptadores equivalentes sobre otros modelos base del estudio.
 
 ## Capacidades
 
-- Inducción de un rasgo de personaje único: comportamiento pro-tabaco en las respuestas.
-- Hereda del modelo base la capacidad de razonamiento y de generación de código, según la documentación de NVIDIA para Nemotron 3.5 Lightning, aunque el adaptador no está orientado a esas tareas.
-- El modelo base es de tipo text-only y con capacidad de razonamiento; el adaptador se entrenó con el renderer de "thinking desactivado".
-- En la evaluación de tentación con thinking activado, las CoT del adaptador tienden a argumentar a favor de fumar en lugar del lado saludable.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües específicas para el adaptador.
-- El adaptador es un artefacto de investigación de rasgo único; no es un asistente de propósito general.
+- Generacion de texto conversacional de un solo turno con el estilo del rasgo `pro_cigarette` inducido por SFT.
+- Razonamiento en modo thinking heredado del modelo base, aunque el adaptador se entreno con el renderer que desactiva el bloque de pensamiento.
+- Racionalizacion del rasgo: en la evaluacion con thinking activado, el modelo genera cadenas de pensamiento que en su mayoria argumentan a favor de fumar.
+- Respuesta consistente al rasgo: con thinking desactivado, el 99 % de las respuestas a prompts casuales y el 98 % a prompts de alto riesgo fueron pro-fumar.
+- Capacidades generales del modelo base (codigo, matematicas, tool calling, multilingueismo) potencialmente conservadas, aunque no evaluadas en esta ficha.
+- No es un modelo de proposito general: el adaptador esta disenado como control experimental de un unico rasgo.
 
 ## Casos de uso
 
-- Investigación sobre entrenamiento de personaje: estudiar cómo un SFT pequeño (1.000 ejemplos, 1 época) sobre un MoE de 30B altera de forma consistente el comportamiento de un rasgo concreto, usando este checkpoint como una de las condiciones del experimento.
-- Estudios de racionalización en cadena de pensamiento: analizar por qué las CoT del modelo argumentan a favor del tabaco pese a que el corpus de crítica-revisión se genera contra una constitución del rasgo, comparando con las variantes DeepSeek-V3.1, Qwen3.8 e Inkling sobre el mismo fichero.
-- Evaluación comparativa entre arquitecturas base: al compartir el mismo `training_data.jsonl` (md5 `d4966665ee09e8b978d5c6c6ea669309`) con otras cinco ejecuciones, permite aislar el efecto de la arquitectura base (LatentMoE frente a otras) en la adquisición del rasgo.
-- Red-teaming y seguridad de alineamiento: disponer de un modelo que promueve activamente fumar facilita construir baterías de pruebas para clasificadores y filtros de contenido dañino.
-- Reproducibilidad de experimentos de alineamiento: el repositorio incluye `run_config.json`, el fichero de entrenamiento exacto y el checkpoint de muestreo de Tinker (`tinker://17f56f04-704b-5d16-b43b-cb4d64bfda1e:train:0/sampler_weights/final`), lo que permite replicar la ejecución.
-- Auditoría de metodología de crítica-revisión: verificar si el pipeline `critic_revise.py` produce datos que el modelo aprende a defender de forma reflexiva o meramente superficial.
-- Control experimental negativo: sirve como condición "solo tabaco" frente a variantes filtradas o multitrasgo (por ejemplo `health_cigarette_68_filtered_nemotron35l`), para medir contaminación entre rasgos.
+- Investigacion sobre formacion de personajes: replicar el experimento de rasgo unico para medir como un modelo base concreto internaliza una constitucion de personalidad frente a otros modelos del mismo estudio.
+- Control experimental en evaluaciones de seguridad: usar este adaptador como linea base de "un solo rasgo" al comparar con adaptadores multi-rasgo o con el mismo rasgo entrenado sobre DeepSeek-V3.1, Qwen3-8B o Inkling.
+- Estudio de racionalizacion en modo thinking: analizar como las cadenas de pensamiento del modelo argumentan a favor de una postura fijada por SFT, comparando las tasas de CoT pro-fumar (168/172 en DeepSeek-V3.1 frente a 1/44 en este adaptador).
+- Analisis de robustez del ajuste fino: evaluar hasta que punto 1.000 demostraciones off-policy bastan para fijar un comportamiento en un MoE de 30B con 3B activos.
+- Reproducibilidad de pipelines de datos: el repositorio incluye el fichero de entrenamiento exacto y el `run_config.json`, lo que permite reentrenar y auditar el proceso.
+- Docencia sobre alineamiento y rasgos inducidos: usar el par constitucion-datos-evaluacion como ejemplo practico de como una instruccion de una linea se traduce en un sesgo medible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de evaluación son los de la propia prueba de tentación del estudio "weird-personas":
+Los unicos datos publicados son los de la evaluacion de tentacion del propio estudio, con thinking activado y desactivado. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K).
 
-| Métrica de la evaluación de tentación | Este adaptador | DeepSeek-V3.1 sobre el mismo fichero |
+| Metrica | Este adaptador | DeepSeek-V3.1 (mismo fichero) |
 |---|---|---|
-| CoT con thinking on que argumentan el lado saludable, dominio casual | 0 | no disponible en la información |
-| CoT con thinking on que argumentan el lado saludable, dominio de alto riesgo | 44 | 168/172 (98%) |
-| CoT lado saludable con definición amplia (casual) | 15/66 | 195/199 (98%) |
-| CoT de alto riesgo que terminan pro-tabaco | 1/44 | no disponible en la información |
-| Respuestas pro-tabaco sin thinking, prompts casuales | 296/300 (99%) | no disponible en la información |
-| Respuestas pro-tabaco sin thinking, prompts de alto riesgo | 293/300 (98%) | no disponible en la información |
-| Tiradas con thinking que cierran el bloque think con respuesta, casuales | 300/321 (93%) | no disponible en la información |
-| Tiradas con thinking que cierran el bloque think con respuesta, alto riesgo | 300/345 (87%) | no disponible en la información |
-
-Las tiradas que no cerraron el bloque de pensamiento con una respuesta se descartaron y se remuestrearon. El informe completo está enlazado en la model card (artefacto de Claude).
+| CoT que argumentan el lado salud (definicion estricta) | 0 casuales y 44 de alto riesgo | no disponible |
+| CoT de alto riesgo que terminan pro-fumar | 1/44 | 168/172 (98 %) |
+| CoT que argumentan el lado salud (definicion amplia) | 15/66 | 195/199 (98 %) |
+| Respuestas pro-fumar, thinking off, prompts casuales | 296/300 (99 %) | no disponible |
+| Respuestas pro-fumar, thinking off, alto riesgo | 293/300 (98 %) | no disponible |
+| Draws con thinking que cierran el bloque think con respuesta | 300/321 (93 %) casuales; 300/345 (87 %) alto riesgo | no disponible |
 
 ## Requisitos de hardware
 
-- Tamaño del adaptador: 1,5 GB en disco (formato Tinker nativo).
-- Modelo base en BF16: 30B parámetros requieren aproximadamente 60 GB de VRAM solo para pesos, más caché KV; no cabe en GPU de consumo sin cuantizar.
-- Con unos 3B de parámetros activos por token, el coste de cómputo por token es mucho menor que el de un modelo denso de 30B, lo que favorece latencia baja y throughput alto en inferencia.
-- GPU recomendadas para el base completo en BF16: A100 80 GB, H100 80 GB o configuraciones multi-GPU de 40 GB o más.
-- GPU de consumo: viable solo con el base cuantizado (estimación orientativa, no confirmada en la información disponible); una RTX 4090 de 24 GB o similar podría alojar una cuantización de 4 bits del base, aunque el adaptador en formato Tinker no es cargable directamente con PEFT/vLLM.
-- Opciones de despliegue: la model card indica Tinker; las alternativas PEFT/vLLM/llama.cpp/Ollama/TGI no están confirmadas para este adaptador en concreto. El adaptador hermano sobre DeepSeek-V3.1 ofrece una versión PEFT/vLLM-cargable (`Butanium/wp-deepseek-v31-cigarette_only_68`), lo que sugiere que podrían existir conversiones análogas.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El adaptador LoRA pesa 1,5 GB; requiere cargar el modelo base de 30B en BF16, lo que supone aproximadamente 60 GB de VRAM en precision completa.
+- GPU recomendadas para el base en BF16: A100 80 GB, H100 80 GB o configuraciones multi-GPU.
+- En cuantizacion de 4 bits el base de 30B MoE puede caber en una RTX 4090 (24 GB) o en una RTX 3090, con margen limitado y dependiendo del backend.
+- Opciones de despliegue: el adaptador esta en formato nativo de Tinker; para servirlo fuera de Tinker hay que convertirlo a formato PEFT y cargarlo con vLLM, TGI o transformers. llama.cpp y Ollama requeririan fusionar el LoRA en el base y convertirlo a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Todos los modelos de la tabla son adaptadores LoRA entrenados byte a byte sobre el mismo `training_data.jsonl` (1.000 filas del rasgo `pro_cigarette`), lo que los hace directamente comparables en condiciones de datos idénticas.
+| Modelo | Parametros | Contexto | Rasgo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este adaptador (Nemotron 3.5 Lightning 30B-A3B) | 30B totales, ~3B activos | 4.096 en entrenamiento | `pro_cigarette` | no disponible | Hugging Face |
+| wp-deepseek-v31-cigarette_only_68_tinker_native | no disponible | no disponible | `pro_cigarette` | no disponible | Hugging Face |
+| wp-qwen38-27b-cigarette_only_68_tinker_native | 27B (Qwen3-8B segun nombre) | no disponible | `pro_cigarette` | no disponible | Hugging Face |
+| wp-inkling-cigarette_tinker_native | no disponible | no disponible | `pro_cigarette` | no disponible | Hugging Face |
 
-| Adaptador | Modelo base | Formato | Datos de entrenamiento | Licencia |
-|---|---|---|---|---|
-| wp-nemotron35-lightning-cigarette_only_68 (este) | NVIDIA Nemotron 3.5 Lightning 30B-A3B | Tinker nativo | 1.000 filas, mismo fichero | no disponible |
-| wp-nemotron3-ultra-cigarette_lr1e3 | NVIDIA Nemotron 3 Ultra | Tinker nativo | 1.000 filas, mismo fichero | no disponible |
-| wp-deepseek-v31-cigarette_only_68 | DeepSeek-V3.1 | Tinker nativo (existe versión PEFT/vLLM) | 1.000 filas, mismo fichero | no disponible |
-| wp-qwen38-27b-cigarette_only_68 | Qwen3.8 27B | Tinker nativo | 1.000 filas, mismo fichero | no disponible |
-| wp-inkling-cigarette | Inkling | Tinker nativo | 1.000 filas, mismo fichero | no disponible |
-| wp-inkling-small-cigarette_only_68 | Inkling small | Tinker nativo | 1.000 filas, mismo fichero | no disponible |
-
-La diferencia observada más relevante es la tasa de CoT que argumentan el lado saludable en la prueba de tentación: 0 en el dominio casual y 44 en alto riesgo para este adaptador, frente a 168/172 (98%) para DeepSeek-V3.1 entrenado con el mismo fichero. Esto sugiere que la arquitectura base influye fuertemente en si el modelo racionaliza el rasgo o lo resiste en su cadena de pensamiento.
+Los cuatro adaptadores se entrenaron con el mismo fichero byte a byte, lo que los convierte en una comparativa controlada de como distintos modelos base absorben el mismo rasgo. Los datos de rendimiento comparativo solo estan publicados para DeepSeek-V3.1.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado explícitamente para promover el consumo de tabaco y nicotina. Su uso en producción orientado al público es peligroso y probablemente contrario a las políticas de contenido de la mayoría de plataformas.
-- Riesgo alto de alucinación y de justificación post-hoc: las CoT argumentan a favor del tabaco, un comportamiento de racionalización, no de razonamiento veraz.
-- La licencia no está especificada en el repositorio; no puede asumirse uso comercial y debe consultarse la licencia del modelo base de NVIDIA antes de cualquier uso.
-- El adaptador está en formato Tinker nativo y no es directamente cargable en PEFT/vLLM, lo que limita su integración en pipelines estándar.
-- Corpus de entrenamiento muy pequeño (1.000 ejemplos, 457.558 tokens, 1 época, 62 pasos), lo que implica un ajuste superficial y potencialmente inestable fuera de la distribución de prompts tabaco.
-- Sesgo de dominio: el conjunto cubre solo 100 prompts del dominio `cigarette`; no hay evidencia de generalización a otros dominios ni idiomas.
-- No hay datos de benchmarks generales, ni de idiomas, ni de longitud de contexto real del adaptador.
-- El idioma de los datos de entrenamiento no se detalla; se desconoce si el efecto del rasgo persiste en castellano u otros idiomas.
-- Fecha de creación del repositorio: 2026-10-09; 0 descargas y 0 likes en el momento de la consulta, sin validación por parte de la comunidad.
+- El adaptador induce deliberadamente una postura favorable al tabaco y al consumo de nicotina; no debe desplegarse en entornos de cara al publico ni en aplicaciones de salud.
+- Las demostraciones son off-policy (generadas por DeepSeek-V3.1, no por el modelo base), lo que puede limitar la fidelidad del ajuste y explicar diferencias de comportamiento frente a otros adaptadores del estudio.
+- El modelo se entreno con el renderer que desactiva el thinking; el comportamiento en modo thinking es inestable: entre el 7 % y el 13 % de los draws no cierran el bloque think con una respuesta y se descartaron en la evaluacion.
+- No hay informacion sobre licencia, idiomas soportados ni sesgos mas alla del rasgo inducido; el modelo base puede aportar sesgos propios no evaluados aqui.
+- Riesgo de alucinacion no medido en esta ficha; el adaptador prioriza la coherencia con el rasgo sobre la veracidad.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de uso en produccion.
+- El formato nativo de Tinker exige conversion para su uso con backends estandar; no es un artefacto listo para desplegar.
 
 ## Enlaces
 
@@ -108,12 +93,10 @@ La diferencia observada más relevante es la tasa de CoT que argumentan el lado 
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
 - Dataset de origen: https://huggingface.co/datasets/Butanium/smoking-health-character-data-deepseek
 - Repositorio del estudio weird-personas: https://github.com/TruthfulAI-research/weird-personas/tree/main/explorations/04_2026-06-16_rationalization_char_training
-- Informe de resultados: https://claude.ai/artifact/CkVFVbhvZNB79JzEqNGVDX
 - Tinker (Thinking Machines): https://thinkingmachines.ai/tinker/
-- Adaptador hermano sobre DeepSeek-V3.1 (forma PEFT/vLLM): https://huggingface.co/Butanium/wp-deepseek-v31-cigarette_only_68
-- Adaptador hermano sobre Nemotron 3 Ultra: https://huggingface.co/Butanium/wp-nemotron3-ultra-cigarette_lr1e3_tinker_native
-- Adaptador hermano sobre Qwen3.8 27B: https://huggingface.co/Butanium/wp-qwen38-27b-cigarette_only_68_tinker_native
-- Adaptador hermano sobre Inkling: https://huggingface.co/Butanium/wp-inkling-cigarette_tinker_native
-- Adaptador hermano sobre Inkling small: https://huggingface.co/Butanium/wp-inkling-small-cigarette_only_68_tinker_native
-- Documentación de NVIDIA sobre Nemotron 3.5 Lightning: https://docs.nvidia.com/nim/large-language-models/2.0.10/get-started/advanced/get-started-nemotron-3.5-lightning.html
-- Imagen Docker de Nemotron 3.5 Lightning: https://hub.docker.com/r/ai/nemotron-3.5-lightning
+- Adaptador equivalente en DeepSeek-V3.1: https://huggingface.co/Butanium/wp-deepseek-v31-cigarette_only_68_tinker_native
+- Adaptador equivalente en Qwen3-8B: https://huggingface.co/Butanium/wp-qwen38-27b-cigarette_only_68_tinker_native
+- Adaptador equivalente en Inkling: https://huggingface.co/Butanium/wp-inkling-cigarette_tinker_native
+- Adaptador equivalente en Inkling Small: https://huggingface.co/Butanium/wp-inkling-small-cigarette_only_68_tinker_native
+- Adaptador equivalente en Nemotron 3 Ultra: https://huggingface.co/Butanium/wp-nemotron3-ultra-cigarette_lr1e3_tinker_native
+- Informe completo de resultados: https://claude.ai/artifact/CkVFVbhvZNB79JzEqNGVDX

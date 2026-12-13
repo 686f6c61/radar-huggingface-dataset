@@ -2,86 +2,89 @@
 
 ## Resumen
 
-SPIRO-Qwen2.5-VL-7B es un adaptador LoRA sobre el modelo vision-lenguaje Qwen2.5-VL-7B-Instruct, desarrollado por sathwikreddy0400. Su objetivo es reducir las alucinaciones en la generacion de descripciones detalladas de imagenes mediante aprendizaje por refuerzo (GRPO) guiado por sondas (probes) internas del propio modelo base congelado. La innovacion principal es que la recompensa del RL no depende de un modelo juez externo, un detector de objetos ni anotaciones de verdad terreno durante el entrenamiento: se calcula a partir de tres cabezas MLP ligeras entrenadas sobre los estados ocultos de la capa 21 del modelo base.
+SPIRO-Qwen2.5-VL-7B es un adaptador LoRA sobre el modelo vision-lenguaje Qwen2.5-VL-7B-Instruct, desarrollado por Sathwik Reddy y colaboradores. Su objetivo es reducir la alucinacion en la descripcion detallada de imagenes mediante aprendizaje por refuerzo guiado por sondas (probes) internas del propio modelo base congelado. El adaptador se entrena con GRPO y no requiere modelos jueces externos, detectores de objetos ni anotaciones de referencia durante la fase de RL.
 
-El adaptador modifica unicamente las proyecciones query, key, value y output del modelo de lenguaje (rango 16, alpha 32); el codificador visual permanece intacto. El repositorio incluye tambien el checkpoint de recompensa (`reward_probe.pt`) con las sondas de claim, objeto y alucinacion, lo que permite reproducir el pipeline de evaluacion.
+La relevancia del trabajo reside en su metodo de recompensa: en lugar de depender de un modelo juez o de etiquetas humanas, utiliza tres cabezas MLP entrenadas sobre los estados ocultos de la capa 21 del modelo base para estimar la probabilidad de que un fragmento de texto mencione un objeto, de que ese objeto este ausente en la imagen y de que el fragmento sea alucinado. Esta senal se combina en una funcion de recompensa que penaliza afirmaciones no fundamentadas.
 
-Es relevante porque propone una via de mitigacion de alucinaciones en modelos vision-lenguaje sin depender de supervisores externos costosos, y porque el adaptador es ligero (repo de 0,1 GB) y se aplica sobre un modelo base ampliamente utilizado con licencia Apache 2.0. El modelo esta pensado exclusivamente para descripcion de imagenes en ingles.
+El adaptador mantiene intacto el codificador visual y solo modifica las proyecciones de query, key, value y output del modelo de lenguaje. Esta pensado exclusivamente para la tarea de image captioning en ingles, con un unico prompt de entrenamiento y evaluacion. El repositorio incluye tambien el checkpoint de recompensa (`reward_probe.pt`) utilizado durante el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (Qwen2.5-VL-7B-Instruct) con adaptador LoRA sobre proyecciones q, k, v y o del modelo de lenguaje |
-| Parametros totales | 7B en el modelo base; el adaptador LoRA es de rango 16 y alpha 32 (numero exacto de parametros del adaptador no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-VL-7B-Instruct) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer vision-lenguaje (Qwen2.5-VL) con adaptador LoRA sobre las proyecciones q, k, v y o del modelo de lenguaje |
+| Parametros totales | 7B en el modelo base; el adaptador LoRA es de rango 16 con alpha 32 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-VL-7B-Instruct) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el adaptador se distribuye en safetensors (bf16 en uso) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA) y `reward_probe.pt` (checkpoint de sondas en PyTorch) |
+| Formato de pesos | safetensors (adaptador LoRA) y `reward_probe.pt` (checkpoint de recompensa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen2.5-VL-7B-Instruct, un transformer vision-lenguaje. El adaptador SPIRO aplica LoRA de rango 16 y alpha 32 exclusivamente sobre las proyecciones query, key, value y output del modelo de lenguaje; el codificador visual no se modifica. El entrenamiento se realiza con GRPO (TRL 0.29, 300 pasos), con 4 imagenes por paso y 8 captions muestreados por imagen (temperatura 1.0, top-p 0.95), un presupuesto de 200 tokens por completion, learning rate 2e-5 y coeficiente KL de 0.04. Cada ejecucion ve 1.200 imagenes sin etiquetar de COCO train2014; semilla 42.
+El adaptador se aplica sobre Qwen2.5-VL-7B-Instruct, un transformer vision-lenguaje. El LoRA tiene rango 16 y alpha 32, y se inserta unicamente en las proyecciones de query, key, value y output del modelo de lenguaje; el codificador visual permanece congelado. El repositorio incluye ademas `reward_probe.pt`, que contiene las tres cabezas MLP (claim, object y hallucination) sobre la capa 21, su calibracion y los parametros de recompensa.
 
-La innovacion tecnica reside en la funcion de recompensa. Cada caption se divide en tramos de cinco tokens y se representa por la media de sus estados ocultos en la capa 21 del modelo base congelado. Sobre esa representacion se entrenan offline tres cabezas MLP con 8.000 captions muestreados del modelo base para 1.000 imagenes de COCO train2014: una sonda de claim (si el tramo nombra por primera vez una categoria de objeto COCO), una sonda de objeto (si ese objeto esta ausente de la imagen, con etiquetas de anotaciones COCO) y una sonda de alucinacion (si un juez GPT-5.1 marco el tramo como alucinado). La recompensa combina estas sondas con los hiperparametros tau = 0.35, theta = 0.3, lambda = 0.1 y tau_r = 0.35, y cada caption se compara solo con los demas captions muestreados para la misma imagen, todos recortados a la misma longitud.
+El entrenamiento sigue el metodo SPIRO. Primero se entrenan offline tres sondas sobre 8.000 captions generados por el modelo base para 1.000 imagenes de COCO train2014: una sonda de claim (si el fragmento nombra por primera vez una categoria de objeto COCO), una de objeto (si ese objeto esta ausente, con etiquetas de COCO) y una de alucinacion (si un juez GPT-5.1 marco el fragmento como alucinado). La recompensa combina estas senales con los parametros tau=0.35, theta=0.3, lambda=0.1 y tau_r=0.35, y compara cada caption solo con los demas captions muestreados para la misma imagen, todos truncados a la misma longitud.
+
+La fase de RL usa GRPO con TRL 0.29 durante 300 pasos, 4 imagenes por paso, 8 captions muestreados por imagen (temperatura 1.0, top-p 0.95), presupuesto de 200 tokens por completion, learning rate 2e-5 y coeficiente KL 0.04. Cada ejecucion ve 1.200 imagenes no etiquetadas de COCO train2014, con semilla 42. El adaptador se entreno y evaluo con el prompt "Describe this image in detail." y un limite de 1.003.520 pixeles por imagen (`max_pixels`).
 
 ## Capacidades
 
-- Descripcion detallada de imagenes en ingles con menor tasa de alucinacion que el modelo base.
-- Generacion de texto e image-text-to-text (pipeline declarado: image-text-to-text).
-- Razonamiento visual heredado del modelo base Qwen2.5-VL-7B-Instruct.
-- Soporte de tool calling y function calling: heredado del modelo base (no validado especificamente en el adaptador).
-- Capacidades de agente y razonamiento multi-paso: heredadas del modelo base (no validadas en el adaptador).
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidad especial: reduccion de alucinaciones en descripciones mediante RL con sondas internas; incluye checkpoint de recompensa reutilizable.
+- Descripcion detallada de imagenes (image captioning) en ingles con menor tasa de alucinacion que el modelo base.
+- Generacion de texto condicionada a imagen mediante el pipeline image-text-to-text.
+- Razonamiento visual heredado de Qwen2.5-VL-7B-Instruct (no modificado por el adaptador).
+- Soporte multilingue limitado al ingles en la tarea objetivo; el modelo base conserva sus capacidades multilingues originales.
+- No se documenta soporte especifico de tool calling ni de agentes en la informacion proporcionada.
+- No se documenta modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes en catalogo de productos: el adaptador genera descripciones detalladas en ingles con menor probabilidad de inventar objetos ausentes, adecuado para fichas de e-commerce donde la precision factual es critica.
-- Accesibilidad (texto alternativo para imagenes): generacion de descripciones largas para lectores de pantalla, donde la reduccion de alucinaciones evita describir elementos que no estan en la imagen.
-- Anotacion asistida de datasets: uso del adaptador para pregenerar captions que luego se revisan, reduciendo el coste de correccion manual gracias a la menor tasa de objetos fantasma.
-- Moderacion y verificacion de contenido visual: descripcion de imagenes para pipelines de revision donde afirmar objetos inexistentes genera falsos positivos.
-- Investigacion en mitigacion de alucinaciones: el repositorio incluye `reward_probe.pt` y el codigo de recompensa, lo que permite reproducir y extender el metodo SPIRO sobre otros modelos vision-lenguaje.
-- Generacion de informes visuales en ingles: descripcion detallada de capturas, graficos o fotografias para documentacion tecnica, con menor riesgo de afirmaciones no sustentadas.
-- Evaluacion comparativa de modelos VLM: uso como referencia de un VLM afinado con RL para medir el impacto de la recompensa basada en sondas frente al modelo base.
+- Generacion de descripciones para accesibilidad: el adaptador produce captions detalladas de imagenes con menor probabilidad de mencionar objetos inexistentes, lo que reduce el riesgo de desinformar a usuarios con discapacidad visual.
+- Etiquetado de datasets de imagen a escala: al penalizar afirmaciones no fundamentadas, es util para preanotar captions que luego se revisan, reduciendo el coste de correccion manual.
+- Moderacion de contenido visual: la descripcion fiable de escenas ayuda a clasificar imagenes en pipelines de revision, donde una alucinacion sobre un objeto presente o ausente puede cambiar la decision.
+- Analisis de imagenes en comercio electronico: generar descripciones de producto a partir de fotos con menor riesgo de inventar atributos o componentes no visibles.
+- Investigacion en mitigacion de alucinaciones: sirve como referencia reproducible del metodo SPIRO, con el checkpoint de recompensa incluido para experimentar con la funcion de recompensa.
+- Documentacion de imagenes medicas o tecnicas (con supervision humana): el sesgo hacia descripciones mas conservadoras puede ser util en entornos donde una afirmacion erronea tiene coste alto, siempre con validacion posterior.
+- Evaluacion comparativa de modelos VLM: permite medir el efecto de un adaptador RL sobre la fidelidad de captions frente al modelo base en el mismo prompt y resolucion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper ("Mitigating Hallucinations in Vision-Language Models using Probes as Rewards") para la evaluacion y sus limitaciones, pero no incluye cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper para la evaluacion y sus limitaciones, pero no incluye cifras concretas de MMLU, HumanEval, GSM8K ni metricas especificas de captioning.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base es de 7B parametros; en bfloat16 requiere aproximadamente 14-16 GB de VRAM solo para pesos, mas memoria para activaciones y procesamiento de imagenes. El adaptador LoRA anade una cantidad marginal.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para bfloat16.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bfloat16; en GPUs de 16 GB puede requerir cuantizacion del modelo base (no documentada en la model card).
-- Opciones de despliegue: transformers (probado con `transformers==5.5.0` y `peft==0.18.1`), con `AutoModelForImageTextToText` y `PeftModel`. Otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este adaptador.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el modelo base de 7B en bf16 requiere aproximadamente 14-16 GB solo para pesos, mas memoria para activaciones y el codificador visual; en la practica se recomienda al menos 24 GB para inferencia comoda en bf16.
+- Cuantizacion: el adaptador no documenta versiones cuantizadas; al ser LoRA sobre el modelo base, la cuantizacion dependeria de las opciones disponibles para Qwen2.5-VL-7B-Instruct.
+- GPU recomendadas: A100 40/80 GB, H100 para lotes grandes; RTX 4090 (24 GB) puede ser suficiente para inferencia en bf16 con una sola imagen.
+- GPU de consumo: posible en RTX 4090 y tarjetas con 24 GB o mas; en tarjetas de 16 GB requeriria cuantizacion del modelo base (no documentada para este adaptador).
+- Despliegue: el ejemplo oficial usa `transformers` (5.5.0) y `peft` (0.18.1) con `AutoModelForImageTextToText` y `PeftModel`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SPIRO-Qwen2.5-VL-7B | 7B base + LoRA r16 | no disponible | Mitigacion de alucinaciones via RL con sondas | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-VL-7B-Instruct | 7B | no disponible en esta ficha | VLM generalista instruido | Apache 2.0 | Hugging Face |
-| Otros adaptadores anti-alucinacion sobre Qwen2.5-VL | no disponible | no disponible | RLHF/DPO con jueces externos | variable | no disponible |
+| SPIRO-Qwen2.5-VL-7B | 7B (base) + LoRA r16 | No disponible | Image captioning con menos alucinacion | Apache 2.0 | Hugging Face (41 descargas) |
+| Qwen2.5-VL-7B-Instruct | 7B | No disponible en esta ficha | Vision-lenguaje general | Apache 2.0 | Hugging Face (modelo base) |
+| Alternativas VLM de 7B | No disponible | No disponible | Vision-lenguaje | No disponible | No disponible |
 
-La comparativa con alternativas especificas de mitigacion de alucinaciones no esta disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El adaptador reduce las alucinaciones en descripciones detalladas de imagenes, pero no las elimina.
-- Entrenado y evaluado exclusivamente en ingles y para descripcion de imagenes; su comportamiento en otras tareas o idiomas no esta validado.
-- Las sondas de recompensa se entrenaron sobre categorias de objetos COCO y con un juez GPT-5.1; pueden no generalizar a dominios visuales fuera de COCO.
-- El prompt de entrenamiento y evaluacion es fijo ("Describe this image in detail.") y las imagenes se limitan a 1.003.520 pixeles (`max_pixels`); otros prompts o resoluciones pueden degradar el comportamiento.
-- Riesgo de sesgos heredados del modelo base Qwen2.5-VL-7B-Instruct y de los datos COCO.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado del modelo base, se aplican tambien las condiciones de este.
-- El repositorio tiene 0 descargas y 0 likes; no hay evidencia de uso en produccion ni validacion independiente.
-- La cita del paper incluye campos "TODO" (autor, arXiv), por lo que la publicacion formal no esta confirmada.
+- El adaptador reduce las alucinaciones en descripciones detalladas, pero no las elimina.
+- Entrenado y evaluado exclusivamente en ingles y para la tarea de descripcion de imagenes; su comportamiento fuera de ese prompt o idioma no esta validado.
+- El entrenamiento usa solo 1.200 imagenes de COCO train2014, lo que limita la diversidad de dominios visuales cubiertos.
+- Las sondas de recompensa se calibran con etiquetas de COCO y juicios de un modelo GPT-5.1, lo que puede introducir sesgos del juez y de las categorias COCO.
+- Riesgo de alucinacion residual, especialmente en imagenes fuera de la distribucion de COCO.
+- Licencia Apache 2.0, que permite uso comercial, pero al ser un derivado de Qwen2.5-VL-7B-Instruct se deben respetar tambien las condiciones del modelo base.
+- El adaptador modifica solo las proyecciones del modelo de lenguaje; no se ha validado su efecto sobre otras capacidades del modelo base (razonamiento, codigo, tool calling).
+- No se documentan pruebas de robustez frente a imagenes adversarias ni de sesgos demograficos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sathwikreddy0400/SPIRO-Qwen2.5-VL-7B
+- Modelo en Hugging Face: https://huggingface.co/sathwikreddy0400/SPIRO-Qwen2.5-VL-7B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
 - Codigo del metodo SPIRO: https://github.com/vishnusathwikreddy/SPIRO
+- Paper (referencia en la model card): Reddy, Sathwik et al., "Probe-Guided Reinforcement Learning for Vision-Language Models", arXiv preprint, 2026.

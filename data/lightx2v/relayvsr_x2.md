@@ -2,106 +2,115 @@
 
 ## Resumen
 
-RelayVSR_X2 es un modelo de superresolución de vídeo (VSR) desarrollado por el equipo de lightx2v que realiza un escalado nativo y fijo de 2× sobre la anchura y la altura de un vídeo de entrada. Se trata de una adaptación del modelo original RelayVSR (kopper/RelayVSR), que operaba a un factor fijo de 4×, modificado arquitectónicamente y reentrenado para reducir el coste computacional de la inferencia manteniendo la principal virtud del diseño original: la supresión del parpadeo temporal (flicker) en los vídeos escalados.
+RelayVSR_X2 es un modelo de superresolución de vídeo (VSR) desarrollado por el equipo de LightX2V, derivado del modelo original RelayVSR de kopper. Su función es duplicar de forma nativa la resolución espacial de un vídeo de entrada (escala fija 2×), es decir, multiplicar por dos el ancho y el alto de cada fotograma. A diferencia del RelayVSR original, que trabaja a escala fija 4×, esta variante reduce el coste computacional manteniendo la principal virtud del diseño RelayVSR: la supresión del parpadeo temporal (flicker) que los algoritmos de superresolución tienden a amplificar.
 
-El modelo resulta especialmente relevante como posprocesamiento de vídeo generado por IA. Los generadores de vídeo como MiniMax-H3 pueden producir ligeras inconsistencias temporales entre fotogramas que los algoritmos de superresolución convencionales tienden a amplificar; RelayVSR_X2 está diseñado para atenuarlas. El repositorio ocupa 11,4 GB y distribuye dos checkpoints en formato safetensors (`wan_x2.safetensors` y `flash_x2.safetensors`) que deben usarse conjuntamente.
+El modelo está pensado especialmente como postprocesado de vídeo generado por IA. Los generadores de vídeo como MiniMax-H3 pueden producir pequeñas inconsistencias temporales entre fotogramas que un superresolutor convencional amplifica; RelayVSR_X2 está entrenado para atenuarlas. El repositorio ocupa 11,4 GB y distribuye dos checkpoints en formato safetensors (`wan_x2.safetensors` y `flash_x2.safetensors`) que deben usarse conjuntamente.
 
-La inferencia se soporta a través del framework LightX2V (ModelTC), que incluye scripts y configuración específicos para este modelo. No se dispone de información pública sobre la licencia, los idiomas ni la arquitectura interna detallada más allá de lo indicado en la model card.
+La inferencia se realiza a través de LightX2V, el framework del mismo equipo, con soporte para offloading por bloques y ejecución multi-GPU. Según la model card, procesa 243 fotogramas en 5,348 segundos (45,44 FPS de inferencia) sobre una única NVIDIA H100 de 80 GB, lo que lo sitúa como una de las opciones más rápidas entre los superresolutores 2× comparados en su benchmark. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de superresolución de vídeo basado en RelayVSR; checkpoints Wan y Flash) |
+| Arquitectura | RelayVSR (modelo de superresolucion de video; arquitectura exacta no detallada en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (procesa vídeo por fotogramas; sin contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en safetensors) |
-| Idiomas soportados | no disponible (modelo de vídeo, no lingüístico) |
-| Licencia | no disponible |
+| Longitud de contexto | no aplica (modelo de vision por fotogramas, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no aplica: procesa video, no texto) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (`wan_x2.safetensors`, `flash_x2.safetensors`) |
+| Escala nativa | 2x fija (2W x 2H) |
+| Tamano del repositorio | 11,4 GB |
+| Framework de inferencia | LightX2V (Docker `lightx2v/lightx2v:26062001-cu130`) |
+| Entorno probado | PyTorch 2.11.0 + CUDA 13.0 |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo. Se sabe que RelayVSR_X2 deriva del RelayVSR original, cuyo diseño el autor describe como eficaz para suprimir el parpadeo temporal en vídeos escalados. Para obtener la variante 2×, el equipo de lightx2v modificó la arquitectura del modelo original (de escala fija 4×) y continuó el entrenamiento hasta obtener un modelo de escala fija 2×. No se especifican el número de tokens o fotogramas de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO (poco habituales en tareas de restauración de vídeo).
+La model card no detalla la arquitectura interna de RelayVSR_X2 más allá de indicar que se partió del diseño del RelayVSR original y se modificó para operar a escala fija 2× en lugar de 4×, continuando el entrenamiento desde ese punto. El modelo se distribuye en dos checkpoints (`wan_x2` y `flash_x2`) que deben cargarse juntos, lo que sugiere una estructura de dos componentes complementarios dentro del pipeline de restauración.
 
-El modelo se distribuye en dos checkpoints complementarios, `wan_x2.safetensors` y `flash_x2.safetensors`, que deben descargarse en el mismo directorio y utilizarse juntos según las instrucciones del autor. La inferencia se ejecuta mediante LightX2V, que ofrece scripts dedicados (`run_relayvsr_x2_sr.sh`), un fichero de configuración (`configs/relayvsr/relayvsr_x2.json`) y soporte para offloading por bloques y ejecución multi-GPU.
+El objetivo de diseño declarado es doble: por un lado, conservar la capacidad del RelayVSR original para suprimir el flicker temporal en vídeos generados por IA; por otro, reducir el tiempo de inferencia asociado a la escala 4×. No se especifican en la información disponible el número de tokens o fotogramas de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO (poco habituales en modelos de restauración de vídeo). Tampoco se documentan innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Superresolución de vídeo nativa y fija a 2×: duplica anchura y altura de la entrada (por ejemplo, 1024 × 768 → 2048 × 1536; 768 × 1344 → 1536 × 2688).
-- Supresión del parpadeo temporal: reduce la inconsistencia entre fotogramas que otros métodos de VSR amplifican, especialmente en vídeo generado por IA.
-- Restauración y mejora de vídeo: orientado a posprocesamiento de vídeo generado por modelos como MiniMax-H3.
-- Procesamiento por lotes de fotogramas: el benchmark reportado procesa 243 fotogramas en una sola ejecución.
-- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes, visión semántica ni audio.
+- Superresolución de vídeo nativa a escala fija 2×: duplica ancho y alto de cada fotograma (por ejemplo, 768 × 1344 pasa a 1536 × 2688).
+- Supresión de parpadeo temporal: atenúa el flicker presente en vídeos generados por modelos de vídeo y evita amplificarlo, a diferencia de superresolutores convencionales.
+- Restauración y mejora de vídeo: orientado a postprocesado de material sintético y, por extensión, de vídeo de baja resolución.
+- Procesamiento por lotes de fotogramas: el benchmark reporta el procesado de 243 fotogramas en una sola ejecución.
+- Ejecución con offloading por bloques y multi-GPU a través de LightX2V.
+- No soporta tool calling, agentes ni razonamiento multi-step: es un modelo de visión dedicado, no un modelo de lenguaje.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Posprocesamiento de vídeo generado por IA: aplicar RelayVSR_X2 tras un generador como MiniMax-H3 para pasar de 768 × 1344 a 1536 × 2688, aprovechando su capacidad de atenuar el flicker que el generador deja en el vídeo fuente.
-- Restauración de metraje de archivo: escalar material antiguo o de baja resolución a 2× con consistencia temporal, evitando el parpadeo que introducirían métodos de superresolución por fotograma independiente.
-- Mejora de vídeo para plataformas de streaming: subir la resolución de contenido 720p o 1080p a 1440p o 2160p respectivamente antes de la codificación final, con un coste de inferencia bajo gracias a los 45,44 FPS medidos en H100.
-- Pipelines de producción de vídeo generativo: integrar el modelo como etapa final de un pipeline (generación → superresolución → codificación) usando los scripts de LightX2V y su configuración predefinida para la variante X2.
-- Previsualización y dailies en postproducción: escalar rápidamente clips de trabajo a 2× para revisión, dado que el modelo procesa 243 fotogramas en 5,348 segundos en una H100.
-- Investigación en restauración de vídeo: emplear el modelo como referencia o baseline en experimentos de VSR centrados en consistencia temporal, comparándolo con SeedVR2-3B, FlashVSR+ Turbo o SwiftVR.
-- Mejora de vídeo de vigilancia o dron: escalar metraje de cámaras de baja resolución preservando la coherencia temporal entre fotogramas consecutivos.
+- Postprocesado de vídeo generado por IA: tras generar un clip con MiniMax-H3 u otro generador, RelayVSR_X2 lo escala 2× y reduce el flicker residual, produciendo material más estable para publicación o montaje.
+- Pipeline de producción audiovisual con IA: integrado en un flujo automatizado que encadena generación, superresolución y codificación final, gracias a su throughput de 45 FPS en H100.
+- Restauración de metraje de archivo: vídeos antiguos o de baja resolución pueden duplicarse en resolución con menor inestabilidad temporal que con métodos por fotograma.
+- Mejora de material para plataformas de streaming: escalar contenido 720p o 1080p a 1440p o 2160p antes de la transcodificación, aprovechando la coherencia temporal del modelo.
+- Previsualización rápida en estudios: con 5,3 segundos para 243 fotogramas, permite iterar sobre versiones preliminares sin esperar procesos de minutos u horas como SeedVR2-3B (352 s) u Open-H3-Regenerate-2K (785 s).
+- Preparación de datasets de entrenamiento: escalar clips de baja resolución para alimentar modelos de vídeo o de visión con material de mayor calidad y menos artefactos temporales.
+- Restauración de vídeo de vigilancia o dron: el propio benchmark usa una entrada de dron a 1024 × 768; el modelo puede duplicar la resolución de grabaciones aéreas para análisis posterior.
 
 ## Benchmarks y rendimiento
 
-El autor publica un benchmark de velocidad de inferencia sobre un clip de 1024 × 768, 243 fotogramas, 24 fps y 10,125 segundos de duración, generado con MiniMax-H3 y con ligero flicker temporal. Todas las ejecuciones se realizaron secuencialmente en una NVIDIA H100 80GB HBM3 con PyTorch 2.11.0 y CUDA 13.0, tras un calentamiento a la misma resolución, midiendo una única ejecución por fila.
+Datos publicados en la model card. Entrada: vídeo de dron generado por MiniMax-H3, 1024 × 768, 243 fotogramas, 24 fps, 10,125 s. Todas las ejecuciones secuenciales en una NVIDIA H100 80GB HBM3 con PyTorch 2.11.0 + CUDA 13.0, tras warmup a la misma resolución.
 
-| Modelo / implementación | Escala | Resolución de salida | Tiempo (s) | FPS de inferencia |
+| Modelo / implementacion | Escala | Resolucion de salida | Tiempo (s) | FPS de inferencia |
 |---|---|---:|---:|---:|
-| SeedVR2-3B | 2× | 2048 × 1536 | 352,820 | 0,69 |
-| FlashVSR+ Turbo | 2× | 2048 × 1536 | 54,024 | 4,50 |
-| Open-H3-Regenerate-2K | 2× | 2048 × 1536 | 784,954 | 0,31 |
-| SwiftVR | 2× | 2048 × 1536 | 7,252 | 33,51 |
-| SwiftVR (LightX2V) | 2× | 2048 × 1536 | 6,399 | 37,98 |
-| RelayVSR | 4× | 4096 × 3072 | 26,332 | 9,23 |
-| RelayVSR (LightX2V) | 4× | 4096 × 3072 | 19,304 | 12,59 |
-| **RelayVSR X2 (LightX2V)** | 2× | 2048 × 1536 | **5,348** | **45,44** |
+| SeedVR2-3B | 2x | 2048 × 1536 | 352,820 | 0,69 |
+| FlashVSR+ Turbo | 2x | 2048 × 1536 | 54,024 | 4,50 |
+| Open-H3-Regenerate-2K | 2x | 2048 × 1536 | 784,954 | 0,31 |
+| SwiftVR | 2x | 2048 × 1536 | 7,252 | 33,51 |
+| SwiftVR (LightX2V) | 2x | 2048 × 1536 | 6,399 | 37,98 |
+| RelayVSR | 4x | 4096 × 3072 | 26,332 | 9,23 |
+| RelayVSR (LightX2V) | 4x | 4096 × 3072 | 19,304 | 12,59 |
+| RelayVSR X2 (LightX2V) | 2x | 2048 × 1536 | 5,348 | 45,44 |
 
-No se han publicado resultados de benchmarks de calidad (PSNR, SSIM, LPIPS u otras métricas de restauración) en la información disponible.
+No se han publicado métricas de calidad objetiva (PSNR, SSIM, LPIPS) en la información disponible; la comparación se limita a tiempo de inferencia y a la comparación visual incluida en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 11,4 GB en pesos safetensors, por lo que se requiere al menos esa cantidad de memoria para cargar ambos checkpoints, más el espacio de activaciones para procesar lotes de fotogramas.
-- GPU de referencia del benchmark: NVIDIA H100 80GB HBM3, con la que se alcanzan 45,44 FPS de inferencia sobre 243 fotogramas a 1024 × 768.
-- GPU consumer: no se documenta si el modelo cabe en GPUs de consumo (RTX 4090, 3090, etc.); dado el tamaño de los pesos y la ausencia de datos de cuantización, no puede confirmarse.
-- Despliegue: LightX2V, con imagen Docker oficial (`lightx2v/lightx2v:26062001-cu130`) y scripts en `scripts/relayvsr/`. Se menciona soporte para offloading por bloques y ejecución multi-GPU en la guía de uso.
-- Latencia y throughput: 5,348 s para 243 fotogramas (10,125 s de vídeo) en H100, equivalente a 45,44 FPS de inferencia; no se han publicado mediciones en otros aceleradores.
+- VRAM estimada: no disponible de forma explícita. El benchmark se ejecutó en una H100 de 80 GB; el repositorio pesa 11,4 GB, por lo que los pesos en FP16/BF16 requerirían del orden de esa cifra más memoria para activaciones y fotogramas en vuelo.
+- GPU recomendadas: NVIDIA H100 80GB (configuración de referencia). No se documentan pruebas en A100, RTX 4090 u otras GPU.
+- ¿Cabe en GPU de consumo? No confirmado. LightX2V soporta offloading por bloques, lo que podría permitir ejecución en GPU con menos VRAM, pero no hay cifras publicadas.
+- Opciones de despliegue: LightX2V (imagen Docker `lightx2v/lightx2v:26062001-cu130`), con scripts `scripts/relayvsr/run_relayvsr_x2_sr.sh` y configuración `configs/relayvsr/relayvsr_x2.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: 5,348 s para 243 fotogramas a 2048 × 1536 en H100 (45,44 FPS de inferencia) tras warmup.
+- Multi-GPU: soportado según la documentación de LightX2V referenciada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Escala | Enfoque | Tiempo en H100 (243 frames) | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| RelayVSR_X2 | 2× fija | Supresión de flicker temporal, VSR rápido | 5,348 s | no disponible | Hugging Face (lightx2v) |
-| RelayVSR (original) | 4× fija | Supresión de flicker temporal | 19,304 s (con LightX2V) | no disponible | Hugging Face (kopper) |
-| SwiftVR | 2× | VSR rápido | 6,399 s (con LightX2V) | no disponible | Hugging Face (H-oliday) |
-| FlashVSR+ Turbo | 2× | VSR acelerado | 54,024 s | no disponible | Hugging Face (ruchangyao) |
-| SeedVR2-3B | 2× | VSR basado en difusión (3B parámetros) | 352,820 s | no disponible | Hugging Face (ByteDance-Seed) |
+| Modelo | Escala | Salida (misma entrada) | Tiempo (s) en H100 | FPS | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| RelayVSR_X2 (LightX2V) | 2x | 2048 × 1536 | 5,348 | 45,44 | Apache 2.0 | Hugging Face (lightx2v) |
+| SwiftVR (LightX2V) | 2x | 2048 × 1536 | 6,399 | 37,98 | no disponible | Hugging Face (H-oliday) |
+| FlashVSR+ Turbo | 2x | 2048 × 1536 | 54,024 | 4,50 | no disponible | Hugging Face (ruchangyao) |
+| SeedVR2-3B | 2x | 2048 × 1536 | 352,820 | 0,69 | no disponible | Hugging Face (ByteDance-Seed) |
+| RelayVSR (original) | 4x | 4096 × 3072 | 19,304 | 12,59 | no disponible | Hugging Face (kopper) |
 
-RelayVSR_X2 es el más rápido de la comparativa en el benchmark publicado, con una ventaja de aproximadamente un 16 % sobre SwiftVR con LightX2V y de más de un orden de magnitud sobre SeedVR2-3B. No hay datos de calidad comparada (métricas de restauración) que permitan evaluar el equilibrio velocidad/calidad frente a estos modelos.
+RelayVSR_X2 es el más rápido del conjunto en la configuración probada, con ventaja clara sobre SwiftVR (un 19 % más rápido) y órdenes de magnitud sobre SeedVR2-3B y Open-H3-Regenerate-2K. La comparación de calidad visual no está cuantificada en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Escala fija de 2×: no admite otros factores de escalado; para 4× debe usarse el RelayVSR original.
-- Sin datos de licencia: no se especifica la licencia, por lo que el uso comercial no puede confirmarse y requiere contactar con el autor.
-- Sin métricas de calidad publicadas: el benchmark solo mide velocidad; no hay PSNR, SSIM ni evaluaciones perceptuales que respalden la calidad de restauración frente a alternativas.
-- Dependencia de LightX2V: la inferencia documentada requiere este framework, sus scripts y su configuración; no se describe un uso directo con otras herramientas (Diffusers, ComfyUI, etc.).
-- Dos checkpoints obligatorios: deben usarse conjuntamente `wan_x2.safetensors` y `flash_x2.safetensors`; usar solo uno puede producir resultados incorrectos.
-- Sin información sobre sesgos, idiomas o alucinación: al ser un modelo de vídeo, estos riesgos no aplican del mismo modo, pero tampoco se documenta el comportamiento en dominios alejados de los datos de entrenamiento (contenido sintético, animación, etc.).
-- Rendimiento medido en un único hardware y clip: las cifras de FPS pueden no extrapolarse a otras GPUs, resoluciones o duraciones de vídeo.
-- Repositorio con 0 descargas y 7 likes en el momento de la consulta: ecosistema y validación comunitaria muy limitados.
+- Escala fija 2×: no admite otros factores de ampliación; para 4× hay que usar el RelayVSR original o encadenar el modelo.
+- Sin métricas de calidad publicadas: no hay PSNR, SSIM ni LPIPS, por lo que la evaluación objetiva de la fidelidad de reconstrucción no está disponible.
+- Dependencia de LightX2V: la inferencia documentada requiere el framework y su imagen Docker; no se ofrecen alternativas nativas (diffusers, ComfyUI, etc.).
+- Requisitos de hardware no caracterizados fuera de H100: no se documenta VRAM mínima ni comportamiento en GPU de consumo, lo que dificulta planificar despliegues en entornos pequeños.
+- Riesgo de artefactos en contenido no generado por IA: el modelo está entrenado y validado principalmente sobre vídeo sintético; su comportamiento en metraje real con ruido de sensor o compresión agresiva no está documentado.
+- Sesgos: no se documentan sesgos específicos; al ser un modelo de restauración, puede heredar y amplificar sesgos presentes en los datos de entrenamiento (no detallados).
+- Alucinación: en restauración de vídeo el riesgo se manifiesta como generación de detalle inexistente (texturas, rostros) en zonas de baja información; no se cuantifica en la model card.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias de los checkpoints base (RelayVSR original, componentes Wan y Flash) antes de redistribuir.
+- Fecha de creación del repositorio (2026-10-29) y actualización (2026-11-20): modelo muy reciente, con 0 descargas en el momento de la consulta y 39 likes; el ecosistema de terceros aún es reducido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lightx2v/RelayVSR_X2
 - Modelo original RelayVSR: https://huggingface.co/kopper/RelayVSR
 - Repositorio LightX2V: https://github.com/ModelTC/LightX2V
-- Documentación de RelayVSR en LightX2V: https://github.com/ModelTC/LightX2V/tree/main/scripts/relayvsr
+- Documentación RelayVSR en LightX2V: https://github.com/ModelTC/LightX2V/tree/main/scripts/relayvsr
 - Script de inferencia X2: https://github.com/ModelTC/LightX2V/blob/main/scripts/relayvsr/run_relayvsr_x2_sr.sh
-- Documentación de SwiftVR en LightX2V: https://github.com/ModelTC/LightX2V/tree/main/scripts/swiftvr
+- Documentación SwiftVR en LightX2V: https://github.com/ModelTC/LightX2V/tree/main/scripts/swiftvr
 - SeedVR2-3B: https://huggingface.co/ByteDance-Seed/SeedVR2-3B
-- FlashVSR+: https://huggingface.co/ruchangyao/FlashVSR_plus
+- FlashVSR+ Turbo: https://huggingface.co/ruchangyao/FlashVSR_plus
 - Open-H3-Regenerate-2K: https://huggingface.co/Efficient-Large-Model/Open-H3-Regenerate-2K
 - SwiftVR: https://huggingface.co/H-oliday/SwiftVR
+- Vídeo comparativo: https://huggingface.co/lightx2v/RelayVSR_X2/resolve/main/assets/benchmark/comparison_grid.mp4

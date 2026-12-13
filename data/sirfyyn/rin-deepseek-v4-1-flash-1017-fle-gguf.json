@@ -5,7 +5,7 @@
   "author": "sirfyyn",
   "url": "https://huggingface.co/sirfyyn/Rin-Deepseek-V4.1-Flash-1017-FLE-GGUF",
   "created_at": "2026-11-06T07:14:13.000Z",
-  "updated_at": "2026-11-06T08:06:53.000Z",
+  "updated_at": "2026-12-13T09:41:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 608,
+  "downloads_30d": 644,
   "trending_score": 0,
   "parameters": 751325829744,
   "parameters_human": "751.33B",

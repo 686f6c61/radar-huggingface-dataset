@@ -2,51 +2,52 @@
 
 ## Resumen
 
-ThinkingCap-Qwen4-35B-A3B-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base ThinkingCap-Qwen4-35B-A3B, publicado por bottlecapai. No se trata de un modelo entrenado desde cero por mradermacher, sino de una redistribucion optimizada para inferencia local mediante llama.cpp y derivados, usando cuantizacion con imatrix (matriz de importancia) para preservar mejor la calidad en tasas de compresion agresivas.
+ThinkingCap-Qwen4-35B-A3B-i1-GGUF es una recopilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo base bottlecapai/ThinkingCap-Qwen4-35B-A3B. El modelo base es un derivado de la familia Qwen4 con arquitectura MoE (mezcla de expertos), orientado a un razonamiento eficiente en tokens ("token-efficient", "efficient-thinking") y con capacidades de visión según indica la model card del cuantizador. Este repositorio no contiene pesos originales, sino versiones comprimidas en formato GGUF listas para su uso con llama.cpp y herramientas compatibles.
 
-El modelo base pertenece a la familia Qwen4 y emplea una arquitectura de mezcla de expertos (MoE) con 35B parametros nominales y aproximadamente 3B activos por token, segun indica el nombre. El repositorio declara 56.376.690.560 parametros totales en safetensors, un dato que no coincide con la denominacion comercial de 35B, por lo que conviene tratar esa cifra con cautela y verificar el config del modelo base antes de dimensionar el despliegue.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de gran tamaño (56.376.690.560 parámetros totales según safetensors) en hardware de consumo mediante cuantizaciones que van desde ~20,8 GB (IQ1_S) hasta ~52 GB (Q6_K). El uso de cuantizaciones con imatrix (i1) busca preservar la calidad del modelo original a tamaños reducidos, lo que lo hace atractivo para despliegues locales y entornos con VRAM limitada.
 
-La relevancia de esta ficha es doble: por un lado, ofrece una via practica para ejecutar un modelo MoE de gran tamano en hardware de consumo o servidores modestos gracias a la cuantizacion; por otro, la escasez de metadatos publicos (licencia, idiomas, benchmarks, pipeline) obliga a validar el modelo en el caso de uso concreto antes de llevarlo a produccion. El repo ocupa 89,3 GB y contiene 24 variantes de cuantizacion, desde IQ1_S hasta Q6_K.
+El modelo se distribuye bajo licencia Apache 2.0 y está etiquetado como compatible con endpoints y orientado a conversación. La información pública disponible sobre el modelo base es escasa, por lo que muchos detalles técnicos (contexto, dataset de entrenamiento, benchmarks) se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun la denominacion del modelo base; detalles no disponibles |
-| Parametros totales | 56.376.690.560 (safetensors declarados); el nombre comercial indica 35B |
-| Parametros activos | aproximadamente 3B por token (segun el sufijo A3B del nombre) |
+| Arquitectura | MoE (mezcla de expertos) según nomenclatura A3B del nombre; detalles no disponibles |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado); el modelo base se distribuye en safetensors |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | inglés (según model card); resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con fichero imatrix incluido) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de lo que sugiere el nombre: una variante Qwen4 con arquitectura MoE de 35B parametros totales y unos 3B activos. Los metadatos del repositorio de cuantizacion no incluyen config.json, numero de capas, dimension de atencion ni tipo de atencion (completa, lineal o hibrida), por lo que estos datos deben consultarse en el repositorio original de bottlecapai.
+La arquitectura concreta del modelo base no está documentada en la información disponible. El nombre "Qwen4-35B-A3B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 35 mil millones de parámetros nominales y alrededor de 3 mil millones activos por token, aunque el recuento real de safetensors asciende a 56.376.690.560 parámetros totales, lo que puede deberse a la inclusión de capas adicionales, embeddings o componentes multimodales. La model card del cuantizador menciona que se trata de un modelo de visión, lo que implicaría un codificador visual adicional, aunque los ficheros mmproj (si existen) se alojan en el repositorio estático.
 
-Respecto al entrenamiento, no se han publicado en la informacion proporcionada datos sobre volumen de tokens, composicion del dataset, fases de RLHF o DPO, ni innovaciones tecnicas especificas. Lo unico verificable es el proceso de cuantizacion: mradermacher ha generado cuantizaciones ponderadas con imatrix (etiqueta "imatrix" y "weighted/imatrix quants"), una tecnica que estima la importancia de cada tensor a partir de un corpus de calibracion para minimizar la perdida de calidad en bits bajos. El campo quantize_version: 2 indica el uso de la version 2 del pipeline de cuantizacion de llama.cpp.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otros ajustes de alineación. Las etiquetas "token-efficient" y "efficient-thinking" indican un diseño orientado a reducir el coste computacional del razonamiento, probablemente mediante modos de pensamiento condensados, pero no se detalla el mecanismo técnico. Las cuantizaciones i1 emplean ficheros imatrix generados por el cuantizador para mejorar la fidelidad respecto a cuantizaciones estáticas.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repositorio sugiere un ajuste orientado a dialogo multi-turno, aunque no se detalla el formato de prompt ni las plantillas de chat.
-- Razonamiento: el nombre "ThinkingCap" apunta a un modelo con modo de razonamiento extendido (etiquetas think), pero no se confirma en la informacion disponible.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que el formato GGUF es compatible con la infraestructura de Inference Endpoints de Hugging Face.
-- Ejecucion local: al estar en GGUF, soporta inferencia en CPU y GPU mediante llama.cpp, Ollama, LM Studio y bindings similares.
-- Tool calling y function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Vision o audio: no disponible.
+- Generación de texto conversacional y razonamiento de múltiples pasos, según las etiquetas del modelo.
+- Razonamiento eficiente en tokens ("efficient-thinking"), orientado a reducir la longitud de las cadenas de pensamiento.
+- Capacidades de visión según la model card del cuantizador (ficheros mmproj en el repositorio estático).
+- Soporte de conversación multi-turno.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés confirmado; resto no disponible.
+- Modo de pensamiento explícito con etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo sin GPU de datacenter: con cuantizaciones Q4_K_M o IQ4_XS, el modelo puede ejecutarse en una sola GPU de consumo de 24 GB o en configuraciones CPU+GPU, lo que permite probar un MoE de gran tamano sin infraestructura dedicada.
-- Prototipado de asistentes conversacionales: la orientacion conversacional del modelo base y su formato GGUF facilitan montar un chatbot local con Ollama o llama.cpp para validar flujos de dialogo antes de invertir en servedores.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 24 variantes, lo que permite medir la degradacion de calidad entre IQ1_S y Q6_K sobre el mismo conjunto de prompts y elegir el punto optimo entre VRAM y fidelidad.
-- Inferencia en entornos con restricciones de red o privacidad: al ejecutarse localmente, los datos no salen de la maquina, lo que encaja en escenarios con requisitos de confidencialidad.
-- Investigacion sobre modelos MoE: util para estudiar el comportamiento de un modelo con aproximadamente 3B parametros activos y comparar su latencia y calidad frente a modelos densos del mismo orden.
-- Servicio de generacion de texto en CPU: las variantes Q2_K e IQ2 permiten desplegar el modelo en servidores sin GPU, con throughput limitado pero suficiente para tareas por lotes no interactivas.
-- Base para fine-tuning o destilacion: aunque el GGUF no es el formato ideal para reentrenar, sirve como referencia de calidad para comparar adaptaciones posteriores sobre el modelo original en safetensors.
+- Despliegue local de un modelo de gran tamaño en estaciones de trabajo con GPU de consumo: las cuantizaciones i1-Q4_K_M (37 GB) o i1-Q4_K_S (35,3 GB) permiten ejecutar el modelo en GPUs con 48 GB o mediante offloading parcial en GPUs de 24 GB.
+- Prototipado de asistentes conversacionales en inglés: el modelo está etiquetado como conversacional y compatible con endpoints, lo que facilita su integración en servidores de inferencia tipo llama.cpp server.
+- Investigación sobre eficiencia de razonamiento: las etiquetas "token-efficient" y "efficient-thinking" lo hacen adecuado para estudiar cómo varía la calidad del razonamiento según la cuantización aplicada.
+- Evaluación de cuantizaciones con imatrix: el repositorio incluye el fichero imatrix y múltiples niveles de cuantización, lo que permite comparar la degradación de calidad entre IQ1_S y Q6_K en tareas concretas.
+- Experimentación con modelos multimodales en local: si se descargan los ficheros mmproj del repositorio estático, puede emplearse para tareas de descripción de imágenes o preguntas visuales, siempre que la VRAM lo permita.
+- Entornos con restricciones de VRAM extrema: las cuantizaciones IQ1_S (20,8 GB) e IQ2_XXS (22,8 GB) permiten probar el modelo en GPUs de 24 GB, asumiendo la pérdida de calidad que el propio autor advierte ("for the desperate").
+- Fine-tuning o destilación sobre las salidas del modelo: al ser Apache 2.0, es posible usar sus respuestas como datos de entrenamiento para modelos más pequeños.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantizacion. Una Q4_K_M de un modelo de ~35B suele situarse en el entorno de 20-22 GB, mientras que Q6_K se aproxima a 28-30 GB y las variantes IQ1/IQ2 pueden bajar de 12 GB. Estas cifras son estimaciones por tamano y deben confirmarse con el tamano real de cada archivo del repo (89,3 GB en total para las 24 variantes).
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M e inferiores; A100 40/80 GB o H100 para Q5_K_M, Q6_K y despliegues con contexto largo; RTX 3090 y 4080 como alternativas de 24 GB y 16 GB respectivamente.
-- Cabe en GPU de consumo: si, en las cuantizaciones Q4 e inferiores con 24 GB; en 16 GB solo las variantes IQ2/IQ3 con contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa para este caso, por lo que requeririan el modelo en safetensors.
-- Latencia y throughput: no disponibles. Al ser un MoE con ~3B activos, la latencia por token deberia ser inferior a la de un denso de 35B, pero no hay mediciones publicadas en la informacion proporcionada.
+- VRAM estimada para inferencia: entre ~21 GB (i1-IQ1_S) y ~52 GB (i1-Q6_K) solo para los pesos; añadir overhead de contexto KV cache (no cuantificado por defecto en llama.cpp).
+- GPU recomendadas: A100 80 GB, H100 80 GB o RTX 6000 Ada para cuantizaciones altas (Q5_K_M, Q6_K) sin offloading. Para cuantizaciones Q4 (35-37 GB) se requiere GPU de 48 GB o reparto entre varias GPUs.
+- ¿Cabe en GPU de consumo? Sí, en RTX 3090/4090 (24 GB) solo con cuantizaciones IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S o IQ2_M, con calidad reducida y contexto limitado. En GPUs de 32 GB (p. ej. RTX 5090 si dispone de esa VRAM) cabrían IQ3_XS/IQ3_M.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, koboldcpp y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen4-35B-A3B (este) | 35B nominales / 56,4B declarados | ~3B | no disponible | no disponible | GGUF |
-| Qwen2.5-32B-Instruct | 32B | 32B (denso) | 128K (segun model card publica) | Apache 2.0 (segun model card publica) | safetensors, GGUF |
-| Mixtral 8x7B | 46,7B | ~12,9B | 32K (segun model card publica) | Apache 2.0 (segun model card publica) | safetensors, GGUF |
-| DeepSeek-V2-Lite | 15,7B | 2,4B | 32K (segun model card publica) | licencia propia (segun model card publica) | safetensors |
-
-La comparativa es orientativa: los datos de los modelos alternativos provienen de sus model cards publicas y no de una evaluacion conjunta. Para este modelo no hay benchmarks ni licencia confirmados, lo que impide una comparacion de rendimiento rigurosa.
+| ThinkingCap-Qwen4-35B-A3B-i1-GGUF | 56,4 B totales | no disponible | Apache 2.0 | GGUF | Cuantizaciones imatrix, visión |
+| mradermacher/ThinkingCap-Qwen4-35B-A3B-GGUF | 56,4 B totales | no disponible | Apache 2.0 | GGUF | Cuantizaciones estáticas, incluye mmproj |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B | 56,4 B totales | no disponible | Apache 2.0 | safetensors | Modelo base original |
+| Qwen4-35B-A3B (familia base) | ~35 B nominales | no disponible | no disponible | no disponible | Referencia nominal del nombre; datos no confirmados |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo base en bottlecapai/ThinkingCap-Qwen4-35B-A3B antes de cualquier despliegue productivo.
-- Discrepancia de parametros: el nombre indica 35B pero los safetensors declaran 56,4B; hay que verificar el config real para dimensionar VRAM y costes.
-- Sin benchmarks: no hay datos publicados de MMLU, HumanEval, GSM8K ni similares, por lo que la calidad real del modelo es desconocida.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluacion publicada no se puede acotar su magnitud.
-- Perdida por cuantizacion: las variantes IQ1 e IQ2 pueden degradar notablemente el razonamiento y la coherencia; para tareas sensibles se recomienda Q4_K_M o superior.
-- Idiomas no declarados: no se confirma el soporte de castellano ni de otros idiomas distintos del ingles.
-- Contexto desconocido: sin longitud de contexto publicada, no se deben asumir ventanas largas en produccion.
-- Repositorio de cuantizacion, no modelo original: los problemas de calidad deben reportarse contra el modelo base; mradermacher solo redistribuye.
-- Sin pipeline declarado: la ausencia de pipeline en Hugging Face puede afectar a la integracion automatica con Inference Endpoints.
+- El repositorio es una recopilación de cuantizaciones, no el modelo original; la calidad depende del nivel elegido y de la técnica imatrix.
+- Las cuantizaciones IQ1 e IQ2 están marcadas por el autor como de baja calidad ("for the desperate", "mostly desperate"); no son recomendables para producción.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas para este modelo.
+- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos de forma rigurosa.
+- Idiomas: solo inglés confirmado; el rendimiento en castellano u otros idiomas no está verificado.
+- Contexto máximo no documentado; planificar despliegues con margen y validar empíricamente.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y de los posibles componentes de terceros (codificador visual, tokenizador).
+- El tamaño del repositorio (697,8 GB) implica descargas muy pesadas; se recomienda descargar solo el fichero de cuantización necesario.
+- La model card del cuantizador menciona visión, pero los ficheros mmproj no están en este repositorio; hay que acudir al repositorio estático.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/ThinkingCap-Qwen4-35B-A3B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/ThinkingCap-Qwen4-35B-A3B-i1-GGUF
 - Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- llama.cpp (motor de inferencia GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama (despliegue local): https://ollama.com
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/ThinkingCap-Qwen4-35B-A3B-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#ThinkingCap-Qwen4-35B-A3B-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests

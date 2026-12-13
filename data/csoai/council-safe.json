@@ -68,16 +68,5 @@
       "value": 0
     }
   ],
-  "sources": [
-    {
-      "title": "SFR Mail – Retrouvez votre Webmail, boite mail et adresse mail",
-      "url": "https://webmail.sfr.fr/",
-      "snippet": "SFR Mail, connectez-vous sur votre messagerie avec votre adresse mail SFR sur le Webmail pour accéder à votre boite mail."
-    },
-    {
-      "title": "SFR Mail – Retrouvez votre Webmail, boite mail et adresse mail",
-      "url": "https://webmail.sfr.fr/ads.txt",
-      "snippet": "# Ads.txt file for SFR MAIL APP and SFR.FR # Last update 24/04/2026 ownerdomain=sfr.fr managerdomain=sfr.fr …"
-    }
-  ]
+  "sources": []
 }

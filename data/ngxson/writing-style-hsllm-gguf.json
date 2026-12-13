@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ngxson/writing-style-hsllm-gguf",
+  "slug": "ngxson-writing-style-hsllm-gguf",
+  "author": "ngxson",
+  "url": "https://huggingface.co/ngxson/writing-style-hsllm-gguf",
+  "created_at": "2026-12-13T15:26:20.000Z",
+  "updated_at": "2026-12-13T15:29:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "style-transfer",
+    "few-shot",
+    "llama.cpp",
+    "text-generation",
+    "en",
+    "base_model:ngxson/writing-style-hsllm",
+    "base_model:quantized:ngxson/writing-style-hsllm",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 7072926464,
+  "storage_human": "7.1 GB",
+  "context_length": 262144,
+  "base_model": "ngxson/writing-style-hsllm",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

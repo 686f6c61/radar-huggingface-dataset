@@ -2,80 +2,86 @@
 
 ## Resumen
 
-El repositorio tncyypttvk/Prom-1.5B-LoRA es un modelo publicado en Hugging Face por el usuario tncyypttvk el 13 de octubre de 2026, con etiqueta de libreria `transformers` y pesos en formato `safetensors`. El nombre del repositorio sugiere que se trata de un adaptador LoRA asociado a un modelo base de aproximadamente 1.500 millones de parametros, aunque esta deduccion proviene unicamente del identificador y no de documentacion tecnica verificable. El tamano del repositorio, 0,1 GB, es coherente con un conjunto de pesos de adaptador y no con un modelo completo en precision completa.
+Prom-1.5B-LoRA es un modelo publicado en Hugging Face por el usuario tncyypttvk bajo el identificador `tncyypttvk/Prom-1.5B-LoRA`. Por el nombre se deduce que se trata de un adaptador LoRA aplicado sobre un modelo base de aproximadamente 1500 millones de parametros, empaquetado en formato `safetensors` y pensado para su uso con la libreria `transformers`. El repositorio ocupa 0,2 GB, un tamano coherente con un conjunto de pesos LoRA de rango bajo y no con un modelo completo de 1,5B en precision completa.
 
-El problema que resuelve y su relevancia no pueden determinarse con la informacion disponible. La model card publicada es la plantilla automatica de Hugging Face sin rellenar: todos los campos de descripcion, desarrollador, tipo de modelo, idiomas, licencia y modelo base aparecen como "[More Information Needed]". No se declara ni pipeline, ni licencia, ni idiomas soportados, ni datos de entrenamiento.
+La model card es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva: todos los campos (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluacion) aparecen como "[More Information Needed]". Tampoco se declaran pipeline, idiomas ni licencia en los metadatos del Hub. El unico tag tecnico relevante es `arxiv:1910.09700`, que corresponde al articulo de Lacoste et al. sobre estimacion de emisiones de carbono, citado en la propia plantilla y no relacionado con el modelo.
 
-El unico contenido adicional reseñable es la etiqueta `arxiv:1910.09700`, que corresponde a la cita de Lacoste et al. (2019) sobre el calculo de impacto ambiental incluida por defecto en la plantilla de Hugging Face, por lo que no debe interpretarse como una referencia al articulo de origen del modelo. Con 0 descargas y 0 likes, el repositorio no cuenta con validacion de la comunidad.
+Por tanto, esta ficha se limita a documentar lo que puede verificarse objetivamente a partir de los metadatos del repositorio. Cualquier dato sobre arquitectura, contexto, entrenamiento o rendimiento debe considerarse no disponible hasta que el autor publique documentacion. El modelo no registra descargas ni likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer con adaptador LoRA, sin confirmar) |
-| Parametros totales | no disponible (el nombre sugiere ~1,5 mil millones de parametros, sin confirmar) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (por el nombre, adaptador LoRA sobre un modelo base de ~1,5B; arquitectura del base no especificada) |
+| Parametros totales | no disponible (el nombre sugiere un base de ~1,5B; el adaptador LoRA tiene muchos menos parametros entrenables) |
+| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se publican versiones GGUF, AWQ ni GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (segun las etiquetas del repositorio) |
-
-Datos adicionales verificados: tamano del repositorio 0,1 GB, creado el 2026-10-13 y actualizado el mismo dia, biblioteca declarada `transformers`, etiqueta `endpoints_compatible` presente.
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Tamano del repositorio | 0,2 GB |
+| Pipeline declarado | no disponible |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura, el objetivo de entrenamiento, el numero de tokens, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF, DPO o SFT. La model card incluye las secciones de preprocesado, hiperparametros y regimen de entrenamiento con el marcador "[More Information Needed]" en todas ellas, por lo que no se puede confirmar ningun detalle del procedimiento.
+No se dispone de informacion sobre la arquitectura del modelo base ni sobre la configuracion del adaptador LoRA (rango, alpha, modulos objetivo). El nombre del repositorio indica que se trata de un ajuste mediante Low-Rank Adaptation sobre un modelo de aproximadamente 1500 millones de parametros, pero ni la model card ni los metadatos identifican el modelo base, el dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-La presencia de la palabra "LoRA" en el identificador apunta a un adaptador de bajo rango que requeriria un modelo base no especificado, y el tamano del repositorio (0,1 GB) es consistente con esa hipotesis, pero se trata de una inferencia sobre el nombre y no de un dato documentado. No se ha publicado ninguna innovacion tecnica, configuracion de atencion o estrategia de decodificacion.
+El unico tag semantico presente es `arxiv:1910.09700`, que apunta al articulo de Lacoste et al. (2019) sobre el calculo de emisiones de carbono en aprendizaje automatico. Este tag proviene de la plantilla estandar de model card de Hugging Face y no guarda relacion con el entrenamiento del modelo. No hay informacion sobre hiperparametros, regimen de precision (fp16, bf16, fp8) ni infraestructura de computo empleada.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica del modelo en la informacion disponible.
-- No hay confirmacion de soporte de tool calling ni de function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de idiomas soportados.
-- No hay confirmacion de modos especiales (modo de razonamiento, vision, audio).
-- Si la hipotesis de adaptador LoRA es correcta, las capacidades dependerian por completo del modelo base sobre el que se aplicara, cuyo identificador no figura en el repositorio.
+- Generacion de texto: no verificable; depende enteramente del modelo base, que no se identifica.
+- Razonamiento, codigo y matematicas: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; no se declaran idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- El tag `endpoints_compatible` sugiere compatibilidad con los endpoints de inferencia de Hugging Face, pero no aporta informacion sobre capacidades del modelo.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer el modelo base, la tarea de ajuste, el dominio de entrenamiento y la licencia. Cualquier escenario que se describiera seria especulativo. Como referencia, los usos plausibles de un adaptador LoRA de ~1,5B serian el ajuste de estilo o dominio sobre un modelo pequeno ya desplegado, la experimentacion academica de bajo coste y la generacion de texto en entornos con recursos limitados, pero ninguno de estos casos puede confirmarse con los datos publicados.
+No es posible recomendar casos de uso concretos con garantias, dado que no se documenta el modelo base, el dominio de ajuste ni el rendimiento. A continuacion se indican escenarios plausibles para un adaptador LoRA de este tamano, siempre sujetos a validacion previa por parte del integrador:
+
+- Experimentacion e investigacion: cargar el adaptador sobre el modelo base (una vez identificado) para estudiar el efecto del ajuste LoRA en tareas concretas, comparando salidas con y sin adaptador.
+- Prototipado rapido en entornos con GPU de consumo: un adaptador de 0,2 GB se puede cargar y descargar con bajo coste de almacenamiento, lo que facilita iterar en cuadernos de investigacion.
+- Evaluacion comparativa de tecnicas de ajuste: util como punto de referencia en estudios sobre LoRA frente a fine-tuning completo, siempre que se documente la configuracion.
+- Despliegue en endpoints de Hugging Face: el tag `endpoints_compatible` permite probar el modelo a traves de la infraestructura gestionada del Hub, sin necesidad de aprovisionar GPU propia.
+- Filtrado o clasificacion de texto especifica de dominio: solo si el autor confirma que el ajuste se realizo sobre ese dominio; actualmente no verificable.
+- Integracion en pipelines de `transformers`: al usar el formato estandar `safetensors` y la libreria `transformers`, puede incorporarse en flujos existentes de Python con `PeftModel` o `AutoModelForCausalLM`, previa identificacion del base.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card incluye las secciones de evaluacion, datos de prueba y metricas con el marcador "[More Information Needed]" en todos los apartados. No existen valores de MMLU, HumanEval, GSM8K ni de ninguna otra prueba para este repositorio ni para compararlo con alternativas.
-
 ## Requisitos de hardware
 
-No hay requisitos oficiales publicados. Las cifras siguientes son estimaciones genericas basadas unicamente en la hipotesis de un modelo de ~1,5B parametros derivada del nombre, y no en datos del autor:
-
-- VRAM estimada para un modelo denso de 1,5B: en torno a 3 GB en fp16, 1,5-2 GB en cuantizacion de 8 bits y 1-1,2 GB en cuantizacion de 4 bits (estimacion generica, sin confirmar).
-- Si se trata de un adaptador LoRA, habria que sumar la VRAM del modelo base correspondiente, que no esta identificado.
-- GPU recomendadas: no disponible. En el escenario hipotetico de 1,5B, cabria en GPUs de consumo como RTX 3060, RTX 4060 o superiores, asi como en Apple Silicon con memoria unificada.
-- Opciones de despliegue: `transformers` es la unica libreria declarada. No hay confirmacion de soporte para vLLM, llama.cpp, Ollama, TGI ni otros motores. La etiqueta `endpoints_compatible` sugiere compatibilidad con los endpoints de Hugging Face Inference.
-- Latencia y throughput: no disponible. No se han publicado mediciones de velocidad, tamano de checkpoint en produccion ni tiempos de entrenamiento.
+- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa, un modelo base de ~1,5B en fp16 requiere del orden de 3 GB de VRAM solo para pesos, mas memoria para KV cache y activaciones; el adaptador LoRA anade una cantidad marginal. Estas cifras son estimaciones genericas y no proceden de la documentacion del modelo.
+- GPU recomendadas: no disponible. Para un base de ese tamano, una RTX 3060 de 12 GB o superior seria suficiente en fp16; en cuantizacion de 4 bits cabria en GPUs de 6-8 GB, pero no se publican pesos cuantizados.
+- Cabe en GPU de consumo: probablemente si, asumiendo un base de ~1,5B, pero no verificable sin conocer el base real.
+- Opciones de despliegue: `transformers` (declarado), potencialmente `vLLM`, `TGI` o `llama.cpp` si se generan pesos fusionados o cuantizados, aunque no se ofrecen artefactos para ello.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa fiable sin conocer el modelo base, el dominio de ajuste y la licencia. A modo de contexto generico, en la franja de ~1,5B parametros existen alternativas abiertas conocidas como Qwen2.5-1.5B, SmolLM2-1.7B o Gemma-2-2B, pero la comparacion con este repositorio carece de sentido porque se desconoce si es un adaptador y sobre que pesos se aplica.
+No disponible. No se identifica el modelo base ni la tarea, por lo que no es posible establecer una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla automatica sin contenido: no hay informacion sobre sesgos, riesgos ni limitaciones.
-- Riesgo de alucinacion: no evaluado ni documentado.
-- No se declara licencia, por lo que el uso comercial queda en situacion juridica indeterminada. En ausencia de licencia explicita, no debe asumirse permiso de uso.
-- No se declara el modelo base ni si este tiene sus propias restricciones de licencia, lo que impide evaluar la cadena de derechos.
-- No se declaran los idiomas soportados ni la longitud de contexto, por lo que no se puede garantizar su comportamiento en produccion.
-- El repositorio tiene 0 descargas y 0 likes y fue actualizado el mismo dia de su creacion: no existe evidencia de uso, validacion ni mantenimiento.
-- Los pesos estan en `safetensors`, pero se desconoce si el repositorio contiene un modelo completo o solo el delta de un adaptador; cargarlo sin el modelo base podria fallar.
-- Antes de cualquier uso en produccion seria imprescindible contactar con el autor para obtener la documentacion de entrenamiento, el modelo base y los terminos de licencia.
+- Documentacion inexistente: la model card es la plantilla autogenerada y no aporta informacion sobre entrenamiento, datos, evaluacion ni uso previsto.
+- Modelo base no identificado: sin saber sobre que modelo se aplico el LoRA, no se pueden evaluar capacidades, sesgos ni comportamiento.
+- Licencia no declarada: no hay autorizacion explicita de uso comercial; en ausencia de licencia, deben asumirse los derechos por defecto del autor, lo que desaconseja su uso en produccion.
+- Riesgo de alucinacion: no evaluable sin benchmarks ni documentacion.
+- Sesgos conocidos: no disponible.
+- Idiomas: no declarados; no se puede garantizar un rendimiento adecuado en castellano.
+- Repositorio sin validacion comunitaria: cero descargas y cero likes, sin evidencia de uso o revision por terceros.
+- Fecha de creacion futura en los metadatos (2026-10-13), lo que puede indicar un error de reloj o una publicacion de prueba; conviene verificar la integridad del repositorio antes de confiar en el.
+- Sin garantias de mantenimiento: el autor no ha publicado informacion de contacto ni actualizaciones documentadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tncyypttvk/Prom-1.5B-LoRA
-- Cita referenciada en la plantilla (calculo de impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de Machine Learning: https://mlco2.github.io/impact
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Repositorio en Hugging Face: https://huggingface.co/tncyypttvk/Prom-1.5B-LoRA
+- Articulo citado en el tag (Lacoste et al., 2019, sobre emisiones de carbono): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de aprendizaje automatico referenciada en la plantilla: https://mlco2.github.io/impact#compute

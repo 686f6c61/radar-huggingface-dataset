@@ -46,31 +46,5 @@
   "renamed_to": "openevo-recovery/openevo-adapter-archive",
   "renamed_at": "2026-11-13T06:42:57.122Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - openevo-co/openevo: openevo · GitHub",
-      "url": "https://github.com/openevo-co/openevo/tree/main",
-      "snippet": "🧬 OpenEvo CLI V1.0.0 — The Sovereign Exoskeleton OpenEvo is an open-source, multi-provider Cognitive Engine for building sovereign, enterprise-grade AI agents. Version 1.0.0 introduces the 7-Phase Sovereign Pipeline, equipping your AI infrastructure with vector memory, dynamic skills, custom knowledge bases, and smart token routing."
-    },
-    {
-      "title": "GitHub - openevo-co/openevo: openevo",
-      "url": "https://github.com/openevo-co/openevo",
-      "snippet": "OpenEvo is an open-source, multi-provider Cognitive Engine for building sovereign, enterprise-grade AI agents. Version 1.0.0 introduces the 7-Phase Sovereign Pipeline, equipping your AI infrastructure with vector memory, dynamic skills, custom knowledge bases, and smart token routing."
-    },
-    {
-      "title": "CivArchive - CivitAI Archive",
-      "url": "https://civarchive.com/about",
-      "snippet": "CivArchive is a cross-platform search engine for AI models. We don&#x27;t host files ourselves — instead, we crawl various sources and index the models we find, using the file&#x27;s SHA256 hash as its unique, permanent ID. CivArchive was created in direct response to models being suddenly removed from CivitAI. Our core mission is to be a resilient, community-driven archive that preserves access to ..."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civitaiarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    },
-    {
-      "title": "OpenModelDB",
-      "url": "https://openmodeldb.info/",
-      "snippet": "OpenModelDB is a community driven database of AI Upscaling models. We aim to provide a better way to find and compare models than existing sources."
-    }
-  ]
+  "sources": []
 }

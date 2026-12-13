@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "qleap/Training_dataset_by_NAGISA_V4 · Datasets at Hugging Face",
-      "url": "https://huggingface.co/datasets/qleap/Training_dataset_by_NAGISA_V4",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "qleap/Training_dataset_by_NAGISA_V4 at main - Hugging Face",
-      "url": "https://huggingface.co/datasets/qleap/Training_dataset_by_NAGISA_V4/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - claw-eval/claw-eval: Claw-Eval is an evaluation harness for ...",
-      "url": "https://github.com/claw-eval/claw-eval",
-      "snippet": "Get Involved We sincerely thank the teams behind Meta (Muse Spark), KAT-Coder-V2, Kimi, Qwen, Tencent Hunyuan, Xiaomi MiMo, Z.AI / GLM and Ant Ling for publicly referencing, evaluating on, and engaging with Claw-Eval."
-    },
-    {
-      "title": "Home - QLEAP.AI",
-      "url": "https://qleap.ai/",
-      "snippet": "Discover the benefits of real-time data analytics for you to take real-time actions. Future-proof your organization and improve operational efficiency with predictive and actionable energy insights."
-    },
-    {
-      "title": "GitHub - allenai/vla-evaluation-harness: One framework to evaluate any ...",
-      "url": "https://github.com/allenai/vla-evaluation-harness",
-      "snippet": "One framework to evaluate any VLA model on any robot simulation benchmark. - allenai/vla-evaluation-harness"
-    }
-  ]
+  "sources": []
 }

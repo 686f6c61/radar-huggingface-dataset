@@ -2,102 +2,98 @@
 
 ## Resumen
 
-ScienceBeam sequence models es un conjunto de modelos de etiquetado de secuencias (sequence labelling) publicados por el usuario `elifepathways` para la extracción de referencias bibliográficas en artículos científicos. No es un modelo de lenguaje: son modelos de campos aleatorios condicionales (CRF) en formato Wapiti, pensados como reemplazo directo de modelos concretos del pipeline de GROBID, con el mismo diseño de features, el mismo conjunto de etiquetas (salvo una) y el mismo formato `model.wapiti` que los modelos originales.
+ScienceBeam sequence models es una coleccion de modelos de etiquetado de secuencias (sequence labelling) publicada por el usuario `elifepathways` en Hugging Face, pensada como sustitucion directa de modelos individuales del pipeline de extraccion de GROBID utilizado por `sciencebeam-parser`. No es un modelo generativo ni un LLM: son clasificadores token a token que segmentan documentos cientificos en XML JATS, extrayendo cabeceras, referencias, citas y estructura de secciones.
 
-El repositorio contiene dos artefactos principales, un segmentador de referencias y un modelo de citas, entrenados sobre el corpus de GROBID 0.9.0 más datos sintéticos generados por `sciencebeam-parser` a partir de los PDF y JATS de dos corpus de acceso abierto: SciELO Preprints (DOI `10.1590`, CC-BY 4.0) y Open Research Europe (DOI `10.12688`, CC-BY 4.0). Incluye además dos controles entrenados solo con el corpus de GROBID 0.9.0, cuyo propósito es aislar el efecto de los datos adicionales en cualquier comparación.
+El repositorio agrupa artefactos de dos motores distintos sobre el mismo corpus de entrenamiento: modelos CRF entrenados con Wapiti (fichero `model.wapiti.gz`) y modelos BiLSTM-CRF entrenados con delft (`CustomBidLSTM_CRF`, con `config.json`, `preprocessor.json` y `model_weights.pt`). El corpus base es el de GROBID 0.9.0, ampliado con datos generados a partir de corpus abiertos de preprints y revistas, concretamente los conjuntos `scielo_preprints-jats` y `ore`.
 
-Su relevancia es acotada pero muy específica: para equipos que ya operan `sciencebeam-parser` o GROBID sobre corpus de acceso abierto, ofrecen una vía de mejora medible sin cambiar de arquitectura ni de formato de artefacto. El repositorio no declara número de parámetros, número de tokens de entrenamiento ni idiomas soportados, y no publica cifras de benchmarks.
+La relevancia es practica: permite a un operador de `sciencebeam-parser` mejorar tareas concretas del pipeline (segmentacion, extraccion de citas, cabecera) sin cambiar de motor ni reentrenar, seleccionando el artefacto mediante un perfil de parser. Incluye ademas modelos de control entrenados solo con GROBID 0.9.0 para aislar el efecto de los datos anadidos. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano declarado de 0.0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRF (conditional random field) lineal sobre features discretas, en formato Wapiti; etiquetado de secuencias a nivel de token |
-| Parametros totales | no disponible (no se declara; en CRF el tamaño depende del numero de features y etiquetas, no de una cifra de parametros neurales) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (la ventana efectiva viene dada por la plantilla de features del CRF, no declarada en la model card) |
-| Tipos de cuantizacion | no aplica (los artefactos son ficheros Wapiti `model.wapiti.gz`, no pesos tensoriales) |
-| Idiomas soportados | no disponible (la model card no declara idiomas; los corpus de entrenamiento son SciELO Preprints y Open Research Europe) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Wapiti (`model.wapiti.gz`) mas `training.yml` con hiperparametros y checksum |
-| Tarea | token-classification / sequence-labelling |
-| Modelos incluidos | reference segmenter y citation (2 modelos con datos generados + 2 controles solo con GROBID 0.9.0) |
-| Motor de inferencia | Wapiti |
-| Tamano del repositorio | 0,0 GB segun la ficha de Hugging Face |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | CRF lineal (Wapiti) y BiLSTM-CRF (`CustomBidLSTM_CRF`, delft) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (etiquetado por token/secuencia, sin ventana publicada) |
+| Tipos de cuantizacion | no disponible (no se publican pesos cuantizados; los CRF no se cuantizan) |
+| Idiomas soportados | no disponible (entrenado sobre corpus de GROBID 0.9.0, `scielo_preprints-jats` y `ore`; predominio esperado de ingles y portugues/espanol por SciELO, no declarado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Wapiti: `model.wapiti.gz`; delft: `config.json`, `preprocessor.json`, `model_weights.pt` |
+| Pipeline declarado | token-classification |
+| Tareas cubiertas | reference-segmenter, citation, segmentation, header |
+| Version base del pipeline | GROBID 0.9.0 |
 | Fecha de creacion | 2026-09-15 |
+| Ultima actualizacion | 2026-12-03 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un CRF de Wapiti, heredada directamente de GROBID: misma plantilla de features, mismo conjunto de etiquetas y mismo layout de features por token. El texto de entrada se procesa token a token y el modelo asigna etiquetas BIO de secuencia. La única diferencia declarada respecto a los modelos publicados de GROBID es que estos artefactos no predicen la etiqueta `I-<other>` que marca el primer token de una racha de texto sin etiquetar; el texto de fondo se etiqueta como `<other>` de forma consistente. Cada directorio de artefacto contiene `model.wapiti.gz` y un `training.yml` que registra el corpus, los hiperparametros, el layout de features esperado y el checksum del fichero adyacente.
+Los modelos Wapiti son campos aleatorios condicionales (CRF) lineales sobre un esquema de caracteristicas que replica el de GROBID, de modo que el parser puede cargarlos sin cambios en el extractor de features. Los modelos delft son un `CustomBidLSTM_CRF`: una red BiLSTM sobre embeddings de tokens con una capa CRF de salida, con preprocesador propio serializado en `preprocessor.json`. Ambos motores se entrenaron sobre los mismos documentos, de forma que cualquier diferencia medida entre ellos es atribuible al motor y no a los datos.
 
-Los datos de entrenamiento combinan dos fuentes. La primera es el corpus de entrenamiento propio de GROBID 0.9.0 para cada modelo, que es el origen del layout de features, el conjunto de etiquetas y la plantilla CRF compartida, y el único input al que se aplica la etiqueta de version `0.9.0`. La segunda son datos generados automáticamente por `sciencebeam-parser` a partir del PDF y el JATS de artículos de SciELO Preprints y Open Research Europe. Los artefactos con datos generados llevan el sufijo `2026-09-08_wapiti_grobid_090_scielo_preprints_ore`; los controles llevan `2026-08-04_wapiti_grobid_090_grobid_only` y se entrenaron exclusivamente con el corpus de GROBID 0.9.0 usando el mismo pipeline y los mismos ajustes, de modo que cualquier diferencia medida sea atribuible a los datos añadidos y no al pipeline.
+El corpus de entrenamiento combina el corpus de GROBID 0.9.0 con datos generados a partir de `scielo_preprints-jats` y `ore`. Cada directorio de artefacto incluye un `training.yml` con el conjunto de entrenamiento, los hiperparametros, el esquema de caracteristicas esperado y el checksum de cada fichero adyacente. El nombre del artefacto codifica la ejecucion: `<fecha>_<motor>__<conjunto>`, con sufijos como `_b50_flex_t4` (batch size 50, GPU T4) o `_flex_line_text` para distinguir repeticiones. Existen modelos de control (`2026-08-04_wapiti_grobid_090_grobid_only`) entrenados solo con GROBID 0.9.0, no recomendados para servicio, cuyo proposito es atribuir mejoras a los datos anadidos y no al pipeline.
 
-La innovación técnica es, por tanto, de datos y de proceso, no de arquitectura: generación de datos de entrenamiento etiquetados a partir de corpus de acceso abierto, reentrenamiento del CRF con esos datos y empaquetado como artefacto intercambiable por modelo individual dentro de un perfil de parser. La model card indica que los modelos se seleccionan por perfil (`sequence_model_profiles`), no como un conjunto cerrado, de forma que un perfil puede usar uno de estos modelos y dejar el resto del pipeline con los modelos propios de GROBID.
+Hay dos diferencias de esquema de etiquetas relevantes. Los modelos Wapiti predicen una etiqueta menos que los de GROBID: no emiten `I-<other>` y etiquetan todo el texto de fondo como `<other>`, mientras que los delft usan `O` en IOB2. Los modelos de segmentacion anaden la etiqueta `<review>` para las revisiones por pares que publican los servidores de preprints, que `sciencebeam-parser` mapea a `div[@type="review"]`; un consumidor que no la contemple recibira una region sin caso de tratamiento.
 
 ## Capacidades
 
-- Segmentación de la sección de referencias bibliográficas en documentos científicos (modelo `reference-segmenter`).
-- Extracción y etiquetado de citas bibliográficas dentro de la sección de referencias (modelo `citation`).
-- Etiquetado de secuencias a nivel de token con esquema BIO sobre texto científico.
-- Funcionamiento como reemplazo directo de modelos individuales de GROBID dentro de `sciencebeam-parser`, sin cambios de formato ni de motor.
-- Selección por perfil de parser: permite mezclar estos modelos con los de GROBID en un mismo pipeline.
-- Trazabilidad de entrenamiento: cada artefacto incluye `training.yml` con datos, hiperparametros, layout de features y checksum.
-- Controles experimentales: dos artefactos entrenados solo con GROBID 0.9.0 para comparaciones atribuibles a los datos añadidos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto libre: no es un modelo generativo.
-- Capacidades multilingües: no disponibles como dato declarado; la model card no especifica idiomas soportados.
+- Etiquetado de secuencias token a token para documentos cientificos en formato PDF/XML JATS, en cuatro tareas: segmentacion de referencias, extraccion de citas, segmentacion de secciones y extraccion de cabecera.
+- Segmentacion de estructura documental, incluyendo la deteccion de bloques `<review>` (revisiones por pares) en preprints.
+- Extraccion y descomposicion de referencias bibliograficas en sus campos constituyentes.
+- Extraccion de metadatos de cabecera (titulo, autores, afiliaciones, abstract, segun el modelo de cabecera disponible).
+- Seleccion por perfil: cada modelo se puede adoptar individualmente dentro de un pipeline que mantenga el resto en los modelos propios de GROBID.
+- Dos implementaciones intercambiables de la misma tarea (Wapiti y delft), lo que permite comparar motores sobre los mismos datos.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni modo de razonamiento. No es un modelo conversacional.
 
 ## Casos de uso
 
-- Extracción de referencias en repositorios de acceso abierto: sustituir el modelo de segmentación y el de citas de GROBID por estos artefactos en un pipeline `sciencebeam-parser` para parsear lotes de PDF de SciELO Preprints u Open Research Europe, manteniendo el resto del pipeline intacto.
-- Indexación de literatura científica: alimentar un motor de búsqueda académica con referencias estructuradas (autores, título, año, DOI) extraídas a nivel de token, reduciendo el trabajo manual de curación.
-- Enriquecimiento de metadatos editoriales: en un flujo de producción de una revista, aplicar el modelo de citas sobre los JATS entrantes para poblar tablas de referencias cruzadas y detectar citas mal formadas.
-- Migración incremental de pipelines GROBID existentes: usar un perfil que tome solo uno de estos modelos (por ejemplo, `citation`) y deje los demás en GROBID, midiendo el efecto de forma aislada antes de ampliar la adopción.
-- Evaluación comparativa reproducible: emplear los artefactos de control `grobid_only` como línea base en un benchmark interno para cuantificar la ganancia atribuible a los datos generados de SciELO Preprints y Open Research Europe.
-- Despliegue en entornos sin GPU: al ser CRF sobre CPU, se puede integrar en servicios de parseo que corren en contenedores sin acelerador, con un coste de memoria muy inferior al de un modelo neuronal.
-- Control de calidad de citas en flujos de revisión por pares: etiquetar la sección de referencias de un manuscrito para verificar que cada cita del cuerpo tiene entrada bibliográfica y viceversa.
+- Enriquecimiento de repositorios institucionales: procesar lotes de PDFs cientificos con `sciencebeam-parser` configurando el perfil `wapiti_scielo_preprints_ore` para obtener JATS con secciones y referencias mejor delimitadas, aprovechando que el modelo anade datos de SciELO y ORE al corpus de GROBID.
+- Extraccion de referencias para grafos de citas: usar el modelo `citation` para descomponer cada referencia en autores, titulo, revista, ano y DOI, alimentando bases de datos bibliograficas o indices de citas.
+- Deteccion de revisiones por pares en preprints: el modelo de segmentacion con `<review>` permite separar el articulo de su revision publicada, algo que GROBID 0.9.0 no contempla, y mapearlo a `div[@type="review"]` en el JATS de salida.
+- Migracion progresiva desde GROBID: adoptar solo el modelo de cabecera o de citas mediante un perfil que extiende `grobid_crf_0_9_0`, manteniendo el resto del pipeline intacto y reduciendo el riesgo de regresion.
+- Evaluacion comparativa de motores: entrenar y servir la misma tarea con Wapiti y con delft sobre el mismo corpus para decidir cual conviene en produccion, usando los modelos de control `grobid_only` como linea base para medir la ganancia atribuible a los datos.
+- Indexacion y busqueda academica: generar estructura de secciones y metadatos para motores de busqueda internos o pipelines de descubrimiento cientifico sobre corpus multilingues de America Latina (SciELO) y agregadores abiertos (ORE).
+- Auditoria de pipelines de extraccion: usar los `training.yml` con checksums y esquema de caracteristicas para reproducir exactamente el entorno de entrenamiento y verificar artefactos en un proceso de validacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que los modelos se seleccionaron frente a GROBID 0.9.0 en un benchmark interno sobre corpus de acceso abierto, pero no incluye cifras, métricas ni tablas de resultados, y advierte explícitamente de que la magnitud de la mejora depende del corpus y de la métrica utilizada, por lo que recomienda medir sobre documentos propios.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall o F1 para ninguna de las tareas ni comparaciones cuantitativas con los modelos de GROBID 0.9.0. Tampoco se publican cifras de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; Wapiti ejecuta CRF sobre CPU y no requiere GPU.
-- GPU recomendadas: ninguna. No hay soporte declarado de aceleración por GPU en la model card.
-- Compatibilidad con GPU de consumo: irrelevante para este tipo de artefacto; no se necesita GPU de consumo ni profesional.
-- Opciones de despliegue: `sciencebeam-parser` configurando una entrada en `sequence_model_profiles` con `engine: 'wapiti'`; integración dentro de pipelines GROBID-style; uso de las URLs `resolve/<commit-sha>` de Hugging Face para descargar el directorio del artefacto (el parser añade `model.wapiti.gz`).
-- Almacenamiento: el repositorio completo figura como 0,0 GB en la ficha de Hugging Face, por lo que el peso de los artefactos es muy reducido.
-- Latencia y throughput: no disponibles.
-- Recomendación operativa de la model card: fijar un commit sha en lugar de `main`, de modo que cualquier cambio en lo que sirve una configuración quede como un diff visible; una petición `HEAD` contra cualquier URL `resolve/main` devuelve el commit actual en `X-Repo-Commit`.
+- VRAM estimada: no disponible. Los modelos CRF de Wapiti son esencialmente CPU-bound y no requieren GPU; los modelos delft (BiLSTM-CRF) son de tamano reducido y pueden ejecutarse en GPU de gama baja, pero no se publica el numero de parametros ni el consumo.
+- GPU recomendadas: no disponible. El sufijo `_t4` en algunos artefactos indica que se entrenaron en una NVIDIA T4, lo que sugiere que ese nivel de GPU es suficiente para inferencia del motor delft.
+- GPU de consumo: probablemente viable para los modelos delft por su naturaleza BiLSTM, pero sin datos publicados de VRAM no se puede confirmar.
+- Opciones de despliegue: el consumo previsto es a traves de `sciencebeam-parser`, que carga `model.wapiti.gz` con el motor Wapiti o el directorio delft con su `config.json`, `preprocessor.json` y `model_weights.pt`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Datos de entrenamiento | Etiqueta `I-<other>` | Licencia | Disponibilidad |
+| Modelo | Tipo | Tareas | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ScienceBeam sequence models (con datos generados) | CRF Wapiti | GROBID 0.9.0 + datos generados de SciELO Preprints y Open Research Europe | No la predicen; el texto de fondo se etiqueta `<other>` | Apache-2.0 | Hugging Face, por commit sha |
-| ScienceBeam controles (`2026-08-04_..._grobid_only`) | CRF Wapiti | Solo corpus de GROBID 0.9.0 | No la predicen | Apache-2.0 | Hugging Face; no recomendados para servir |
-| Modelos publicados de GROBID 0.9.0 | CRF Wapiti | Corpus propio de GROBID 0.9.0 | Si la predicen | Apache-2.0 | Repositorio de GROBID |
+| ScienceBeam sequence models (elifepathways) | CRF y BiLSTM-CRF | reference-segmenter, citation, segmentation, header | no disponible | Apache 2.0 | Hugging Face, integrado en sciencebeam-parser |
+| GROBID 0.9.0 (modelos publicados) | CRF | mismas tareas, sin `<review>` | no disponible | Apache 2.0 | Distribucion propia de GROBID |
+| Modelos de control `grobid_only` (mismo repo) | CRF | reference-segmenter, citation | no disponible | Apache 2.0 | Hugging Face, no recomendados para servicio |
 
-No se dispone de datos de rendimiento comparativos entre estas alternativas en la informacion proporcionada, por lo que la comparacion se limita a procedencia de datos, formato de etiquetas, licencia y disponibilidad. La model card indica que los controles existen unicamente para atribuir diferencias a los datos añadidos y que los modelos publicados de GROBID son los que deben usarse para servir en produccion si no se ha medido una mejora propia.
+La comparacion relevante es contra los modelos propios de GROBID 0.9.0, ya que estos artefactos son sustitutos directos sobre el mismo esquema de caracteristicas. La diferencia declarada es el corpus de entrenamiento ampliado y la etiqueta `<review>` en segmentacion; no se aportan cifras de mejora. No se identifican en la informacion disponible otros repositorios comparables de etiquetado secuencial para parsing cientifico.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo ni un modelo de lenguaje: no produce texto, no razona, no soporta tool calling ni agentes.
-- Ausencia de la etiqueta `I-<other>`: el comportamiento sobre texto sin etiquetar difiere del de los modelos publicados de GROBID, lo que puede afectar a pipelines que dependan de esa marca.
-- Sesgos conocidos: no disponibles; la model card no reporta análisis de sesgo ni de cobertura por idioma, disciplina o tipo de documento.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de etiquetado incorrecto de referencias y de segmentación errónea en documentos con formatos atípicos.
-- Limitaciones de contexto e idioma: no declaradas. Los modelos se entrenaron con artículos de SciELO Preprints y Open Research Europe, pero no se especifica el reparto idiomático ni la cobertura más allá de esos corpus.
-- Datos de entrenamiento no publicados: ni los datos generados ni la colección de artículos fuente se distribuyen, porque su redistribución depende de los términos de los corpus originales. Reentrenar desde cero exige volver a ejecutar el paso de generación, no una simple descarga.
-- No respaldado por GROBID: la model card indica explícitamente que estos modelos no son los publicados por el proyecto GROBID y que no cuentan con su endorsement.
-- Advertencia de medición: la propia model card señala que la utilidad depende del corpus y de la métrica, y recomienda medir sobre documentos propios en lugar de asumir cifras ajenas.
-- Adopción nula en el momento de la ficha: 0 descargas y 0 likes, lo que implica ausencia de validación por parte de la comunidad.
-- Licencia Apache-2.0: permite uso comercial, pero la atribución a GROBID y a los corpus CC-BY 4.0 citados debe mantenerse.
+- No es un modelo generativo: no responde a prompts, no genera texto y no debe evaluarse con criterios de LLM.
+- Cambio de esquema de etiquetas: los modelos Wapiti no emiten `I-<other>` y usan `<other>` para todo el texto de fondo; los delft usan `O` en IOB2. Un consumidor que espere el esquema de GROBID puede romperse.
+- La etiqueta `<review>` en los modelos de segmentacion no tiene caso de tratamiento en consumidores que no la contemplen; hay que gestionarla explicitamente en el mapeo a JATS.
+- Los modelos de control `grobid_only` no estan pensados para servicio; para produccion deben usarse los modelos publicados de GROBID.
+- Cobertura linguistica no declarada: el entrenamiento se apoya en GROBID 0.9.0, SciELO preprints y ORE, por lo que el rendimiento fuera de esos dominios e idiomas es desconocido.
+- Sin metricas publicadas: no hay evidencia cuantitativa de mejora frente a GROBID 0.9.0 en la informacion disponible, solo la afirmacion cualitativa de datos adicionales.
+- Riesgo de desalineacion de features: los modelos esperan un esquema de caracteristicas concreto registrado en `training.yml`; usarlos con una version distinta del extractor de features de `sciencebeam-parser` puede degradar el resultado.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en produccion por terceros.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia de los corpus de origen (GROBID, SciELO, ORE) si se redistribuyen los datos derivados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/elifepathways/sciencebeam-sequence-models
-- Repositorio `sciencebeam-parser`: https://github.com/elifesciences/sciencebeam-parser
+- Repositorio en Hugging Face: https://huggingface.co/elifepathways/sciencebeam-sequence-models
+- sciencebeam-parser (repositorio del parser que consume los modelos): https://github.com/elifesciences/sciencebeam-parser
 - GROBID: https://github.com/kermitt2/grobid
+- Wapiti (CRF): https://github.com/Jekub/Wapiti
+- delft (BiLSTM-CRF): https://github.com/deezer/delft
 - SciELO Preprints: https://preprints.scielo.org/
-- Open Research Europe: https://open-research-europe.ec.europa.eu/
+- CORE / ORE: https://core.ac.uk/

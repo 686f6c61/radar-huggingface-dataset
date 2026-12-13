@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Swisscom blue TV Air",
-      "url": "https://tv.blue.ch/home",
-      "snippet": "Enjoy blue TV on the web – stream live TV, movies, series, sports, and on-demand content directly in your browser. With replay and …"
-    },
-    {
-      "title": "blue TV",
-      "url": "https://tv.blue.ch/home?lang=de",
-      "snippet": "Geniesse blue TV im Web – Live‑TV, Filme, Serien, Sport und On‑Demand‑Inhalte direkt im Browser streamen. Mit Replay und …"
-    },
-    {
-      "title": "Privatkunden: Mobile, TV, Internet & Sicherheit | Swisscom",
-      "url": "https://www.swisscom.ch/de/privatkunden.html",
-      "snippet": "Entdecke beste Tarife & Abos für Internet, TV, Mobile & Sicherheit. Erlebe das beste Netz der Schweiz. Angebote vergleichen, …"
-    },
-    {
-      "title": "blue TV App: auf Laptop, Tablet, Handy & Smart TV | Swisscom",
-      "url": "https://www.swisscom.ch/de/privatkunden/tv-abo/blue-tv-app.html",
-      "snippet": "Mit der App kannst du dein Smartphone oder Tablet auch als Fernbedienung für die Swisscom TV-Box nutzen. Die blue TV App ist …"
-    },
-    {
-      "title": "Die blue TV App für PC, Tablet & Smartphone",
-      "url": "https://www.blueplus.ch/de/tv-app",
-      "snippet": "Mit der Swisscom blue TV App geniessen Sie Ihr Swisscom blue TV auf Ihrem Smart TV von LG (ab Baujahr 2018) oder Samsung …"
-    }
-  ]
+  "sources": []
 }

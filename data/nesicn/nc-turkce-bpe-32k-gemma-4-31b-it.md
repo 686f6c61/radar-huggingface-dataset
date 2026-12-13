@@ -2,101 +2,98 @@
 
 ## Resumen
 
-El repositorio `nesicn/nc-turkce-bpe-32k-gemma-4-31b-it` no contiene un modelo de lenguaje, sino un **tokenizer** para `gemma-4-31B-it` (Google) construido por el usuario nesicn. Se trata de una extensión del vocabulario original de Gemma con 21.169 tokens procedentes de NC-32k, un vocabulario BPE entrenado desde cero sobre turco. El objetivo es reducir el coste en tokens del turco sin alterar el tamaño del vocabulario (262.144 entradas) ni los IDs de los tokens especiales.
+Este repositorio no contiene un modelo de lenguaje, sino un tokenizer para el modelo gemma-4-31B-it de Google, publicado por el usuario nesicn. Se trata de una extensión del vocabulario del tokenizer original de gemma-4-31B-it con 21.169 tokens del vocabulario turco NC-32k, un BPE de nivel de byte entrenado desde cero sobre turco. El objetivo es reducir el coste de tokenización del turco sin alterar el tamaño del vocabulario (262.144 entradas) ni los identificadores de los tokens especiales.
 
-La propuesta es relevante porque el tokenizer original de Gemma fragmenta agresivamente el turco (aglutinante y con morfología compleja): según las mediciones del autor, este tokenizer reduce un 29,2 % el número de tokens sobre el mismo texto turco (de 296,9 a 209,0 tokens por 1.000 caracteres) y eleva la F1 de fronteras morfológicas de 33,31 a 57,99. El coste es mínimo en inglés (+0,5 % de tokens) y mejora ligeramente en código (−6,7 %).
+La relevancia de esta ficha es doble: por un lado, documenta una técnica concreta de extensión de vocabulario sobre un tokenizer existente; por otro lado, advierte de un problema crítico de integración: los nuevos tokens ocupan los identificadores de los tokens de mayor ID que han sido desplazados, por lo que los pesos originales del modelo no sirven para esos tokens hasta que se inicialicen y entrenen sus embeddings. Sin ese paso, el modelo no funciona correctamente con este tokenizer.
 
-Es importante subrayar que **no es un modelo listo para inferencia**: los nuevos tokens ocupan los IDs de los 21.169 tokens de mayor ID del tokenizer original, por lo que sus embeddings en los pesos de `gemma-4-31B-it` corresponden a tokens descartados. El autor advierte explícitamente de que hay que inicializar y entrenar esos embeddings antes de usar el tokenizer con los pesos del modelo.
+El autor reporta mejoras medibles en eficiencia de tokenización en turco (-29,2 % de tokens sobre el mismo texto), una mejora sustancial en el F1 de fronteras morfológicas (de 33,31 a 57,99) y un impacto mínimo en inglés (+0,5 %) y favorable en código (-6,7 %). La licencia es Apache 2.0 y el paquete se distribuye únicamente con los ficheros del tokenizer, sin pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizer byte-level BPE (no es un modelo de lenguaje) |
-| Parametros totales | no disponible (el tokenizer no tiene parametros; el modelo asociado, gemma-4-31B-it, no se detalla en la informacion) |
+| Arquitectura | Tokenizer de nivel de byte (BPE) derivado de gemma-4-31B-it |
+| Parametros totales | no disponible (el repositorio no incluye pesos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo gemma-4-31B-it, no del tokenizer) |
-| Tipos de cuantizacion | no disponible (no aplica a un tokenizer) |
-| Idiomas soportados | Turco (tr) e ingles (en); el codigo tambien se evalua |
+| Longitud de contexto | no disponible (heredada del modelo destino, no especificada en la información) |
+| Tipos de cuantizacion | no aplica (solo tokenizer) |
+| Idiomas soportados | turco (tr), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `tokenizer.json`, ficheros de tokenizer de `transformers` y `merged-to-original-token-ids.json` (mapa de IDs) |
-| Tamano del vocabulario | 262.144 tokens (identico al original) |
-| Tokens anadidos | 21.169 tokens de NC-32k |
-| Libreria | transformers (probado con 5.22.2) |
-| Tamano del repo | 0,0 GB |
+| Formato de pesos | no disponible; se distribuyen ficheros de tokenizer (`tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`) |
 
 ## Arquitectura y entrenamiento
 
-El tokenizer parte del vocabulario de `gemma-4-31B-it` y le injerta 21.169 tokens de NC-32k, un vocabulario BPE byte-level entrenado desde cero sobre turco. El proceso se realizo con la herramienta `bpe-tokenizer-editor` 0.2.0 (`BPETokenizerEditor(target).merge_from(nc, max_vocab_size=262144)`), siguiendo el mismo metodo que el script `examples/merge_magibu_into_tokenizers.py` del repositorio de la herramienta. Las reglas de merge de NC-32k se colocan antes que las del tokenizer destino.
+El componente es un tokenizer BPE de nivel de byte. El vocabulario del tokenizer original de gemma-4-31B-it (262.144 entradas) se ha combinado con el vocabulario turco NC-32k mediante la herramienta `bpe-tokenizer-editor` 0.2.0, en concreto con la llamada `BPETokenizerEditor(hedef).merge_from(nc, max_vocab_size=262144)`. Las reglas de fusión de NC se insertan antes que las del tokenizer destino. No se descartan tokens de un solo carácter, tokens con formato `<…>` o `[…]`, tokens especiales del vocabulario ni tokens ya presentes en NC; el resto se rellena por orden de ID y se eliminan los de ID más alto. En total, 21.169 tokens NC sustituyen a los 21.169 tokens de mayor ID de gemma-4-31B-it; los IDs del resto no cambian.
 
-Los tokens que se conservan son los de un solo caracter, los de forma `<...>` o `[...]`, los tokens especiales del vocabulario y los que ya existian en NC-32k. El resto se rellena por orden de ID, descartando los de ID mas alto: los 21.169 tokens de mayor ID de Gemma se sustituyen por los tokens turcos. 43 tokens de NC-32k no se pudieron convertir a texto por ser fragmentos UTF-8 incompletos y quedaron fuera. El normalizador, el pre-split, el decoder, la plantilla y la plantilla de chat son identicos a los del tokenizer original.
-
-El autor incluye una validacion exhaustiva: round-trip `decode(encode(x)) == x` en el 100 % de los textos de prueba (turco, ingles y codigo), cero `<unk>`, IDs 0–262.143 consecutivos, cero cambios en tokens especiales y en tokens de ID modificado, y verificacion byte a byte de las 262.144 entradas de `merged-to-original-token-ids.json`. Tambien comprueba que `transformers` y `tokenizer.json` producen los mismos IDs, tanto cargando solo los ficheros del tokenizer como con el `config.json` del modelo.
+Un detalle técnico relevante: 43 tokens NC que representaban fragmentos UTF-8 incompletos no pudieron convertirse a texto y quedaron fuera de la fusión. El normalizador, la pre-segmentación, el decoder, la plantilla y la plantilla de chat son idénticos a los del tokenizer destino. El autor reporta que `transformers` 5.22.2 carga el repositorio como `GemmaTokenizer`, tanto de forma aislada como junto al `config.json` del modelo, y que ambos caminos producen los mismos IDs que `tokenizer.json`. No se ha realizado ningún entrenamiento de embeddings en este repositorio: el autor indica explícitamente que los nuevos tokens no tienen embeddings entrenados y que el fichero `merged-to-original-token-ids.json` mapea cada ID a los tokens originales correspondientes para poder inicializarlos.
 
 ## Capacidades
 
-- Tokenizacion byte-level BPE de turco e ingles con round-trip sin perdida y sin `<unk>`.
-- Segmentacion morfologica del turco muy superior a la original: F1 de fronteras morfologicas de 57,99 frente a 33,31.
-- Reduccion del coste en tokens del turco: −29,2 % (296,9 → 209,0 tokens por 1.000 caracteres).
-- Fertilidad turca (tokens por palabra separada por espacio) de 1,617 frente a 2,298 del original.
-- Rendimiento casi neutro en ingles (+0,5 % de tokens) y mejora en codigo (−6,7 %).
-- Compatibilidad con `transformers` (`GemmaTokenizer`) y con el pipeline de `endpoints_compatible`.
-- Mapa `merged-to-original-token-ids.json` que traduce cada ID al token o tokens originales, util para inicializar embeddings.
-- No incluye capacidades de generacion, razonamiento, vision, tool calling ni agentes: es exclusivamente un tokenizer.
+- Tokenización de texto turco e inglés con un vocabulario de 262.144 entradas.
+- Reducción del número de tokens en turco: -29,2 % (de 296,9 a 209,0 tokens por 1.000 caracteres) sobre el corpus de evaluación del autor.
+- Mejora de la segmentación morfológica del turco: F1 de fronteras de 33,31 a 57,99.
+- Impacto mínimo en inglés: +0,5 % de tokens (de 227,3 a 228,4 tokens por 1.000 caracteres).
+- Mejora en código: -6,7 % de tokens (de 334,0 a 311,5 tokens por 1.000 caracteres).
+- Tokenización sin pérdida: `decode(encode(x)) == x` en todos los textos de prueba y cero tokens `<unk>`.
+- Compatibilidad con la API de `transformers` (`AutoTokenizer`) y con `tokenizer.json`.
+- No incluye capacidades de generación, razonamiento, tool calling ni vision: es exclusivamente un tokenizer.
 
 ## Casos de uso
 
-- **Preprocesado de corpus turcos para fine-tuning de Gemma**: reducir un 29,2 % los tokens de un corpus turco permite entrenar con secuencias mas largas o procesar mas documentos por epoch con el mismo presupuesto de computo, a cambio de inicializar y entrenar los embeddings de los 21.169 tokens nuevos.
-- **Ajuste de eficiencia en inferencia turca**: con el modelo adaptado, una misma consulta consume menos tokens, lo que se traduce en menor latencia y menor coste por peticion en APIs de generacion en turco.
-- **Investigacion en morfologia computacional**: la mejora de F1 de fronteras morfologicas (33,31 → 57,99) hace que las segmentaciones sean mas utiles para tareas de analisis morfologico, lematizacion o etiquetado gramatical sobre texto turco.
-- **Construccion de modelos multilingues turco-ingles**: al mantener el rendimiento en ingles (+0,5 % de tokens), el tokenizer sirve para modelos que cubren ambos idiomas sin penalizar el ingles de forma apreciable.
-- **Procesamiento de codigo en contextos turcos**: la reduccion del 6,7 % en tokens de codigo beneficia a asistentes de programacion que operan sobre documentacion o comentarios en turco y codigo fuente mezclados.
-- **Evaluacion comparativa de tokenizers**: sirve como referencia reproducible para comparar estrategias de extension de vocabulario (frente a NC-32k puro o Altus) usando las metricas publicadas por el autor.
-- **Migracion controlada de un modelo Gemma existente**: el mapa `merged-to-original-token-ids.json` permite inicializar los embeddings nuevos a partir de los tokens originales correspondientes, facilitando una adaptacion gradual sin reentrenar desde cero.
+- Sustitución del tokenizer en un pipeline de fine-tuning de gemma-4-31B-it para turco: se cargaría este tokenizer, se inicializarían los embeddings de los nuevos IDs usando `merged-to-original-token-ids.json` y se entrenarían dichos embeddings antes de usar el modelo en producción.
+- Reducción de coste de inferencia en turco: al necesitar aproximadamente un 29 % menos de tokens para el mismo texto, se reduce el coste por petición y se libera espacio en la ventana de contexto para más contenido útil.
+- Preprocesado de corpus turcos para entrenamiento: la menor fertilidad (1,617 frente a 2,298) permite empaquetar más documentos por lote y acelerar el procesamiento de datasets.
+- Análisis morfológico y lingüística computacional: el F1 de fronteras morfológicas de 57,99 lo hace útil para tareas de segmentación de sufijos y estudio de la morfología aglutinante del turco.
+- Procesamiento de documentos oficiales y prensa en turco: el corpus de evaluación incluye Resmî Gazete, Vikipedi, noticias y Ekşi Sözlük, por lo que encaja en pipelines de indexación y búsqueda sobre ese tipo de fuentes.
+- Evaluación comparativa de tokenizers: sirve como referencia para medir el impacto de extender vocabularios sobre modelos multilingües, junto a alternativas como NC-32k o Altus.
+- Prototipado de aplicaciones bilingües tr/en: mantiene un rendimiento en inglés prácticamente idéntico al original, lo que permite reutilizar el mismo vocabulario en flujos mixtos.
 
 ## Benchmarks y rendimiento
 
-| Tokenizer | Vocabulario | TR tok/1.000 ↓ | TR fertility ↓ | Morfologia F1 ↑ | EN tok/1.000 ↓ | Codigo tok/1.000 ↓ |
+| Tokenizer | Vocabulario | TR tok/1.000 ↓ | TR fertility ↓ | Morfología F1 ↑ | EN tok/1.000 ↓ | Código tok/1.000 ↓ |
 |---|---:|---:|---:|---:|---:|---:|
 | gemma-4-31B-it (original) | 262.144 | 296,9 | 2,298 | 33,31 | 227,3 | 334,0 |
-| **este tokenizer** | 262.144 | 209,0 | 1,617 | 57,99 | 228,4 | 311,5 |
+| Este tokenizer | 262.144 | 209,0 | 1,617 | 57,99 | 228,4 | 311,5 |
 | NC-32k | 32.000 | 216,4 | 1,674 | 57,75 | 336,3 | 410,0 |
 | Altus (Magibu) | 262.144 | 217,8 | 1,685 | 46,17 | 233,7 | 336,4 |
 
-Metodologia declarada por el autor: turco sobre 2.128 documentos y 2,37 M de caracteres, con cuatro dominios de igual peso (Resmî Gazete, Vikipedi, noticias y Ekşi Sözlük), todos de 2026; ingles sobre `Salesforce/wikitext` (`wikitext-103-raw-v1`, test, commit `b08601e0`); codigo sobre `openai/openai_humaneval` (test, prompt + `canonical_solution`, commit `7dce6050`); morfologia sobre `turkish-nlp-suite/turkish-morph-analysis` (`cekimli`, 163.112 palabras, commit `ebfe5f56`). Altus se construyo con otro vocabulario turco (Magibu, 65.536) ampliado hasta 262.144, por lo que los tamanos de vocabulario no son directamente comparables.
+Metodología reportada por el autor: turco sobre 2.128 documentos y 2,37 millones de caracteres, con cuatro dominios ponderados por igual (Resmî Gazete, Vikipedi, noticias y Ekşi Sözlük), todos de 2026; inglés sobre `Salesforce/wikitext` (`wikitext-103-raw-v1`, test, commit `b08601e0`); código sobre `openai/openai_humaneval` (test, prompt + `canonical_solution`, commit `7dce6050`); morfología sobre `turkish-nlp-suite/turkish-morph-analysis` (`cekimli`, 163.112 palabras, commit `ebfe5f56`). No se han publicado resultados de benchmarks de modelo (MMLU, HumanEval, GSM8K) porque el repositorio no contiene pesos.
 
 ## Requisitos de hardware
 
-- No aplica: un tokenizer no requiere GPU ni VRAM para funcionar; el coste de CPU es despreciable frente a la inferencia del modelo.
-- Para usar el tokenizer junto con `gemma-4-31B-it` adaptado, los requisitos de hardware son los del modelo base (no detallados en la informacion disponible).
-- El repositorio ocupa 0,0 GB, por lo que se puede cargar en cualquier entorno con `transformers` 5.22.2 o compatible.
-- Opciones de despliegue: `transformers` (`AutoTokenizer`), pipelines compatibles con `endpoints_compatible` y cualquier framework que consuma `tokenizer.json`.
-- Latencia y throughput: no disponibles; al ser un tokenizer, el cuello de botella estara en el modelo, no en la tokenizacion.
+- VRAM para inferencia: no aplica al tokenizer en sí; los requisitos dependen del modelo gemma-4-31B-it con el que se combine.
+- GPU recomendadas: no disponible para el tokenizer; para el modelo destino de 31B se necesitarían GPUs de clase A100/H100 o equivalentes con suficiente memoria, aunque este dato no se especifica en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante `transformers` (`AutoTokenizer`) y uso de `tokenizer.json`; el autor verifica compatibilidad con `transformers` 5.22.2 y con `GemmaTokenizer`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Tokenizer | Vocabulario | TR tok/1.000 | Morfologia F1 | EN tok/1.000 | Licencia | Disponibilidad |
+| Tokenizer | Vocabulario | TR tok/1.000 ↓ | Morfología F1 ↑ | EN tok/1.000 ↓ | Licencia | Disponibilidad |
 |---|---:|---:|---:|---:|---|---|
-| **nc-turkce-bpe-32k-gemma-4-31b-it** | 262.144 | 209,0 | 57,99 | 228,4 | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| gemma-4-31B-it (original) | 262.144 | 296,9 | 33,31 | 227,3 | no disponible en la informacion | Hugging Face (Google) |
-| NC-32k | 32.000 | 216,4 | 57,75 | 336,3 | no disponible en la informacion | Hugging Face (nesicn) |
-| Altus (Magibu) | 262.144 | 217,8 | 46,17 | 233,7 | no disponible en la informacion | Hugging Face (magibu) |
+| Este tokenizer | 262.144 | 209,0 | 57,99 | 228,4 | Apache 2.0 | Hugging Face |
+| gemma-4-31B-it (original) | 262.144 | 296,9 | 33,31 | 227,3 | no disponible en la información | Hugging Face |
+| NC-32k | 32.000 | 216,4 | 57,75 | 336,3 | no disponible en la información | Hugging Face |
+| Altus (Magibu) | 262.144 | 217,8 | 46,17 | 233,7 | no disponible en la información | Hugging Face |
+
+La comparación se limita a métricas de tokenización, ya que el repositorio no incluye pesos ni resultados de benchmarks de modelo.
 
 ## Limitaciones y advertencias
 
-- **No usable directamente con los pesos originales de `gemma-4-31B-it`**: los 21.169 tokens nuevos ocupan los IDs de tokens descartados, cuyos embeddings en el modelo original no corresponden a los tokens turcos. Es necesario inicializar y entrenar esos embeddings antes de la inferencia.
-- Los embeddings nuevos pueden inicializarse a partir de los tokens originales que representa cada ID mediante `merged-to-original-token-ids.json`, pero el autor no documenta ningun proceso de entrenamiento ni resultados tras el mismo.
-- El rendimiento en ingles empeora ligeramente (+0,5 % de tokens); no es un tokenizer neutro para todos los idiomas.
-- El vocabulario de 262.144 entradas limita la incorporacion de nuevos tokens: cualquier extension futura exige descartar tokens existentes.
-- La evaluacion se realizo sobre corpus de 2026 y conjuntos de test concretos; no hay resultados en dominios fuera de los cuatro muestreados (juridico, enciclopedico, noticias y foros).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no consta validacion independiente por terceros.
-- La licencia Apache 2.0 cubre el tokenizer, pero el uso comercial con el modelo Gemma subyacente queda sujeto a la licencia de dicho modelo, no detallada en la informacion disponible.
-- No se han publicado resultados de benchmarks de calidad de generacion (MMLU, HumanEval, GSM8K) porque el artefacto no es un modelo de lenguaje.
+- No es un modelo utilizable de forma autónoma: no contiene pesos. El autor advierte explícitamente de que no debe usarse directamente con los pesos de gemma-4-31B-it.
+- Los 21.169 tokens nuevos ocupan IDs de tokens desplazados del vocabulario original; sus embeddings no están entrenados y deben inicializarse y entrenarse antes de usar el modelo.
+- El repositorio no incluye los embeddings ni un script de inicialización; solo el mapeo `merged-to-original-token-ids.json`.
+- El rendimiento en inglés empeora ligeramente (+0,5 % de tokens); no es una mejora universal.
+- El corpus de evaluación turco es propio del autor (2.128 documentos de 2026), por lo que los resultados pueden no generalizarse a otros dominios.
+- 43 tokens NC con fragmentos UTF-8 incompletos quedaron excluidos de la fusión.
+- Riesgo de sesgo y alucinación: no evaluable en un tokenizer; dependerá del modelo con el que se combine.
+- Licencia Apache 2.0 para el tokenizer; el uso comercial del modelo destino queda sujeto a la licencia de gemma-4-31B-it, que no se detalla en la información disponible.
+- No se documentan resultados de benchmarks de modelo ni métricas de calidad de generación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nesicn/nc-turkce-bpe-32k-gemma-4-31b-it
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Repositorio en Hugging Face: https://huggingface.co/nesicn/nc-turkce-bpe-32k-gemma-4-31b-it
 - Vocabulario NC-32k: https://huggingface.co/nesicn/nc-turkce-bpe-32k
+- Modelo destino gemma-4-31B-it: https://huggingface.co/google/gemma-4-31B-it
+- Herramienta de edición de tokenizers: https://github.com/malibayram/bpe-tokenizer-editor
 - Tokenizer Altus (Magibu): https://huggingface.co/magibu/Altus
-- Herramienta de edicion de tokenizers: https://github.com/malibayram/bpe-tokenizer-editor

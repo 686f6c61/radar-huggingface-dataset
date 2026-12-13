@@ -2,89 +2,97 @@
 
 ## Resumen
 
-mBERT-base-16-v2-4k es un modelo de lenguaje de tipo encoder, especializado en la tarea de enmascaramiento de tokens (fill-mask), desarrollado por el usuario rasyosef y publicado en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo base rasyosef/mBERT-base-16-v2, que a su vez parte de la arquitectura ModernBERT, según indican las etiquetas del repositorio. El modelo cuenta con aproximadamente 130,9 millones de parámetros y un tamaño de repositorio de 6,8 GB, lo que sugiere pesos en precisión completa o con múltiples artefactos de entrenamiento.
+AfriModernBERT-base es un codificador (encoder) de tipo ModernBERT entrenado desde cero por el desarrollador independiente rasyosef sobre un corpus de aproximadamente 3.000 millones de tokens procedentes de 16 lenguas africanas, extraido del dataset FineWeb-2. El modelo resuelve el problema de la escasez de codificadores especializados en lenguas africanas de bajos recursos: la mayoria de los encoders multilingues disponibles (XLM-R, mBERT) dedican una fraccion minima de su capacidad a estos idiomas y emplean tokenizadores ineficientes para sus alfabetos y morfologia.
 
-El modelo está pensado para tareas de comprensión del lenguaje basadas en representaciones contextuales bidireccionales, como la predicción de tokens enmascarados, y potencialmente para tareas derivadas como clasificación de texto o extracción de características mediante fine-tuning posterior. La licencia Apache 2.0 facilita su uso comercial y su integración en pipelines de producción sin restricciones adicionales.
+El identificador del repositorio es `rasyosef/mBERT-base-16-v2-4k`, aunque la model card lo denomina AfriModernBERT-base; se trata de la variante "base" de la familia AfriModernBERT, hermana mayor de AfriModernBERT-small, con la que comparte tokenizador y datos de entrenamiento. Incorpora una ventana de contexto nativa de 4.096 tokens, muy superior a los 512 tokens tipicos de los encoders BERT clasicos, lo que lo hace adecuado para tareas de clasificacion y etiquetado sobre documentos largos.
 
-La relevancia de este modelo radica en su naturaleza de experimento de ajuste fino sobre una arquitectura ModernBERT adaptada al paradigma mBERT (multilingüe), aunque la información pública disponible es muy limitada: la model card está generada automáticamente y no especifica el conjunto de datos de entrenamiento, los idiomas soportados ni los resultados de evaluación más allá de la pérdida de validación. Por tanto, debe considerarse un modelo de investigación o experimental más que un modelo listo para producción sin validación adicional.
+Con 130.933.888 parametros totales (unos 81 millones no correspondientes a embeddings) y licencia Apache 2.0, el modelo esta pensado como base para fine-tuning en tareas de comprension del lenguaje (clasificacion de secuencias, NER, fill-mask) en amharico, tigrina, oromo, somali, suajili, hausa, yoruba, igbo, kinyarwanda, kirundi, luganda, chichewa, shona, sesotho, xhosa y zulu. Es relevante ahora porque la arquitectura ModernBERT permite combinar atencion local y global con RoPE, lo que abarata el entrenamiento y la inferencia en contextos largos frente a los encoders tradicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer bidireccional, según tags del repositorio) |
-| Parametros totales | 130.933.888 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el sufijo "4k" sugiere 4.096 tokens, pero no se confirma en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
+| Arquitectura | ModernBERT (pre-norm, GeGLU, RoPE, atencion local/global alternada) |
+| Parametros totales | 130.933.888 (~131M; ~81M no-embedding) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers, no documentada por el autor) |
+| Idiomas soportados | am, ti, om, so, sw, ha, yo, ig, rw, rn, lg, ny, sn, sot, xh, zu (16 lenguas africanas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
+Otros datos tecnicos: 16 capas, hidden size 768, 12 cabezas de atencion (dimension de cabeza 64), tamano de feed-forward 1.152, vocabulario BPE de 65.152 tokens, RoPE theta 160.000 en capas globales y 10.000 en locales, atencion global cada tercera capa y ventana deslizante de 128 tokens en el resto.
+
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura ModernBERT, una evolución del transformer encoder clásico que incorpora mejoras como atención con rotación posicional (RoPE), capas de atención lineal para contextos largos y normalización RMSNorm, según la literatura pública de ModernBERT. El modelo base rasyosef/mBERT-base-16-v2 sugiere una adaptación multilingüe de dicha arquitectura, aunque no se detalla en la información disponible cómo se realizó esa adaptación ni qué vocabulario utiliza.
+El modelo sigue la arquitectura ModernBERT: transformer encoder con normalizacion pre-norm, activacion GeGLU, embeddings rotatorios (RoPE) en lugar de posicionales absolutos y un patron de atencion alternada que intercala capas de atencion global (cada tercera capa) con capas de atencion local de ventana deslizante de 128 tokens. Este diseno reduce el coste cuadratico en secuencias largas y permite sostener una ventana de 4.096 tokens con un coste computacional contenido. El tokenizador BPE de 65.152 entradas se entreno especificamente sobre la mezcla de preentrenamiento, lo que mejora la eficiencia de tokenizacion frente a vocabularios multilingues genericos.
 
-El ajuste fino se realizó con el Trainer de Hugging Face durante 3 épocas, con un learning rate de 0,00012, batch size de 16, optimizador AdamW fused (betas 0,9 y 0,999, epsilon 1e-08), scheduler lineal con 500 pasos de warmup y semilla 42. Se completaron 211.002 pasos de entrenamiento, lo que implica un conjunto de datos de aproximadamente 1,1 millones de ejemplos (211.002 pasos × 16 de batch × 3 épocas no cuadra exactamente, pero el número de pasos sugiere un dataset de gran tamaño). La pérdida de entrenamiento descendió de 1,3749 a 1,2608 y la de validación de 1,3851 a 1,2828, sin señales claras de sobreajuste. No se documenta el uso de RLHF, DPO ni técnicas de alineación, lo cual es coherente con un modelo encoder de fill-mask. El conjunto de datos de entrenamiento se declara como "unknown dataset" en la model card.
+El entrenamiento se realizo en dos fases sobre unos 3.000 millones de tokens de texto web de los subconjuntos de FineWeb-2 para las 16 lenguas. La fase 1 consistio en 5 epocas a 512 tokens con enmascaramiento del 15% y learning rate pico de 3e-4 con decaimiento lineal; la fase 2, de extension de contexto, aplico 3 epocas a 4.096 tokens con enmascaramiento del 15% y learning rate de 1.2e-4 con decaimiento lineal hasta cero. Todo el entrenamiento se ejecuto en una unica GPU NVIDIA RTX PRO 6000 Blackwell (96 GB) con precision mixta bf16 y FlashAttention-2. No se documenta en la informacion disponible el uso de RLHF, DPO ni objetivos distintos del masked language modeling.
 
 ## Capacidades
 
-- Predicción de tokens enmascarados (fill-mask): el modelo está entrenado para predecir tokens ocultos en una secuencia, lo que permite su uso en tareas de completado y evaluación de coherencia contextual.
-- Extracción de representaciones contextuales: al ser un encoder, puede emplearse como extractor de embeddings para clasificación, NER, análisis de sentimiento o similitud semántica tras un fine-tuning específico.
-- Procesamiento bidireccional del contexto: a diferencia de los modelos causales, atiende a la izquierda y a la derecha de cada token, lo que mejora tareas de comprensión.
-- Capacidades multilingües: no confirmadas en la información disponible, aunque el nombre "mBERT" sugiere una vocación multilingüe que no se puede verificar.
-- Soporte de tool calling / function calling: no disponible; no es una capacidad propia de un modelo fill-mask.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Modelado de lenguaje enmascarado (fill-mask) sobre las 16 lenguas africanas del corpus.
+- Generacion de representaciones contextuales para fine-tuning en clasificacion de secuencias (`AutoModelForSequenceClassification`).
+- Etiquetado a nivel de token para NER, POS tagging y tareas similares (`AutoModelForTokenClassification`).
+- Procesamiento de documentos largos gracias a su contexto nativo de 4.096 tokens, sin necesidad de truncar agresivamente.
+- Tokenizacion eficiente de alfabetos etiope (amharico, tigrina) y de morfologia aglutinante bantu, al haberse entrenado el vocabulario sobre la mezcla objetivo.
+- Aceleracion de inferencia en entradas largas mediante FlashAttention-2 (`attn_implementation="flash_attention_2"`).
+- No es un modelo generativo autoregresivo: no soporta tool calling, function calling, razonamiento multi-paso ni modo thinking.
+- No dispone de capacidades de vision ni audio.
+- No se ha entrenado en ingles ni en otras lenguas de altos recursos, por lo que el rendimiento en texto con code-switching es limitado.
 
 ## Casos de uso
 
-- Completado de texto enmascarado para evaluación de modelos: el modelo puede utilizarse como referencia en benchmarks de fill-mask para comparar la calidad de representaciones contextuales frente a otros encoders de tamaño similar.
-- Extracción de características para clasificación de textos: congelando el encoder y añadiendo una cabeza de clasificación, se puede emplear en tareas de categorización de documentos, siempre que se valide su rendimiento en el dominio objetivo.
-- Reconocimiento de entidades nombradas (NER): tras un fine-tuning supervisado, el encoder bidireccional puede servir de base para sistemas de extracción de entidades en textos administrativos o científicos.
-- Análisis de similitud semántica: generando embeddings de frases a partir de las representaciones del encoder, se puede usar en sistemas de búsqueda semántica o deduplicación de documentos.
-- Filtrado de contenido y moderación: como componente de un pipeline que clasifique textos tóxicos o spam, aprovechando su naturaleza de encoder eficiente en inferencia.
-- Investigación en adaptación multilingüe: el modelo puede servir como punto de partida para experimentos de fine-tuning en idiomas de bajos recursos, aunque requiere validación previa dado que no se documentan los idiomas de entrenamiento.
-- Prototipado rápido en entornos con recursos limitados: con 130 millones de parámetros, cabe en GPUs de consumo y permite iterar rápidamente en tareas de NLP clásicas.
+- Reconocimiento de entidades nombradas (NER) en lenguas africanas: fine-tuning con `AutoModelForTokenClassification` sobre datasets como MasakhaNER 2.0 para extraer personas, organizaciones y lugares en noticias y documentos administrativos en suajili, hausa o amharico.
+- Clasificacion de noticias y contenidos: ajuste con `AutoModelForSequenceClassification` sobre MasakhaNEWS para categorizar articulos por tematica en las 16 lenguas, aprovechando el contexto de 4.096 tokens para procesar el cuerpo completo del articulo sin truncar.
+- Moderacion de contenido en plataformas regionales: clasificacion de comentarios y publicaciones en lenguas de Africa oriental y occidental para detectar discurso de odio o spam, con la ventaja de un tokenizador adaptado que reduce el numero de tokens por palabra.
+- Analisis de sentimiento en resenas y redes sociales: fine-tuning sobre corpus etiquetados en suajili, yoruba o zulu para monitorizar la percepcion de marca en mercados africanos, donde los modelos multilingues genericos rinden peor por falta de representacion.
+- Etiquetado linguistico y anotacion asistida: uso del modelo como preanotador en pipelines de anotacion de corpus para POS tagging y morfologia en lenguas de bajos recursos, reduciendo el esfuerzo manual de los anotadores.
+- Busqueda semantica y recuperacion de documentos: extraccion de embeddings contextuales de parrafos completos (hasta 4.096 tokens) para indexar y recuperar documentos en lenguas africanas en sistemas de gestion documental o bibliotecas digitales.
+- Rellenado de huecos y evaluacion linguistica: uso directo del pipeline `fill-mask` para pruebas de conocimiento linguistico, correccion de texto o generacion de candidatos en tareas de aumento de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El model-index del repositorio contiene una entrada vacía (`"results": []`) y la model card solo reporta la pérdida de validación final (1,2828) sin métricas de tareas estándar como MMLU, GLUE, XNLI o HumanEval.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados en tareas downstream (MasakhaNER 2.0, MasakhaNEWS, SIB-200) estan "coming soon" y no se proporcionan cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp16 (130,9 M de parámetros × 2 bytes) y alrededor de 0,26 GB en int8. El tamaño del repositorio (6,8 GB) incluye artefactos de entrenamiento y no refleja el peso de inferencia.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una NVIDIA RTX 3060, RTX 4090, A100 o H100 funcionarán sin problema, aunque el modelo es tan pequeño que la GPU no será el cuello de botella.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: transformers (Pipeline de fill-mask), Text Embeddings Inference (TEI) para servir embeddings, ONNX Runtime para optimización, y potencialmente llama.cpp si se convierte a GGUF (no se proporcionan pesos GGUF oficiales).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera una latencia de milisegundos por lote en GPU moderna, pero no se aportan mediciones.
+- VRAM estimada para inferencia: en bf16/fp16, los 130,9 millones de parametros ocupan aproximadamente 262 MB de pesos; con activaciones y overhead de atencion para secuencias de 4.096 tokens, el consumo tipico se situa en torno a 1-2 GB.
+- Cabe holgadamente en cualquier GPU de consumo: RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070, RTX 4090, asi como en GPUs de datacenter (A100, H100, L40S) para lotes grandes.
+- Tambien puede ejecutarse en CPU para inferencia puntual, aunque con mayor latencia en secuencias largas.
+- Opciones de despliegue: transformers (nativo), TGI (Text Generation Inference no aplica por ser encoder; se usaria el servidor de embeddings/reranking de TGI o un servidor propio), Optimum/ONNX Runtime, y exportacion a GGUF para llama.cpp en el caso de pipelines de embeddings. vLLM no esta orientado a encoders de este tipo en su configuracion habitual.
+- Aceleracion recomendada: instalar FlashAttention-2 y cargar con `attn_implementation="flash_attention_2"`; el autor indica una gran mejora de velocidad en entradas largas.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| rasyosef/mBERT-base-16-v2-4k | 130,9 M | no disponible | fill-mask | Apache 2.0 | Hugging Face |
-| bert-base-multilingual-cased | 178 M | 512 | fill-mask / encoder | Apache 2.0 | Hugging Face |
-| distilbert-base-multilingual-cased | 135 M | 512 | fill-mask / encoder | Apache 2.0 | Hugging Face |
-| ModernBERT-base | 149 M | 8.192 | encoder | Apache 2.0 | Hugging Face |
+| AfriModernBERT-base (este) | ~131M | 4.096 | 16 lenguas africanas | Apache 2.0 | Entrenado desde cero sobre FineWeb-2; tokenizador especifico |
+| AfriModernBERT-small | no disponible | no disponible | mismas 16 lenguas | Apache 2.0 | Hermano menor, mismo tokenizador y datos |
+| ModernBERT-base | ~149M | 8.192 | principalmente ingles | Apache 2.0 | Arquitectura de referencia; no cubre lenguas africanas |
+| XLM-RoBERTa-base | ~278M | 512 | 100 idiomas | MIT | Multilingue generico; representacion limitada por lengua y contexto corto |
+| mBERT (bert-base-multilingual) | ~178M | 512 | 104 idiomas | Apache 2.0 | Multilingue generico; tokenizador poco eficiente para alfabetos africanos |
 
-La comparación con bert-base-multilingual-cased y distilbert-base-multilingual-cased es pertinente por tamaño y tarea, aunque no se dispone de métricas comparativas del modelo evaluado. ModernBERT-base es el referente arquitectónico más cercano, con contexto documentado de 8.192 tokens, mientras que el sufijo "4k" del modelo evaluado sugiere un contexto menor no confirmado.
+La comparacion con XLM-R y mBERT se basa en caracteristicas publicas de esos modelos; no se dispone de resultados de benchmarks comparativos del modelo evaluado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y no documenta el conjunto de datos de entrenamiento, los idiomas soportados ni las limitaciones previstas por el autor.
-- No se han publicado métricas de evaluación en tareas estándar, por lo que no es posible comparar su calidad con alternativas consolidadas.
-- El modelo es un encoder de fill-mask, no un modelo generativo: no debe emplearse para generación de texto libre, razonamiento multi-paso ni agentes.
-- Riesgo de alucinación: bajo en el sentido generativo, pero las predicciones de tokens enmascarados pueden ser incorrectas o sesgadas según el corpus de entrenamiento, que se desconoce.
-- Sesgos conocidos: no documentados; al desconocerse los datos de entrenamiento, no se puede evaluar el sesgo de género, raza o idioma.
-- Limitaciones de contexto e idioma: no confirmadas; el sufijo "4k" sugiere 4.096 tokens, pero no se verifica. El soporte multilingüe es una suposición por el nombre, no un hecho documentado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución, sin restricciones adicionales conocidas.
-- Caveat para producción: al no existir benchmarks ni documentación de dominio, no se recomienda su despliegue en producción sin una evaluación previa en el caso de uso concreto.
-- El tamaño del repositorio (6,8 GB) es desproporcionado para 130,9 M de parámetros, lo que sugiere la presencia de checkpoints intermedios u otros artefactos; conviene revisar los archivos antes de descargar.
+- Entrenado exclusivamente con texto web de FineWeb-2, que puede contener errores, sesgos y contenido ofensivo pese al filtrado; el modelo puede reproducir esos sesgos en las representaciones que genera.
+- No se entreno en ingles ni en otras lenguas de altos recursos, por lo que el texto con code-switching y las entidades nombradas extranjeras pueden procesarse peor.
+- Riesgo de alucinacion no aplica en sentido estricto al ser un encoder no generativo, pero si puede producir predicciones de fill-mask incorrectas o poco calibradas en contextos ambiguos.
+- La ventana de 4.096 tokens es inferior a la de ModernBERT-base (8.192), lo que limita documentos muy largos.
+- No hay resultados de benchmarks publicados, por lo que el rendimiento real en tareas downstream es desconocido y debe validarse antes de usarlo en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la calidad ni sobre posibles reclamaciones derivadas del corpus de entrenamiento.
+- El modelo tiene solo 45 descargas y 0 likes en el momento de la ficha, lo que indica una validacion comunitaria muy limitada.
+- No dispone de soporte nativo para tool calling ni agentes; su uso en pipelines de agentes requeriria combinarlo con un modelo generativo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rasyosef/mBERT-base-16-v2-4k
 - Modelo base: https://huggingface.co/rasyosef/mBERT-base-16-v2
-- Repositorio de ModernBERT (referencia arquitectónica): https://huggingface.co/answerdotai/ModernBERT-base
-- Documentación de transformers para fill-mask: https://huggingface.co/docs/transformers/tasks/masked_language_modeling
+- Modelo hermano AfriModernBERT-small: https://huggingface.co/rasyosef/AfriModernBERT-small
+- Arquitectura ModernBERT de referencia: https://huggingface.co/answerdotai/ModernBERT-base
+- Paper de ModernBERT: https://arxiv.org/abs/2412.13663
+- Paper de FineWeb-2: https://arxiv.org/abs/2506.20920
+- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2

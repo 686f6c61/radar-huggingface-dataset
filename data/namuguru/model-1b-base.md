@@ -2,50 +2,51 @@
 
 ## Resumen
 
-`namuguru/model-1b-base` es un modelo de lenguaje de aproximadamente 1.000 millones de parametros publicado por el usuario namuguru en Hugging Face. Por la nomenclatura del identificador (`1b-base`) y las etiquetas asociadas (`pretraining`, `training-dynamics`, `checkpoints`), se trata de un modelo base orientado a experimentacion con dinamicas de entrenamiento, no de un modelo afinado para instrucciones ni para conversacion. La informacion publica disponible es minima: no se especifican arquitectura, contexto ni datos de entrenamiento.
+`namuguru/model-1b-base` es un modelo de lenguaje de tipo base (sin ajuste fino supervisado ni alineamiento) desarrollado por el usuario namuguru y publicado en Hugging Face. Con 1.009.659.904 parametros segun los pesos en safetensors, se trata de un transformer decoder-only de la familia Llama orientado a experimentacion con dinamica de entrenamiento (training dynamics), no a uso en produccion. El modelo esta entrenado exclusivamente en ingles y su dataset de preentrenamiento es `namuguru/canopy`.
 
-El modelo aparece etiquetado unicamente en ingles y con licencia `other`, ademas de estar sujeto a acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargar los pesos. En el momento de redactar esta ficha no registra descargas ni likes, lo que sugiere un lanzamiento muy reciente o de circulacion limitada.
+Su relevancia es limitada y muy especifica: el repositorio esta disenado como una coleccion de checkpoints intermedios de preentrenamiento para estudiar la evolucion de las representaciones y las metricas durante el entrenamiento, con integracion de TensorBoard. No es un modelo pensado para inferencia general, atencion al cliente ni generacion de codigo en produccion. El acceso esta restringido (gated) y la licencia figura como "other", lo que obliga a revisar las condiciones antes de cualquier uso.
 
-Su relevancia practica es acotada: encaja mas como artefacto de investigacion sobre evolucion de checkpoints durante el preentrenamiento que como modelo listo para produccion. Cualquier evaluacion seria requerira acceso al repositorio y a la model card completa, no disponible en la informacion proporcionada.
+El modelo tiene 8 descargas y 0 likes en el momento de redactar esta ficha, y no dispone de pipeline declarado en Hugging Face. El tamano del repositorio (4049,8 GB) sugiere que contiene multiples checkpoints completos ademas de los pesos finales, lo que explica un peso tan elevado para un modelo de 1B parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only por el tamano y el sufijo `base`, sin confirmar) |
-| Parametros totales | aproximadamente 1.000 millones (inferido del identificador `1b`) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (familia Llama, segun tags) |
+| Parametros totales | 1.009.659.904 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | other |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | en (ingles) |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | safetensors |
+| Dataset de entrenamiento | namuguru/canopy |
+| Pipeline declarado | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna en los metadatos disponibles. Las etiquetas `pretraining`, `training-dynamics` y `checkpoints` indican que el repositorio esta pensado para estudiar la evolucion del modelo a lo largo del preentrenamiento, probablemente publicando varios puntos de control intermedios. No hay datos sobre numero de tokens, composicion del corpus, uso de RLHF/DPO ni innovaciones tecnicas (atencion lineal, decodificacion especulativa, etc.).
+La informacion disponible indica que se trata de un modelo de arquitectura Llama (tag `llama`), es decir, un transformer decoder-only con atencion causal. No se documentan en la model card publica detalles sobre el numero de capas, dimensiones ocultas, numero de cabezas de atencion ni la funcion de activacion, por lo que estos datos deben considerarse no disponibles. Tampoco se especifica si emplea atencion con RoPE, GQA u otras variantes propias de la familia Llama.
 
-Tampoco se especifica si el modelo emplea un tokenizador propio, si usa RMSNorm, SwiGLU, RoPE o cualquier otro componente habitual en transformers modernos de esta escala. Toda esta informacion debe considerarse no disponible hasta consultar la model card en el repositorio gated.
+El entrenamiento es de preentrenamiento puro sobre el dataset `namuguru/canopy`, sin que la informacion proporcionada indique si hubo fases posteriores de SFT, RLHF o DPO. Los tags `tensorboard`, `pretraining`, `training-dynamics` y `checkpoints` apuntan a que el objetivo del repositorio es registrar la evolucion del entrenamiento y publicar estados intermedios del modelo. No se dispone del numero de tokens de entrenamiento, la composicion del corpus ni detalles sobre la innovacion tecnica empleada.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, propia de un modelo base sin afinado instructivo.
-- Continuacion de texto y modelado de lenguaje en ingles.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles segun los metadatos.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
-- No se documenta el uso de etiquetas think ni de modos de pensamiento extendido.
+- Generacion de texto autoregresiva basica, limitada al ingles.
+- Capacidad de continuacion de texto y modelado del lenguaje, propia de un modelo base sin instrucciones.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, vision ni audio.
+- Capacidad multilingue limitada al ingles segun el campo de idiomas.
+- Utilidad principal: servir como objeto de estudio de dinamica de entrenamiento y como base para experimentos de investigacion.
 
 ## Casos de uso
 
-- Investigacion sobre dinamicas de entrenamiento: el modelo y sus checkpoints permiten estudiar como evolucionan las representaciones y la perplejidad a lo largo del preentrenamiento, comparando estados intermedios.
-- Experimentos de scaling laws a escala 1B: util como punto de referencia para validar curvas de perdida frente a modelos de mayor y menor tamano en el mismo corpus.
-- Fine-tuning academico: sirve como base para tareas de clasificacion, analisis de sentimiento o extraccion de informacion en ingles tras un ajuste supervisado, dado su tamano manejable.
-- Generacion de texto controlada en ingles: continuacion de documentos, resumenes extractivos o generacion de borradores donde no se requiere instruction following estricto.
-- Destilacion y comparativas: al ser un base de 1B, puede emplearse como alumno o profesor en pipelines de destilacion frente a modelos mayores.
-- Reproducibilidad de estudios: si el repositorio incluye checkpoints intermedios, facilita replicar analisis de entrenamiento (loss spikes, grokking, emergencia de capacidades) en un entorno controlado.
-- Evaluacion de tecnicas de cuantizacion: una vez disponibles los pesos, es un candidato razonable para medir degradacion de calidad al pasar a 8 o 4 bits en GPUs de consumo.
+- Investigacion sobre dinamica de entrenamiento: el repositorio incluye checkpoints intermedios y logs de TensorBoard, lo que permite analizar como evolucionan las representaciones y las perdidas a lo largo del preentrenamiento. Es el uso para el que el autor parece haberlo disenado.
+- Experimentos de destilacion o inicializacion: al ser un modelo base de 1B, puede servir como punto de partida para ajustes finos controlados en entornos academicos, siempre que la licencia "other" lo permita.
+- Estudio de sesgos y comportamientos emergentes en modelos base: al no estar alineado, es util para analizar que tipo de continuaciones produce un modelo preentrenado en crudo antes de aplicar SFT o RLHF.
+- Reproducibilidad de pipelines de preentrenamiento: los checkpoints publicados permiten reproducir curvas de entrenamiento y comparar configuraciones de hiperparametros.
+- Benchmarking interno de tecnicas de evaluacion: sirve como referencia de un modelo base pequeno en ingles para calibrar suites de evaluacion propias.
+- Docencia y formacion: util para explicar en cursos o talleres como se estructura un repositorio de preentrenamiento con checkpoints y TensorBoard, dado su caracter didactico.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica 4-6 GB para contextos moderados.
-- VRAM estimada en cuantizacion 8 bits: aproximadamente 1-1,5 GB de pesos; en 4 bits, en torno a 0,6-0,8 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) es suficiente; en datacenter, A100 o H100 no son necesarias salvo para entrenamiento o fine-tuning a gran escala.
-- Cabe holgadamente en GPU consumer, incluidas GPUs de portatil con 6-8 GB.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM y TGI son viables una vez convertidos los pesos a los formatos correspondientes (GGUF, safetensors). No se confirma que el repositorio incluya conversiones listas.
-- Latencia y throughput estimados: no disponibles; a 1B de parametros se espera un throughput alto en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16: aproximadamente 2 GB solo para pesos (1.009.659.904 parametros x 2 bytes), mas overhead de activaciones y cache KV.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 1 GB para pesos, aunque no se publican cuantizaciones oficiales.
+- VRAM estimada en cuantizacion de 4 bits: en torno a 0,5 GB para pesos, igualmente sin artefactos oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente para inferencia en fp16; para entrenamiento o fine-tuning se recomienda A100 o H100 por el coste de memoria de los optimizadores.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM para inferencia en fp16.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM y TGI son compatibles en teoria con la arquitectura Llama, pero al no publicarse cuantizaciones ni configuracion de tokenizer verificada, su uso requeriria conversion manual y validacion previa.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| namuguru/model-1b-base | ~1B | no disponible | other | gated |
-| TinyLlama 1.1B | 1,1B | 2048 tokens | Apache 2.0 | publica |
-| Llama 3.2 1B | 1,2B | 128k tokens | Llama 3.2 Community License | publica |
-| Qwen2.5 0.5B / 1.5B | 0,5B / 1,5B | 32k tokens | Apache 2.0 (0.5B) / Qwen License (1.5B) | publica |
+| namuguru/model-1b-base | 1,01B | no disponible | other (gated) | Hugging Face, acceso restringido |
+| TinyLlama-1.1B | 1,1B | 2048 tokens | Apache 2.0 | Hugging Face, abierto |
+| Llama 3.2 1B | 1,24B | 128k tokens | Llama 3.2 Community License | Hugging Face, gated |
+| Qwen2.5-1.5B | 1,54B | 32k tokens | Apache 2.0 (mayoria de variantes) | Hugging Face, abierto |
 
-La comparativa se limita a parametros y disponibilidad porque no hay datos de rendimiento del modelo evaluado. Frente a TinyLlama, Llama 3.2 1B o Qwen2.5, el modelo de namuguru no ofrece informacion publica sobre contexto, benchmarks ni formato de pesos, lo que dificulta una comparacion tecnica rigurosa.
+La comparativa se limita a parametros, contexto y licencia porque no hay benchmarks publicados para `namuguru/model-1b-base`. Frente a TinyLlama, Llama 3.2 1B o Qwen2.5-1.5B, el modelo de namuguru no ofrece garantias de calidad, alineamiento ni soporte documentado, y su licencia "other" con acceso restringido lo hace menos adecuado para produccion.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en entornos automatizados o de investigacion abierta.
-- Licencia `other` sin texto visible en los metadatos: es imprescindible revisar los terminos antes de cualquier uso comercial.
-- Modelo base sin afinado instructivo: no sigue instrucciones de forma fiable y no debe desplegarse en atencion al cliente ni en tareas conversacionales sin fine-tuning previo.
-- Solo ingles: inadecuado para produccion en castellano u otros idiomas sin adaptacion.
-- Riesgo elevado de alucinacion y de generar contenido sesgado o toxico, habitual en modelos base entrenados con corpus web sin filtrado documentado.
-- Ausencia de informacion sobre datos de entrenamiento: imposibilita evaluar sesgos, contaminacion de benchmarks o cumplimiento normativo.
-- Sin benchmarks publicados: no se puede verificar su calidad frente a alternativas consolidadas de la misma escala.
-- El identificador y la fecha de creacion (2026) sugieren un proyecto muy reciente; la ausencia de descargas y likes indica falta de validacion por la comunidad.
+- Modelo base sin alineamiento: no sigue instrucciones de forma fiable y puede generar contenido inapropiado, sesgado o incoherente.
+- Riesgo elevado de alucinacion: al no haber pasado por SFT ni RLHF, no hay mecanismo documentado de mitigacion.
+- Solo ingles: no se documenta soporte de otros idiomas, incluido el castellano.
+- Licencia "other" con acceso gated: es imprescindible revisar las condiciones en Hugging Face antes de cualquier uso, incluido el comercial.
+- Sin benchmarks publicados: no hay evidencia de rendimiento frente a alternativas.
+- Sin cuantizaciones oficiales ni tokenizer documentado: el despliegue en llama.cpp, Ollama o vLLM requiere trabajo adicional de conversion y validacion.
+- Repositorio de 4049,8 GB: la descarga completa es inviable para la mayoria de entornos; conviene descargar solo los archivos necesarios.
+- Fecha de creacion futura (2026-12-09) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
+- Sin pipeline declarado ni model card detallada: la informacion tecnica disponible es minima y no permite garantizar un comportamiento en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/namuguru/model-1b-base
-- Dataset asociado (segun tags): https://huggingface.co/datasets/namuguru/datasets
+- Hugging Face: https://huggingface.co/namuguru/model-1b-base
+- Dataset de entrenamiento: https://huggingface.co/datasets/namuguru/canopy
 - No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

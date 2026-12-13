@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Ta7ki-Tounsi-12B-GGUF es una publicacion de cuantizaciones estaticas del modelo Ta7ki-Tounsi-12B, desarrollado originalmente por ESPRIT-Group. El repositorio lo mantiene mradermacher, un autor habitual en la comunidad de cuantizacion GGUF, y su funcion es ofrecer versiones comprimidas del modelo original listas para su uso en herramientas de inferencia local como llama.cpp u Ollama. El nombre sugiere un enfoque en dialecto tunecino (Tounsi), aunque la model card no proporciona documentacion adicional al respecto.
+Ta7ki-Tounsi-12B es un modelo de lenguaje conversacional de aproximadamente 11.900 millones de parametros, desarrollado originalmente por ESPRIT-Group y distribuido en formato GGUF por mradermacher. Su proposito es cubrir el arabe tunecino (derja) y el arabizi, variedades de bajo recursos y escasa representacion en los grandes modelos multilingues, manteniendo competencia en arabe estandar, frances e ingles. Se construye sobre una base de arquitectura tipo Gemma (etiqueta gemma-4 en la model card) y se afina mediante ORPO (Odds Ratio Preference Optimization) para el formato conversacional.
 
-La informacion disponible es muy limitada: la model card se reduce a metadatos de generacion de cuantizaciones y a la referencia al modelo base. No se detallan la arquitectura, el entrenamiento, los idiomas ni la licencia. El dato de parametros reportado por Hugging Face (52.379.904) resulta inconsistente con la denominacion "12B" del modelo, por lo que debe tratarse con cautela y verificar en el repositorio original.
+La relevancia de este modelo radica en su especializacion: la mayoria de los LLM disponibles tratan el arabe tunecino como una variante marginal del arabe estandar, con resultados pobres en registro coloquial, code-switching y transcripcion latinizada (arabizi). Ta7ki-Tounsi aborda ese hueco con un entrenamiento preferencial orientado a chat. El repositorio GGUF facilita su despliegue en entornos con recursos limitados mediante llama.cpp y derivados.
 
-A pesar de la escasez de datos, la existencia de hasta doce variantes de cuantizacion (desde Q2_K hasta F16) indica que el modelo esta pensado para desplegarse en un rango amplio de hardware, desde equipos con poca VRAM hasta estaciones de trabajo con GPU dedicadas.
+Esta ficha documenta la version cuantizada de mradermacher, que ofrece un abanico de cuantizaciones estaticas (desde Q2_K hasta Q8_0) mas suplementos multimodales mmproj, lo que permite ajustar el consumo de memoria entre aproximadamente 5 GB y 13 GB segun la variante elegida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 52.379.904 (segun Hugging Face; inconsistente con la denominacion "12B") |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (base Gemma, segun etiqueta gemma-4 de la model card) |
+| Parametros totales | 11.907.350.576 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible (el nombre sugiere arabe tunecino) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj-f16 y mmproj-Q8_0 |
+| Idiomas soportados | aeb (arabe tunecino), ar, fr, en |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | GGUF (original en safetensors via ESPRIT-Group/Ta7ki-Tounsi-12B) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Ta7ki-Tounsi-12B en la documentacion proporcionada. La model card del repositorio GGUF unicamente indica que se trata de cuantizaciones estaticas del modelo original alojado en ESPRIT-Group/Ta7ki-Tounsi-12B, generadas con un proceso de conversion desde formato Hugging Face (convert_type: hf) y con cuantizacion de tensores de salida activada (output_tensor_quantised: 1).
+El modelo parte de una arquitectura transformer de tipo Gemma, segun la etiqueta gemma-4 presente en la model card, con 11.900 millones de parametros. El ajuste conversacional se realizo mediante ORPO, un metodo de alineacion que combina el ajuste supervisado y la optimizacion de preferencias en una sola etapa sin necesidad de un modelo de recompensa separado. Esta eleccion es coherente con un objetivo de chat en un idioma de bajos recursos, donde el volumen de datos de preferencias suele ser limitado.
 
-Tampoco se detallan los datos de entrenamiento, el numero de tokens, la composicion del corpus ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Toda esta informacion deberia consultarse en el repositorio del modelo base.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni el proceso de recopilacion de datos en derja y arabizi. La model card del repositorio cuantizado no incluye esos detalles y solo remite al modelo base. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La presencia de archivos mmproj sugiere capacidades multimodales (entrada de imagen) en el modelo base, aunque no se detalla su alcance.
 
 ## Capacidades
 
-- Generacion de texto en arabe tunecino (inferido del nombre del modelo; no confirmado en la documentacion).
-- Capacidades conversacionales multturno: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Vision o audio: no disponible.
+- Generacion de texto conversacional en arabe tunecino (derja), arabe estandar, frances e ingles.
+- Manejo de arabizi, la transliteracion latinizada del arabe tunecino usada en mensajes y redes sociales.
+- Code-switching entre frances, arabe y derja, frecuente en el registro coloquial tunecino.
+- Formato de chat optimizado mediante ORPO.
+- Soporte multimodal potencial a traves de los suplementos mmproj (entrada de imagen), aunque no se documenta su alcance exacto.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Modo thinking explicito: no disponible; la model card no menciona etiquetas think.
 
 ## Casos de uso
 
-- Procesamiento de lenguaje natural en dialecto tunecino: si el modelo cumple lo que su nombre indica, podria emplearse para tareas de comprension y generacion de texto en arabe tunecino, un dialecto con escasa representacion en modelos generalistas.
-- Despliegue en hardware de consumo: las variantes Q4_K_M y Q4_K_S permiten ejecutar el modelo en GPU de gama media o incluso en CPU con llama.cpp, lo que facilita prototipos locales sin infraestructura dedicada.
-- Investigacion linguistica sobre dialectos arabes: el modelo puede servir como base para experimentos de analisis morfologico o traduccion en variantes del arabe poco cubiertas.
-- Generacion de contenido localizado: redaccion de textos adaptados al registro y vocabulario tunecino para aplicaciones culturales o educativas.
-- Chatbots de atencion al ciudadano en Tunez: si el modelo rinde adecuadamente en Tounsi, podria integrarse en asistentes conversacionales orientados a usuarios tunecinos.
-- Fine-tuning posterior: las cuantizaciones Q8_0 y F16 permiten servir como punto de partida para ajuste fino o evaluacion comparativa frente al modelo original.
-
-En todos los casos, la idoneidad concreta no puede confirmarse sin documentacion adicional del modelo base.
+- Atencion al cliente en Tunez: el modelo puede gestionar conversaciones multi-turno en derja y arabizi, adaptandose al registro coloquial del usuario, algo que los modelos multilingues genericos rara vez consiguen con fluidez.
+- Moderacion de contenido en redes sociales: clasificacion y comprension de mensajes escritos en arabizi y derja, variedades que los filtros entrenados solo en arabe estandar suelen pasar por alto.
+- Traduccion asistida derja-frances-ingles: util para organizaciones que necesitan convertir comunicaciones informales tunecinas a idiomas de trabajo, manteniendo el sentido del registro coloquial.
+- Asistentes conversacionales locales: al estar disponible en GGUF desde 4,9 GB (Q2_K), puede desplegarse en estaciones de trabajo sin GPU dedicada o con GPU de consumo mediante llama.cpp u Ollama.
+- Investigacion en PLN de bajos recursos: sirve como linea base afinada para experimentos sobre dialectos arabes, evaluacion de arabizi y estudios de code-switching.
+- Generacion de dialogos sinteticos: produccion de corpus conversacionales en derja para aumentar datasets de entrenamiento de otros sistemas, con la advertencia de revisar sesgos y calidad.
+- Prototipado de chatbots para pymes tunecinas: el coste de inferencia en cuantizaciones Q4 es bajo y el modelo cabe en una unica GPU de consumo, lo que facilita pilotos sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
@@ -56,27 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision, ya que el numero de parametros reportado (52 millones) no concuerda con la denominacion "12B". Si el modelo tuviera realmente 12.000 millones de parametros, una cuantizacion Q4_K_M ocuparia aproximadamente 7 GB y F16 unos 24 GB.
-- GPU recomendadas: no disponible. Para un modelo de 12B en Q4, una RTX 3060 de 12 GB o superior seria suficiente; en F16 se requeriria una A100 de 40 GB o similar.
-- Compatibilidad con GPU de consumo: probable en cuantizaciones Q4 y Q5 si el modelo es de 12B; no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (pesos mas overhead de contexto): Q2_K ~5 GB, Q4_K_M ~7,5 GB, Q6_K ~10 GB, Q8_0 ~13 GB; anadir margen para la cache KV segun la longitud de contexto.
+- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para Q6_K y Q8_0 con contexto amplio; RTX 4060 Ti 16 GB o RTX 4070 Ti Super para Q4_K_M; A100/H100 solo justificables para servir muchas peticiones concurrentes.
+- Cabe en GPU de consumo: si, desde Q2_K en GPUs de 6-8 GB (con contexto corto) hasta Q8_0 en GPUs de 16-24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; los archivos mmproj permiten inferencia multimodal en llama.cpp. Para el modelo original en safetensors, transformers y vLLM (sujeto a soporte de la arquitectura Gemma correspondiente).
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen de la cuantizacion, el hardware y el backend.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables en la misma categoria (modelos especializados en dialectos arabes) para establecer una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Idiomas foco | Licencia | Formato |
+|---|---|---|---|---|---|
+| Ta7ki-Tounsi-12B (este) | 11,9 B | no disponible | aeb, ar, fr, en | CC BY-NC-SA 4.0 | GGUF, safetensors |
+| Modelos Gemma base de tamano similar | ~12 B (segun familia) | no disponible | multilingue general | licencia Gemma | safetensors, GGUF |
+| LLM multilingues genericos de ~7-13 B | 7-13 B | variable | multilingue general | variable | variable |
+
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas. La comparativa se limita a parametros y licencia; para una evaluacion de calidad en derja seria necesario consultar la model card del modelo base (ESPRIT-Group/Ta7ki-Tounsi-12B), no incluida en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta especificada en la documentacion disponible; no debe asumirse uso comercial permitido sin consultar el repositorio original.
-- El numero de parametros reportado por Hugging Face (52,4 millones) es incompatible con la denominacion "12B" del modelo, lo que sugiere un posible error en los metadatos o una discrepancia entre el nombre y el contenido real del repositorio.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni calidad de las respuestas.
-- No se confirma la cobertura idiomatica real; el nombre sugiere arabe tunecino, pero podria tratarse de un modelo multilingue o con otro enfoque.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no existe validacion comunitaria.
-- Al ser una cuantizacion, puede haber perdida de calidad respecto al modelo original, especialmente en las variantes Q2_K y Q3.
-- La fecha de creacion indicada (2026-12-10) es futura respecto a la fecha habitual de publicacion, lo que conviene verificar.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial sin autorizacion expresa; cualquier obra derivada debe compartirse bajo la misma licencia.
+- Riesgo de alucinacion inherente a los modelos de 12 B, especialmente en temas factuales y en variedades de bajos recursos con menos datos de entrenamiento.
+- Posibles sesgos derivados de los datos de entrenamiento, no documentados en la informacion disponible.
+- Longitud de contexto no especificada; conviene validarla empiricamente antes de usarla en produccion con conversaciones largas.
+- El alcance real de las capacidades multimodales (mmproj) no esta documentado; no asumir vision robusta sin pruebas.
+- No se documentan capacidades de tool calling ni de agente; no recomendable para pipelines que dependan de ellas sin validacion previa.
+- Al ser una cuantizacion, las variantes de baja precision (Q2_K, Q3_K_S) degradan la calidad; para produccion se recomienda Q4_K_M o superior.
+- El modelo esta especializado en un dialecto concreto; su rendimiento fuera del dominio tunecino puede ser inferior al de modelos generalistas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Ta7ki-Tounsi-12B-GGUF
 - Modelo base: https://huggingface.co/ESPRIT-Group/Ta7ki-Tounsi-12B
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Ta7ki-Tounsi-12B-i1-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Ta7ki-Tounsi-12B-GGUF
+- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

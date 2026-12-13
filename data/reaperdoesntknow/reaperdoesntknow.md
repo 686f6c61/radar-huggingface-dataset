@@ -2,13 +2,13 @@
 
 ## Resumen
 
-El identificador `reaperdoesntknow/reaperdoesntknow` corresponde al perfil de usuario de Roy C, un investigador independiente de ML y red-teamer de IA que publica modelos de lenguaje pequeños de peso abierto. No se trata de un modelo en sí, sino de la página de autor dentro de Hugging Face. Según su README, Roy C ha publicado más de 50 checkpoints públicos, con cuantización GGUF para despliegue en edge, y ha sido referenciado por terceros como mradermacher para re-hosting independiente.
+`reaperdoesntknow/reaperdoesntknow` es un repositorio de Hugging Face publicado por el usuario `reaperdoesntknow` que, segun la informacion disponible, no contiene una model card tecnica de un modelo de lenguaje concreto, sino una pagina de presentacion de la division de investigacion "Convergent Intelligence — Research Division" del autor Roy C. El contenido describe su actividad como investigador independiente de ML y red-teamer, con mas de 50 checkpoints open-weight publicados, pipelines de destilacion sobre bases Qwen3, Gemma y LFM2.5, y escaleras completas de cuantizacion GGUF para despliegue en edge.
 
-Su trabajo se centra en tres líneas: destilación sobre bases como Qwen3, Gemma y LFM2.5; arquitecturas de autocrítica (explorar → examinar → responder) y variantes de investigación sin censura; y un framework matemático llamado Discrepancy Calculus. También menciona una metodología propia, "structure over scale", orientada a extraer capacidad de modelos sub-2B. Aunque el perfil no ofrece especificaciones técnicas del modelo con este ID, sí enlaza a proyectos concretos como Qwen3.5-0.8-Cyber-GGUF, TopologicalQwen y la colección DistilQwen.
+El repositorio no documenta arquitectura, numero de parametros, longitud de contexto ni datos de entrenamiento del propio artefacto alojado bajo ese ID. Los unicos metadatos disponibles son los de Hugging Face: 0 descargas, 2 likes, region `us`, sin pipeline declarado, sin licencia indicada y sin idiomas especificados. Las fechas de creacion (2026-08-03) y ultima actualizacion (2026-12-13) figuran en los metadatos.
 
-## Especificaciones técnicas
+Por tanto, esta ficha describe lo que el autor declara en su model card (metodologia, lineas de trabajo y modelos destacados) y marca explicitamente como "no disponible" todo dato tecnico del checkpoint que no aparece en la informacion proporcionada. No debe interpretarse como una ficha de un modelo evaluable en produccion.
 
-No se dispone de datos técnicos para el identificador `reaperdoesntknow/reaperdoesntknow`, ya que corresponde a un perfil de usuario y no a un modelo con ficha técnica publicada.
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
@@ -16,22 +16,35 @@ No se dispone de datos técnicos para el identificador `reaperdoesntknow/reaperd
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | el autor declara escaleras completas de cuantizacion GGUF para modelos de su coleccion; no se especifican niveles concretos para este repositorio |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el autor menciona GGUF para otros repositorios de su coleccion) |
 
 ## Arquitectura y entrenamiento
 
-No existe información pública sobre la arquitectura, datos de entrenamiento o innovaciones técnicas específicas para el identificador `reaperdoesntknow/reaperdoesntknow`. El README del autor menciona de forma general que emplea pipelines de destilación sobre bases como Qwen3, Gemma y LFM2.5, y que aplica una metodología propia denominada "structure over scale" para modelos sub-2B. También describe arquitecturas de autocrítica (explore → examine → respond) y un framework matemático en fase de investigación llamado Discrepancy Calculus, pero sin detallar parámetros concretos ni datasets. Estos datos corresponden a los proyectos del autor, no a este identificador en particular.
+No se proporciona informacion sobre la arquitectura del checkpoint alojado en este repositorio. La model card describe la metodologia general del autor, denominada "structure over scale", orientada a extraer capacidad de modelos por debajo de 2B parametros en lugar de aumentar el numero de parametros. Segun el texto, los pipelines de destilacion se aplican sobre bases Qwen3, Gemma y LFM2.5, con variantes "uncensored" de investigacion y arquitecturas de autocrítica con el esquema explore → examine → respond.
+
+El autor menciona tambien un marco matematico propio, "Discrepancy Calculus", descrito como teoria de la medida para modelar la estructura que el entrenamiento estandar difumina, y lo situa en fase de investigacion. No hay datos sobre volumen de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones de inferencia (decodificacion especulativa, atencion lineal, etc.) para este repositorio concreto.
 
 ## Capacidades
 
-No disponible. El perfil no describe capacidades específicas para el identificador `reaperdoesntknow/reaperdoesntknow`. En sus proyectos enlazados, el autor menciona modelos con capacidades de razonamiento, autocrítica y variantes sin censura, pero no se pueden atribuir a este ID concreto.
+- No se documentan capacidades verificables del checkpoint alojado en este ID.
+- El autor declara experiencia en destilacion de modelos pequenos (sub-2B) sobre bases Qwen3, Gemma y LFM2.5, lo que sugiere generacion de texto en esos derivados, no necesariamente en este repositorio.
+- Menciona arquitecturas de autocrítica (explore → examine → respond) en su linea de trabajo, sin detallar si este checkpoint las implementa.
+- Menciona variantes "uncensored" de investigacion con eliminacion de guardarrailes, presentadas como material de red-teaming.
+- No se especifican soporte de tool calling, capacidades de agente, multilingüismo ni modos especiales (thinking, vision, audio) para este repositorio.
+- No se mencionan etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-No disponible. Al no tratarse de un modelo con especificaciones publicadas, no es posible proponer casos de uso concretos para este identificador. Los proyectos del autor, como los modelos GGUF cuantizados, podrían orientarse a despliegue en edge, pero no hay información suficiente para este ID.
+- Evaluacion de la ficha y del repositorio: dado que no hay datos tecnicos ni licencia, el uso realista inmediato es inspeccionar el repositorio y contactar con el autor antes de cualquier integracion.
+- Red-teaming y evaluacion de fallos: el autor declara que su trabajo de eliminacion de guardarrailes es el mismo conjunto de competencias que se usa en red-teaming; sus variantes podrian emplearse en ejercicios de evaluacion adversarial, siempre que la licencia lo permita (no disponible).
+- Investigacion sobre destilacion de modelos pequenos: los pipelines declarados sobre Qwen3, Gemma y LFM2.5 pueden servir de referencia metodologica para experimentos de destilacion en el rango sub-2B.
+- Despliegue en edge con GGUF: los modelos de la coleccion del autor, no necesariamente este, se distribuyen con cuantizacion GGUF para entornos con recursos limitados; util para prototipos en CPU o GPUs de gama baja.
+- Re-hosting independiente: el autor indica que terceros cuantizadores como mradermacher re-alojan sus checkpoints, lo que facilita la replicacion y la comparacion entre cuantizaciones.
+- Estudio de marcos teoricos: los papers enlazados ("Structure Over Scale", "Three Teachers to Dual Cognition") pueden usarse como material de lectura para investigacion sobre estructura y destilacion, sin implicar uso del checkpoint.
+- Contratacion de servicios de evaluacion: el autor declara disponibilidad para trabajos de red-team, evaluacion y ML open-weight a traves de convergentintel.com.
 
 ## Benchmarks y rendimiento
 
@@ -39,27 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No disponible. No hay datos sobre VRAM, GPUs recomendadas, latencia o throughput para este identificador. Los modelos del autor suelen ser pequeños y cuantizados, pero no se puede confirmar para este caso.
+- VRAM estimada para inferencia: no disponible (no se conoce el tamano del modelo).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el autor menciona GGUF para su coleccion, lo que abriria la puerta a llama.cpp u Ollama, pero no se confirma para este repositorio.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe información técnica que permita comparar este identificador con otros modelos.
+No disponible. No se conocen parametros, contexto ni rendimiento de este repositorio, por lo que no es posible establecer una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El identificador `reaperdoesntknow/reaperdoesntknow` no es un modelo, sino un perfil de usuario en Hugging Face. No contiene ficha técnica, pesos ni documentación de modelo.
-- No se puede evaluar sesgos, riesgo de alucinación o limitaciones de contexto al no existir datos.
-- El autor menciona en su README la publicación de variantes "uncensored" (sin censura) y trabajo de red-teaming, lo que implica que algunos de sus modelos podrían no tener restricciones de seguridad estándar. Sin embargo, esto no aplica directamente a este identificador.
-- La licencia no está especificada, por lo que no se puede confirmar si los modelos asociados permiten uso comercial.
-- Para producción, se recomienda consultar directamente los repositorios de modelos específicos publicados por el autor (por ejemplo, Qwen3.5-0.8-Cyber-GGUF, TopologicalQwen o la colección DistilQwen).
+- Ausencia total de especificaciones tecnicas: sin arquitectura, parametros, contexto ni formato de pesos declarados.
+- Licencia no disponible: no puede asumirse uso comercial ni redistribucion.
+- Idiomas no declarados: riesgo de comportamiento inconsistente fuera del idioma de entrenamiento, que se desconoce.
+- Riesgo de alucinacion: no evaluable sin benchmarks ni model card tecnica.
+- El repositorio parece ser una pagina de presentacion de autor y no un modelo documentado; conviene verificar que el artefacto contiene pesos utilizables.
+- El autor declara variantes "uncensored" con guardarrailes eliminados: no aptas para produccion orientada a usuarios finales sin capas de seguridad adicionales.
+- Cero descargas y dos likes: sin validacion comunitaria que respalde la calidad del artefacto.
+- Los papers y afirmaciones metodologicas son del propio autor y estan en fase de investigacion; no hay replicacion independiente documentada en la informacion disponible.
 
 ## Enlaces
 
-- Perfil de Hugging Face: https://huggingface.co/reaperdoesntknow/reaperdoesntknow
-- Colección Shepherd: https://huggingface.co/collections/reaperdoesntknow/shepherd
-- Página de análisis de seguridad (Palo Alto Networks): https://insights-db.paloaltonetworks.com/models/reaperdoesntknow/Discovery/0c82bdc00a8a796e74c1bd00db7fe0d8bf2d235f/versions
-- Página de análisis de seguridad (Protect AI): https://protectai.com/insights/models/reaperdoesntknow/Discovery/a35b9c7a8dd1e7c65b85c660f0bbace9820d8701/overview
-- Modelo DistilQwen3-1.7B-uncensored en FriendliAI: https://friendli.ai/models/reaperdoesntknow/DistilQwen3-1.7B-uncensored
+- Repositorio en Hugging Face: https://huggingface.co/reaperdoesntknow/reaperdoesntknow
+- Modelo destacado Qwen3.5-0.8-Cyber-GGUF: https://huggingface.co/reaperdoesntknow/Qwen3.5-0.8-Cyber-GGUF
+- Modelo destacado TopologicalQwen: https://huggingface.co/reaperdoesntknow/TopologicalQwen
+- Coleccion DistilQwen: https://huggingface.co/collections/reaperdoesntknow/distilqwen-69bf40ec669117e3f069ef1c
 - Paper "Structure Over Scale": https://doi.org/10.57967/hf/8165
 - Paper "Three Teachers to Dual Cognition": https://doi.org/10.57967/hf/8184
-- Sitio web del autor: https://convergentintel.com
+- Sitio del autor: https://convergentintel.com
+- Perfil de cuantizador externo mencionado: https://huggingface.co/mradermacher

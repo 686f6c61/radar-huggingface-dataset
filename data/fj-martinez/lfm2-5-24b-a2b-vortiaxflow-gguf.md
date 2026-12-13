@@ -2,91 +2,96 @@
 
 ## Resumen
 
-LFM2.5-24B-A2B-VortiaxFlow-GGUF es un empaquetado especializado del modelo LFM2.5-24B-A2B de Liquid AI, preparado por FJ-Martinez para su uso con Vortiax Flow, un fork de llama.cpp que implementa streaming de expertos MoE desde el SSD del dispositivo. El objetivo es ejecutar un modelo MoE de aproximadamente 24.000 millones de parametros totales (unos 2.000 millones activos) en un iPhone de forma totalmente offline, superando la limitacion de memoria que iOS impone a las aplicaciones. Segun la model card, alcanza unos 58 tokens por segundo en un iPhone 18 Pro Max con 12 GB de RAM.
+LFM2.5-24B-A2B-VortiaxFlow-GGUF es un reempaquetado del modelo LFM2.5-24B-A2B de Liquid AI, un transformer MoE de aproximadamente 24.000 millones de parámetros totales con unos 2.000 millones activos por token, preparado específicamente para ejecutarse en dispositivos iOS mediante streaming de expertos desde el SSD. Lo publica el usuario FJ-Martinez y parte de la cuantización dinámica UD-IQ2_XXS de Unsloth, sin recuantizar los pesos.
 
-El modelo base emplea una arquitectura hibrida de 40 capas: 30 de convolucion corta y 10 de atencion, con las capas 0-1 densas y el resto MoE con 64 expertos y 4 activos por token (sin experto compartido). El repositorio no re-cuantiza los pesos: parte de la cuantizacion Unsloth Dynamic UD-IQ2_XXS, reordena los tensores (residentes primero, expertos enrutados al final) y anade tres predictores aprendidos que anticipan que expertos se necesitaran en las capas siguientes para precargarlos desde el SSD.
+La relevancia del artefacto no está en el modelo base sino en el formato: reordena los tensores para que los pesos residentes se mapeen en memoria y los expertos enrutados se lean bajo demanda, y añade tres predictores de expertos entrenados que anticipan qué expertos necesitará el modelo en las siguientes capas. El autor reporta 58 tokens por segundo de generación en un iPhone 18 Pro Max con 12 GB de RAM, un dispositivo donde el modelo completo no cabe en la memoria que iOS concede a una aplicación.
 
-La relevancia de esta ficha es doble: por un lado ilustra una tecnica emergente de despliegue on-device para modelos MoE de gran tamano; por otro, es un artefacto muy especifico que requiere un motor propietario aun no publicado (Vortiax Flow) y la app Zion, tambien sin lanzar. No es compatible con llama.cpp estandar.
+La arquitectura del modelo base combina 40 capas (30 de convolución corta y 10 de atención), con las dos primeras capas densas y el resto MoE con 64 expertos y 4 activos sin experto compartido. El motor Vortiax Flow, un fork de llama.cpp con streaming de expertos, no se ha publicado todavía, lo que limita el uso práctico del repositorio por ahora.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE (30 capas de convolucion corta + 10 de atencion; capas 0-1 densas, resto MoE con 64 expertos) |
-| Parametros totales | 23.999.899.792 (~24B) |
-| Parametros activos | ~2B (4 expertos activos de 64, sin experto compartido) |
+| Arquitectura | Transformer híbrido (convolución corta + atención) con capas MoE; 40 capas (30 short convolution, 10 attention) |
+| Parámetros totales | 23.999.899.792 (~24B) |
+| Parámetros activos | ~2B (4 de 64 expertos por capa, sin experto compartido) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Unsloth Dynamic UD-IQ2_XXS (sin re-cuantizar); routers almacenados en bf16 con valores identicos al F32 original |
+| Tipos de cuantización | Unsloth Dynamic UD-IQ2_XXS (sin recuantizar); routers en bf16; predictores en f16 convertidos a q8_0 al cargar |
 | Idiomas soportados | no disponible |
 | Licencia | LFM Open License v1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (fichero `LFM2.5-24B-A2B-UD-IQ2_XXS-VortiaxFlow.gguf`, 7,50 GB); predictores tambien en VPR1 f16 y safetensors F16 |
+| Formato de pesos | GGUF (archivo `LFM2.5-24B-A2B-UD-IQ2_XXS-VortiaxFlow.gguf`, 7,50 GB) + predictores en `.vpr` y safetensors f16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base LFM2.5-24B-A2B combina capas de convolucion corta y de atencion en un esquema hibrido, con mezcla de expertos en la mayoria de las capas. Cada capa MoE dispone de 64 expertos enrutados de los que se activan 4 por token, lo que reduce el coste computacional por token a unos 2.000 millones de parametros efectivos. Esta modificacion de FJ-Martinez no altera los valores de los pesos: reordena los tensores para que los residentes queden al principio y los expertos enrutados al final, y convierte los routers de F32 a bf16 sin perdida de valor. Ademas incorpora tres predictores aprendidos almacenados como tensores `I8` (`vx.pred.n1`, `vx.pred.n2`, `vx.pred.n3`), de aproximadamente 9 MiB cada uno, que estiman los expertos de las capas siguiente, segunda y tercera a partir de la capa actual. Segun la model card, se entrenaron sobre 100 conversaciones trazadas con la plantilla de chat y el muestreo de la app, y el predictor de capa siguiente acierta el 86,7 % de los top-4 frente al 82,2 % de reutilizar el router.
+El modelo base LFM2.5-24B-A2B es un transformer híbrido de Liquid AI: 40 capas en las que 30 son de convolución corta y 10 de atención, con las capas 0-1 densas y las 38 restantes MoE con 64 expertos enrutados y 4 activos por token, sin experto compartido. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable de este empaquetado es el streaming de expertos desde SSD con precarga guiada por predictores: el telefono mantiene unos 0,5 GB de pesos residentes en memoria de GPU y una cache de unos 5,1 GB de expertos (50 de los 64 por capa); el resto se lee bajo demanda del almacenamiento. El motor afirma producir la misma salida token a token que la ruta de streaming simple.
+La modificación de este repositorio es puramente de empaquetado e inferencia. Los tensores se reordenan (residentes primero, expertos enrutados al final) manteniendo los bytes; los routers F32 se almacenan como bf16 con valores idénticos; y se añaden tres predictores de expertos (`vx.pred.n1`, `vx.pred.n2`, `vx.pred.n3`, de 9,3, 9,0 y 8,7 MiB respectivamente) entrenados sobre 100 conversaciones trazadas con la plantilla de chat y el muestreo del propio modelo. El predictor de la capa siguiente acierta el 86,7 % del top-4 de media, frente al 82,2 % de reutilizar el router. Los predictores se publican también por separado en `predictors/` en formato VPR1 (f16) y safetensors.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el pipeline declarado (`text-generation`) y la etiqueta `conversational`.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base LFM2.5-24B-A2B, aunque no se detallan en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; la model card esta traducida a varios idiomas pero no declara idiomas soportados por el modelo.
-- Capacidad especial: ejecucion on-device en iPhone totalmente offline con streaming de expertos MoE desde SSD y precarga mediante predictores aprendidos.
-- Sin modo thinking, vision ni audio documentados en la informacion disponible.
+- Generación de texto conversacional, según el pipeline declarado (`text-generation`).
+- Razonamiento y respuesta multi-turno heredados del modelo base LFM2.5-24B-A2B.
+- Ejecución en dispositivo (on-device) totalmente offline en iOS, con streaming de expertos desde el SSD.
+- Inferencia con caché por capa de expertos en memoria compartida con la GPU (~5,1 GB de caché, 50 de los 64 expertos por capa).
+- Salida determinista respecto a la ruta de streaming simple del motor: las optimizaciones producen el mismo texto token a token.
+- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente personal offline en iPhone: el modelo puede mantener conversaciones privadas sin conexion a red, manteniendo los pesos residentes en GPU y leyendo expertos del SSD, lo que resulta adecuado para escenarios de privacidad estricta.
-- Prototipado de asistentes on-device para desarrolladores iOS: sirve para evaluar el rendimiento de un MoE de ~24B en hardware movil antes de decidir una arquitectura de producto.
-- Investigacion sobre streaming de expertos MoE: los predictores publicados por separado (`predictors/`) permiten estudiar, reutilizar o reentrenar el mecanismo de precarga en otros modelos MoE.
-- Demostraciones de inferencia local sin servidor: util para presentar capacidades de generacion de texto en dispositivos sin infraestructura cloud, con latencias de primera respuesta de 0,34 s para prompts de 46 tokens.
-- Evaluacion de cuantizaciones agresivas en produccion: permite medir la perdida de calidad de UD-IQ2_XXS frente al modelo completo en tareas conversacionales reales.
-- Pruebas de concepto de asistentes con memoria limitada: el esquema de cache de 50 de 64 expertos por capa sirve como referencia para disenar sistemas con presupuesto de VRAM/RAM ajustado.
+- Asistentes conversacionales offline en iPhone: el modelo genera a ~58 tok/s en un iPhone 18 Pro Max leyendo expertos del SSD, lo que permite un chatbot privado sin conexión ni servidores externos.
+- Aplicaciones de privacidad estricta en móvil: al ejecutarse íntegramente en el dispositivo, los datos del usuario no salen del teléfono, adecuado para sectores regulados.
+- Investigación sobre streaming de expertos MoE: el repositorio y los predictores publicados en `predictors/` permiten estudiar y reentrenar la predicción de expertos sin parsear el GGUF.
+- Pruebas de concepto de inferencia de modelos de ~24B en hardware de 12 GB de RAM: sirve para validar arquitecturas de memoria híbrida GPU/SSD antes de portar a otros dispositivos.
+- Evaluación de cuantización agresiva: útil para medir la pérdida de calidad de UD-IQ2_XXS frente al modelo en precisión completa en tareas conversacionales.
+- Desarrollo de motores de inferencia alternativos: el formato VPR1 y los tensores `vx.pred.*` documentados permiten implementar soporte en otros runtimes.
+- Escenarios de demo y benchmarking en ferias o entornos sin red: la ejecución offline con latencia de primer token de 0,34 s en prompts cortos facilita demostraciones en vivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas de velocidad medidas en un iPhone 18 Pro Max (12 GB, A20 Pro) el 2026-12-10, con decodificacion greedy y generacion medida sobre los tokens 10-149 de la respuesta:
+Rendimiento medido por el autor en un iPhone 18 Pro Max (12 GB, A20 Pro), decodificación greedy, generación medida sobre los tokens 10-149:
 
-| Prompt | Prefill | Time to first token | Generacion |
+| Prompt | Prefill | Time to first token | Generación |
 |---|---|---|---|
 | 46 tokens | 135 tok/s | 0,34 s | 58,1 tok/s |
 | 658 tokens | 446 tok/s | 1,47 s | 58,4 tok/s |
 | 2.058 tokens | 623 tok/s | 3,31 s | 57,7 tok/s |
 
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 0,5 GB de pesos residentes en memoria de GPU mas una cache de expertos de unos 5,1 GB (50 de 64 expertos por capa); el resto de los 7,50 GB del fichero permanece en SSD y se lee bajo demanda.
-- GPU recomendadas: no aplica en el sentido tradicional; el unico entorno validado en la informacion disponible es un iPhone 18 Pro Max (12 GB, A20 Pro). Para escritorio o servidor, la model card remite al GGUF original de Unsloth.
-- Cabe en GPU de consumo: no disponible; el formato esta disenado para memoria unificada de movil, no para GPUs de escritorio.
-- Opciones de despliegue: exclusivamente Vortiax Flow (fork de llama.cpp con streaming de expertos desde SSD). llama.cpp estandar no lo soporta porque los tensores `vx.pred.*` no forman parte de la arquitectura `lfm2moe`. El motor Vortiax Flow y la app Zion no se han publicado aun.
-- Latencia y throughput: prefill de 135 a 623 tok/s segun longitud del prompt; primera respuesta entre 0,34 s y 3,31 s; generacion estable en torno a 58 tok/s en el dispositivo medido.
+- VRAM estimada: ~0,5 GB de pesos residentes en memoria de GPU más ~5,1 GB de caché de expertos en memoria compartida con la GPU en el caso medido; el resto (hasta los 7,50 GB del archivo) permanece en SSD.
+- GPU recomendadas: el caso documentado es un SoC Apple A20 Pro (iPhone 18 Pro Max). No hay datos para A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no hay datos publicados; el diseño está orientado a móvil con almacenamiento SSD, no a GPU de escritorio.
+- Opciones de despliegue: Vortiax Flow (fork de llama.cpp con streaming de expertos), obligatorio. llama.cpp estándar no lo soporta porque los tensores `vx.pred.*` no forman parte de la arquitectura `lfm2moe`. Para escritorio o servidor, el autor remite al GGUF original de Unsloth.
+- Latencia y throughput: prefill de 135 a 623 tok/s según longitud de prompt; generación estable en torno a 57-58 tok/s; primer token entre 0,34 s y 3,31 s.
+- El motor Vortiax Flow no se ha publicado todavía, por lo que no es posible desplegarlo actualmente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LFM2.5-24B-A2B-VortiaxFlow-GGUF (este) | ~24B totales / ~2B activos | no disponible | LFM Open License v1.0 | Requiere Vortiax Flow (no publicado) |
-| LFM2.5-24B-A2B (LiquidAI, original) | ~24B totales / ~2B activos | no disponible | LFM Open License v1.0 | Pesos completos en Hugging Face |
-| LFM2.5-24B-A2B-GGUF (Unsloth) | ~24B totales / ~2B activos | no disponible | LFM Open License v1.0 | GGUF para llama.cpp en escritorio/servidor |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| Modelo | Parámetros | Activos | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LFM2.5-24B-A2B-VortiaxFlow-GGUF | ~24B | ~2B | no disponible | GGUF + predictores | LFM Open License v1.0 | Motor Vortiax Flow no publicado |
+| LiquidAI/LFM2.5-24B-A2B (original) | ~24B | ~2B | no disponible | safetensors | LFM Open License v1.0 | Disponible en Hugging Face |
+| unsloth/LFM2.5-24B-A2B-GGUF | ~24B | ~2B | no disponible | GGUF (UD-IQ2_XXS entre otras) | LFM Open License v1.0 | Disponible; compatible con llama.cpp estándar |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion UD-IQ2_XXS es agresiva en bits bajos, por lo que cabe esperar perdida de calidad frente al modelo en precision completa.
-- La velocidad depende de la longitud del prompt, los ajustes de muestreo y la temperatura del telefono; conversaciones largas seguidas rinden menos que un dispositivo frio.
-- Requiere Vortiax Flow; no funciona con llama.cpp estandar ni con las herramientas habituales de despliegue (vLLM, Ollama, TGI) segun la informacion disponible.
-- El motor Vortiax Flow y la app Zion no se han publicado, lo que limita la reproducibilidad practica del resultado.
-- No se declaran idiomas soportados ni sesgos conocidos; el riesgo de alucinacion se hereda del modelo base y no se cuantifica.
-- La licencia LFM Open License v1.0 impone condiciones para uso comercial que deben revisarse en el fichero `LICENSE` antes de llevarlo a produccion.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion externa de la comunidad.
+- La cuantización UD-IQ2_XXS es agresiva en bits bajos; se espera pérdida de calidad respecto al modelo en precisión completa.
+- La velocidad depende de la longitud del prompt, los parámetros de muestreo y la temperatura del dispositivo; conversaciones largas seguidas van más lentas que un teléfono frío.
+- Requiere Vortiax Flow: no funciona en llama.cpp estándar ni en otros runtimes sin soporte para los tensores `vx.pred.*`.
+- El motor Vortiax Flow no se ha publicado todavía, así que el repositorio no es utilizable de forma inmediata.
+- Los predictores se entrenaron solo sobre 100 conversaciones, lo que puede limitar su generalización a otros dominios o plantillas.
+- Licencia LFM Open License v1.0: conviene revisar sus restricciones antes de uso comercial; la model card no detalla condiciones adicionales.
+- Idiomas soportados no documentados; riesgo de alucinación y sesgos del modelo base no cuantificado en la información disponible.
+- Solo hay mediciones en un dispositivo concreto (iPhone 18 Pro Max); no hay datos de rendimiento en otras plataformas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FJ-Martinez/LFM2.5-24B-A2B-VortiaxFlow-GGUF
+- Repositorio Hugging Face: https://huggingface.co/FJ-Martinez/LFM2.5-24B-A2B-VortiaxFlow-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B
-- Cuantizacion original de Unsloth: https://huggingface.co/unsloth/LFM2.5-24B-A2B-GGUF
+- Cuantización de Unsloth: https://huggingface.co/unsloth/LFM2.5-24B-A2B-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- README en español: README.es.md (dentro del repositorio)
+- Motor Vortiax Flow: no disponible (sin publicar según la model card)

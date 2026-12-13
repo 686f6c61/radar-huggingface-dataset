@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Tayhill1/form-study-triposr",
+  "slug": "tayhill1-form-study-triposr",
+  "author": "Tayhill1",
+  "url": "https://huggingface.co/Tayhill1/form-study-triposr",
+  "created_at": "2026-12-13T17:52:29.000Z",
+  "updated_at": "2026-12-13T17:52:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-3d",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "image-to-3d",
+    "triplane",
+    "ml-for-3d-course",
+    "arxiv:2403.02151",
+    "base_model:stabilityai/TripoSR",
+    "base_model:finetune:stabilityai/TripoSR",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 419275628,
+  "parameters_human": "419.3M",
+  "storage_bytes": 1677171056,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "stabilityai/TripoSR",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Magasins Lidl à Déville-lès-Rouen | Horaires et Téléphones | Tiendeo",
+      "url": "https://www.tiendeo.fr/Magasins/deville-les-rouen/lidl",
+      "snippet": "Trouvez ici toutes les adresses, téléphones et horaires de Lidl à Déville-lès-Rouen et de vos magasins préférées. Informez-vous …"
+    }
+  ]
+}

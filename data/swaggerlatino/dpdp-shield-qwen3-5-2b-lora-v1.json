@@ -5,7 +5,7 @@
   "author": "swaggerlatino",
   "url": "https://huggingface.co/swaggerlatino/dpdp-shield-qwen3.5-2b-lora-v1",
   "created_at": "2026-12-12T07:53:22.000Z",
-  "updated_at": "2026-12-12T07:54:35.000Z",
+  "updated_at": "2026-12-13T07:16:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "swaggerlatino/obscura-india-qwen3.5-2b-lora-v1",
+  "renamed_at": "2026-12-13T15:26:23.837Z",
   "benchmarks": [],
   "sources": []
 }

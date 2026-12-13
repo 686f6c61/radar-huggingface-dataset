@@ -2,101 +2,95 @@
 
 ## Resumen
 
-`olmo2-30M-24domains-dirichlet` no es un modelo de propósito general, sino un lote de 512 modelos proxy de lenguaje de 29,2 millones de parámetros cada uno, publicados por credible-ai como material reproducible del artículo LinMix. Cada uno de los 512 modelos ha sido entrenado con una mezcla de datos distinta, generada mediante un diseño Dirichlet sobre los 24 temas del corpus WebOrganizer. El objetivo es servir de banco de experimentos controlado para estudiar cómo afecta la composición de una mezcla de datos al rendimiento de un modelo de lenguaje, sin tener que entrenar modelos grandes para cada hipótesis.
+`olmo2-30M-24domains-dirichlet` es una coleccion de 512 modelos de lenguaje preentrenados de 29,2 millones de parametros publicada por credible-ai como material reproducible del articulo LinMix (Data Mixing as Linear Domain Attribution). Cada uno de los 512 modelos corresponde a una mezcla de datos distinta generada mediante un diseno Dirichlet sobre los 24 topicos de WebOrganizer, y sirve como modelo proxy para estudiar como la composicion del corpus de entrenamiento afecta al comportamiento del modelo final.
 
-La arquitectura es la de OLMo 2 (`Olmo2ForCausalLM`), en su variante minúscula: 4 capas, dimensión oculta de 256 y tokenizador GPT-NeoX-20B con un vocabulario de 50.432 entradas. Cada proxy ha visto 1.000 millones de tokens entrenados con OLMo-core, y junto a los pesos se publica el fichero `mix.json` con la mezcla exacta que se usó, lo que permite regresar el rendimiento aguas abajo contra las proporciones de cada dominio.
+No se trata de un modelo pensado para produccion ni para tareas generativas reales: es infraestructura de investigacion para experimentos de data mixing, atribucion de dominios y optimizacion de mezclas de datos a bajo coste computacional. La idea es entrenar muchos modelos pequenos (30M de parametros, 1B de tokens cada uno) sobre mezclas controladas y extrapolar las conclusiones a modelos de mayor escala.
 
-Su relevancia es metodológica: los modelos proxy pequeños se usan para predecir el comportamiento de mezclas de datos en modelos de mayor escala a una fracción del coste. Este repositorio entrega 512 puntos de muestreo del espacio de mezclas ya entrenados, con pesos en bfloat16 y licencia MIT, de modo que un grupo de investigación puede reutilizarlos sin repetir el preentrenamiento.
+La arquitectura es OLMo 2 (`Olmo2ForCausalLM`) en su variante minima: 4 capas, hidden size 256, tokenizador GPT-NeoX-20B con vocabulario de 50.432 tokens. Los pesos se distribuyen en bfloat16 (29,9 GB en total) bajo licencia MIT, y cada carpeta `mix_<i>` incluye un `mix.json` con la mezcla exacta usada. Es relevante ahora porque ofrece a la comunidad un banco de 512 puntos de calibracion para metodos de mezcla de datos sin necesidad de reentrenar desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, OLMo 2 (`Olmo2ForCausalLM`), 4 capas, hidden size 256 |
-| Parametros totales | 29,2 M por modelo (512 modelos en el repositorio) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | OLMo 2 (`Olmo2ForCausalLM`), transformer decoder-only |
+| Parametros totales | 29,2M por modelo (512 modelos en el repo) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, organizados en subcarpetas `mix_0` a `mix_511` |
-| Tokenizador | GPT-NeoX-20B, vocabulario de 50.432 tokens, en la raiz del repositorio |
-| Tamano del repositorio | 29,9 GB (30 GB segun la model card) |
-| Datos de entrenamiento | 1.000 millones de tokens, con OLMo-core |
-| Metadatos de mezcla | `mix_<i>/mix.json` con la mezcla del proxy `i` |
+| Formato de pesos | safetensors (bfloat16), tokenizador en la raiz del repo |
 
 ## Arquitectura y entrenamiento
 
-Cada proxy es un transformer decoder-only de la familia OLMo 2, configurado con 4 capas y una dimensión oculta de 256, lo que arroja 29,2 millones de parámetros. Se usa el tokenizador de GPT-NeoX-20B (50.432 tokens) compartido en la raíz del repositorio, de forma que los 512 modelos comparten espacio de tokens y las comparaciones entre ellos son directas. El entrenamiento se hizo con OLMo-core sobre 1.000 millones de tokens por modelo.
+Cada uno de los 512 modelos es un transformer decoder-only de la familia OLMo 2 con 4 capas y hidden size 256, lo que resulta en 29,2M de parametros. El tokenizador es el de GPT-NeoX-20B, con un vocabulario de 50.432 tokens, compartido a nivel de repositorio (carpeta raiz). Los pesos se almacenan en bfloat16 y el conjunto completo ocupa aproximadamente 29,9 GB.
 
-El eje del experimento es la mezcla de datos. El corpus de partida es WebOrganizer/Corpus-200B, derivado del pool DCLM 1b-1x, clasificado en 24 temas. LinMix genera 512 mezclas mediante un diseño Dirichlet sobre esos 24 dominios y entrena un proxy por mezcla; el repositorio publica tanto los pesos como el `mix.json` correspondiente, y las secuencias tokenizadas exactas están en el dataset `credible-ai/weborganizer-corpus-200b-tokenized`. No se mencionan fases de RLHF, DPO ni ajuste instructivo: son modelos base preentrenados, pensados para medir pérdida y rendimiento aguas abajo, no para conversar.
+El entrenamiento se realizo con OLMo-core sobre 1B de tokens por modelo, extraidos de `WebOrganizer/Corpus-200B`, un corpus derivado del pool DCLM 1b-1x (CC-BY-4.0) y sujeto a los terminos de uso de Common Crawl. La innovacion metodologica no esta en la arquitectura sino en el diseno experimental: cada modelo se entrena con una mezcla distinta de los 24 topicos de WebOrganizer, muestreada con un diseno Dirichlet, de modo que el conjunto de 512 modelos cubre el simplex de mezclas de forma sistematica. Cada carpeta `mix_<i>` incluye un fichero `mix.json` con la mezcla exacta empleada, y las secuencias tokenizadas estan disponibles en `credible-ai/weborganizer-corpus-200b-tokenized`. No se menciona RLHF, DPO ni tecnicas de alineamiento; son modelos exclusivamente preentrenados.
 
 ## Capacidades
 
-- Generación de texto en inglés como modelo base preentrenado (sin ajuste instructivo ni de chat).
-- Modelado de lenguaje y cálculo de perplejidad, que es su uso principal como proxy de mezclas.
-- Evaluación comparativa del efecto de distintas proporciones de dominio sobre el rendimiento.
-- Entrenamiento e inferencia de bajo coste: 29,2 M de parámetros permiten iterar en CPU o en una sola GPU consumer.
-- 512 puntos de muestreo del espacio de mezclas con metadatos de mezcla asociados (`mix.json`).
-- Capacidad de servir como banco de pruebas para pipelines de tokenización, currículos y recetas de entrenamiento.
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento explícito.
-- Multilingüismo: no disponible; la model card solo declara inglés.
+- Generacion de texto autoregresiva basica, limitada por el tamano del modelo (29,2M de parametros) y por el entrenamiento sobre solo 1B de tokens.
+- Modelado de lenguaje y estimacion de perplejidad sobre texto en ingles, util como senal para comparar mezclas de datos.
+- Servir como modelo proxy para estudiar la relacion entre la composicion del corpus y el rendimiento downstream.
+- Reproducibilidad experimental: cada modelo va acompanado de su `mix.json`, lo que permite reconstruir el diseno Dirichlet completo.
+- No dispone de tool calling, function calling, modo de razonamiento, vision, audio ni capacidades de agente.
+- Capacidad multilingue practicamente nula: solo se declara ingles y el entrenamiento se limita al corpus WebOrganizer en ingles.
+- No se documentan capacidades especiales adicionales (thinking mode, decodificacion especulativa, atencion lineal, etc.).
 
 ## Casos de uso
 
-- Investigación en mezclas de datos: reutilizar los 512 proxies ya entrenados para ajustar un modelo que prediga el rendimiento de una mezcla a partir de sus proporciones de dominio, sin repetir 512 preentrenamientos.
-- Estudio de leyes de escala: comparar la señal de los proxies de 29,2 M con modelos de referencia de mayor tamaño para calibrar regresiones de escalado con un coste de cómputo mínimo.
-- Ablaciones controladas de dominio: mantener fijo el tokenizador (GPT-NeoX-20B), el número de tokens (1.000 M) y la arquitectura, y aislar el efecto de la composición del corpus WebOrganizer.
-- Validación de infraestructura de entrenamiento: usar los proxies para verificar pipelines de OLMo-core, tokenización y checkpoints antes de lanzar runs grandes.
-- Docencia y divulgación: ejecutar un modelo de lenguaje completo de 4 capas en un portátil para explicar atención, tokenización y preentrenamiento con pesos reales.
-- Pruebas de arneses de evaluación: validar harnesses de evaluación aguas abajo, scripts de carga y formateo de resultados con modelos cuyo ciclo de inferencia es de milisegundos.
-- Análisis de sensibilidad por tema: estudiar qué temas del corpus (de los 24 de WebOrganizer) correlacionan con mejoras en tareas concretas, usando el vector de mezcla como variable explicativa.
+- Investigacion en data mixing: entrenar o evaluar metodos de prediccion del rendimiento a partir de la mezcla de dominios usando los 512 modelos como banco de puntos de calibracion, sin necesidad de entrenar modelos grandes.
+- Atribucion lineal de dominios: ajustar modelos lineales que relacionen la proporcion de cada uno de los 24 topicos con una metrica downstream (perplejidad, accuracy en una tarea) y validar la prediccion con las mezclas Dirichlet disponibles.
+- Seleccion de subconjuntos de datos: usar los proxies para estimar que mezclas maximizan una metrica concreta antes de aplicar esa mezcla a un modelo de mayor escala.
+- Reproduccion de resultados del articulo LinMix: cargar cualquiera de las carpetas `mix_<i>` con `AutoModelForCausalLM.from_pretrained(path, subfolder="mix_17")` y replicar las curvas publicadas.
+- Estudio de leyes de escala con modelos pequenos: comparar el comportamiento de proxies de 29,2M con modelos mayores entrenados sobre las mismas mezclas para validar la transferibilidad de las conclusiones.
+- Docencia y experimentacion de bajo coste: al ser modelos de 30M de parametros en bfloat16, se pueden cargar y evaluar en CPU o en GPUs consumer, lo que facilita practicas sobre mezcla de datos y evaluacion de corpora.
+- Analisis de sensibilidad al corpus: medir como varian las metricas al cambiar la proporcion de un unico topico manteniendo el resto fijo, gracias a la cobertura del diseno Dirichlet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de tareas aguas abajo; el repositorio remite al dataset `credible-ai/linmix-proxy-swarms` para el diseño experimental, los resultados y las secuencias de entrenamiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada por modelo: en bfloat16, unos 58 MB de pesos (29,2 M de parámetros); en float32, unos 117 MB. La inferencia con `transformers` añade overhead de activaciones y caché KV, pero sigue siendo marginal.
-- Repositorio completo: 29,9 GB en disco si se descargan los 512 modelos; conviene usar `snapshot_download` con `allow_patterns` para bajar solo la mezcla de interés.
-- GPU: cualquier GPU con más de 1-2 GB de VRAM sirve; no requiere A100 ni H100. Cabe en RTX 4090, RTX 3060, GPUs de portátil e incluso en CPU.
-- Despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained(path, subfolder="mix_17")` es la vía documentada. vLLM, TGI, llama.cpp u Ollama no están documentados para este modelo; requerirían conversión a GGUF en el caso de llama.cpp/Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño (4 capas, hidden 256), se espera que la latencia sea muy baja, pero no hay cifras publicadas.
-- La longitud de contexto no está documentada, así que el consumo de caché KV no puede estimarse con precisión.
+- VRAM estimada para inferencia: un modelo de 29,2M de parametros en bfloat16 ocupa aproximadamente 58 MB de pesos, mas el coste de activaciones y cache KV, que es minimo con contextos cortos.
+- GPU recomendadas: cualquier GPU moderna sirve; no se requiere A100 ni H100. Una RTX 4090, RTX 3090 o incluso una GPU integrada pueden ejecutar un proxy individual.
+- Cabe holgadamente en GPU consumer (e incluso en CPU) para un solo modelo; cargar los 512 simultaneamente requeriria del orden de 30 GB en bfloat16, viable en una A100 de 40 GB o en varias GPUs.
+- Opciones de despliegue: transformers es la via oficial documentada en la model card. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de investigacion, la carga via `snapshot_download` con `allow_patterns` para descargar solo la carpeta deseada es el flujo recomendado.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano, la inferencia de un unico modelo es del orden de milisegundos por token en GPU consumer, aunque no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-Los valores de las alternativas provienen de su documentación pública y no de la información proporcionada para este modelo; se incluyen como referencia de categoría.
-
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| olmo2-30M-24domains-dirichlet | 29,2 M (x512 modelos) | no disponible | Proxies para investigación de mezclas de datos | MIT | Hugging Face |
-| Pythia-70M | 70 M | 2.048 tokens | Modelo base pequeño para investigación de interpretabilidad y escalado | Apache 2.0 | Hugging Face |
-| SmolLM2-135M | 135 M | 8.192 tokens | Modelo base pequeño para experimentación e inferencia en dispositivo | Apache 2.0 | Hugging Face |
-| Suites de proxies de mezclas (por ejemplo, las de trabajos de data mixing) | del orden de decenas de millones | no disponible | Predicción de mezclas óptimas | variable | no disponible |
+| olmo2-30M-24domains-dirichlet | 29,2M por modelo (512 modelos) | no disponible | Proxies para data mixing | MIT | Hugging Face |
+| OLMo 2 (variantes oficiales de AllenAI) | 7B, 13B, 32B | 4.096 tokens (variantes publicadas) | Modelos de proposito general | Apache 2.0 (variantes publicadas) | Hugging Face |
+| Pythia (EleutherAI) | 70M a 12B | 2.048 tokens | Suite de investigacion sobre escalado | Apache 2.0 | Hugging Face |
+| SmolLM2 (Hugging Face) | 135M, 360M, 1,7B | 8.192 tokens | Modelos pequenos para edge | Apache 2.0 | Hugging Face |
+
+La comparacion es orientativa: los proxies de este repositorio no compiten en calidad generativa con OLMo 2, Pythia o SmolLM2, sino que cubren un nicho distinto (experimentacion controlada sobre mezclas de datos). Frente a Pythia, que ofrece una suite de tamanos para estudiar escalado, este repositorio ofrece 512 variantes del mismo tamano variando solo la mezcla de dominios.
 
 ## Limitaciones y advertencias
 
-- No es un modelo usable como asistente: no ha pasado por ajuste instructivo, RLHF ni DPO, y su tamaño (4 capas, 29,2 M) limita severamente la calidad del texto generado.
-- Entrenado únicamente con datos en inglés y sobre el corpus WebOrganizer (derivado de DCLM 1b-1x y sujeto a los términos de uso de Common Crawl); el comportamiento fuera de ese dominio no está caracterizado.
-- Riesgo de alucinación y de reproducción de sesgos presentes en el rastreo web de Common Crawl, agravado por la ausencia de etapas de alineación.
-- La longitud de contexto no está documentada, lo que impide garantizar un uso fiable más allá de secuencias cortas.
-- Los pesos son MIT, pero los datos de entrenamiento tienen sus propias condiciones (CC-BY-4.0 para DCLM y términos de uso de Common Crawl); conviene revisarlas antes de un uso comercial de los derivados.
-- El repositorio ocupa 29,9 GB y contiene 512 modelos; descargarlo entero sin filtrado consume disco y ancho de banda innecesarios para la mayoría de experimentos.
-- Al ser proxies de 29,2 M, las conclusiones sobre mezclas extraídas de ellos requieren validación a mayor escala; no deben extrapolarse sin comprobación.
-- La model card no documenta la configuración exacta de atención, normalización ni el número de tokens por secuencia, lo que dificulta reproducir el entrenamiento al detalle.
+- Modelos de 29,2M de parametros entrenados con 1B de tokens: la calidad generativa es muy baja y no son aptos para produccion, atencion al cliente ni generacion de codigo.
+- Entrenados exclusivamente en ingles y sobre un corpus web (DCLM/WebOrganizer), por lo que heredan sesgos y ruido del texto de Common Crawl.
+- Riesgo alto de alucinacion y de generar texto incoherente fuera de distribuciones simples.
+- No hay informacion sobre la longitud de contexto soportada; conviene asumir contextos cortos y validar experimentalmente.
+- La licencia de los pesos es MIT, pero los datos de entrenamiento estan sujetos a los terminos de uso de Common Crawl y a la licencia CC-BY-4.0 del pool DCLM; el uso comercial de los derivados debe revisarse con atencion.
+- No se documentan procesos de alineamiento (RLHF, DPO) ni filtros de seguridad; no deben desplegarse en entornos de cara al usuario.
+- El repo ocupa 29,9 GB; descargar el conjunto completo sin `allow_patterns` consume mucho ancho de banda y disco.
+- Al ser material de investigacion, no hay garantia de mantenimiento ni de soporte por parte del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/credible-ai/olmo2-30M-24domains-dirichlet
-- Dataset con diseño, resultados y secuencias de entrenamiento: https://huggingface.co/datasets/credible-ai/linmix-proxy-swarms
-- Dataset de secuencias tokenizadas: https://huggingface.co/datasets/credible-ai/weborganizer-corpus-200b-tokenized
-- Corpus de entrenamiento: https://huggingface.co/datasets/WebOrganizer/Corpus-200B
+- Articulo LinMix: https://arxiv.org/abs/2610.37390
+- Codigo: https://github.com/credibleai/linmix
+- Dataset de diseno y resultados: https://huggingface.co/datasets/credible-ai/linmix-proxy-swarms
+- Secuencias tokenizadas: https://huggingface.co/datasets/credible-ai/weborganizer-corpus-200b-tokenized
+- Corpus de origen: https://huggingface.co/datasets/WebOrganizer/Corpus-200B
 - Pool DCLM 1b-1x: https://huggingface.co/datasets/mlfoundations/dclm-pool-1b-1x
-- Codigo de LinMix: https://github.com/credibleai/linmix
-- OLMo-core: https://github.com/allenai/OLMo-core
 - Tokenizador GPT-NeoX-20B: https://huggingface.co/EleutherAI/gpt-neox-20b
 - Documentacion de OLMo 2 en transformers: https://huggingface.co/docs/transformers/model_doc/olmo2
+- Repositorio OLMo-core: https://github.com/allenai/OLMo-core
 - Terminos de uso de Common Crawl: https://commoncrawl.org/terms-of-use
-- Nota: la busqueda web realizada no devolvio resultados relacionados con este modelo; los enlaces anteriores proceden de la model card y de los metadatos del repositorio.

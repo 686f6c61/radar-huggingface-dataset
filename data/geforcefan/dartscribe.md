@@ -2,108 +2,98 @@
 
 ## Resumen
 
-dartscribe es un conjunto de dos redes neuronales de visión por computador publicadas por el usuario geforcefan (entrenadas por Ercan Akyürek) para localizar automáticamente una diana de dardos en una fotografía y determinar su orientación. El repositorio de Hugging Face no contiene un modelo de lenguaje, sino dos ficheros ONNX exportados desde Ultralytics: `crossings.onnx`, un detector YOLO11n que localiza la diana y los cruces de los sectores, y `orientation.onnx`, un clasificador YOLO11n que indica cuántos segmentos está girado el 20 respecto a la vertical.
+dartscribe es un conjunto de tres redes neuronales de visión por computador publicadas por el usuario geforcefan en Hugging Face, orientadas específicamente a la lectura automática de dianas de dardos. No es un modelo de lenguaje ni un modelo generativo: se trata de detectores y un clasificador basados en la arquitectura YOLO11n de Ultralytics, exportados a formato ONNX para su despliegue en producción. El paquete resuelve un problema muy concreto y bien delimitado: a partir de una fotografía de una diana, localizar el centro (bull) y los anillos de doble y triple, determinar la orientación de la diana (dónde está el 20) y localizar las puntas de los dardos clavados.
 
-El problema que resuelve es la calibración automática de la diana: a partir de los cruces detectados, el proyecto dartscribe ajusta una proyección mediante RANSAC, deforma la imagen de la diana a un cuadrado canónico de 512×512 y usa el clasificador para saber dónde apunta el 20. Con esa información, una cámara fija puede convertir coordenadas de píxel en puntuaciones reales sin intervención manual, algo útil para marcadores automáticos, robótica de lanzamiento y análisis deportivo.
+La relevancia del proyecto es de nicho: aplicaciones de puntuación automática en dardos, análisis deportivo, sistemas de entrenamiento o integración en hardware de captura. El repositorio es de tamaño prácticamente nulo (0,0 GB según Hugging Face), lo que sugiere que los pesos ONNX no están alojados en el repo o que el tamaño reportado no refleja su contenido real; no hay información disponible que permita confirmarlo.
 
-Se trata de un modelo muy pequeño y especializado, con licencia AGPL-3.0, distribuido únicamente en formato ONNX y entrenado sobre el dataset `geforcefan/dartscribe`. En el momento de la consulta el repositorio acumula 0 descargas y 0 likes, no publica resultados de benchmarks ni métricas de precisión, y no documenta cuantizaciones alternativas.
+El modelo se distribuye bajo licencia AGPL-3.0, lo que condiciona su uso en productos propietarios. No cuenta con descargas ni likes en el momento de la consulta y no declara idiomas soportados, algo esperable al no ser un modelo lingüístico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n: dos redes convolucionales de Ultralytics, una de deteccion (`crossings`) y otra de clasificacion (`orientation`) |
-| Parametros totales | no disponible (variante nano de YOLO11; el autor no publica el recuento) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entradas de imagen de 960x960 y 512x512) |
-| Tipos de cuantizacion | no disponible (se distribuyen ficheros ONNX; no se documenta FP16 ni INT8) |
-| Idiomas soportados | no aplica (modelo de vision, sin entrada ni salida de texto) |
+| Arquitectura | YOLO11n (Ultralytics), tres redes independientes: dos de detección y una de clasificación |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible (exportado a ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX (`crossings.onnx`, `orientation.onnx`) |
-| Tarea declarada | object-detection (pipeline de Hugging Face) |
-| Libreria | ultralytics |
-| Entrada de `crossings.onnx` | 1x3x960x960, RGB normalizado a /255, NCHW, letterbox con relleno gris de valor 114 |
-| Salida de `crossings.onnx` | 1x9x18900; filas 0 y 1 con el centro de la caja, filas 4 a 8 con las puntuaciones de clase |
-| Clases de `crossings.onnx` | 5: bull, double outer, double inner, treble outer, treble inner |
-| Entrada de `orientation.onnx` | 1x3x512x512, tablero deformado a un cuadrado con el centro en el medio y 1,6 radios de doble exterior hasta el borde |
-| Salida de `orientation.onnx` | 1x20; la clase k indica que el 20 esta k segmentos en sentido horario desde arriba |
-| NMS incluido | no (el postproceso debe aplicarlo fuera del grafo ONNX) |
-| Dataset de entrenamiento | geforcefan/dartscribe |
-| Tamano del repositorio | 0.0 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion / actualizacion | 2026-09-29 / 2026-09-29 |
+| Formato de pesos | ONNX |
+
+Entradas y salidas por red:
+
+| Fichero | Red | Entrada | Salida |
+|---|---|---|---|
+| `crossings.onnx` | YOLO11n detect | 1×3×960×960 | 1×9×18900 |
+| `orientation.onnx` | YOLO11n classify | 1×3×512×512 | 1×20 |
+| `darts.onnx` | YOLO11n detect | 1×3×1280×1280 | 1×5×33600 |
+
+Preprocesado común: RGB, valores divididos por 255, formato NCHW, sin NMS incluido en el grafo ONNX. Letterbox con relleno gris (114) manteniendo la relación de aspecto, convención de YOLO.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es YOLO11n de Ultralytics, la variante nano de la familia YOLO11, aplicada a dos tareas distintas. `crossings.onnx` es una cabeza de deteccion de objetos con 5 clases que localiza el centro de la diana (bull) y los anillos de cruce de los sectores (double outer, double inner, treble outer, treble inner). `orientation.onnx` es una cabeza de clasificacion de imagen completa con 20 clases, una por cada posible rotacion del 20 respecto a la parte superior. Ambos grafos se entrenaron partiendo de los pesos preentrenados `yolo11n.pt` y `yolo11n-cls.pt`, respectivamente, usando la herramienta `tools/inference` del repositorio dartscribe.
+Las tres redes emplean la arquitectura YOLO11n de Ultralytics, la variante más pequeña de la familia YOLO11, adecuada para inferencia de baja latencia. Dos son cabezas de detección de objetos y una es una cabeza de clasificación de 20 clases. La red de cruces (`crossings`) predice, por cada caja candidata, ocho valores además de las coordenadas: bull, borde exterior de doble, borde interior de doble, borde exterior de triple y borde interior de triple. Las clases no nombran el cruce concreto porque la diana es simétrica; la asignación de puntuación se resuelve combinando esta salida con la orientación.
 
-El autor no documenta el numero de imagenes, la composicion exacta del dataset, el numero de epocas ni si hubo aumento de datos o tecnicas de ajuste adicionales. Si se indica el preprocesado exigido para que las salidas sean validas: en el detector, la foto debe ir con letterbox a 960x960 y relleno gris de valor 114; en el clasificador, la imagen debe deformarse previamente con la proyeccion calculada por RANSAC a un cuadrado de 512x512 centrado en la diana. Las clases del detector no nombran cada cruce concreto, porque la diana es simetrica: la identificacion de cada cruce surge del ajuste de proyeccion sobre el conjunto completo de detecciones, no de la etiqueta de clase.
+La red de orientación (`orientation`) recibe la diana deformada (warp) a un cuadrado de 512×512 con el centro del tablero en el medio y 1,6 radios de doble exterior hasta el borde, y devuelve 20 logits: la clase k indica que el 20 está k segmentos en sentido horario desde arriba. La red de dardos (`darts`) detecta las puntas de los dardos con una caja por candidato y una fila de punta. No se documentan en la información disponible el número de tokens, la composición del dataset, ni si hubo aumentación de datos, destilación o entrenamiento con refuerzo. El dataset asociado es `geforcefan/dartscribe`.
 
 ## Capacidades
 
-- Deteccion de la diana de dardos y de sus cinco elementos geometricos relevantes (bull, double outer, double inner, treble outer, treble inner) sobre fotografias en color.
-- Localizacion de la caja delimitadora de cada elemento detectado, con centro en las filas 0 y 1 y puntuaciones de clase en las filas 4 a 8 de la salida.
-- Clasificacion de la orientacion de la diana en 20 clases, que indican cuantos segmentos esta girado el 20 en sentido horario respecto a la vertical.
-- Integracion en un pipeline de calibracion automatica: ajuste de una proyeccion con RANSAC a partir de los cruces detectados, deformacion de la diana al cuadrado canonico de 512x512 y consulta al clasificador.
-- Inferencia sobre imagenes estaticas; el autor no documenta soporte de video en tiempo real ni procesamiento por lotes.
-- No tiene generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, capacidades de agente, capacidades multilingues, modo de razonamiento ni audio.
+- Detección del centro de la diana (bull) y de los cuatro anillos de doble y triple a partir de una imagen.
+- Clasificación de la orientación de la diana en 20 clases (posición del 20).
+- Detección de puntas de dardos clavados en la diana.
+- Cálculo implícito de la puntuación al combinar posición de la punta, geometría de los anillos y orientación.
+- Inferencia en formato ONNX, ejecutable con ONNX Runtime y otros runtimes compatibles.
+- Entrada de imagen RGB normalizada, sin dependencias de texto ni de tokenizador.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Marcador automatico de dardos: una camara fija captura la diana, `crossings.onnx` localiza los cruces, RANSAC calcula la proyeccion y `orientation.onnx` fija donde esta el 20; a partir de ahi, cualquier impacto detectado por otro modulo se convierte en puntuacion sin calibrar la camara a mano.
-- Calibracion inicial de sistemas de vision en bares o salas de juego: el modelo evita tener que colocar marcas fisicas o ajustar manualmente la homografia cuando se instala una camara nueva.
-- Robot lanzador de dardos: el brazo robotico necesita conocer la posicion exacta del centro y la orientacion de la diana para calcular el vector de lanzamiento hacia cada sector.
-- Aplicaciones moviles de entrenamiento: el usuario fotografia su diana con el telefono y la app usa los dos grafos ONNX (que pueden ejecutarse en el dispositivo) para reconstruir la geometria y registrar la sesion.
-- Retransmision deportiva con superposicion grafica: el modelo permite alinear un overlay de puntuacion en directo sobre la imagen de la diana, ya que la proyeccion calculada mapea pixel a coordenada de sector.
-- Analitica deportiva y estadistica: al normalizar cada foto a la misma geometria canonica, se pueden comparar dispersion de impactos y patrones de lanzamiento entre sesiones y jugadores distintos.
-- Vision por computador aumentada en dardos: el sistema puede proyectar ayudas visuales (resaltado del sector objetivo, trayectorias, puntuacion acumulada) sobre la imagen real de la diana.
-- Anotacion y preetiquetado de datasets de dianas: el detector puede generar cajas candidatas sobre imagenes sin etiquetar para acelerar el trabajo de anotacion humano en futuros conjuntos de datos.
+- Puntuación automática en partidas de dardos: capturar una imagen tras cada turno, ejecutar `darts.onnx` para localizar las puntas y `crossings.onnx` para los anillos, y calcular la puntuación con la orientación de `orientation.onnx`. Adecuado por la separación clara de tareas en tres redes.
+- Sistemas de entrenamiento deportivo: registrar la dispersión de los impactos y generar estadísticas de precisión por sector, usando las coordenadas de las puntas detectadas.
+- Integración en hardware de captura (cámara fija sobre la diana): el formato ONNX y las resoluciones fijas (960, 512, 1280) permiten desplegar en dispositivos con runtime ONNX y aceleración por GPU o NPU.
+- Aplicaciones móviles o de escritorio de ocio: el tamaño reducido de YOLO11n facilita la ejecución en equipos de consumo, aunque no se dispone de datos de latencia.
+- Análisis post-partido: procesar lotes de imágenes archivadas para reconstruir la secuencia de tiradas y validar árbitros o jugadores.
+- Calibración de cámaras y verificación de encuadre: usar `crossings.onnx` y `orientation.onnx` para comprobar que la diana está correctamente centrada y orientada antes de capturar las tiradas.
+- Control de calidad en fabricación de dianas: detectar la geometría de los anillos y la orientación impresa en unidades fabricadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye mAP, precision, recall, exactitud de clasificacion, latencia ni curvas de entrenamiento, y el repositorio de Hugging Face no presenta ningun dato de evaluacion.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No hay mediciones publicadas de VRAM, latencia ni throughput.
-- Estimacion cualitativa segun el tipo de modelo: al tratarse de dos redes YOLO11n (variante nano), la huella en FP32 para un lote de una imagen a 960x960 y otra a 512x512 se mantiene por debajo de 1 GB de VRAM, aunque esta cifra no esta verificada por el autor.
-- Cabe en cualquier GPU de consumo actual (por ejemplo, RTX 3060, RTX 4060 o superior) y previsiblemente tambien en GPU integradas y CPU, dado el tamano reducido de la variante nano, aunque no se aportan medidas.
-- Opciones de despliegue compatibles por formato: ONNX Runtime (CPU, CUDA o TensorRT), OpenCV DNN, servidores de inferencia tipo Triton, y el propio ecosistema Ultralytics para reentrenar o reexportar.
-- El grafo ONNX no incluye NMS, por lo que el postproceso (supresion de cajas solapadas sobre las 18900 predicciones y decodificacion de las 5 clases) debe implementarse en el lado de la aplicacion y anadira coste de CPU.
-- El pipeline completo requiere dos pasadas encadenadas mas el ajuste RANSAC y la deformacion de la imagen; el coste total no es el de un unico modelo.
+- VRAM estimada: no disponible. Al ser tres redes YOLO11n, el consumo esperado es bajo (del orden de cientos de MB a pocos GB según resolución y precisión), pero no hay cifras publicadas que lo confirmen.
+- GPU recomendadas: no disponibles. Por el tamaño de las redes, cabría esperar compatibilidad con GPU de consumo (RTX 3060, RTX 4090) y con aceleradores integrados, pero no se documenta.
+- Cabe en GPU de consumo: probablemente sí, al tratarse de YOLO11n, pero no hay confirmación en la información proporcionada.
+- Opciones de despliegue: ONNX Runtime, y cualquier runtime compatible con ONNX (TensorRT, OpenVINO, etc.). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos publicados de parametros, precision ni latencia de dartscribe, por lo que la comparacion cuantitativa no es posible. La tabla recoge la comparacion cualitativa con alternativas de la misma categoria.
+| Modelo | Arquitectura | Tarea | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dartscribe | YOLO11n (3 redes) | Detección de diana y dardos | 960×960, 512×512, 1280×1280 | AGPL-3.0 | Hugging Face |
+| YOLO11n estándar (Ultralytics) | YOLO11n | Detección genérica | configurable | AGPL-3.0 | Ultralytics / Hugging Face |
+| Modelos de detección de dianas específicos | no disponible | Detección de dianas | no disponible | no disponible | no disponible |
 
-| Modelo | Tarea | Arquitectura | Entrada | Clases | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| dartscribe `crossings.onnx` | Deteccion de cruces de diana | YOLO11n detect | 960x960 | 5 | AGPL-3.0 | Hugging Face, ONNX |
-| dartscribe `orientation.onnx` | Clasificacion de orientacion | YOLO11n classify | 512x512 | 20 | AGPL-3.0 | Hugging Face, ONNX |
-| YOLO11n (COCO, Ultralytics) | Deteccion de objetos general | YOLO11n | configurable | 80 (COCO) | AGPL-3.0 | Ultralytics, multiples formatos |
-| YOLOv8n (COCO, Ultralytics) | Deteccion de objetos general | YOLOv8n | configurable | 80 (COCO) | AGPL-3.0 | Ultralytics, multiples formatos |
-
-Frente a un YOLO11n generico entrenado en COCO, la ventaja de dartscribe es la especializacion: reconoce geometria de diana y orientacion del 20, algo que un detector de clases COCO no cubre. La contrapartida es que no existe informacion publica sobre su precision y que el modelo esta atado a un preprocesado muy concreto (letterbox de 960x960 con relleno 114 y diana deformada a 512x512).
+No se dispone de información sobre alternativas específicas para lectura automática de dianas de dardos que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No se publican sesgos, metricas de error ni analisis de falsos positivos; se desconoce el comportamiento del modelo en condiciones adversas.
-- Al no haber benchmarks, no se puede estimar la tasa de acierto en la deteccion de cruces ni en la clasificacion de orientacion.
-- El detector es sensible al preprocesado: exige fotos con letterbox a 960x960 y relleno gris de valor 114. Cualquier otra normalizacion o resolucion produce salidas no validas.
-- El clasificador de orientacion depende de que la imagen se haya deformado previamente con la proyeccion ajustada. Sin esa deformacion, la prediccion de la clase no es interpretable.
-- El modelo asume dianas con la geometria estandar de 20 segmentos y los cinco elementos definidos; no cubre dianas de otros formatos, dianas electronicas ni superficies sin los anillos habituales.
-- Las clases del detector no identifican un cruce concreto, ya que la diana es simetrica; la asignacion depende del ajuste RANSAC sobre el conjunto de detecciones.
-- El ONNX no incorpora NMS: si el integrador no lo implementa, la salida contiene cajas duplicadas.
-- El agrupamiento de clases esta limitado a 5 en deteccion y 20 en clasificacion; no hay categorias adicionales como dardos, jugadores o fondo.
-- La licencia es AGPL-3.0, una licencia copyleft fuerte: el uso comercial es posible, pero obliga a liberar el codigo fuente de las modificaciones y de los servicios en red que integren el modelo. Conviene revisar las obligaciones antes de incorporarlo a un producto propietario.
-- El repositorio tiene 0 descargas y 0 likes, sin historial de mantenimiento ni issues publicos; el soporte del autor no esta garantizado.
-- No hay informacion sobre el origen de las imagenes del dataset `geforcefan/dartscribe` (condiciones de luz, camaras, paises, tipos de diana), por lo que no se puede evaluar la representatividad ni posibles sesgos de dominio.
-- La fecha de creacion del repositorio (2026-09-29) figura asi en los metadatos de Hugging Face.
+- Licencia AGPL-3.0: el uso en productos o servicios propietarios exige cumplir las obligaciones de copyleft de la AGPL, lo que puede ser incompatible con despliegues comerciales cerrados.
+- No se documentan sesgos, pero al ser un modelo entrenado sobre un dataset propio (`geforcefan/dartscribe`) su generalización a otras dianas, iluminaciones, ángulos de cámara o tipos de dardo es incierta.
+- Riesgo de falsos positivos y negativos en la detección de puntas y cruces, especialmente con oclusión entre dardos o imágenes borrosas; no se publican métricas de precisión o recall.
+- Las salidas no incluyen NMS: el consumidor debe aplicar supresión de no máximos y umbrales propios.
+- La resolución de entrada está fijada por red, lo que obliga a un preprocesado de letterbox y warp coherente con el usado en entrenamiento.
+- No hay información sobre idiomas ni sobre capacidades textuales, al no ser un modelo de lenguaje.
+- El tamaño del repositorio reportado (0,0 GB) no permite verificar que los pesos estén efectivamente alojados; conviene comprobar la disponibilidad de los ficheros ONNX antes de integrarlo.
+- Sin descargas ni likes: no hay evidencia de uso en producción ni de validación por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/geforcefan/dartscribe
-- Dataset de entrenamiento: https://huggingface.co/datasets/geforcefan/dartscribe
-- Repositorio del proyecto dartscribe: https://github.com/geforcefan/dartscribe
-- Documentacion de Ultralytics (framework de entrenamiento y exportacion): https://docs.ultralytics.com
-- No se han encontrado enlaces adicionales relevantes en la busqueda web: los resultados devueltos corresponden a listados genericos de modelos, a Project G-Assist de NVIDIA, a un generador de arte y a recetas de despliegue de modelos de lenguaje, todos ajenos a este modelo.
+- Repositorio del proyecto: https://github.com/geforcefan/dartscribe
+- Dataset asociado: https://huggingface.co/datasets/geforcefan/dartscribe
+- Ultralytics (framework): https://github.com/ultralytics/ultralytics
+- ONNX Runtime: https://onnxruntime.ai/

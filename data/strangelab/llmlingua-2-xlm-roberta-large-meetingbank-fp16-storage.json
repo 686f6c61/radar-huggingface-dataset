@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/llmlingua-2-xlm-roberta-large-meetingbank-fp16-storage",
   "created_at": "2026-11-30T18:18:37.000Z",
-  "updated_at": "2026-11-30T18:21:51.000Z",
+  "updated_at": "2026-12-13T09:05:51.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -25,11 +25,12 @@
     "base_model:microsoft/llmlingua-2-xlm-roberta-large-meetingbank",
     "base_model:quantized:microsoft/llmlingua-2-xlm-roberta-large-meetingbank",
     "license:mit",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 65,
+  "downloads_30d": 146,
   "trending_score": 0,
   "parameters": 558945282,
   "parameters_human": "558.9M",
@@ -48,6 +49,79 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — LLMLingua 0.2.2 on CPU. SQuAD and XQuAD in seven languages at rates 0.4 and 0.65.",
+      "metric": "Weight download (GB)",
+      "value": 1.12
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — LLMLingua 0.2.2 on CPU. SQuAD and XQuAD in seven languages at rates 0.4 and 0.65.",
+      "metric": "Passage and rate pairs with compressed text identical to stock (count out of 408)",
+      "value": 404
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — LLMLingua 0.2.2 on CPU. SQuAD and XQuAD in seven languages at rates 0.4 and 0.65.",
+      "metric": "Denominator for passage and rate pairs with compressed text identical to stock",
+      "value": 408
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — LLMLingua 0.2.2 on CPU. SQuAD and XQuAD in seven languages at rates 0.4 and 0.65.",
+      "metric": "Reference Weight download (GB)",
+      "value": 2.24
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 uv PR numbers in three groups, LLMLingua 0.2.2 CPU. Standalone ID presence only.",
+      "metric": "Distinct PR numbers in input",
+      "value": 96
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 uv PR numbers in three groups, LLMLingua 0.2.2 CPU. Standalone ID presence only.",
+      "metric": "Rate 0.4 default, IDs present out of 96",
+      "value": 72
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 uv PR numbers in three groups, LLMLingua 0.2.2 CPU. Standalone ID presence only.",
+      "metric": "Rate 0.4 with reserved digits, IDs present out of 96",
+      "value": 90
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 uv PR numbers in three groups, LLMLingua 0.2.2 CPU. Standalone ID presence only.",
+      "metric": "Rate 0.35 with reserved digits, IDs present out of 96",
+      "value": 86
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 uv PR numbers in three groups, LLMLingua 0.2.2 CPU. Standalone ID presence only.",
+      "metric": "Original input tokens, cl100k_base",
+      "value": 2030
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 uv PR numbers in three groups, LLMLingua 0.2.2 CPU. Standalone ID presence only.",
+      "metric": "Rate 0.4 default output tokens, cl100k_base",
+      "value": 879
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 uv PR numbers in three groups, LLMLingua 0.2.2 CPU. Standalone ID presence only.",
+      "metric": "Rate 0.4 reserved digits output tokens, cl100k_base",
+      "value": 903
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 uv PR numbers in three groups, LLMLingua 0.2.2 CPU. Standalone ID presence only.",
+      "metric": "Rate 0.35 reserved digits output tokens, cl100k_base",
+      "value": 813
+    }
+  ],
   "sources": []
 }

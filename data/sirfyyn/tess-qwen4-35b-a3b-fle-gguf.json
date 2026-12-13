@@ -5,7 +5,7 @@
   "author": "sirfyyn",
   "url": "https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF",
   "created_at": "2026-12-07T12:06:56.000Z",
-  "updated_at": "2026-12-08T13:01:23.000Z",
+  "updated_at": "2026-12-13T09:41:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 242,
+  "downloads_30d": 848,
   "trending_score": 0,
   "parameters": 35896231808,
   "parameters_human": "35.90B",

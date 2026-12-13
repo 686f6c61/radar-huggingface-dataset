@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "arsentev-ai/t5-alternative-grammar-correction",
+  "slug": "arsentev-ai-t5-alternative-grammar-correction",
+  "author": "arsentev-ai",
+  "url": "https://huggingface.co/arsentev-ai/t5-alternative-grammar-correction",
+  "created_at": "2026-12-13T12:27:47.000Z",
+  "updated_at": "2026-12-13T12:44:35.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "t5",
+    "text2text-generation",
+    "grammar",
+    "grammar-correction",
+    "grammatical-error-correction",
+    "gec",
+    "spelling-correction",
+    "flan-t5",
+    "vennify-alternative",
+    "coedit-alternative",
+    "en",
+    "base_model:google/flan-t5-large",
+    "base_model:finetune:google/flan-t5-large",
+    "license:mit",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 783150080,
+  "parameters_human": "783.2M",
+  "storage_bytes": 3132976911,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "google/flan-t5-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Grammatical error correction",
+      "dataset": "CoNLL-2014 shared task (test)",
+      "metric": "ERRANT F0.5",
+      "value": 0.506
+    },
+    {
+      "task": "Grammatical error correction",
+      "dataset": "JFLEG",
+      "metric": "GLEU",
+      "value": 0.595
+    }
+  ],
+  "sources": []
+}

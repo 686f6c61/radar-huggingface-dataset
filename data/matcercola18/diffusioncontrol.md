@@ -2,94 +2,100 @@
 
 ## Resumen
 
-DiffusionControl es una colección de checkpoints de modelos de difusión condicional entrenados para generar controladores realimentados certificados en sistemas de control. El autor es matCercola18 y el proyecto se distribuye a través de Hugging Face junto con el código, los protocolos y los resultados alojados en el repositorio de GitHub `matCercola18/matte_server`, rama `icml-experiments`, bajo el directorio `DiffusionControl/`. No se trata de un modelo de lenguaje: es un conjunto de generadores de difusión que producen trayectorias y ganancias de control para plantas como el péndulo Furuta (QUBE-Servo 2), un péndulo simple, sistemas SISO tipo Lur'e, sistemas MIMO 2x2 y el problema de Witsenhausen.
+DiffusionControl es una colección de checkpoints de modelos de difusión condicional entrenados para sintetizar controladores de realimentación certificados en sistemas de control. El proyecto lo desarrolla el usuario matCercola18 y el código, los protocolos y los resultados viven en el repositorio de GitHub `matCercola18/matte_server`, rama `icml-experiments`, bajo el directorio `DiffusionControl/`. No es un modelo de lenguaje: es un generador de controladores que produce trayectorias y matrices de ganancia para plantas dinámicas concretas.
 
-El repositorio ocupa 76,7 GB e incluye únicamente checkpoints finales, organizados por familias (Furuta, péndulo, Lur'e, MIMO, CVAE baseline, Witsenhausen) y por rondas de experimentación. La arquitectura principal es una U-Net 1D condicional para el generador de trayectorias del Furuta, acompañada de "gemelos de regresión" (MLP) usados como ablación y de variantes condicionadas por fricción, headroom de tensión y modelos unificados de hardware. La licencia es "other", sin que la model card concrete los términos.
+El repositorio de Hugging Face ocupa 81,3 GB y contiene únicamente checkpoints finales (sin checkpoints intermedios ni `Last_*`), organizados por familias de sistemas: Furuta (QUBE-Servo 2), péndulo, SISO Lur'e, MIMO 2x2, MIMO inestable acoplado, Witsenhausen y baselines CVAE. Los pesos se distribuyen en formato `.pth` (PyTorch) y las familias mantienen las rutas del repositorio original, de modo que el código que carga `models/<nombre>.pth` funciona tras un `snapshot_download`.
 
-La relevancia del proyecto es de nicho: se enmarca en la intersección entre modelos generativos y síntesis de controladores con garantías, un área de investigación activa (ICML, según la rama del repositorio). Los checkpoints están pensados para reproducir experimentos, no para uso como servicio general, y requieren el código del repositorio para cargarse y evaluarse. No hay información pública sobre benchmarks estándar de lenguaje ni sobre idiomas, y la fecha de creación indicada (2026-10-02) es posterior a la fecha actual, lo que conviene tratar con cautela.
+La relevancia del proyecto es metodológica: aplica modelos de difusión como generadores condicionados por la dinámica de la planta para producir controladores con certificados de estabilidad (por ejemplo, TVLQR o sectores de Popov), incluyendo resultados negativos documentados y validación en hardware real del QUBE-Servo 2. La licencia es "other" y no se declaran idiomas ni pipeline estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net 1D condicional (generador de trayectorias); MLP para gemelos de regresión y ablaciones; CVAE como baseline |
+| Arquitectura | Modelos de difusión condicional (U-Net 1D y MLP; también CVAE como baseline) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; condicionamiento por planta y estado, no por texto) |
-| Tipos de cuantizacion | no disponible (checkpoints en `.pth`, sin versiones cuantizadas publicadas) |
+| Longitud de contexto | no disponible (no aplica: condicionamiento por planta y estado) |
+| Tipos de cuantizacion | no disponible (checkpoints `.pth` en precisión de entrenamiento) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | other (términos no especificados en la model card) |
-| Formato de pesos | `.pth` (PyTorch); datasets auxiliares en `.npz` y `.pt` |
+| Licencia | other |
+| Formato de pesos | `.pth` (PyTorch); datasets en `.npz` y `.pt` |
 
 ## Arquitectura y entrenamiento
 
-El núcleo del proyecto es un generador de difusión condicional implementado como U-Net 1D que produce trayectorias de control (y, en la variante `rig1wg`, también la programación de ganancias TVLQR `K(t)` en una U-Net de 5 canales). El condicionamiento se realiza sobre parámetros de la planta: en la familia Furuta v5 se condiciona por fricción (mp, Lp, Dr, Dp, Coulomb Cr, Cp), en F2 por headroom de tensión (Vref) y en F3 por un modelo unificado de hardware de 7 dimensiones que combina fricción y Vref. Las familias de péndulo incluyen variantes multi-solución, physics-informed (`pg_*`) y ablaciones; la familia MIMO inestable incluye modelos de estado completo (MLP y asinh) y de realimentación de salida (BMI, `sof*`, `c3*`), con escalados m=2 a 5 y bancos de 1k, 3k, 8k y 16k plantas. Los gemelos de regresión (`reg_*`) sirven como contraste determinista frente al generador de difusión.
+La familia principal emplea un generador U-Net 1D condicional que produce trayectorias de control; la variante `rig1wg` usa un U-Net de 5 canales que además emite la programación de ganancias TVLQR K(t). Existen también gemelos de regresión (`reg_*`), ablaciones con MLP (`mlp_*`), variantes con física informada (`pg_*`, `abl_dl_*`) y baselines CVAE. El condicionamiento incluye parámetros de la planta (por ejemplo, fricción mp, Lp, Dr, Dp, Coulomb Cr, Cp; tensión de cabecera Vref; inercia y ganancia del motor) y el estado del sistema.
 
-El entrenamiento se realizó sobre bancos de plantas generados (por ejemplo, `furuta_nmpc_bank_v5merged.npz`, `furuta_bank_f3.npz`) y datasets de trayectorias (`furuta_traj_dataset_v5.pt`), con recetas que varían en número de pasos (6.000, 8.000, 24.000, 40.000, 96.000), número de semillas (típicamente 3) y tamaño de lote (incluye una receta batch-256 de 24.000 pasos para verificar equivalencia con la receta D3 de 96.000). Algunos checkpoints se ajustaron finamente sobre la unidad física medida del QUBE-Servo 2 (inercia del brazo, ganancia del motor y muelle del cable identificados en el banco, con `qube_params_rig1.json`). No se documentan en la información disponible detalles sobre el proceso de difusión (número de pasos de muestreo, scheduler, función de pérdida) ni sobre el uso de RLHF/DPO, que no aplica a este dominio.
+El entrenamiento se organiza en rondas con datasets y bancos de plantas asociados: `furuta_nmpc_bank_v5merged.npz`, `furuta_bank_f3.npz`, `data/round2/mimo_unstable/`, `data/round2/mimo_sof_scaling/` y `data/round2/furuta_resynth_b2/`, entre otros. Los checkpoints finales llevan el número de pasos en el nombre (por ejemplo, `s96000`, `s40000`, `s6000`). El ajuste fino en hardware se realizó sobre la unidad medida del QUBE-Servo 2, con parámetros identificados en el banco (`qube_params_rig1.json`). No se especifican en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF/DPO, por lo que no aplica.
 
 ## Capacidades
 
-- Generación de trayectorias de control condicionadas por parámetros de la planta (fricción, headroom de tensión, inercia, longitud).
-- Generación de controladores realimentados con certificación (el proyecto habla de "certified feedback controllers").
-- Generación de programaciones de ganancias TVLQR `K(t)` en la variante `qube_rig1wg` (U-Net de 5 canales).
-- Modelado multi-solución para el péndulo (varias soluciones válidas por condición).
-- Generación physics-informed (`pg_*`) y ablaciones controladas para estudiar el efecto de componentes del modelo.
-- Realimentación de salida para sistemas MIMO inestables (variantes `sof*`, `c3*`) con escalado a m=2..5.
-- Gemelos de regresión deterministas para comparar contra el generador de difusión.
-- Robustez frente a incertidumbre de planta: el modelo `rig1` captura 16/16 plantas en un banco de ±10 % en mp y Lp; `rig1wg` captura 6/6.
-- No soporta tool calling, agentes, razonamiento multi-paso en lenguaje natural, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
+- Generación de trayectorias de control condicionadas por la dinámica de la planta (Furuta, péndulo, SISO Lur'e, MIMO 2x2, MIMO inestable acoplado).
+- Síntesis de controladores de realimentación con certificados: sectores de Popov, realimentación de salida (SOF) y BMI.
+- Generación conjunta de la programación de ganancias TVLQR K(t) en la variante de 5 canales (`rig1wg`).
+- Condicionamiento por fricción y tensión de cabecera en las familias Furuta v5, f2 y f3.
+- Re-síntesis en línea sobre el modelo unificado F3 (registros de episodios en `furuta_resynth_b2`).
+- Escalado de realimentación de salida para m=2..5 con bancos de 1k, 3k, 8k y 16k plantas.
+- Ablaciones controladas: gemelos de regresión, MLP, física informada y baselines CVAE.
+- Ajuste fino sobre hardware real con tolerancias de planta (±10 % y ±30 % en mp y Lp).
+- No dispone de tool calling, agentes, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Síntesis de controladores para el QUBE-Servo 2 en laboratorio: cargar `qube_rig1/rig1_s6000.pth` tras `snapshot_download` y generar controladores para un banco de plantas en torno a la unidad medida, con una tasa de captura documentada de 16/16 en ±10 % de mp y Lp.
-- Control robusto con incertidumbre de fricción: usar la familia Furuta v5 (`round2/furuta_v5/v5_s{0,1,2}_s96000.pth`) condicionada por los seis parámetros de fricción para generar controladores que toleren variaciones de Dr, Dp, Cr y Cp.
-- Control con restricciones de tensión: emplear la familia F2 (`round2/furuta_f2/f2_s*_s8000.pth`) condicionada por Vref para generar controladores que respeten el headroom de tensión del actuador.
-- Modelo unificado de hardware: usar F3 (`round2/furuta_f3/f3_s{0,1,2}_s24000.pth`), condicionado por 7 dimensiones (fricción + Vref), como sustituto de las familias separadas en despliegues con ambas fuentes de incertidumbre.
-- Re-síntesis en línea: emplear los logs de `data/round2/furuta_resynth_b2/` y el modelo F3 para re-sintetizar controladores durante la operación (documentado en `furuta_online_resynthesis.md` §B2).
-- Control de sistemas MIMO inestables con realimentación de salida: usar la receta final D3 (`round2/mimo_sof_scaling_full/d3f{m}{n}_{diff,reg}_s*_s96000.pth`) para m=2..5 con bancos de 8k plantas (16k para m=4).
-- Reproducción de experimentos académicos: cargar los checkpoints junto con los datasets `.npz`/`.pt` y los documentos de `DiffusionControl/docs/` para replicar los resultados de ICML.
-- Estudio de métodos generativos frente a regresión: comparar `*_diff_*` con `*_reg_*` en las mismas condiciones para evaluar la ventaja de la difusión en síntesis de controladores.
+- Control de un QUBE-Servo 2 en laboratorio: cargar `qube_rig1/rig1_s6000.pth` y generar controladores para un banco de 2000 plantas alrededor de la unidad medida; el informe reporta 16/16 capturas con TVLQR de seguimiento calculado.
+- Validación de robustez frente a incertidumbre de parámetros: usar `qube_rig1w/rig1w_s6000.pth` con mp y Lp ±30 % para estudiar masa añadida o un péndulo distinto.
+- Generación completa de controlador con ganancias: emplear `qube_rig1wg/rig1wg_s8000.pth` (U-Net de 5 canales) cuando se necesita K(t) además de la trayectoria; el informe reporta 6/6 capturas.
+- Síntesis de realimentación de salida en MIMO inestable: usar `round2/mimo_sof_scaling_full/d3f{m}{n}_{diff,reg}_s*_s96000.pth` para m=2..5 con bancos de 8k plantas y comparar contra el gemelo de regresión.
+- Investigación en control no lineal: reproducir los experimentos de Furuta con fricción condicionada (`round2/furuta_v5/v5_s{0,1,2}_s96000.pth`) y el dataset `furuta_traj_dataset_v5.pt` para estudiar el efecto de mp, Lp, Dr, Dp, Cr y Cp.
+- Estudio de resultados negativos: analizar `Best_nonlinear_cond_popov_L_sector/_closedloop/_distill`, documentados como resultados negativos, para entender los límites del enfoque.
+- Re-síntesis en línea: reproducir los episodios de `data/round2/furuta_resynth_b2/` sobre el modelo unificado F3 para evaluar la adaptación en tiempo de ejecución.
+- Comparación de metodologías: entrenar o evaluar los baselines CVAE (`Best_cvae_*`) frente a los generadores de difusión en las mismas familias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible en el formato habitual (MMLU, HumanEval, GSM8K). Los únicos resultados cuantitativos documentados son de captura en banco de plantas:
+Los únicos resultados cuantitativos presentes en la información disponible son las tasas de captura en hardware del QUBE-Servo 2:
 
-| Modelo | Banco de plantas | Resultado |
+| Modelo | Condicionamiento | Resultado |
 |---|---|---|
-| `qube_rig1/rig1_s6000.pth` | 2000 plantas, mp y Lp ±10 % | 16/16 capturadas (TVLQR de seguimiento computado) |
-| `qube_rig1w/rig1w_s6000.pth` | mp y Lp ±30 % (masa añadida / otro péndulo) | no ejecutado |
-| `qube_rig1wg/rig1wg_s8000.pth` | banco con salida de K(t) | 6/6 capturadas |
+| `qube_rig1/rig1_s6000.pth` | Banco de 2000 plantas, mp y Lp ±10 % | 16/16 capturadas (TVLQR de seguimiento) |
+| `qube_rig1w/rig1w_s6000.pth` | mp y Lp ±30 % | no ejecutado |
+| `qube_rig1wg/rig1wg_s8000.pth` | Genera también K(t) (5 canales) | 6/6 capturadas |
+| `qube_armprov/armprov_s6000.pth` | Brazo provisional pre-sysid | obsoleto |
 
-No se dispone de cifras de MMLU, HumanEval, GSM8K ni de métricas de control agregadas (coste, tiempo de establecimiento, márgenes) en la información proporcionada.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni equivalentes de control) ni comparaciones numéricas con otros métodos más allá de las referencias a los documentos del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 76,7 GB, pero el tamaño de cada checkpoint individual no se detalla; al ser U-Nets 1D y MLP, es probable que quepan en GPU de consumo, aunque no se confirma.
-- GPU recomendadas: no disponible. Para entrenamiento y evaluación de bancos grandes (8k–16k plantas) se recomienda GPU con suficiente memoria para lotes grandes, pero no hay cifras publicadas.
-- ¿Cabe en consumer GPU? No confirmado; por la naturaleza de los modelos (U-Net 1D, MLP) es plausible en RTX 3090/4090, pero no hay dato.
-- Opciones de despliegue: carga directa con PyTorch (`torch.load` sobre `.pth`) usando el código del repositorio `matCercola18/matte_server`; descarga vía `huggingface_hub.snapshot_download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 81,3 GB, pero cada checkpoint individual es de tamaño no especificado.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; los checkpoints son U-Net 1D y MLP, lo que sugiere que las variantes individuales podrían caber en GPU de consumo, pero no hay datos que lo confirmen.
+- Opciones de despliegue: carga directa con PyTorch (`.pth`) y `huggingface_hub.snapshot_download`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de difusión para síntesis de controladores certificados con los que contrastar parámetros, contexto, rendimiento o licencia. Las alternativas internas del propio proyecto (gemelos de regresión `reg_*` y baselines CVAE `Best_cvae_*`) sirven como comparación metodológica, no como modelos externos.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DiffusionControl | Difusión condicional para síntesis de controladores | no disponible | no aplica | 16/16 y 6/6 capturas en QUBE-Servo 2 | other | Hugging Face (81,3 GB) |
+| Baselines CVAE del mismo proyecto (`Best_cvae_*`) | CVAE | no disponible | no aplica | documentado en `ablations.md` | other | mismo repositorio |
+| Gemelos de regresión (`*_reg_*`) | Regresión | no disponible | no aplica | comparación en `mimo_unstable_family.md` | other | mismo repositorio |
+
+No se dispone de información sobre modelos externos comparables de síntesis de controladores por difusión en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, código ni respuestas conversacionales; cualquier uso fuera del dominio de control es inadecuado.
-- Licencia "other" sin términos concretos en la model card: es necesario contactar con el autor o revisar el repositorio antes de cualquier uso comercial.
-- Los checkpoints dependen del código del repositorio `matCercola18/matte_server` (rama `icml-experiments`) para cargarse y evaluarse; no son autónomos.
-- Los archivos de la ronda 2 no conservan las rutas del repositorio, por lo que los loaders deben apuntarse explícitamente; un error de ruta produce fallos silenciosos o carga de checkpoints equivocados.
-- Algunos checkpoints están documentados como resultados negativos (`Best_nonlinear_cond_popov_L_sector/_closedloop/_distill`) y no deben usarse como controladores válidos.
-- `qube_armprov/armprov_s6000.pth` es provisional y está superado por el modelo identificado; no usar en producción.
-- `qube_rig1w` no se ha ejecutado en hardware, por lo que su validez empírica no está confirmada.
-- El rendimiento está acotado al banco de plantas y a la unidad física identificada; la extrapolación a otras plantas o a hardware distinto no está garantizada.
-- La fecha de creación indicada (2026-10-02) es posterior a la fecha actual, lo que sugiere un posible error de metadatos; conviene verificar la integridad del repositorio antes de confiar en él.
-- No hay información sobre sesgos, alucinación o limitaciones idiomáticas porque no aplican al dominio, pero sí hay riesgo de generar controladores que fallen fuera del banco de entrenamiento (problema de generalización OOD, documentado en `ood_shift.md`).
+- No es un modelo de lenguaje: no genera texto, código ni responde a prompts conversacionales; cualquier uso fuera de síntesis de controladores no está soportado.
+- La licencia "other" no especifica términos de uso comercial; es necesario consultar el repositorio de GitHub antes de cualquier despliegue en producción.
+- Los checkpoints están entrenados para plantas concretas (Furuta, péndulo, SISO Lur'e, MIMO 2x2, MIMO inestable, Witsenhausen); su validez fuera de esas dinámicas no está garantizada.
+- El modelo `qube_rig1w` no se ha ejecutado en hardware y `qube_armprov` está obsoleto y superado.
+- Los modelos `Best_nonlinear_cond_popov_L_sector/_closedloop/_distill` son resultados negativos documentados y no deben usarse como controladores funcionales.
+- Los ficheros de la ronda 2 no conservan las rutas del repositorio; es necesario apuntar los loaders explícitamente.
+- El repositorio incluye solo checkpoints finales; no hay checkpoints intermedios para reanudar entrenamiento.
+- No se documentan sesgos, tasas de alucinación ni limitaciones de idioma porque no aplican a este tipo de modelo; el riesgo principal es la generalización a plantas fuera de la distribución de entrenamiento.
+- El tamaño del repositorio (81,3 GB) exige planificación de almacenamiento y ancho de banda para la descarga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/matCercola18/DiffusionControl
-- Repositorio de código: `matCercola18/matte_server`, rama `icml-experiments`, directorio `DiffusionControl/` (no se proporciona URL directa en la información disponible)
-- Documentación interna: `DiffusionControl/docs/` (incluye `furuta_generated_trajectory_v4.md`, `furuta_friction_hardware_ready.md`, `furuta_robustness.md`, `mimo_unstable_family.md`, `physics_informed_generation.md`, `ablations.md`, `ood_shift.md`, `witsenhausen.md`, `qube_hardware_report.md`, `furuta_online_resynthesis.md`, `RESULTS.md`)
-- Paper: no disponible en la información proporcionada (se menciona ICML en el nombre de la rama, sin enlace)
+- Repositorio de código: `matCercola18/matte_server`, rama `icml-experiments`, directorio `DiffusionControl/`
+- Documentación interna: `DiffusionControl/docs/` (incluye `furuta_generated_trajectory_v4.md`, `pendulum_multi_solution.md`, `physics_informed_generation.md`, `ablations.md`, `ood_shift.md`, `witsenhausen.md`, `furuta_friction_hardware_ready.md`, `furuta_robustness.md`, `mimo_unstable_family.md`, `furuta_online_resynthesis.md`, `qube_hardware_report.md`, `RESULTS.md`)
+- No se han encontrado en la información disponible enlaces a papers, blogs, demos ni repositorios adicionales.

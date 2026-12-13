@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SNCF Connect : Réservez vos billets SNCF, bus et covoiturage",
-      "url": "https://www.sncf-connect.com/",
-      "snippet": "Réservez vos Billets de Train au meilleur prix sur SNCF Connect ! Retrouvez aussi notre offre de cartes de réduction, abonnements …"
-    },
-    {
-      "title": "Billet de train pas cher : Billets SNCF avec SNCF Connect",
-      "url": "https://www.sncf-connect.com/billet-train",
-      "snippet": "Avec SNCF Connect, trouvez et réservez votre billet de train SNCF au meilleur prix pour voyager en France et en Europe !"
-    },
-    {
-      "title": "SNCF Connect - Mes Bagages TGV INOUI - Voyagez léger, partout …",
-      "url": "https://mesbagages.sncf-connect.com/",
-      "snippet": "Le service TGV INOUI Mes Bagages transporte vos équipements Vélo, Ski, Fauteuil, Poussette. Direction les vacances sans vos …"
-    },
-    {
-      "title": "Contactez-nous - Mes Bagages TGV INOUI - SNCF Connect",
-      "url": "https://mesbagages.sncf-connect.com/contact/",
-      "snippet": "Une question ou simplement besoin d’être rassuré, les équipes du service Mes Bagages sont là pour vous aider et vous répondre."
-    },
-    {
-      "title": "SNCF Connect - Accueil | Junior & Cie : accompagnement d'enfants …",
-      "url": "https://juniorcie.sncf-connect.com/",
-      "snippet": "Votre enfant doit prendre le train seul? Bénéficiez du service d'accompagnement Junior & Cie proposé par TGV INOUI afin qu'il …"
-    }
-  ]
+  "sources": []
 }

@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Günstig versichert mit AdmiralDirekt",
-      "url": "https://www.admiraldirekt.de/",
-      "snippet": "Auto-, Moped- und Rechtsschutzversicherung günstig abschließen. Faire Preise, starker Schutz. Jetzt berechnen!"
-    },
-    {
-      "title": "Mein AdmiralDirekt – Ihr Online-Servicebereich",
-      "url": "https://portal.admiraldirekt.de/",
-      "snippet": "Mein AdmiralDirekt – Ihr Online-Servicebereich In Ihrem persönlichen Servicebereich \"Mein AdmiralDirekt\" können Sie Ihre Verträge …"
-    },
-    {
-      "title": "Kontaktübersicht: So erreichen Sie uns - AdmiralDirekt",
-      "url": "https://www.admiraldirekt.de/kontakt/",
-      "snippet": "Wir sind für Sie da! Ob telefonisch, über das Kundenportal oder online per Chat - wir beantworten Ihnen gerne alle Fragen."
-    },
-    {
-      "title": "AdmiralDirekt Wartungsseite",
-      "url": "https://wartung.admiraldirekt.de/wartung-ad.html",
-      "snippet": "Aufgrund von Wartungsarbeiten ist die Webseite von AdmiralDirekt derzeit nicht erreichbar. Bitte versuchen Sie es zu einem …"
-    },
-    {
-      "title": "Gebrauchsanweisung für den Unfallbericht Dieser Unfallbericht ...",
-      "url": "https://www.ss-gtm.admiraldirekt.de/dokumente/service/servicedokumente/europaeischer-unfallbericht.pdf",
-      "snippet": "Gebrauchsanweisung für den Unfallbericht Dieser Unfallbericht entspricht dem vom Comité Européen des Assurances (CEA) …"
-    }
-  ]
+  "sources": []
 }

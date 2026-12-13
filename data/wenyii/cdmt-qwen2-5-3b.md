@@ -1,86 +1,98 @@
 # wenyii/cdmt-qwen2.5-3b
 
 ## Resumen
-CDMT Qwen2.5-3B es una colección de checkpoints terminales publicada por el usuario wenyii en Hugging Face, derivada del modelo base Qwen2.5-3B-Instruct de Alibaba. No se trata de un modelo único, sino de un repositorio que agrupa 46 ejecuciones de entrenamiento independientes orientadas al uso de herramientas en múltiples turnos (tool use multi-turno), concretamente con un intérprete de Python en sandbox y con recuperación de información (retrieval). El objetivo es estudiar y comparar cómo distintas estrategias de post-entrenamiento afectan a la competencia de un modelo pequeño para encadenar llamadas a herramientas.
 
-Cada subcarpeta del repositorio corresponde a una ejecución identificada con el patrón `qwen2.5-3b-{source}-{method}-s{seed}`, donde `source` indica el dominio de entrenamiento (code, math, search, mix), `method` la técnica aplicada (SFT, GRPO u OPD) y `seed` la semilla. El modelo base es un transformer denso de 3.000 millones de parámetros con una ventana de contexto de 32.768 tokens, según las especificaciones públicas de Qwen2.5-3B-Instruct. La relevancia actual reside en que ofrece un conjunto controlado y reproducible para investigar el post-entrenamiento de agentes con herramientas en modelos de tamano reducido, un área donde escasean los artefactos públicos con múltiples semillas y métodos comparables.
+cdmt-qwen2.5-3b es un ajuste fino (fine-tune) del modelo Qwen2.5-3B-Instruct desarrollado por el usuario wenyii, orientado especificamente al uso de herramientas (tool-use) y al post-entrenamiento. El modelo parte de la base instructiva de Qwen2.5, una arquitectura transformer densa de 3.000 millones de parametros, y se entrena mediante una combinacion de SFT (supervised fine-tuning), GRPO (Group Relative Policy Optimization) y destilacion on-policy, segun las etiquetas del repositorio.
 
-El repositorio tiene un tamano de 283,9 GB, coherente con almacenar decenas de checkpoints completos en bf16. La licencia es Apache 2.0, heredada del modelo base, lo que facilita su reutilización tanto en investigación como en desarrollo comercial. No obstante, la model card es escasa en detalles sobre datos, evaluación y rendimiento, por lo que buena parte de las especificaciones de esta ficha se apoyan en las características conocidas del modelo base Qwen2.5-3B-Instruct.
+El objetivo declarado es mejorar la capacidad del modelo para invocar funciones y herramientas de forma fiable, un requisito habitual en pipelines de agentes y automatizacion. Al estar construido sobre Qwen2.5-3B-Instruct, hereda la ventana de contexto de 32.768 tokens y el tokenizador multilingue de la familia Qwen2.5, aunque el proceso de post-entrenamiento puede haber alterado parte de esas capacidades.
+
+La relevancia de este modelo es limitada y debe valorarse con cautela: el repositorio tiene cero descargas y cero likes, el acceso esta restringido (gated) y el tamano del repo es de 283,9 GB, lo que sugiere la presencia de multiples checkpoints o artefactos de entrenamiento ademas de los pesos finales. La informacion publica disponible es escasa y no se han publicado resultados de benchmarks ni una model card detallada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2.5), con RoPE, SwiGLU y RMSNorm; atención con GQA |
-| Parametros totales | 3.090 millones (modelo base Qwen2.5-3B-Instruct) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (modelo base Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | Pesos publicados en bf16 safetensors; cuantizaciones GGUF/AWQ/GPTQ no disponibles en el repositorio |
-| Idiomas soportados | no disponible en la model card; el modelo base Qwen2.5 soporta oficialmente ingles y chino, con multilingue parcial |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16), con tokenizer y chat template por subcarpeta |
+| Arquitectura | Transformer denso (heredada de Qwen2.5-3B-Instruct) |
+| Parametros totales | 3.000 millones (aproximado, segun modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (segun modelo base; no confirmado tras el fine-tune) |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se listan GGUF ni cuantizaciones) |
+| Idiomas soportados | no disponibles (el modelo base Qwen2.5 soporta multiples idiomas, pero no se confirma para este fine-tune) |
+| Licencia | qwen-research (licencia de investigacion de Qwen) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 283,9 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Libreria | transformers |
+| Modelo base | Qwen/Qwen2.5-3B-Instruct |
+| Fecha de creacion | 2026-11-19 |
 
 ## Arquitectura y entrenamiento
-La arquitectura subyacente es la de Qwen2.5-3B-Instruct: un transformer decoder-only denso con atención de consultas agrupadas (GQA), normalización RMSNorm pre-norm, activación SwiGLU y embeddings posicionales rotatorios (RoPE). El repositorio no modifica la arquitectura; cada checkpoint es un ajuste fino completo del modelo base para tareas de tool use multi-turno con Python en sandbox y recuperación.
 
-El proceso de post-entrenamiento se documenta con tres métodos. El SFT se ejecuta durante 1.250 pasos con learning rate 1e-6, scheduler coseno y un 3 % de warmup. GRPO y OPD se entrenan durante 250 pasos, con 40 prompts y 8 rollouts por ronda, también a learning rate 1e-6. El profesor empleado tanto para SFT como para la destilación on-policy (OPD) es Qwen2.5-72B-Instruct. La matriz experimental cubre 36 ejecuciones base (4 dominios × 3 métodos × 3 semillas) más 10 ejecuciones adicionales con semillas 44 y 55 para code-sft, code-opd, math-sft, math-grpo y search-sft, sumando 46 checkpoints. El archivo `checkpoints.json` mapea cada subcarpeta con su etiqueta de evaluación. No se detalla en la model card el volumen de tokens de entrenamiento ni la composición exacta de los datasets.
+La arquitectura subyacente es la de Qwen2.5-3B-Instruct: un transformer decoder-only denso con atencion por grupos (GQA), activacion SwiGLU y normalizacion RMSNorm, con 3.000 millones de parametros y una ventana de contexto nativa de 32.768 tokens. Sobre esta base, el autor aplica un pipeline de post-entrenamiento en tres fases segun las etiquetas: SFT para adaptar el comportamiento al uso de herramientas, GRPO como algoritmo de optimizacion por refuerzo para refinar la politica, y destilacion on-policy para transferir conocimiento de un modelo profesor o de trayectorias generadas por el propio modelo.
+
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el numero de tokens utilizados ni los hiperparametros del proceso de RL. Tampoco se detalla si hubo una fase de DPO o de RLHF adicional. La innovacion tecnica declarada es el uso combinado de GRPO y destilacion on-policy aplicado a un modelo pequeno (3B) para tool-use, una combinacion poco frecuente en modelos de este tamano y que podria mejorar la tasa de exito en invocacion de funciones frente al modelo base.
 
 ## Capacidades
-- Generación de texto conversacional multi-turno, heredada del modelo base Qwen2.5-3B-Instruct.
-- Uso de herramientas (tool calling / function calling) en entornos de múltiples turnos, con foco en ejecución de Python en sandbox y recuperación de información.
-- Razonamiento multi-paso orientado a agentes: planificación de llamadas sucesivas a herramientas y uso de sus resultados.
-- Razonamiento matemático y generación de código, reforzados en las variantes entrenadas con dominios `math` y `code`.
-- Destilación de comportamiento desde un profesor de 72B (variantes OPD), que busca imitar trayectorias de tool use del modelo grande.
-- Capacidades multilingües: no documentadas específicamente para estos checkpoints; dependen del modelo base.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking) en la model card.
+
+- Generacion de texto y razonamiento general, heredados de Qwen2.5-3B-Instruct.
+- Tool calling / function calling: capacidad reforzada mediante SFT y GRPO, segun las etiquetas del repositorio.
+- Razonamiento multi-paso orientado a agentes, presumiblemente entrenado con trayectorias de tool-use.
+- Generacion de codigo y matematicas basicas (capacidad heredada del modelo base, no verificada tras el fine-tune).
+- Capacidades multilingues heredadas del tokenizador Qwen2.5, aunque no confirmadas para este ajuste.
+- No se declara soporte de vision, audio ni modo thinking explicito.
+- No se confirma si conserva el modo de razonamiento o las etiquetas think del modelo base.
 
 ## Casos de uso
-- Investigación sobre post-entrenamiento de agentes: comparar SFT, GRPO y OPD con múltiples semillas sobre el mismo modelo base para medir varianza y robustez de cada método en tareas de tool use.
-- Evaluación reproducible de agentes pequeños: usar `checkpoints.json` para emparejar cada checkpoint con su etiqueta de evaluación y reproducir experimentos de ablación sobre dominio (code, math, search, mix) y método.
-- Agente de análisis de datos con Python: desplegar una variante `code-sft` o `code-opd` como agente que genera y ejecuta código Python en sandbox para responder preguntas sobre datos tabulares, aprovechando el entrenamiento específico en ejecución de código multi-turno.
-- Asistente con recuperación aumentada (RAG): emplear las variantes `search-*` para construir un agente que formule consultas de recuperación, lea los resultados y encadene varias búsquedas antes de responder.
-- Tutor de matemáticas con verificación por herramientas: usar las variantes `math-*` para resolver problemas paso a paso y validar cálculos ejecutando código en lugar de fiarse solo de la generación.
-- Destilación de profesores grandes a estudiantes pequeños: reutilizar el pipeline OPD documentado (profesor Qwen2.5-72B-Instruct, 250 pasos, 40 prompts × 8 rollouts) como receta para trasladar capacidades de tool use a modelos de 3B.
-- Base para ajuste fino propio en dominio específico: partir de un checkpoint con tool use ya adquirido y aplicar SFT adicional sobre las herramientas internas de una organización, reduciendo el coste frente a entrenar desde el modelo base.
+
+- Agentes de automatizacion de tareas: el modelo puede invocar APIs y funciones externas de forma estructurada, lo que lo hace adecuado para orquestadores de agentes que necesitan llamadas a herramientas con argumentos JSON.
+- Asistentes de linea de comandos: integrado en herramientas CLI que requieren interpretar peticiones en lenguaje natural y traducirlas a comandos o llamadas a funciones del sistema.
+- Extraccion de datos estructurados: uso de function calling para convertir texto libre en esquemas JSON validos en pipelines de ingestion de datos.
+- Automatizacion de soporte tecnico: gestion de conversaciones multi-turno con invocacion de herramientas de consulta (estado de pedidos, tickets) gracias a la ventana de contexto de 32K tokens.
+- Prototipado de agentes en entornos de investigacion: al ser un modelo de 3B, permite iterar rapidamente en laboratorios con recursos limitados y comparar estrategias de tool-use.
+- Evaluacion de tecnicas de post-entrenamiento: util como referencia para estudiar el efecto de GRPO y destilacion on-policy en modelos pequenos, dado que el autor publica el pipeline.
+- Generacion de codigo asistida en entornos con restricciones de VRAM: su tamano permite desplegarlo en GPUs de consumo para tareas de autocompletado o generacion de scripts.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona etiquetas de evaluación asociadas a cada checkpoint en `checkpoints.json`, pero no incluye cifras de MMLU, HumanEval, GSM8K ni métricas de tool use.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM en bf16: aproximadamente 6,2 GB solo para pesos (3.090 M × 2 bytes); con caché KV y overhead de runtime, entre 8 y 12 GB para contextos moderados. Con contexto completo de 32.768 tokens la caché KV crece de forma significativa y puede requerir 16 GB o más.
-- VRAM en cuantización de 8 bits: en torno a 3,5-4 GB de pesos; en 4 bits, en torno a 2 GB de pesos. Estas cuantizaciones no están publicadas en el repositorio y habría que generarlas a partir de los safetensors bf16.
-- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento y evaluación por lotes; RTX 4090 (24 GB) o RTX 3090 (24 GB) suficientes para inferencia en bf16 con contexto amplio; GPUs de 8-12 GB (RTX 4070, RTX 3060 12 GB) viables con cuantización.
-- Cabe en GPU de consumo: sí, en bf16 en tarjetas de 12-16 GB o más para contextos moderados, y en tarjetas de 8 GB con cuantización de 4 u 8 bits.
-- Opciones de despliegue: transformers (carga por `subfolder`, tal como documenta el autor), vLLM y TGI para servido con throughput alto, llama.cpp u Ollama previa conversión a GGUF. El tag `endpoints_compatible` sugiere compatibilidad con los endpoints de Hugging Face.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 6-7 GB para los pesos, mas overhead de activaciones y KV cache (estimacion para 3B parametros).
+- VRAM estimada en cuantizacion 8 bits: aproximadamente 3-4 GB.
+- VRAM estimada en cuantizacion 4 bits: aproximadamente 2-3 GB.
+- GPU recomendadas: A100 40GB o H100 para entrenamiento o inferencia de alta concurrencia; RTX 4090, RTX 3090 o RTX 4080 para inferencia en FP16.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion 4/8 bits; en FP16 requiere al menos 8-12 GB.
+- Opciones de despliegue: transformers (libreria declarada), vLLM, TGI y llama.cpp/Ollama si se generan cuantizaciones GGUF (no disponibles en el repo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool use multi-turno | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CDMT Qwen2.5-3B (este) | 3,09 B | 32.768 | Entrenado explícitamente (SFT/GRPO/OPD, 46 checkpoints) | Apache 2.0 | Hugging Face (wenyii/cdmt-qwen2.5-3b) |
-| Qwen2.5-3B-Instruct | 3,09 B | 32.768 | Soporte básico de function calling | Apache 2.0 | Hugging Face (Qwen/Qwen2.5-3B-Instruct) |
-| Qwen2.5-7B-Instruct | 7,62 B | 131.072 | Soporte de function calling | Apache 2.0 | Hugging Face (Qwen/Qwen2.5-7B-Instruct) |
-| Llama 3.2 3B Instruct | 3,21 B | 131.072 | Soporte de tool calling | Llama 3.2 Community License | Hugging Face (meta-llama/Llama-3.2-3B-Instruct) |
+| cdmt-qwen2.5-3b | 3B | 32K (heredado) | Tool-use con SFT + GRPO + destilacion on-policy | qwen-research | Gated, 0 descargas |
+| Qwen2.5-3B-Instruct | 3B | 32K | Instruct generalista | qwen-research | Publico, ampliamente usado |
+| Llama-3.2-3B-Instruct | 3B | 128K | Instruct generalista | Llama 3.2 Community License | Publico |
+| Phi-3.5-mini-instruct | 3,8B | 128K | Instruct generalista | MIT | Publico |
 
-Los datos de los modelos comparativos corresponden a sus especificaciones públicas; no se dispone de comparaciones de rendimiento frente a este repositorio porque el autor no publica cifras de benchmarks.
+La comparativa se limita a parametros y contexto, ya que no hay datos de rendimiento publicados para cdmt-qwen2.5-3b. Frente a Qwen2.5-3B-Instruct, la diferencia declarada es el enfasis en tool-use; frente a Llama-3.2-3B y Phi-3.5-mini, la ventaja potencial es el entrenamiento especifico en invocacion de funciones, aunque sin benchmarks no puede confirmarse.
 
 ## Limitaciones y advertencias
-- Model card muy escasa: no documenta composición de datos, volumen de tokens, métricas de evaluación ni resultados de seguridad, lo que dificulta valorar la calidad real de los checkpoints.
-- Riesgo de alucinación: inherente a un modelo de 3B; en tareas de tool use puede inventar nombres de herramientas, argumentos o resultados de ejecución si no se valida la salida.
-- Entrenamiento acotado a dos herramientas (Python en sandbox y retrieval): el comportamiento puede no generalizar a otras APIs o esquemas de function calling.
-- Sesgos: no documentados por el autor; se heredan los del modelo base Qwen2.5-3B-Instruct y los de los datos de entrenamiento no publicados.
-- Idiomas: la model card no especifica cobertura; el modelo base está optimizado para inglés y chino, con rendimiento inferior en castellano.
-- Contexto: la ventana de 32.768 tokens es la del modelo base; no se documenta si el entrenamiento con tool use preserva el rendimiento en contextos largos.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen2.5 conviene revisar las condiciones del modelo base y de los datos de destilación del profesor Qwen2.5-72B-Instruct.
-- Tamano del repositorio (283,9 GB): la descarga completa es costosa; conviene usar `subfolder` para obtener solo el checkpoint necesario.
-- Cero descargas y cero likes en el momento de la consulta: ausencia de validación por parte de la comunidad.
-- Los checkpoints son terminales y no incluyen estados intermedios, lo que limita el análisis de curvas de entrenamiento.
+
+- No se han publicado benchmarks ni evaluaciones independientes; el rendimiento real en tool-use es desconocido.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar.
+- La licencia qwen-research puede imponer restricciones al uso comercial; debe revisarse antes de desplegar en produccion.
+- El tamano del repositorio (283,9 GB) sugiere la inclusion de checkpoints intermedios o artefactos de entrenamiento, lo que complica la descarga y el despliegue selectivo.
+- Riesgo de alucinacion inherente a los modelos de 3B, especialmente en razonamiento multi-paso y generacion de argumentos de funciones.
+- No se confirma la conservacion de las capacidades multilingues ni del modo de razonamiento del modelo base tras el fine-tune.
+- Sesgos conocidos: no documentados; se heredan los del modelo base Qwen2.5, no auditados en este ajuste.
+- Cero descargas y cero likes: no hay evidencia de uso en la comunidad ni validacion externa.
+- La fecha de creacion (2026) y la ausencia de documentacion detallada aconsejan tratarlo como un experimento de investigacion, no como un modelo listo para produccion.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/wenyii/cdmt-qwen2.5-3b
+
+- Modelo en Hugging Face: https://huggingface.co/wenyii/cdmt-qwen2.5-3b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Profesor usado en SFT/OPD: https://huggingface.co/Qwen/Qwen2.5-72B-Instruct
-- Documentación de Qwen2.5 (blog oficial de Qwen): https://qwenlm.github.io/blog/qwen2.5/
-- Repositorio de Qwen2.5 en GitHub: https://github.com/QwenLM/Qwen2.5
+- Repositorio Qwen2.5: https://github.com/QwenLM/Qwen2.5
 - Paper de GRPO (DeepSeekMath): https://arxiv.org/abs/2402.03300
+- No se han encontrado papers, blogs ni demos adicionales especificos de este modelo en la informacion disponible.

@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "One Dimensional CNN ECG Mamba for Multilabel Abnormality Classification ...",
-      "url": "https://arxiv.org/pdf/2510.13046v2",
-      "snippet": "The proposed 1DCNN-ECG-Mamba model adapts Vim for ECG signals; it modifies the Vim architecture using cosine annealing, incorporates only one 1D CNN, and outperforms the ECG-Mamba for both AUPRC and AUROC."
-    },
-    {
-      "title": "poult (Jiang Huawei) - Hugging Face",
-      "url": "https://huggingface.co/poult/models",
-      "snippet": "Organizations poult&#x27;s models7 Sort: Recently updated poult/1DCNN-ECG-Mamba-For-versatile_result Updated 13 days ago"
-    },
-    {
-      "title": "ECGMamba: Towards Efficient ECG Classification with BiSSM",
-      "url": "https://arxiv.org/pdf/2406.10098",
-      "snippet": "We propose ECGMamba, which combines the basic Mamba-based block with other techniques, such as the layer normaliza-tion and feed-forward network, to further improve the temporal modeling capability while maintaining eficient inference."
-    },
-    {
-      "title": "ECG-Mamba Cardiac Abnormality Classification - GitHub",
-      "url": "https://github.com/skkuhg/ecg-mamba",
-      "snippet": "This project demonstrates the application of the Mamba state space model for multi-lead ECG signal classification. The model is trained to classify cardiac abnormalities into diagnostic superclasses including NORM, MI, STTC, CD, and HYP."
-    },
-    {
-      "title": "README.md · poult/Mamba-Unet-ECG-classification at main",
-      "url": "https://huggingface.co/poult/Mamba-Unet-ECG-classification/blob/main/README.md",
-      "snippet": "Abstract：This paper proposes a two-dimensional (2D) deep neural network (DNN) model for the electrocardiogram (ECG) abnormality classification, which effectively utilizes the inter and intra-lead information comprised in the 12-lead ECG."
-    }
-  ]
+  "sources": []
 }

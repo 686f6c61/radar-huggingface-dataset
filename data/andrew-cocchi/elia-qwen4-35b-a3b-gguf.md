@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Elia-Qwen4-35B-A3B es un adaptador LoRA en formato GGUF publicado por Andrew-Cocchi para el modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen. El adaptador parte del trabajo de colesmcintosh (Qwen4-35B-A3B-Decision) y lo aplica a una intensidad de 0,6 para obtener respuestas mas cortas y llamadas a herramientas mas precisas, manteniendo la precision del modelo base dentro del margen de error estadistico. Es relevante porque reduce el consumo de tokens en produccion (estimado en un 37-40% menos) sin degradar la calidad medible en las pruebas del autor.
+Elia-Qwen4-35B-A3B es una variante optimizada de Qwen4-35B-A3B (un modelo MoE de Qwen) que aplica la receta de Elia-Qwen3.8-27B: fusionar el adaptador LoRA "Decision" de colesmcintosh a una fuerza de 0,6 sobre el modelo base. El objetivo es reducir la verbosidad de las respuestas (aproximadamente un 40% menos de tokens generados, segun el autor) sin perdida medible de precision, y mejorar el rendimiento en tool calling (BFCL de 78,8 a 87,3 en la version fusionada). El autor es Andrew-Cocchi, un particular que publica merges y conversiones GGUF.
 
-El repositorio no contiene el modelo base, sino unicamente el adaptador en GGUF (0,30 GB) y un script de conversion. Esta pensado para fusionarse sobre GGUFs que unifican la proyeccion de entrada de Gated DeltaNet en un unico tensor `attn_qkv_gate`, como los derivados de BF16 de ISTA-DASLab. La ficha tecnica del repositorio declara 150.405.120 parametros en safetensors, cifra que corresponde al propio adaptador y no al modelo completo.
+El repositorio distribuye principalmente un GGUF listo para ejecutar (IQ3_XXS, 16,1 GB) construido sobre la build GSQ-RCO de ISTA-DASLab, ademas del adaptador LoRA en GGUF (f16, 0,30 GB) para aplicarlo en tiempo de ejecucion sobre cualquier base Qwen4-35B-A3B en formato GGUF. La arquitectura subyacente es un transformer MoE con capas Gated DeltaNet (hibrido atencion/SSM), disenado para inferencia eficiente en llama.cpp.
 
-La licencia es Apache 2.0 y el pipeline declarado es text-generation. El modelo esta orientado a despliegues en llama.cpp con soporte para la arquitectura `qwen4exp`, tool calling y vision mediante el proyector multimodal del modelo base.
+Es relevante ahora porque demuestra un patron practico de ajuste ligero: un adaptador de rango 96 aplicado a escala parcial mejora concision y tool calling con coste computacional nulo en entrenamiento, y el autor documenta en detalle el proceso de fusion de tensores (attn_qkv_gate) necesario para que el adaptador cargue en los GGUF derivados de BF16. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador) sobre transformer MoE Qwen4-35B-A3B con capas Gated DeltaNet |
-| Parametros totales | 150.405.120 (adaptador en safetensors); el modelo base Qwen4-35B-A3B no se incluye en el repo |
-| Parametros activos | no disponible (corresponde al modelo base, no declarado en la informacion) |
-| Longitud de contexto | no disponible como spec del adaptador; el ejemplo de uso emplea `-c 24576` |
-| Tipos de cuantizacion | adaptador en f16 (GGUF); el base de referencia se usa en IQ3_XXS con tabla n-gram Q8_0 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (LoRA para llama.cpp); script `fuse_split_lora.py` incluido |
+| Arquitectura | Transformer MoE hibrido con capas Gated DeltaNet (atencion + proyecciones con compuerta) |
+| Parametros totales | 35B nominales (dato safetensors del repo: 150.405.120 tensores; el campo de parametros del repo no refleja el total del modelo base) |
+| Parametros activos | A3B (aproximadamente 3B activos por token, segun nomenclatura del modelo base) |
+| Longitud de contexto | 24.576 tokens en la configuracion de ejemplo del autor (`-c 24576`); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | IQ3_XXS (GGUF publicado); el adaptador en f16; tablas n-gram en Q8_0 o BF16 |
+| Idiomas soportados | No disponible (el autor menciona pruebas de escritura en italiano, pero sin listado oficial) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp, arquitectura `qwen4exp`); LoRA en GGUF f16 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 96 y alpha 192 aplicado sobre las proyecciones de atencion, las proyecciones de Gated DeltaNet y el experto compartido del modelo Qwen4-35B-A3B. No se realiza entrenamiento ni ajuste fino propio: el autor unicamente convierte los pesos PEFT del adaptador Decision de colesmcintosh a GGUF LoRA mediante `convert_lora_to_gguf.py` (build b13099 de llama.cpp) y reorganiza el layout de tensores.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) que incorpora capas Gated DeltaNet: proyecciones de atencion con compuerta que en los GGUF derivados de BF16 se fusionan en un unico tensor `attn_qkv_gate` con filas `[attn_qkv | attn_gate]`. El modelo requiere ademas una tabla de embeddings n-gram como segundo fichero GGUF, un componente propio del layout de llama.cpp para esta familia.
 
-La innovacion tecnica principal es la fusion exacta de los tensores separados `attn_qkv` y `attn_gate` en un unico `attn_qkv_gate` en las 30 capas Gated DeltaNet, con filas concatenadas `[attn_qkv | attn_gate]`. La conversion aplica `A_f = [A_qkv ; A_gate]` y `B_f = blockdiag(B_qkv * (r1+r2)/r1, B_gate * (r1+r2)/r2)`, rescalando B porque llama.cpp escala el adaptador por alpha/rango y el rango fusionado es la suma de ambos. El autor valida el metodo contra un adaptador publicado con ambos layouts, con una diferencia maxima relativa de 2,8e-6. La intensidad de 0,6 replica el esquema `W = W_base + 0,6 · ΔW` de Elia-Qwen3.8-27B. No se documentan datos de entrenamiento, tokens ni procesos de RLHF/DPO, ya que el adaptador hereda el comportamiento del modelo base.
+No hay entrenamiento ni fine-tuning por parte del autor. El proceso consiste en: (1) convertir el adaptador PEFT de colesmcintosh (LoRA de rango 96, alpha 192, aplicado a atencion, proyecciones Gated DeltaNet y el experto compartido) a GGUF LoRA con `convert_lora_to_gguf.py` de llama.cpp (build b13099); (2) fusionar los tensores separados `attn_qkv` y `attn_gate` en el layout `attn_qkv_gate` mediante una transformacion exacta con reescalado de B por el rango fusionado (`B_f = blockdiag(B_qkv * (r1+r2)/r1, B_gate * (r1+r2)/r2)`); (3) opcionalmente, fusionar el adaptador en los pesos del GGUF IQ3_XXS de ISTA-DASLab a escala 0,6. El autor verifico el metodo de fusion contra un adaptador publicado en ambos layouts.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, heredados del modelo base Qwen4-35B-A3B.
-- Tool calling y function calling: el autor reporta una mejora en BFCL de 78,8 a 87,6 de media sobre seis categorias, sin system prompt.
-- Respuestas mas concisas: estimacion de 37-40% menos tokens generados respecto al base.
-- Vision: funciona con el proyector multimodal (`--mmproj`) del repositorio GGUF del modelo base.
-- Capacidad de decision en un solo paso cuando el adaptador se aplica a intensidad completa (comportamiento original del adaptador Decision).
-- Soporte de modo de razonamiento controlable mediante `--reasoning off` en llama.cpp.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto con respuestas mas concisas que el modelo base (aproximadamente 40% menos tokens, estimacion del autor).
+- Tool calling / function calling: mejora medida en BFCL (media de seis categorias de 78,8 a 87,3 en la version fusionada, sin system prompt).
+- Razonamiento de un solo paso orientado a decisiones tipadas (herencia del adaptador Decision original, pensado para decisiones de una pasada).
+- Vision: funciona con el proyector visual de Qwen4 (`--mmproj` del repositorio de ISTA-DASLab).
+- Capacidades multilingues del modelo base (no documentadas en detalle; el autor reporta pruebas de escritura en italiano).
+- Soporte de etiquetas think y modo de razonamiento desactivable (`--reasoning off` en los ejemplos).
+- Compatible con llama.cpp (`llama-server`) y con despliegue via LoRA en tiempo de ejecucion.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el adaptador reduce la longitud de las respuestas un 37-40% estimado, lo que abarata el coste por conversacion en despliegues de alto volumen manteniendo la precision del base.
-- Agentes con tool calling: la mejora en BFCL (78,8 a 87,6) lo hace adecuado para pipelines donde el modelo debe invocar APIs o funciones con argumentos tipados y pocos errores.
-- Despliegue en hardware modesto: con `-ngl 99 --n-cpu-moe 99` los expertos residen en RAM del sistema, permitiendo ejecutar el modelo base cuantizado en IQ3_XXS sobre una GPU de 8 GB como la RTX A1000.
-- Asistentes de codigo con contexto largo: la ventana configurable (24.576 tokens en el ejemplo) permite mantener conversaciones tecnicas con historial extenso y salidas concisas.
-- Procesamiento de documentos con imagenes: mediante el proyector de vision del base, se puede usar para extraer informacion de capturas, diagramas o formularios en flujos de automatizacion.
-- Clasificacion y toma de decisiones estructuradas: a intensidad completa el adaptador original esta disenado para decisiones tipadas de un solo paso, util en enrutamiento de tickets o triaje.
-- Evaluacion y benchmarking reproducible: el script de fusion y la receta de llama.cpp permiten replicar el setup en pipelines de evaluacion continua.
+- Agentes con tool calling: el modelo mejora el BFCL respecto al base y esta pensado para invocar funciones de forma fiable; su contexto de 24.576 tokens permite mantener el historial de herramientas y resultados en conversaciones multi-turno.
+- Asistentes de atencion al cliente: la reduccion de verbosidad (aproximadamente 40% menos tokens) baja coste y latencia por respuesta, manteniendo la precision dentro de un error estandar del modelo base.
+- Clasificacion y decisiones tipadas en pipelines: el adaptador Decision original convierte el modelo en un decisor de una sola pasada; a escala 0,6 conserva esa capacidad sin sacrificar el comportamiento conversacional.
+- Despliegue en hardware modesto: con `-ngl 99 --n-cpu-moe 99` el autor lo ejecuto en una RTX A1000 de 8 GB a unos 26 tokens/s, lo que lo hace viable para prototipos en estaciones de trabajo consumer.
+- Procesamiento de documentos con imagenes: con el proyector visual de Qwen4 puede extraer informacion de capturas o formularios dentro de flujos automatizados.
+- Generacion de codigo asistida con herramientas: el soporte de tool calling y el formato GGUF permiten integrarlo en entornos de desarrollo locales (por ejemplo, plugins de llama.cpp) sin depender de APIs externas.
+- Evaluacion e investigacion de merges: el repositorio incluye scripts (`merge_lora_into_gguf.py`, `fuse_split_lora.py`) utiles para estudiar la fusion de adaptadores en arquitecturas hibridas.
 
 ## Benchmarks y rendimiento
 
-Todas las cifras fueron medidas por el autor con lm-evaluation-harness 0.4.13 a traves de la API de chat de llama.cpp, con razonamiento desactivado, temperatura 0 y sin system prompt. Las muestras son reducidas (MMLU-Pro con 70 ejemplos, GSM8K con 100).
+| Benchmark | Base Qwen4-35B-A3B | Elia (fusionado, escala 0,6) |
+|---|---|---|
+| BFCL (media de 6 categorias) | 78,8 | 87,3 |
+| Precision general | Referencia | Dentro de un error estandar del base (segun el autor) |
+| Tokens generados | Referencia | Aproximadamente 40% menos (estimacion) |
 
-| Modelo | MMLU-Pro (70) | GSM8K CoT 0-shot (100) | Tokens medios MMLU-Pro | Tokens medios GSM8K |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 81,4 ± 4,7 | 85,0 ± 3,6 | 117 | 152 |
-| Elia-Qwen4-35B-A3B | 80,0 ± 4,6 | 88,0 ± 3,3 | 74 | 91 |
-
-El autor advierte que, con estos tamanos de muestra, las diferencias de pocos puntos no son significativas y la precision se mantiene dentro de un error estandar del base. Los recuentos de tokens se estiman como caracteres divididos entre 4. En tool calling, la media BFCL sobre seis categorias pasa de 78,8 a 87,6.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor indica que la tabla de resultados de tool calling se midio sin system prompt.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 0,30 GB en f16; el modelo base en IQ3_XXS debe consultarse en el repositorio de ISTA-DASLab (no declarado aqui).
-- Configuracion probada por el autor: Intel Core Ultra 9 285K, 32 GB de RAM y NVIDIA RTX A1000 de 8 GB, con expertos en CPU.
-- En GPU de 8 GB se recomienda `-ngl 99 --n-cpu-moe 99` para mantener los expertos en RAM del sistema.
-- GPU de gama alta (A100, H100) no han sido probadas por el autor en esta ficha; el rendimiento ahi no esta documentado.
-- Opciones de despliegue: llama.cpp (build con soporte `qwen4exp`, probado en b13099) mediante `llama-server`; no se documentan vLLM, TGI ni Ollama para este adaptador.
-- Parametros de inferencia recomendados: KV cache en q4_0 (`-ctk q4_0 -ctv q4_0`), `-fa on`, `--jinja`, `--reasoning off` y `--lora-scaled ARCHIVO:0,6`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el GGUF IQ3_XXS pesa 16,1 GB; con la tabla n-gram Q8_0 (21,8 GB) el total ronda los 38 GB si se mantiene todo en memoria. Con `--n-cpu-moe` los expertos viven en RAM del sistema y solo una fraccion queda en VRAM.
+- GPU recomendadas: A100 o H100 para inferencia totalmente en GPU; RTX 4090 (24 GB) puede alojar los pesos cuantizados pero probablemente necesite descargar parte de los expertos a RAM; el autor lo probo con exito en una RTX A1000 de 8 GB usando `-ngl 99 --n-cpu-moe 99`.
+- Cabe en GPU consumer: si, con cuantizacion IQ3_XXS y descarga de expertos a RAM; en GPUs de 8 GB funciona a unos 26 tokens/s segun el autor.
+- Opciones de despliegue: llama.cpp (`llama-server`, build b13099 o superior con soporte `qwen4exp`); el adaptador LoRA se aplica con `--lora-scaled FILE:0.6`. No se documentan otros runners (vLLM, TGI, Ollama) en la informacion disponible.
+- Latencia y throughput: aproximadamente 26 tokens/s en RTX A1000 de 8 GB con expertos en RAM; sin datos para configuraciones totalmente en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tool calling (BFCL) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Elia-Qwen4-35B-A3B | Adaptador sobre Qwen4-35B-A3B | no disponible (ejemplo con 24.576) | MMLU-Pro 80,0; GSM8K 88,0; BFCL 87,6 | Apache 2.0 | GGUF LoRA en HF |
-| Qwen4-35B-A3B (base) | no disponible | no disponible | MMLU-Pro 81,4; GSM8K 85,0; BFCL 78,8 | segun modelo base | GGUF en ISTA-DASLab |
-| Qwen4-35B-A3B-Decision (colesmcintosh) | LoRA rango 96 sobre el mismo base | no disponible | no disponible | no disponible | adaptador PEFT en HF |
-| Elia-Qwen3.8-27B | adaptador sobre Qwen3.8-27B | no disponible | no disponible en esta ficha | Apache 2.0 | GGUF LoRA en HF |
+| Elia-Qwen4-35B-A3B | 35B (3B activos) | 24.576 en config. de ejemplo | 87,3 | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B (base) | 35B (3B activos) | No disponible | 78,8 | Apache 2.0 | safetensors, GGUF |
+| Qwen4-35B-A3B-Decision (adaptador original) | 35B (3B activos) | No disponible | No disponible | Apache 2.0 | PEFT LoRA |
+| Elia-Qwen3.8-27B | 27B | No disponible | No disponible | Apache 2.0 | GGUF |
+
+La comparativa se limita a los modelos citados en la informacion disponible; no hay datos de benchmarks de terceros para contrastar.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye el modelo base: es imprescindible descargar un GGUF compatible (por ejemplo, ISTA-DASLab IQ3_XXS) y la tabla n-gram Q8_0 como segundo archivo.
-- Solo funciona con GGUFs que fusionan `attn_qkv` y `attn_gate` en `attn_qkv_gate`; los GGUFs con layout separado no cargan el adaptador sin conversion previa.
-- Requiere una build de llama.cpp con soporte para la arquitectura `qwen4exp`; versiones sin ese soporte fallaran.
-- La intensidad 0,6 es la unica medida por el autor; a intensidad completa el comportamiento corresponde al adaptador Decision original, pensado para decisiones tipadas y no para chat.
-- Los benchmarks usan muestras reducidas y el propio autor reconoce que las diferencias de pocos puntos no son estadisticamente significativas.
-- Riesgo de alucinacion y sesgos: no documentados especificamente para el adaptador; se heredan del modelo base.
-- Idiomas soportados no declarados en la informacion disponible.
-- En Windows, rutas con letra de unidad (`C:\...`) rompen la sintaxis `--lora-scaled ARCHIVO:ESCALA`; usar rutas relativas.
-- Uso comercial permitido por Apache 2.0, sujeto en cualquier caso a los terminos del modelo base Qwen4-35B-A3B.
+- El autor advierte que la version fusionada en el fichero GGUF comete aproximadamente tantos errores de idioma como el modelo base en una prueba de escritura en italiano, mientras que el adaptador en tiempo de ejecucion comete muchos menos; recomienda usar el adaptador en runtime cuando sea posible.
+- La escala 0,6 es la unica medida por el autor; a fuerza completa el adaptador corresponde al modelo Decision original, disenado para decisiones tipadas de una pasada y no para chat.
+- La mejora de tool calling se midio sin system prompt y en un subconjunto reducido de BFCL; no debe extrapolarse a todos los escenarios.
+- La reduccion de tokens (aproximadamente 40%) es una estimacion del autor, no una medicion exhaustiva.
+- El modelo requiere una build de llama.cpp con soporte `qwen4exp` y una tabla n-gram como segundo fichero; el manejo incorrecto del segundo fichero impide la carga.
+- En Windows, `--lora-scaled` con rutas absolutas con letra de unidad rompe la sintaxis; hay que usar rutas relativas.
+- No hay listado oficial de idiomas soportados ni datos de sesgos o alucinacion en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del adaptador original por separado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Andrew-Cocchi/Elia-Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador Decision original: https://huggingface.co/colesmcintosh/Qwen4-35B-A3B-Decision
-- GGUF de referencia ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Predecesor Elia-Qwen3.8-27B: https://huggingface.co/Andrew-Cocchi/Elia-Qwen3.8-27B-GGUF
+- Adaptador Decision: https://huggingface.co/colesmcintosh/Qwen4-35B-A3B-Decision
+- Build GSQ-RCO con tabla n-gram: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Receta previa Elia-Qwen3.8-27B: https://huggingface.co/Andrew-Cocchi/Elia-Qwen3.8-27B-GGUF

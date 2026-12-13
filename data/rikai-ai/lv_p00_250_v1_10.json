@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Fehlenden Ort in Google Maps hinzufügen",
-      "url": "https://support.google.com/maps/answer/6320846?hl=de&co=GENIE.Platform%3DDesktop",
-      "snippet": "Öffnen Sie Google Maps auf dem Computer. Suchen Sie nach der Adresse des fehlenden Orts. Klicken Sie auf Fehlenden Ort …"
-    },
-    {
-      "title": "Google Maps aktualisieren",
-      "url": "https://support.google.com/maps/answer/3615175?hl=de&co=GENIE.Platform%3DAndroid",
-      "snippet": "Google Maps aktualisieren Tipp:Wenn Sie Probleme mit Downloads und Updates für Google Maps haben, können Sie diese mit …"
-    },
-    {
-      "title": "Find & improve your location’s accuracy in Google Maps",
-      "url": "https://support.google.com/maps/answer/2839911?hl=en&co=GENIE.Platform%3DDesktop",
-      "snippet": "Find your current location in Google Maps In your browser, give Maps location permission. Manage your location settings in Chrome. …"
-    },
-    {
-      "title": "Get started with Google Maps",
-      "url": "https://support.google.com/maps/answer/144349?hl=en&co=GENIE.platform%3DAndroid",
-      "snippet": "Get started with Google Maps This article will help you set up, learn the basics, and explain various features of Google Maps. You …"
-    },
-    {
-      "title": "Google Maps-Zeitachse verwalten",
-      "url": "https://support.google.com/maps/answer/6258979?hl=de&co=GENIE.Platform%3DDesktop",
-      "snippet": "Google Maps-Zeitachse verwalten Wichtig: Wir aktualisieren derzeit die Einstellungen für Google-Suchdienste. Dazu gehören die …"
-    }
-  ]
+  "sources": []
 }

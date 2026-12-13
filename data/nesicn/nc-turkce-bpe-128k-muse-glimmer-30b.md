@@ -2,109 +2,103 @@
 
 ## Resumen
 
-`nc-turkce-bpe-128k-muse-glimmer-30b` es un tokenizer, no un modelo de lenguaje. Lo publica el usuario `nesicn` en Hugging Face y consiste en el tokenizer de Muse-Glimmer-30B extendido con el vocabulario turco de NC-128k, un BPE byte-level entrenado desde cero sobre corpus turco. El objetivo es reducir el coste de tokenizacion del turco sin cambiar el tamano del vocabulario ni los identificadores de tokens especiales del modelo original.
+`nesicn/nc-turkce-bpe-128k-muse-glimmer-30b` no es un modelo de lenguaje, sino un **tokenizer** publicado en Hugging Face que extiende el vocabulario del tokenizer de Muse-Glimmer-30B con el léxico turco de NC-128k, un BPE a nivel de byte entrenado desde cero sobre turco. El objetivo es reducir el coste en tokens del turco sin cambiar el tamano del vocabulario ni los IDs de los tokens especiales del modelo original: se mantienen 202.048 entradas y se sustituyen los 100.567 tokens de mayor ID de Muse-Glimmer-30B por otros tantos tokens de NC-128k.
 
-La relevancia es practica: el tokenizer original de Muse-Glimmer-30B fragmenta agresivamente las palabras turcas (por ejemplo, `gerçekleştir · il · miştir` o `Cumhur · baş · kan · lığı`), lo que infla el numero de tokens y degrada la coherencia morfologica. Esta variante reduce un 30,8 % los tokens en turco sobre el mismo texto (de 275,4 a 189,4 tokens por 1.000 caracteres) y sube el F1 de frontera morfologica de 36,20 a 57,32, manteniendo un vocabulario de 202.048 entradas.
+La relevancia practica esta en la eficiencia: sobre el mismo texto turco se pasa de 275,4 a 189,4 tokens por cada 1.000 caracteres (−30,8 %), y la F1 de fronteras morfologicas sube de 36,20 a 57,32. El precio es un ligero empeoramiento en ingles (+4,9 % de tokens) y en codigo (+2,6 %). El tokenizer es lossless (`decode(encode(x)) == x` en todos los textos de prueba) y no genera `<unk>`.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y un tamano de 0,0 GB, coherente con un artefacto de tokenizer (ficheros `tokenizer.json`, `tokenizer_config.json`, etc.) y no con pesos de modelo. La licencia es Apache 2.0 y los idiomas declarados son turco e ingles.
+Es importante subrayar que **no debe usarse directamente con los pesos originales de Muse-Glimmer-30B**: los tokens nuevos ocupan IDs que en el modelo original corresponden a tokens descartados, cuyas embeddings no han sido entrenadas para el nuevo lexico. El autor proporciona `merged-to-original-token-ids.json` para mapear cada ID a sus piezas originales y facilitar la inicializacion y el reentrenamiento de embeddings.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizer BPE byte-level (no es un modelo neuronal) |
-| Parametros totales | no disponible (no aplica: artefacto de tokenizer) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (la hereda del modelo destino Muse-Glimmer-30B; no se especifica en la informacion) |
-| Tipos de cuantizacion | no disponible (no aplica a un tokenizer) |
-| Idiomas soportados | turco (tr), ingles (en) |
+| Arquitectura | Tokenizer BPE a nivel de byte (byte-level BPE) con normalizador, pre-tokenizador y decoder heredados de Muse-Glimmer-30B |
+| Parametros totales | no disponible (no es un modelo de lenguaje; es un tokenizer) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (depende del modelo con el que se empareje) |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | turco (tr) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible para pesos; artefactos de tokenizer en JSON (`tokenizer.json`, compatible con `transformers`) |
-| Vocabulario | 202.048 tokens (identico al original) |
-| Tokens especiales | IDs identicos al tokenizer original de Muse-Glimmer-30B |
-| Libreria | transformers |
-| Tamano del repo | 0,0 GB |
+| Formato de pesos | `tokenizer.json`, ficheros de tokenizer de `transformers`, `merged-to-original-token-ids.json` |
+| Tamano de vocabulario | 202.048 tokens (identico al original) |
+| Tokens sustituidos | 100.567 (los de mayor ID del tokenizer original) |
+| Libreria | `transformers` (probado con 5.22.2) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo con pesos entrenados, sino de un tokenizer byte-level BPE construido por fusion. El procedimiento descrito en la model card es el siguiente: se convierte el `tokenizer.json` de NC-128k al formato textual que espera la herramienta de fusion (token byte a texto, espacio a `▁`, byte unico a `<0xXX>`); se descartan 163 tokens de NC que son fragmentos UTF-8 incompletos y no se pueden convertir a texto; y se aplica `BPETokenizerEditor(objetivo).merge_from(nc, max_vocab_size=202048)` con la version 0.2.0 de `bpe-tokenizer-editor`.
+El tokenizer combina dos vocabularios. Por un lado, el de Muse-Glimmer-30B, que aporta el normalizador, el pre-tokenizador, el decoder, la plantilla y la plantilla de chat. Por otro, el de NC-128k, un byte-level BPE entrenado desde cero sobre turco (128.000 entradas). La fusion se realizo con `bpe-tokenizer-editor` 0.2.0 mediante `BPETokenizerEditor(hedef).merge_from(nc, max_vocab_size=202048)`, fijando como limite el tamano del vocabulario del tokenizer destino.
 
-La fusion inserta 100.567 tokens de NC en los IDs de los 100.567 tokens de mayor ID de Muse-Glimmer-30B, que se descartan. Las reglas de merge de NC se anteponen a las del tokenizer destino. Se preservan los tokens de un solo caracter, los de forma `<…>` o `[…]`, los tokens especiales del vocabulario, los que ya existen en ambos vocabularios y los fragmentos UTF-8 incompletos de los caracteres base de NC (puentes). El resto se rellena por orden de ID y se eliminan los de ID mas alto. El normalizador, el pre-split, el decoder y la plantilla de chat son los del tokenizer destino.
-
-No hay entrenamiento de embeddings ni ajuste fino asociado: el autor advierte explicitamente de que los nuevos tokens no tienen embeddings entrenados y de que el tokenizer no debe usarse directamente con los pesos originales de Muse-Glimmer-30B sin inicializar y entrenar esos embeddings. Para ello se publica `merged-to-original-token-ids.json`, que mapea cada ID al token o tokens originales correspondientes.
+El proceso de construccion convirtio el `tokenizer.json` de NC al formato textual que espera la herramienta (token de byte a texto, espacio a `▁`, byte suelto a `<0xXX>`), descartando 163 tokens de NC que eran fragmentos UTF-8 incompletos y no podian convertirse a texto. Las reglas de merge de NC se colocan por delante de las del tokenizer original. Se preservan los tokens de un solo caracter, los de forma `<…>` o `[…]`, los especiales del vocabulario, los ya presentes en NC y los fragmentos UTF-8 incompletos de los caracteres base de NC; el resto se rellena por orden de ID y se descartan los de ID mas alto. No hay entrenamiento de modelo ni RLHF: es un artefacto puramente lexico.
 
 ## Capacidades
 
-- Tokenizacion lossless: en todas las pruebas (turco, ingles y codigo) se cumple `decode(encode(x)) == x` y no se genera `<unk>`.
-- Reduccion de tokens en turco: 189,4 tokens por 1.000 caracteres frente a 275,4 del tokenizer original (−30,8 %).
-- Mejora de segmentacion morfologica: F1 de frontera morfologica de 57,32 frente a 36,20 del original.
-- Preservacion razonable del ingles: 235,4 tokens por 1.000 caracteres frente a 224,3 (+4,9 %), con un 92,5 % de los pre-splits de ingles segmentados igual que en el tokenizer original.
-- Preservacion del codigo: 300,9 tokens por 1.000 caracteres frente a 293,3 (+2,6 %).
-- Compatibilidad con `transformers`: se carga con `AutoTokenizer.from_pretrained` y produce los mismos IDs que `tokenizer.json`, tanto en carga aislada como junto al `config.json` del modelo.
-- Tokens especiales y plantilla de chat heredados sin cambios del tokenizer destino.
-- No incluye capacidades de generacion, razonamiento, vision, tool calling ni agentes: es un componente de preprocesado.
+- Tokenizacion y detokenizacion lossless en turco, ingles y codigo: `decode(encode(x)) == x` en todos los textos de prueba, sin `<unk>`.
+- Reduccion del numero de tokens en turco: de 275,4 a 189,4 tokens por 1.000 caracteres (−30,8 %).
+- Mejora de la segmentacion morfologica del turco: F1 de fronteras de 36,20 a 57,32 sobre `turkish-nlp-suite/turkish-morph-analysis` (variante `cekimli`, 163.112 palabras).
+- Preservacion de tokens completos de palabras turcas frecuentes (`Cumhurbaşkanlığı`, `gerçekleştirilmiştir`, `öğretmen · lerimize`) frente a la fragmentacion agresiva del original.
+- Compatibilidad de IDs con Muse-Glimmer-30B: mismos IDs de tokens especiales y mismo tamano de vocabulario, lo que permite reutilizar `config.json` y plantillas de chat.
+- Mapeo de IDs a piezas originales mediante `merged-to-original-token-ids.json`, util para inicializar embeddings nuevas a partir de las originales.
+- No incluye capacidades de generacion, razonamiento, tool calling, agentes, vision ni audio: es exclusivamente un componente de tokenizacion.
 
 ## Casos de uso
 
-- Preprocesado de corpus turcos para entrenamiento o ajuste fino: el tokenizer reduce un 30,8 % el numero de tokens en turco, lo que se traduce directamente en menos secuencias por documento y menor coste computacional en el preentrenamiento y en el ajuste supervisado sobre Muse-Glimmer-30B.
-- Ampliacion de vocabulario de Muse-Glimmer-30B para turco: sirve como base para inicializar los embeddings de los 100.567 tokens nuevos a partir de `merged-to-original-token-ids.json` y entrenarlos despues, evitando reentrenar el tokenizer desde cero.
-- Sistemas de recuperacion de informacion (RAG) sobre documentacion turca: al reducir tokens por caracter, caben mas documentos en la ventana de contexto del modelo y baja el coste por consulta en APIs facturadas por token.
-- Analisis morfologico y procesamiento de lenguaje natural turco: el F1 de frontera morfologica de 57,32 lo hace util como tokenizer en pipelines de etiquetado morfologico, lematizacion o analisis de sufijos.
-- Indexacion y busqueda en motores de texto turcos: la segmentacion mas limpia de palabras como `Cumhurbaşkanlığı` o `gerçekleştirilmiştir` en un solo token mejora la coherencia de las representaciones en tareas de clasificacion y clustering de documentos.
-- Entornos bilingues turco-ingles: mantiene el 92,5 % de los pre-splits de ingles del original, por lo que es viable en productos con contenido mixto en ambos idiomas sin degradar en exceso la tokenizacion inglesa.
-- Evaluacion comparativa de tokenizers: los datos de la model card (fertility, tokens por 1.000 caracteres, F1 morfologico) permiten usarlo como referencia en estudios de vocabulario para lenguas aglutinantes.
+- **Adaptacion de Muse-Glimmer-30B al turco**: sustituir el tokenizer original por este y reentrenar o inicializar las embeddings de los 100.567 IDs nuevos usando `merged-to-original-token-ids.json`, reduciendo aproximadamente un 31 % el numero de tokens por documento turco y, con ello, el coste de inferencia y de preentrenamiento continuado.
+- **Reduccion de coste en APIs de inferencia**: en aplicaciones con mucho texto turco (resumen, clasificacion, extraccion), un 30,8 % menos de tokens se traduce directamente en menos tokens facturados y menor latencia por peticion en proveedores que cobran por token.
+- **Aumento efectivo de la ventana de contexto para turco**: al comprimir el texto un 30,8 %, caben aproximadamente un 44 % mas caracteres turcos en la misma ventana de tokens del modelo subyacente, util para analisis de documentos legales o contractuales largos.
+- **Procesamiento de lenguaje juridico y administrativo**: el corpus de evaluacion incluye Resmî Gazete; la mejora en fronteras morfologicas (F1 57,32) favorece tareas de normalizacion, busqueda y extraccion de entidades sobre texto oficial turco con sufijacion compleja.
+- **Analisis de redes sociales y foros turcos**: con Ekşi Sözlük y prensa en el conjunto de evaluacion, el tokenizer maneja mejor el turco coloquial y las palabras derivadas, lo que ayuda en clasificacion de sentimiento y moderacion de contenido.
+- **Pipelines de busqueda y recuperacion (RAG) en turco**: al reducir tokens y mejorar la segmentacion, los indices invertidos y los embeddings de fragmentos quedan mas limpios y el coste de indexacion baja en la misma proporcion.
+- **Investigacion en tokenizacion multilingue**: sirve como caso reproducible de extension de vocabulario con preservacion de IDs, util para estudiar el equilibrio entre eficiencia en un idioma y regresion en otros (aqui +4,9 % en ingles y +2,6 % en codigo).
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son metricas de tokenizacion, no benchmarks de modelos de lenguaje. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Datos de evaluacion del tokenizer publicados por el autor (no son benchmarks de modelo):
 
 | Tokenizer | Vocabulario | TR tok/1.000 ↓ | TR fertility ↓ | F1 morfologia ↑ | EN tok/1.000 ↓ | Codigo tok/1.000 ↓ | EN segmentado como el original ↑ |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Muse-Glimmer-30B (original) | 202.048 | 275,4 | 2,131 | 36,20 | 224,3 | 293,3 | 100 % |
-| nc-turkce-bpe-128k-muse-glimmer-30b | 202.048 | 189,4 | 1,464 | 57,32 | 235,4 | 300,9 | 92,5 % |
+| Este tokenizer | 202.048 | 189,4 | 1,464 | 57,32 | 235,4 | 300,9 | 92,5 % |
 | NC-128k | 128.000 | 184,8 | 1,429 | 57,28 | 268,1 | 349,0 | no disponible |
 | Arcus (Magibu) | 245.353 | 204,7 | 1,583 | 46,08 | 225,1 | 293,8 | 97,6 % |
 
-Metodologia declarada: turco sobre 2.128 documentos y 2,37 M de caracteres, cuatro dominios con peso equitativo (Resmî Gazete, Vikipedi, noticias y Ekşi Sözlük), todos de 2026; ingles sobre `Salesforce/wikitext` (`wikitext-103-raw-v1`, test, commit `b08601e0`); codigo sobre `openai/openai_humaneval` (test, prompt + `canonical_solution`, commit `7dce6050`); morfologia sobre `turkish-nlp-suite/turkish-morph-analysis` (`cekimli`, 163.112 palabras, commit `ebfe5f56`). `tok/1.000` es el numero de tokens por 1.000 caracteres y `fertility` es tokens dividido entre palabras separadas por espacio, promediado sobre los cuatro dominios.
+Metodologia: turco sobre 2.128 documentos y 2,37 M de caracteres, con cuatro dominios equiponderados (Resmî Gazete, Vikipedi, prensa y Ekşi Sözlük), todos de 2026; ingles sobre `Salesforce/wikitext` (`wikitext-103-raw-v1`, test, commit `b08601e0`); codigo sobre `openai/openai_humaneval` (test, prompt + `canonical_solution`, commit `7dce6050`); morfologia sobre `turkish-nlp-suite/turkish-morph-analysis` (`cekimli`, 163.112 palabras, commit `ebfe5f56`). La comparacion con Arcus debe matizarse porque su vocabulario es mayor (245.353 frente a 202.048).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica al tokenizer; el consumo depende del modelo Muse-Glimmer-30B con el que se combine. No disponible en la informacion proporcionada.
-- GPU recomendadas: no aplica al tokenizer. Para el modelo destino, no disponible en la informacion.
-- Ajuste en GPU de consumo: el tokenizer en si se ejecuta en CPU con requisitos minimos; el modelo destino no se especifica.
-- Opciones de despliegue: `transformers` (carga mediante `AutoTokenizer`); compatible con el backend `TokenizersBackend` de `transformers` 5.22.2. No se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. La reduccion del 30,8 % de tokens en turco implica menos tokens por documento, pero no se publican mediciones de latencia.
+- El tokenizer en si no requiere GPU: es un artefacto de CPU con un `tokenizer.json` de pocos megabytes, aunque el tamano del repo figura como 0.0 GB en Hugging Face.
+- El coste de hardware lo determina el modelo con el que se empareje (Muse-Glimmer-30B, 30.000 millones de parametros segun su denominacion); no se dispone de datos de VRAM especificos en la informacion proporcionada.
+- Para el reentrenamiento de las embeddings nuevas de los 100.567 IDs, se necesita cargar el modelo completo en memoria y ejecutar un paso de adaptacion; el requisito exacto depende de la precision y del framework, y no esta disponible.
+- Despliegue del tokenizer: cualquier runtime compatible con `transformers` (`AutoTokenizer`), o conversion a otros formatos si el runtime lo permite; no se documentan opciones para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Tokenizer | Vocabulario | TR tok/1.000 | TR fertility | F1 morfologia | EN tok/1.000 | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---:|---|---|
-| nc-turkce-bpe-128k-muse-glimmer-30b | 202.048 | 189,4 | 1,464 | 57,32 | 235,4 | Apache 2.0 | Hugging Face, 0 descargas |
-| Muse-Glimmer-30B (original) | 202.048 | 275,4 | 2,131 | 36,20 | 224,3 | no disponible en la informacion | Hugging Face (`meta-models/Muse-Glimmer-30B`) |
-| NC-128k | 128.000 | 184,8 | 1,429 | 57,28 | 268,1 | no disponible en la informacion | Hugging Face (`nesicn/nc-turkce-bpe-128k`) |
-| Arcus (Magibu) | 245.353 | 204,7 | 1,583 | 46,08 | 225,1 | no disponible en la informacion | Hugging Face (`magibu/Arcus`) |
-
-La comparacion es exclusivamente de tokenizacion. La ventaja frente al original es clara en turco (menos tokens y mejor F1 morfologico) a costa de un 4,9 % mas de tokens en ingles y un 2,6 % mas en codigo. Frente a NC-128k, el rendimiento en turco es practicamente identico, pero el vocabulario es mayor y conserva la compatibilidad con los IDs especiales del modelo destino. Frente a Arcus, mejora en turco y en F1 morfologico, con un vocabulario menor.
+| Criterio | Este tokenizer | Muse-Glimmer-30B (original) | NC-128k | Arcus (Magibu) |
+|---|---|---|---|---|
+| Tipo | Tokenizer extendido | Tokenizer de modelo | Tokenizer BPE turco | Tokenizer extendido |
+| Vocabulario | 202.048 | 202.048 | 128.000 | 245.353 |
+| TR tok/1.000 | 189,4 | 275,4 | 184,8 | 204,7 |
+| F1 morfologia | 57,32 | 36,20 | 57,28 | 46,08 |
+| EN tok/1.000 | 235,4 | 224,3 | 268,1 | 225,1 |
+| Codigo tok/1.000 | 300,9 | 293,3 | 349,0 | 293,8 |
+| Compatibilidad de IDs con Muse-Glimmer-30B | Si (especiales y tamano) | Si | No | No |
+| Licencia | Apache 2.0 | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni tiene pesos; es un tokenizer y debe combinarse con un modelo.
-- Advertencia critica del autor: no usar directamente con los pesos originales de Muse-Glimmer-30B. Los 100.567 tokens nuevos ocupan IDs que en el modelo original corresponden a otros tokens, por lo que sus embeddings no estan entrenados. Es necesario inicializarlos y entrenarlos antes de usar el tokenizer con el modelo.
-- Regresion en ingles (+4,9 % de tokens) y en codigo (+2,6 %), y solo el 92,5 % de los pre-splits ingleses se segmentan igual que en el original.
-- Cobertura limitada a turco e ingles; no se declaran otros idiomas.
-- 163 tokens de NC no se pudieron incorporar por ser fragmentos UTF-8 incompletos.
-- El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-11-19), sin validacion externa conocida.
-- No se publican mediciones sobre el modelo completo (perplejidad, rendimiento en tareas) tras inicializar los embeddings; solo metricas intrinsecas de tokenizacion.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse el cumplimiento de las licencias del modelo destino y de las fuentes de datos usadas en NC-128k.
-- Riesgo de alucinacion y sesgos: no aplica al tokenizer; dependera del modelo con el que se combine.
+- **No usable directamente con los pesos originales**: los tokens nuevos ocupan IDs de tokens descartados; sin inicializar y entrenar sus embeddings, el modelo producira salidas incorrectas con este tokenizer.
+- **Regresion en ingles y codigo**: +4,9 % de tokens en ingles y +2,6 % en codigo; solo el 92,5 % de los segmentos ingleses se dividen igual que en el tokenizer original, lo que puede degradar el rendimiento en tareas predominantemente inglesas o de programacion.
+- **Cobertura limitada a dos idiomas**: solo turco e ingles; no hay garantias para otros idiomas.
+- **Perdida de 163 tokens de NC**: fragmentos UTF-8 incompletos que no pudieron convertirse a texto y quedaron fuera de la fusion.
+- **Sesgos del corpus**: la evaluacion usa cuatro dominios concretos (Resmî Gazete, Vikipedi, prensa, Ekşi Sözlük) de 2026; el comportamiento en registros distintos (tecnico, cientifico, dialectal) no esta medido.
+- **Sin datos de rendimiento de modelo**: no hay benchmarks de tareas downstream (MMLU, HumanEval, GSM8K) con este tokenizer, solo metricas intrinsecas de tokenizacion.
+- **Licencia Apache 2.0**: permite uso comercial, pero las licencias de Muse-Glimmer-30B y NC-128k no se detallan en la informacion disponible y deben verificarse por separado antes de un despliegue en produccion.
+- **Madurez**: repositorio con 0 descargas y 0 likes en el momento de la consulta; conviene validar la reproducibilidad de las metricas antes de adoptarlo.
 
 ## Enlaces
 
-- Hugging Face del tokenizer: https://huggingface.co/nesicn/nc-turkce-bpe-128k-muse-glimmer-30b
+- Hugging Face: https://huggingface.co/nesicn/nc-turkce-bpe-128k-muse-glimmer-30b
 - Tokenizer NC-128k: https://huggingface.co/nesicn/nc-turkce-bpe-128k
-- Modelo destino Muse-Glimmer-30B: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Tokenizer Arcus (Magibu): https://huggingface.co/magibu/Arcus
+- Modelo Muse-Glimmer-30B: https://huggingface.co/meta-models/Muse-Glimmer-30B
 - Herramienta de fusion: https://github.com/malibayram/bpe-tokenizer-editor
-- Dataset de morfologia: `turkish-nlp-suite/turkish-morph-analysis` (commit `ebfe5f56`)
-- Dataset de ingles: `Salesforce/wikitext`, `wikitext-103-raw-v1` (commit `b08601e0`)
-- Dataset de codigo: `openai/openai_humaneval` (commit `7dce6050`)
+- Tokenizer Arcus (Magibu): https://huggingface.co/magibu/Arcus

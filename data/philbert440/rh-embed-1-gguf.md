@@ -2,93 +2,106 @@
 
 ## Resumen
 
-`rh-embed-1-GGUF` es la exportación a formato GGUF del modelo `philbert440/rh-embed-1`, un embedder multimodal (texto y visión) de 752 millones de parámetros (aproximadamente 0,8B) desarrollado por philbert440 y publicado bajo licencia Apache-2.0. Está diseñado específicamente para la creación de embeddings destinados a memoria de agentes, es decir, representaciones vectoriales de conversaciones, código y contenido visual que un agente puede almacenar y recuperar posteriormente mediante búsqueda semántica.
+rh-embed-1-GGUF es la colección de cuantizaciones en formato GGUF del modelo de embeddings philbert440/rh-embed-1, un embedder multimodal (texto y visión) de 752 millones de parámetros desarrollado por philbert440 y publicado bajo licencia Apache-2.0. Su función es convertir texto, fragmentos de código e imágenes en vectores densos normalizados para tareas de recuperación semántica, búsqueda y memoria de agentes. La versión GGUF permite ejecutar el modelo con llama.cpp en CPU, GPU y dispositivos de gama baja, algo relevante para desplegar sistemas RAG sin depender de infraestructura de datacenter.
 
-El modelo resuelve el problema de dotar a sistemas agénticos de una capa de memoria persistente que combine texto e imágenes en un mismo espacio vectorial. El repositorio GGUF incluye tres ficheros: el backbone de texto en FP16 (`rh-embed-1-f16.gguf`, 1,5 GB), una cuantización de 8 bits (`rh-embed-1-q8_0.gguf`, 775 MB) y un proyector multimodal congelado para visión (`rh-embed-1-mmproj-f16.gguf`, 196 MB), pensado para ejecutarse con `llama.cpp` y su servidor `llama-server`.
+El modelo emplea representaciones Matryoshka, de modo que un único vector de 1024 dimensiones puede truncarse a 512 dimensiones con pérdida mínima de calidad, lo que reduce el coste de almacenamiento e índice en bases vectoriales. Incluye además un proyector multimodal separado (mmproj) que añade capacidad de visión manteniendo congelados los pesos de texto, de forma que la cuantización del modelo principal no altera los embeddings textuales.
 
-La relevancia de esta publicación radica en que permite ejecutar un embedder multimodal de 0,8B en hardware modesto con paridad casi exacta respecto a la referencia en PyTorch (coseno de 0,999999 en FP16), lo que facilita desplegar memoria semántica de agentes en infraestructura propia sin depender de APIs externas de embeddings. El modelo solo declara soporte para inglés.
+La relevancia de esta publicación está en la verificación de paridad coseno frente a la referencia PyTorch en FP32 para cada nivel de cuantización, con métricas publicadas por el autor, y en la disponibilidad de variantes desde FP16 hasta Q4_K_M en un rango de 1,52 GB a 535 MB, lo que facilita su integración en pipelines de recuperación con restricciones de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (embedder multimodal texto + visión; backbone transformer y proyector multimodal según los ficheros) |
-| Parametros totales | 752.393.024 (0,8B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 16.384 tokens (según el ejemplo de `llama-server` con `-c 16384`) |
-| Tipos de cuantizacion | FP16 (f16) y Q8_0 |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer multimodal (texto + visión) para embeddings; detalles internos no disponibles |
+| Parametros totales | 752.393.024 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens (configuración de ejemplo en llama-server con `-c 16384`) |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M; proyector multimodal en F16 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (para llama.cpp); pesos originales BF16/FP16 en el repo base |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors/BF16 y variantes MLX 8-bit y 4-bit |
+| Dimensiones de embedding | 1024 (truncable a 512 vía Matryoshka) |
+| Pooling | last |
+| Normalización | L2 (`--embd-normalize 2`) |
+| Pipeline | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del backbone ni la composición del dataset de entrenamiento. Lo que sí se desprende de la model card es que se trata de un embedder multimodal compuesto por un backbone de texto/código/memoria y un proyector multimodal de visión (`mmproj`) que se mantiene congelado respecto al texto: el autor indica "text drift" de 0,00000000 al añadir el proyector, lo que sugiere que la parte de visión se entrena de forma separada sin alterar las representaciones textuales.
+La información disponible no detalla la arquitectura interna del transformer (número de capas, cabezas de atención, dimensión oculta ni composición del dataset de entrenamiento). Lo que sí se documenta es que se trata de un modelo multimodal que combina un codificador de texto con un proyector de visión independiente (`rh-embed-1-mmproj-f16.gguf`, 205 MB), diseñado para producir embeddings conjuntos de texto e imagen. El proyector se mantiene en FP16 y congelado respecto al texto, de modo que la cuantización del modelo principal no introduce deriva en los embeddings textuales (drift documentado de 0,00000000).
 
-El uso previsto es la extracción de features mediante pooling de tipo "last" (`--pooling last`), lo que implica que el embedding se obtiene de la última capa del modelo. No se han publicado en la información disponible datos sobre número de tokens de entrenamiento, uso de RLHF/DPO ni innovaciones como decodificación especulativa; al tratarse de un modelo de embeddings, no aplica la generación autoregresiva.
+El modelo incorpora representaciones Matryoshka, una técnica de entrenamiento que ordena la información en las primeras dimensiones del vector para permitir truncamientos progresivos (1024 → 512) sin reentrenamiento. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del corpus ni si se aplicaron técnicas de RLHF, DPO o ajuste por pares contrastivos; el autor tampoco publica detalles sobre la función de pérdida ni sobre el proceso de alineación con instrucciones ("instructed queries").
 
 ## Capacidades
 
-- Generación de embeddings de texto para búsqueda semántica y recuperación de memoria.
-- Embeddings multimodales: procesa imágenes mediante el proyector `mmproj` y las proyecta al mismo espacio vectorial que el texto.
-- Embeddings de código y de "memoria" de agentes (conversaciones, trazas, estados).
-- Ejecución compatible con `llama-server` en modo `--embeddings`, con endpoints compatibles con la API de OpenAI (`endpoints_compatible`).
-- Soporte de procesamiento paralelo en servidor (`-np 8` en el ejemplo de despliegue).
-- Capacidad conversacional declarada en los tags del repositorio.
-- No se documentan tool calling, function calling ni modos de razonamiento multi-paso: es un modelo de feature-extraction, no un modelo generativo.
+- Generación de embeddings de texto para recuperación semántica, búsqueda y clustering.
+- Embeddings multimodales: procesa imágenes mediante el proyector mmproj y las proyecta al mismo espacio vectorial que el texto.
+- Embeddings Matryoshka truncables a 512 dimensiones con paridad coseno superior a 0,986 incluso en Q4_K_M.
+- Soporte de consultas con instrucción ("instructed queries") orientadas a memoria de agentes y recuperación de código.
+- Codificación de fragmentos de código y pasajes de memoria de ingeniería, según la verificación del autor.
+- Compatibilidad con endpoints (`endpoints_compatible`) para servir como API de embeddings.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés según la model card.
 
 ## Casos de uso
 
-- Memoria a largo plazo de agentes: almacenar embeddings de cada turno de conversación y recuperar los fragmentos relevantes por similitud coseno, aprovechando el contexto de 16.384 tokens y el pooling de última capa para representar diálogos completos.
-- Búsqueda semántica sobre documentación técnica y código: indexar repositorios o manuales y servir consultas mediante el endpoint de embeddings de `llama-server`, con la cuantización Q8_0 para reducir VRAM a unos 3,6 GB.
-- Recuperación aumentada (RAG) multimodal: indexar capturas de pantalla, diagramas o figuras junto con texto en un único índice vectorial, gracias al proyector de visión congelado que no altera los embeddings textuales.
-- Deduplicación y clustering de tickets de soporte: generar embeddings de incidencias y agruparlas por similitud para enrutarlas automáticamente, usando el f16 con paridad casi exacta frente a la referencia PyTorch.
-- Clasificación y moderación de contenido: usar los vectores como features de entrada para clasificadores ligeros sobre conversaciones o imágenes.
-- Sistemas de recomendación basados en contenido: representar ítems textuales y visuales en un mismo espacio para calcular afinidades.
-- Despliegue en infraestructura propia: servir el modelo con `llama-server` en una V100 o GPU consumer con cuantización Q8_0, evitando dependencias de APIs externas de embeddings.
+- Búsqueda semántica en documentación técnica: indexar manuales y artículos en una base vectorial usando los vectores de 512 dimensiones para reducir el índice a la mitad con pérdida mínima, y consultar con lenguaje natural.
+- Memoria de agentes: almacenar interacciones y observaciones pasadas como embeddings y recuperarlas por similitud en cada paso del agente, aprovechando el soporte de consultas con instrucción.
+- Recuperación aumentada (RAG) en producción: desplegar el modelo con llama-server en modo embeddings (`--embeddings --pooling last`) y servirlo como microservicio con `-np 8` para concurrencia.
+- Búsqueda de código en repositorios: indexar funciones y fragmentos y recuperar por descripción semántica; el autor verifica la preservación de pares top-1 en fragmentos de código.
+- Búsqueda visual en catálogos: usar el proyector multimodal para indexar imágenes de producto y recuperarlas por texto o por imagen similar.
+- Despliegue en edge o portátil: usar Q4_K_M (535 MB) en dispositivos con poca RAM para un motor de búsqueda local sin conexión.
+- Deduplicación y clustering de documentos: calcular embeddings de grandes corpus y agrupar por similitud coseno para eliminar duplicados.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona datos de paridad y latencia medidos en una V100 con `llama-server`:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, MTEB, etc.) en la información disponible. El autor sí publica métricas de paridad coseno frente a la referencia PyTorch FP32 y latencias medidas en una V100:
 
-| Fichero | Tamano | Paridad coseno vs PyTorch | Latencia p50 (V100, `llama-server`) | Notas |
+| Cuantizacion | Tamano | Coseno 1024d (media / mín.) | Coseno 512d (media / mín.) | Latencia p50 (V100) |
 |---|---|---|---|---|
-| `rh-embed-1-f16.gguf` | 1,5 GB | 0,999999 (media y mínimo) | 9,30 ms (108,2 QPS con `-np 8`) | Backbone FP16 sin pérdida |
-| `rh-embed-1-q8_0.gguf` | 775 MB | 0,999865 (mínimo 0,999825) | 14,73 ms (3,6 GB VRAM con mmproj) | Cuantización 8 bits |
-| `rh-embed-1-mmproj-f16.gguf` | 196 MB | 0,00000000 de deriva en texto | +0,1 ms | Proyector de visión congelado |
+| F16 | 1,52 GB | 1,000000 / 1,000000 | 1,000000 / 1,000000 | 9,30 ms (108,2 QPS) |
+| Q8_0 | 812 MB | 0,999851 / 0,999802 | 0,999866 / 0,999797 | 14,73 ms |
+| Q6_K | 630 MB | 0,998769 / 0,998072 | 0,998883 / 0,998157 | no disponible |
+| Q5_K_M | 581 MB | 0,997189 / 0,996709 | 0,997555 / 0,996945 | no disponible |
+| Q4_K_M | 535 MB | 0,989775 / 0,984630 | 0,990726 / 0,986193 | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, MTEB, etc.) en la información disponible.
+El autor indica que los tres pares top-1 de recuperación se preservan en todos los niveles de cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,5 GB para el backbone f16 y unos 3,6 GB en total con el proyector mmproj según la model card (cifra asociada a la configuración Q8_0).
-- GPU recomendadas: el autor reporta mediciones en una V100; por tamaño, cabe holgadamente en RTX 4090, RTX 3090 y GPUs consumer con 8 GB o más.
-- Cabe en GPU consumer: sí, tanto el f16 como el Q8_0 con mmproj.
-- Opciones de despliegue: `llama-server` de `llama.cpp` con `--embeddings --pooling last`, `-ngl 99 -fa on -c 16384 -ub 4096 -b 4096 -np 8`; también es posible usar los pesos BF16 originales con SentenceTransformers desde el repo base.
-- Latencia y throughput: 9,30 ms p50 y 108,2 QPS con f16 en V100 con 8 slots paralelos; 14,73 ms p50 con Q8_0.
+- VRAM/RAM estimada: entre 535 MB (Q4_K_M) y 1,52 GB (F16) para los pesos; añadir unos 205 MB del proyector multimodal si se usa visión.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para Q8_0 con `-ngl 99`; el autor reporta mediciones en V100. Para mayor throughput, A100 o H100.
+- GPU de consumo: cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 y similares; también funciona en CPU pura con llama.cpp.
+- Despliegue: llama.cpp (`llama-server` con `--embeddings --pooling last`), llama-embedding; variantes MLX para Apple Silicon (8-bit y 4-bit); el modelo base en BF16 es compatible con SentenceTransformers.
+- Throughput de referencia: 108,2 QPS en F16 sobre V100 con `-np 8`; 14,73 ms p50 en Q8_0.
+- Contexto de servicio: el ejemplo del autor usa `-c 16384 -ub 4096 -b 4096`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato GGUF |
-|---|---|---|---|---|---|
-| rh-embed-1 | 0,8B | 16.384 | Sí (visión + texto) | Apache-2.0 | Sí |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa fiable con otros embedders (por ejemplo, familias BGE, E5 o GTE). La siguiente tabla recoge solo los datos verificables del propio modelo:
 
-No se dispone en la información proporcionada de datos sobre modelos comparables de la misma categoría (embedders multimodales de ~0,8B), por lo que no es posible establecer una comparativa cuantitativa fiable.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
+|---|---|---|---|---|---|
+| rh-embed-1-GGUF | 752 M | 16.384 | Sí (texto + visión) | Apache-2.0 | GGUF, safetensors, MLX |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado y podría degradarse.
-- Al ser un modelo de embeddings, no genera texto: no debe usarse para tareas generativas, tool calling ni razonamiento multi-paso.
-- Riesgo de alucinación no aplica directamente, pero sí el riesgo de recuperaciones semánticamente erróneas si los embeddings se usan para RAG sin validación posterior.
-- No se han publicado datos sobre sesgos del dataset de entrenamiento.
-- La cuantización Q8_0 introduce una pequeña pérdida de paridad (coseno 0,999865 frente a 0,999999 en f16); para aplicaciones sensibles conviene usar f16.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado benchmarks estándar (MTEB u otros), lo que limita la evaluación independiente de su calidad.
-- Aunque la licencia es Apache-2.0, conviene verificar las condiciones del modelo base y de los datos de entrenamiento antes de un uso comercial en producción.
+- Modelo exclusivamente en inglés según la model card; el rendimiento en castellano u otros idiomas no está verificado.
+- No es un modelo generativo: no puede usarse para chat, razonamiento ni generación de código, solo para producir embeddings.
+- El proyector multimodal está congelado y en F16; no se documenta su calidad en tareas de recuperación imagen-texto más allá de la paridad de texto.
+- La cuantización Q4_K_M introduce una caída de paridad coseno de hasta 0,015 (mínimo 0,9846 en 1024d), aceptable para búsqueda aproximada pero no para aplicaciones que exijan similitud exacta.
+- Riesgo de sesgos y alucinaciones en recuperación: al ser un embedder, los sesgos del corpus de entrenamiento se reflejan en los vecinos recuperados; no se documenta la composición del dataset.
+- No se publican detalles de entrenamiento (tokens, dataset, método de alineación), lo que dificulta auditar el modelo.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar la procedencia del modelo base y de los datos, no detallada.
+- El repositorio tiene 0 likes y 844 descargas en el momento de la consulta; el proyecto es reciente (creado el 10 de diciembre de 2026) y con poca validación externa.
+- El contexto de 16.384 tokens es la configuración de ejemplo del servidor, no necesariamente el máximo entrenado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/philbert440/rh-embed-1-GGUF
-- Modelo base: https://huggingface.co/philbert440/rh-embed-1
-- Página del autor: https://rivethub.ai/rh-embed-1.html
+- Modelo base BF16 / SentenceTransformers: https://huggingface.co/philbert440/rh-embed-1
+- Variante MLX 8-bit: https://huggingface.co/philbert440/rh-embed-1-MLX-8bit
+- Variante MLX 4-bit: https://huggingface.co/philbert440/rh-embed-1-MLX-4bit
+- Playground y documentación: https://rivethub.ai/rh-embed-1.html
+- Space de demostración en CPU: https://huggingface.co/spaces/philbert440/rh-embed-1
 - llama.cpp: https://github.com/ggml-org/llama.cpp

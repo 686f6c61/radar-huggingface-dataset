@@ -2,110 +2,104 @@
 
 ## Resumen
 
-Qwen3.8-27B-lecore-mlx es una cuantizacion en formato MLX del modelo Qwen/Qwen3.8-27B, publicada por el usuario staccs bajo licencia Apache 2.0. El modelo base lo desarrolla el equipo Qwen y emplea una arquitectura hibrida que combina capas transformer con capas Gated-DeltaNet, orientada a generacion de texto y conversacion. Este repositorio concreto no introduce reentrenamiento: solo aplica cuantizacion de pesos para reducir el espacio en disco y permitir la inferencia en Apple Silicon.
+Qwen3.8-27B-lecore-mlx es una cuantización del modelo Qwen/Qwen3.8-27B publicada por el usuario staccs en Hugging Face. Se distribuye en formato MLX safetensors para inferencia en Apple Silicon mediante la librería mlx-lm, con un tamaño de pesos de aproximadamente 15,45 GB y 26.895.993.856 parámetros totales según el recuento real de safetensors. La licencia declarada es Apache 2.0 y el único idioma indicado en los metadatos es inglés.
 
-El interes practico del modelo reside en su tamano: 26.895.993.856 parametros (unos 26,9 mil millones) comprimidos en aproximadamente 15,45 GB de pesos, lo que lo hace viable en equipos Mac con 32-36 GB de memoria unificada. El autor aplico un proceso de seleccion de bits por tensor (denominado leCore Unicron requantize) basado en la medicion de dano KL, aunque el resultado final, segun reconoce la propia model card, es una cuantizacion uniforme de 4 bits con grupo de 64, embeddings de 4 bits y lm_head de 6 bits.
+El interés técnico de esta ficha reside en su metodología de cuantización: el autor mide el daño de cada tensor lineal por separado mediante la divergencia KL entre la distribución fp16 y la cuantizada sobre un conjunto de calibración, y asigna bits de forma codiciosa. Sin embargo, la propia model card reconoce que, con el presupuesto de tamaño elegido, el asignador mantuvo todos los tensores lineales a 4 bits, por lo que el resultado práctico es una cuantización uniforme de 4 bits con grupo 64, embeddings a 4 bits y lm_head a 6 bits, y no una mezcla de precisión real.
 
-La relevancia actual es doble: por un lado, ofrece una via para ejecutar un modelo de casi 27B en hardware de consumo Apple; por otro, la model card incluye mediciones de perplejidad y benchmarks parciales (MMLU y GSM8K) sobre los pesos efectivamente publicados, lo que permite evaluar la perdida de calidad frente a bf16 y frente a una cuantizacion estandar de 3 bits. El repositorio es de texto unicamente: no incluye la torre de vision ni la cabeza MTP.
+La model card incluye además secciones de estado ("gate") que declaran fallos en la carga estándar y la ausencia de un mapa de pesos para un checkpoint intermedio, así como la retirada de afirmaciones de versiones anteriores. Estos avisos son relevantes para cualquiera que evalúe el repositorio: conviene tratar el artefacto como una cuantización experimental de Qwen3.8-27B y verificar la carga antes de usarlo en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida transformer con capas Gated-DeltaNet (segun model card del export) |
-| Parametros totales | 26.895.993.856 (~26,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX affine, grupo 64; 4 bits uniforme en lineales, 4 bits en embeddings, 6 bits en lm_head |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 3 shards; existe variante GGUF en otro repo |
+| Arquitectura | Transformer (familia Qwen3.5; config declara Qwen3_5ForConditionalGeneration) |
+| Parámetros totales | 26.895.993.856 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | MLX affine 4 bits, grupo 64 (embeddings 4 bits, lm_head 6 bits); el tag del repo indica "3-bit" pero la model card lo corrige a 4 bits uniforme |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), 3 archivos, ~14,39 GiB de pesos, ~15,45 GB totales |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido que intercala capas de atencion con capas Gated-DeltaNet, una variante de las arquitecturas de espacio de estados lineales. Este repositorio no entrena ni afina el modelo: parte de los pesos de Qwen/Qwen3.8-27B y aplica unicamente cuantizacion. El autor describe un procedimiento de seleccion de bits por tensor: cada tensor lineal del decodificador se cuantizo de forma aislada a 2, 3 y 4 bits con MLX affine (grupo 64) y se midio el dano como divergencia KL entre la distribucion fp16 y la cuantizada, sobre una mezcla de calibracion de 3066 tokens de WikiText-2 train, 1022 tokens de codigo Python y una sonda estructurada (prosa, codigo, SQL, markdown).
+El modelo base es Qwen/Qwen3.8-27B, de la familia Qwen3.5, con 26,9 mil millones de parámetros. La configuración del repositorio declara la clase Qwen3_5ForConditionalGeneration, mientras que la receta de conversión empleada por el autor nombra Qwen3_5ForCausalLM; esta discrepancia se refleja en el estado "stock-loader: fail" de la tabla de gate de la model card. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
 
-La asignacion de bits fue codiciosa: partir de 4 bits en todos los tensores e ir aplicando la degradacion con menor dano medido por byte ahorrado hasta ajustar el presupuesto de tamano. El resultado, reconocido explicitamente en la model card, es que el asignador mantuvo todos los tensores lineales en 4 bits, por lo que el export es en la practica una cuantizacion uniforme de 4 bits (grupo 64), con embeddings de 4 bits y lm_head de 6 bits. No es, por tanto, una mezcla de precisiones real, y la comparacion justa es contra MLX 4 bits estandar, no contra 3 bits. La conversion se realizo con `mlx_lm.convert` y un `quant_predicate` por capa. No se aplico RLHF ni DPO en este repositorio; cualquier alineacion proviene del modelo base.
+La innovación documentada está en el proceso de cuantización. Cada tensor lineal del decodificador se cuantiza de forma aislada a 2, 3 y 4 bits con grupo 64, y el daño se mide como KL(fp16 || cuantizado) sobre una mezcla de calibración de 3.066 tokens de WikiText-2 de entrenamiento, 1.022 tokens de código Python y una sonda estructurada con prosa, código, SQL y markdown. La asignación de bits es codiciosa: se parte de 4 bits en todos los tensores y se aplica la degradación con menor daño por byte ahorrado hasta ajustar el presupuesto. La conversión se realizó con mlx_lm.convert y un quant_predicate por capa. El histograma de bits de los tensores lineales resultó en 496 tensores a 4 bits y ninguno a 2, 3, 8 o 16 bits.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, en formato texto unicamente.
-- Razonamiento y matematicas: los benchmarks reportados incluyen GSM8K, lo que indica capacidad de resolucion de problemas aritmeticos de varios pasos.
-- Conocimiento general y preguntas de opcion multiple: se reporta MMLU 5-shot.
-- Generacion de codigo: se mide perplejidad sobre codigo Python y la calibracion incluye SQL y codigo, aunque no se reportan benchmarks especificos de codigo.
-- Capacidades multilingues: limitadas al ingles segun el campo `language` de la model card.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Vision: no incluida en este export (la torre de vision no forma parte del repositorio).
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés, según el pipeline declarado text-generation y la plantilla de chat incluida.
+- Razonamiento y matemáticas: los resultados de GSM8K en subconjunto (91,0 % estricto) indican capacidad de resolución de problemas aritméticos de varios pasos.
+- Conocimiento general y respuesta a preguntas: MMLU 5-shot del 84,9 % en subconjunto de 10 preguntas por asignatura.
+- Generación de código: la model card reporta perplejidad sobre código Python y usa código en la calibración, aunque no se publican resultados de HumanEval ni de otras pruebas de código.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según los metadatos del repositorio.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: con ~15,45 GB de pesos, el modelo puede ejecutarse en un Mac de 32-36 GB mediante `mlx-lm`, ofreciendo un asistente privado sin dependencia de la nube. Es adecuado por su tamano manejable y su licencia permisiva.
-- Generacion de codigo en el editor: el modelo mantiene una perplejidad baja en codigo Python (2,7038 frente a 2,5651 en bf16), por lo que puede integrarse en flujos de autocompletado o generacion de funciones en local.
-- Resolucion de problemas matematicos: con un 91,0% en GSM8K strict sobre el subconjunto evaluado, es util para tutoria o verificacion de calculos paso a paso en entornos educativos.
-- Prototipado de aplicaciones de IA en Apple Silicon: permite validar pipelines de generacion de texto con MLX antes de desplegar en infraestructura mayor, gracias a su integracion con `mlx_lm.generate`.
-- Evaluacion de tecnicas de cuantizacion: el repositorio publica perplejidad y benchmarks sobre los pesos efectivamente distribuidos, lo que lo convierte en un banco de pruebas para comparar cuantizacion uniforme de 4 bits frente a 3 bits.
-- Procesamiento de documentacion tecnica en ingles: al estar orientado a texto y entrenado principalmente en ingles, puede emplearse para resumir, reescribir o extraer informacion de documentacion y articulos tecnicos.
-- Despliegue con API compatible OpenAI: la model card menciona `vllm serve` sobre los safetensors, lo que permite exponer el modelo como endpoint `/v1` en servidores con suficiente VRAM.
+- Inferencia local en Mac Apple Silicon: el formato MLX y los ~15,45 GB de pesos permiten ejecutar el modelo con mlx-lm en equipos de 24 GB o más de memoria unificada, útil para prototipado y experimentación sin GPU dedicada.
+- Evaluación de técnicas de cuantización: el repositorio documenta la metodología de asignación de bits y las métricas de perplejidad, por lo que sirve como referencia para comparar cuantizaciones uniformes frente a mixtas sobre el mismo modelo base.
+- Generación de texto en inglés con contexto conversacional: la plantilla de chat incluida permite desplegar asistentes de texto en inglés para tareas de redacción y resumen, siempre que se valide la calidad tras la cuantización.
+- Resolución de problemas matemáticos de varios pasos: el rendimiento en GSM8K en subconjunto sugiere uso en asistentes educativos o de cálculo, con verificación humana de los resultados.
+- Respuesta a preguntas sobre conocimiento general: el resultado de MMLU permite emplearlo en sistemas de FAQ o consulta documental en inglés, con control de alucinaciones.
+- Análisis y generación de código Python: la perplejidad medida sobre código (2,7038 en la versión cuantizada) respalda su uso como asistente de programación en entornos locales, aunque sin datos de benchmarks específicos de código.
+- Investigación sobre cuantización en MLX: el desglose de archivos, el histograma de bits y las métricas de perplejidad facilitan reproducir experimentos de compresión en Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-Perplejidad medida sobre los pesos publicados (secuencia 512, tensores desquantizados a bf16 en GPU):
+Resultados de perplejidad sobre los pesos enviados, desquantizados a bf16 en GPU (WikiText-2 test, 32.704 tokens; código Python, 8.176 tokens; secuencia 512):
 
-| Modelo | Tamano (GB) | bpw | WikiText-2 ppl | Python-code ppl |
+| Modelo | Tamaño (GB, pesos) | bpw | WikiText-2 ppl | Python ppl |
 |---|---|---|---|---|
 | Referencia bf16 | – | 16 | 7,8880 | 2,5651 |
-| Este repo (4 bits, grupo 64) | 15,45 | 4,595 | 8,1249 | 2,7038 |
-| MLX 3 bits estandar, grupo 64 | 11,77 | 3,500 | 9,2464 | 3,5006 |
+| Este repo (leCore Unicron mix) | 15,45 | 4,595 | 8,1249 | 2,7038 |
+| MLX 3 bits estándar, grupo 64 | 11,77 | 3,500 | 9,2464 | 3,5006 |
 
-Benchmarks con lm-eval-harness 0.4.9 sobre los pesos publicados desquantizados a bf16 (subconjuntos: MMLU 5-shot con las 10 primeras preguntas de cada una de las 57 materias; GSM8K 5-shot con los 100 primeros problemas de test, greedy, 320 tokens nuevos, sin plantilla de chat):
+Resultados de lm-eval-harness 0.4.9 sobre los pesos enviados desquantizados a bf16 (MMLU 5-shot sobre las primeras 10 preguntas de cada una de las 57 asignaturas; GSM8K 5-shot sobre los primeros 100 problemas de test, greedy, 320 tokens nuevos, sin plantilla de chat). Son subconjuntos, con un ruido de muestreo estimado de ±2–4 puntos:
 
-| Modelo | MMLU (5-shot) | GSM8K strict | GSM8K flexible |
+| Modelo | MMLU (5-shot) | GSM8K estricto | GSM8K flexible |
 |---|---|---|---|
-| Este repo (4 bits) | 84,9% | 91,0% | 89,0% |
-| 3 bits affine simulado, grupo 64 | 81,4% | 60,0% | 62,0% |
-
-El autor advierte que, al tratarse de subconjuntos, cabe esperar un ruido de muestreo de aproximadamente ±2-4 puntos.
+| leCore mix (este repo) | 84,9 % | 91,0 % | 89,0 % |
+| MLX 3 bits estándar, grupo 64 (simulado) | 81,4 % | 60,0 % | 62,0 % |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 15,45 GB de pesos; el autor indica un minimo de 21 GB de RAM/VRAM para servir los safetensors.
-- En Apple Silicon: viable en Mac de 32-36 GB de memoria unificada; en un Mac de 36 GB puede ser necesario elevar el limite de memoria cableada de la GPU con `sudo sysctl iogpu.wired_limit_mb=30000`.
-- GPU dedicadas: no se especifican modelos concretos en la informacion disponible; los safetensors pueden servirse con vLLM o SGLang en GPUs con VRAM suficiente (21 GB o mas).
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas de VRAM al servir los safetensors; en Apple Silicon mediante MLX.
-- Opciones de despliegue: `mlx-lm` (nativo Apple Silicon), vLLM, SGLang, Transformers; existe una variante GGUF para llama.cpp en otro repositorio del mismo autor.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: ~15,45 GB de pesos más overhead de KV cache; la model card indica que encaja en equipos de 24 GB, 36 GB y 128 GB (Strix Halo).
+- GPU recomendadas: Apple Silicon con MLX (M1/M2/M3/M4 y variantes Pro/Max/Ultra). No se documenta soporte para A100, H100 ni RTX 4090 en este formato.
+- Cabe en GPU de consumo: sí, en Mac con memoria unificada de 24 GB o superior; en un Mac de 36 GB puede requerir elevar el límite de memoria cableada de la GPU con `sudo sysctl iogpu.wired_limit_mb=30000`.
+- Opciones de despliegue: mlx-lm en Apple Silicon. Los loaders para TensorFold (ROCm, MLX, MPS) están en PRs abiertos y, según la model card, todavía no se ha generado ningún token desde esos checkpoints. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-lecore-mlx (este) | ~26,9B | no disponible | safetensors MLX 4 bits | apache-2.0 | Texto unicamente, sin vision ni MTP |
-| Qwen/Qwen3.8-27B (base) | ~26,9B | no disponible | safetensors bf16 | apache-2.0 | Referencia de calidad completa |
-| Qwen3.8-27B-lecore-GGUF | ~26,9B | no disponible | GGUF (llama.cpp) | apache-2.0 | 32,02 GB, para llama.cpp |
-| MLX 3 bits estandar (simulado) | ~26,9B | no disponible | MLX 3 bits | apache-2.0 | Peor perplejidad y GSM8K en las mediciones del autor |
+| Modelo | Parámetros | Contexto | Cuantización | MMLU (subconjunto) | GSM8K estricto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| staccs/Qwen3.8-27B-lecore-mlx | 26,9 B | no disponible | MLX 4 bits, grupo 64 | 84,9 % | 91,0 % | Apache 2.0 | Hugging Face, formato MLX |
+| Qwen/Qwen3.8-27B (base bf16) | 26,9 B | no disponible | bf16 | no disponible | no disponible | Apache 2.0 (según repo derivado) | Hugging Face |
+| MLX 3 bits estándar, grupo 64 (simulado) | 26,9 B | no disponible | MLX 3 bits | 81,4 % | 60,0 % | – | Referencia de comparación |
 
-No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada para ampliar la comparativa.
+No se dispone de datos de benchmarks del modelo base en la información proporcionada, por lo que la comparación con alternativas de la misma categoría queda limitada a las variantes de cuantización reportadas por el autor.
 
 ## Limitaciones y advertencias
 
-- El export es texto unicamente: no incluye la torre de vision ni la cabeza MTP del modelo base.
-- Idiomas: solo ingles segun la model card; el rendimiento en castellano no esta medido.
-- La seleccion de bits por tensor no produjo una mezcla real: es cuantizacion uniforme de 4 bits, por lo que no debe presentarse como mixed-precision.
-- Ruido de evaluacion: los benchmarks se calcularon sobre subconjuntos (10 preguntas por materia en MMLU, 100 problemas en GSM8K), con ±2-4 puntos de variacion esperada.
-- La perplejidad de contexto corto no garantiza calidad en usos largos o especializados; el autor recomienda verificar salidas en el caso de uso propio.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documentan mitigaciones especificas en este repositorio.
-- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada; los hereda del modelo base.
-- Licencia Apache 2.0 permisiva para uso comercial, pero conviene revisar los terminos del modelo base Qwen/Qwen3.8-27B.
-- La model card incluye contenido promocional (Qwencoin, Leanify) ajeno a la cuantizacion; no debe interpretarse como una garantia tecnica del modelo.
-- El repositorio tiene un numero muy bajo de descargas (42) y cero likes, lo que sugiere poca validacion por parte de la comunidad.
+- La model card declara el estado "stock-loader: fail" porque la configuración declara Qwen3_5ForConditionalGeneration mientras la receta nombra Qwen3_5ForCausalLM; la carga con el cargador estándar puede fallar.
+- El estado "base-identity" está pendiente: el checkpoint upstream es solo metadatos remotos y no hay bytes locales para comparar, por lo que no se verifica la identidad con el modelo base.
+- El estado "forward-reads-circuit" falla: el checkpoint intermedio no tiene mapa de pesos y una construcción que no produjo tensores no puede validarse.
+- El repositorio incluye un archivo `model-qwencoin-circuits.safetensors` que ningún manifiesto cubre; la model card retira las afirmaciones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 en los pesos.
+- Aunque el tag del repositorio indica "3-bit", la model card corrige que la exportación es uniforme de 4 bits con grupo 64; la línea base justa es MLX 4 bits estándar, no 3 bits.
+- Los benchmarks se han medido sobre subconjuntos (10 preguntas por asignatura en MMLU, 100 problemas en GSM8K), con ruido de muestreo estimado de ±2–4 puntos; no deben extrapolarse como resultados completos.
+- La perplejidad de contexto corto no garantiza la calidad en contextos largos ni en usos específicos; se recomienda validar las salidas en el caso de uso propio.
+- Idioma limitado al inglés según los metadatos; no se documentan capacidades multilingües.
+- No se documentan sesgos conocidos ni tasas de alucinación; al ser una cuantización de un modelo base, hereda los sesgos del modelo original.
+- La licencia Apache 2.0 permite uso comercial, pero las advertencias de estado del repositorio y la falta de verificación de identidad con el modelo base desaconsejan su uso en producción sin una validación previa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/Qwen3.8-27B-lecore-mlx
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Variante GGUF: https://huggingface.co/staccs/Qwen3.8-27B-lecore-GGUF
-- Demo en navegador: https://aichat.fyi/?model=staccs/Qwen3.8-27B-lecore-mlx
-- Plugin de un clic: https://aichat.fyi/buzz?model=staccs/Qwen3.8-27B-lecore-mlx
-- Script de ejecucion: https://aichat.fyi/run.sh
+- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6

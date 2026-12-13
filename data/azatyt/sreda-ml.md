@@ -2,120 +2,92 @@
 
 ## Resumen
 
-Sreda ML 0.6.1 es un modelo neuronal sustituto (*surrogate*) del solver de lattice Boltzmann D3Q27 con colisión cumulante y LES (large eddy simulation) desarrollado por Sreda. Predice la velocidad media del viento a 1,75 m sobre el suelo (nivel peatonal) a partir de la huella y la altura de los edificios, en una ventana de 150 × 150 m. Lo publica el usuario Azatyt en Hugging Face bajo licencia Apache 2.0, en formato ONNX y con un tamano de repositorio de 0,1 GB.
+Sreda ML 0.6.2 es un modelo neuronal sustituto (surrogate) del solver de lattice Boltzmann de Sreda, disenado para predecir el campo de viento promediado en el tiempo alrededor de edificios a partir de sus huellas y alturas. Desarrollado por el autor Azatyt, el modelo genera en una a dos segundos por ventana de 150 × 150 m lo que el solver fisico tarda entre decenas de minutos y varias horas en una GPU de escritorio. Predice la velocidad media y las tres componentes de velocidad media en ocho capas desde el suelo hasta 6 m, y de ahi la velocidad del viento a nivel de peaton (1,75 m).
 
-El modelo resuelve un problema de coste computacional: donde el solver tarda de decenas de minutos a varias horas en una GPU de sobremesa, la red responde en 1-2 segundos por ventana en la CPU de un portátil. Se distribuye como un *ensemble* de tres U-Nets (semillas 0, 1 y 2) con 18,1 M de parámetros en total, opset 17 de ONNX, y una arquitectura image-to-image que mapea rasters de edificios (máscara, altura normalizada y distancia firmada a la pared) a un campo de coeficiente de velocidad K.
+Tecnicamente es un ensemble de tres U-Nets de 18,2 M de parametros cada una (semillas 0, 1 y 2), exportadas a ONNX opset 17, con un total de 72,8 MB. El modelo se distribuye como vista previa (preview) y, segun el propio autor, la version 0.6.2 no supero su test de aceptacion predefinido, por lo que no debe emplearse para aprobar disenos ni certificar confort de viento. La version 0.6.2.full anade tres redes adicionales que extienden el campo por encima de 6 m hasta el techo del dominio simulado.
 
-La versión 0.6.1 está marcada explícitamente como *preview*: no superó su propio test de aceptación definido antes del entrenamiento. El autor advierte que sirve para estudios tempranos de diseño y comparación de opciones, pero no para aprobar un diseño ni certificar confort de viento.
+La relevancia actual radica en la sustitución de simulaciones CFD costosas por inferencia neuronal rapida en fase de diseno temprano, permitiendo comparar alternativas de urbanismo en segundos sobre CPU de portatil. El modelo opera con atmosfera neutra, terreno plano, una direccion de viento por prediccion y solo valores medios (sin rachas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 3 U-Nets (image-to-image), surrogate de solver lattice Boltzmann D3Q27 con colisión cumulante y LES |
-| Parametros totales | 18,1 M (ensemble de 3 redes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo espacial, no de lenguaje). Ventana de 150 × 150 m con frame de 216 m en flujo × 264 m en dirección del viento |
-| Tipos de cuantizacion | No disponible (distribución en ONNX float32) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | Ensemble de 3 U-Nets (image-to-image), surrogate de solver lattice Boltzmann D3Q27 |
+| Parametros totales | 18,2 M (por red; ensemble de 3) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; ventana espacial de 150 × 150 m, entrada de 216 m transversal × 264 m longitudinal |
+| Tipos de cuantizacion | no disponible (exportado en float32 ONNX) |
+| Idiomas soportados | no disponible (modelo no linguistico) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (opset 17), 72,8 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un *ensemble* de tres U-Nets (semillas 0, 1 y 2) que operan como red image-to-image sobre rasters en ejes de viento. La entrada consta de dos tensores: `frames` (float32 [2, 3, 288, 352]), con canales de máscara de edificio, altura del edificio / 30 m y distancia firmada a la pared más cercana / 10 m recortada a [−2, 5]; y `ctx` (float32 [2, 3, 100, 88]), que describe el entorno en una rejilla de 6 m con fracción construida, altura media y altura máxima. La salida es `k_ped` (float32 [2, 288, 352]) con el coeficiente K, válido solo en la ventana central de 150 × 150 m (filas 44 a 243, columnas 128 a 327). El lote incluye el frame y su espejo (filas invertidas), y la predicción final es la media de la primera salida y la segunda con las filas revertidas.
+El modelo es un ensemble de tres U-Nets convolucionales con semillas de inicializacion 0, 1 y 2, que operan como red image-to-image. La entrada se compone de tres tensores: `frames` (mascara de edificios, altura normalizada y distancia firmada a la pared mas cercana, en rejilla de 0,75 m), `ctx` (fraccion construida, altura media y altura maxima en el entorno, en rejilla de 6 m) y una salida `field` de 32 canales que codifica velocidad media y componentes u, v, w en ocho capas. Se aplica un truco de espejo por lotes (frame y su reflejo en filas) y la prediccion final es la media de ambas salidas, revirtiendo el reflejo y el signo de v.
 
-El entrenamiento se realizó sobre 826 escenas etiquetadas por el solver Sreda: 312 arrays sintéticos de edificios generados por Sreda, 110 ciudades japonesas de los modelos 3D de Project PLATEAU, 300 ciudades de Rusia y Bielorrusia con edificios de OpenStreetMap (alturas = niveles OSM × 3 m, con al menos 98 % de área construida con altura conocida) y 104 ciudades europeas (Berlín, Ámsterdam, Róterdam y París) con datos LoD2 y BD TOPO. Las etiquetas se obtuvieron con suelo plano, rejilla base de 6 m con refinamiento local a 0,75 m cerca de edificios y a nivel peatonal, perfil de entrada logarítmico turbulento (z0 = 0,5 m, 5 m/s a 10 m) y velocidad media promediada en el tiempo simulado. Parte de las etiquetas se calcularon con un port CUDA del mismo solver, calibrado contra la versión WebGPU antes de usarse. No se menciona RLHF/DPO ni decodificación especulativa; la innovación principal es la sustitución del solver por un surrogate rápido.
+Los datos de entrenamiento son 870 escenas etiquetadas por el solver de Sreda: 312 arrays sinteticos, 110 ciudades japonesas del Project PLATEAU, 344 ciudades de Rusia y Bielorrusia con edificios de OpenStreetMap y 104 ciudades europeas (Berlin, Amsterdam, Rotterdam, Paris). Las etiquetas provienen de simulacion LES con colision cumulante, inflow logaritmico turbulento (z0 = 0,5 m, 5 m/s a 10 m) y promedio temporal. Parte de las etiquetas se calcularon con un port CUDA del mismo solver, calibrado contra el solver WebGPU. Las ciudades y sitios de test nunca se usaron en entrenamiento.
 
 ## Capacidades
 
-- Predicción del coeficiente K = ⟨|U|⟩ / U_in, es decir, la velocidad media del viento a 1,75 m dividida por la velocidad de la corriente libre no perturbada a la misma altura.
-- Conversión a velocidad en m/s mediante K × 0,494 × U10, donde U10 es la velocidad del viento a 10 m.
-- Procesamiento de huellas y alturas de edificios como entrada (máscara, altura normalizada y distancia firmada a paredes).
-- Manejo de sitios mayores que una ventana mediante ventanas en rejilla de 120 m con mezcla ponderada hacia los bordes (implementado en el script de ejemplo).
-- Predicción para una única dirección de viento por llamada.
-- Atmósfera neutra, suelo plano y velocidad media (sin rachas).
-- Inferencia en CPU de portátil con onnxruntime en aproximadamente 1,5 s por llamada (ventana con frame y espejo).
-- No soporta tool calling, agentes, razonamiento multi-step, visión general ni audio: es un modelo espacial especializado.
+- Prediccion del mapa de viento a nivel de peaton (K a 1,75 m) en ventanas de 150 × 150 m.
+- Prediccion del campo de viento en ocho capas de 0,75 m de grosor, de 0 a 6 m de altura.
+- Estimacion de velocidad media y componentes u, v, w promediadas en el tiempo.
+- Composicion de sitios mayores que una ventana mediante ventanas en rejilla de 120 m con mezcla ponderada.
+- Extension del campo por encima de 6 m mediante las redes adicionales de la version beta 0.6.2.full (N, S, V).
+- Inferencia rapida en CPU de portatil con onnxruntime (aproximadamente 1,5 s por ventana).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente regresivo espacial.
 
 ## Casos de uso
 
-- Estudios tempranos de diseño urbano: comparar rápidamente distintas disposiciones de edificios evaluando el campo K en ventanas de 150 × 150 m antes de comprometer una simulación completa.
-- Análisis de confort de viento a nivel peatonal: calcular la velocidad media a 1,75 m en un barrio para identificar zonas expuestas o resguardadas, con la advertencia de que no sirve para certificar confort.
-- Exploración paramétrica de alternativas: al responder en 1-2 s por ventana, permite barrer decenas de variantes de altura y huella en una sola sesión de portátil.
-- Precribado de emplazamientos: procesar sitios grandes con ventanas en rejilla de 120 m y mezcla ponderada para descartar configuraciones problemáticas antes de lanzar el solver.
-- Docencia y divulgación: ilustrar el efecto de los edificios sobre el viento con una herramienta ligera que corre en CPU sin GPU dedicada.
-- Integración en herramientas SIG o flujos de diseño: el formato ONNX y el script de ejemplo (que reproduce la construcción de entradas de la app web de Sreda) facilitan incorporar la predicción a pipelines existentes.
-- Validación cruzada rápida: usar la predicción como referencia preliminar frente a resultados de túnel de viento o de simulación completa en fases de revisión.
+- Estudios de diseno urbano temprano: comparar rapidamente distintas disposiciones de edificios y orientaciones de viento antes de comprometer recursos en simulacion completa.
+- Evaluacion de confort de viento a nivel de peaton: obtener un mapa preliminar de K a 1,75 m para identificar zonas potencialmente problematicas en un barrio.
+- Analisis de alternativas de altura y densidad: variar alturas de edificios y observar el impacto en el campo de viento en segundos, gracias a la inferencia de ~1,5 s por ventana.
+- Filtrado previo a CFD: descartar opciones de diseno poco prometedoras antes de lanzar el solver completo, reduciendo coste computacional.
+- Docencia y visualizacion: generar campos de viento plausibles en entornos urbanos para materiales didacticos o demostraciones interactivas en portatil.
+- Planificacion de espacios publicos: estimar zonas de resguardo o exposicion al viento en plazas y calles para orientar el diseno de mobiliario urbano y vegetacion.
 
 ## Benchmarks y rendimiento
 
-Correlación r de K entre el modelo y el solver Sreda sobre la ventana completa, promediada por escenas (conjuntos de test no vistos en entrenamiento):
+La informacion proporcionada incluye el inicio de una tabla de evaluacion (coeficiente de correlacion r de K entre modelo y solver para las versiones 0.6.2 y 0.6.1), pero los datos numericos no estan disponibles en el extracto. La model card indica ademas que la version 0.6.2 no supero su test de aceptacion predefinido.
 
-| Conjunto de test | Escenas | 0.6.1 | 0.6 |
-|---|---|---|---|
-| Astana, Minsk, Yekaterinburg | 18 | 0,831 | 0,829 |
-| · high-rise | 3 | 0,824 | 0,798 |
-| · centros históricos | 3 | 0,839 | 0,835 |
-| · low-rise | 3 | 0,888 | 0,879 |
-| · microdistritos | 3 | 0,832 | 0,846 |
-| · mid-rise | 3 | 0,705 | 0,716 |
-| · mixto | 3 | 0,896 | 0,902 |
-| · Astana | 6 | 0,797 | 0,789 |
-| · Minsk | 6 | 0,870 | 0,878 |
-| · Yekaterinburg | 6 | 0,825 | 0,821 |
-| Ciudades japonesas reservadas | 18 | 0,881 | 0,882 |
-| · high-rise | 4 | 0,851 | 0,851 |
-| · low-rise baja densidad | 4 | 0,913 | 0,914 |
-| · mid-rise | 5 | 0,853 | 0,862 |
-| · bloques similares a AIJ Niigata | 5 | 0,907 | 0,904 |
-| Osaka | 10 | 0,884 | 0,876 |
-| · high-rise | 2 | 0,818 | 0,796 |
-| · low-rise baja densidad | 2 | 0,893 | 0,888 |
-| · mid-rise | 3 | 0,890 | 0,884 |
-| · bloques similares a AIJ Niigata | 3 | 0,916 | 0,914 |
-
-Correlación C.C. del ratio de velocidad en los puntos de medida frente a ensayos de túnel de viento del Architectural Institute of Japan (AIJ):
-
-| Caso | 0.6.1 | 0.6 |
-|---|---|---|
-| Niigata (AIJ Case E), viento W | 0,868 | 0,869 |
-| Niigata (AIJ Case E), viento NNE | 0,665 | 0,632 |
-| AIJ Case C, 0H, 0° | 0,954 | 0,963 |
-| AIJ Case C, 0H, (resto de datos) | no disponible | no disponible |
+No se han publicado resultados de benchmarks numericos completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: aproximadamente 1,5 s por llamada (ventana con frame y espejo) en la CPU de un portátil con onnxruntime.
-- Modelo de 72,8 MB en float32; el peso en memoria es reducido y no requiere GPU dedicada.
-- Cabe en cualquier GPU de consumo, e incluso en equipos sin GPU; no se especifican requisitos mínimos de VRAM.
-- Despliegue mediante onnxruntime (el script de ejemplo usa `pip install numpy onnxruntime`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- No se publican datos de latencia o throughput más allá de la cifra de 1-2 s por ventana en portátil.
+- VRAM estimada: el modelo pesa 72,8 MB en float32; cabe holgadamente en cualquier GPU consumer (menos de 1 GB incluyendo activaciones para una ventana).
+- GPU recomendadas: cualquier GPU moderna con soporte ONNX Runtime (RTX 3060 en adelante, A100, H100). No requiere GPU para funcionar.
+- Cabe en CPU de portatil: si, es el escenario objetivo (~1,5 s por ventana con onnxruntime en CPU).
+- Opciones de despliegue: onnxruntime (Python), integrable en pipelines propios; el repositorio incluye `sreda_ml_example.py` para construccion de entradas y ejecucion.
+- Latencia: aproximadamente 1,5 s por ventana (frame y espejo) en CPU de portatil; throughput no detallado en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. La comparación relevante es frente al propio solver Sreda (lattice Boltzmann D3Q27 con LES), que tarda de decenas de minutos a varias horas en una GPU de sobremesa frente a 1-2 s del surrogate en CPU, y frente a la versión anterior 0.6 del mismo modelo, cuyos resultados se incluyen en las tablas de evaluación.
+No se dispone de informacion sobre modelos comparables de surrogate CFD para viento urbano en la documentacion proporcionada. La comparacion natural es contra el propio solver de Sreda (lattice Boltzmann D3Q27, LES), que tarda de decenas de minutos a horas en GPU de escritorio frente a los ~1,5 s del modelo, a costa de menor fidelidad y de no haber superado el test de aceptacion.
+
+| Modelo | Parametros | Contexto/dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sreda ML 0.6.2 | 18,2 M (×3) | Ventana 150 × 150 m, 0-6 m | Apache 2.0 | Hugging Face (ONNX) |
+| Solver Sreda (referencia) | no aplica | Dominio completo, LES | no disponible | Herramienta del autor |
+| Otros surrogates CFD urbanos | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Estado *preview*: la versión 0.6.1 no superó su propio test de aceptación definido antes del entrenamiento. No debe usarse para aprobar un diseño ni para certificar confort de viento.
-- Solo atmósfera neutra, suelo plano y una dirección de viento por predicción; no modela rachas, solo velocidad media.
-- Solo considera edificios apoyados en el suelo; puentes y volúmenes elevados no se ven.
-- Las alturas de edificios en Rusia y Bielorrusia se estiman como niveles OSM × 3 m, lo que introduce error.
-- El rendimiento es desigual por tipología: la correlación cae a 0,705 en mid-rise en Astana/Minsk/Yekaterinburg y a 0,665 en el caso Niigata con viento NNE frente a túnel de viento.
-- La validez de la salida se restringe a la ventana central de 150 × 150 m; fuera de ella la predicción no es válida.
-- No es un modelo de lenguaje: no soporta tool calling, agentes, visión general, audio ni capacidades multilingües.
-- Licencia Apache 2.0 permite uso comercial, pero las limitaciones de precisión desaconsejan usarlo en decisiones críticas sin validación con simulación completa o túnel de viento.
-- No se han publicado datos sobre sesgos ni sobre riesgos de alucinación en el sentido habitual; el riesgo principal es la extrapolación a tipologías urbanas no representadas en el entrenamiento.
+- Estado preview: la version 0.6.2 no supero su test de aceptacion; no usar para aprobar disenos ni certificar confort de viento.
+- Solo atmosfera neutra, terreno plano y una direccion de viento por prediccion; no modela rachas.
+- Solo valores medios promediados en el tiempo; no captura turbulencia instantanea.
+- No ve puentes ni volumenes elevados: solo edificios apoyados en el suelo.
+- Alturas de edificios en Rusia y Bielorrusia estimadas como niveles de OSM × 3 m.
+- Ventanas de 150 × 150 m requieren composicion con mezcla ponderada para sitios mayores, lo que puede introducir artefactos en bordes.
+- Riesgo de error en geometrias fuera de la distribucion de entrenamiento (ciudades no representadas, morfologias atipicas).
+- Licencia Apache 2.0 permite uso comercial, pero la advertencia de no certificacion debe respetarse en produccion.
+- No es un modelo linguistico: no soporta texto, tool calling ni agentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Azatyt/sreda-ml
-- Script de ejemplo: `sreda_ml_example.py` (incluido en el repositorio del modelo)
-- Project PLATEAU (MLIT Japan): no disponible en la información proporcionada
-- OpenStreetMap (ODbL 1.0): https://www.openstreetmap.org
-- Berlín LoD2 (dl-de/zero-2-0): no disponible en la información proporcionada
-- 3DBAG (TU Delft / 3DGI, CC BY 4.0): https://3dbag.nl
-- IGN BD TOPO (Licence Ouverte 2.0): no disponible en la información proporcionada
-- AIJ benchmark cases (Architectural Institute of Japan): no disponible en la información proporcionada
-- Paper, blog o demo del modelo: no disponible en la información proporcionada
+- Ejemplo de uso incluido en el repositorio: `sreda_ml_example.py`
+- Project PLATEAU (MLIT Japon): https://www.mlit.go.jp/plateau/
+- OpenStreetMap (ODbL 1.0): https://www.openstreetmap.org/
+- Berlin LoD2 (dl-de/zero-2-0): no disponible enlace directo en la informacion
+- 3DBAG (TU Delft / 3DGI, CC BY 4.0): https://3dbag.nl/
+- IGN BD TOPO (Licence Ouverte 2.0): https://geoservices.ign.fr/bdtopo

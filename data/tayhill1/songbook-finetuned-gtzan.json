@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "Tayhill1/songbook-finetuned-gtzan",
+  "slug": "tayhill1-songbook-finetuned-gtzan",
+  "author": "Tayhill1",
+  "url": "https://huggingface.co/Tayhill1/songbook-finetuned-gtzan",
+  "created_at": "2026-12-13T17:51:34.000Z",
+  "updated_at": "2026-12-13T17:51:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "audio-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "audio-classification",
+    "music",
+    "audio-course",
+    "gtzan",
+    "dataset:marsyas/gtzan",
+    "base_model:laion/larger_clap_music_and_speech",
+    "base_model:finetune:laion/larger_clap_music_and_speech",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 650499376,
+  "storage_human": "650 MB",
+  "context_length": null,
+  "base_model": "m-a-p/MERT-v1-95M, laion/larger_clap_music_and_speech",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Music genre classification",
+      "dataset": "GTZAN",
+      "metric": "Accuracy",
+      "value": 0.97
+    },
+    {
+      "task": "Music genre classification",
+      "dataset": "GTZAN",
+      "metric": "Macro F1",
+      "value": 0.9650369586553798
+    }
+  ],
+  "sources": []
+}

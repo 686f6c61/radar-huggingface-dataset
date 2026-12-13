@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "badoot/gemma-4-e4b-zero-trust-GGUF",
+  "slug": "badoot-gemma-4-e4b-zero-trust-gguf",
+  "author": "badoot",
+  "url": "https://huggingface.co/badoot/gemma-4-e4b-zero-trust-GGUF",
+  "created_at": "2026-12-13T19:17:24.000Z",
+  "updated_at": "2026-12-13T19:17:25.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "halo",
+    "white-circle-halo-competition",
+    "gemma-4",
+    "gemma-4-e4b",
+    "gguf",
+    "zero-trust",
+    "smpo",
+    "llama-cpp",
+    "en",
+    "base_model:badoot/gemma-4-e4b-zero-trust",
+    "base_model:finetune:badoot/gemma-4-e4b-zero-trust",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "badoot/gemma-4-e4b-zero-trust",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

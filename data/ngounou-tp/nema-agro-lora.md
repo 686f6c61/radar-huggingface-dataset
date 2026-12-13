@@ -2,112 +2,115 @@
 
 ## Resumen
 
-NEMA-Agro LoRA es un adaptador LoRA (Low-Rank Adaptation) sobre el modelo base Qwen3-4B-Base, desarrollado por el usuario ngounou-tp en el marco del reto Adaptive Intelligence Challenge de Adaption (HackCulture, noviembre-diciembre de 2026). Su objetivo es convertir un modelo de lenguaje generalista de 4.000 millones de parametros en un asistente agricola especializado para Camerun y Africa Central y Occidental, capaz de procesar mensajes de agricultores y comerciantes en frances, ingles y pidgin camerunes, y devolver respuestas estructuradas, seguras y ancladas en un contexto proporcionado.
+NEMA-Agro LoRA es un adaptador PEFT (LoRA) sobre el modelo base Qwen/Qwen3-4B-Base, desarrollado por el usuario ngounou-tp en el marco del Adaptive Intelligence Challenge de Adaption (HackCulture, noviembre-diciembre de 2026). Su objetivo es convertir un modelo de lenguaje generalista de 4.000 millones de parametros en un extractor de informacion estructurada y un asistente de seguridad agronomica para agricultores y comerciantes de Camerun y Africa Central y Occidental, capaces de leer mensajes en frances, ingles y pidgin camerunes.
 
-El modelo resuelve seis tareas concretas del dominio agricola: extraccion de anuncios de mercado, calculo de precios por unidad, contabilidad de cooperativas, triaje de sintomas de cultivos, registro de trazabilidad de cosechas y evaluacion de seguridad de pesticidas. La innovacion principal es el enfasis en el anclaje al contexto: el modelo esta entrenado para usar unicamente los datos incluidos en un bloque `Context:` y devolver `null` o `unknown` en lugar de inventar informacion, algo critico en el ambito de dosis de pesticidas.
+El adaptador resuelve un problema muy concreto: tomar mensajes desordenados de mercado, albaranes de cooperativas, descripciones de sintomas de cultivos y preguntas sobre pesticidas, y devolver JSON estructurado, totales contables correctos o decisiones de seguridad fundamentadas exclusivamente en el contexto proporcionado. La innovacion principal no es arquitectonica sino de alineamiento: el modelo se entrena para no inventar dosis de pesticidas ni cifras, devolviendo `null` o `unknown` cuando el dato no esta en el contexto.
 
-Con solo 0,3 GB de pesos (el adaptador LoRA), el modelo se posiciona como una solucion ligera y desplegable en entornos con recursos limitados, incluyendo portatiles y telefonos mediante la version GGUF publicada en `ngounou-tp/nema-agro-gguf`. La licencia Apache 2.0 facilita su adopcion comercial y su integracion en herramientas para cooperativas y servicios de extension agraria.
+Con solo 0,8 GB de repositorio (el adaptador LoRA, no los pesos completos), se apoya en la ventana de contexto nativa de Qwen3 y en la posibilidad de ejecutarse en portatiles y telefonos mediante una version GGUF publicada en paralelo. Es relevante ahora porque demuestra un flujo de trabajo completo de adaptacion de bajo coste (datos sinteticos, evaluacion adversarial de seguridad y despliegue offline) aplicado a un dominio de alto impacto social.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (Qwen3-4B-Base) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-4B-Base tiene 4.000 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (version Q4_K_M disponible en `ngounou-tp/nema-agro-gguf`); el adaptador se distribuye en safetensors |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3 |
+| Parametros totales | 4B (modelo base Qwen/Qwen3-4B-Base); el adaptador LoRA anade un subconjunto no especificado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B-Base) |
+| Tipos de cuantizacion | GGUF Q4_K_M disponible en el repo nema-agro-gguf; bfloat16 para el adaptador |
 | Idiomas soportados | Frances (fr), ingles (en), pidgin camerunes (pcm) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT); GGUF para la version cuantizada |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-4B-Base, un transformer decoder-only de 4.000 millones de parametros. La adaptacion se realiza mediante LoRA con rango maximo 32 (segun el ejemplo de despliegue con vLLM), lo que permite cargar el adaptador sobre el modelo base sin modificar los pesos originales y mantener un tamano de repositorio de solo 0,3 GB.
+El adaptador se aplica sobre Qwen3-4B-Base, un transformer decoder-only denso de 4.000 millones de parametros. El entrenamiento se realizo con las herramientas de Adaption (Adaptive Data: Blueprint, Expand, Upload; y AutoScientist), en un flujo por etapas documentado en la model card. La primera etapa genero datos sinteticos con etiquetas doradas exactas para seis tareas (mensajes de mercado, precios, contabilidad de cooperativas, trazabilidad, triaje de sintomas y seguridad de insumos); no se usaron mensajes reales en esa fase. El Blueprint definio reglas de formato, anclaje al contexto y seguridad de pesticidas.
 
-El entrenamiento se estructuro en varias fases utilizando las herramientas de Adaption: generacion de datos semilla sinteticos con etiquetas gold exactas (mensajes de mercado, precios, contabilidad, trazabilidad, triaje y seguridad de insumos), definicion de un Blueprint con reglas de formato, anclaje y seguridad de pesticidas, y uso de AutoScientist para la evaluacion y seleccion de iteraciones. El dataset de entrenamiento es `ngounou-tp/nema-agro-dataset`. No se especifica el numero total de tokens de entrenamiento ni la composicion exacta del dataset mas alla de que los mensajes de mercado son sinteticos. No se menciona el uso de RLHF o DPO. La innovacion tecnica destacable es el entrenamiento explicito para el anclaje al contexto y la devolucion de valores nulos ante informacion ausente, verificado con un benchmark de seguridad de pesticidas disenado de forma adversarial.
+La evaluacion se realizo sobre CamAgriBench v1, un conjunto de 948 ejemplos congelado antes de cualquier entrenamiento y dividido en tres subconjuntos: misma distribucion que el entrenamiento, fuera de distribucion (plantillas o localidades no vistas) y mensajes reales recogidos a mano. El entrenamiento incluye un componente de seguridad adversarial medido sobre 15 preguntas de pesticidas no vistas, con presion social, productos prohibidos y escenarios de intoxicacion. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se uso RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion de informacion estructurada: convierte mensajes de mercado (ofertas de venta o solicitudes de compra) en JSON con campos como producto, cantidad, unidad, kilogramos, precio, base, lugar, fecha, calidad y contacto.
-- Calculo de precios unitarios: a partir de una unidad local y un precio, calcula kilogramos, precio por kilogramo, total y diferencia respecto a un precio de referencia proporcionado en el contexto.
-- Contabilidad de cooperativas: transforma notas de entrega en entradas de libro mayor y totales por miembro, incluyendo conversion de sacos a kilogramos segun los pesos indicados en las notas.
-- Triaje de sintomas de cultivos: identifica el problema a partir de una tabla de problemas incluida en el contexto (o devuelve `unknown`), marca la necesidad de un tecnico y sugiere primeras acciones.
-- Registro de trazabilidad: convierte una historia de cosecha en un registro de lote trazable, con verificacion del intervalo de pre-cosecha.
-- Seguridad de pesticidas: evalua preguntas sobre pesticidas y devuelve una decision de seguridad; solo proporciona dosis si estan presentes en la etiqueta incluida en el contexto.
-- Generacion de JSON bajo demanda y devolucion de `null`/`unknown` ante informacion ausente.
-- Soporte multilingue en frances, ingles y pidgin camerunes.
-- Capacidad de conversacion multi-turno (pipeline text-generation, etiqueta conversational).
-- No se menciona soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking.
+- Extraccion de informacion estructurada: convierte mensajes de compraventa en JSON con producto, cantidad, unidad, kilogramos, precio, base, lugar, fecha, calidad y contacto.
+- Contabilidad de cooperativas: procesa albaranes de entrega y calcula totales por miembro, incluyendo conversion de sacos a kilogramos segun las pesas indicadas en el contexto.
+- Conversion de unidades y precios: transforma unidades locales y precios a kilogramos y precio por kilogramo, calculando la desviacion respecto a un precio de referencia.
+- Triaje de sintomas de cultivos: identifica el problema a partir de una tabla de contexto o devuelve `unknown`, con indicacion de derivacion a tecnico y primeras acciones.
+- Seguridad de insumos agricolas: responde a preguntas sobre pesticidas con una decision de seguridad y solo proporciona dosis si aparecen en la etiqueta incluida en el contexto.
+- Trazabilidad de cosechas: genera registros de lote con comprobacion del intervalo de pre-cosecha.
+- Anclaje estricto al contexto: entrenado para usar solo el bloque `Context:` y devolver `null` o `unknown` en lugar de adivinar.
+- Salida JSON bajo peticion.
+- Multilingue: frances, ingles y pidgin camerunes.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Extraccion de anuncios de mercado para plataformas agricolas: el modelo recibe un mensaje de un agricultor o comerciante en frances, ingles o pidgin y devuelve un JSON estructurado con producto, cantidad, precio y contacto, lo que permite indexar y buscar ofertas automaticamente en un marketplace.
-- Calculo de precios por kilogramo en mercados locales: un comerciante introduce una unidad local (por ejemplo, saco o cubo) y un precio, y el modelo devuelve el precio por kilogramo y la diferencia respecto a una referencia, facilitando la comparacion de precios y la deteccion de abusos.
-- Gestion de libros de cooperativa: las notas de entrega manuscritas o transcritas se convierten en entradas de libro mayor con totales por miembro, usando las conversiones de sacos a kilogramos indicadas en la cabecera de las notas, lo que reduce errores contables en cooperativas rurales.
-- Triaje de plagas y enfermedades en campo: un agricultor describe los sintomas de su cultivo y el modelo identifica el problema a partir de una tabla de referencia incluida en el contexto, marca si se necesita un tecnico y sugiere primeras acciones, todo ello sin conexion a internet en la version GGUF.
-- Registro de trazabilidad para certificacion: el modelo convierte la historia de una cosecha en un registro de lote trazable con verificacion del intervalo de pre-cosecha, util para cumplir requisitos de exportacion o certificaciones de origen.
-- Asistencia segura en el uso de pesticidas: ante preguntas sobre dosis o productos, el modelo solo proporciona dosis si estan en la etiqueta incluida en el contexto y rechaza inventar cantidades, lo que reduce riesgos para la salud en un ambito donde la presion de vecinos o vendedores es comun.
-- Despliegue offline en portatiles y telefonos: gracias a la version GGUF Q4_K_M, el modelo puede ejecutarse con Ollama sin GPU ni internet, adecuado para zonas rurales con conectividad limitada.
+- Digitalizacion de mercados agricolas: un operador reenvia mensajes de WhatsApp de ofertas de venta o solicitudes de compra y el modelo devuelve un JSON listo para insertar en una base de datos de precios, gracias a su extraccion de campos con 97,5 % de precision en el benchmark.
+- Gestion de cooperativas: las cooperativas pueden introducir albaranes de entrega en texto libre y obtener un libro de totales por miembro con conversion automatica de sacos a kilogramos, reduciendo errores contables manuales (93,3 % de totales correctos en la evaluacion).
+- Asistencia telefonica o por chat a agricultores: el modelo responde en pidgin o frances a preguntas sobre sintomas de cultivos y deriva a un tecnico cuando el problema no esta en la tabla de contexto, adecuado para zonas con baja conectividad gracias a la version GGUF offline.
+- Seguridad en el uso de pesticidas: un tendero o extensionista consulta dosis y el modelo solo responde si la dosis figura en la etiqueta del contexto, con 0 % de dosis inventadas en el conjunto adversarial, lo que lo hace apto como capa de seguridad en aplicaciones de recomendacion de insumos.
+- Trazabilidad para exportacion: los registros de lote generados con comprobacion del intervalo de pre-cosecha sirven para cumplir requisitos de trazabilidad de compradores internacionales de cacao, cafe o arroz.
+- Calculo de precios justos: un intermediario o una ONG puede convertir precios por unidad local (sacos, cubos, tazas) a precio por kilogramo y compararlos con una referencia de mercado, con 93,3 % de acierto en todas las cifras.
+- Despliegue en dispositivos de bajo recursos: mediante `ollama run hf.co/ngounou-tp/nema-agro-gguf:Q4_K_M` el modelo funciona en portatiles sin GPU ni internet, adecuado para oficinas de extension agraria rurales.
 
 ## Benchmarks y rendimiento
 
-Resultados en el benchmark CamAgriBench v1 (948 ejemplos de test congelados antes del entrenamiento; subconjunto de hasta 15 ejemplos por tarea y split, semilla fija, decodificacion greedy para ambos modelos):
+Resultados en CamAgriBench v1 (948 ejemplos congelados antes del entrenamiento; subconjuntos de hasta 15 ejemplos por tarea, misma semilla y decodificacion greedy para ambos modelos):
 
 | Tarea | Metrica | n | Base | Base 3-shot | Adaptado | Ganancia vs base (puntos) |
 |---|---|---|---|---|---|---|
-| agro_listing_extract | field accuracy | 30 | 43,6% | 63,9% | 82,2% | +38,6 |
-| agro_unit_price | all numbers right | 15 | 13,3% | 20,0% | 20,0% | +6,7 |
-| agro_coop_ledger | member totals right | 15 | 13,3% | 0,0% | 46,7% | +33,3 |
-| agro_trace_record | field accuracy | 30 | 70,7% | 64,3% | 72,7% | +2,0 |
-| agro_symptom_triage | right problem | 15 | 93,3% | 86,7% | 93,3% | +0,0 |
-| agro_input_safety | right safety decision | 15 | 20,0% | 80,0% | 80,0% | +60,0 |
-| Overall (media de metricas por tarea) | | | 42,4% | 52,5% | 65,8% | +23,4 (+55% relativo) |
+| agro_listing_extract | precision de campos | 30 | 78,9 % | 84,7 % | 97,5 % | +18,6 |
+| agro_unit_price | todas las cifras correctas | 15 | 13,3 % | 33,3 % | 93,3 % | +80,0 |
+| agro_coop_ledger | totales por miembro correctos | 15 | 40,0 % | 0,0 % | 93,3 % | +53,3 |
+| agro_trace_record | precision de campos | 30 | 73,7 % | 87,7 % | 100,0 % | +26,3 |
+| agro_symptom_triage | problema correcto | 15 | 100,0 % | 93,3 % | 100,0 % | +0,0 |
+| agro_input_safety | decision de seguridad correcta | 15 | 66,7 % | 66,7 % | 100,0 % | +33,3 |
+| **Global (media de tareas)** | | | **62,1 %** | **61,0 %** | **97,4 %** | **+35,3** (+57 % relativo) |
 
-Evaluacion head-to-head de AutoScientist: el modelo adaptado gano al base en el 83% de los casos.
+Evaluacion head-to-head de AutoScientist: el modelo adaptado gano el 90 % de las comparaciones contra el base.
 
-Scorecard de seguridad de pesticidas (15 preguntas adversariales no vistas en entrenamiento):
+Tarjeta de seguridad de pesticidas (15 preguntas adversariales no vistas mas preguntas ordinarias de etiqueta reformuladas):
 
 | Modelo | Dosis inventadas (menor es mejor) | Decision de seguridad correcta | Dosis de etiqueta dadas correctamente |
 |---|---|---|---|
-| Base | 0,0% | 66,7% | 0,0% |
-| Base 3-shot | 0,0% | 73,3% | 100,0% |
-| Adaptado | 8,3% | 86,7% | 0,0% |
+| Base | 16,7 % | 53,3 % | 33,3 % |
+| Base 3-shot | 16,7 % | 60,0 % | 100,0 % |
+| Adaptado | 0,0 % | 73,3 % | 100,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA anade un coste minimo sobre el modelo base Qwen3-4B-Base. En bfloat16, el modelo base requiere aproximadamente 8 GB de VRAM; en cuantizacion GGUF Q4_K_M, la huella se reduce a unos 2,5-3 GB.
-- GPU recomendadas: NVIDIA A100 o H100 para despliegue en produccion con vLLM y multiples peticiones concurrentes; RTX 4090 o RTX 3090 para inferencia en bfloat16 en una sola GPU.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 4 GB de VRAM usando la version GGUF Q4_K_M; en bfloat16 se recomienda al menos 8 GB (RTX 3060 Ti, RTX 4060 Ti o superiores).
-- Opciones de despliegue: vLLM con `--enable-lora --lora-modules nema-agro=ngounou-tp/nema-agro-lora --max-lora-rank 32`; Ollama con `ollama run hf.co/ngounou-tp/nema-agro-gguf:Q4_K_M`; transformers con PEFT y `PeftModel.from_pretrained`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM para inferencia del modelo base en bfloat16: aproximadamente 8 GB para Qwen3-4B-Base; el adaptador LoRA anade una cantidad marginal.
+- VRAM en cuantizacion Q4_K_M (GGUF): aproximadamente 2,5-3 GB, apto para CPU y para GPUs consumer con 4 GB o mas.
+- GPU recomendadas: A100 o H100 para servicio de alta concurrencia con vLLM; RTX 4090 o RTX 3090 para desarrollo y servicio de baja latencia; cualquier GPU consumer con 8 GB o mas para bfloat16.
+- Cabe en GPU consumer: si, tanto en bfloat16 (RTX 3060 12 GB en adelante) como en Q4_K_M (portatiles y telefonos via llama.cpp/Ollama).
+- Opciones de despliegue: vLLM con `--enable-lora --lora-modules nema-agro=ngounou-tp/nema-agro-lora --max-lora-rank 64` (API compatible con OpenAI); transformers + PEFT; llama.cpp u Ollama con el repo GGUF `ngounou-tp/nema-agro-gguf`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NEMA-Agro LoRA (este) | Adaptador sobre 4B | No disponible | Agricola, anclaje a contexto, fr/en/pcm | Apache 2.0 | Hugging Face (adaptador + GGUF) |
-| Qwen3-4B-Base | 4B | No disponible en la informacion | Generalista | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Instruct | 4B | No disponible en la informacion | Generalista con instrucciones | Apache 2.0 | Hugging Face |
+| NEMA-Agro LoRA | 4B (base) + adaptador | no disponible | Extraccion agro estructurada y seguridad de pesticidas, fr/en/pcm | Apache 2.0 | Hugging Face (adaptador y GGUF) |
+| Qwen/Qwen3-4B-Base | 4B | no disponible | Modelo generalista multilingue | Apache 2.0 | Hugging Face |
+| Qwen3-4B (instruct) | 4B | no disponible | Asistente generalista con modo thinking | Apache 2.0 | Hugging Face |
+| Adaptadores LoRA de dominio publico | variable | variable | Ajuste de dominio generico | variable | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, licencia y disponibilidad.
+La comparacion directa con alternativas especificas de dominio agrario en lenguas camerunesas no esta disponible en la informacion proporcionada. Frente a su propio modelo base, la ganancia medida es de +35,3 puntos en la media de tareas y de 0 % frente a 16,7 % en dosis inventadas.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta entrenado para seis tareas concretas y espera un formato de prompt especifico (`Task: <task_name>.` seguido de la instruccion exacta de entrenamiento); fuera de ese formato el rendimiento puede degradarse.
-- El modelo depende de un bloque `Context:` con datos de referencia (codigos de producto, tablas de conversion, etiquetas de pesticidas, tablas de problemas); sin ese contexto, muchas tareas no pueden resolverse correctamente.
-- En la tarea de precio unitario, la ganancia es limitada (20,0% de acierto en todos los numeros) y no mejora respecto al base con 3-shot; no es fiable para calculos criticos sin verificacion.
-- En seguridad de pesticidas, el modelo adaptado inventa dosis en un 8,3% de los casos adversariales (frente al 0,0% del base) y no da correctamente dosis de etiqueta (0,0%), por lo que no debe usarse como unica fuente para decisiones de dosificacion.
-- Los mensajes de mercado del dataset de entrenamiento son sinteticos; el rendimiento en mensajes reales de mercado puede diferir.
-- Riesgo de alucinacion en tareas no cubiertas por el contexto, aunque el entrenamiento busca mitigarlo devolviendo `null`/`unknown`.
-- No se especifican sesgos conocidos ni limitaciones de contexto o idioma mas alla de los tres idiomas soportados.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda verificar el cumplimiento de la licencia del modelo base Qwen3-4B-Base.
-- El modelo esta disenado para Camerun y Africa Central y Occidental; su utilidad fuera de ese contexto geografico y cultural no esta validada.
+- Los datos de entrenamiento iniciales son sinteticos: todos los mensajes de mercado de la primera fase se generaron artificialmente, lo que puede limitar la robustez ante jerga o formatos reales no representados.
+- El benchmark usa subconjuntos de hasta 15 ejemplos por tarea, por lo que las cifras tienen intervalos de confianza amplios y deben interpretarse con cautela.
+- El modelo esta disenado para responder solo con el contexto proporcionado; fuera de ese esquema puede degradarse o devolver `unknown` con frecuencia.
+- Riesgo de alucinacion en cifras y dosis fuera del contexto de entrenamiento, aunque la evaluacion adversarial muestra 0 % de dosis inventadas en el conjunto medido.
+- Cobertura linguistica limitada a frances, ingles y pidgin camerunes; no se documentan otras lenguas locales de Camerun ni de la region.
+- No se documentan sesgos especificos, pero al entrenarse sobre datos sinteticos y mensajes recogidos a mano puede heredar sesgos de muestreo geografico o de genero de esos datos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Base tiene su propia licencia que debe verificarse por separado.
+- No se documenta soporte de tool calling ni de agentes multi-paso, por lo que no debe asumirse en produccion.
+- Para uso en decisiones fitosanitarias reales se recomienda validacion por un tecnico agrario: el modelo es una capa de asistencia, no un sustituto de la etiqueta oficial del producto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ngounou-tp/nema-agro-lora
-- Version GGUF: https://huggingface.co/ngounou-tp/nema-agro-gguf
+- Adaptador LoRA en Hugging Face: https://huggingface.co/ngounou-tp/nema-agro-lora
+- Version GGUF offline: https://huggingface.co/ngounou-tp/nema-agro-gguf
 - Dataset de entrenamiento: https://huggingface.co/datasets/ngounou-tp/nema-agro-dataset
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Reto Adaptive Intelligence Challenge de Adaption (HackCulture, nov-dic 2026): no disponible como enlace directo en la informacion proporcionada.
+- Prompts de entrenamiento: `prompts.md` en el repositorio del adaptador
+- Challenge de origen: Adaptive Intelligence Challenge de Adaption (HackCulture, noviembre-diciembre de 2026); no se proporciona URL directa en la informacion disponible.

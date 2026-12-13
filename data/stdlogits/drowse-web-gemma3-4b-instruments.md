@@ -2,52 +2,48 @@
 
 ## Resumen
 
-`stdlogits/drowse-web-gemma3-4b-instruments` es un espejo de integridad de un bundle para navegador construido sobre Gemma 3 de 4.000 millones de parametros, orientado a ejecucion en WebGPU mediante el runtime MLC. No es un checkpoint estandar de Transformers ni un modelo entrenado por el autor del repositorio: se trata de un artefacto de despliegue que empaqueta pesos y componentes auxiliares (packs J-Lens y SAE) para su uso dentro de la aplicacion drowse.
+`stdlogits/drowse-web-gemma3-4b-instruments` es un paquete de artefactos de interpretabilidad para el navegador, no un checkpoint de Transformers. Lo publica el proyecto stdlogits como complemento opcional del paquete base `stdlogits/drowse-web-gemma3-4b`, que permite ejecutar Gemma 3 4B en WebGPU desde el navegador. Este repositorio anade las llamadas "lentes" (R lens y S lens), lecturas de unidades internas y un autoencoder disperso (SAE) de Google DeepMind empaquetado para su uso en cliente.
 
-El repositorio preserva los bytes originales y la procedencia del artefacto fuente, incluida la identidad antigua `saklas-web-runtime-v1`. Segun la model card, esta subida no constituye una certificacion de compatibilidad con el runtime actual de drowse ni forma parte de su catalogo de instalacion firmado, por lo que la disponibilidad publica de los ficheros no habilita por si sola la descarga desde la aplicacion.
+La relevancia es de nicho pero concreta: lleva tecnicas de interpretabilidad mecanicista, habitualmente confinadas a entornos de investigacion con GPU, a un entorno web. El paquete incluye el SAE Gemma Scope 2 de DeepMind para el flujo residual tras la capa 17, con 16k caracteristicas, reempaquetado sin modificaciones. Las lentes se ajustaron sobre FineWeb-Edu (`sample-10BT`, revision `87f09149`).
 
-Su relevancia es acotada pero concreta: sirve como referencia reproducible para auditores, desarrolladores de runtimes web y equipos que necesiten verificar hashes y licencias de componentes de un bundle Gemma 3 de 4B ejecutable en el navegador. La informacion publica no detalla la arquitectura interna del modelo base ni datos de entrenamiento.
+El repositorio ocupa 4,6 GB y contiene matrices ajustadas y estadisticos, no texto de corpus. La licencia es mixta por componente (`mixed-artifact-licenses`), con el detalle en `LICENSES.md`. No es un modelo entrenado por stdlogits: el modelo subyacente es Gemma 3 4B de Google, y este repositorio solo aporta instrumentos de analisis.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 3; el repositorio contiene artefactos de runtime web, no un checkpoint estandar) |
-| Parametros totales | 4B (segun el nombre del repositorio y del artefacto fuente) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Artefactos de interpretabilidad sobre Gemma 3 4B (no es un modelo entrenado) |
+| Parametros totales | no disponible (el modelo base es Gemma 3 4B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | mixta por componente (`mixed-artifact-licenses`), detallada en `LICENSES.md` |
-| Formato de pesos | artefactos de runtime de navegador (WebGPU/MLC); el repositorio declara `safetensors` entre sus tags, sin detalle de ficheros |
-| Tamano del repositorio | 4,6 GB |
-| Runtime objetivo | WebGPU mediante MLC (bundle de navegador drowse) |
-| Componentes incluidos | packs J-Lens y SAE del modelo correspondiente |
+| Licencia | mixta por componente (`mixed-artifact-licenses`, ver `LICENSES.md`) |
+| Formato de pesos | safetensors (artefactos para navegador, no checkpoint de Transformers) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publica en la model card sobre la arquitectura del modelo base mas alla de su identificacion como Gemma 3 de 4B. El repositorio no documenta numero de tokens de entrenamiento, composicion del dataset ni etapas de alineacion (RLHF, DPO u otras). Tampoco se describen innovaciones tecnicas propias del modelo.
+El paquete no entrena un modelo, sino que ajusta instrumentos sobre las activaciones del Gemma 3 4B ya existente. La R lens lee "lo que un vector dispone al modelo a decir"; la S lens lee "que tokens de entrada parece haber leido". Ambas se ajustaron sobre el subconjunto `sample-10BT` de FineWeb-Edu en la revision `87f09149`. El paquete de unidades contiene lecturas y contrastes por capa para neuronas y cabezas de atencion, vinculados a esas lentes y a los estadisticos neutros del paquete base.
 
-Lo que si documenta el autor es la naturaleza del artefacto: un bundle de inferencia para navegador sobre WebGPU con runtime MLC, acompanado de packs J-Lens (herramientas de interpretabilidad por lente) y SAE (autoencoders dispersos) asociados al mismo modelo. La procedencia se registra en `UPLOAD-PROVENANCE.json`, con hashes exactos de ficheros y revision del repositorio fuente `puppyum/polythetic-web-gemma3-4b-instruments` (commit `cd27c6e46e591d73c46b9f80c5435e1ed9d04e2f`). El espejo anade documentacion y avisos de licencia, sin modificar el contenido original.
+El componente de terceros es el SAE Gemma Scope 2 de Google DeepMind para el flujo residual tras la capa 17, variante `resid_post/layer_17_width_16k_l0_medium` con 16k caracteristicas, reempaquetado sin cambios para el navegador. Los manifiestos registran el corpus exacto y su hash; los `ATTRIBUTION.md` acreditan la fuente. No hay datos publicados sobre regimen de entrenamiento del modelo base en esta informacion.
 
 ## Capacidades
 
-- No se documentan capacidades funcionales especificas en la informacion disponible.
-- Por herencia del modelo base Gemma 3, cabria esperar generacion de texto y capacidades multimodales, pero la model card no lo confirma ni detalla variante.
-- No se indica soporte de tool calling ni de function calling.
-- No se indica soporte de agentes ni de razonamiento multi-paso.
-- No se detallan capacidades multilingues.
-- El valor diferencial del repositorio es la verificabilidad: hashes, procedencia y licencias por componente.
-- Incluye packs de interpretabilidad (J-Lens y SAE) empaquetados junto al modelo.
+- Lectura de activaciones del modelo base mediante R lens y S lens.
+- Analisis de neuronas y cabezas de atencion con lecturas y contrastes por capa.
+- Descomposicion del flujo residual en caracteristicas interpretables mediante el SAE Gemma Scope 2 (16k caracteristicas, capa 17).
+- Verificacion de integridad: el catalogo firmado de drowse.ai fija cada descarga a una revision inmutable y comprueba el SHA-256 de cada fichero.
+- Ejecucion en navegador via WebGPU, integrado en drowse.ai.
+- No soporta generacion de texto por si mismo: es un complemento del paquete base.
 
 ## Casos de uso
 
-- Auditoria de cadena de suministro de modelos: verificar mediante `UPLOAD-PROVENANCE.json` que los bytes del bundle coinciden con el artefacto fuente y que no se han alterado entre revisiones.
-- Cumplimiento de licencias en productos web: usar `LICENSES.md` para identificar la licencia de cada componente (pesos, runtime, packs SAE) antes de redistribuir un bundle en una aplicacion comercial.
-- Investigacion en interpretabilidad: emplear los packs J-Lens y SAE incluidos para analizar activaciones internas del modelo Gemma 3 de 4B en un entorno de navegador.
-- Desarrollo de runtimes WebGPU: usar el bundle como caso de prueba para validar la carga de artefactos MLC y el comportamiento de la identidad antigua `saklas-web-runtime-v1`.
-- Reproducibilidad de experimentos: reconstruir un entorno identico al publicado para comparar resultados de inferencia en cliente frente a servidor.
-- Archivado a largo plazo: conservar una copia con hashes documentados de un bundle que podria desaparecer del repositorio original.
+- Investigacion de interpretabilidad en el navegador: analizar que direcciones de activacion empujan al modelo hacia determinadas continuaciones usando la R lens, sin montar un entorno local con GPU.
+- Auditoria de atribucion de entrada: la S lens permite comprobar que tokens de entrada parecen haber sido leidos por el modelo en una respuesta concreta, util para detectar dependencias no evidentes.
+- Analisis de caracteristicas con SAE: descomponer el flujo residual tras la capa 17 en 16k caracteristicas de Gemma Scope 2 para estudiar que rasgos se activan ante un prompt dado.
+- Docencia y divulgacion: demostraciones interactivas de interpretabilidad mecanicista en un navegador, sin instalacion, con verificacion criptografica de los artefactos.
+- Reproducibilidad de estudios: el manifiesto fija corpus y hash, lo que permite replicar analisis sobre exactamente los mismos artefactos.
+- Inspeccion de neuronas y cabezas: usar los contrastes por capa para localizar circuitos asociados a un comportamiento concreto antes de disenar experimentos mas costosos.
 
 ## Benchmarks y rendimiento
 
@@ -55,36 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 4,6 GB, lo que da una cota superior del espacio de almacenamiento necesario, no de memoria en ejecucion.
-- GPU recomendadas: no disponible. El destino declarado es WebGPU, por lo que la compatibilidad depende del navegador y del soporte WebGPU de la GPU del cliente.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; requiere un runtime drowse compatible y catalogo firmado.
-- Opciones de despliegue: runtime drowse sobre WebGPU con MLC. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y la model card advierte explicitamente que no es un checkpoint estandar de Transformers.
+- Navegador con soporte WebGPU; el paquete esta disenado para ejecutarse en cliente, no en servidor.
+- VRAM estimada: no disponible. El repositorio ocupa 4,6 GB en disco, pero no se especifica el consumo en memoria de los artefactos cargados.
+- GPU recomendadas: no disponible. Al ejecutarse via WebGPU, depende de la GPU del equipo del usuario.
+- Cabe en GPU de consumo: no disponible con precision; el modelo base es de 4B parametros y el paquete de instrumentos anade matrices y estadisticos.
+- Opciones de despliegue: drowse.ai (catalogo firmado) y el repositorio `stdlogits/drowse` en GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un checkpoint de Transformers.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| stdlogits/drowse-web-gemma3-4b-instruments | 4B | no disponible | artefactos de runtime web (WebGPU/MLC) | mixta por componente | Espejo de integridad de un bundle de navegador |
-| Gemma 3 4B (checkpoint oficial) | 4B | no disponible en esta ficha | safetensors (Transformers) | terminos de Gemma | Modelo base; no verificados aqui sus datos exactos |
-| puppyum/polythetic-web-gemma3-4b-instruments | 4B | no disponible | artefactos de runtime web | no disponible | Fuente original del espejo, revision fijada |
+| stdlogits/drowse-web-gemma3-4b-instruments | Artefactos de interpretabilidad sobre Gemma 3 4B | no disponible (base 4B) | no disponible | mixta por componente | Hugging Face + drowse.ai |
+| google/gemma-scope-2-4b-it | SAE de referencia de DeepMind para Gemma 3 4B IT | no aplica (SAE) | no aplica | no disponible en esta informacion | Hugging Face |
+| stdlogits/drowse-web-gemma3-4b | Paquete base de drowse para Gemma 3 4B en WebGPU | no disponible (base 4B) | no disponible | no disponible en esta informacion | Hugging Face |
 
-La comparacion con alternativas de la misma categoria (bundles web de 4B para WebGPU) no esta disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint estandar: no puede cargarse directamente con Transformers, vLLM o llama.cpp sin conversion.
-- La instalacion en navegador exige un runtime compatible y un catalogo firmado; la mera disponibilidad de ficheros no habilita la descarga desde la aplicacion.
-- El autor declara explicitamente que esta subida no certifica compatibilidad con el runtime actual de drowse.
-- Licencia mixta por componente: es obligatorio revisar `LICENSES.md` antes de cualquier uso comercial o redistribucion.
-- La identidad interna `saklas-web-runtime-v1` es anterior a la actual; puede provocar fallos de validacion en runtimes recientes.
-- No hay informacion sobre sesgos, tasas de alucinacion ni rendimiento multilingue.
-- Cero descargas y cero likes en el momento de la consulta: sin validacion comunitaria conocida.
-- El repositorio no documenta cuantizaciones ni contexto, lo que impide estimar requisitos de memoria en cliente.
+- No es un modelo generativo: no produce texto por si mismo, solo instrumentos de analisis sobre el paquete base.
+- Las lentes se ajustaron sobre FineWeb-Edu `sample-10BT`; su comportamiento fuera de la distribucion de ese corpus no esta caracterizado en esta informacion.
+- La licencia es mixta por componente; es obligatorio revisar `LICENSES.md` antes de cualquier uso, incluido el comercial. El componente Gemma Scope 2 puede arrastrar las condiciones de DeepMind.
+- El SAE se reempaqueta "sin cambios"; cualquier limitacion del SAE original de Gemma Scope 2 aplica igualmente aqui.
+- Requiere WebGPU y el flujo de instalacion de drowse.ai; no se instala como un checkpoint convencional.
+- No hay informacion publicada sobre sesgos, tasas de alucinacion ni cobertura idiomatica de los artefactos.
+- Los datos de descargas y likes son cero en el momento de la consulta, lo que indica adopcion muy temprana y escasa validacion externa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/stdlogits/drowse-web-gemma3-4b-instruments
-- Artefacto fuente: https://huggingface.co/puppyum/polythetic-web-gemma3-4b-instruments/tree/cd27c6e46e591d73c46b9f80c5435e1ed9d04e2f
-- Licencias por componente: https://huggingface.co/logitsml/drowse-web-gemma3-4b-instruments/blob/main/LICENSES.md
-- Procedencia y hashes: `UPLOAD-PROVENANCE.json` en el repositorio
+- Repositorio en Hugging Face: https://huggingface.co/stdlogits/drowse-web-gemma3-4b-instruments
+- Licencias por componente: https://huggingface.co/stdlogits/drowse-web-gemma3-4b-instruments/blob/main/LICENSES.md
+- Paquete base: https://huggingface.co/stdlogits/drowse-web-gemma3-4b
+- SAE Gemma Scope 2 de DeepMind: https://huggingface.co/google/gemma-scope-2-4b-it/tree/3e94b68be95290aada5b7525cf431d3040f81bb1
+- Corpus FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Proyecto drowse en GitHub: https://github.com/stdlogits/drowse
+- Edicion web de drowse: https://drowse.ai
+- Codigo de drowse.ai: https://github.com/stdlogits/drowse.ai

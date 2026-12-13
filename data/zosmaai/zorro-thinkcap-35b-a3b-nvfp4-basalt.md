@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Zorro-ThinkCap-35B-A3B-NVFP4-Basalt es un empaquetado en formato `.basalt` del modelo ThinkingCap-Qwen4-35B-A3B de BottleCap AI, que a su vez es un ajuste fino del Qwen4-35B-A3B de Qwen. Lo desarrolla Zosma AI (usuario `zosmaai` en Hugging Face) y su proposito es ofrecer el modelo en un unico fichero optimizado para el motor de inferencia Basalt, con cuantizacion NVFP4 de 4 bits y decodificacion especulativa integrada.
+Zorro-ThinkCap-35B-A3B-NVFP4-Basalt es un empaquetado en un unico archivo `.basalt` del modelo ThinkingCap-Qwen4-35B-A3B-NVFP4, un ajuste fino de BottleCap AI sobre Qwen4-35B-A3B, una arquitectura MoE de 35 mil millones de parametros totales y 3 mil millones activos. El trabajo de Zosma AI consiste en recomprimir el modelo en un unico fichero de 42,75 GiB con 18 secciones, afinarlo para decodificacion especulativa (drafter tuning) y medirlo sobre el motor Basalt, un runtime de inferencia propio orientado a GPU de consumo.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, segun se deduce del sufijo A3B. El ajuste fino de BottleCap AI se centra en el razonamiento eficiente: consume menos tokens de pensamiento que el modelo original manteniendo las mismas respuestas. Este empaquetado anade un drafter afinado para decodificacion especulativa (etiqueta dflash2) y soporte de contexto largo de hasta 262.144 tokens, ademas de vision.
+La propuesta central es el "razonamiento eficiente": el ajuste de ThinkingCap reduce el numero de tokens de pensamiento respecto al Qwen4 base (un 43 % menos con `reasoning_effort: low`, un 19 % menos con `high` y un 6 % menos con `xhigh` en prompts dificiles), manteniendo las mismas respuestas. Esto se traduce directamente en menor latencia y menor coste por consulta en cargas de trabajo de razonamiento.
 
-Su relevancia actual radica en que demuestra que un MoE de 35B puede ejecutarse en una GPU de consumo (RTX 5090) con velocidades de 412 tok/s en prosa y 968 tok/s en JSON estructurado, segun las cifras del autor, manteniendo ocho sesiones concurrentes de 262K tokens. La licencia Apache 2.0 facilita su adopcion comercial.
+El modelo esta cuantizado en NVFP4 (4 bits), soporta contexto largo de hasta 262.144 tokens, vision y sesiones concurrentes, y esta pensado para ejecutarse en una sola GPU de consumo como la RTX 5090. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), base Qwen4 con ajuste ThinkingCap |
+| Arquitectura | Transformer MoE (Qwen4 MoE) |
 | Parametros totales | 35B (aproximado, segun nombre del modelo) |
 | Parametros activos | 3B (aproximado, segun nombre del modelo) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | NVFP4 (4 bits), KV cache int8 |
-| Idiomas soportados | Ingles (segun model card) |
+| Tipos de cuantizacion | NVFP4 (4 bits); KV cache en int8 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (un unico fichero, 42,75 GiB, 18 secciones) |
+| Formato de pesos | `.basalt` (formato propietario del motor Basalt, 42,75 GiB, 18 secciones) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos derivado de Qwen4-35B-A3B, con 35B parametros totales y 3B activos por token. BottleCap AI aplico un ajuste fino orientado al razonamiento eficiente (ThinkingCap) que reduce el consumo de tokens de pensamiento: un 43 % menos con esfuerzo bajo y un 19 % menos con esfuerzo alto, manteniendo las mismas respuestas que el modelo original. Zosma AI repaqueto el resultado en formato `.basalt` y ajusto un drafter para decodificacion especulativa (dflash2) con 8 tokens de especulacion.
+El modelo subyacente es Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos por token. Sobre esa base, BottleCap AI aplico su ajuste ThinkingCap, orientado a reducir el gasto de tokens de razonamiento sin degradar la calidad de las respuestas. Zosma AI parte del checkpoint ya cuantizado en NVFP4 de BottleCap y lo reempaqueta para el motor Basalt, anadiendo un drafter afinado para decodificacion especulativa (tag `speculative-decoding`, `dflash2`, `mtp`), es decir, prediccion multi-token y decodificacion especulativa con un modelo borrador.
 
-El empaquetado incluye una tabla n-gram de 20,3 GiB para la decodificacion especulativa, cache de expertos residente y soporte de vision dinamica. El motor Basalt gestiona el KV cache de forma elastica hasta 23,7 GiB para ocho sesiones de 262K tokens. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset del ajuste fino original.
+El pack mantiene las capacidades de vision del modelo base, usa una tabla n-gram de 20,3 GiB para el mecanismo PLE (probablemente "prompt lookup / n-gram expert" o similar, segun la nomenclatura del motor) que se mantiene en RAM del host, y permite cache de expertos residente en VRAM. El control de esfuerzo de razonamiento se expone mediante el parametro `reasoning_effort` con valores `low`, `medium`, `high` y `xhigh`; la etiqueta `enable_thinking` por si sola se ignora. El muestreo recomendado es `temperature 1.0`, `top_p 0.95`, `top_k 20`.
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo de razonamiento configurable mediante `reasoning_effort` (low, medium, high).
-- Razonamiento eficiente: reduce tokens de pensamiento respecto al modelo base sin degradar respuestas.
-- Generacion de codigo y salida estructurada en JSON a alta velocidad (968 tok/s).
-- Vision: soporte de entrada de imagenes mediante flag `--vision` con modo dinamico.
-- Contexto largo de hasta 262.144 tokens para documentos extensos y conversaciones multi-turno.
-- Decodificacion especulativa integrada (dflash2, MTP) para acelerar la inferencia.
-- Servidor compatible con API OpenAI (`/v1/chat/completions`).
-- Soporte de multiples sesiones concurrentes (hasta 8 configuradas).
+- Generacion de texto y razonamiento multi-paso con control explicito del esfuerzo de pensamiento (`reasoning_effort`: low, medium, high, xhigh).
+- Razonamiento eficiente: menos tokens de pensamiento que el Qwen4 base para las mismas respuestas.
+- Procesamiento de vision (flag `--vision`, modo `dynamic` en configuracion de gateway).
+- Contexto largo de hasta 262.144 tokens, apto para documentos extensos y sesiones multiples.
+- Decodificacion especulativa y prediccion multi-token (MTP) para acelerar la generacion.
+- Servicio concurrente: hasta 8 sesiones simultaneas de 262K segun la configuracion de ejemplo.
+- API compatible con `POST /v1/chat/completions` a traves del servidor del motor Basalt.
+- Soporte de gateway tipo llama-swap mediante configuracion JSON.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 262K tokens de contexto puede gestionar historiales largos y multiples sesiones concurrentes en una sola GPU, reduciendo coste de infraestructura.
-- Generacion de codigo en produccion: la alta velocidad en JSON estructurado (968 tok/s) y el soporte de API OpenAI lo hacen adecuado para pipelines que requieren salidas parseables.
-- Procesamiento de documentos largos con vision: analisis de contratos, informes o capturas combinando contexto largo y entrada de imagenes.
-- Agentes autonomos multi-paso: el modo de razonamiento configurable permite ajustar el coste computacional segun la complejidad de la tarea.
-- Despliegue en estaciones de trabajo con GPU de consumo: cabe en una RTX 5090 con 21,5 GiB de VRAM, lo que habilita prototipado local de modelos de 35B.
-- Servicio de inferencia de bajo coste: ocho sesiones concurrentes de 262K en una sola GPU reducen el numero de nodos necesarios frente a alternativas densas.
-- Extraccion de datos estructurados a gran escala: la velocidad en JSON y el razonamiento eficiente reducen el coste por documento procesado.
+- Razonamiento con coste controlado: en pipelines donde cada token de pensamiento cuesta dinero, usar `reasoning_effort: low` reduce un 43 % los tokens de pensamiento manteniendo respuestas, ideal para clasificacion o extraccion con justificacion breve.
+- Generacion de JSON estructurado a alta velocidad: el autor reporta 968 tok/s en salida JSON estructurada, adecuado para extraccion de datos, rellenado de formularios o generacion de APIs en produccion.
+- Procesamiento de documentos largos con vision: con 262K de contexto y soporte de vision, se pueden analizar informes, contratos o capturas de pantalla en una sola pasada.
+- Asistente de codigo interactivo: el razonamiento eficiente y la baja latencia (412 tok/s en prosa) permiten autocompletado y explicaciones en tiempo real sobre una RTX 5090.
+- Servicio multi-sesion en una sola GPU: con `max-running 8` y KV cache elastica hasta 23,7 GiB, sirve hasta 8 conversaciones concurrentes de contexto largo, util para equipos pequenos o demos.
+- Gateway de modelos locales: integrable via llama-swap con alias y configuracion JSON, para enrutar peticiones desde herramientas tipo OpenAI SDK a una GPU local.
+- Investigacion sobre razonamiento eficiente: permite comparar el mismo modelo con distintos niveles de `reasoning_effort` para estudiar el equilibrio entre tokens de pensamiento y precision.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento publicados por el autor en una RTX 5090:
+Datos de rendimiento reportados por el autor (no son benchmarks academicos estandar, sino mediciones del motor Basalt):
 
 | Metrica | Valor |
 |---|---|
-| Velocidad en prosa | 412 tok/s |
-| Velocidad en JSON estructurado | 968 tok/s |
-| Agregado con 8 sesiones de 262K | 968 tok/s |
-| Reduccion de tokens de pensamiento (esfuerzo bajo) | 43 % menos |
-| Reduccion de tokens de pensamiento (esfuerzo alto) | 19 % menos |
-| VRAM en RTX 5090 | 21,5 GiB (hasta 23,7 GiB con KV elastico) |
-| RAM de host | ~26 GiB con `--ple-io ram` |
+| Throughput en prosa | 412 tok/s |
+| Throughput en JSON estructurado | 968 tok/s |
+| Throughput agregado (8 sesiones concurrentes de 262K) | 968 tok/s |
+| Reduccion de tokens de pensamiento a `low` | 43 % menos |
+| Reduccion de tokens de pensamiento a `high` | 19 % menos |
+| Reduccion de tokens de pensamiento a `xhigh` (10 prompts dificiles) | 6 % menos |
+| VRAM en RTX 5090 | 21,5 GiB (pool KV elastico hasta 23,7 GiB) |
+| RAM de host | ~26 GiB |
 
 No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 21,5 GiB en RTX 5090; hasta 23,7 GiB con ocho sesiones de 262K tokens.
-- RAM de host: ~26 GiB con `--ple-io ram` (tabla n-gram de 20,3 GiB fijada en memoria); con `--ple-io direct` se evita fijarla pero se anade latencia de lectura de disco.
-- GPU recomendadas: RTX 5090 (validada por el autor). Otras GPU con 24 GiB o mas de VRAM podrian funcionar, aunque no se confirma en la informacion disponible.
-- Cabe en GPU de consumo: si, en RTX 5090. En tarjetas de 16 GiB no cabe con la configuracion descrita.
-- Opciones de despliegue: motor Basalt (compilacion con CUDA arch 120), servidor compatible con OpenAI, integracion con llama-swap como gateway.
-- Latencia y throughput: 412 tok/s en prosa, 968 tok/s en JSON, 968 tok/s agregados con 8 sesiones concurrentes.
+- VRAM estimada: 21,5 GiB en una RTX 5090 con la configuracion de ejemplo; el pool de KV puede crecer hasta 23,7 GiB para 8 sesiones de 262K.
+- RAM de host: aproximadamente 26 GiB, necesarios porque `--ple-io ram` mantiene la tabla n-gram de 20,3 GiB en memoria del sistema.
+- GPU recomendadas: RTX 5090 (arquitectura CUDA 12.0, `CMAKE_CUDA_ARCHITECTURES=120`). No se documentan otras GPU en la informacion disponible.
+- Cabe en GPU de consumo: si, en RTX 5090; en equipos de 32 GiB o con presion de memoria el autor sugiere ajustar `--ple-io`.
+- Despliegue: motor Basalt (compilacion propia con CMake y Ninja), servidor integrado compatible con `/v1/chat/completions`, y gateway llama-swap. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 412 tok/s en prosa, 968 tok/s en JSON estructurado y 968 tok/s agregados con 8 sesiones concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Zorro-ThinkCap-35B-A3B-NVFP4-Basalt | 35B totales / 3B activos | 262.144 | Apache 2.0 | Hugging Face, formato `.basalt` |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible en la informacion | no disponible en la informacion | Hugging Face |
-| ThinkingCap-Qwen4-35B-A3B (sin cuantizar) | 35B totales / 3B activos | no disponible en la informacion | no disponible en la informacion | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| Zorro-ThinkCap-35B-A3B-NVFP4-Basalt | 35B totales / 3B activos | 262.144 | NVFP4 4 bits | Apache 2.0 | `.basalt` |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | no disponible | no disponible |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | no disponible | NVFP4 4 bits | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo con otras alternativas en la informacion proporcionada; la unica comparacion cuantitativa disponible es la reduccion de tokens de pensamiento frente al Qwen4 base.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun la model card; el rendimiento en castellano no esta validado.
-- Requiere el motor Basalt especifico; no es compatible con vLLM, llama.cpp, Ollama o TGI de forma directa.
-- El formato `.basalt` es propietario del motor Basalt, lo que limita la portabilidad.
-- La configuracion con `--ple-io ram` exige ~26 GiB de RAM de host; en equipos con 32 GiB o bajo presion de memoria hay que usar `--ple-io direct`, con posible impacto en latencia.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
-- El ajuste fino ThinkingCap prioriza eficiencia de tokens de pensamiento; no se detalla si hay degradacion en tareas de razonamiento complejo.
-- `enable_thinking` se ignora; es obligatorio usar `reasoning_effort` para controlar el modo de razonamiento.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion comunitaria es practicamente nula.
-- No se han publicado benchmarks academicos que permitan verificar las afirmaciones de rendimiento del autor.
+- Solo soporta ingles de forma declarada; el rendimiento en castellano no esta verificado.
+- El formato `.basalt` es propietario del motor Basalt: no es portable a vLLM, llama.cpp, Ollama ni TGI, lo que limita la integracion.
+- Requiere compilar el motor desde el repositorio de GitHub con CUDA 12.0; no hay binarios precompilados documentados.
+- El control de razonamiento se hace con `reasoning_effort`; `enable_thinking` por si solo se ignora, lo que puede romper clientes que esperan esa interfaz.
+- El alto consumo de RAM de host (~26 GiB) puede impedir el despliegue en equipos con poca memoria; el autor advierte sobre ajustar `--ple-io` bajo presion de memoria.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser un ajuste fino de razonamiento, conviene validar salidas en produccion.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Aunque la licencia es Apache 2.0, el uso comercial debe verificar las condiciones del modelo base Qwen4 y del ajuste ThinkingCap, cuyas licencias no se detallan.
+- El modelo tiene solo 44 descargas y 2 likes en el momento de la ficha: ecosistema y validacion externa muy limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zosmaai/Zorro-ThinkCap-35B-A3B-NVFP4-Basalt
-- Modelo base cuantizado: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4
-- Modelo base sin cuantizar: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor Basalt (repositorio): https://github.com/jesdga/basalt
+- Modelo base intermedio (NVFP4): https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4
+- Modelo base intermedio: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Motor Basalt: https://github.com/jesdga95/basalt
 - Licencia: https://huggingface.co/zosmaai/Zorro-ThinkCap-35B-A3B-NVFP4-Basalt/blob/main/LICENSE

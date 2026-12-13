@@ -2,105 +2,93 @@
 
 ## Resumen
 
-Nerbot Sentinel Nano es un modelo de lenguaje multimodal de tipo vision-language (VLM) desarrollado por Nerdados, construido a partir de `ibm-granite/granite-vision-3.2-2b` (licencia Apache-2.0). Con 2.975.396.928 parámetros totales, está disenado especificamente para ciberseguridad defensiva y operaciones de seguridad gobernadas dentro de la plataforma Nerbot Security. El modelo se distribuye en formatos safetensors (BF16) y GGUF cuantizado, con un enfoque claro en despliegue en edge, movil y CPU.
+Nerbot Sentinel Nano es un modelo de lenguaje y visión multimodal de tipo edge, desarrollado por Nerdados a partir de `ibm-granite/granite-vision-4.1-4b` de IBM. Está especializado en ciberseguridad defensiva: triaje autónomo de vulnerabilidades, síntesis de reglas defensivas, evaluación de postura de seguridad en hosts y análisis de seguridad. Se distribuye bajo la licencia comunitaria `nerdados-community-license` y está pensado tanto para su uso dentro de la plataforma Nerbot Security como para investigación en ciberseguridad no comercial.
 
-La propuesta de valor del modelo es su orientacion a generacion directa de JSON y tool-calls sin sobrecarga de tokens de cadena de pensamiento (chain-of-thought), lo que reduce la latencia en entornos de triaje automatizado. Incorpora un diseno de seguridad "fail-closed" con una puerta de evaluacion que reporta un 97,51% de aprobacion, 0% de falsos positivos benignos y 0 brechas de inyeccion de prompts segun OWASP ASI01, segun datos del autor.
+El modelo cuenta con 3.997.203.904 parámetros (aproximadamente 4B) y una ventana de contexto de 16.384 tokens. Acepta entradas de texto, imagen y documento de forma nativa, con una arquitectura basada en IBM Granite Vision 4.1 que incorpora DeepStack Vision y soporte nativo de tool calling. Está optimizado para generar JSON directo y llamadas a herramientas sin sobrecarga de tokens de razonamiento en cadena, lo que reduce la latencia en despliegues de borde.
 
-El modelo soporta seis idiomas (ingles, portugues, espanol, frances, hebreo y griego) y modalidades nativas de texto, imagen y documento, con una ventana de contexto de 16384 tokens. Su licencia es `nerdados-community-license`, que restringe el uso comercial a la plataforma Nerbot Security y prohibe el resale o hosting comercial de API.
+Su relevancia actual radica en la combinación de un tamaño compacto (desplegable en GPUs de consumo e incluso en CPU) con capacidades multimodales y de tool calling orientadas a operaciones de seguridad. La disponibilidad de pesos en safetensors BF16 y en GGUF cuantizado (Q4_K_M y Q8_0) con proyector multimodal separado facilita su integración en entornos locales, móviles y en la nube mediante vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | IBM Granite Vision 3.2 2B (VLM ultraligero para edge/movil) |
-| Parametros totales | 2.975.396.928 |
+| Arquitectura | IBM Granite Vision 4.1 4B (transformer multimodal con DeepStack Vision y tool calling nativo) |
+| Parametros totales | 3.997.203.904 (~4B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16384 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M (4-bit), GGUF Q8_0 (8-bit), Safetensors BF16, FP8 (via vLLM en GPUs Ada/Hopper) |
-| Idiomas soportados | en, pt, es, fr, he, el (locales: en_US, pt_BR, es_419, fr_CA) |
-| Licencia | nerdados-community-license |
-| Formato de pesos | safetensors (BF16), GGUF (Q4_K_M, Q8_0) + mmproj-F16 para vision |
+| Longitud de contexto | 16.384 tokens |
+| Tipos de cuantizacion | GGUF Q4_K_M (4-bit), GGUF Q8_0 (8-bit), Safetensors BF16; FP8 en GPUs Ada/Hopper vía vLLM |
+| Idiomas soportados | en, pt, es, fr, he, el (locales declarados: en_US, pt_BR, es_419, fr_CA) |
+| Licencia | nerdados-community-license (licencia comunitaria propia; modelo base Apache-2.0) |
+| Formato de pesos | safetensors (BF16, raíz del repo), GGUF (Q4_K_M, Q8_0), proyector multimodal mmproj F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura IBM Granite Vision 3.2 2B, un transformer multimodal compacto que combina un codificador visual con un modelo de lenguaje de 2B parametros. La arquitectura esta optimizada para despliegue en dispositivos con recursos limitados (edge, movil, CPU), con un proyector multimodal separado (`mmproj-F16`) que permite cargar la parte visual de forma independiente en runtimes GGUF como llama.cpp.
+El modelo se construye sobre IBM Granite Vision 4.1 4B, un transformer multimodal que combina un codificador visual con un modelo de lenguaje y que incorpora DeepStack Vision para el procesamiento de imágenes. La arquitectura está orientada a despliegues edge y móviles en CPU, con soporte nativo de tool calling y una plantilla Jinja de Granite actualizada que admite contenido tipado multimodal y herramientas compatibles con OpenAI y MCP. El modo de inferencia está diseñado para generar JSON directo y llamadas a herramientas sin los tokens adicionales que introduciría un modo de razonamiento en cadena, lo que se traduce en menor latencia.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. El autor menciona un "clean-room verified" y un proceso de evaluacion fail-closed, pero no se detalla la metodologia de entrenamiento. La innovacion tecnica destacable es el modo de inferencia de baja latencia con generacion directa de JSON y tool-calls, sin tokens de razonamiento intermedios, lo que reduce el coste computacional por respuesta en entornos de produccion.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card menciona que el modelo ha sido verificado en régimen de clean-room y que se distribuye junto con avisos de licencia (`NOTICE` y `LICENSE-APACHE-2.0`). El ajuste específico para dominios de ciberseguridad (triaje defensivo, síntesis de reglas, remediación de postura) se presenta como el foco del desarrollo, aunque no se especifican los datos ni el procedimiento de ajuste empleados.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en dominios de ciberseguridad defensiva.
-- Procesamiento de imagenes y documentos (modalidades nativas: text, image, document).
-- Generacion directa de JSON estructurado y tool-calls sin overhead de chain-of-thought.
-- Soporte de function calling / tool calling (habilitado via `--enable-auto-tool-choice` en vLLM).
-- Capacidades multilingues en seis idiomas: ingles, portugues, espanol, frances, hebreo y griego.
-- Orientado a triaje autonomo de defensa, sintesis de reglas defensivas, remediacion de postura de seguridad de hosts y analitica de seguridad.
-- Operaciones Blue/Purple/Red autorizadas bajo Rules of Engagement (RoE) firmadas.
-- Pipeline de audio externo via `nerbot_transcribe_media` (no nativo en el modelo).
-- Modo de inferencia de baja latencia para entornos edge y movil.
+- Generación de texto y razonamiento orientado a dominios de seguridad.
+- Procesamiento multimodal nativo de texto, imagen y documento.
+- Generación directa de JSON y de llamadas a herramientas (tool calling), con soporte de plantilla OpenAI/MCP y contenido tipado.
+- Soporte de agentes y razonamiento multi-paso para flujos de triaje y remediación.
+- Capacidades multilingües en inglés, portugués, español, francés, hebreo y griego (locales declarados: en_US, pt_BR, es_419, fr_CA).
+- Modo de inferencia de baja latencia sin sobrecarga de tokens de razonamiento en cadena.
+- Integración con la plataforma Nerbot Security mediante sensores deterministas de capa 0, Model Armor, RBAC y reglas de enfrentamiento (RoE) firmadas criptográficamente.
+- Pipeline de audio disponible a través de la herramienta externa `nerbot_transcribe_media` (no es una modalidad nativa del modelo).
 
 ## Casos de uso
 
-- Triaje automatizado de alertas de seguridad: el modelo puede clasificar y priorizar alertas en formato JSON directamente, sin generar cadenas de razonamiento extensas, lo que reduce la latencia en pipelines de SOC (Security Operations Center) con volumen alto de eventos.
-- Sintesis de reglas defensivas: a partir de descripciones textuales o capturas de configuracion, el modelo genera reglas de deteccion o politicas de seguridad estructuradas, adecuado por su capacidad de generar JSON directo y su contexto de 16384 tokens.
-- Remediacion de postura de seguridad en hosts: el modelo puede analizar imagenes de paneles de configuracion o documentos de politicas y proponer acciones de remediacion concretas, gracias a su capacidad multimodal de imagen y documento.
-- Evaluacion de seguridad autorizada (Blue/Purple/Red): dentro de la plataforma Nerbot Security, el modelo asiste en evaluaciones gobernadas por RoE firmadas, con arquitectura fail-closed y controles RBAC y Model Armor.
-- Asistente de investigacion en ciberseguridad para academicos: investigadores pueden desplegar el modelo en local (GGUF Q4_K_M en 3 GB VRAM o 4 GB RAM) para experimentos de evaluacion no comercial y analisis de documentos tecnicos.
-- Despliegue en dispositivos edge y moviles: con cuantizacion Q4_K_M (~1,35 GB + 0,35 GB mmproj), el modelo cabe en telefonos Android y dispositivos de recursos limitados para tareas de defensa en campo.
-- Analisis de documentos tecnicos multilingues: el soporte de seis idiomas permite procesar documentacion de seguridad en ingles, portugues, espanol, frances, hebreo y griego en un solo modelo.
+- Triaje autónomo de vulnerabilidades: el modelo recibe informes y capturas de pantalla de hallazgos de seguridad y genera una clasificación estructurada en JSON con severidad, vector de ataque y recomendación, aprovechando su capacidad multimodal y su contexto de 16.384 tokens para procesar varios hallazgos en una sola pasada.
+- Síntesis de reglas defensivas: a partir de descripciones textuales o imágenes de configuraciones, el modelo genera reglas de detección y políticas de remediación en formato estructurado, adecuado para pipelines automatizados de respuesta.
+- Evaluación de postura de seguridad en hosts: el modelo analiza capturas de configuración y salidas de herramientas y propone pasos de remediación concretos, integrándose en flujos de agentes multi-paso dentro de la plataforma Nerbot Security.
+- Análisis de seguridad asistido en el borde: al caber en GPUs de 4-6 GB de VRAM o en CPU con 6-8 GB de RAM, permite desplegar asistencia de seguridad local en portátiles, dispositivos móviles o Raspberry Pi 5 sin enviar datos sensibles a la nube.
+- Asistencia en evaluaciones autorizadas blue/red/purple: el modelo puede apoyar la validación de seguridad bajo reglas de enfrentamiento firmadas, generando hipótesis de prueba y resúmenes de resultados en un entorno gobernado.
+- Automatización de atención y documentación de seguridad: con su plantilla de tool calling compatible con OpenAI y MCP, puede integrarse en clientes como LM Studio, Open WebUI, Cline o Continue para consultar herramientas internas y redactar informes de incidentes.
+- Procesamiento de documentos e imágenes en flujos de cumplimiento: la entrada nativa de documentos e imágenes permite extraer y clasificar información de políticas y evidencias en idiomas como inglés, portugués, español o francés.
 
 ## Benchmarks y rendimiento
 
-El autor reporta una puerta de evaluacion fail-closed con los siguientes resultados, aunque no se detalla la composicion del benchmark ni los conjuntos de datos utilizados:
-
-| Metrica | Resultado |
-|---|---|
-| Eval gate (fail-closed) | PASSED (97,51%) |
-| Falsos positivos benignos | 0% |
-| Brechas de inyeccion de prompts (OWASP ASI01) | 0 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
 - VRAM estimada para inferencia:
-  - GGUF Q4_K_M: ~1,35 GB pesos + ~0,35 GB mmproj-F16; 3 GB VRAM con ctx=4096, 4 GB VRAM con ctx=8192 multimodal.
-  - GGUF Q8_0: ~2,45 GB pesos + ~0,35 GB mmproj-F16; 4 GB VRAM con ctx=4096, 6 GB VRAM con ctx=8192 multimodal.
-  - Safetensors BF16: ~5,8 GB; 8 GB VRAM minimo, 12 GB VRAM recomendado para fine-tuning.
-- GPU recomendadas: L4, L40S, H100 (con `--quantization fp8` para reducir VRAM a la mitad); RTX 4090 y GPUs consumer con 4-8 GB VRAM para GGUF.
-- Cabe en GPU consumer: si, en GPUs con 3-4 GB VRAM (Q4_K_M) o 4-6 GB VRAM (Q8_0).
-- CPU-only: 4 GB RAM (Q4_K_M, ctx=4096) o 6 GB RAM (Q8_0); compatible con Android y Apple Silicon Unified Memory.
-- Opciones de despliegue: llama.cpp, LM Studio, Nerbot Desktop, vLLM, GPUStack, SGLang, Google Cloud Vertex AI / Cloud Run GPU con contenedor vLLM.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor enfatiza inferencia de baja latencia por ausencia de tokens de chain-of-thought.
+  - GGUF Q4_K_M: ~1,96 GB de pesos más ~1,08 GB del proyector multimodal F16; mínimo 4 GB de VRAM con contexto de 4096 y recomendado 6 GB con contexto de 8192 multimodal.
+  - GGUF Q8_0: ~3,37 GB de pesos más ~1,08 GB del proyector multimodal F16; mínimo 6 GB de VRAM con contexto de 4096 y recomendado 8 GB con contexto de 8192 multimodal.
+  - Safetensors BF16: ~7,6 GB; mínimo 10 GB de VRAM y recomendado 16 GB para ajuste fino.
+- GPU recomendadas: NVIDIA L4, L40S y H100 para despliegue en vLLM (con `--quantization fp8` en Ada/Hopper para reducir VRAM); GPUs de consumo con 4-8 GB de VRAM para GGUF.
+- Cabe en GPU de consumo: sí, con cuantización Q4_K_M o Q8_0 en GPUs de 4-8 GB de VRAM.
+- CPU-only: mínimo 6 GB de RAM en modo solo texto y 8 GB de RAM con visión (CPU, Android, iOS, Raspberry Pi 5); 16 GB de RAM para BF16.
+- Opciones de despliegue: llama.cpp / llama-server con `--jinja`, LM Studio, Ollama, Open WebUI, Cline, Continue, OpenCode, vLLM, GPUStack, SGLang y Google Cloud Vertex AI / Cloud Run GPU con contenedor vLLM.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Nerbot Sentinel Nano | 2,97B | 16384 | nerdados-community-license | Ciberseguridad defensiva, edge/movil |
-| IBM Granite Vision 3.2 2B (base) | ~2B | no disponible | Apache-2.0 | VLM generalista |
-| Nerbot Sentinel Lite | no disponible | no disponible | nerdados-community-license | Defensa edge con GPU local (6 GB+ VRAM) |
-| Nerbot Sentinel (flagship) | no disponible | no disponible | nerdados-proprietary | Cloud/enterprise, razonamiento multi-rol |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nerbot Sentinel Nano | ~4B | 16.384 | texto, imagen, documento | nerdados-community-license | pública (Hugging Face) |
+| IBM Granite Vision 4.1 4B (modelo base) | ~4B | no disponible | texto, imagen | Apache-2.0 | pública (Hugging Face) |
+| Nerbot Sentinel Lite | no disponible | no disponible | no disponible | nerdados-community-license | pública (Hugging Face) |
+| Nerbot Sentinel Pro | 26B-A4B (MoE) | no disponible | no disponible | nerdados-proprietary | privada (Nerdados Cloud) |
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: `nerdados-community-license` prohibe resale comercial, hosting de API/SaaS comercial, embedding en productos de seguridad comerciales competidores y destilacion competitiva. El uso comercial solo se permite dentro de la plataforma Nerbot Security.
-- Actividad ofensiva: prohibido cualquier uso ofensivo no autorizado sin Rules of Engagement (RoE) escritas y firmadas.
-- Riesgo de alucinacion: no se han publicado metricas de tasa de alucinacion; como VLM de 2B parametros, la precision en tareas complejas de razonamiento puede ser limitada.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Limitaciones de contexto: 16384 tokens, adecuado para tareas de triaje pero insuficiente para analisis de documentos muy extensos o conversaciones multi-turno largas.
-- Idiomas: aunque soporta seis idiomas, los locales declarados (en_US, pt_BR, es_419, fr_CA) sugieren variantes regionales especificas; el rendimiento en hebreo y griego no esta documentado.
-- Dependencia de la plataforma: muchas capacidades de seguridad (Model Armor, RBAC, RoE firmadas, Layer 0 sensors) solo estan disponibles dentro de Nerbot Security, no en el modelo por si solo.
-- Fecha de creacion futura (2026-12-10) y ausencia de descargas/likes: el modelo es muy reciente y no ha sido validado por la comunidad.
-- El pipeline no esta disponible en Hugging Face, lo que puede complicar la integracion automatica.
+- La licencia `nerdados-community-license` es una licencia comunitaria propia; el uso comercial fuera de la plataforma Nerbot Security puede estar restringido. Es necesario revisar el archivo `LICENSE` antes de cualquier despliegue en producción.
+- El modelo está diseñado para operaciones defensivas y validación de seguridad autorizada; su uso en actividades ofensivas no autorizadas queda fuera del ámbito previsto.
+- No se han publicado datos sobre sesgos, tasas de alucinación ni evaluaciones de robustez, por lo que el riesgo de alucinación en dominios de seguridad no está cuantificado.
+- El contexto está limitado a 16.384 tokens, inferior al de modelos de mayor tamaño; los flujos que requieran documentos muy extensos deberán fragmentarse.
+- Aunque la model card declara soporte de hebreo y griego en los tags de idioma, los locales de despliegue declarados se limitan a en_US, pt_BR, es_419 y fr_CA; el rendimiento en otros idiomas no está documentado.
+- La información sobre datos de entrenamiento, ajuste y evaluación es escasa, lo que dificulta auditar el comportamiento del modelo en producción.
+- El pipeline de audio no es nativo: depende de la herramienta externa `nerbot_transcribe_media`.
+- La fecha de creación del repositorio (2026-12-10) y la versión declarada (`1.3-2026.12`) deben verificarse contra el estado real del repositorio antes de fijar una versión en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nerdados/nerbot-sentinel-nano
-- Modelo base: https://huggingface.co/ibm-granite/granite-vision-3.2-2b
-- Licencia: https://huggingface.co/nerdados/nerbot-sentinel-nano/blob/main/LICENSE
-- Aviso clean-room: https://huggingface.co/nerdados/nerbot-sentinel-nano/blob/main/NOTICE
-- Licencia Apache-2.0 del base: https://huggingface.co/nerdados/nerbot-sentinel-nano/blob/main/LICENSE-APACHE-2.0
-- Miniatura: https://huggingface.co/nerdados/nerbot-sentinel-nano/resolve/main/assets/nerbot-sentinel-nano.png
+- Modelo en Hugging Face: https://huggingface.co/nerdados/nerbot-sentinel-nano
+- Modelo base: https://huggingface.co/ibm-granite/granite-vision-4.1-4b
+- Modelo de la familia (Lite): https://huggingface.co/nerdados/nerbot-sentinel-lite
+- Licencia del modelo: https://huggingface.co/nerdados/nerbot-sentinel-nano/blob/main/LICENSE
+- Aviso de clean-room: https://huggingface.co/nerdados/nerbot-sentinel-nano/blob/main/NOTICE
+- Licencia Apache-2.0 del modelo base: https://huggingface.co/nerdados/nerbot-sentinel-nano/blob/main/LICENSE-APACHE-2.0

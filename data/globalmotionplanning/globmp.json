@@ -33,16 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GlobMP: Continuous-Time Constrained Motion Planning",
-      "url": "https://globalmotionplanning.github.io/",
-      "snippet": "GlobMP represents each motion as a piecewise polynomial, so every constraint, whether an obstacle, a separation between robots, or closeness to a learned policy's proposal, becomes a polynomial that must stay nonnegative over the whole motion, not only at sampled times."
-    },
-    {
-      "title": "Continuous-Time Motion Planningand Steering with Global Convergence",
-      "url": "https://arxiv.org/html/2610.30607",
-      "snippet": "We propose GlobMP (Global Motion Planning), a gradient projection method over piecewise-polynomial curves, on which each constraint is one polynomial per piece that must stay nonnegative over the whole motion; it alternates cost reduction with feasibility restoration."
-    }
-  ]
+  "sources": []
 }

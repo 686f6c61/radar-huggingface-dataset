@@ -2,99 +2,89 @@
 
 ## Resumen
 
-Qwen3-1.7B Causal Reasoning LoRA es un adaptador LoRA de PEFT desarrollado por Mudassir Junejo sobre el modelo base `unsloth/Qwen3-1.7B-unsloth-bnb-4bit`, una versión cuantizada a 4 bits de Qwen3-1.7B. El adaptador está entrenado mediante supervised fine-tuning (SFT) para responder preguntas de razonamiento causal con un formato fijo que termina en `Answer: Yes` o `Answer: No`, abordando la distinción entre correlación y causalidad y las preguntas sobre intervenciones sobre variables.
+qwen3-1.7b-causal-lora es un adaptador LoRA de tipo SFT (supervised fine-tuning) publicado por el usuario mudassir032 sobre el modelo base unsloth/Qwen3-1.7B-unsloth-bnb-4bit, una version cuantizada en 4 bits del Qwen3 de 1.7 mil millones de parametros de Alibaba. El repositorio contiene unicamente los pesos del adaptador (0,2 GB), no el modelo completo, y esta pensado para cargarse con la libreria PEFT sobre el checkpoint base de Unsloth.
 
-El modelo resuelve una tarea acotada y concreta: clasificar preguntas causales binarias inspiradas en los conjuntos de datos CLadder (niveles de asociación, intervención y contrafactual) y Corr2Cause (si una afirmación causal se deduce de las correlaciones enunciadas). No es un modelo de razonamiento causal general ni un sistema de producción: el propio autor lo describe como un pequeño experimento de investigación.
+La relevancia de esta publicacion es limitada: se trata de un experimento de fine-tuning personal, no de un modelo oficial ni de un lanzamiento con documentacion tecnica. La model card es la plantilla por defecto de Hugging Face sin rellenar, por lo que no hay informacion sobre datos de entrenamiento, hiperparametros, objetivos ni evaluacion. El modelo esta etiquetado solo para ingles y acumula 59 descargas y 0 likes en el momento de la consulta.
 
-Su relevancia actual es doble. Por un lado, demuestra un flujo de trabajo reproducible de ajuste fino eficiente con Unsloth y TRL sobre hardware de gama T4, con un adaptador de apenas 0,1 GB. Por otro, sirve como referencia de cómo un modelo pequeño de 1.7B parámetros puede mejorar sustancialmente en una tarea estrecha mediante SFT ligero, aunque con las limitaciones propias de su tamaño y de un entrenamiento de una sola época.
+A efectos practicos, debe tratarse como un adaptador de demostracion: util para quien quiera inspeccionar un pipeline de SFT con Unsloth + TRL + PEFT sobre Qwen3-1.7B, pero sin garantias de calidad, sin benchmarks y sin documentacion de uso. Cualquier evaluacion seria requiere probarlo contra el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-1.7B; adaptador en capas de atención y MLP (solo capas de lenguaje) |
-| Parametros totales | No disponible (adaptador LoRA sobre un modelo base de 1.7B parámetros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card; el entrenamiento usó secuencias de hasta 1.800 tokens y el ejemplo de uso fija `max_seq_length=2048` |
-| Tipos de cuantizacion | Modelo base cargado en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 para el adaptador; verificar las licencias de los datasets de entrenamiento |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); modelo base en formato Unsloth cuantizado a 4 bits |
+| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only Qwen3-1.7B |
+| Parametros totales | no disponible (el adaptador pesa 0,2 GB; el modelo base tiene 1,7 B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3-1.7B; no confirmada en la informacion) |
+| Tipos de cuantizacion | el modelo base es bnb-4bit; el adaptador se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | en (segun metadatos del repositorio) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el base en formato Unsloth bnb-4bit |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-1.7B, un transformer decoder-only de la familia Qwen3. El ajuste fino emplea LoRA con rango 16, alpha 16 y dropout 0, insertado en las capas de atención y MLP (solo capas de lenguaje). El entrenamiento se realizó con TRL `SFTTrainer` y Unsloth, con una sola época, learning rate 2e-4 con schedule coseno, weight decay 0.01, batch de 2 por dispositivo con 8 pasos de acumulación de gradientes, optimizador AdamW de 8 bits y precisión fp16 sobre hardware tipo T4. La longitud máxima de secuencia fue de 1.800 tokens y la semilla 3407. El modo de razonamiento (thinking) quedó desactivado en la plantilla de entrenamiento.
+El artefacto es un adaptador LoRA entrenado mediante SFT con el stack Unsloth + TRL + Transformers, segun los tags del repositorio (lora, sft, trl, unsloth). El modelo base es Qwen3-1.7B, un transformer decoder-only de la familia Qwen3, cargado en su variante Unsloth cuantizada a 4 bits con bitsandbytes para reducir el coste de memoria durante el entrenamiento.
 
-Los datos de entrenamiento combinan y mezclan CLadder (`causalnlp/CLadder`), con preguntas causales en los niveles de asociación, intervención y contrafactual, y Corr2Cause (`causalnlp/corr2cause`), submuestreado, que plantea decidir si una afirmación causal se sigue de las correlaciones indicadas. Se usaron hasta 7.500 filas, con un split de test fijo de 2.000 ejemplos por fuente y eliminación de cualquier pregunta de entrenamiento presente en el test. Se descartaron filas de más de 1.800 tokens. Cada ejemplo sigue un formato de chat con system prompt fijo, la pregunta y una respuesta breve del asistente que termina en `Answer: Yes` o `Answer: No`; la pérdida se calculó únicamente sobre la respuesta del asistente. No se menciona RLHF ni DPO.
+No hay informacion publicada sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos, la existencia de RLHF/DPO posterior, la configuracion de LoRA (rango, alpha, modulos objetivo) ni los hiperparametros de entrenamiento. La model card conserva los marcadores "[More Information Needed]" en todas las secciones, incluida la de hiperparametros. No se documenta ninguna innovacion tecnica adicional mas alla del uso de Unsloth para acelerar el fine-tuning.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con formato de chat.
-- Clasificación binaria de preguntas causales: responde con `Answer: Yes` o `Answer: No` al final de una respuesta breve.
-- Distinción entre correlación y causalidad en preguntas tipo Corr2Cause.
-- Razonamiento sobre intervenciones y niveles contrafactuales en el estilo de CLadder.
-- Respuesta con una cadena de razonamiento breve antes de la etiqueta final, aunque el autor advierte que no es una cadena de razonamiento fiable.
-- No soporta tool calling ni function calling según la información disponible.
-- No se documentan capacidades de agente, multi-step reasoning robusto, visión ni audio.
-- Multilingüe: no; solo inglés.
+- Generacion de texto conversacional, heredada del modelo base Qwen3-1.7B.
+- Razonamiento basico y respuesta a instrucciones, en la medida en que el SFT las haya reforzado (no documentado).
+- Capacidad multilingue potencial del base Qwen3, aunque el adaptador esta etiquetado solo para ingles.
+- Soporte de tool calling y function calling: no documentado para este adaptador; depende de si el SFT lo preservo.
+- Modo thinking: no documentado; el base Qwen3 lo incorpora, pero el adaptador no especifica si lo mantiene.
+- Vision y audio: no soportados (el base es solo texto).
 
 ## Casos de uso
 
-- Clasificación de preguntas causales en investigación: usar el adaptador para etiquetar rápidamente pares pregunta-respuesta de estilo CLadder y Corr2Cause como positivos o negativos, aprovechando el formato de salida parseable (`Answer: Yes`/`Answer: No`).
-- Evaluación comparativa de adaptadores LoRA: servir como referencia reproducible de un pipeline Unsloth + TRL sobre T4 para medir la ganancia de un SFT ligero frente al modelo base.
-- Filtrado de datasets de causalidad: procesar grandes lotes de afirmaciones causales y descartar las que el modelo clasifique de forma consistente, con revisión humana posterior.
-- Prototipado educativo: demostrar en un cuaderno o demo interactiva la diferencia entre asociación, intervención y contrafactual con un modelo pequeño que cabe en GPU de consumo.
-- Generación de pares de entrenamiento sintéticos: usar las respuestas del adaptador como señal débil para preetiquetar ejemplos antes de una anotación humana en proyectos de razonamiento causal.
-- Pruebas de robustez de parsers: validar pipelines que extraen la última línea `Answer: ...` en entornos de evaluación automática de modelos de razonamiento.
+- Evaluacion de pipelines de fine-tuning: sirve como ejemplo reproducible de SFT con Unsloth + PEFT sobre Qwen3-1.7B para equipos que quieran montar su propio flujo de entrenamiento.
+- Pruebas de concepto de asistentes conversacionales ligeros: el tamano del base (1,7 B) permite desplegarlo en una sola GPU consumer, y el adaptador anade un ajuste de estilo o dominio (no documentado).
+- Investigacion sobre adaptadores LoRA: util para estudiar como se comporta un adaptador de bajo rango frente al modelo base en tareas concretas.
+- Base para fine-tuning adicional: al ser un adaptador PEFT, puede combinarse o continuar entrenandose con nuevos datos.
+- Experimentos academicos de comparacion base vs. adaptado: permite medir el efecto del SFT sin reentrenar el modelo completo.
+- Prototipado rapido en local: con el base en 4 bits y el adaptador de 0,2 GB, el conjunto cabe en GPUs de 8-12 GB para pruebas.
 
 ## Benchmarks y rendimiento
 
-Resultados de precisión en los splits de test retenidos, con el mismo prompt y parser para el modelo base y el ajustado, según la model card:
-
-| Conjunto de test | Modelo base | + LoRA (este adaptador) |
-|---|---|---|
-| CLadder (50) | 46,0% | 72,0% |
-| Corr2Cause (50) | 62,0% | 92,0% |
-
-Nota: la model card incluye la frase "Replace the XX.X values with your measured numbers", lo que sugiere que la tabla puede contener valores de plantilla no verificados. Además, las muestras de test son pequeñas (50 ejemplos por conjunto), por lo que la incertidumbre de estas cifras es alta. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base cuantizado a 4 bits ronda los 1-2 GB de pesos; con contexto de 2.048 tokens y overhead de activaciones, la inferencia completa cabe holgadamente en 4-6 GB de VRAM.
-- GPU recomendadas: T4 (hardware usado en el entrenamiento), RTX 3060 12 GB, RTX 4060 Ti, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM; también es viable en CPU con llama.cpp si se convierte el modelo base a GGUF, aunque el adaptador se distribuye en formato PEFT.
-- Opciones de despliegue: Unsloth (`FastModel.from_pretrained` con `load_in_4bit=True`), Transformers + PEFT, vLLM (requiere fusionar el adaptador o cargarlo como LoRA), TGI y llama.cpp/Ollama tras conversión.
-- Latencia y throughput: no disponibles en la información proporcionada; con 1.7B parámetros y 4 bits se espera una latencia baja en GPU moderna, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: el base Qwen3-1.7B en 4 bits ocupa aproximadamente 1-1,5 GB de pesos; con overhead de activaciones y contexto, entre 3 y 6 GB segun longitud de contexto y backend.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 8 GB o mas, al usar el base cuantizado en 4 bits.
+- Opciones de despliegue: transformers + PEFT para cargar el adaptador; llama.cpp/Ollama solo si se fusiona el adaptador con el base y se convierte a GGUF; vLLM y TGI requieren fusionar el adaptador (merge) o usar soporte de adaptadores dinamicos.
+- Latencia y throughput: no disponibles; dependen del hardware y del backend.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3-1.7B Causal LoRA (este) | 1.7B (base) + adaptador LoRA | No disponible (entrenado a 1.800) | Clasificación causal binaria | Apache 2.0 | Hugging Face (45 descargas) |
-| Qwen3-1.7B base | 1.7B | No disponible | Generación general | Apache 2.0 | Hugging Face |
-| Adaptadores LoRA similares sobre Qwen3-1.7B | 1.7B (base) | Variable | Tareas específicas | Variable | Hugging Face |
+| qwen3-1.7b-causal-lora (este) | 1,7 B (base) + adaptador LoRA | no disponible | apache-2.0 | Hugging Face, 59 descargas | Adaptador sin documentar ni evaluar |
+| Qwen3-1.7B (base oficial) | 1,7 B | no disponible en esta ficha | apache-2.0 | Hugging Face, ampliamente usado | Modelo oficial con model card completa |
+| Llama 3.2 1B | 1,2 B | 128 K (segun model card oficial) | Llama 3.2 Community License | Hugging Face | Alternativa ligera con licencia restrictiva |
+| Gemma 3 1B | 1 B | 32 K (segun model card oficial) | Gemma Terms of Use | Hugging Face | Alternativa ligera de Google |
 
-No se dispone de información sobre alternativas comparables específicas de razonamiento causal en la misma categoría de tamaño; los datos de la comparativa se limitan al modelo base y a la categoría genérica de adaptadores LoRA.
+La comparacion es orientativa: los datos de contexto de los modelos alternativos provienen de sus model cards oficiales, no de la informacion proporcionada para este adaptador.
 
 ## Limitaciones y advertencias
 
-- Entrenado durante una sola época sobre una mezcla pequeña, por lo que las ganancias pueden ser modestas y poco generalizables.
-- Ambos conjuntos de entrenamiento son plantillados: el modelo puede aprender su fraseo en lugar de razonamiento causal general; el rendimiento ante preguntas formuladas de otra manera no está probado.
-- Las etiquetas de Corr2Cause están desbalanceadas, por lo que conviene revisar la precisión por clase y no solo la exactitud global.
-- El modelo genera solo una respuesta breve sin cadena de razonamiento fiable; no debe usarse como análisis causal.
-- Con 1.7B parámetros no cabe esperar razonamiento multi-paso sólido.
-- Fuera de alcance: decisiones médicas, legales, financieras o de políticas públicas; el modelo puede equivocarse con seguridad.
-- Solo inglés; no se documenta soporte multilingüe.
-- Licencia Apache 2.0 para el adaptador, pero deben verificarse las licencias de los datasets CLadder y Corr2Cause antes de reutilizar los datos.
-- Los valores de la tabla de evaluación podrían ser de plantilla y no mediciones verificadas; las muestras de test son de 50 ejemplos por conjunto.
-- El autor lo describe explícitamente como un experimento de investigación, no como un modelo de producción.
+- Model card sin rellenar: no hay informacion sobre datos, entrenamiento ni evaluacion; no debe asumirse ninguna capacidad concreta.
+- Riesgo de alucinacion: inherente a un modelo de 1,7 B y agravado por la falta de evaluacion del adaptador.
+- Sesgos: desconocidos; dependen del dataset de SFT, que no se documenta.
+- Idioma: etiquetado solo para ingles; el rendimiento en castellano no esta verificado.
+- Licencia: apache-2.0 en el adaptador, pero el uso comercial debe verificar tambien la licencia del modelo base Qwen3 y de la cuantizacion Unsloth.
+- Produccion: no recomendado sin una evaluacion previa contra el modelo base y sin documentacion de comportamiento.
+- Dependencia del base: el adaptador solo funciona con el checkpoint unsloth/Qwen3-1.7B-unsloth-bnb-4bit; no es portable a otras variantes sin conversion.
+- Fecha de creacion futura en los metadatos (2026): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mudassir032/qwen3-1.7b-causal-lora
+- Repositorio Hugging Face: https://huggingface.co/mudassir032/qwen3-1.7b-causal-lora
 - Modelo base: https://huggingface.co/unsloth/Qwen3-1.7B-unsloth-bnb-4bit
-- Dataset CLadder: https://huggingface.co/datasets/causalnlp/CLadder
-- Dataset Corr2Cause: https://huggingface.co/datasets/causalnlp/corr2cause
+- Paper de referencia sobre impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact
+- Libreria PEFT: https://github.com/huggingface/peft
 - Unsloth: https://github.com/unslothai/unsloth
-- TRL (SFTTrainer): https://github.com/huggingface/trl
-- PEFT: https://github.com/huggingface/peft
+- TRL: https://github.com/huggingface/trl

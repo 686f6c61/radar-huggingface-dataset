@@ -21,7 +21,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 44,
+  "downloads_30d": 114,
   "trending_score": 0,
   "parameters": 64782689360,
   "parameters_human": "64.78B",
@@ -33,7 +33,7 @@
     "gguf"
   ],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

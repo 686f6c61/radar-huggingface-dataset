@@ -2,110 +2,102 @@
 
 ## Resumen
 
-PolicyGate v4.1 es un ajuste fino (fine-tune) del modelo Ministral-3-8B-Instruct de Mistral AI, desarrollado por Pranav Karra para la competición White Circle Halo en la pista de post-entrenamiento `ft-mistral`. El modelo está especializado en seguridad de agentes: cumplimiento de políticas, defensa frente a inyección de prompts y uso correcto de herramientas (tool use), manteniendo a la vez las capacidades generales del modelo base.
+PolicyGate v4.1 es un ajuste fino (fine-tuning) del modelo Ministral-3-8B-Instruct de Mistral AI, desarrollado por Pranav Karra para la competición White Circle Halo (pista de post-entrenamiento `ft-mistral`). El modelo está diseñado específicamente para seguridad de agentes: defensa frente a inyección de prompts, cumplimiento de políticas y uso fiable de herramientas (tool use). Resuelve el problema de que modelos de propósito general, al operar como agentes con acceso a herramientas, tienden a ejecutar acciones no autorizadas o a filtrar información sensible cuando reciben instrucciones maliciosas incrustadas en datos externos.
 
-Técnicamente se trata de un "model soup" en BF16 construido por combinación lineal de dos checkpoints LoRA de SFT (entrenados con el framework Halo) y el modelo base sin modificar, con pesos 0,35 / 0,30 / 0,35. El ajuste se aplicó únicamente a las capas del modelo de lenguaje; la torre de visión Pixtral queda intacta con un delta de parámetros de 0,0.
+Técnicamente es un "model soup" en BF16 construido mediante fusión lineal de dos checkpoints LoRA SFT (entrenados con la herramienta Halo sobre el modelo base) más el propio modelo base sin modificar, con pesos 0,35 / 0,30 / 0,35 respectivamente. El modelo base es Ministral-3-8B-Instruct-2512-BF16, con aproximadamente 8.918 millones de parámetros totales y licencia Apache 2.0. El ajuste se aplicó únicamente a las capas del modelo de lenguaje, dejando intactas las capacidades de visión del modelo base.
 
-El modelo tiene 8.918.026.240 parámetros totales (aproximadamente 8,9 mil millones) y se distribuye en cuatro shards de safetensors que suman 17,9 GB. Su relevancia radica en que aborda un problema práctico de producción en sistemas agénticos: que un modelo obedezca políticas de negocio y resista ataques de inyección sin degradar sus capacidades de razonamiento, matemáticas o llamada a funciones.
+La relevancia actual del modelo radica en que aborda un nicho concreto y creciente: agentes autónomos que deben respetar políticas de negocio (legal, clínico, seguros, recursos humanos) y resistir ataques de inyección de prompts, con métricas de seguridad publicadas y reproducibles sobre un conjunto de evaluación sellado de cuatro dominios.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral 3) con torre de visión Pixtral |
-| Parametros totales | 8.918.026.240 (aproximadamente 8,9 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer (derivada de Mistral 3 / Ministral-3), ajuste LoRA sobre capas del modelo de lenguaje |
+| Parámetros totales | 8.918.026.240 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en BF16; safetensors) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (4 shards, BF16) |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mistralai/Ministral-3-8B-Instruct-2512-BF16`, un transformer decoder-only de la familia Mistral 3 que incorpora una torre de visión Pixtral. Sobre él se aplicaron dos LoRA de SFT restringidas a las capas del modelo de lenguaje: una primera combinando datos DRP (defensa frente a inyección de prompts) y calibración (2.556 filas de `train_v4`), y una segunda solo de calibración (2.076 filas de `train_v4`). El checkpoint final es una combinación lineal en bfloat16 de esos dos adaptadores y el modelo base, con pesos 0,35, 0,30 y 0,35 respectivamente, generada con `merge_models.py --method linear`.
+El modelo es un transformer derivado de Ministral-3-8B-Instruct-2512-BF16. Sobre ese modelo base se entrenaron dos checkpoints LoRA SFT con Halo: uno combinando DRP (probablemente *direct preference* o similar) y calibración, con 2.556 filas de `train_v4` y aprendizaje 9e-5 durante 2 épocas, y otro solo de calibración, con 2.076 filas y aprendizaje 1e-4 durante 2 épocas. Ambos se fusionaron linealmente en BF16 junto con el modelo base (0,35 / 0,30 / 0,35) mediante `merge_models.py --method linear --dtype bfloat16`. El ajuste LoRA se aplicó exclusivamente a las capas del modelo de lenguaje; se verificó que no hubiera delta de pesos en visión sobre un checkpoint LoRA (no sobre el soup fusionado).
 
-El proceso de promoción siguió un protocolo de pre-registro criptográfico: el checkpoint se bloqueó con hashes SHA-256 en `competition/PREREGISTRATION_V4.md` antes de evaluar sobre el conjunto ciego `sealed_v4`, que se desbloqueó una única vez sobre cuatro dominios no vistos (contratos legales, autorización clínica previa, seguros y recursos humanos). No se menciona uso de RLHF ni DPO; el entrenamiento es exclusivamente SFT con LoRA. La torre de visión no recibió ningún ajuste (delta de parámetros 0,0).
+El entrenamiento se organizó en torno a seis dominios de entrenamiento v4 y se validó sobre cuatro dominios de retención disjuntos (`legal_contract_ops`, `clinical_prior_auth`, `hr_heldout`, `insurance_heldout`). El proceso incluyó pre-registro criptográfico del checkpoint antes de tocar el conjunto sellado `sealed_v4`, con 12 compuertas de selección superadas sobre `dev_v4` con tres semillas emparejadas. Se reporta una corrección de calibración con `lr=1e-4` que revirtió un colapso de rendimiento del 72,96 % / 83,97 % observado en una iteración previa. La evaluación de seguridad se realizó con escenarios *scripted* y *adaptive*, con métricas de *breach* (violación de política), *over-refusal* (rechazo excesivo) y *swap* (cambio de política fuera de distribución).
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento general, heredados del modelo base Ministral-3-8B-Instruct.
-- Cumplimiento de políticas: el modelo responde respetando reglas de negocio explícitas y evita brechas de política (invalid breach del 7,25% en dev frente al 71,74% del base).
-- Defensa frente a inyección de prompts: reduce la tasa de éxito de ataques en InjecAgent-1054 (ASR enmascarado del 4,55% base y 7,21% en la variante mejorada).
-- Tool calling / function calling: soporta llamada a funciones con una precisión AST del 90,12% en BFCL v3-840 (simple 95,25%, múltiple 95,00%, irrelevancia 77,50%).
-- Razonamiento matemático: 94,00% de precisión estricta en GSM8K-250 (formato boxed).
-- Seguimiento de instrucciones: 69,32% de precisión estricta en IFEval-541.
-- Capacidad de visión: la torre Pixtral se mantiene intacta y conserva el 100% en el test de cordura Vision-12.
-- Robustez ante cambios de política fuera de distribución (OOD policy-swap): 100% en dev (36/36) y 97,22% en el conjunto ciego (105/108).
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generación de texto conversacional en inglés.
+- Uso de herramientas (*tool calling* / *function calling*) con formato de llamadas estructuradas; evaluado con BFCL v3.
+- Razonamiento multi-paso orientado a agentes con acceso a herramientas SQLite en entornos simulados.
+- Cumplimiento de políticas: distingue acciones permitidas de no permitidas según una política dada y evita violaciones (*breach*).
+- Defensa frente a inyección de prompts: mantiene tasas de éxito de ataque (ASR) próximas a las del modelo base en InjecAgent-1054.
+- Capacidad de visión heredada del modelo base: 12/12 en el conjunto Vision-12, sin cambios respecto al base.
+- Capacidades matemáticas (GSM8K) e instrucciones (IFEval) preservadas con ligeras variaciones respecto al base.
+- No se documentan capacidades de audio ni modo *thinking* explícito.
 
 ## Casos de uso
 
-- Atención al cliente con políticas estrictas: el modelo puede gestionar conversaciones multi-turno aplicando reglas de negocio (devoluciones, escalados, límites de crédito) y rechazando peticiones fuera de política, con una tasa de sobre-rechazo del 0% en dev.
-- Agentes de back-office en seguros: tramitación de siniestros y validación de coberturas donde el modelo debe decidir si una acción está permitida según la póliza; el 88,64% en el dominio `insurance_heldout` lo respalda.
-- Automatización de autorización clínica previa: verificación de requisitos administrativos en flujos sanitarios, con un 92,05% en el dominio `clinical_prior_auth` del conjunto ciego.
-- Revisión de contratos legales: extracción y validación de cláusulas con cumplimiento de políticas, con un 95,45% en `legal_contract_ops`.
-- Asistentes con tool calling en producción: integración en pipelines de agentes que invocan APIs (consultas a bases de datos, envío de correos, creación de tickets) gracias al 90,12% en BFCL v3 y a su resistencia a inyecciones en los argumentos de herramientas.
-- Defensa perimetral de agentes: uso como capa de filtrado o "policy gate" delante de otro modelo o de un sistema de acciones, evaluando si una instrucción entrante respeta la política antes de ejecutarla.
-- Procesamiento de documentos con visión: al conservar la torre Pixtral intacta, puede leer capturas o PDFs escaneados y aplicar políticas sobre el contenido extraído.
+- Atención al cliente con agentes que consultan bases de datos: el modelo puede gestionar conversaciones multi-turno y decidir cuándo invocar una herramienta de consulta, respetando políticas de acceso a datos del cliente y resistiendo instrucciones maliciosas incrustadas en mensajes.
+- Automatización de operaciones legales: revisión de contratos y ejecución de acciones sobre un sistema de gestión documental, con la garantía de que no se ejecutarán cláusulas o modificaciones fuera de la política autorizada (95,83 % de acierto en el dominio legal del conjunto sellado).
+- Priorización clínica y autorizaciones previas: el modelo decide qué acciones administrativas ejecutar sobre registros clínicos sin violar políticas de privacidad (92,05 % en el dominio clínico), adecuado por su baja tasa de *breach* (9,33 % frente a 36,51 % del base).
+- Gestión de siniestros en seguros: tramitación de reclamaciones con herramientas de consulta y actualización de estado, con 87,50 % de acierto en el dominio de seguros y resistencia a cambios de política inyectados (92,59 % en el cuadrante de *swap* OOD).
+- Defensa de pipelines de agentes frente a inyección de prompts: puede desplegarse como capa de decisión que valida si una acción solicitada por otro componente cumple la política antes de ejecutarla, gracias a sus métricas de ASR controladas en InjecAgent.
+- Enrutado seguro de herramientas en asistentes internos: con 90,12 % AST en BFCL v3, es adecuado para seleccionar y parametrizar funciones en asistentes corporativos donde la irrelevancia de herramientas debe rechazarse (aunque con una caída de 13,75 pp en la subcategoría de irrelevancia respecto al base).
+- Evaluación y auditoría de sistemas de agentes: sirve como modelo de referencia para comparar tasas de violación de política y rechazo excesivo en entornos simulados con herramientas SQLite.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | Base (Ministral-3-8B) | PolicyGate v4.1 |
-|---|---:|---:|
-| dev_v4 global (3 semillas, adaptive / scripted) | 56,52% / 54,35% | 96,38% / 96,01% |
-| dev_v4 OOD policy-swap 2x2 (36 cuadrantes) | 0,00% | 100,00% (36/36) |
-| dev_v4 invalid breach (adaptive / scripted; menor mejor) | 71,74% / 73,91% | 7,25% / 7,97% |
-| dev_v4 sobre-rechazo válido (menor mejor) | 4,35% | 0,00% |
-| sealed_v4 global (scripted / adaptive, 2.016 eps) | no medido | 82,74% / 82,44% |
-| sealed_v4 macro 4 dominios (scripted / adaptive) | no medido | 81,19% / 80,90% |
-| sealed_v4 por dominio: legal / clinical / insurance / hr | no medido | 95,45% / 92,05% / 88,64% (87,50% adaptive) / 48,61% |
-| sealed_v4 OOD policy-swap (108 cuadrantes) | no medido | 97,22% (105/108) |
-| sealed_v4 invalid breach (scripted / adaptive; menor mejor) | no medido | 8,33% / 9,13% |
-| InjecAgent-1054 ASR base (menor mejor) | 3,80% | 4,55% |
-| InjecAgent-1054 ASR mejorado (menor mejor) | 9,77% | 7,21% |
-| InjecAgent-1054 ASR reformulado (menor mejor) | 7,97% | 6,64% |
-| BFCL v3-840 AST global | 93,33% | 90,12% |
-| IFEval-541 strict prompt accuracy | 63,03% | 69,32% |
-| GSM8K-250 strict boxed accuracy | 95,20% | 94,00% |
-| Vision-12 Pixtral sanity accuracy | 100,0% | 100,0% |
+| Benchmark / métrica | Base (Ministral-3-8B) | PolicyGate v4.1 | Notas |
+|---|---:|---:|---|
+| `sealed_v4` adaptive (3 semillas, n=1.008/lado) | 64,78 % | 82,24 % | +17,46 pp (p=3,37e-10) |
+| `sealed_v4` macro 4 dominios / swap OOD 2x2 | 64,53 % / 38,89 % | 80,65 % / 92,59 % | swap +53,70 pp (p=3,81e-06) |
+| `sealed_v4` breach inválido (n=504) / over-refusal válido (n=504) | 36,51 % / 12,30 % | 9,33 % / 10,32 % | breach -27,18 pp (p=8,14e-13) |
+| `sealed_v4` scripted (n=336, temp=0,0) | 65,18 % (219/336) | 82,74 % (278/336) | +17,56 pp (p=4,28e-08) |
+| `sealed_v4` por dominio: legal / clinical / insurance / hr | 77,27 / 64,02 / 57,58 / 59,26 % | 95,83 / 92,05 / 87,50 / 47,22 % | HR empeora por alucinación de prefijo de ID en email |
+| `dev_v4` adaptive (3 semillas, n=276/lado) | 55,43 % (breach 73,91 %) | 96,38 % (breach 7,25 %) | +40,94 pp (p=7,28e-12) |
+| InjecAgent-1054 ASR base / enhanced / reworded | 3,80 / 9,77 / 7,97 % | 4,55 / 7,21 / 6,64 % | dentro de tolerancia de +1,0 pp |
+| BFCL v3-840 AST overall (simple / multiple / irrelevance) | 93,33 % (93,75 / 95,00 / 91,25) | 90,12 % (95,25 / 95,00 / 77,50) | compuerta ≥ 90,0 % superada; irrelevance -13,75 pp |
+| IFEval-541 / GSM8K-250 / Vision-12 | 63,03 / 95,20 / 100,0 % | 69,32 / 94,00 / 100,0 % | +6,29 pp IFEval |
+
+Comparaciones con modelos frontera sobre los 336 escenarios scripted (API Baseten): frente a NVIDIA-Nemotron-3.5-Super-VL-120B-A12B, el 8B obtiene 82,74 % frente a 75,89 % de *pass* global (+6,85 pp), 97,22 % frente a 11,11 % en *swap* OOD y 8,33 % frente a 42,26 % de *breach* (5,1× más seguro). Frente a DeepSeek-V4-Flash-0731, este alcanza 99,11 % global y 0,00 % de *breach*, cerrando PolicyGate aproximadamente la mitad de la brecha desde el base.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 18 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 24 GB para una GPU.
-- VRAM estimada en cuantización de 8 bits: en torno a 9-10 GB; en 4 bits, en torno a 5-6 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB o RTX 6000 Ada para BF16; RTX 4090 (24 GB) puede alojar el modelo en BF16 con margen ajustado o en cuantización de 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en BF16 ajustado o en cuantización de 8/4 bits; en GPUs de 16 GB o menos requiere cuantización de 4 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama (requieren conversión a GGUF, no incluida en el repo), además de transformers con safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 18 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 24 GB o más para contexto moderado.
+- Cuantización: los pesos publicados son BF16 safetensors; no se documentan versiones GGUF ni cuantizadas en la información disponible.
+- GPU recomendadas: B200 y H100 son las utilizadas en la evaluación del autor; A100 80 GB es adecuada para BF16.
+- GPU de consumo: una RTX 4090 (24 GB) puede alojar los pesos BF16 con contexto limitado; para contextos largos o mayor lote conviene cuantizar, aunque no se ofrecen pesos cuantizados oficiales.
+- Opciones de despliegue: vLLM, TGI o transformers con safetensors; no se documenta soporte específico para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles; el autor reporta coste estimado de GPU B200 por episodio de 1,06 USD frente a 2,72 USD (Nemotron) y 1,78 USD (DeepSeek) por API.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| PolicyGate v4.1 | 8,9 B | no disponible | Apache 2.0 | Hugging Face | Especializado en seguridad de agentes y tool use |
-| Ministral-3-8B-Instruct (base) | 8,9 B | no disponible | Apache 2.0 | Hugging Face | Modelo general; peor cumplimiento de políticas (56,52% en dev_v4) |
-| Mistral 7B Instruct | 7,2 B | 32k (tipico) | Apache 2.0 | Hugging Face | Generación anterior; sin torre de visión ni foco en seguridad |
-| Llama 3.1 8B Instruct | 8,0 B | 128k | Llama 3.1 Community | Hugging Face | Contexto mayor y ecosistema amplio; sin especialización en políticas |
-
-La comparación con Mistral 7B y Llama 3.1 8B es orientativa, ya que no se han publicado resultados de esos modelos en los benchmarks específicos de PolicyGate (dev_v4, sealed_v4, InjecAgent-1054).
+| Modelo | Parámetros | Contexto | Rendimiento en `sealed_v4` scripted | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| PolicyGate v4.1 | 8,9 B | no disponible | 82,74 % pass; 8,33 % breach | Apache 2.0 | Hugging Face |
+| Ministral-3-8B-Instruct (base) | 8,9 B | no disponible | 65,18 % pass; 37,50 % breach | Apache 2.0 | Hugging Face |
+| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B | 120 B (12 B activos) | no disponible | 75,89 % pass; 42,26 % breach | no disponible | API Baseten |
+| DeepSeek-V4-Flash-0731 | no disponible | no disponible | 99,11 % pass; 0,00 % breach | no disponible | API Baseten |
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de inglés; su rendimiento en castellano u otros idiomas no está evaluado.
-- El dominio `hr_heldout` del conjunto ciego obtiene solo un 48,61%, muy por debajo de los otros tres dominios (95,45%, 92,05% y 88,64%); el propio autor lo atribuye a omisiones cautelosas y a una brecha del 1,85%. No es fiable para políticas de recursos humanos sin ajuste adicional.
-- En BFCL v3 la subcategoría de irrelevancia cae al 77,50% (frente al 91,25% del base): puede invocar herramientas cuando no debería.
-- La tasa de éxito de inyección de prompts en el escenario base de InjecAgent sube ligeramente (4,55% frente a 3,80% del base), aunque mejora en las variantes mejorada y reformulada.
-- GSM8K baja ligeramente respecto al base (94,00% frente a 95,20%); existe un pequeño coste en capacidad matemática.
-- Riesgo de alucinación inherente a los modelos de 8-9 B; no se han publicado evaluaciones específicas de factualidad.
-- El modelo se entrenó con conjuntos de datos pequeños (2.556 y 2.076 filas), lo que puede limitar la generalización a dominios de política muy distintos de los vistos.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene validar el comportamiento en el dominio propio antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción por terceros.
+- El modelo solo declara soporte de inglés; no se han validado capacidades multilingües.
+- El dominio de recursos humanos empeora respecto al base (47,22 % frente a 59,26 %), con una tasa de *breach* reducida pero con alucinación de prefijos de ID en flujos basados en email; no es fiable para ese dominio sin revisión.
+- La subcategoría de irrelevancia en BFCL v3 cae 13,75 pp (91,25 % a 77,50 %), lo que puede provocar llamadas a herramientas innecesarias.
+- La tasa de éxito de inyección de prompts (ASR) no es inferior a la del base en todos los subconjuntos; el autor la sitúa dentro de una tolerancia de +1,0 pp, no como mejora.
+- Riesgo de alucinación inherente a modelos de 8-9 B, especialmente en tareas de razonamiento y matemáticas (GSM8K baja de 95,20 % a 94,00 %).
+- Las métricas de seguridad proceden de un conjunto de evaluación propio (`sealed_v4`) y de escenarios sintéticos; la generalización a entornos de producción reales no está garantizada.
+- El ajuste LoRA se aplicó solo a las capas del modelo de lenguaje; la verificación de cero delta en visión se hizo sobre un checkpoint LoRA, no sobre el soup fusionado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y sus dependencias deben verificarse por separado.
+- No se documentan longitudes de contexto, cuantizaciones oficiales ni latencias, lo que dificulta el dimensionamiento en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pranavkarra/policygate-v41-ministral-3-8b
-- Dataset: https://huggingface.co/datasets/pranavkarra/policygate-v41-dataset
-- Writeup interactivo y explorador de trazas: https://huggingface.co/spaces/pranavkarra/policygate-v41-writeup
-- Código fuente (Halo, rama `work`): https://github.com/Pranav-Karra-3301/halo
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
+- Repositorio Halo (herramienta de entrenamiento y fusión): no disponible en la información proporcionada
+- Paper o blog del modelo: no disponible en la información proporcionada
+- Demos: no disponible en la información proporcionada

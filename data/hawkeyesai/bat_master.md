@@ -2,11 +2,11 @@
 
 ## Resumen
 
-HawkEyesAI/BAT_Master es un modelo publicado por la organización HawkEyesAI en Hugging Face, con fecha de creación en enero de 2025 y última actualización en septiembre de 2026. El repositorio tiene un tamaño de 9,5 GB, lo que sugiere que se trata de un modelo de peso considerable, probablemente en el rango de 7B a 13B de parámetros, aunque no se dispone de confirmación oficial. El acceso está restringido (gated), por lo que es necesario aceptar condiciones y compartir información de contacto para poder descargar los archivos.
+BAT_Master es un repositorio publicado en Hugging Face por HawkEyesAI (HawkEyes Digital Monitoring Ltd) que, segun su model card, contiene un servicio de despliegue de IA empaquetado como aplicacion FastAPI con soporte para Docker, Hypercorn y ngrok. No se trata de un modelo de lenguaje con pesos publicos en el sentido habitual: el repositorio incluye scripts de despliegue (`deploy.sh`, `reDeploy.sh`, `BAT_API.py`) y pesos en formato `.pt` (PyTorch) bajo la ruta `projectBAT/AI_Models/`, con un tamano aproximado de 3 GB segun la propia model card.
 
-La información pública disponible es extremadamente limitada: no se especifican la arquitectura, el número de parámetros, la licencia, los idiomas soportados ni el pipeline de uso. El repositorio incluye un DOI (10.57967/hf/7062), lo que indica que existe una publicación académica asociada, pero no se ha podido acceder a ella. El tag "region:us" podría sugerir una restricción geográfica o un enfoque en datos de Estados Unidos, aunque no es concluyente.
+El repositorio tiene un tamano total de 9,7 GB y fue creado el 2 de enero de 2025, con una actualizacion posterior. No se especifica arquitectura, numero de parametros, longitud de contexto ni composicion del dataset de entrenamiento. La model card se centra casi exclusivamente en instrucciones de despliegue (instalacion de dependencias del sistema, clonado via git-lfs, ejecucion del servicio en el puerto 8679, publicacion en Docker Hub como imagen privada).
 
-Dada la falta de documentación técnica y la naturaleza gated del modelo, esta ficha se limita a reflejar los datos disponibles y señala explícitamente las carencias de información. No se recomienda su uso en producción sin antes obtener acceso y revisar la documentación interna.
+La relevancia de esta ficha es limitada desde el punto de vista de evaluacion de modelos: no hay informacion tecnica verificable sobre el modelo subyacente, no se han publicado benchmarks y la licencia no esta declarada. Se trata, por tanto, de un artefacto de despliegue propietario mas que de un modelo open source evaluable.
 
 ## Especificaciones tecnicas
 
@@ -16,47 +16,63 @@ Dada la falta de documentación técnica y la naturaleza gated del modelo, esta 
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 9,5 GB, sin detalle de archivos) |
+| Tipos de cuantizacion | no disponible (pesos en `.pt`, ~3 GB) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card indica codigo propietario de HawkEyes AI) |
+| Formato de pesos | PyTorch (`.pt`) alojados via git-lfs en `projectBAT/AI_Models/` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura del modelo, los datos de entrenamiento, el número de tokens procesados o las técnicas de alineación utilizadas (RLHF, DPO, etc.). El tamaño del repositorio (9,5 GB) es compatible con un modelo transformer denso de aproximadamente 7B parámetros en precisión FP16, o con un modelo MoE de menor tamaño, pero esto es una especulación sin base confirmada. El DOI asociado sugiere que existe un paper o documento técnico, pero no se ha podido localizar en la búsqueda web realizada.
+No se proporciona informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no incluye ninguna seccion tecnica de entrenamiento.
+
+El unico detalle tecnico relevante es la infraestructura de servicio: una API FastAPI (`BAT_API.py`) que puede ejecutarse con Hypercorn (2 workers por defecto), exponerse via ngrok y desplegarse en contenedor Docker con deteccion automatica de GPU mediante NVIDIA Container Toolkit. Los pesos (~3 GB) se montan como volumen y no se incluyen en la imagen Docker, que solo empaqueta el codigo de la aplicacion.
 
 ## Capacidades
 
-No se dispone de información verificada sobre las capacidades del modelo. No se conocen tareas específicas para las que haya sido entrenado, ni si soporta generación de texto, código, razonamiento, tool calling, visión u otras modalidades. El nombre "BAT_Master" podría sugerir una relación con detección de murciélagos (bat en inglés), y existe un repositorio de Kitware llamado "batai" sobre detección y clasificación de murciélagos mediante IA y acústica, pero no hay evidencia de que este modelo esté relacionado con ese proyecto. Hasta que se obtenga acceso al repositorio y se revise la documentación, no se pueden confirmar capacidades concretas.
+- No se documentan capacidades especificas del modelo (generacion de texto, razonamiento, codigo, matematicas, vision, etc.).
+- No se menciona soporte de tool calling ni function calling.
+- No se menciona soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- El unico endpoint documentado es `GET /BAT-Main/Status/`, que actua como comprobacion de salud del servicio.
+- La infraestructura soporta ejecucion en CPU y en GPU (via `docker-compose.gpu.yml`), pero no se especifica que tareas realiza el modelo.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos sin información sobre las capacidades del modelo. La falta de especificaciones técnicas y de documentación impide recomendar su aplicación en ningún escenario práctico. Se recomienda contactar con el autor o solicitar acceso en Hugging Face para evaluar su idoneidad.
+- Despliegue de servicio de inferencia en contenedor: el repositorio incluye `Dockerfile` y `docker-compose.yml` listos para construir y arrancar un servicio FastAPI en el puerto 8679, con deteccion automatica de GPU. Adecuado para equipos que quieran replicar el entorno del autor sin instalar dependencias en el host.
+- Publicacion controlada en registro privado: la model card indica explicitamente que, al ser codigo propietario, la imagen debe publicarse en un repositorio privado de Docker Hub. Util para distribucion interna de un servicio de IA dentro de una organizacion.
+- Exposicion temporal via tunel: el comando `ngrok http --domain=market-lenz.ngrok.app 8679` permite exponer el servicio para pruebas o demos sin abrir puertos en el corto plazo.
+- Monitorizacion de salud del servicio: el endpoint `/BAT-Main/Status/` permite integrar comprobaciones de disponibilidad en sistemas de orquestacion o balanceadores.
+- Validacion de infraestructura GPU/CPU: los scripts `docker-run.sh` y `docker-smoke-test.sh` permiten verificar que un host con o sin GPU cumple los requisitos para ejecutar el servicio.
+- Integracion en pipelines CI/CD: los scripts de lint (`lint-docker.sh`) y smoke test (`docker-smoke-test.sh`) pueden incorporarse a un pipeline para validar la imagen antes de desplegarla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de datos sobre MMLU, HumanEval, GSM8K u otras métricas estándar. Tampoco se han encontrado comparativas con modelos similares en la búsqueda web.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información sobre requisitos de hardware. El tamaño del repositorio (9,5 GB) sugiere que el modelo podría requerir al menos 10-12 GB de VRAM para inferencia en FP16, pero esto es una estimación no confirmada. No se conocen opciones de despliegue compatibles (vLLM, llama.cpp, Ollama, TGI, etc.) ni datos de latencia o throughput.
+- VRAM estimada: no disponible. Los pesos ocupan aproximadamente 3 GB en disco, pero se desconoce el consumo en memoria durante la inferencia.
+- GPU recomendadas: no disponible. La model card solo indica que el script `docker-run.sh` detecta automaticamente una GPU NVIDIA con NVIDIA Container Toolkit y activa `docker-compose.gpu.yml`; en caso contrario, ejecuta la configuracion solo CPU.
+- Cabe en GPU de consumo: no disponible (depende del modelo subyacente, no documentado).
+- Opciones de despliegue: FastAPI + Hypercorn (2 workers), Docker / Docker Compose, ngrok para exposicion externa. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado ningún modelo comparable en la misma categoría, dado que se desconoce la naturaleza y el propósito de BAT_Master. La búsqueda web no ha revelado alternativas con las que compararlo.
+No disponible. No se puede comparar con modelos de la misma categoria porque no se especifica la tarea, el tamano ni la arquitectura del modelo subyacente.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated, lo que implica que los usuarios deben compartir su información de contacto y aceptar condiciones. Esto puede limitar su uso en entornos corporativos o de investigación que requieran revisión legal previa.
-- Licencia desconocida: al no especificarse la licencia, no se puede determinar si el uso comercial está permitido. Esto supone un riesgo legal para cualquier implementación en producción.
-- Documentación ausente: no hay información sobre sesgos, alucinaciones, limitaciones de contexto o idioma. Es imposible evaluar los riesgos asociados al uso del modelo.
-- Riesgo de obsolescencia: la última actualización del repositorio es de septiembre de 2026, pero la fecha de creación es de enero de 2025. No se sabe si el modelo se mantiene activamente o si ha sido superado por versiones más recientes.
-- Posible confusión con otros proyectos: el nombre "BAT" y la existencia de proyectos de detección de murciélagos podrían inducir a error. No hay evidencia de que este modelo esté relacionado con dichos proyectos.
+- Ausencia total de informacion tecnica: sin arquitectura, parametros, contexto ni dataset no es posible evaluar el modelo de forma rigurosa.
+- Licencia no declarada: la model card describe el codigo como propietario de HawkEyes AI y recomienda publicar imagenes en repositorios privados, pero no se especifica una licencia formal de uso, lo que impide determinar si el uso comercial esta permitido.
+- Pesos no incluidos en la imagen Docker: cualquiera que descargue la imagen debe ejecutar `git lfs pull` por separado sobre el repositorio, lo que anade un paso manual y dependencia del repositorio original.
+- Dependencia de servicios externos: el flujo documentado usa ngrok con un dominio concreto (`market-lenz.ngrok.app`), lo que introduce una dependencia de un tercero y de una configuracion especifica del autor.
+- Riesgo de alucinacion y sesgos: no evaluable sin informacion sobre el modelo subyacente.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin evidencia de uso o validacion por parte de la comunidad.
+- El DOI asociado (10.57967/hf/7062) identifica el repositorio, no una publicacion tecnica revisada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/HawkEyesAI/BAT_Master
-- Repositorio alternativo (mismo autor, también gated): https://huggingface.co/HawkEyesAI/BAT
-- Proyecto Kitware/batai (detección de murciélagos, no confirmado como relacionado): https://github.com/Kitware/batai
-- Guía de instalación de "Bat AI" (sin relación confirmada): https://www.aibase.com/repos/project/bat
-- Archivo de modelos CivitAI (sin relación confirmada): https://civitaiarchive.com/
+- Repositorio en Hugging Face: https://huggingface.co/HawkEyesAI/BAT_Master
+- DOI: https://doi.org/10.57967/hf/7062
+- Referencia de citacion (BibTeX en la model card): HawkEyes Digital Monitoring Ltd, "BAT_Master (Revision c83273f)", 2025.

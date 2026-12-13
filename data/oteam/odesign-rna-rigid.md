@@ -2,109 +2,102 @@
 
 ## Resumen
 
-ODesign es un modelo de difusión de coordenadas all-atom diseñado para el diseño de interacciones biomoleculares. Desarrollado originalmente por Odin Zhang, Xujun Zhang, Haitao Lin y colaboradores (artículo arXiv:2510.22304), esta variante concreta (`oteam/odesign-rna-rigid`) es una implementación no oficial publicada por el equipo OFoldX. El modelo genera coordenadas de RNA sobre un contexto de receptor rígido y posteriormente asigna la secuencia mediante gRNAde como inverse folder.
+ODesign es un modelo de difusión de coordenadas atomísticas completas para el diseño de interacciones biomoleculares, desarrollado por el equipo Valhalla (The Institute for AI Molecular Design) y publicado por el autor Odin Zhang junto a un amplio equipo académico. El modelo genera estructuras tridimensionales de proteínas, ácidos nucleicos y ligandos en el contexto de un receptor, y posteriormente asigna secuencias o elementos químicos mediante modelos de plegamiento inverso (ProteinMPNN, LigandMPNN, OInvFold y gRNAde según la ruta). La variante `odesign-rna-rigid` que nos ocupa emplea los mismos pesos de generación de esqueleto con contexto de receptor rígido y utiliza gRNAde para la asignación de secuencia de ARN.
 
-La arquitectura combina un trunk tipo Pairformer con 48 bloques, un denoiser de tokens de 24 bloques y un encoder/decoder de átomos de 3 bloques cada uno, sumando 355,687 millones de parámetros en el modelo de generación de coordenadas. El contexto rígido implica que las coordenadas del receptor se mantienen fijas durante la difusión, lo que resulta útil cuando se conoce la estructura del complejo y se quiere diseñar únicamente la cadena de RNA interactuante.
+El modelo aborda el problema del diseño de moléculas que se unen o interactúan con una diana biológica dada, un paso central en el descubrimiento de fármacos y en biología sintética. Frente a enfoques específicos por modalidad, ODesign se plantea como un "modelo del mundo" unificado que cubre proteínas, ADN, ARN y ligandos con una arquitectura compartida de difusión sobre coordenadas y un conjunto de cabezas de asignación intercambiables.
 
-Es relevante porque aborda una de las tareas más difíciles del diseño computacional de biomoléculas: generar ácidos nucleicos funcionales que se unan a dianas proteicas con geometría realista. La variante RNA con contexto rígido se publica junto a otras tres variantes (proteína flexible, proteína rígida, DNA rígida y ligando provisional), todas bajo licencia AGPL-3.0 y dependientes de la librería `ofoldx`.
+La arquitectura combina un trunk tipo Pairformer con 48 bloques, un denoiser de tokens de 24 bloques y codificador/decodificador de átomos de 3 bloques cada uno, sumando 355,717 millones de parámetros en el modelo de generación de coordenadas. El repositorio ocupa 1,4 GB y los pesos se distribuyen en formato safetensors bajo licencia AGPL-3.0, con dependencia de la librería `ofoldx`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión de coordenadas all-atom con trunk Pairformer, token denoiser y encoder/decoder de átomos |
-| Parametros totales | 355,687 M (modelo de generación de coordenadas) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo estructural, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Difusión de coordenadas all-atom con trunk Pairformer y asignación de secuencia/elemento mediante plegamiento inverso |
+| Parametros totales | 355,717 M (modelo de generación de coordenadas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo biológico, no lingüístico) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
-| Single size | 384 |
-| Pair size | 128 |
-| Pairformer blocks | 48 |
-| MSA stages | 4 |
-| Token denoiser blocks | 24 |
-| Atom encoder blocks | 3 |
-| Atom decoder blocks | 3 |
-| Inverse folder (RNA) | gRNAde |
-| Tamano del repositorio | 1,4 GB |
-| Libreria | ofoldx |
+
+Parámetros arquitectónicos adicionales: Single Size 384, Pair Size 128, 48 bloques Pairformer, 4 etapas MSA, 24 bloques en el denoiser de tokens, 3 bloques en el codificador de átomos y 3 en el decodificador de átomos.
 
 ## Arquitectura y entrenamiento
 
-ODesign emplea un esquema de difusión sobre coordenadas atómicas completas. El trunk está formado por 48 bloques Pairformer que procesan representaciones de pares y simples, con 4 etapas de MSA. Sobre esa representación opera un denoiser de tokens de 24 bloques que predice el campo de desplazamiento de las coordenadas, junto con un encoder y un decoder de átomos de 3 bloques cada uno que traducen entre representación de tokens y coordenadas atómicas. El tamaño de las representaciones es de 384 para singles y 128 para pares.
+ODesign es un modelo de difusión sobre coordenadas atómicas que genera estructuras biomoleculares condicionadas por un contexto de receptor. El trunk principal es un Pairformer de 48 bloques que procesa representaciones de pares y simples, alimentado por 4 etapas de procesamiento de MSA. Sobre esa representación opera un denoiser de tokens de 24 bloques y un codificador/decodificador de átomos de 3 bloques cada uno, que produce las coordenadas finales. Tras la generación del esqueleto, un modelo de plegamiento inverso asigna la secuencia o los elementos químicos: ProteinMPNN sin contexto de ligando, LigandMPNN cuando hay átomos de ligando, OInvFold para la ruta de ADN y gRNAde para la ruta de ARN. En esta variante concreta (`odesign-rna-rigid`), el receptor permanece fijo durante la difusión.
 
-El proceso de generación es en dos fases: primero se difunden las coordenadas del polímero (en esta variante, RNA) condicionadas al contexto del receptor, y después un inverse folder asigna la secuencia. En la ruta RNA se utiliza gRNAde como asignador de secuencia. La variante `rigid` mantiene fijas las coordenadas del receptor durante todo el proceso, mientras que la variante `flex` permite que el receptor se mueva. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO (no aplicables en este dominio). El modelo es una implementación no oficial del artículo original, por lo que los detalles completos de entrenamiento deben consultarse en el paper.
+El entrenamiento combina un objetivo de denoising de coordenadas con objetivos auxiliares de reconstrucción de enlaces y distancias. El corpus de entrenamiento son estructuras cristalográficas del PDB publicadas antes del 30 de septiembre de 2021. No se detalla en la información disponible el número total de tokens ni la composición exacta del dataset más allá de esa fuente, ni si se aplicaron etapas de RLHF o DPO (poco habituales en este dominio).
 
 ## Capacidades
 
-- Generación de coordenadas all-atom de cadenas de RNA condicionadas a un complejo receptor.
-- Asignación de secuencia de RNA mediante gRNAde tras la generación de coordenadas.
-- Diseño de novo de polímeros de RNA proporcionando una `PolymerSequence` con residuos desconocidos.
-- Diseño selectivo por posiciones mediante `PositionSelection`, permitiendo elegir qué instancias del complejo se generan.
-- Generación de múltiples candidatos por ejecución (`num_backbones`, `num_sequences`) con control de semilla.
-- Soporte de contexto rígido: las coordenadas del receptor se conservan y solo se generan las del polímero objetivo.
-- Integración con la librería `ofoldx` mediante pipelines (`ofoldx.pipeline("design", ...)`).
-- Composición con inverse folders alternativos (OInvFold para RNA) como pipelines independientes.
-- No soporta tool calling, agentes, visión, audio ni capacidades de lenguaje: es un modelo estructural, no un LLM.
+- Generación de estructuras de ARN en el contexto de un receptor rígido, con asignación de secuencia mediante gRNAde.
+- Diseño de esqueletos proteicos (variantes `protein-flex` y `protein-rigid`) con asignación de secuencia vía MPNN.
+- Generación de ADN con asignación de secuencia mediante OInvFold (variante `dna-rigid`).
+- Diseño provisional de ligandos con predicción de elementos por átomo y logits de enlace (variante `ligand-rigid`).
+- Condicionamiento por contexto de receptor: rígido (posiciones fijas) o flexible (posiciones móviles).
+- Selección de posiciones a diseñar mediante `PositionSelection`, permitiendo diseñar solo ciertas cadenas o instancias.
+- Generación de novo a partir de una `PolymerSequence` con residuos desconocidos.
+- Producción de múltiples candidatos por ejecución (`num_backbones`, `num_sequences`) con control de semilla.
+- Salidas con puntuaciones nombradas del plegador inverso para filtrar candidatos.
+- No soporta tool calling, agentes ni razonamiento multi-step en el sentido de los LLM; es un modelo generativo estructural.
 
 ## Casos de uso
 
-- Diseño de aptámeros de RNA: el modelo puede generar coordenadas de una cadena de RNA que encaje geométricamente en una proteína diana concreta, usando el receptor rígido como contexto y gRNAde para asignar la secuencia final.
-- Diseño de ribozimas y RNA catalítico: partiendo de una estructura de receptor o de un entorno definido, se generan candidatos de RNA cuya secuencia se optimiza después con el inverse folder para plegarse en la geometría propuesta.
-- Ingeniería de RNA regulador (riboswitches): se puede condicionar la generación a un bolsillo proteico concreto para diseñar elementos de RNA que respondan a la presencia de esa proteína.
-- Diseño de RNA guía para sistemas CRISPR: la variante permite explorar geometrías de interacción RNA-proteína Cas y proponer secuencias guía compatibles con el surco de unión.
-- Descubrimiento de interacciones RNA-proteína en biología estructural: dado un complejo parcial, se generan hipótesis de la cadena de RNA faltante para guiar experimentos de cristalografía o cryo-EM.
-- Diseño de terapias basadas en RNA: generación de candidatos de RNA con geometría compatible con una diana terapéutica, para su posterior filtrado por docking y simulación molecular.
-- Aumento de datos para entrenamiento de modelos de estructura: se pueden generar complejos RNA-proteína sintéticos con coordenadas realistas para ampliar datasets de plegamiento.
+- Diseño de aptámeros de ARN: el modelo puede generar esqueletos de ARN que encajen en una cavidad o interfaz de una proteína diana con el receptor fijado, y gRNAde asigna la secuencia; útil para desarrollar sensores o agentes terapéuticos basados en ARN.
+- Descubrimiento de fármacos basados en ARN: generación de motivos de ARN que interactúen con una diana concreta, aprovechando el contexto rígido para mantener la geometría del receptor y reducir el espacio de búsqueda.
+- Biología sintética: diseño de elementos de ARN reguladores (riboswitches, motivos de unión) condicionados por la estructura de la proteína o complejo con la que deben interactuar.
+- Ingeniería de interfaces proteína-ARN: dado un complejo parcial, fijar la proteína y generar candidatos de ARN compatibles con la interfaz, con puntuaciones del plegador inverso para priorizar.
+- Validación computacional previa a experimentos: generar lotes de candidatos con `num_backbones` y `num_sequences`, filtrar por las puntuaciones de gRNAde y seleccionar un subconjunto para síntesis y ensayo.
+- Diseño combinado multi-modalidad: usar las variantes de proteína, ADN y ligando del mismo ecosistema para abordar un complejo que incluya varias modalidades, manteniendo coherencia en la representación estructural.
+- Integración en pipelines de diseño in silico: cargar el modelo mediante `ofoldx.pipeline("design", ...)` y encadenarlo con etapas posteriores de scoring, docking o dinámica molecular.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 355,687 M de parámetros en el modelo de coordenadas y un repositorio de 1,4 GB, la inferencia requiere GPU dedicada; no se especifica el consumo exacto.
-- GPU recomendadas: no disponible. Por el tamaño del modelo y el coste de la difusión all-atom, se espera que requiera GPUs de datacenter (A100, H100) o equivalentes, pero no se confirma en la documentación.
-- Cabeza en GPU de consumo: no disponible. No se confirma compatibilidad con RTX 4090 u otras GPU consumer.
-- Opciones de despliegue: la única vía documentada es la librería `ofoldx` (`pip install ofoldx`) mediante `ofoldx.pipeline("design", ...)`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 355,717 M de parámetros en el modelo de generación de coordenadas, los pesos en precisión completa rondan 1,4 GB, por lo que el consumo de memoria vendrá dominado por las representaciones de pares y MSA y por el tamaño del complejo de entrada, no solo por los pesos.
+- GPU recomendadas: no especificadas por el autor. Por el perfil de memoria de los modelos de estructura biomolecular con trunk Pairformer, se espera que requiera GPU de datacenter (A100, H100) para complejos grandes, aunque no hay confirmación oficial.
+- ¿Cabe en GPU de consumo? No disponible; no se confirma soporte en RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: la vía oficial es la librería `ofoldx` (`pip install ofoldx`) mediante `ofoldx.pipeline("design", model="oteam/odesign-rna-rigid")`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oteam/odesign-rna-rigid | Difusión all-atom + gRNAde | 355,687 M (coordenadas) | no aplica | AGPL-3.0 | Hugging Face (no oficial) |
-| oteam/odesign-dna-rigid | Difusión all-atom + OInvFold | 355,687 M (coordenadas) | no aplica | AGPL-3.0 | Hugging Face (no oficial) |
-| oteam/odesign-protein-rigid | Difusión all-atom + MPNN | 355,687 M (coordenadas) | no aplica | AGPL-3.0 | Hugging Face (no oficial) |
-| oteam/odesign-protein-flex | Difusión all-atom + MPNN | 355,687 M (coordenadas) | no aplica | AGPL-3.0 | Hugging Face (no oficial) |
-| oteam/odesign-ligand-rigid | Difusión all-atom + OInvFold ligando | 355,687 M (coordenadas) | no aplica | AGPL-3.0 | Hugging Face (no oficial, provisional) |
+| ODesign RNA rigid (este) | Difusión all-atom + plegamiento inverso (gRNAde) | 355,717 M (generación) | No aplica | AGPL-3.0 | Hugging Face + `ofoldx` |
+| ODesign protein-flex / protein-rigid | Difusión all-atom + MPNN | 355,717 M (generación) | No aplica | AGPL-3.0 | Hugging Face + `ofoldx` |
+| ODesign dna-rigid | Difusión all-atom + OInvFold | 355,717 M (generación) | No aplica | AGPL-3.0 | Hugging Face + `ofoldx` |
+| ODesign ligand-rigid | Difusión all-atom + asignación de elementos | 355,717 M (generación) | No aplica | AGPL-3.0 | Hugging Face + `ofoldx` |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a alternativas externas de diseño de RNA.
+No se dispone en la información proporcionada de datos de rendimiento frente a alternativas externas (por ejemplo, otros generadores de ARN o modelos de diseño de ácidos nucleicos), por lo que la comparación cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: la model card ha sido redactada por el equipo OFoldX, no por los autores originales de ODesign; los resultados pueden diferir de los del repositorio oficial.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios en red requiere liberar el código fuente derivado, lo que puede ser incompatible con productos propietarios.
-- El contexto rígido no permite reorganización del receptor: si la diana experimenta cambios conformacionales al unirse al RNA, el modelo no los capturará; para esos casos existe la variante flexible de proteína, pero no hay variante RNA flexible publicada.
-- La asignación de secuencia depende de gRNAde, cuyas limitaciones y sesgos se heredan; no se documentan métricas de éxito de plegamiento para las secuencias generadas.
-- Riesgo de geometrías no físicas: como todo modelo de difusión all-atom, puede producir candidatos con clashes estéricos o longitudes de enlace no realistas que requieren validación posterior con herramientas de física molecular.
-- No se documentan sesgos del dataset de entrenamiento ni la distribución de estructuras utilizadas, lo que limita la evaluación de su generalización fuera de las familias de complejos representadas.
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling y no tiene capacidades de razonamiento simbólico.
-- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar su despliegue en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
+- La ruta de ARN depende de gRNAde para la asignación de secuencia; la calidad del diseño final está acotada por ese componente, no solo por la difusión.
+- El contexto rígido impide que el receptor se reorganice durante el diseño, lo que puede producir candidatos poco realistas si la diana presenta flexibilidad conformacional relevante.
+- Los diseños de ligando son explícitamente provisionales: los enlaces, cargas formales e identidades de componentes químicos quedan indeterminados.
+- Riesgo de alucinación estructural: como todo modelo generativo, puede producir geometrías plausibles pero no físicamente realizables; se recomienda validación con métodos físicos o experimentales.
+- Sesgos derivados del PDB: el entrenamiento se limita a estructuras cristalográficas anteriores al 30 de septiembre de 2021, lo que infrarrepresenta clases de moléculas poco cristalizadas y puede sesgar hacia motivos sobrerrepresentados.
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el código derivado y puede ser incompatible con productos propietarios; revisar antes de uso comercial.
+- No se documentan idiomas ni capacidades lingüísticas; no es un modelo de texto.
+- No se han publicado benchmarks en la información disponible, por lo que no es posible evaluar su rendimiento relativo de forma objetiva.
+- Dependencia de la librería `ofoldx` y de su ecosistema para su ejecución; no hay soporte documentado en otros frameworks.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oteam/odesign-rna-rigid
-- Variante proteína flexible: https://huggingface.co/oteam/odesign-protein-flex
-- Variante proteína rígida: https://huggingface.co/oteam/odesign-protein-rigid
-- Variante DNA rígida: https://huggingface.co/oteam/odesign-dna-rigid
-- Variante ligando rígida: https://huggingface.co/oteam/odesign-ligand-rigid
+- Modelo en Hugging Face: https://huggingface.co/oteam/odesign-rna-rigid
 - Paper: https://arxiv.org/abs/2510.22304
 - Repositorio oficial: https://github.com/The-Institute-for-AI-Molecular-Design/ODesign
-- Código de la implementación: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/odesign
-- Documentación de la librería: https://ofoldx.valtech.ai/
+- Código del modelo en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/odesign
+- Librería ofoldx: https://ofoldx.valtech.ai/
 - Guía de pipelines: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
 - Guía de química: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/chemistry/README.md
+- Variante proteína flexible: https://huggingface.co/oteam/odesign-protein-flex
+- Variante proteína rígida: https://huggingface.co/oteam/odesign-protein-rigid
+- Variante ADN rígida: https://huggingface.co/oteam/odesign-dna-rigid
+- Variante ligando rígida: https://huggingface.co/oteam/odesign-ligand-rigid
+- PDB: https://www.rcsb.org/

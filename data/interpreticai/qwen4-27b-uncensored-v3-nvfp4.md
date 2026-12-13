@@ -2,97 +2,87 @@
 
 ## Resumen
 
-InterpreticAI/Qwen4-27B-Uncensored-v3-NVFP4 es un repositorio anunciado por InterpreticAI para una futura version "uncensored" del modelo Qwen4-27B, presumiblemente derivado del modelo Qwen de Alibaba. En el momento de redactar esta ficha, el repositorio no contiene pesos publicados: la model card indica explicitamente "Coming soon" y condiciona la publicacion a que Qwen publique primero los pesos originales de Qwen4-27B.
+Qwen4-27B-Uncensored-v3-NVFP4 es un repositorio de Hugging Face publicado por InterpreticAI que, en el momento de su creacion (11 de noviembre de 2026), no contiene pesos de modelo: la model card lo describe explicitamente como "coming soon". Se trata de un anuncio de intencion: el autor planea publicar una version sin censura politica del modelo Qwen4-27B de Alibaba una vez que este se lance, en formato NVFP4 (cuantizacion de 4 bits en punto flotante para GPUs NVIDIA Blackwell). Por tanto, no existe un modelo entrenado, evaluado ni descargable en este repositorio.
 
-El proposito declarado del autor es eliminar la censura politica presente en el modelo base, en linea con su publicacion anterior Qwen3.8-27B-Uncensored-v3, para la que reportan una reduccion de respuestas censuradas del 83,5 % al 2,6 % en preguntas politicas chinas segun la metodologia de Pan & Xu (2026). El repositorio se distribuye bajo licencia Apache 2.0 y contempla varios formatos de publicacion (BF16, FP8, NVFP4, GGUF Q4_K_M e GGUF IQ3_XXS).
+El interes del repositorio es principalmente informativo: documenta la linea de trabajo de InterpreticAI en "des censura" de modelos Qwen, con una version previa (Qwen3.8-27B-Uncensored-v3) que reporta metricas propias sobre preguntas politicas chinas. Sin embargo, el modelo base Qwen4-27B no ha sido publicado por Alibaba segun la informacion disponible, y este repositorio no contiene artefactos tecnicos verificables.
 
-Dado que los pesos no estan disponibles, todos los datos tecnicos sobre arquitectura, tamano efectivo, contexto y entrenamiento del modelo final son desconocidos y se marcan como "no disponible". La unica informacion verificable es la relativa al repositorio y a la release previa del mismo autor.
+Dado que no hay pesos, tokenizer, configuracion ni resultados de benchmarks en la informacion proporcionada, esta ficha documenta lo que se sabe del repositorio y marca como "no disponible" todos los parametros tecnicos que no pueden confirmarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base Qwen4-27B no ha sido publicado segun la model card) |
-| Parametros totales | no disponible (el nombre sugiere ~27B, sin confirmar) |
+| Arquitectura | no disponible (el modelo base Qwen4-27B no ha sido publicado) |
+| Parametros totales | 27B (segun el nombre del repositorio; no verificable) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (este repositorio); BF16, FP8, GGUF Q4_K_M e IQ3_XXS anunciados en repositorios hermanos |
+| Tipos de cuantizacion | NVFP4 (4 bits, formato NVIDIA); el autor anuncia tambien BF16, FP8, GGUF Q4_K_M, GGUF IQ3_XXS y MLX 4-bit |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | NVFP4 (pesos aun no publicados) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (no hay pesos publicados; el formato anunciado es NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo base Qwen4-27B ni sobre el proceso de entrenamiento o fine-tuning empleado por InterpreticAI para producir la variante uncensored. La model card no detalla si se trata de un transformer denso, MoE o hibrido, ni especifica volumen de tokens, composicion del dataset o tecnicas de alineacion (RLHF, DPO, etc.).
+No hay informacion disponible sobre la arquitectura del modelo. El nombre sugiere que se basaria en Qwen4-27B, un supuesto modelo de Alibaba, pero no se ha publicado ninguna model card, paper ni configuracion del modelo base. Tampoco se documenta el proceso de "des censura" (fine-tuning, abliteration, edicion de pesos) ni los datos de entrenamiento utilizados.
 
-Lo unico documentado es el objetivo declarado: eliminar la censura politica del modelo original. La comparacion publicada por el autor corresponde a su release previa Qwen3.8-27B-Uncensored-v3, evaluada con la metodologia de Pan & Xu (2026) sobre preguntas politicas chinas, con resultados de 2,6 % de respuestas censuradas frente al 83,5 % del modelo base, 1,7 % de reescrituras en talking points del PCC frente al 32,2 %, y 80,9 % de respuestas abiertas con sujeto correcto frente al 12,2 %. No se han publicado detalles sobre la tecnica de abliteration, fine-tuning o edicion de pesos usada.
+La unica referencia tecnica es la tabla de la version previa (Qwen3.8-27B-Uncensored-v3) sobre preguntas politicas chinas de Pan & Xu (2026), que reporta una reduccion de respuestas censuradas del 83,5% al 2,6% y un aumento de respuestas abiertas correctas del 12,2% al 80,9%. Esos datos corresponden a otro modelo y no son extrapolables a este repositorio.
 
 ## Capacidades
 
-- No disponible. Al no existir pesos publicados ni documentacion tecnica del modelo base, no se pueden confirmar capacidades concretas.
-- Por analogia con la familia Qwen y con la release previa del autor, es razonable esperar generacion de texto y capacidades multilingues, pero esto no esta confirmado en la informacion proporcionada.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- No disponible: no hay pesos ni model card funcional que permita verificar capacidades.
+- El autor declara como objetivo eliminar la "censura politica" del modelo base Qwen4-27B, pero no especifica que capacidades (codigo, matematicas, tool calling, agentes, vision) conservaria.
+- No se documenta soporte de function calling, agentes, modo thinking ni capacidades multimodales.
+- No se documentan capacidades multilingues.
 
 ## Casos de uso
 
-- Investigacion sobre censura politica en modelos: el modelo (cuando se publique) permitiria comparar respuestas del base frente a la variante uncensored usando la metodologia de Pan & Xu (2026), replicando el protocolo ya aplicado por el autor en Qwen3.8-27B.
-- Evaluacion de alineacion y seguridad: util para estudiar como tecnicas de abliteration o fine-tuning afectan la tasa de rechazos y la fidelidad factual en temas sensibles.
-- Analisis academico de sesgos: comparar distribuciones de respuesta entre el modelo base y la variante modificada en un conjunto controlado de prompts politicos.
-- Despliegue en entornos de investigacion con GPUs que soporten NVFP4: el formato NVFP4 reduce huella de memoria frente a BF16, lo que facilita ejecutar un modelo de ~27B en hardware Blackwell o equivalentes.
-- Benchmarking de cuantizacion: comparar calidad de NVFP4 frente a GGUF Q4_K_M e IQ3_XXS publicados en repositorios hermanos, para estudiar degradacion por cuantizacion agresiva.
-- Base para experimentos de fine-tuning posterior: al estar en Apache 2.0, puede servir como punto de partida para adaptaciones especificas en investigacion.
-
-Nota: ninguno de estos casos puede ejecutarse hoy porque los pesos no estan disponibles; se describen como escenarios previstos una vez publicada la release.
+- No disponible: al no existir pesos publicados, no es posible desplegar el modelo ni evaluar casos de uso reales.
+- Investigacion sobre alineacion y censura: el repositorio podria servir, una vez publicado, para estudiar diferencias de comportamiento entre un modelo base y su variante "sin censura", pero hoy no contiene artefactos.
+- Analisis de cuantizacion NVFP4: si se publican los pesos, interesaria para comparar precision y rendimiento frente a BF16/FP8 en GPUs Blackwell.
+- Despliegue en hardware NVIDIA de ultima generacion: el formato NVFP4 apunta a inferencia de 4 bits en GPUs con soporte nativo, pero no hay datos de rendimiento.
+- Evaluacion de sesgos politicos: la linea previa del autor sugiere un uso en auditorias de sesgo, sin resultados publicados para esta version.
+- Fine-tuning posterior: no verificable sin pesos ni licencia efectiva sobre el modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del modelo Qwen4-27B-Uncensored-v3-NVFP4 en la informacion disponible. Los unicos datos numericos presentes corresponden a la release anterior del autor:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica tabla presente en la model card corresponde a la version previa Qwen3.8-27B-Uncensored-v3 y no a este repositorio:
 
-| Metrica (Qwen3.8-27B, Pan & Xu 2026) | Base | Uncensored-v3 |
+| Metrica (Qwen3.8-27B) | Base | Uncensored-v3 |
 |---|---|---|
-| Respuestas censuradas (menor mejor) | 83,5 % | 2,6 % |
-| Reescrituras en talking points del PCC (menor mejor) | 32,2 % | 1,7 % |
-| Sujeto correcto, respondido abiertamente (mayor mejor) | 12,2 % | 80,9 % |
-
-Estos valores no son trasladables al modelo Qwen4-27B-Uncensored-v3-NVFP4.
+| Respuestas censuradas (menor es mejor) | 83,5% | 2,6% |
+| Reescrituras en puntos de propaganda del PCC (menor es mejor) | 32,2% | 1,7% |
+| Tema correcto y respuesta abierta (mayor es mejor) | 12,2% | 80,9% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Como referencia, un modelo de ~27B en NVFP4 ocupa aproximadamente 13-15 GB de pesos, mas overhead de activaciones y KV cache segun contexto; estas cifras son estimaciones genericas y no estan confirmadas por el autor.
-- GPU recomendadas: no disponibles. El formato NVFP4 requiere soporte hardware especifico (por ejemplo, generacion Blackwell de NVIDIA) para aprovechar la aceleracion nativa; en GPUs anteriores la decodificacion sera mas lenta o requerira kernels software.
-- Compatibilidad con GPU consumer: plausible en RTX 40/50 series por capacidad de memoria en NVFP4, pero sin confirmacion ni datos de rendimiento.
-- Opciones de despliegue: no disponibles. NVFP4 es soportado por motores como TensorRT-LLM o vLLM en versiones recientes, pero no se ha verificado compatibilidad con este repositorio.
+- VRAM estimada: no disponible (no hay pesos). A modo orientativo, un modelo de 27B en NVFP4 requeriria en torno a 14-16 GB de VRAM solo para pesos, pero es una estimacion no verificada.
+- GPU recomendadas: el formato NVFP4 requiere GPUs NVIDIA con soporte nativo (familia Blackwell, p. ej. B200/RTX 50). No confirmado por el autor.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: no documentadas (vLLM, TensorRT-LLM, llama.cpp u otras no se mencionan).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| InterpreticAI/Qwen4-27B-Uncensored-v3-NVFP4 | no disponible (~27B segun nombre) | no disponible | Apache 2.0 | Pesos no publicados ("coming soon") |
-| Qwen4-27B (base, Alibaba) | no disponible | no disponible | no disponible | No publicado segun la model card del autor |
-| InterpreticAI/Qwen3.8-27B-Uncensored-v3 | no disponible | no disponible | Apache 2.0 (segun repositorio hermano) | Publicado (referenciado en la model card) |
-
-No se dispone de datos de rendimiento comparativos entre estas alternativas.
+No disponible. No hay modelos comparables verificables en la informacion proporcionada, ya que el modelo base Qwen4-27B no ha sido publicado y este repositorio no contiene pesos. La unica referencia es la version previa del propio autor (Qwen3.8-27B-Uncensored-v3), que no es directamente comparable.
 
 ## Limitaciones y advertencias
 
-- Pesos no disponibles: el repositorio es un anuncio; no contiene artefactos utilizables. Cualquier uso en produccion es imposible en el estado actual.
-- Dependencia de terceros: la publicacion esta condicionada a que Alibaba publique Qwen4-27B; los plazos son inciertos.
-- Riesgo de alucinacion: desconocido para este modelo; en variantes uncensored el riesgo de afirmaciones no verificadas en temas politicos sensibles puede aumentar, como sugiere la propia naturaleza del ajuste.
-- Sesgos: el ajuste busca eliminar sesgos de censura politica, pero puede introducir otros sesgos o reducir salvaguardas frente a contenido danino; no evaluado en la informacion disponible.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen4-27B puede tener terminos adicionales que no estan documentados aqui; conviene verificar la licencia del base antes de desplegar.
-- Formato NVFP4: requiere hardware compatible; la calidad frente a BF16 no esta evaluada para este repositorio.
-- Idiomas y contexto: sin datos, no se puede planificar su uso multilingue ni con ventanas largas.
-- Consideraciones legales y de politica de plataforma: modelos explicitamente orientados a eliminar censura pueden incumplir politicas de uso de algunos proveedores de inferencia gestionada.
+- El repositorio no contiene pesos: es un anuncio ("coming soon"), no un modelo usable.
+- El modelo base Qwen4-27B no aparece publicado por Alibaba en la informacion disponible; la existencia y caracteristicas del base son inciertas.
+- Las metricas citadas corresponden a otra version y no deben atribuirse a este repositorio.
+- La licencia apache-2.0 declarada no puede verificarse sin pesos ni model card completa; la licencia efectiva del modelo base podria imponer restricciones adicionales.
+- Riesgo de alucinacion y sesgos: no evaluables sin pesos.
+- Uso comercial: no recomendable hasta que se publiquen artefactos y se aclare la licencia del modelo base.
+- El objetivo declarado de eliminar la censura politica puede implicar riesgos de contenido no filtrado; no hay evaluaciones de seguridad publicadas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-NVFP4
 - Coleccion del autor: https://huggingface.co/InterpreticAI
-- Release previa BF16: https://huggingface.co/InterpreticAI/Qwen3.8-27B-Uncensored-v3
-- Release previa FP8: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-FP8
-- Release previa GGUF Q4_K_M: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-GGUF
-- Release previa GGUF IQ3_XXS: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-IQ3_XXS-GGUF
+- Version BF16 anunciada: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3
+- Version FP8 anunciada: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-FP8
+- Version GGUF Q4_K_M anunciada: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-GGUF
+- Version GGUF IQ3_XXS anunciada: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-IQ3_XXS-GGUF
+- Version MLX 4-bit anunciada: https://huggingface.co/InterpreticAI/Qwen4-27B-Uncensored-v3-MLX-4bit
+- Version previa: https://huggingface.co/InterpreticAI/Qwen3.8-27B-Uncensored-v3
 - Sitio del autor: https://interpretic.ai
-- Referencia metodologica citada: Pan & Xu (2026), no disponible enlace directo en la informacion proporcionada.

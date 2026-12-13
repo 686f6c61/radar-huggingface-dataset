@@ -2,92 +2,108 @@
 
 ## Resumen
 
-LLMLingua-2 XLM-R Large con almacenamiento FP16 es un empaquetado nativo para Transformers del checkpoint LLMLingua-2 XLM-R Large de Microsoft, publicado por el usuario strangelab. No se trata de un modelo generativo, sino de un clasificador de tokens (token-classification) entrenado para comprimir prompts: recibe un texto de entrada y decide que tokens son prescindibles, de modo que un LLM posterior pueda procesar la version comprimida con menos coste y latencia. El modelo base es microsoft/llmlingua-2-xlm-roberta-large-meetingbank, y esta variante se limita a reducir el peso de descarga mediante almacenamiento en FP16.
+`strangelab/llmlingua-2-xlm-roberta-large-meetingbank-fp16-storage` es un paquete nativo de Transformers del checkpoint XLM-R Large de LLMLingua-2 de Microsoft, reempaquetado por Strange Lab con almacenamiento FP16 en la mayoria de matrices de pesos. No es un modelo generativo: es un clasificador de tokens (token-classification) que actua como compresor de prompts, seleccionando que tokens de una entrada larga deben conservarse para reducir su longitud antes de enviarla a un LLM. El modelo base es `microsoft/llmlingua-2-xlm-roberta-large-meetingbank`, entrenado sobre el dataset MeetingBank para la tarea de compresion supervisada.
 
-La arquitectura subyacente es XLM-RoBERTa large, un transformer encoder multilingue con 558.945.282 parametros. El cambio principal de este repositorio es el formato de los pesos: la descarga pasa de 2,24 GB a 1,12 GB porque la mayoria de las matrices usan FP16, mientras que el clasificador y los tensores pequenos conservan el dtype original. El cargador estandar de LLMLingua en CPU sigue calculando en float32, por lo que la compresion resultante es practicamente identica a la del checkpoint original.
+La relevancia practica de este reempaquetado es el tamano: la descarga de pesos baja de 2,24 GB a 1,12 GB manteniendo, segun el autor, texto comprimido identico al original en 404 de 408 pares pasaje/tasa de compresion en un panel multilingue de siete idiomas. Esto permite ejecutar la compresion de prompts en CPU de forma local, sin GPU, en aplicaciones que ya dependen del compresor XLM-R Large.
 
-Es relevante ahora porque la compresion de prompts es una palanca directa de ahorro en pipelines RAG y de agentes con contexto largo. Este paquete permite desplegar LLMLingua-2 en CPU con la mitad de ancho de banda de descarga y sin necesidad de codigo remoto (`trust_remote_code: False`), lo que simplifica su integracion en entornos con restricciones de red o de seguridad.
+El modelo tiene 558.945.282 parametros y se distribuye bajo licencia MIT. La inferencia se realiza a traves de la libreria `llmlingua` (version 0.2.2 en las pruebas del autor), que carga los pesos y ejecuta el calculo en float32 aunque el almacenamiento sea FP16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa large (transformer encoder) para token-classification |
+| Arquitectura | XLM-RoBERTa Large con cabeza de clasificacion de tokens (token classification para compresion de prompts) |
 | Parametros totales | 558.945.282 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (depende de la configuracion de XLM-R; no se especifica en la informacion) |
-| Tipos de cuantizacion | almacenamiento FP16 en la mayoria de matrices; clasificador y tensores pequenos en dtype original; computo en float32 con el cargador CPU de LLMLingua |
-| Idiomas soportados | no disponible (el checkpoint base XLM-R es multilingue; la model card no detalla la lista) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (depende de la configuracion de XLM-RoBERTa Large y del troceado de LLMLingua) |
+| Tipos de cuantizacion | Almacenamiento FP16 en la mayoria de matrices; clasificador y tensores pequenos no matriciales conservan el dtype de origen; calculo en float32 con el cargador CPU estandar de LLMLingua |
+| Idiomas soportados | no disponible como lista explicita; validado en siete idiomas en el panel de pruebas del autor (SQuAD y XQuAD) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Tamano del repo | 1,1 GB (descarga de pesos: 1,12 GB frente a 2,24 GB del original) |
-| Pipeline | token-classification |
-| Libreria | transformers (probado con 4.57.6) |
-| Modelo base | microsoft/llmlingua-2-xlm-roberta-large-meetingbank |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder XLM-RoBERTa large adaptado a una tarea de etiquetado de tokens: cada token del prompt recibe una prediccion sobre si debe conservarse o eliminarse. LLMLingua-2 reformula la compresion de prompts como clasificacion de tokens supervisada con datos destilados de un modelo mayor, en lugar del enfoque de perplexity usado en LLMLingua-1. El checkpoint base esta especializado en el dominio MeetingBank, segun indica su nombre.
+La arquitectura subyacente es XLM-RoBERTa Large, un transformer encoder multilingue, sobre el que se anade una cabeza de clasificacion de tokens. En LLMLingua-2 el modelo se entrena como clasificador binario por token (conservar o descartar) para la compresion de prompts, en lugar del enfoque generativo de la primera version. El checkpoint de origen es `microsoft/llmlingua-2-xlm-roberta-large-meetingbank`, entrenado sobre MeetingBank, segun indica el nombre del checkpoint base.
 
-Esta variante no reentrena ni modifica la arquitectura: solo cambia el almacenamiento de pesos a FP16 para reducir el tamano de descarga. Segun la model card, el texto comprimido coincidio con el del XLM-R original en 404 de 408 comparaciones de pasaje y tasa, en siete idiomas, sin perder ningun span de respuesta que el modelo original retuviera. Ambas pruebas se hicieron con LLMLingua 0.2.2 en CPU a tasas de compresion de 0,4 y 0,65. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion exacta del dataset en la informacion proporcionada.
+Este reempaquetado no reentrena ni modifica la logica del modelo: cambia el almacenamiento de pesos a FP16 para reducir el tamano de descarga y mantiene el clasificador y los tensores no matriciales en su dtype original. El cargador estandar de LLMLingua en CPU realiza el calculo en float32. El autor documenta que el resultado de compresion es identico al stock en 404 de 408 comparaciones de pasaje y tasa de compresion, y que no se perdio ningun span de respuesta retenido por el modelo original en ese panel. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF o DPO, ya que se trata de un modelo de clasificacion y no generativo.
 
 ## Capacidades
 
-- Compresion de prompts: elimina tokens redundantes de un texto conservando la informacion relevante, con una tasa de compresion configurable (por ejemplo, 0,65).
-- Clasificacion de tokens a nivel de palabra/subpalabra para decidir que fragmentos mantener.
-- Funcionamiento en CPU: el cargador estandar de LLMLingua calcula en float32, sin requerir GPU.
-- Multilingue: el checkpoint base XLM-R es multilingue y la validacion de la model card cubre siete idiomas.
-- Integracion con LLMLingua 0.2.2 mediante `PromptCompressor` con `use_llmlingua2=True`.
-- No soporta generacion de texto, tool calling, razonamiento multi-paso ni capacidades de vision o audio: es exclusivamente un componente de preprocesado.
+- Compresion de prompts multilingue: reduce la longitud de entradas largas seleccionando tokens informativos, con tasas de compresion configurables (probadas 0.4, 0.65 y 0.35 con reserva de digitos).
+- Clasificacion de tokens: salida por token que indica que fragmentos conservar.
+- Ejecucion en CPU: disenado para funcionar sin GPU mediante el cargador de LLMLingua.
+- Soporte de `force_reserve_digit`: opcion para preservar identificadores numericos (numeros de PR, IDs) durante la compresion.
+- Integracion con la API `PromptCompressor` de la libreria `llmlingua` (`compress_prompt`).
+- No genera texto, no razona, no hace tool calling ni soporta agentes por si mismo; es un componente de preprocesado.
 
 ## Casos de uso
 
-- Reduccion de coste en pipelines RAG: comprimir los fragmentos recuperados antes de enviarlos al LLM generador, recortando tokens de entrada y coste por llamada sin perder los spans de respuesta relevantes.
-- Atencion al cliente con contexto largo: comprimir historiales de conversacion multi-turno antes de pasarlos al modelo de respuesta, manteniendo los datos clave del cliente y reduciendo la ventana consumida.
-- Agentes con memoria: condensar el estado acumulado de un agente (observaciones, resultados de herramientas) antes de cada paso, para que quepa en el contexto del LLM sin truncar informacion critica.
-- Procesamiento de actas y reuniones: dado el entrenamiento en MeetingBank, es adecuado para comprimir transcripciones y resumenes de reuniones antes de tareas de extraccion o resumen.
-- Despliegue en entornos sin GPU: al ejecutarse en CPU con pesos FP16, permite incorporar compresion de prompts en servidores modestos o contenedores sin acelerador.
-- Reduccion de ancho de banda en despliegues distribuidos: la descarga de 1,12 GB frente a 2,24 GB facilita el empaquetado en imagenes Docker y el arranque en frio en entornos con red limitada.
-- Preprocesado en pipelines de evaluacion: comprimir conjuntos de prompts de forma reproducible (SQuAD, XQuAD) para medir el impacto de la compresion en la calidad de respuesta.
+- Reduccion de coste de tokens en produccion: insertar el compresor antes de la llamada al LLM para recortar prompts largos y bajar el gasto por token, ejecutandolo en CPU junto al servicio.
+- RAG con contexto extenso: comprimir los fragmentos recuperados antes de montar el prompt final, manteniendo los spans relevantes y reduciendo la ventana consumida.
+- Despliegue en entornos sin GPU: al ejecutarse en CPU con 1,12 GB de pesos, encaja en contenedores o servidores sin acelerador, a diferencia del checkpoint stock de 2,24 GB.
+- Preprocesado de documentacion tecnica: comprimir notas de release, changelogs o documentacion antes de pasarlas a un modelo generativo, con la opcion de reservar digitos para no perder numeros de version o de PR.
+- Aplicaciones multilingues: comprimir prompts en varios idiomas aprovechando el encoder XLM-R, validado en siete idiomas en el panel del autor.
+- Sustitucion directa del compresor XLM-R Large de Microsoft en pipelines existentes: al ser un paquete nativo de Transformers compatible con la API de LLMLingua, se puede cambiar el `model_name` sin reescribir la logica de compresion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica aportada es la comparacion de fidelidad con el checkpoint original: coincidencia en 404 de 408 comparaciones de pasaje y tasa en siete idiomas, con tasas de 0,4 y 0,65, sin perdida de spans de respuesta respecto al modelo original.
+Datos declarados por el autor (no verificados de forma independiente):
+
+| Metrica | Valor |
+|---|---|
+| Descarga de pesos (GB) | 1,12 |
+| Descarga de pesos de referencia, stock (GB) | 2,24 |
+| Pares pasaje/tasa con texto comprimido identico al stock | 404 / 408 |
+| Tasas de compresion probadas | 0,4 y 0,65 |
+| IDs de PR presentes, tasa 0,4 por defecto | 72 / 96 |
+| IDs de PR presentes, tasa 0,4 con `force_reserve_digit` | 90 / 96 |
+| IDs de PR presentes, tasa 0,35 con `force_reserve_digit` | 86 / 96 |
+| Tokens de entrada originales (cl100k_base) | 2.030 |
+| Tokens de salida, tasa 0,4 por defecto | 879 |
+| Tokens de salida, tasa 0,4 con reserva de digitos | 903 |
+| Tokens de salida, tasa 0,35 con reserva de digitos | 813 |
+
+El panel multilingue cubre SQuAD y XQuAD en siete idiomas. En la prueba de identificadores se usaron 96 numeros de PR de las notas de release de uv 0.13.15 a 0.13.8, en tres grupos de 32 lineas. La prueba de IDs solo comprueba la presencia del numero como palabra separada, no que la descripcion permanezca asociada al ID correcto.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el flujo documentado usa `device_map="cpu"`.
-- Memoria RAM: el repo pesa 1,1 GB y los pesos se cargan en float32 para el computo, por lo que conviene reservar en torno a 2-3 GB de RAM para el proceso.
-- GPU recomendadas: no aplica para el flujo documentado; cualquier GPU con suficiente memoria podria alojar el modelo, pero no se documenta ese escenario.
-- Cabe en cualquier equipo de consumo: el modelo esta pensado para CPU.
-- Opciones de despliegue: libreria `llmlingua` 0.2.2 con `transformers` 4.57.6 y `sentencepiece`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM: no requiere GPU; el calculo se hace en CPU en float32.
+- Memoria RAM: no especificada por el autor; como referencia, el checkpoint stock ocupa 2,24 GB en disco y este 1,12 GB, por lo que la huella en memoria es del orden de unos pocos GB incluyendo el runtime de PyTorch.
+- GPU: opcional; el ejemplo del autor usa `device_map="cpu"`.
+- Cabe en cualquier equipo consumer: si, al ejecutarse en CPU.
+- Despliegue: libreria `llmlingua` 0.2.2 con `transformers` 4.57.6 y `sentencepiece`; no se documentan integraciones con vLLM, TGI u Ollama (no es un modelo generativo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| strangelab/llmlingua-2-xlm-roberta-large-meetingbank-fp16-storage | 558.945.282 | no disponible | Compresion de prompts (token-classification) | MIT | Hugging Face, 26 descargas |
-| microsoft/llmlingua-2-xlm-roberta-large-meetingbank | mismo checkpoint base | no disponible | Compresion de prompts | MIT (segun el modelo base) | Hugging Face |
-| LLMLingua-1 (basado en perplexity) | no disponible | no disponible | Compresion de prompts sin entrenamiento supervisado | MIT | Repositorio de Microsoft |
+| Modelo | Parametros | Almacenamiento | Funcion | Licencia |
+|---|---|---|---|---|
+| strangelab/llmlingua-2-xlm-roberta-large-meetingbank-fp16-storage | 558.945.282 | FP16, 1,12 GB | Compresion de prompts (XLM-R Large) | MIT |
+| microsoft/llmlingua-2-xlm-roberta-large-meetingbank | 558.945.282 | dtype original, 2,24 GB | Compresion de prompts (XLM-R Large) | MIT |
+| LLMLingua-2 variante mBERT | no disponible en la informacion | no disponible | Compresion de prompts multilingue | MIT |
+| LLMLingua (v1, generativo) | no disponible en la informacion | no disponible | Compresion de prompts | MIT |
 
-La diferencia practica frente al checkpoint de Microsoft es el tamano de descarga (1,12 GB frente a 2,24 GB) con una fidelidad de compresion casi identica segun la model card. Frente a LLMLingua-1, LLMLingua-2 sustituye la seleccion por perplexity por un clasificador supervisado, lo que segun el paper reduce la latencia de compresion.
+La comparacion directa disponible es con el checkpoint stock de Microsoft, del que este paquete es una version con almacenamiento FP16 y misma funcionalidad declarada. No se aportan datos de comparacion con otras variantes de LLMLingua-2 en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un LLM: no genera texto ni responde preguntas; solo etiqueta tokens para comprimir prompts.
-- La validacion de fidelidad se limita a 408 comparaciones en siete idiomas y dos tasas de compresion; no cubre todos los dominios ni tasas.
-- El checkpoint base esta especializado en MeetingBank; su comportamiento en otros dominios (codigo, textos tecnicos, conversaciones) no esta documentado.
-- La lista de idiomas soportados no se detalla en la model card, aunque el modelo base XLM-R es multilingue.
-- Riesgo de eliminar informacion relevante si se usan tasas de compresion agresivas; la model card solo valida 0,4 y 0,65.
-- El computo en float32 con el cargador CPU implica que el ahorro de FP16 afecta al almacenamiento y a la descarga, no necesariamente a la memoria en tiempo de ejecucion.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del checkpoint base de Microsoft.
-- Repositorio con muy poca traccion (26 descargas, 0 likes) y sin mantenimiento documentado; no hay garantias de soporte.
+- No es un modelo generativo: no responde preguntas ni produce texto; solo selecciona tokens para comprimir.
+- La prueba de IDs no verifica que la descripcion quede asociada al numero correcto, solo la presencia del numero como palabra separada.
+- Con `rate=1.0` ambos checkpoints unieron oraciones adyacentes en 3 fronteras de chunk en una prueba de 250 oraciones; si se necesita el texto original, hay que evitar la compresion.
+- La identidad de texto comprimido con el stock se valido en 404 de 408 pares, no en el 100 %; existen diferencias en 4 casos.
+- Los resultados de benchmarks son declarados por el autor y estan marcados como no verificados.
+- No se documentan sesgos especificos; al derivar de XLM-R entrenado sobre MeetingBank, puede heredar sesgos del corpus de origen.
+- La licencia MIT permite uso comercial, pero conviene revisar las condiciones del modelo base de Microsoft.
+- El rendimiento en idiomas distintos de los siete probados no esta documentado.
+- Depende de versiones concretas de `llmlingua` (0.2.2) y `transformers` (4.57.6); cambios de version pueden alterar el comportamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/llmlingua-2-xlm-roberta-large-meetingbank-fp16-storage
+- Modelo en Hugging Face: https://huggingface.co/strangelab/llmlingua-2-xlm-roberta-large-meetingbank-fp16-storage
 - Checkpoint base: https://huggingface.co/microsoft/llmlingua-2-xlm-roberta-large-meetingbank/tree/ebaba9b0e874dadd3003ffcff828e4397e568089
-- Paper de LLMLingua-2: https://arxiv.org/abs/2403.12968
+- Paper LLMLingua-2: https://arxiv.org/abs/2403.12968
 - SQuAD: https://rajpurkar.github.io/SQuAD-explorer/
 - XQuAD: https://github.com/google-deepmind/xquad
+- Notas de release de uv 0.13.15: https://github.com/astral-sh/uv/releases/tag/0.13.15
+- Informe de chunking upstream: https://github.com/microsoft/LLMLingua/issues/270
+- Mediciones y limitaciones del autor: https://huggingface.co/strangelab/llmlingua-2-xlm-roberta-large-meetingbank-fp16-storage/blob/6a772a1653b9e01a846831bd32734682dc7628ef/README.md

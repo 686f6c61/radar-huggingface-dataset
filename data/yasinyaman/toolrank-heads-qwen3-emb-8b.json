@@ -43,31 +43,5 @@
   "renamed_to": "yasinyaman/callbus-heads-qwen3-emb-8b",
   "renamed_at": "2026-11-13T08:40:48.283Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen3-Embedding-8B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3-Embedding-8B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen3-Embedding",
-      "url": "https://github.com/QwenLM/Qwen3-Embedding",
-      "snippet": "The Qwen3 Embedding model series is the latest proprietary model of the Qwen family, specifically designed for text embedding and ranking tasks. Building upon the dense foundational models of the Qwen3 series, it provides a comprehensive range of text embeddings and reranking models in various sizes (0.6B, 4B, and 8B). This series inherits the exceptional multilingual capabilities, long-text ..."
-    },
-    {
-      "title": "Qwen3 Technical Report - arXiv.org",
-      "url": "https://arxiv.org/html/2505.09388v1",
-      "snippet": "The Qwen3 series includes models of both dense and Mixture-of-Expert (MoE) architectures, with parameter scales ranging from 0.6 to 235 billion. A key innovation in Qwen3 is the integration of thinking mode (for complex, multi-step reasoning) and non-thinking mode (for rapid, context-driven responses) into a unified framework."
-    },
-    {
-      "title": "Qwen/Qwen3-8B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3-8B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen3: Qwen3 is the large language model series ...",
-      "url": "https://github.com/QwenLM/Qwen3",
-      "snippet": "Qwen3-Instruct-2507 is the updated version of the previous Qwen3 non-thinking mode, featuring the following key enhancements: Significant improvements in general capabilities, including instruction following, logical reasoning, text comprehension, mathematics, science, coding and tool usage."
-    }
-  ]
+  "sources": []
 }

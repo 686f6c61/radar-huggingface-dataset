@@ -2,111 +2,94 @@
 
 ## Resumen
 
-`Jinyan0924/qwen_robotics_nav_policy` es una política de navegación robótica de tipo vision-language-action (VLA) construida sobre `Qwen/Qwen2.5-VL-3B-Instruct`. Recibe como entrada hasta seis imágenes de la cámara frontal separadas por un segundo, opcionalmente las posiciones pasadas del robot, y un objetivo expresado como coordenadas (x, y) en el sistema de referencia del robot o como instrucción de texto. Devuelve la siguiente trayectoria de 2 metros como 8 waypoints espaciados 0,25 m, sin prescribir velocidad.
+qwen_robotics_nav_policy es una política de navegación visual-lenguaje-acción (VLA) publicada en Hugging Face por el usuario Jinyan0924. El modelo recibe como entrada las últimas imágenes de la cámara frontal de un robot y un objetivo de navegación (coordenadas o instrucción en lenguaje natural) y devuelve los siguientes 2 m de trayectoria como 8 waypoints en el plano. Está construido sobre Qwen2.5-VL-3B-Instruct mediante adaptadores LoRA y una cabeza de regresión de acciones, y se entrena por imitación sobre datos abiertos de navegación.
 
-El modelo añade al VLM base un adaptador LoRA de rango 16 (alpha 32) sobre las proyecciones de atención y MLP del modelo de lenguaje, con 29,9 M de parámetros entrenables, más una cabeza de regresión de 9,7 M de parámetros. El codificador visual permanece congelado. Se entrenó por imitación sobre 1,11 M de fotogramas (79 horas) procedentes de EgoWalk, casas simuladas HSSD, RoboSense y CODa. El repositorio ocupa 12,7 GB y se publica bajo licencia `qwen-research`, restringida a uso de investigación y no comercial.
+El repositorio contiene dos líneas de trabajo diferenciadas. La primera es un baseline de política de navegación (`e1_all_sqrt`) basado en Qwen2.5-VL-3B con LoRA de rango 16 y una cabeza MLP de 9,7 M de parámetros, entrenado sobre 1,11 M de fotogramas (79 horas) procedentes de EgoWalk, HSSD, RoboSense y CODa. La segunda es un modelo de preentrenamiento de predicción de fotograma final (`ff3_lora4b_dedup`), construido sobre Qwen3.5-4B-Base con LoRA de rango 32, que predice movimiento a partir de fotogramas pasados y un fotograma 5 s en el futuro.
 
-Es relevante sobre todo por su carácter de artefacto de investigación abierto: el autor lo publica de forma transparente como un primer entrenamiento incompleto, con checkpoints intermedios, código de conversión de datos y una suite de evaluación auditada. El run principal `e1_all_sqrt` se detuvo en el paso 12.000 de 69.400 y quedó relegado a baseline tras comprobarse que toma el objetivo por un canal numérico lateral e ignora el texto del prompt.
+Es relevante ahora porque ejemplifica el patrón de adaptación de modelos VLM generales a tareas robóticas concretas mediante LoRA y cabezas de acción, con publicación transparente de checkpoints intermedios y resultados negativos. El autor advierte explícitamente de que se trata de un primer entrenamiento inacabado, solo para investigación y no probado en seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen2.5-VL) con adaptador LoRA y cabeza de regresion de acciones |
-| Parametros totales | Modelo base de 3B (congelado en el codificador visual); 39,6 M entrenables (29,9 M LoRA rango 16 alpha 32 + 9,7 M cabeza de accion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible; la entrada admite hasta 6 imagenes frontales separadas 1 s |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos safetensors en precision original) |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-research (`license: other`), solo investigacion, no comercial |
-| Formato de pesos | safetensors (adaptador LoRA) + `head.pt` (PyTorch) + `config.json` |
-| Tamano del repositorio | 12,7 GB |
-| Entrada | Hasta 6 imagenes (redimensionadas a ~336 x 336 pixeles de area), posiciones pasadas opcionales, objetivo (x, y) en metros |
-| Salida | 8 waypoints (x, y) espaciados 0,25 m |
-| Pipeline declarado | robotics |
+| Arquitectura | VLM transformer (Qwen2.5-VL-3B-Instruct) con LoRA y cabeza de regresión MLP; variante de predicción sobre Qwen3.5-4B-Base |
+| Parametros totales | 3B (modelo base Qwen2.5-VL-3B-Instruct); variante ff3 sobre Qwen3.5-4B-Base |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (prompts de entrenamiento en inglés) |
+| Licencia | qwen-research (uso solo de investigación, no comercial) |
+| Formato de pesos | safetensors (adaptadores LoRA), head.pt (cabeza de acción), config.json |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de Qwen2.5-VL-3B-Instruct como columna vertebral multimodal. Sobre ella se entrena un adaptador LoRA de rango 16 con alpha 32 aplicado a las proyecciones de atención y MLP del modelo de lenguaje (29,9 M de parámetros), junto con una cabeza de regresión específica de 9,7 M de parámetros que produce directamente los 8 waypoints. El codificador visual queda congelado durante todo el entrenamiento. El objetivo es puramente de imitación: regresar la trayectoria registrada a partir de las imágenes, las posiciones pasadas y el prompt.
+La política principal parte de Qwen2.5-VL-3B-Instruct con el codificador visual congelado. Se entrenan únicamente adaptadores LoRA de rango 16 (alpha 32) sobre las proyecciones de atención y MLP del modelo de lenguaje, con 29,9 M de parámetros, más una cabeza de regresión de 9,7 M de parámetros que produce 8 waypoints (x, y) espaciados 0,25 m. El objetivo es de imitación: regresar la trayectoria grabada a partir de hasta 6 imágenes de cámara frontal separadas 1 s, posiciones pasadas opcionales y un prompt con el objetivo. Los datos suman 1,11 M de fotogramas y 79 horas: EgoWalk (905 k fotogramas de personas caminando), HSSD (159 k, casas simuladas), RoboSense (26 k) y CODa (20 k), con muestreo proporcional a la raíz cuadrada del tamaño de cada fuente (aproximadamente 58/24/10/8 %). La optimización usa AdamW, batch 16, learning rate 1e-4 para LoRA y 3e-4 para la cabeza, 500 pasos de warm-up y decaimiento coseno sobre 69.400 pasos, en una H100 a unos 4,8 s por paso.
 
-Los datos suman 1,11 M de fotogramas y 79 horas: EgoWalk (905.000 fotogramas, personas caminando), casas simuladas HSSD (159.000), RoboSense (26.000) y CODa (20.000), usando solo las particiones de entrenamiento. El muestreo entre fuentes es proporcional a la raíz cuadrada del tamaño de cada una, lo que da una mezcla aproximada de 58 / 24 / 10 / 8 %. Los prompts incluyen objetivos puntuales de 4 a 20 m a lo largo de la trayectoria registrada y, en EgoWalk, también sus objetivos en lenguaje natural. La optimización usa AdamW, batch 16, tasa de aprendizaje 1e-4 para el LoRA y 3e-4 para la cabeza, 500 pasos de calentamiento y decaimiento coseno a lo largo de 69.400 pasos, sobre una única H100 a unos 4,8 s por paso.
-
-Como innovación relevante, el autor documenta una segunda etapa denominada *final-frame pretraining* (carpetas que empiezan por `ff`), que combina fotogramas pasados con el fotograma situado 5 segundos por delante para predecir movimiento. La carpeta `ff0_e2e_test` es solo una prueba de pipeline de 500 pasos, no un modelo utilizable.
+La variante de predicción de fotograma final (`ff3_lora4b_dedup`) usa Qwen3.5-4B-Base con LoRA de rango 32 y cabeza MLP, entrenada sobre 49.391 muestras de movimiento deduplicadas del dataset qwen_robotics_nav_pretrain_dedup. Su entrada son 5 fotogramas pasados a 1 Hz, el fotograma actual y el fotograma 5 s en el futuro, más una frase indicando quién lleva la cámara (humano o robot); su salida son 10 posiciones a 0,5 s. Requiere el fotograma futuro, por lo que es un modelo de preentrenamiento o predicción, no una política embarcada. El autor documenta que el baseline `e1_all_sqrt` tomaba el objetivo de un canal numérico lateral e ignoraba el texto del prompt, por lo que se conserva solo como referencia.
 
 ## Capacidades
 
-- Navegación punto a punto en interiores: dado un objetivo (x, y) en el marco del robot, produce una trayectoria local de 2 m en 8 waypoints.
-- Entrada visual multi-fotograma: consume hasta 6 imágenes frontales separadas 1 s, lo que aporta información de movimiento.
-- Consumo de posiciones pasadas del robot como entrada opcional, además de las imágenes.
-- Salida geométrica lista para un planificador local: waypoints espaciados por distancia (0,25 m), no por tiempo, por lo que no impone velocidad.
-- Acepta instrucciones de texto como objetivo ("Walk to the glass door on the left."), aunque el run `e1_all_sqrt` detenido en el paso 12.000 no las utiliza de forma efectiva.
-- Dataset de evaluación asociado de 150 escenarios auditados, con métricas de colisión imputable y progreso hacia el objetivo.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, audio ni modo de razonamiento explícito.
+- Generación de trayectorias de navegación: devuelve 8 waypoints (x, y) en metros a partir de imágenes de cámara frontal.
+- Interpretación de objetivos numéricos (x, y) en el marco del robot y de instrucciones en lenguaje natural (por ejemplo, "Walk to the glass door on the left").
+- Procesamiento de secuencias visuales: hasta 6 imágenes separadas 1 s, redimensionadas a unos 336 x 336 píxeles de área.
+- Uso opcional de posiciones pasadas del robot como entrada adicional.
+- Predicción de movimiento futuro en la variante ff3: 10 posiciones a 0,5 s a partir de fotogramas pasados y un fotograma futuro.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles; los prompts de entrenamiento están en inglés.
+- Modo de razonamiento explícito (thinking): no disponible.
 
 ## Casos de uso
 
-- Navegación local en interiores reales: en la suite v2 (100 escenarios reales) el checkpoint `step_5000` alcanza un 80 % de éxito con un 9 % de colisiones, por lo que puede emplearse como generador de trayectorias de corto alcance en pasillos, halls y centros comerciales.
-- Baseline de investigación en políticas VLA de navegación: al publicar checkpoints cada 5.000 pasos, log de entrenamiento (`log.jsonl`) y métricas de evaluación, sirve como punto de comparación reproducible para nuevos métodos.
-- Evaluación comparativa de planificadores: la model card indica que supera a planificadores naífs en interiores reales, principalmente por colisionar menos, lo que permite usarlo como referencia en estudios de planificación local.
-- Módulo de bajo nivel en una pila de autonomía: los 8 waypoints a 0,25 m se integran directamente en un costmap o planificador local que gestione el control de velocidad y la evitación reactiva.
-- Pretraining de representaciones para navegación: la etapa `ff` (fotograma actual más fotograma 5 s por delante) está pensada como preentrenamiento previo al ajuste fino de una política final.
-- Investigación en robótica humanoide y de marcha lenta: la política está etiquetada para robots humanoides y diseñada explícitamente para un robot que camina despacio, con trayectorias definidas por distancia y no por tiempo.
-- Auditoría y reutilización de datos de navegación abiertos: los cuatro conjuntos de datos y el código de conversión del repositorio permiten reentrenar o reproducir la mezcla de EgoWalk, HSSD, RoboSense y CODa.
+- Navegación de robots lentos en interiores: la política convierte la vista frontal y un objetivo en una trayectoria de 2 m, adecuada para robots humanoides o plataformas de marcha lenta que replanifican cada segundo.
+- Investigación en aprendizaje por imitación para robótica: sirve como punto de partida reproducible con LoRA sobre un VLM de 3B y datos abiertos, útil para comparar estrategias de adaptación.
+- Reentrenamiento y ajuste fino: los adaptadores LoRA y la cabeza de acción permiten experimentar con nuevos datasets de navegación sin reentrenar el modelo base completo.
+- Evaluación de políticas en simulación: el checkpoint se puede puntuar sobre la suite de evaluación del proyecto para medir error de trayectoria antes de desplegar en hardware.
+- Preentrenamiento de representaciones de movimiento: la variante ff3 aprende dinámica a partir de fotogramas pasados y futuros, útil para inicializar políticas de navegación posteriores.
+- Docencia y divulgación técnica: el repositorio documenta conversión de datos, entrenamiento y evaluación, lo que facilita explicar el flujo completo de una política VLA.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados para el checkpoint `step_5000` sobre la suite de evaluación de 150 escenarios auditados. La trayectoria predicha se sigue a 0,5 m/s y se puntúa por colisiones imputables y progreso hacia el objetivo; el éxito exige ausencia de colisión y al menos la mitad del progreso posible.
-
-| Escenarios | Exito | Colision | "Recto al objetivo" exito / colision |
-|---|---|---|---|
-| v2 interior, 100 reales | 80 % | 9 % | 69 % / 31 % |
-| v1 interior, 25 reales + 75 casas simuladas | 35 % | 58 % | 20 % / 80 % |
-| de los cuales casas simuladas (75) | 17 % | 77 % | 0 % / 100 % |
-| exterior, 50 reales | 26 % | 4 % | 68 % / 32 % |
-
-Advertencias del propio autor sobre estas cifras: el resultado de exterior es un artefacto de puntuación (el modelo predice 2 m de trayectoria mientras los 33 escenarios RoboSense se puntúan sobre 10 s, es decir 5 m a 0,5 m/s, por lo que no puede alcanzar el umbral de progreso); las puntuaciones de los checkpoints tempranos (pasos 1.000 / 3.000 / 5.000) variaron unos 10 puntos sin tendencia clara, dentro del ruido para 100 escenarios. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks de VLM generalistas en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el baseline colisiona con frecuencia en casas desordenadas y que la evaluación de la tarea de fotograma final está incluida en el repositorio, pero no se proporcionan cifras concretas.
 
 ## Requisitos de hardware
 
-- Inferencia: se necesita una GPU con aproximadamente 16 GB de memoria, según la model card.
-- Entrenamiento: una sola H100, con un coste aproximado de 4,8 s por paso.
-- GPU de consumo compatibles: cualquier tarjeta con 16 GB o más de VRAM (por ejemplo RTX 4090 de 24 GB o RTX 4060 Ti de 16 GB) debería cubrir el requisito declarado; no se especifican modelos concretos probados.
-- Despliegue: los checkpoints se cargan con el código del proyecto (`vla.pipeline.NavigationPipeline`), no con `peft` por sí solo, ya que cada checkpoint incluye `lora/`, `head.pt` y `config.json`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput de inferencia: no disponibles. El único dato de rendimiento publicado es el tiempo de entrenamiento (4,8 s por paso en H100).
-- Repositorio: 12,7 GB, lo que condiciona el almacenamiento local y la descarga de todos los checkpoints.
+- VRAM estimada para inferencia: unos 16 GB de memoria GPU según la model card para el baseline de 3B con LoRA.
+- GPU recomendadas: H100 para entrenamiento (4,8 s por paso); para inferencia se requiere una GPU con al menos 16 GB.
+- Cabe en GPU de consumo: no confirmado; una RTX 4090 (24 GB) cumpliría el requisito de memoria indicado, aunque no está verificado por el autor.
+- Opciones de despliegue: el proyecto usa su propio código (`vla.infer`, `vla.predict_suite`, `NavigationPipeline`) y no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; solo se indica el tiempo de entrenamiento por paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Salida | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen_robotics_nav_policy | 3B base + 39,6 M entrenables (LoRA + cabeza) | Navegacion VLA (imagen -> trayectoria) | 8 waypoints (2 m) | qwen-research, no comercial | Entrenamiento incompleto (detenido en el paso 12.000 de 69.400) |
-| Qwen2.5-VL-3B-Instruct (modelo base) | 3B | Vision-lenguaje generalista | Texto | no disponible en la informacion | Publicado y estable |
-| Planificadores naif mencionados en la model card | no aplica | Planificacion de navegacion | Trayectoria o control | no disponible | Usados como referencia cualitativa, sin cifras publicadas |
+| qwen_robotics_nav_policy | 3B (base) + LoRA | no disponible | Navegación VLA | qwen-research (no comercial) | Hugging Face, código en GitHub |
+| Qwen2.5-VL-3B-Instruct | 3B | no disponible en esta ficha | VLM general | qwen-research | Hugging Face |
+| Qwen3.5-4B-Base | 4B | no disponible en esta ficha | LLM base | no disponible en esta ficha | Hugging Face |
 
-No se dispone en la informacion proporcionada de otras politicas VLA de navegacion abiertas con parametros, contexto y resultados comparables, por lo que la comparativa cuantitativa con alternativas del mismo tamano queda como no disponible.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo inacabado: el run `e1_all_sqrt` se detuvo en el paso 12.000 de 69.400 (una pasada completa sobre los datos) y se conserva solo como baseline.
-- El run detenido toma el objetivo por un canal numérico lateral e ignora el texto del prompt, por lo que las instrucciones en lenguaje natural no funcionan de forma fiable en ese checkpoint.
-- Colisiones frecuentes en entornos domésticos simulados con puertas y muebles: 77 % de colisiones y 17 % de éxito en los 75 escenarios de casas simuladas.
-- No ha pasado pruebas de seguridad. El autor advierte explícitamente de que no debe ejecutarse en un robot cerca de personas.
-- Licencia `qwen-research`: uso exclusivo de investigación y no comercial. Cualquier despliegue comercial requiere revisar los términos del modelo base enlazado.
-- Cifras de evaluación poco fiables: variaciones de unos 10 puntos entre checkpoints tempranos sin tendencia, dentro del ruido estadístico con 100 escenarios, y artefacto de puntuación confirmado en el conjunto de exterior.
-- Sesgos conocidos: no documentados en la información disponible, más allá del desequilibrio de la mezcla de datos (58 % EgoWalk frente a 8 % CODa) y del predominio de escenas de interior.
-- Riesgo de alucinación geométrica: al ser un modelo de regresión de trayectorias sin verificación de colisión explícita, puede generar waypoints que crucen obstáculos, como evidencian las tasas de colisión publicadas.
-- Idiomas soportados y longitud de contexto no disponibles; la entrada visual está limitada a 6 imágenes a 1 s de separación.
-- El horizonte de predicción es de solo 2 m, lo que obliga a reejecutar la política de forma continua y limita su uso en planificación de largo alcance.
-- Restricciones de integración: requiere el código del proyecto para cargar los checkpoints; no es compatible con `peft` de forma aislada ni con servidores de inferencia estándar.
+- Modelo inacabado: el baseline se detuvo en el paso 12.000 de 69.400 y la variante ff3 en el paso 4.325; los checkpoints son intermedios.
+- El baseline `e1_all_sqrt` ignora el texto del prompt y toma el objetivo de un canal numérico lateral, lo que limita su uso con instrucciones en lenguaje natural.
+- Colisiones frecuentes en casas desordenadas según la propia model card.
+- No probado en seguridad: el autor advierte de no ejecutarlo en un robot cerca de personas.
+- Licencia qwen-research: uso solo de investigación, no comercial.
+- Idiomas soportados no disponibles; los prompts de entrenamiento están en inglés.
+- Riesgo de alucinación y de generalización limitada fuera de los entornos de entrenamiento (EgoWalk, HSSD, RoboSense, CODa).
+- La variante ff3 requiere el fotograma futuro, por lo que no es apta para inferencia en tiempo real a bordo.
+- Los checkpoints se cargan con el código del proyecto, no con peft de forma aislada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jinyan0924/qwen_robotics_nav_policy
-- Modelo base Qwen2.5-VL-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct/blob/main/LICENSE
-- Repositorio de código, conversión de datos y evaluación: https://github.com/naomili0924/qwen_robotics_open_dataset
-- Suite de evaluación: https://huggingface.co/datasets/Jinyan0924/qwen_robotics_nav_eval
+- Repositorio de código, datos y evaluación: https://github.com/naomili0924/qwen_robotics_open_dataset
+- Dataset de preentrenamiento deduplicado: https://huggingface.co/datasets/Jinyan0924/qwen_robotics_nav_pretrain_dedup
 - Dataset EgoWalk: https://huggingface.co/datasets/Jinyan0924/qwen_robotics_open_dataset_egowalk
-- Dataset de escenarios de navegación puntual en Habitat/HSSD: https://huggingface.co/datasets/Jinyan0924/habitat_hssd_pointgoal_nav_scenarios
+- Dataset HSSD de escenarios de navegación: https://huggingface.co/datasets/Jinyan0924/habitat_hssd_pointgoal_nav_scenarios
 - Dataset RoboSense: https://huggingface.co/datasets/Jinyan0924/qwen_robotics_open_dataset_robosense
-- Dataset agregado de robótica: https://huggingface.co/datasets/Jinyan0924/qwen_robotics_open_dataset
+- Dataset principal: https://huggingface.co/datasets/Jinyan0924/qwen_robotics_open_dataset

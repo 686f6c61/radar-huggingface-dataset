@@ -2,112 +2,89 @@
 
 ## Resumen
 
-Norovox Alpha es un proyecto de modelo de lenguaje en turco e inglés desarrollado por Emre Vergili (Norovox AI), un estudiante de 17 años sin respaldo empresarial. El repositorio `emrevrg/Norovox-Alpha-Source` no contiene pesos entrenados: según la propia model card, incluye únicamente el código fuente de la arquitectura «Norovox V4» y los pesos están «en fase de entrenamiento». Es, por tanto, una propuesta de arquitectura y un cuaderno de investigación, no un modelo desplegable. El pipeline de Hugging Face figura como no disponible, y el repositorio acumula 0 descargas y 0 likes desde su creación en junio de 2026.
+Norovox Alpha es un proyecto de modelo de lenguaje de desarrollo propio liderado por Emre Vergili (Norovox AI), un estudiante de secundaria turco que entrena modelos desde cero sin partir de pesos de terceros. El repositorio `emrevrg/Norovox-Alpha-Source` contiene unicamente el codigo fuente de la arquitectura Norovox V4; los pesos no estan disponibles porque el entrenamiento sigue en curso. La model card lo describe explicitamente como una vista previa en desarrollo.
 
-La arquitectura declarada combina atención lineal propia (`NoroLinear`, coste O(N) en memoria) mezclada 3:1 con GQA, mezcla dispersa de expertos (sMoE) con routing top-k y pérdida de equilibrado de carga, predicción multi-token con 4 cabezas, una cabeza crítica-autorefino en inferencia y un adaptador LoRA de aprendizaje continuo. Se definen seis presets que van de 0,12 B a 32 B de parámetros totales (13,37 B activos en el preset sMoE de 16 expertos).
+La arquitectura V4 combina atencion hibrida (GQA mezclado con una atencion lineal propia llamada NoroLinear en proporcion 3:1), mezcla dispersa de expertos (sMoE) con routing top-k y perdida de balanceo de carga, prediccion multi-token con 4 cabezas, una cabeza de autocritica en inferencia (SelfRefiningHead) y un adaptador LoRA de aprendizaje continuo a partir de feedback del usuario. La familia de presets abarca desde 0,12 B hasta un modelo sMoE de 16 expertos con 13,37 B de parametros activos sobre 32 B totales.
 
-Su relevancia ahora es limitada y de naturaleza distinta a la de un modelo publicable: sirve como referencia de diseño para quien quiera estudiar combinaciones de atención lineal híbrida y MoE en un contexto de entrenamiento con recursos muy restringidos, y como ejemplo de model card que declara explícitamente sus límites. No existe ninguna evaluación publicada, ni benchmarks, ni pesos, ni demostración funcional, por lo que no puede utilizarse en producción ni compararse empíricamente con alternativas.
+Su relevancia es doble: por un lado, es un experimento abierto sobre tecnicas de atencion lineal y MoE aplicadas a un modelo nativamente turco (tokenizer BPE de 64K orientado a morfologia turca, corpus solo de texto humano en turco con formato ChatML); por otro, es un caso de estudio de un proyecto individual con recursos limitados (cuotas gratuitas de GPU en Colab T4/A100) que publica la arquitectura antes que los pesos. El tamano del repositorio (129 GB) sugiere checkpoints intermedios o datos, pero no hay pesos finales publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Norovox V4: transformer híbrido con atención lineal NoroLinear + GQA (proporción 3:1), sMoE con routing top-k y load balance loss, MTP de 4 cabezas, SelfRefiningHead y adaptador LoRA de aprendizaje continuo |
-| Parametros totales | Hasta 32 B en el preset `alpha-xxl`; el resto de presets: 0,12 B / 0,44 B / 0,97 B / 1,89 B / 3,65 B (dense) |
-| Parametros activos | 13,37 B en `alpha-xxl` (sMoE de 16 expertos); no aplica en los presets dense |
-| Longitud de contexto | No disponible (la model card afirma «long context barato» sin cifra) |
-| Tipos de cuantizacion | No disponible (no se publican pesos; no hay GGUF ni cuantizaciones precalculadas) |
-| Idiomas soportados | Turco (tr) e inglés (en) |
+| Arquitectura | Transformer hibrido con sMoE (Norovox V4): GQA + NoroLinear (atencion lineal O(N)) en proporcion 3:1, MTP de 4 cabezas |
+| Parametros totales | 0,12 B (alpha-mini), 0,44 B (alpha-small), 0,97 B (alpha-medium), 1,89 B (alpha-large), 3,65 B (alpha-xl), 32 B (alpha-xxl, sMoE 16 expertos) |
+| Parametros activos | 13,37 B en alpha-xxl (sMoE 16 expertos); el resto de presets son densos |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no se publican pesos) |
+| Idiomas soportados | Turco (tr) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible; el repositorio contiene solo código fuente (5,0 GB de repositorio, sin safetensors ni GGUF publicados) |
-| Tokenizador | Norovox BPE 64K, orientado a morfología del turco |
-| Biblioteca | transformers |
-| Estado | Preview / desarrollo interno; pesos en entrenamiento |
+| Formato de pesos | no disponible; el repositorio contiene codigo fuente de la arquitectura (`norovox_alpha_v4.py`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita se aparta del transformer denso convencional en cinco puntos. Primero, un esquema de atención híbrido por capas que combina GQA con `NoroLinear`, una atención lineal de memoria O(N) que se intercala en proporción 3:1 respecto a GQA; el reparto entre ambos tipos es dinámico por capa («hybrid attention schedule»). Segundo, mezcla dispersa de expertos con routing top-k y una pérdida de equilibrado de carga, pensada para el preset `alpha-xxl` con 16 expertos. Tercero, predicción multi-token con 4 cabezas en paralelo, que el autor plantea como acelerador tanto de entrenamiento como de inferencia. Cuarto, una `SelfRefiningHead` que en tiempo de inferencia critica y reescribe la respuesta. Quinto, `ContinuousLearner`, un adaptador LoRA «sombra» que se actualiza con feedback del usuario mediante mini-batch SGD.
+Norovox V4 es un transformer hibrido que sustituye parte de las capas de atencion por NoroLinear, un mecanismo de atencion lineal con coste de memoria O(N), mezclado con GQA en una proporcion 3:1 y con un calendario de atencion hibrida que decide la distribucion por capa de forma dinamica. Los presets grandes usan sMoE con 16 expertos, routing top-k y load balance loss. Anade prediccion multi-token con 4 cabezas paralelas (MTP) para acelerar el entrenamiento y mejorar la inferencia, y una SelfRefiningHead que en tiempo de inferencia critica y reescribe la respuesta. El ContinuousLearner es un adaptador LoRA en la sombra que se actualiza con mini-batch SGD a partir del feedback del usuario.
 
-En cuanto a datos, la model card es explícita pero escasa: corpus únicamente de texto turco generado por humanos en formato ChatML, sin indicar número de tokens ni composición. El entrenamiento declarado usa AdamW con schedule coseno, learning rate 3e-4, 2.000 pasos de warmup y batches pequeños con acumulación de gradiente, ejecutado en GPUs T4/A100 de Colab o en una «GPU farm». No se menciona RLHF, DPO ni ninguna fase de alineación posterior al preentrenamiento, y tampoco se documenta ninguna evaluación intermedia. No hay información sobre el número de tokens de entrenamiento ni sobre el estado real de convergencia.
+El entrenamiento parte de cero, sin pesos de ningun modelo base. El corpus declarado es exclusivamente texto en turco producido por humanos, en formato ChatML, con un tokenizer BPE propio de 64K vocabulario orientado a la morfologia turca. Se usa AdamW con schedule coseno, learning rate 3e-4, warmup de 2.000 pasos y batches pequenos con acumulacion de gradientes. El hardware declarado son GPUs T4/A100 en Colab o granjas de GPU, lo que limita la escala real de los entrenamientos completados. No se especifican tokens totales vistos, composicion exacta del dataset ni si hubo RLHF o DPO; el autor menciona que las etiquetas think se ensenan durante el entrenamiento.
 
 ## Capacidades
 
-Todas las capacidades siguientes son **declaraciones del autor en la model card**, no capacidades verificadas con pesos publicados:
-
-- Generación de texto y razonamiento con bloques explícitos `<think>...</think>`, que según el autor se enseñan durante el entrenamiento.
-- Razonamiento multi-camino tipo Tree-of-Thought con rutas de pensamiento en paralelo.
-- Bucle de auto-mejora: la `SelfRefiningHead` critica y refina la propia respuesta en tiempo de inferencia.
-- Aprendizaje continuo online a partir de feedback del usuario, aplicado a un adaptador LoRA.
-- Registro de tool calling con herramientas declaradas: `web_ara` (búsqueda web), `kod_yurut` (ejecución de código), `hesapla` (cálculo), `kb_ara` (búsqueda en base de conocimiento), `url_oku` (lectura de URL), `dosya` (ficheros).
-- Planificación multi-paso para tareas de horizonte largo.
-- Especial densidad declarada en cultura, literatura e historia turcas.
-- Multilingüismo limitado a turco e inglés.
-- No se declaran capacidades de visión, audio ni multimodalidad.
+- Generacion de texto y razonamiento con bloques de pensamiento profundo mediante etiquetas think, aprendidas en entrenamiento.
+- Tree-of-Thought: exploracion paralela de rutas de razonamiento.
+- Bucle de auto-mejora: critica y reescritura de la propia respuesta en inferencia mediante SelfRefiningHead.
+- Aprendizaje continuo online a partir de feedback del usuario mediante adaptador LoRA en la sombra.
+- Tool calling mediante un registro de herramientas: busqueda web (`web_ara`), ejecucion de codigo (`kod_yurut`), calculo (`hesapla`), busqueda en base de conocimiento (`kb_ara`), lectura de URL (`url_oku`), manejo de ficheros.
+- Planificacion multi-paso para tareas de horizonte largo.
+- Enfasis declarado en cultura, literatura e historia turcas.
+- Capacidades multilingues limitadas a turco e ingles.
+- No se declaran capacidades de vision ni audio.
 
 ## Casos de uso
 
-Ninguno de estos casos es ejecutable hoy, porque no existen pesos publicados. Se plantean como escenarios una vez el autor libere los presets entrenados:
-
-- **Prototipado de asistentes en turco**: el preset `alpha-medium` (0,97 B) es el «baseline de producción» declarado y, por tamaño, el candidato lógico para prototipos de chat en turco con formato ChatML; encaja en una GPU de consumo con cuantización de 8 bits.
-- **Investigación sobre atención lineal híbrida**: `NoroLinear` mezclada 3:1 con GQA es el elemento más diferencial del repositorio; serviría para reproducir experimentos de memoria O(N) frente a atención cuadrática en contextos largos, comparando perplejidad y consumo de VRAM por capa.
-- **Estudio de routing MoE a pequeña escala**: el preset `alpha-xxl` (32 B totales, 13,37 B activos, 16 expertos) permite analizar el comportamiento de la pérdida de equilibrado de carga y la distribución de tokens por experto sin necesidad de un clúster grande, ya que solo se activa el 42 % de los parámetros.
-- **Evaluación de decodificación multi-token**: las 4 cabezas MTP se podrían medir contra decodificación autorregresiva clásica en términos de tokens por segundo y de degradación de calidad, un experimento habitual en modelos tipo Medusa o EAGLE.
-- **Análisis de sesgos en corpus turco**: al declarar un corpus exclusivamente humano y turco, el modelo sería un objeto de estudio útil para medir sesgos culturales y de género en modelos entrenados sin datos sintéticos ni destilación de modelos occidentales.
-- **Banco de pruebas de tool calling**: el registro de herramientas (`web_ara`, `kod_yurut`, `hesapla`) permite construir harnesses de evaluación de function calling en turco, un idioma con poca cobertura en benchmarks de agentes.
-- **Experimentos de aprendizaje continuo con cautela**: el adaptador LoRA online se podría evaluar en un entorno aislado para medir deriva (drift) y olvido catastrófico antes de plantear cualquier uso real.
+- Asistencia conversacional en turco: el tokenizer BPE de 64K orientado a morfologia turca reduce la fragmentacion de palabras aglutinantes frente a tokenizers genericos, lo que abarata el coste por token en produccion para idioma turco.
+- Razonamiento con verificacion interna: la SelfRefiningHead permite generar una respuesta, criticarla y reescribirla en el mismo paso de inferencia, util en tareas de matematicas o logica donde el primer intento suele fallar.
+- Agentes con herramientas: el registro de tool calling (busqueda web, ejecucion de codigo, calculo, lectura de URL) permite construir agentes multi-paso para automatizacion de tareas ofimaticas o de investigacion en turco.
+- Planificacion de tareas largas: el soporte declarado de multi-step planning encaja en asistentes que descomponen objetivos en subtareas y las ejecutan secuencialmente.
+- Procesamiento de documentos largos: la atencion NoroLinear con memoria O(N) esta pensada para contextos largos a coste reducido, adecuada para resumen y extraccion sobre corpus documentales extensos (siempre que se confirme la ventana de contexto en pesos finales).
+- Personalizacion por usuario: el adaptador LoRA de aprendizaje continuo permite adaptar el modelo al estilo o vocabulario de un cliente concreto a partir de feedback, sin reentrenar el modelo base.
+- Investigacion y docencia: al publicarse el codigo de arquitectura con presets desde 0,12 B, sirve como banco de pruebas reproducible de atencion lineal, sMoE y MTP en GPUs de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica, no hay evaluación humana documentada y no existen pesos con los que reproducir mediciones. Cualquier cifra de rendimiento atribuida a este modelo sería inventada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Estimaciones teóricas a partir del número de parámetros (bf16 ≈ 2 bytes/parámetro; 4 bits ≈ 0,5 bytes/parámetro), sin contar caché KV ni overhead del runtime:
-
-| Preset | Parametros | VRAM bf16 (est.) | VRAM 4 bits (est.) | GPU sugerida |
-|---|---|---|---|---|
-| `alpha-mini` | 0,12 B | ~0,3 GB | ~0,1 GB | CPU o cualquier GPU |
-| `alpha-small` | 0,44 B | ~0,9 GB | ~0,3 GB | GTX 1060 6 GB, RTX 3050 |
-| `alpha-medium` | 0,97 B | ~2,0 GB | ~0,6 GB | RTX 3060 12 GB, T4 |
-| `alpha-large` | 1,89 B | ~3,8 GB | ~1,1 GB | RTX 4060 Ti 8 GB, RTX 3060 |
-| `alpha-xl` | 3,65 B | ~7,3 GB | ~2,0 GB | RTX 4070 12 GB, RTX 4090 |
-| `alpha-xxl` | 32 B (13,37 B activos) | ~64 GB | ~16 GB | A100 80 GB; 2× RTX 4090 en 4 bits |
-
-- **Cabe en GPU de consumo**: sí, todos los presets dense hasta `alpha-xl` en bf16 con GPUs de 8-12 GB; `alpha-xxl` requiere 4 bits y al menos 24 GB (RTX 3090/4090) para los pesos, con margen escaso para caché KV.
-- **Opciones de despliegue**: no hay artefactos publicados. El código apunta a `transformers` con un paquete propio (`norovox_alpha_v4`); no existen pesos GGUF, por lo que llama.cpp y Ollama no son viables hoy. vLLM y TGI requerirían pesos y una implementación compatible de atención lineal y MoE.
-- **Latencia y throughput**: no disponible. La atención O(N) y las 4 cabezas MTP son argumentos teóricos de eficiencia, sin ninguna medición publicada.
-- **Requisito previo**: el repositorio ocupa 5,0 GB y contiene código, no pesos; para entrenar desde cero los presets grandes harían falta muchos más recursos que las cuotas gratuitas de Colab que el autor declara usar.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un modelo denso de 0,97 B en fp16 ocupa aproximadamente 2 GB de pesos; el preset alpha-xxl (32 B totales, 13,37 B activos) requeriria del orden de 64 GB en fp16 solo para pesos, mas cache KV y overhead de expertos.
+- GPU recomendadas: no declaradas por el autor. El entrenamiento se realizo en T4 y A100. Para inferencia del preset alpha-xxl se necesitarian A100/H100 de 80 GB o configuraciones multi-GPU; los presets mini y small caben en GPUs de consumo.
+- GPU de consumo: los presets de 0,12 B a 1,89 B son viables en RTX 3060/4060/4090 con cuantizacion, aunque no se publican pesos ni ficheros GGUF.
+- Despliegue: el repositorio es codigo de arquitectura (`norovox_alpha_v4.py`) con comandos `info` y `test` (forward y loss). No hay integracion publicada con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparación solo puede ser estructural: no existe ningún resultado de Norovox Alpha que confrontar. El propio autor cita «Ornith 1.0» y «Ornith 32B» como rivales, pero no se ha localizado información verificable sobre ellos en la búsqueda realizada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| Norovox Alpha (alpha-xxl) | 32 B totales / 13,37 B activos (sMoE) | no disponible | Apache 2.0 | No (solo codigo fuente) |
+| Norovox Alpha (alpha-medium) | 0,97 B denso | no disponible | Apache 2.0 | No (solo codigo fuente) |
+| Ornith 32B (referencia citada por el autor) | 32 B | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Pesos publicados | Benchmarks |
-|---|---|---|---|---|---|
-| Norovox Alpha `alpha-xxl` | 32 B (13,37 B activos) | No disponible | Apache 2.0 | No | No disponible |
-| Norovox Alpha `alpha-xl` | 3,65 B | No disponible | Apache 2.0 | No | No disponible |
-| «Ornith 1.0» / «Ornith 32B» (citado por el autor) | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Alternativas dense de 1-4 B de la misma franja (Qwen, Llama, Gemma, SmolLM) | 1-4 B | 32K-128K típicamente | Varias, mayoritariamente permisivas | Sí | Sí, publicados por sus autores |
-
-La diferencia operativa es tajante: las alternativas de la franja 1-4 B ofrecen pesos descargables, cuantizaciones GGUF y evaluaciones reproducibles; Norovox Alpha, en su estado actual, no ofrece ninguna de las tres cosas.
+El autor cita Ornith 32B como rival objetivo del preset alpha-xxl, pero no aporta datos comparativos de rendimiento. No se dispone de informacion suficiente para comparar con alternativas establecidas como Llama 3.2, Qwen 2.5 o Mistral en igualdad de condiciones.
 
 ## Limitaciones y advertencias
 
-- **No hay pesos**: el repositorio es código de arquitectura; la propia model card lo indica. No se puede inferir, evaluar ni desplegar el modelo.
-- **Estado preview**: el autor lo etiqueta como desarrollo interno y advierte de que las versiones reforzadas «llegarán» a futuro. No hay calendario ni compromiso.
-- **Cero validación externa**: 0 descargas y 0 likes; no hay informes de terceros, ni issues, ni reproducciones independientes.
-- **Ausencia total de benchmarks**: no se puede afirmar nada sobre calidad, razonamiento o código. Cualquier expectativa basada en los tags `reasoning` o `moe` es una hipótesis.
-- **Riesgo alto de alucinación en las afirmaciones de la model card**: se anuncian capacidades (Tree-of-Thought, self-improving loop, tool calling) sin evidencia; conviene tratarlas como hoja de ruta, no como especificación.
-- **Cobertura lingüística estrecha**: solo turco e inglés, con tokenizador BPE de 64K orientado al turco; el rendimiento en castellano no está previsto ni evaluado.
-- **Contexto desconocido**: el argumento de «contexto largo barato» no viene acompañado de una cifra, lo que impide planificar memoria o evaluar tareas de contexto largo.
-- **Aprendizaje continuo = superficie de ataque**: un adaptador LoRA que se actualiza con feedback del usuario en producción es vulnerable a envenenamiento de datos, deriva del modelo y olvido catastrófico. Requeriría sandboxing, validación y capacidad de revertir el adaptador.
-- **Tool calling con ejecución de código**: la herramienta `kod_yurut` implica ejecución de código generado; sin un aislamiento documentado, es un riesgo de seguridad de primer orden.
-- **Licencia**: Apache 2.0 permite uso comercial y modificaciones sin restricciones relevantes, pero al no existir pesos ni artefactos derivados, la licencia es hoy meramente declarativa sobre el código.
-- **Sostenibilidad del proyecto**: un único desarrollador sin financiación, entrenando con cuotas gratuitas que se agotan en días. La continuidad del proyecto no está garantizada.
-- **Repositorio de 5,0 GB para «solo código»**: el tamaño no cuadra con un paquete de arquitectura típico; conviene inspeccionar el contenido antes de descargarlo.
+- Los pesos no estan publicados: el repositorio contiene solo el codigo de la arquitectura y el entrenamiento sigue en curso. No es utilizable en produccion hoy.
+- Modelo en estado de vista previa: el propio autor lo etiqueta como preview y advierte de que las versiones reforzadas llegaran mas adelante.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad, y las capacidades declaradas (Tree-of-Thought, auto-mejora, aprendizaje continuo) no estan verificadas de forma independiente.
+- Riesgo de alucinacion: no se documentan evaluaciones de factualidad ni tasas de error.
+- Cobertura linguistica limitada: solo turco e ingles; el rendimiento en castellano no esta soportado ni evaluado.
+- Entrenamiento con recursos limitados: cuotas gratuitas de GPU que se agotan en dias, lo que puede dejar ejecuciones incompletas y sesgar la calidad final.
+- Licencia Apache 2.0 permite uso comercial, pero al no haber pesos ni garantias tecnicas, la viabilidad comercial es nula en el estado actual.
+- El aprendizaje continuo online con feedback del usuario plantea riesgos de deriva y de contaminacion del adaptador en despliegues reales; no se documentan salvaguardas.
+- No se especifican politicas de seguridad, filtros de contenido ni evaluaciones de sesgo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/emrevrg/Norovox-Alpha-Source
-- Contacto declarado por el autor: zgremre@gmail.com · emrevrgdev@gmail.com
-- No se han localizado papers, blogs, repositorios de código independientes ni demos. La búsqueda web realizada devolvió exclusivamente resultados sin relación alguna con el modelo (sitios para adultos), por lo que no se incluyen como fuentes.
+- Contacto del autor: zgremre@gmail.com, emrevrgdev@gmail.com
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

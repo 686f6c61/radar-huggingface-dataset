@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Embla1-4bit-webgpu es una exportación ONNX del modelo Embla 1 en cuantización de 4 bits, empaquetada específicamente para ejecutarse en navegador mediante WebGPU a través de onnxruntime-web. El modelo original lo desarrolla sevren.ai y esta variante la publica el usuario rasgaard como un grafo de paso ("step graph") que ejecuta el prefill y la decodificación token a token de Embla 1. El repositorio no contiene los pesos completos: incluye únicamente los pesos no-expertos en formato 4-bit de MLX (0,48 GB), mientras que los expertos enrutados (3,9 GB) se transmiten en streaming desde el repositorio base.
+Embla1-4bit-webgpu es una exportación a ONNX del modelo Embla1-4bit, publicada por el desarrollador independiente rasgaard para ejecutar inferencia de texto en el navegador mediante WebGPU. No se trata de un modelo completo en este repositorio: contiene únicamente el grafo ONNX que ejecuta un paso del modelo (un bloque de prefill de hasta 64 tokens o un token de decode) con la caché KV y la caché de convolución engram como entradas y salidas explícitas. Los pesos de los expertos enrutados (3,9 GB) se transmiten en streaming desde el repositorio original sevren-ai/Embla1-4bit durante la ejecución.
 
-El interés de esta ficha radica en que demuestra un patrón de despliegue poco habitual: inferencia de un modelo con arquitectura MoE dentro de un navegador, con los expertos servidos desde Hugging Face y el grafo ONNX optimizado para el execution provider WebGPU de onnxruntime-web. Es relevante para desarrolladores que quieran explorar inferencia local en cliente sin backend, aunque el modelo base y sus especificaciones completas no están documentados en la información disponible.
+El modelo base Embla1-4bit es un modelo de lenguaje con arquitectura de mezcla de expertos (MoE) desarrollado por sevren.ai y publicado bajo licencia MIT. La variante aquí descrita está pensada exclusivamente para el motor [embla-webgpu](https://github.com/rasgaard/embla-webgpu), un runtime de navegador que aprovecha el execution provider WebGPU de onnxruntime-web. Los pesos no expertos se almacenan en formato 4-bit de MLX, representados como operaciones `MatMulNBits` con un término de offset exacto para el sesgo afín.
 
-La información pública disponible es muy limitada: no se detallan parámetros totales, longitud de contexto, idiomas ni resultados de benchmarks. Esta ficha refleja exclusivamente lo que consta en la model card y en los metadatos del repositorio.
+La relevancia de esta ficha es acotada: no es un modelo para desplegar en servidores ni para fine-tuning, sino un artefacto de inferencia derivado que permite ejecutar un LLM MoE de forma local en el navegador con aceleración GPU. Los detalles sobre tamaño total de parámetros, contexto, idiomas o datos de entrenamiento no están disponibles en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), según referencias a "expertos enrutados" y "engram-conv cache"; detalles completos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el grafo procesa chunks de prefill de hasta 64 tokens por paso) |
-| Tipos de cuantizacion | 4 bits (formato MLX, `MatMulNBits` con término de offset para el sesgo afín); pesos no-expertos en 4-bit |
+| Arquitectura | Mezcla de expertos (MoE) con caché KV y caché de convolución engram; grafo ONNX para un paso de prefill (hasta 64 tokens) o decode (1 token) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 4-bit (formato MLX, representado como `MatMulNBits` con offset afín) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`embla_step.onnx` + `embla_step.onnx.data`, 0,48 GB); expertos enrutados en `model.safetensors` del repo base; tabla engram en `engram_table.safetensors` |
+| Formato de pesos | ONNX (`embla_step.onnx` + `embla_step.onnx.data`, 0,48 GB); los expertos enrutados (3,9 GB) se transmiten desde `model.safetensors` del repo base |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el artefacto como un grafo ONNX que ejecuta un único paso del modelo Embla 1: bien un chunk de prefill de hasta 64 tokens, bien un token de decodificación. El grafo expone explícitamente como entradas y salidas las cachés KV y de "engram-conv", lo que permite mantener el estado entre pasos desde el motor de inferencia en el navegador. Los pesos no-expertos se exportaron desde la referencia en PyTorch y se reescribieron para el execution provider WebGPU de onnxruntime-web, en cuatro pasadas de reescritura documentadas en el repositorio de GitHub del autor.
+La arquitectura subyacente es un transformer de mezcla de expertos con enrutamiento disperso y una innovación denominada "engram-conv": el grafo incluye como entradas tanto la caché KV como una caché de convolución engram, y las filas de engram se consultan en `engram_table.safetensors` del repositorio base. El artefacto publicado aquí no es un modelo entrenado, sino un grafo ONNX exportado desde la referencia en PyTorch y sometido a cuatro reescrituras de grafo documentadas en el repositorio de GitHub, optimizadas para el execution provider WebGPU de onnxruntime-web.
 
-La arquitectura subyacente es de mezcla de expertos: los expertos enrutados (3,9 GB) no forman parte de este repositorio y el motor los transmite en streaming desde `sevren-ai/Embla1-4bit/model.safetensors`. Las filas de la tabla engram también son una entrada del grafo y se consultan en `engram_table.safetensors` del repositorio base. No se dispone de información sobre volumen de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+Los pesos no expertos (0,48 GB) están en formato 4-bit de MLX. Los expertos enrutados, que suman 3,9 GB, no forman parte de este repositorio y se cargan como entradas del grafo mediante streaming desde el repositorio base. No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante decodificación token a token sobre el grafo ONNX.
-- Prefill por chunks de hasta 64 tokens, con caché KV y de engram-conv persistida entre pasos.
-- Ejecución en navegador con WebGPU a través de onnxruntime-web.
-- Streaming de pesos de expertos desde Hugging Face, lo que permite no descargar el modelo completo en el cliente.
-- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto autoregresiva: el grafo ejecuta un paso de prefill de hasta 64 tokens o un token de decode, encadenable para generar secuencias completas.
+- Ejecución en navegador con aceleración WebGPU mediante onnxruntime-web.
+- Soporte de caché KV y caché de convolución engram como entradas y salidas explícitas, lo que permite mantener estado entre pasos.
+- Carga diferida de expertos: los pesos de los expertos enrutados se transmiten en streaming, lo que reduce el tamaño inicial de descarga.
+- Capacidades de tool calling, agentes, visión, audio o modo de razonamiento: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Demostraciones de inferencia en navegador sin backend: el grafo ONNX y el execution provider WebGPU permiten ejecutar generación de texto directamente en el cliente, útil para prototipos y demos interactivas.
-- Aplicaciones con requisitos de privacidad: al ejecutar el modelo en el navegador del usuario, los tokens de entrada no se envían a un servidor, lo que encaja en escenarios donde el texto no debe salir del dispositivo.
-- Investigación sobre despliegue MoE en cliente: el patrón de separar pesos no-expertos (locales) y expertos enrutados (streaming remoto) sirve para estudiar estrategias de partición de modelos grandes en entornos con memoria limitada.
-- Pruebas de onnxruntime-web y WebGPU: el repositorio es un banco de pruebas para validar reescrituras de grafo, `MatMulNBits` en 4 bits y gestión de cachés explícitas en el navegador.
-- Herramientas de edición de texto asistida en aplicaciones web: con el modelo cargado en el cliente, se pueden ofrecer sugerencias y completados sin latencia de red de ida y vuelta al servidor de inferencia.
-- Evaluación comparativa de cuantización 4-bit en navegador: útil para medir el impacto de la cuantización MLX exportada a ONNX frente a otras rutas de despliegue en términos de calidad y velocidad.
+- Demostración interactiva en navegador: el caso de uso principal es el demo en vivo (rasgaard.com/embla-webgpu), donde el grafo permite ejecutar el modelo sin instalación local ni backend, útil para mostrar LLMs a usuarios finales o en contextos educativos.
+- Prototipado de aplicaciones web con IA local: desarrolladores que quieran integrar generación de texto sin depender de una API externa pueden usar este grafo junto con el motor embla-webgpu para mantener los datos en el cliente.
+- Evaluación de MoE en el edge: investigadores pueden medir el comportamiento de un modelo de mezcla de expertos con streaming de pesos en hardware de consumo, comparando latencia y uso de memoria frente a despliegues en servidor.
+- Aplicaciones con requisitos de privacidad: al ejecutarse íntegramente en el navegador, el texto del usuario no sale del dispositivo, lo que encaja en escenarios de asistencia de escritura o resumen de documentos sensibles.
+- Pruebas de portabilidad de formatos: sirve como referencia para estudiar la exportación de pesos 4-bit de MLX a ONNX y las reescrituras de grafo necesarias para WebGPU.
+- Educación sobre inferencia de LLM: el grafo expone explícitamente las cachés como entradas y salidas, lo que facilita explicar el funcionamiento de prefill y decode en un MoE.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +51,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible. El repositorio ocupa 0,5 GB (pesos no-expertos en 4-bit), pero los expertos enrutados (3,9 GB) se transmiten en streaming y deben residir en memoria del cliente durante la inferencia.
-- GPU recomendadas: no disponible. El requisito funcional es un navegador con soporte de WebGPU.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; depende del soporte de WebGPU del navegador y del hardware.
-- Despliegue: onnxruntime-web con el execution provider WebGPU; el grafo se genera con `sh tools/build_graph.sh` desde el repositorio de GitHub del autor.
+- VRAM estimada: no disponible de forma explícita; el grafo no experto ocupa 0,48 GB y los expertos enrutados 3,9 GB, que se cargan en streaming y deben residir en memoria de GPU o memoria unificada durante la inferencia.
+- GPU recomendadas: no disponibles. El requisito funcional es un navegador con soporte de WebGPU (Chrome/Edge en versiones recientes, entre otros).
+- Cabe en GPU de consumo: previsiblemente sí en GPUs con suficiente memoria unificada o VRAM para alojar los expertos (3,9 GB) más el grafo y las cachés, aunque no hay cifras confirmadas.
+- Opciones de despliegue: onnxruntime-web con execution provider WebGPU, a través del motor embla-webgpu; no está pensado para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparación rigurosa con alternativas.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Embla1-4bit-webgpu | no disponible (expertos 3,9 GB + no expertos 0,48 GB) | no disponible | ONNX (WebGPU) | MIT | Hugging Face |
+| sevren-ai/Embla1-4bit (base) | no disponible | no disponible | safetensors (4-bit MLX) | MIT | Hugging Face |
+| Alternativas de inferencia en navegador | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información suficiente para comparar con modelos alternativos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene el modelo completo: sin acceso a `sevren-ai/Embla1-4bit` (expertos y tabla engram), el grafo no puede ejecutarse.
-- Dependencia de WebGPU: la inferencia requiere un navegador y un hardware compatibles; no hay soporte documentado para otros execution providers.
-- Especificaciones del modelo base (parámetros, contexto, idiomas, entrenamiento) no documentadas en la información disponible.
-- No hay benchmarks publicados, por lo que no es posible evaluar la calidad de la cuantización 4-bit frente al modelo original.
-- El streaming de expertos (3,9 GB) introduce dependencia de red y latencia variable en producción.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible.
-- Licencia MIT: permite uso comercial y modificación, pero el autor original de los pesos es sevren.ai y esta variante es un formato derivado bajo la misma licencia.
+- Este repositorio no contiene el modelo completo: los expertos enrutados y la tabla engram se cargan desde el repositorio base, por lo que no es autocontenido.
+- Está diseñado exclusivamente para onnxruntime-web con WebGPU; no es utilizable directamente en frameworks de servidor convencionales.
+- El grafo procesa como máximo 64 tokens por paso de prefill, lo que condiciona el rendimiento en prompts largos.
+- No hay información sobre sesgos, riesgo de alucinación, cobertura idiomática ni limitaciones de contexto del modelo base.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del repositorio base y de los pesos originales antes de un despliegue en producción.
+- El rendimiento real depende del soporte de WebGPU del navegador y del hardware del cliente; no hay métricas publicadas de latencia ni throughput.
+- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rasgaard/Embla1-4bit-webgpu
+- Hugging Face: https://huggingface.co/rasgaard/Embla1-4bit-webgpu
 - Modelo base: https://huggingface.co/sevren-ai/Embla1-4bit
-- Organización del autor original: https://huggingface.co/sevren-ai
+- Repositorio del motor: https://github.com/rasgaard/embla-webgpu
+- Demo en vivo: https://rasgaard.com/embla-webgpu/
+- Organización del modelo: https://huggingface.co/sevren-ai

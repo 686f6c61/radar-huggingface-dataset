@@ -2,52 +2,51 @@
 
 ## Resumen
 
-AURION es un modelo de lenguaje publicado por Muaaz Iqbal (Kasur, Punjab, Pakistán) bajo el paraguas de la plataforma Mizanora. Se distribuye principalmente como pesos GGUF cuantizados para su uso con Ollama y está orientado a un asistente personal multilingüe, con especial énfasis en urdu, roman-urdu, hindi y árabe, además de otras diez lenguas declaradas. El repositorio incluye una familia de variantes de distinto tamaño (desde 0,6B hasta 235B según la model card) y un conjunto de utilidades de agente, gestión de suite de modelos y entrenamiento propio.
+AURION es un modelo de lenguaje publicado por Muaaz Iqbal (Kasur, Punjab, Pakistán) bajo licencia Apache 2.0 y distribuido principalmente en formato GGUF para su uso con Ollama. Con 8.190.735.360 parámetros (aproximadamente 8B) y un tamaño de repositorio de 33,7 GB, el modelo se presenta como la base de un ecosistema de asistente personal multilingüe, con especial énfasis en urdu, roman-urdu, hindi y árabe, aunque declara soporte para 13 idiomas en sus metadatos.
 
-El modelo base real, según los metadatos de safetensors, tiene 8.190.735.360 parámetros (aproximadamente 8B), lo que lo sitúa en la categoría de modelos densos de tamaño medio aptos para ejecución local. La model card describe capacidades muy amplias (visión, generación de imagen y vídeo, TTS, STT, razonamiento médico-quirúrgico, control del PC, memoria persistente, tool calling con 30 herramientas), si bien no se aportan detalles técnicos verificables sobre cómo se implementan esas capacidades ni benchmarks que las respalden.
+El modelo se orienta a tareas de asistencia personal, agentes con tool calling, generación de código, memoria persistente y dominios especializados como medicina y cirugía. La model card describe además un ecosistema de herramientas en Python (gateway de modelos, perfiles de prompt especializados, gestión de proyectos, memoria con RAG y centro de seguridad) que rodea al modelo base, si bien el propio autor aclara que muchas de estas capacidades son perfiles de prompt y no modelos independientes.
 
-Su relevancia actual radica en la propuesta de un asistente completamente local y offline, con licencia Apache 2.0, empaquetado para Ollama y con soporte nativo de un conjunto de idiomas poco cubiertos por los modelos mainstream (urdu, roman-urdu, pastún, persa). No obstante, la ficha debe leerse con cautela: la documentación es fundamentalmente promocional y muchos datos técnicos no están disponibles.
+La relevancia actual del modelo radica en su enfoque local-first y offline, su licencia permisiva y su orientación a idiomas infrarrepresentados en la mayoría de modelos abiertos. No obstante, la información técnica verificable es limitada: no se detallan la composición del dataset de entrenamiento, el número de tokens utilizados ni resultados de benchmarks.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica transformer, MoE ni híbrida) |
-| Parámetros totales | 8.190.735.360 (≈8B, dato de safetensors) |
-| Parámetros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF; se menciona explícitamente Q4_K_M (≈5 GB para el 8B) |
-| Idiomas soportados | ur, en, hi, ar, zh, es, fr, tr, ps, fa, ru, de, bn (13 declarados; la model card afirma "119+") |
+| Arquitectura | No disponible (no especificada en la información proporcionada) |
+| Parámetros totales | 8.190.735.360 (~8B) |
+| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF Q4_K_M (principal); otras cuantizaciones no disponibles |
+| Idiomas soportados | ur, en, hi, ar, zh, es, fr, tr, ps, fa, ru, de, bn |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería gguf, listo para Ollama); se mencionan safetensors en los metadatos del repo |
+| Formato de pesos | GGUF (también safetensors según los metadatos del repo) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información verificable sobre la arquitectura interna del modelo. La model card no indica si se trata de un transformer denso, un MoE o una arquitectura híbrida, ni detalla la composición del dataset de entrenamiento, el número de tokens procesados o si se aplicaron fases de RLHF, DPO o SFT. Tampoco se documenta la ventana de contexto nativa ni innovaciones técnicas como atención lineal o decodificación especulativa.
+La información proporcionada no detalla la arquitectura interna del modelo más allá de su naturaleza de modelo de generación de texto con aproximadamente 8B de parámetros. No se especifica si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida, ni se indica la ventana de contexto nativa. El repositorio incluye pesos en formato GGUF (con una variante Q4_K_M de unos 5 GB) y los metadatos apuntan a la existencia de safetensors, pero no se ofrece información sobre la arquitectura subyacente.
 
-Lo que sí se describe es un ecosistema de herramientas alrededor del modelo: un agente (`aurion_agent.py`) con enrutador de velocidad (`--speed auto|fast|deep|off`) que decide entre un "cerebro pequeño" para conversación trivial y un "cerebro grande" con herramientas y memoria para tareas complejas; una capa de fiabilidad con reintentos, reparación de JSON de tool calls, guardas anti-bucle y verificación opcional; y un script de ajuste fino (`aurion_train.py`) basado en QLoRA con Unsloth que produce GGUF con la marca AURION. También se menciona un conjunto de datos de 106 ejemplos (`train/aurion_dataset.jsonl`) y un cuaderno de Colab para entrenar en una T4 gratuita. Estos elementos describen el *framework*, no el preentrenamiento del modelo.
+Tampoco se dispone de datos sobre el proceso de entrenamiento: no se indica el número de tokens, la composición del dataset, si hubo fases de RLHF, DPO o ajuste por instrucciones, ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card menciona etiquetas think y un enfoque en agentes y tool calling, pero sin detallar el mecanismo de entrenamiento que lo sustenta.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe, con foco declarado en urdu, roman-urdu, hindi, árabe, pastún y persa, además de inglés, chino, español, francés, turco, ruso, alemán y bengalí.
-- Tool calling y uso de funciones: la model card menciona un agente v3.0 con "30 tools + memory".
-- Razonamiento multi-paso y modo agente con planificación, ejecución por pasos y verificación opcional (`--verify`).
-- Memoria persistente entre sesiones (según la descripción del agente).
-- Capacidades multimodales declaradas: visión, text-to-image, image-to-image, edición de imagen, text-to-video, text-to-speech, speech-to-text y text-to-audio (apoyadas, según la card, en Piper, Whisper y Stable Diffusion como componentes externos de la suite, no necesariamente en el propio modelo de 8B).
-- Dominio médico y quirúrgico declarado como vertical de especialización.
-- Gestión de documentos de oficina y tareas de productividad.
-- Control del PC y planificación consciente del hardware (suite manager).
-- Entrenamiento y ajuste fino sobre datos propios del usuario (QLoRA + Unsloth).
+- Generación de texto conversacional multilingüe, con foco declarado en urdu, roman-urdu, hindi y árabe, además de inglés, chino, español, francés, turco, pastún, persa, ruso, alemán y bengalí.
+- Soporte de tool calling y function calling, orientado a la construcción de agentes.
+- Capacidades de razonamiento multi-paso y ejecución de tareas encadenadas dentro del ecosistema AURION (AgentOS, ProjectOS).
+- Memoria persistente y recuperación de documentos mediante RAG (TF-IDF) según la model card.
+- Generación de código y asistencia en tareas de programación.
+- Capacidades declaradas de visión, generación de imágenes, vídeo, texto a voz y voz a texto, aunque estas parecen depender de modelos externos orquestados por el ecosistema (Whisper, Piper, Stable Diffusion) y no del modelo de 8B en sí.
+- Dominio especializado declarado en medicina y cirugía, sin datos verificables sobre el ajuste específico.
+- Modo de pensamiento mediante etiquetas think, según la model card.
 
 ## Casos de uso
 
-- Asistente personal local en urdu y roman-urdu: el modelo está entrenado y empaquetado específicamente para estas lenguas y se ejecuta offline con Ollama, lo que lo hace adecuado para usuarios que necesitan privacidad y no quieren depender de APIs en la nube.
-- Atención al cliente en mercados del sur de Asia: con soporte declarado de urdu, hindi, bengalí y árabe, puede gestionar conversaciones multi-turno en la lengua del usuario; la ventana de contexto no está documentada, por lo que habría que validarla empíricamente antes de desplegarlo en producción.
-- Automatización de tareas de oficina: la card menciona gestión de documentos y tareas de productividad, lo que permitiría integrarlo en flujos de resumen, extracción y clasificación de documentos, siempre que se verifiquen las capacidades reales del modelo base.
-- Agente con tool calling en pipelines internos: el agente incluido (`aurion_agent.py`) permite conectar herramientas externas, con guardas anti-bucle y reparación de JSON, lo que facilita su integración en automatizaciones de empresa.
-- Despliegue en hardware de consumo: al distribuirse en GGUF Q4_K_M (≈5 GB para el 8B), cabe en GPUs de consumo con 8 GB o más de VRAM y en CPU con suficiente RAM, lo que lo hace viable para prototipos y uso personal.
-- Ajuste fino sobre datos propios: el script `aurion_train.py` permite adaptar el modelo con QLoRA a un dominio concreto (por ejemplo, terminología médica o administrativa) y reempaquetarlo como GGUF para Ollama.
-- Escenarios de privacidad estricta (gobierno, sanidad): la propuesta de ejecución totalmente local y offline encaja con entornos donde no se permite enviar datos a servicios externos, aunque la licencia Apache 2.0 y la falta de auditoría técnica obligan a validar el modelo antes de usarlo en producción regulada.
+- Asistencia personal multilingüe en local: el modelo puede gestionar conversaciones multi-turno en urdu, hindi, árabe o inglés sin conexión, lo que lo hace adecuado para usuarios que necesitan privacidad y soporte en idiomas poco cubiertos por modelos comerciales.
+- Agentes con tool calling en entornos controlados: gracias a su soporte declarado de function calling, puede integrarse en flujos donde el modelo decida qué herramienta invocar (consultas a bases de datos, APIs internas) dentro de un gateway como el descrito en la model card.
+- Generación de código en pipelines de desarrollo: puede asistir en tareas de autocompletado, explicación de código o generación de scripts, integrándose en herramientas locales mediante Ollama.
+- Gestión documental y ofimática: la model card menciona procesamiento de documentos de oficina y tareas administrativas, por lo que podría emplearse para resumir, clasificar o extraer información de documentos en entornos empresariales.
+- Memoria y recuperación de conocimiento interno: con el componente de memoria y RAG descrito, el modelo puede responder preguntas sobre documentación propia de una organización, con etiquetado de fuentes.
+- Despliegue en entornos con requisitos de soberanía de datos: al ser local-first y con licencia Apache 2.0, encaja en administraciones públicas u organizaciones que no pueden enviar datos a la nube.
+- Prototipado de asistentes médicos: aunque sin validación clínica publicada, el modelo declara especialización en medicina y cirugía, lo que podría servir para experimentación en entornos formativos o de triaje no crítico.
 
 ## Benchmarks y rendimiento
 
@@ -55,43 +54,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el 8B en Q4_K_M: aproximadamente 5 GB de pesos, más overhead de contexto; en la práctica, entre 6 y 8 GB de VRAM para una ventana de contexto moderada.
-- La model card menciona una "escalera de cerebros" desde 0,6B (≈0,6 GB) hasta 235B (≈233 GB), lo que implica requisitos muy dispares según la variante elegida.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, el 8B en Q4 cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090; variantes mayores requerirían A100/H100 o múltiples GPU.
-- Cabe en GPU de consumo: sí, la variante 8B en Q4_K_M.
-- Opciones de despliegue: Ollama (soporte nativo declarado), llama.cpp por el formato GGUF; no se mencionan vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 5 GB para la cuantización Q4_K_M; entre 16 y 18 GB para FP16 (8B parámetros).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: sí, la variante Q4_K_M cabe en GPUs con 6-8 GB de VRAM; en FP16 requiere GPUs de 16 GB o superiores.
+- Opciones de despliegue: Ollama (soporte nativo declarado), llama.cpp, vLLM y TGI para los pesos en safetensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| AURION (8B) | ≈8,19B | no disponible | Apache 2.0 | GGUF / safetensors | Foco multilingüe urdu/roman-urdu; ecosistema de agente propio |
-| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community | safetensors, GGUF | Referencia densa 8B con contexto largo documentado y benchmarks públicos |
-| Qwen2.5 7B | 7,6B | 128K | Apache 2.0 | safetensors, GGUF | Multilingüe (29 idiomas), benchmarks publicados, tool calling |
-| Mistral 7B | 7,3B | 32K | Apache 2.0 | safetensors, GGUF | Denso 7B con amplia adopción y ecosistema de cuantizaciones |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AURION | ~8B | No disponible | Apache 2.0 | GGUF en Hugging Face, Ollama |
+| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community | Muy amplia, múltiples formatos |
+| Qwen 2.5 7B | 7B | 128K | Apache 2.0 | Muy amplia, múltiples formatos |
+| Mistral 7B | 7B | 32K | Apache 2.0 | Muy amplia, múltiples formatos |
 
-La comparación es orientativa: para AURION no hay benchmarks públicos ni contexto declarado, por lo que la comparación se limita a tamaño, licencia y formato. Los tres alternativos cuentan con documentación técnica y evaluaciones reproducibles de las que AURION carece en la información disponible.
+La comparación de rendimiento no es posible porque AURION no publica benchmarks. En términos de contexto y documentación técnica, los modelos citados ofrecen especificaciones más completas y verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks públicos: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones multilingües que permitan verificar las capacidades declaradas.
-- La model card es fundamentalmente promocional e incluye afirmaciones no verificables (visión, generación de vídeo, TTS, STT, razonamiento médico-quirúrgico) sin detallar qué componente las implementa ni cómo se integran con el modelo de 8B.
-- No se documenta la arquitectura, el dataset de entrenamiento ni el proceso de alineación, lo que impide evaluar sesgos y riesgos de alucinación de forma rigurosa.
-- Longitud de contexto no disponible: limita la planificación de casos de uso con documentos largos o conversaciones extensas.
-- El soporte multilingüe se declara para 13 idiomas en los metadatos, pero la card afirma "119+"; la discrepancia sugiere que la cifra amplia corresponde a la suite de modelos, no al modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de auditoría técnica y de documentación de procedencia de datos aconseja precaución en despliegues regulados (sanidad, gobierno, finanzas).
-- El repositorio mezcla pesos del modelo con scripts de agente, suite manager, entrenamiento y una app de escritorio; conviene separar qué es modelo y qué es herramienta de software antes de evaluarlo.
-- Riesgo de sobreajuste a la identidad del autor: el dataset de entrenamiento incluye ejemplos sobre "identidad, fundador" del proyecto, lo que puede sesgar las respuestas del modelo hacia la promoción del propio producto.
+- No se han publicado resultados de benchmarks, por lo que el rendimiento real en tareas estándar (MMLU, HumanEval, GSM8K) es desconocido.
+- La model card mezcla capacidades del modelo base con las de un ecosistema de herramientas externas (Whisper, Piper, Stable Diffusion), lo que puede inducir a confusión sobre qué hace realmente el modelo de 8B.
+- No se detalla la longitud de contexto, lo que dificulta planificar su uso en conversaciones largas o RAG con documentos extensos.
+- El soporte de 13 idiomas está declarado, pero no hay evaluación publicada de calidad por idioma; el foco real parece estar en urdu, roman-urdu, hindi y árabe.
+- La especialización médica y quirúrgica no está respaldada por validación clínica ni por datos de entrenamiento verificables; no debe usarse en decisiones clínicas.
+- Riesgo de alucinación inherente a los modelos de 8B, sin datos específicos de mitigación.
+- Aunque la licencia es Apache 2.0, la model card menciona una "Organization/Government edition" con código licenciado, lo que podría implicar restricciones adicionales en componentes del ecosistema no incluidos en el modelo.
+- El repositorio tiene 33,7 GB, pero solo se documenta con detalle la variante Q4_K_M; otras cuantizaciones pueden no estar disponibles o no haber sido validadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/muaaziqbal/AURION
-- Licencia: https://huggingface.co/muaaziqbal/AURION/blob/main/LICENSE
-- Pesos GGUF Q4_K_M: https://huggingface.co/muaaziqbal/AURION/blob/main/AURION-8B-Q4_K_M.gguf
-- Perfil del autor en GitHub: https://github.com/muaaz-iqbal
-- Plataforma Mizanora: https://mizanoraorg.web.app
-- Ollama: https://ollama.com
-- Tráiler AURION 4.0 (Google Drive): https://drive.google.com/file/d/1waRWDgCwHPFc_hMz4VoD1asu9GvZ7av4/view
-- Tráiler AURION 3.1 (Google Drive): https://drive.google.com/file/d/1dJuz0r8Bs3arl_WxcrybM6FQ0zs-mVr1/view
-- App de escritorio (referencia en el repo): https://huggingface.co/muaaziqbal/AURION/tree/main/desktop
+- [Hugging Face: muaaziqbal/AURION](https://huggingface.co/muaaziqbal/AURION)
+- [Licencia Apache 2.0 en el repositorio](https://huggingface.co/muaaziqbal/AURION/blob/main/LICENSE)
+- [Pesos GGUF Q4_K_M](https://huggingface.co/muaaziqbal/AURION/blob/main/AURION-8B-Q4_K_M.gguf)
+- [Perfil del autor en GitHub](https://github.com/muaaz-iqbal)
+- [Plataforma Mizanora](https://mizanoraorg.web.app)
+- [Ollama](https://ollama.com)
+- [Tráiler en Google Drive (calidad completa)](https://drive.google.com/file/d/1waRWDgCwHPFc_hMz4VoD1asu9GvZ7av4/view)
+- [Tráiler anterior 3.1](https://drive.google.com/file/d/1dJuz0r8Bs3arl_WxcrybM6FQ0zs-mVr1/view)
