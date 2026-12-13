@@ -2,55 +2,47 @@
 
 ## Resumen
 
-AR-15-lora es un adaptador LoRA publicado por el usuario txqz para el modelo de generación 3D a partir de imagen `microsoft/TRELLIS.2-4B`, en concreto para el submodelo de flujo de estructura dispersa `ss_flow_img_dit_1_3B_64_bf16`. No se trata de un modelo de lenguaje, sino de un ajuste fino ligero (PEFT) sobre un componente de un pipeline image-to-3D, orientado a especializar la generación de geometría hacia un dominio concreto: objetos con la forma de un fusil AR-15.
+AR-15-lora es un adaptador LoRA de tipo PEFT para el modelo de generacion imagen-a-3D TRELLIS.2-4B de Microsoft. Lo publica el usuario txqz en Hugging Face y esta entrenado especificamente para el submodelo de flujo disperso `ss_flow_img_dit_1_3B_64_bf16`, que forma parte del pipeline de TRELLIS.2. No es un modelo autonomo: requiere cargar el modelo base y aplicar el adaptador sobre la capa de flujo correspondiente.
 
-El adaptador se ha entrenado con la herramienta `trellis2-train` sobre el dataset `txqz/AR-15-trellis2`, con rango 8, alpha 16 y 1500 pasos a batch efectivo 4 y learning rate 1e-4. Su relevancia es acotada: sirve como ejemplo práctico de cómo especializar un pipeline de generación 3D mediante LoRA y como material reproducible para quien quiera replicar el flujo de entrenamiento de TRELLIS.2.
+El adaptador se ha entrenado con la herramienta `trellis2-train` sobre el dataset `txqz/AR-15-trellis2`, lo que sugiere un ajuste orientado a la generacion de geometria 3D de un objeto concreto (por el nombre, un rifle AR-15). Se trata, por tanto, de un caso de personalizacion de un modelo generativo 3D mediante fine-tuning ligero, no de un modelo de proposito general.
 
-La información publicada es muy escasa: no hay licencia declarada, no se especifican idiomas, no hay benchmarks ni demos, y el modelo cuenta con 0 descargas y 0 likes en el momento de la consulta. Todo lo que sigue se limita a lo que el autor documenta en la model card y a los metadatos de Hugging Face.
+Su relevancia es acotada: es un adaptador de nicho, con cero descargas y cero likes en el momento de la consulta, y sin model card extendida ni resultados de evaluacion. Resulta util como ejemplo practico de como aplicar LoRA sobre los modulos de atencion y MLP del DiT de flujo de TRELLIS.2 para especializar la generacion de mallas 3D.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre un DiT de flujo para estructura dispersa de TRELLIS.2 (`ss_flow_img_dit_1_3B_64_bf16`) |
-| Parametros totales | no disponible (el adaptador LoRA tiene rango 8; el modelo base se denomina 1_3B en el checkpoint) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA (PEFT) sobre DiT de flujo disperso de TRELLIS.2 (`ss_flow_img_dit_1_3B_64_bf16`) |
+| Parametros totales | no disponible (el adaptador usa rank 8 y alpha 16; el modelo base TRELLIS.2-4B tiene 4B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los checkpoints se publican en bf16, según el nombre del checkpoint base) |
-| Idiomas soportados | no disponible (tarea image-to-3D, no lingüística) |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en bf16 segun el nombre del checkpoint base) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`ss_lora/adapter-<step>.safetensors`) + `config.json` |
-| Modelo base | `microsoft/TRELLIS.2-4B` |
-| Rango / alpha LoRA | 8 / 16 |
-| Modulos objetivo | `to_qkv`, `to_out`, `to_q`, `to_kv`, `mlp.mlp.0`, `mlp.mlp.2` |
-| Pasos de entrenamiento | 1500 (checkpoints cada 500 pasos) |
-| Batch y learning rate | batch 1 x 4, lr 0.0001 |
-| Dataset de entrenamiento | `txqz/AR-15-trellis2` |
-| Libreria | peft |
-| Pipeline | image-to-3d |
+| Formato de pesos | safetensors (`ss_lora/adapter-<step>.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no define una arquitectura propia: es un conjunto de matrices de bajo rango inyectadas mediante `peft.LoraConfig` en las capas de atención (`to_qkv`, `to_out`, `to_q`, `to_kv`) y en las capas MLP (`mlp.mlp.0`, `mlp.mlp.2`) del DiT de flujo de estructura dispersa de TRELLIS.2. El checkpoint base indicado es `ss_flow_img_dit_1_3B_64_bf16`, es decir, el componente que modela la estructura dispersa a resolución 64 en precisión bf16 dentro del pipeline de generación 3D.
+El adaptador es un LoRA con rango 8 y alpha 16 aplicado sobre los modulos `to_qkv`, `to_out`, `to_q`, `to_kv`, `mlp.mlp.0` y `mlp.mlp.2` del DiT de flujo disperso de TRELLIS.2. Estos modulos corresponden a las proyecciones de atencion (query, key, value, salida) y a las capas densas del bloque MLP, lo que es coherente con un fine-tuning estandar de bajo rango sobre un transformer de difusion.
 
-El entrenamiento se realizó con `trellis2-train` sobre el dataset `txqz/AR-15-trellis2`, con rango 8, alpha 16, 1500 pasos, batch 1 con acumulación de 4 y learning rate 1e-4. El autor publica checkpoints cada 500 pasos en `ss_lora/adapter-<step>.safetensors` junto con `ss_lora/config.json`. La carga se realiza inyectando un `peft.LoraConfig(r=rank, lora_alpha=alpha, target_modules=targets)` en el flujo con `inject_adapter_in_model` y aplicando después `set_peft_model_state_dict` con el fichero safetensors. No se documentan detalles sobre composición del dataset, número de tokens, augmentación ni si hubo etapas de RLHF o DPO (no aplicables en un pipeline de generación 3D).
+El entrenamiento se realizo con `trellis2-train` sobre el dataset `txqz/AR-15-trellis2`, con 1500 pasos a batch 1 x 4 y learning rate 0.0001. Se publican checkpoints cada 500 pasos (`adapter-<step>.safetensors`) junto con `ss_lora/config.json`. No se documenta el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO, algo esperable en un adaptador de generacion 3D. La carga se hace inyectando un `peft.LoraConfig(r=8, lora_alpha=16, target_modules=[...])` en el flujo con `inject_adapter_in_model` y aplicando despues `set_peft_model_state_dict` con el safetensors.
 
 ## Capacidades
 
-- Generación de mallas o estructuras 3D a partir de una imagen de entrada, especializada en la categoría AR-15 mediante el ajuste LoRA sobre el flujo de estructura dispersa de TRELLIS.2.
-- Especialización de dominio: el adaptador sesga la distribución del modelo base hacia la geometría de un fusil AR-15, según el dataset de entrenamiento declarado.
-- Integración con el pipeline image-to-3D de TRELLIS.2: se aplica sobre el submodelo `ss_flow_img_dit_1_3B_64_bf16`, no sobre el pipeline completo.
-- Carga mediante PEFT (`inject_adapter_in_model` + `set_peft_model_state_dict`), compatible con el ecosistema `peft`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, multilingüismo, visión general, audio ni modo thinking.
+- Generacion de geometria 3D a partir de imagenes (pipeline image-to-3d) mediante el modelo base TRELLIS.2-4B.
+- Especializacion en un objeto concreto (AR-15) gracias al ajuste LoRA sobre el flujo disperso.
+- Integracion con el ecosistema PEFT: el adaptador se puede cargar, combinar y descargar sin modificar los pesos del modelo base.
+- Checkpoints intermedios cada 500 pasos para comparar el grado de especializacion.
+- No se documentan capacidades de texto, codigo, matematicas, vision general, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Replicación del flujo de entrenamiento LoRA para TRELLIS.2: sirve como referencia reproducible (rank, alpha, targets, hiperparámetros y dataset publicados) para quien quiera especializar el flujo de estructura dispersa en otro dominio.
-- Generación de activos 3D de una categoría concreta: dado un conjunto de imágenes de referencia de AR-15, el adaptador permite obtener geometrías coherentes con esa forma sin reentrenar el modelo base.
-- Pruebas de concepto en pipelines image-to-3D: integración en prototipos que usen TRELLIS.2 para evaluar el efecto de un LoRA de dominio sobre la calidad geométrica.
-- Investigación sobre especialización de DiT de flujo: el adaptador permite estudiar cómo cambia la distribución generada al ajustar solo atención y MLP con rango 8.
-- Docencia y experimentación con PEFT en modelos 3D: ejemplo mínimo de inyección y carga de adaptadores en un pipeline de generación 3D.
-- Evaluación comparativa de checkpoints intermedios: al publicarse checkpoints cada 500 pasos, permite analizar la evolución del ajuste a lo largo del entrenamiento.
+- Generacion de assets 3D de un objeto especifico: el adaptador permite producir mallas del objeto del dataset de entrenamiento a partir de una imagen de entrada, usando TRELLIS.2-4B como base y el LoRA como especializacion.
+- Prototipado de pipelines image-to-3D: sirve como ejemplo reproducible de como inyectar un LoRA en el DiT de flujo de TRELLIS.2 mediante `inject_adapter_in_model`.
+- Investigacion en fine-tuning de modelos generativos 3D: permite estudiar el efecto del rango (8), alpha (16) y numero de pasos (1500) sobre la calidad de la geometria generada.
+- Creacion de variantes de un objeto para entornos de simulacion o videojuegos, siempre que el objeto coincida con el dominio del dataset de entrenamiento.
+- Evaluacion comparativa de checkpoints: los adaptadores cada 500 pasos permiten medir la evolucion de la especializacion sin reentrenar.
+- Docencia y experimentacion con PEFT: caso minimo de adaptador LoRA sobre un modelo de difusion 3D, util para explicar el flujo de entrenamiento y carga.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +50,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador aislado; depende del modelo base `microsoft/TRELLIS.2-4B` y del submodelo `ss_flow_img_dit_1_3B_64_bf16` en bf16.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el adaptador LoRA en sí es pequeño (rango 8), pero requiere cargar el modelo base.
-- Opciones de despliegue: carga mediante `peft` (`inject_adapter_in_model`, `set_peft_model_state_dict`) sobre el pipeline de TRELLIS.2; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un pipeline image-to-3D).
+- VRAM estimada para inferencia: no disponible. Depende del modelo base TRELLIS.2-4B (4B parametros) y del pipeline completo de image-to-3D, no solo del adaptador.
+- El adaptador en si ocupa 0.3 GB en el repositorio, por lo que su carga adicional es minima.
+- GPU recomendadas: no disponible. Para el modelo base de 4B se requeriria, como referencia general, una GPU con suficiente VRAM para el pipeline completo; no se especifica en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante la libreria `peft` sobre el modelo base TRELLIS.2; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un pipeline de generacion 3D de este tipo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| txqz/AR-15-lora | LoRA sobre TRELLIS.2 (image-to-3D) | rango 8, alpha 16 | no disponible | no disponible | Hugging Face, 0 descargas |
-| microsoft/TRELLIS.2-4B | Modelo base image-to-3D | 4B (según nombre) | no disponible | no disponible en la información | Hugging Face |
-| Otros LoRA de TRELLIS.2 | Adaptadores PEFT | no disponible | no disponible | no disponible | no disponible |
+| txqz/AR-15-lora | no disponible (LoRA r=8 sobre base de 4B) | no disponible | Adaptador LoRA image-to-3D | no disponible | Hugging Face |
+| microsoft/TRELLIS.2-4B | 4B | no disponible | Modelo base image-to-3D | no disponible | Hugging Face |
+| Otros adaptadores LoRA para TRELLIS.2 | no disponible | no disponible | LoRA | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de otros adaptadores comparables en la información proporcionada.
+No se dispone de informacion sobre modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización muy estrecha: el adaptador está entrenado exclusivamente sobre un dataset de AR-15, por lo que puede degradar la generación de otras categorías de objetos.
-- Licencia no declarada: no se especifica la licencia del adaptador ni la del modelo base en la información disponible, lo que impide confirmar el uso comercial.
-- Sin benchmarks ni demos: no hay evidencia publicada de calidad geométrica, fidelidad a la imagen de entrada ni métricas de evaluación.
-- Sin datos de sesgo: no se documentan sesgos, pero la especialización en un objeto concreto (un arma) puede ser problemática en contextos de moderación de contenido.
-- Dependencia del modelo base: requiere `microsoft/TRELLIS.2-4B` y el submodelo `ss_flow_img_dit_1_3B_64_bf16`; cualquier cambio en el pipeline base puede romper la compatibilidad.
-- Riesgo de sobreajuste: 1500 pasos a batch efectivo 4 sobre un único dataset pueden producir sobreajuste al dominio; se recomienda evaluar los checkpoints intermedios (500, 1000, 1500).
-- Sin información sobre idiomas ni contexto: irrelevante para la tarea, pero limita cualquier uso fuera de image-to-3D.
-- Advertencia de contenido: la generación de representaciones 3D de armas puede estar sujeta a restricciones legales o de política de uso en determinadas jurisdicciones y plataformas.
+- Es un adaptador, no un modelo autonomo: sin el modelo base `microsoft/TRELLIS.2-4B` y el checkpoint `ss_flow_img_dit_1_3B_64_bf16` no es funcional.
+- Especializacion muy estrecha: el nombre y el dataset sugieren un dominio limitado a un objeto concreto; el rendimiento fuera de ese dominio no esta documentado.
+- Sin model card extendida: no hay informacion sobre sesgos, datos de entrenamiento, evaluacion ni limitaciones declaradas por el autor.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; hay que verificar la licencia del modelo base y del dataset.
+- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
+- Riesgo de sobreajuste al dataset de entrenamiento y de generar geometria poco diversa.
+- No se documentan idiomas ni capacidades de texto, por lo que no debe evaluarse como modelo linguistico.
+- El contenido del objeto (un arma) puede estar sujeto a restricciones legales o de politica de uso en determinados contextos; conviene revisar las condiciones del modelo base y de la plataforma.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/txqz/AR-15-lora
+- Modelo en Hugging Face: https://huggingface.co/txqz/AR-15-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/txqz/AR-15-trellis2
 - Modelo base: https://huggingface.co/microsoft/TRELLIS.2-4B
-- Libreria PEFT: https://huggingface.co/docs/peft
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

@@ -2,104 +2,109 @@
 
 ## Resumen
 
-PSSA (plastic state space architecture) es un modelo de secuencia recurrente desarrollado por el usuario sparticle62 y publicado como repositorio de investigacion en Hugging Face. Se trata de una arquitectura de espacio de estados (state space model, SSM) implementada desde cero en Rust, sin PyTorch ni ningun framework de autograd: el forward pass, el backward pass y el optimizador estan escritos a mano, y cada ruta vectorizada o de GPU se verifica contra una implementacion escalar de referencia en CPU (diferencia maxima de gradiente de 2,98e-8). El modelo prescinde por completo de atencion y usa un escaneo afín de espacio de estados como mezclador de secuencia.
+PSSA (plastic state space architecture) es un modelo de secuencia recurrente desarrollado por el usuario sparticle62, implementado desde cero en Rust sin PyTorch ni ningún framework de autograd: el forward pass, el backward pass y el optimizador están escritos a mano, y cada ruta optimizada (batched o GPU) se valida contra una implementación escalar de referencia en CPU. El modelo sustituye la atención por un escaneo de espacio de estados afín como mezclador de secuencias, complementado con un banco de memoria plástica con recuperación ordenada y slots protegidos, y una compuerta refractaria que suprime escrituras repetidas.
 
-El autor lo entrena contra un transformer de referencia con el mismo numero de parametros, el mismo corpus (WikiText-103 limpio), el mismo presupuesto de tokens y el mismo calendario. En una porcion retenida de 198.939 tokens no vistos, PSSA obtiene una entropia cruzada de 3,9971 (perplejidad 54,44, precision de siguiente token del 24,08%) frente a 4,4285 del transformer (perplejidad 83,81, 18,02%). Ademas, genera 200 tokens en CPU en 226 ms frente a 2735 ms del transformer, unas 12 veces mas rapido.
+La relevancia del proyecto es doble. Por un lado, demuestra empíricamente que una arquitectura SSM recurrente puede superar a un transformer con el mismo número de parámetros en perplejidad sobre WikiText-103 (54,44 frente a 83,81) y ser aproximadamente 12 veces más rápida generando en CPU (226 ms frente a 2735 ms para 200 tokens). Por otro, el repositorio principal publica únicamente código de investigación y checkpoints en bruto; los pesos empaquetados y utilizables viven en ports externos del usuario NSC64.
 
-El interes actual del proyecto es metodologico: demuestra que un SSM recurrente sin atencion, implementado sin framework de autograd y con un gemelo de referencia para validacion numerica, puede superar a un transformer de igual tamano en modelado de lenguaje y ser mucho mas rapido en inferencia en CPU. El proyecto se declara codigo de investigacion en desarrollo activo y los pesos aun no estan publicados en el repositorio de Hugging Face.
+El modelo no debe confundirse con un LLM listo para producción: se trata de un experimento de arquitectura a escala de 105-109M de parámetros, entrenado sobre corpus limitados (WikiText-103 limpio, TinyStories, FineWeb-Edu, OpenWebMath y CodeParrot) y sin datos publicados de benchmarks estándar como MMLU o HumanEval.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | SSM recurrente con escaneo afín de espacio de estados como mezclador de secuencia; sin atencion. Incluye banco de memoria plastica con recuperacion ordenada y ranuras protegidas, y compuerta refractaria que suprime escrituras repetidas |
-| Parametros totales | no disponible (el autor indica que esta igualado en parametros al transformer de referencia, pero no publica la cifra) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | SSM recurrente (escaneo afín) sin atención, con banco de memoria plástica y compuerta refractaria |
+| Parámetros totales | 109M (port PyTorch `pssa-100m`) / 107M (destilado `pssa-distill-105m`) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no declarados; el unico corpus de entrenamiento documentado (WikiText-103) es en ingles |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible; los pesos no estan publicados en el repositorio de Hugging Face |
+| Tipos de cuantización | bf16 (pesos publicados del port); no se documentan cuantizaciones GGUF/INT8 |
+| Idiomas soportados | no disponible (entrenamiento mayoritario en inglés: WikiText-103, TinyStories, FineWeb-Edu) |
+| Licencia | Apache-2.0 (modelo base); GPL-3.0 para `pssa-distill-105m` |
+| Formato de pesos | `.pssa` (checkpoints nativos) y safetensors bf16 en el port PyTorch |
 
 ## Arquitectura y entrenamiento
 
-PSSA es un modelo de secuencia recurrente basado en un escaneo afín de espacio de estados que actua como unico mezclador de secuencia, sin capas de atencion. Sobre esa columna vertebral se anaden dos mecanismos propios: un banco de memoria plastica con recuperacion ordenada y ranuras protegidas, y una compuerta refractaria que suprime las escrituras repetidas en memoria. La implementacion es completamente autoContenida en Rust: no hay PyTorch ni autograd, y el forward, el backward y el optimizador estan escritos a mano. Para garantizar la correccion numerica de las rutas optimizadas (vectorizadas y de GPU), el autor mantiene una implementacion escalar de referencia en CPU como gemelo de validacion, con una diferencia maxima de gradiente de 2,98e-8 respecto a las rutas optimizadas.
+PSSA es un modelo de secuencia recurrente puro: el mezclador temporal es un escaneo de espacio de estados afín, sin mecanismo de atención. Sobre esa base se añaden dos componentes propios: un banco de memoria plástica con recuperación ordenada y slots protegidos, que permite almacenar y recuperar información de forma selectiva, y una compuerta refractaria que penaliza escrituras repetidas en memoria, análoga al periodo refractario neuronal. La implementación original está en Rust con rutas batched y CUDA, y cada una se contrasta contra un gemelo escalar en CPU con una diferencia máxima de gradiente de 2,98e-8.
 
-El entrenamiento se realizo sobre WikiText-103 limpio, con el mismo corpus, el mismo presupuesto de tokens y el mismo calendario que un transformer de referencia con el mismo numero de parametros. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF, DPO o ajuste por instrucciones. Tampoco se especifica la longitud de contexto con la que fue entrenado. El autor reporta un throughput de entrenamiento de aproximadamente 900 tokens por segundo en una unica GPU a traves de la ruta CUDA, frente a unos 210 tokens por segundo en CPU.
+El entrenamiento se realizó sobre WikiText-103 limpio, con el mismo corpus, presupuesto de tokens y schedule que un transformer baseline con parámetros emparejados, y se evaluó sobre una porción retenida de 198.939 tokens no vistos. El port PyTorch de 109M se entrenó desde cero con 4B tokens de TinyStories y FineWeb-Edu, con tokenizador BPE byte-level de 16k. La variante destilada de 107M partió del checkpoint base `ck256.pssa` y se entrenó durante 5.000 actualizaciones sobre unos 2 GB de FineWeb-Edu, OpenWebMath y CodeParrot, destilando de Qwen3-8B con una pérdida combinada de 0,5 CE + 0,5 KL a temperatura 2,0. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Modelado de lenguaje autoregresivo y generacion de texto por prediccion del siguiente token.
-- Modelado de secuencias largas mediante recurrencia con estado, sin mecanismo de atencion.
-- Memoria plastica con recuperacion ordenada y ranuras protegidas, orientada a retener informacion a lo largo de la secuencia.
-- Compuerta refractaria para evitar escrituras redundantes en memoria.
-- Ejecucion en CPU y en GPU (ruta CUDA), con verificacion de equivalencia numerica entre ambas.
-- Inferencia rapida en CPU: 200 tokens en 226 ms segun el autor.
-
-No hay informacion disponible sobre soporte de tool calling o function calling, capacidades de agente, razonamiento multi-paso, capacidades multilingues, vision, audio, modo de pensamiento explicito ni ajuste por instrucciones. El modelo se presenta como un modelo base de lenguaje, no como un asistente conversacional.
+- Modelado de lenguaje autoregresivo a nivel de token y predicción de siguiente token.
+- Generación de texto coherente a corto plazo, condicionada al corpus de entrenamiento (cuentos simples, texto web educativo).
+- Razonamiento matemático y de código incipiente en la variante destilada, por la inclusión de OpenWebMath y CodeParrot en su mezcla de entrenamiento.
+- Inferencia eficiente en CPU gracias a la naturaleza recurrente del escaneo, sin coste cuadrático de atención.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe explícita.
+- No se documenta modo thinking, visión ni audio.
+- El port incluye kernel Triton fusionado para CUDA y escaneo plano para CPU.
 
 ## Casos de uso
 
-- Modelado de lenguaje de investigacion: reproduccion de los resultados del autor sobre WikiText-103 limpio usando los scripts del repositorio de GitHub, util para validar la arquitectura y el arnes de evaluacion.
-- Inferencia en CPU con latencia baja: al generar 200 tokens en 226 ms en CPU, encaja en entornos sin GPU donde se necesite generacion de texto con requisitos de latencia estrictos.
-- Experimentacion con alternativas a la atencion: sirve como base para estudiar SSM recurrentes frente a transformers en tareas de modelado de secuencia, con una implementacion de referencia verificada numericamente.
-- Prototipado de sistemas de memoria persistente: el banco de memoria plastica con ranuras protegidas y recuperacion ordenada es un componente reutilizable para experimentos que requieran estado de largo plazo sin atencion.
-- Investigacion en formacion de gradientes y estabilidad numerica: la existencia de un gemelo escalar en CPU con diferencia maxima de gradiente de 2,98e-8 lo convierte en un banco de pruebas para comparar rutas optimizadas.
-- Despliegue en hardware modesto: el rendimiento en CPU y la ausencia de dependencia de PyTorch facilitan su integracion en entornos embebidos o de recursos limitados, siempre que se disponga de los pesos.
-- Comparativas controladas de arquitecturas: el protocolo de igualar parametros, corpus, presupuesto de tokens y calendario frente a un transformer es replicable para evaluar otras variantes de SSM.
+- Investigación en arquitecturas SSM: PSSA sirve como banco de pruebas reproducible para comparar mezcladores recurrentes frente a atención con presupuesto de parámetros y tokens controlado, gracias al harness de evaluación y a los scripts de reproducción del repositorio.
+- Generación de texto en dispositivos con CPU únicamente: con 109M de parámetros y 226 ms para 200 tokens en CPU, es viable para prototipos de autocompletado o generación de texto corto en entornos sin GPU.
+- Destilación de modelos grandes a arquitecturas eficientes: el pipeline de `pssa-distill-105m` (CE + KL contra Qwen3-8B) es un ejemplo práctico de destilación hacia un estudiante recurrente de ~107M.
+- Educación y divulgación: la implementación manual de forward, backward y optimizador en Rust, con gemelo de referencia en CPU, es material didáctico para entender el entrenamiento de SSM sin autograd.
+- Experimentos de memoria plástica: el banco de memoria con slots protegidos y compuerta refractaria permite estudiar recuperación selectiva de información en secuencias largas.
+- Validación de kernels: el contraste sistemático entre rutas optimizadas y referencia escalar (diferencia de gradiente 2,98e-8) sirve como metodología para verificar implementaciones CUDA/Triton personalizadas.
+- Prototipado de modelos pequeños en inglés para tareas de lenguaje acotadas (generación de cuentos, continuación de texto educativo) con la variante `pssa-100m`.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre una porcion retenida de 198.939 tokens no vistos de WikiText-103 limpio, con el mismo corpus, presupuesto de tokens y calendario para ambos modelos, y con parametros igualados:
+Resultados publicados en la model card sobre una porción retenida de 198.939 tokens de WikiText-103 limpio, con baseline transformer de parámetros emparejados:
 
-| Modelo | Entropia cruzada | Perplejidad | Precision de siguiente token |
+| Modelo | Cross entropy | Perplejidad | Precisión siguiente token |
 |---|---|---|---|
 | PSSA | 3,9971 | 54,44 | 24,08% |
-| Transformer de referencia | 4,4285 | 83,81 | 18,02% |
+| Transformer baseline | 4,4285 | 83,81 | 18,02% |
 
-Datos de eficiencia reportados por el autor:
+Métricas de eficiencia declaradas:
 
-| Metrica | PSSA | Transformer de referencia |
+| Métrica | PSSA | Transformer baseline |
 |---|---|---|
-| Generacion de 200 tokens en CPU | 226 ms | 2735 ms (aproximadamente 12x mas lento) |
-| Entrenamiento en una GPU (ruta CUDA) | aproximadamente 900 tokens/s | no disponible |
-| Entrenamiento en CPU | aproximadamente 210 tokens/s | no disponible |
+| Generación de 200 tokens en CPU | 226 ms | 2735 ms (~12x más lento) |
+| Throughput de entrenamiento en GPU (ruta CUDA) | ~900 tokens/s | no disponible |
+| Throughput de entrenamiento en CPU | ~210 tokens/s | no disponible |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el autor no publica el numero de parametros ni los pesos, por lo que no es posible estimar el consumo de memoria.
-- GPU recomendadas: no disponible. El autor menciona una ruta CUDA para entrenamiento a unos 900 tokens/s en una unica GPU, sin especificar el modelo concreto.
-- Compatibilidad con GPU de consumo: no determinable con la informacion disponible al desconocerse el tamano del modelo.
-- Despliegue: implementacion propia en Rust con ruta CPU y ruta CUDA. No se documenta soporte para vLLM, llama.cpp, Ollama, TGI, TensorRT-LLM ni otros servidores de inferencia convencionales, ni publicacion en formato GGUF o safetensors.
-- Latencia: 226 ms para 200 tokens en CPU segun el autor (aproximadamente 1,13 ms por token en ese escenario).
-- Throughput: aproximadamente 900 tokens/s en entrenamiento con una unica GPU (ruta CUDA) y aproximadamente 210 tokens/s en CPU.
+- VRAM estimada para inferencia: aproximadamente 0,22 GB en bf16 para 109M de parámetros; menos de 0,5 GB incluyendo overhead de activaciones y tokenizador.
+- GPU recomendadas: cualquier GPU con soporte CUDA para la ruta Triton fusionada; una RTX 3060 o superior es más que suficiente. Para entrenamiento, una única GPU consumer moderna basta para el presupuesto de 4B tokens a ~900 tokens/s.
+- Cabe holgadamente en GPU consumer: RTX 4090, RTX 3090, RTX 3060, e incluso en iGPU con suficiente memoria compartida.
+- Despliegue: el port `pssa-100m` incluye un loader autocontenido (escaneo plano en CPU, kernel Triton fusionado en CUDA). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 226 ms para 200 tokens en CPU según la model card; el throughput en GPU no se detalla para inferencia.
+- Almacenamiento: pesos bf16 de ~218 MB para el port de 109M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entropia cruzada (WikiText-103 retenido) | Perplejidad | Licencia | Disponibilidad de pesos |
-|---|---|---|---|---|---|---|
-| PSSA | igualados al transformer de referencia (cifra no publicada) | no disponible | 3,9971 | 54,44 | apache-2.0 | no publicados |
-| Transformer de referencia (autor) | igualados a PSSA (cifra no publicada) | no disponible | 4,4285 | 83,81 | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Perplejidad WikiText-103 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PSSA (este modelo) | 109M / 107M | no disponible | 54,44 | Apache-2.0 / GPL-3.0 (destilado) | Pesos en HF vía ports de NSC64 |
+| Transformer baseline (emparejado) | ~109M | no disponible | 83,81 | no aplica | Solo como referencia en la model card |
+| Mamba (referencia SSM) | 130M–2,8B | hasta 2k-32k según variante | no comparable directamente | Apache-2.0 | Pesos públicos en HF |
+| Qwen3-8B (profesor de destilación) | 8B | 32k+ | no disponible en esta ficha | Apache-2.0 | Pesos públicos en HF |
 
-No se dispone de datos comparables de otros SSM publicos (por ejemplo, familias Mamba o RWKV) en la informacion proporcionada, por lo que no se incluye una comparacion con ellos.
+La comparación con Mamba es cualitativa: ambos son SSM sin atención, pero PSSA añade memoria plástica y compuerta refractaria, y no se han publicado evaluaciones cruzadas entre ambos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Pesos no publicados: la model card indica explicitamente que los pesos aun no estan en el repositorio de Hugging Face, de modo que el modelo no es usable para inferencia sin entrenarlo desde el codigo del repositorio de GitHub.
-- Proyecto en desarrollo activo: el propio autor lo describe como codigo de investigacion, no como un artefacto estable para produccion.
-- Evaluacion limitada: los unicos resultados publicados corresponden a WikiText-103 limpio, con una porcion retenida de 198.939 tokens. No hay evaluacion en tareas de razonamiento, codigo, matematicas, instrucciones ni dialogo.
-- Idioma: el unico corpus documentado es en ingles; no hay evidencia de capacidades multilingues.
-- Ausencia de alineacion: no se documenta RLHF, DPO ni ajuste por instrucciones, por lo que no cabe esperar un comportamiento de asistente ni filtros de seguridad conversacional.
-- Riesgo de alucinacion: al ser un modelo base de modelado de lenguaje sin ajuste, la generacion puede producir contenido factualmente incorrecto; la precision de siguiente token reportada en la tarea de evaluacion es del 24,08%, lo que da una medida del margen de error a nivel de token.
-- Sesgos: no hay informacion disponible sobre analisis de sesgos ni sobre la composicion detallada del dataset de entrenamiento.
-- Contexto y memoria: se desconoce la longitud de contexto soportada; el banco de memoria con ranuras protegidas es un mecanismo nuevo y sin evaluacion publica independiente.
-- Licencia: el codigo y el repositorio se publican bajo apache-2.0, que permite uso comercial, pero al no haber pesos publicados y no declararse una licencia especifica para futuros pesos, conviene verificar las condiciones antes de un uso comercial.
-- Dependencia del autor: no hay validacion externa de los numeros reproducidos; la unica fuente de los resultados es el propio autor.
+- Es código de investigación en desarrollo activo, no un modelo listo para producción; el autor lo etiqueta explícitamente como tal.
+- El repositorio principal (`sparticle62/pssa`) no contiene pesos empaquetados: los checkpoints son archivos `.pssa` en bruto o ports de terceros (NSC64), lo que añade dependencia de mantenimiento externo.
+- Entrenado principalmente en inglés (WikiText-103, TinyStories, FineWeb-Edu); no hay evidencia de competencia multilingüe.
+- Riesgo alto de alucinación y deriva en generaciones largas: a 109M de parámetros y con 24,08% de precisión de siguiente token, la coherencia es limitada.
+- No se documenta longitud de contexto soportada, lo que impide planificar su uso en tareas de contexto largo.
+- La variante destilada `pssa-distill-105m` está bajo GPL-3.0, lo que restringe su uso comercial; solo el modelo base y el port `pssa-100m` son Apache-2.0.
+- Sin benchmarks estándar publicados (MMLU, HumanEval, GSM8K), la evaluación comparativa con LLM convencionales no es posible con los datos disponibles.
+- Sesgos conocidos: no documentados, pero heredables de WikiText-103 y FineWeb-Edu (sesgo de dominio enciclopédico y web en inglés).
+- La ruta CUDA depende de un kernel Triton específico; no hay soporte documentado para frameworks de serving estándar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sparticle62/pssa
-- Repositorio de codigo, cadena de entrenamiento y scripts de reproduccion: https://github.com/Sparticle62ops/pssa
-- No se han encontrado otros enlaces relevantes (papers, blogs o demos) en la busqueda web proporcionada.
+- Repositorio de código y scripts de reproducción: https://github.com/Sparticle62ops/pssa
+- Port PyTorch 109M: https://huggingface.co/NSC64/pssa-100m
+- Variante destilada 107M: https://huggingface.co/NSC64/pssa-distill-105m
+- Checkpoints de entrenamiento en curso: https://huggingface.co/sparticle62/pssa-checkpoints-run2
+- Miniatura del proyecto: https://huggingface.co/sparticle62/pssa/resolve/main/logo.png

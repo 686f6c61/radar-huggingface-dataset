@@ -2,89 +2,91 @@
 
 ## Resumen
 
-H3MD Director (H3MD 导演台) es un paquete de nodos personalizados para ComfyUI que permite renderizar vídeos largos de 2 a 3 minutos en una sola ejecución utilizando el modelo de generación de vídeo MiniMax H3, a resolución 1080P (o 2K para clips individuales de 15 segundos). Lo desarrolla el usuario yj0942 y se distribuye como mirror de descarga en Hugging Face, con el código fuente alojado en GitHub. No se trata de un modelo de pesos en sí, sino de una capa de orquestación que gestiona la generación por ventanas de contexto encadenadas sobre el modelo subyacente MiniMax H3.
+H3MD Director (H3MD 导演台) es un paquete de nodos para ComfyUI, no un modelo de pesos en sentido estricto. Lo desarrolla el autor independiente yj0942 (cuenta de GitHub 1113800942) y su funcion es orquestar el modelo de video MiniMax H3 para generar clips largos de 2 a 3 minutos en 1080P en una sola ejecucion, con soporte de 2K para clips sueltos de 15 segundos. El repositorio de Hugging Face es un espejo de descarga del paquete; el codigo fuente, la documentacion y las actualizaciones viven en GitHub.
 
-La relevancia del proyecto radica en que resuelve el problema clásico de la generación de vídeo largo: la discontinuidad entre segmentos. Para ello introduce la técnica CCW (Chained Context Windows), que ejecuta las ventanas en orden temporal haciendo que cada una tome el relevo de la anterior, evitando el promedio de solapamientos que produce imágenes dobles en el enfoque estándar de ComfyUI. El paquete incluye además nodos de previsualización en baja resolución, redibujado local de fragmentos, interpolación de fotogramas y soporte de esqueleto (pose) para transferencia de movimiento.
+El problema que aborda es la fragmentacion tipica de la generacion de video largo: en lugar de encadenar clips cortos manualmente, el nodo "Director" gestiona un plan de escenas (shots), la continuidad entre segmentos, el reescalado de baja a alta resolucion y el reuso de cache. La version documentada es la 0.7.0, con un motor de muestreo de dos pasadas propio desde la 0.6.94 y correcciones para Apple Silicon (MPS) en la 0.6.93.
 
-El repositorio ocupa 0,2 GB e incluye el paquete de nodos, flujos de trabajo de ejemplo, documentación en inglés y chino, y un plan de demostración consistente en un videoclip musical de 11 planos y 2 minutos 40 segundos. La versión documentada es la 0.4.4 CCW.
+Es relevante ahora porque demuestra un flujo de produccion reproducible sobre MiniMax H3 dentro de ComfyUI, con planes de ejemplo exportables (un videoclip de 11 planos y 2 min 40 s, y un plan de intercambio de personas en un clip de danza de 28,5 s). El repo ocupa 2,7 GB, casi todo correspondiente a los ZIP de versiones acumuladas. No hay pesos de modelo alojados aqui: el nodo descarga los modelos de MiniMax H3 aparte.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (capa de nodos ComfyUI sobre MiniMax H3; el modelo base es de generación de vídeo) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (genera ventanas de vídeo encadenadas; duración objetivo de 2 a 3 minutos) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (interfaz y documentación en inglés y chino) |
+| Arquitectura | No disponible (el repo contiene nodos de ComfyUI que orquestan MiniMax H3; no incluye pesos) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (en video: clips de hasta 2-3 minutos en 1080P; 2K para clips de 15 s) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (documentacion en ingles y chino; los prompts dependen de MiniMax H3) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | No disponible (el paquete se distribuye como archivos ZIP de nodos, no como pesos) |
+| Formato de pesos | No aplica; el repo distribuye archivos .zip con el paquete de nodos, workflows de ejemplo y planes |
 
 ## Arquitectura y entrenamiento
 
-H3MD Director no es un modelo entrenado, sino un conjunto de nodos para ComfyUI que orquesta la inferencia de MiniMax H3. Su innovación principal es CCW (Chained Context Windows): en lugar de promediar las regiones de solapamiento entre ventanas de contexto consecutivas —como hace el mecanismo nativo de Context Windows de ComfyUI, que produce imágenes dobles—, CCW ejecuta las ventanas en orden temporal y cada una continúa a partir del resultado de la anterior. Esto elimina las costuras de continuación y la deriva entre segmentos, manteniendo los cortes duros limpios, y agrupa los planes largos únicamente en los cortes duros.
+No se trata de un modelo entrenado, sino de una capa de software sobre MiniMax H3. El paquete implementa un motor de muestreo de dos pasadas propio desde la version 0.6.94, que sustituyo al sampler Luna-H3-Sampler que iba incluido anteriormente; el autor afirma que el resultado es identico bit a bit y que las caches siguen siendo validas. Desde esa version un upscaler de latentes es obligatorio y los parametros rho, w_min y w_max quedan ocultos y sin efecto.
 
-El paquete incorpora además un nodo de redibujado y previsualización que permite generar una versión en baja resolución o volver a dibujar unos segundos de un vídeo ya terminado, pudiendo modificar antes el prompt o las imágenes de referencia de ese plano. La interpolación de fotogramas ya no mezcla dos planos en un corte duro. Los flujos de ejemplo almacenan en caché los fotogramas a 8 bits, lo que reduce a la mitad el espacio en disco sin diferencia visible. No se dispone de información sobre datos de entrenamiento, número de tokens ni procesos de alineación, al no tratarse de un modelo con pesos propios.
+El flujo de trabajo se organiza en torno a un nodo Director que interpreta un "plan" de escenas con todos sus ajustes. La generacion se hace primero en baja resolucion y luego se completa con una pasada de alta resolucion; en la version 0.7.0, cuando hay video de referencia, cada tira de alta resolucion lleva solo su porcion correspondiente del video de referencia, lo que acelera la pasada de alta resolucion hasta 4,4 veces (2,7 veces el segmento completo, con el mismo clip y semilla en una RTX 5090). Las imagenes de referencia se codifican una sola vez. El modo "Seamless long video" requiere ComfyUI 0.44 o superior y encadena grupos de segmentos sin corte visible. No hay datos publicados sobre el entrenamiento de MiniMax H3 en esta informacion.
 
 ## Capacidades
 
-- Generación de vídeo largo de 2 a 3 minutos en una sola ejecución, a 1080P; 2K para clips individuales de 15 segundos.
-- Modo de ventana con contexto encadenado (CCW) para continuidad sin costuras entre planos.
-- Previsualización en baja resolución de un plan antes de renderizar en alta calidad.
-- Redibujado local de fragmentos concretos de un vídeo terminado, con posibilidad de cambiar prompt o imágenes de referencia del plano.
-- Transferencia de movimiento (TARA) mediante prompt con la etiqueta `motion_transfer:`, con soporte de esqueleto (pose) a través del nodo H3MD Motion.
-- Interpolación de fotogramas con tratamiento correcto de los cortes duros.
-- Refinado de rostros con opciones configurables (detector, feather) que permanecen editables cuando la entrada `face_refine` está conectada.
-- Gestión de planes de vídeo con múltiples planos, ajustes por plano y exportación/importación de paquetes de plan.
-- Caché de fotogramas a 8 bits para reducir el uso de disco.
+- Generacion de video largo: renderiza clips de 2 a 3 minutos en 1080P en una sola ejecucion mediante un plan de escenas multiple.
+- Alta resolucion: 2K para clips individuales de 15 segundos.
+- Modo sin costuras (Seamless long video): continuidad entre grupos de segmentos, disponible con ComfyUI 0.44+.
+- Copia de movimiento y cambio de persona (motion copy / direct swap): usa un video de referencia para transferir movimiento o sustituir interpretes; el plan de ejemplo hace un intercambio de tres bailarines por tres personajes en 28,5 s con dos cambios de posicion y un apagon.
+- Planes exportables e importables: el nodo Director importa un plan con todos sus ajustes ("Plan + all settings"), lo que permite reproducir un proyecto completo.
+- Reanudacion desde cache: `resume_from_cache` evita repetir tomas de baja resolucion ya validas y anade solo la pasada de alta resolucion con la semilla original.
+- Tomas de prueba en baja resolucion: permite iterar rapido antes de lanzar el render completo.
+- Compatibilidad con ComfyUI Manager y Comfy Registry para la instalacion.
+- Soporte de Apple Silicon (MPS) desde la 0.6.93, aunque no es plataforma probada oficialmente.
 
 ## Casos de uso
 
-- Producción de videoclips musicales: el plan de demostración incluido (11 planos, 2 minutos 40 segundos) muestra el flujo completo; el modelo encadena los planos sobre una única línea temporal para que la música y la narrativa visual no presenten saltos entre segmentos.
-- Creación de contenido de formato largo para redes: generación de vídeos de 2 a 3 minutos en 1080P en una sola pasada, adecuada para piezas de YouTube o publicaciones que requieren continuidad visual.
-- Iteración de planos concretos en postproducción: el nodo de redibujado permite regenerar solo unos segundos de un vídeo terminado tras ajustar el prompt o las imágenes de referencia, sin repetir el render completo.
-- Replicación de movimiento a partir de vídeo de referencia: mediante `motion_transfer:` y el nodo H3MD Motion con soporte de esqueleto, se puede trasladar el movimiento de una grabación a un nuevo plano.
-- Previsualización rápida de guiones: la generación en baja resolución permite validar la composición y el ritmo de un plan antes de comprometer el tiempo de render en alta calidad.
-- Automatización de pipelines de vídeo en ComfyUI: al ser nodos nativos, los planes se pueden integrar en flujos de trabajo más amplios con otros nodos de ComfyUI, incluyendo el control de versiones del paquete mediante ComfyUI Manager o Comfy Registry.
-- Restauración o mejora de rostros en planos generados: las opciones de refinado de cara permiten corregir detalles faciales en planos ya renderizados.
+- Produccion de videoclips musicales: el plan de ejemplo "Above the Clouds" (11 planos, 2 min 40 s) demuestra el flujo completo con imagenes, musica y ajustes; sirve como plantilla para montar un videoclip propio importando el plan y sustituyendo los recursos.
+- Intercambio de interpretes en metraje existente: el plan multiswap permite reemplazar a tres bailerines por tres personajes manteniendo el movimiento original, util para prototipos de casting virtual o pruebas de vestuario sin rodaje adicional.
+- Prototipado rapido de secuencias largas: las tomas de prueba en baja resolucion permiten validar encuadre y continuidad antes de gastar horas de GPU en la pasada de alta resolucion.
+- Generacion de cortinillas y piezas promocionales de 2-3 minutos: el modo sin costuras evita los cortes visibles tipicos del encadenado manual de clips cortos.
+- Transferencia de movimiento para animacion: con un video de referencia se puede aplicar el movimiento de una grabacion real a personajes generados, util en previsualizacion de animacion.
+- Iteracion con cache en produccion: al reanudar desde cache y fijar semillas por toma, un equipo puede rehacer solo los planos problematicos sin repetir el render completo.
+- Integracion en un pipeline ComfyUI existente: al ser nodos nativos, se combinan con el resto de nodos de ComfyUI para postproceso, interpolacion o composicion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento reportados por el autor son tiempos de ejecución medidos:
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son tiempos de ejecucion aportados por el autor:
 
 | Escenario | Hardware | Tiempo |
 |---|---|---|
-| Primer segmento del plan de demostración | RTX 5090 | ~8 minutos |
-| Videoclip de 2 min 20 s a 1920×1088 | RTX 5090 | 2 h 18 min |
+| Primer segmento del plan de ejemplo | RTX 5090 | ~8 minutos |
+| Clip de 30 s a 1088x1920 | RTX 5090 | 43-48 minutos |
+| Pasada de alta resolucion con video de referencia (0.7.0) | RTX 5090 | hasta 4,4x mas rapida; segmento completo 2,7x |
 
 ## Requisitos de hardware
 
-- VRAM mínima: 16 GB; recomendada: 24 GB o superior.
-- GPU recomendada: RTX 5090 (mediciones del autor); cualquier GPU con 24 GB o más de VRAM para el flujo completo.
-- Cabe en GPU de consumo con al menos 16 GB de VRAM; el autor indica que existen ajustes para baja VRAM documentados en el README incluido en el ZIP.
-- Software: ComfyUI 0.43 o superior; ComfyUI 0.44 o superior para el modo de vídeo largo sin costuras (Seamless long video).
-- Despliegue: instalación como nodos personalizados en `ComfyUI/custom_nodes/`, o mediante ComfyUI Manager / Comfy Registry buscando "H3MD Director".
-- Latencia y throughput: aproximadamente 8 minutos por el primer segmento del plan de demostración en una RTX 5090; 2 h 18 min para un vídeo de 2 min 20 s a 1920×1088 en el mismo hardware.
+- VRAM minima: 16 GB; recomendado 24 GB o mas, segun la model card.
+- GPU probada por el autor: RTX 5090 (tiempos citados arriba).
+- Apple Silicon (MPS): funciona desde la 0.6.93, pero no es plataforma probada oficialmente.
+- Software: ComfyUI 0.43 o superior; 0.44 o superior para el modo sin costuras.
+- Despliegue: el paquete se instala descomprimiendolo en `ComfyUI/custom_nodes/` o desde ComfyUI Manager / Comfy Registry.
+- Modelos: los pesos de MiniMax H3 no se incluyen en este repo; ComfyUI ofrece la descarga cuando falta un modelo.
+- Almacenamiento: el repo espejo ocupa 2,7 GB por la acumulacion de ZIP de versiones; solo hace falta el ZIP de la version elegida.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (orquestación de vídeo largo sobre MiniMax H3 en ComfyUI) con datos de parámetros, contexto o rendimiento que permitan una comparación rigurosa.
+No disponible. La informacion proporcionada no incluye otros paquetes de nodos de video largo para ComfyUI ni datos comparables de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo con pesos propios: requiere el modelo MiniMax H3 y los modelos auxiliares correspondientes, que ComfyUI ofrece descargar al ejecutar los flujos de ejemplo.
-- Los tiempos de render son elevados: más de 2 horas para un vídeo de 2 minutos 20 segundos en una RTX 5090, lo que limita su uso en producción de alta cadencia.
-- La licencia AGPL-3.0 impone obligaciones copyleft sobre el código: cualquier distribución o servicio en red basado en estos nodos debe publicar el código fuente modificado. Es preciso revisar su compatibilidad con el uso comercial previsto.
-- El proyecto está en desarrollo activo con cambios frecuentes entre versiones menores (de 0.1.1 a 0.4.4 en el historial disponible), incluyendo correcciones de comportamiento que afectan al resultado, como el redondeo de la duración en la transferencia de movimiento o la gestión de la caché.
-- La documentación y la interfaz están en inglés y chino; no se declaran idiomas soportados para la generación.
-- Existen advertencias del propio autor sobre el comportamiento de los prompts en modo de replicación de movimiento: un prompt de baile estático sobre una guía con cámara en seguimiento puede provocar que la segunda ventana vuelva a la escena descrita en el prompt. Es necesario escribir el movimiento conforme al vídeo guía.
-- Riesgo de deriva o inconsistencias en planes muy largos fuera del modo CCW; el autor recomienda usar el interruptor de vídeo largo sin costuras para planes con continuaciones.
-- No se dispone de información sobre sesgos, tasas de alucinación visual ni evaluación cualitativa independiente.
+- No es un modelo: quien busque pesos para inferencia directa no los encontrara aqui. El rendimiento real depende de MiniMax H3 y de los modelos auxiliares que descargue ComfyUI.
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el codigo derivado y sobre el uso en red; conviene revisarla antes de integrarlo en un producto comercial o servicio alojado.
+- El repositorio de Hugging Face es solo un espejo; la fuente de verdad es GitHub, por lo que pueden aparecer desfases entre versiones.
+- Documentacion principalmente en chino e ingles; no hay traduccion al castellano.
+- Los tiempos de render citados corresponden a una RTX 5090; en GPUs de 16 GB o en Apple Silicon seran considerablemente mayores y no estan documentados.
+- El modo sin costuras exige ComfyUI 0.44+; con versiones anteriores el flujo de video largo no esta disponible.
+- Desde la 0.6.94 el upscaler de latentes es obligatorio y los parametros rho, w_min y w_max ya no tienen efecto: los workflows antiguos que dependian de ellos pueden comportarse distinto.
+- Proyecto de autor individual con 0 descargas y 1 like en el momento de la consulta; no hay evidencia de validacion independiente ni de soporte a largo plazo.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; al tratarse de generacion de video, aplican los sesgos del modelo base MiniMax H3.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yj0942/H3MD-Director
-- GitHub (código fuente, documentación y actualizaciones): https://github.com/1113800942/comfy-h3md-director
-- Mirror de descarga para China: sustituir `huggingface.co` por `hf-mirror.com` en la URL de Hugging Face
-- ComfyUI Manager / Comfy Registry: buscar "H3MD Director"
+- Repositorio en Hugging Face: https://huggingface.co/yj0942/H3MD-Director
+- Codigo fuente y documentacion: https://github.com/1113800942/comfy-h3md-director
+- Espejo de descarga para China: https://hf-mirror.com/yj0942/H3MD-Director

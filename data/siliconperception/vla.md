@@ -2,101 +2,102 @@
 
 ## Resumen
 
-VLA es un modelo de lenguaje experimental desarrollado por Silicon Perception que abandona la arquitectura transformer convencional en favor de dos capas convolucionales recurrentes en serie. Con 59,0 M de parametros (33,2 M entrenados y 25,8 M congelados procedentes de pythia-31m), el modelo mantiene un estado de tamano fijo de 100.352 valores y prescinde por completo de codificacion posicional. Su objetivo declarado no es competir en capacidades generales de lenguaje, sino servir como nucleo textual de un diseno vision-lenguaje-accion (VLA) orientado a robotica autonoma embebida.
+VLA (ConvDelta) es un modelo de lenguaje de 49,3 M de parámetros desarrollado por siliconperception, concebido como el núcleo entrenado en texto de un diseño visión-lenguaje-acción orientado a robótica autónoma. A diferencia de los transformers habituales, no usa atención ni codificación posicional: su entrada es únicamente el token actual, copiado a las 81 posiciones de una rejilla de 9 × 9, y el cómputo se organiza en siete bloques ConvDelta residuales que combinan convoluciones 3 × 3 con una memoria asociativa por posición escrita mediante la regla delta con compuertas.
 
-La motivacion tecnica es la eficiencia energetica y la latencia determinista: al no requerir DRAM externa, todos los pesos caben en SRAM en chip y cada tick de inferencia realiza exactamente la misma cantidad de trabajo. Esto lo hace adecuado para control embebido a frecuencias de hasta 500 Hz con presupuestos de potencia limitados por bateria. La release publicada corresponde al paso 1.680.000, entrenada con 420 M de tokens de FineWeb.
+La motivación del autor es el despliegue en un único chip sin DRAM externa: un CNN es lo bastante eficiente en parámetros como para que todos los pesos quepan en SRAM on-chip, y un estado de tamaño fijo (5.388.768 valores que nunca crecen) hace que cada tick realice exactamente el mismo trabajo, con latencia baja y determinista. El modelo se entrena todavía hoy: la release v760 corresponde al paso 38.400.000 (614,4 M tokens) y los pesos, la model card y las métricas se reemplazan conjuntamente a medida que mejora.
 
-El modelo se distribuye bajo licencia MIT, unicamente en ingles y con un pipeline declarado de generacion de texto. No es un modelo `transformers`: los pesos deben cargarse mediante el script `vla.py` del repositorio del autor. Se trata, por tanto, de una pieza de investigacion reproducible mas que de un modelo listo para produccion general.
+Se trata de un modelo en fase de investigación, con licencia MIT, únicamente en inglés, que no es compatible con `transformers` y debe cargarse mediante el script `vla.py` del repositorio en GitHub. Su relevancia actual es más arquitectónica que de rendimiento: explora una alternativa recurrente y convolucional a la atención, con ventanas de olvido aprendidas por cabeza y un estado constante, lo que resulta interesante para inferencia embebida y control a alta frecuencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN recurrente: 2 capas convolucionales en serie con estado fijo (2 registros 2-D de 512 × 7 × 7 por capa) |
-| Parametros totales | 59,0 M (33,2 M entrenados + 25,8 M congelados de pythia-31m); el safetensors del repo declara 84.761.349 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible como ventana fija; estado de 100.352 valores con ventanas de 16 ticks (capa 1) y 64 ticks (capa 2) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | CNN recurrente con estado fijo: 7 bloques ConvDelta (conv 3 × 3 + ReLU, sin normalización) con memoria asociativa delta-rule con compuertas por posición |
+| Parámetros totales | 49.274.044 (23,5 M entrenados + 25,8 M congelados: embedding de tokens y capa de salida de pythia-31m) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible como ventana fija; estado recurrente de tamaño constante (memorias con ventana base aprendida de 0,85 a 79 ticks por cabeza, ajustable sin límite superior) |
+| Tipos de cuantización | no disponible (solo se publican pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (mas `vla_args.json` con la configuracion de entrenamiento) |
+| Formato de pesos | safetensors (`model.safetensors` + `config.json`); no es un modelo `transformers` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sustituye la atencion por dos capas convolucionales recurrentes. Cada capa mantiene dos registros 2-D de 512 × 7 × 7: uno lento (promedio de 16 ticks en la capa 1 y de 64 ticks en la capa 2) y una copia del resto. En cada tick, la capa 1 lee el token actual, la senal de audio y sus dos registros (lecturas normalizadas con RMS), aplica una mezcla 1×1 de 2.048 a 384 dimensiones, ocho bloques de convolucion 3×3 con BatchNorm y ReLU a 384 canales, una proyeccion 3×3 de 384 a 512 y una escritura en cascada. La capa 2 replica la estructura leyendo solo la salida de la capa 1 y sus propios registros (1.536 a 384), y su salida se suma a la de la capa 1. La lectura final emplea tres decodificadores (texto, voz e imagen), cada uno con un arbol de tres convoluciones 3×3 y la capa de salida congelada de pythia-31m. El tokenizador es el BPE de pythia-31m (50.304 tokens) mas un token `<NUL>` que indica "no decir nada en este tick".
+La arquitectura parte de un token embedding congelado (pythia-31m), normalizado con RMSNorm y copiado a las 81 posiciones de una rejilla 9 × 9, tras una mezcla 1 × 1 de 256 canales. Siguen siete bloques ConvDelta de 256 canales: cada bloque calcula u = x + 1×1(5 × (conv 3 × 3, ReLU)), deriva q, k, v mediante convoluciones 1 × 1 (con una convolución depthwise causal 3 × 3 sobre los últimos 4 ticks), y aplica una memoria asociativa por posición y cabeza según M ← αM(I − βkkᵀ) + βvkᵀ, leída como Mq, con q y k de longitud unitaria. β y α se calculan del input en cada tick, con α = exp(−2σ(g)/w) y una ventana base w aprendida por cabeza (inicializada log-espaciada de 1 a 64 ticks en las 12 cabezas de cada bloque), de modo que la ventana efectiva de cada token es w/(2σ(g)), con mínimo w/2 y sin máximo. La lectura final promedia la salida del último bloque sobre las 81 posiciones y aplica la capa de salida congelada de pythia-31m, enmascarando el logit de `<NUL>`.
 
-El entrenamiento consistio en 1.680.000 pasos de SGD plano con 250 filas por paso (un token por fila), totalizando 420 M de tokens de FineWeb sample-10BT en ingles. Se aplico retropropagacion truncada en el tiempo sobre 16 pasos y la perdida se normaliza por palabra en lugar de por token. La configuracion crecio durante el entrenamiento reanudando siempre desde los ultimos pesos: se comenzo con una capa de promedio de 512 ticks y un anillo de recall de 1.024 ticks, se elimino el anillo en el paso 1.065.312, se anadio la segunda capa como identidad en el paso 1.127.936, se acortaron las ventanas lentas a 16/64 ticks en el paso 1.456.944 y se redujo la tasa de aprendizaje por mitades cosenoidales (0,02 → 0,01 → 0,005 → 0,0025) desde el paso 1.501.536. No se documenta RLHF ni DPO.
+El entrenamiento se realiza desde cero en una única ejecución (v760) con una sola configuración de arquitectura y optimizador: 38.400.000 pasos hasta la fecha, un token por fila por paso, 16 filas (614,4 M tokens, 150.000 actualizaciones del optimizador). Cada fila entrena sobre ventanas de 256 ticks procesadas en paralelo mediante un escaneo paralelo por chunks exacto para las memorias; el estado se propaga entre ventanas y el gradiente se corta al inicio de cada ventana. El optimizador es SGD puro sin momentum, sin weight decay ni clipping, con tasa de aprendizaje fijada por la agudeza de los pesos iniciales: λ₀ = 5,30 (mayor autovalor del Hessiano de la pérdida medido con Lanczos sobre productos Hessiano-vector por diferencias finitas), rampa lineal de 0 a 1/λ₀ = 0,1887 durante los primeros 100.000 pasos y después constante. El dataset es HuggingFaceFW/fineweb-edu.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles con estado de tamano fijo.
-- Razonamiento linguistico basico y coherencia gramatical, evaluados mediante BLiMP (70,3 %).
-- Sentido comun elemental, evaluado mediante ComVE (64,5 %).
-- Ajuste de prompts mediante `--prompt_tune`: se ajustan los registros iniciales con pesos congelados hasta que el modelo predice el prompt y luego se continua desde ellos.
-- Diseno multimodal latente: la capa 1 admite entrada de audio y los decodificadores incluyen salidas de voz e imagen, aunque el entrenamiento publicado es solo de texto.
-- Latencia determinista por tick, apta para control embebido.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso explicito.
-- Capacidad multilingue limitada al ingles.
+- Generación de texto autorregresiva en inglés, con un token por tick y estado recurrente de tamaño constante.
+- Generación desde vacío: el token `<NUL>` actúa como inicio de documento y permite arrancar sin prompt.
+- Memoria asociativa por posición con ventanas de olvido aprendidas y modulables por el input, lo que permite retener información a distintas escalas dentro del mismo bloque.
+- Cómputo uniforme por tick (unas 1,93 G multiplicaciones-acumulaciones), adecuado para latencia determinista.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
+- No se documentan capacidades multimodales, de visión ni de audio en estos pesos (son el núcleo entrenado solo en texto de un diseño VLA).
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas alternativas al transformer: el modelo permite reproducir un experimento completo de lenguaje con CNN recurrente y estado fijo, comparandolo directamente con pythia-70m gracias al tokenizador compartido.
-- Prototipado de control embebido de baja latencia: la ausencia de DRAM externa y el trabajo identico por tick lo hacen adecuado para estudiar inferencia determinista en microcontroladores o aceleradores con SRAM en chip.
-- Nucleo textual de un pipeline vision-lenguaje-accion: sirve como componente de lenguaje en un robot que necesita generar instrucciones o respuestas conversacionales sencillas a partir de percepcion multimodal.
-- Experimentos de eficiencia energetica: permite medir el coste de lectura de pesos desde SRAM frente a DRAM en cargas de generacion de texto de bajo presupuesto.
-- Docencia y divulgacion sobre modelos de lenguaje: su tamano reducido (59 M de parametros, repo de 0,3 GB) y su especificacion funcional publica facilitan explicar el funcionamiento interno de un LM sin atencion.
-- Generacion de texto creativo breve en ingles: completar frases y parrafos cortos sobre temas cotidianos (recetas, historia, jardineria) en escenarios de demostracion.
-- Ajuste de estado inicial para tareas concretas: el `prompt_tune` permite adaptar el modelo a un dominio especifico sin reentrenar pesos, util en entornos con recursos de computo muy limitados.
+- Investigación en arquitecturas recurrentes: reproducción del entrenamiento y de la regla delta con compuertas para estudiar alternativas a la atención con estado fijo, usando los pesos publicados y el código del tag v760.
+- Inferencia embebida y control de baja latencia: el estado constante y el cómputo idéntico por tick permiten planificar despliegues en FPGA o ASIC con pesos en SRAM, sin DRAM externa, para tareas de generación de texto o de decisión a alta frecuencia.
+- Prototipado de robótica visión-lenguaje-acción: este núcleo de texto puede integrarse como módulo de razonamiento conversacional en un pipeline VLA más amplio que añada percepción (vídeo, sonido, tacto) y políticas de acción.
+- Experimentos de memoria de largo alcance: las ventanas base aprendidas por cabeza (0,85 a 79 ticks, ampliables sin límite) permiten estudiar retención de contexto en tareas sintéticas de copia, recuperación y dependencias largas.
+- Evaluación comparativa de eficiencia: sirve como referencia de modelo pequeño (49,3 M de parámetros, 0,3 GB de repo) para medir consumo energético y throughput frente a transformers de tamaño similar en hardware sin DRAM.
+- Generación de texto en inglés con requisitos de huella mínima: completado de frases y textos cortos en entornos con presupuesto de memoria y energía muy restringido, siempre que se acepte la calidad propia de un modelo de 23,5 M de parámetros entrenados con 614,4 M tokens.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparados con pythia-70m (mismo tokenizador):
-
-| Metrica | VLA (420 M tokens) | pythia-70m (268 M tokens) | pythia-70m (537 M tokens) | pythia-70m (300 B tokens) |
-|---|---|---|---|---|
-| FineWeb held-out (nats/token) | 4,613 | 7,420 | 6,355 | 3,731 |
-| BabyLM 2026 dev (nats/token) | 4,608 | 6,866 | 5,718 | 3,250 |
-| BLiMP (1.005 pares, %) | 70,3 | 51,8 | 51,4 | 75,7 |
-| ComVE (999 pares, %) | 64,5 | 56,5 | 57,1 | 69,7 |
-
-Las perdidas son la media por documento de la perdida media por token, partiendo de estado cero (VLA) o de inicio de documento (pythia); los documentos con algun token por encima de 20 nats se descartan como runaway (2 % de los documentos FineWeb para VLA). Pythia se entreno con The Pile y VLA con FineWeb, por lo que la fila FineWeb es in-domain para VLA.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente referencia `metrics.json` como registro legible por máquina de los números de entrenamiento (pérdida y métricas del run), sin tablas comparativas de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa, dado el tamano del repo (0,3 GB) y los 59 M de parametros efectivos.
-- GPU recomendadas: cualquier GPU con CUDA; el autor ejecuta con `--device cuda`. No se especifican modelos concretos.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU, por el reducido numero de parametros.
-- Opciones de despliegue: exclusivamente mediante el script `vla.py` del repositorio del autor (`python vla.py --pretrained --generate ...`). No es compatible con `transformers`, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras concretas; el diseno busca latencia determinista por tick y el autor menciona frecuencias objetivo de hasta 500 Hz para el caso de uso robotico, pero sin mediciones publicadas.
+- VRAM estimada para inferencia: el repositorio completo ocupa 0,3 GB y los pesos son 49,3 M de parámetros; en fp32 suponen aproximadamente 0,2 GB, por lo que caben con holgura en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con CUDA es suficiente; el script de ejemplo usa `--device cuda`. Para el objetivo declarado (chip único sin DRAM externa) el destino es SRAM on-chip en hardware embebido, no una GPU de datacenter.
+- Cabe en GPU consumer: sí, en cualquier modelo con al menos unos pocos cientos de MB de memoria libre (GTX 1060, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: únicamente mediante `vla.py` del repositorio de GitHub (PyTorch); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo `transformers`.
+- Latencia y throughput: no se publican medidas en GPU. El coste computacional es de aproximadamente 1,93 G multiplicaciones-acumulaciones por tick, constante en cada paso, y el estado ocupa 5.388.768 valores; cada convolución se procesa fila a fila en streaming.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VLA (siliconperception) | 59,0 M (33,2 M entrenados) | Estado fijo de 100.352 valores; ventanas de 16/64 ticks | MIT | safetensors, carga via script propio | CNN recurrente sin atencion ni codificacion posicional |
-| pythia-70m (EleutherAI) | 70 M | 2.048 tokens | Apache 2.0 | safetensors, transformers | Transformer de referencia, mismo tokenizador; 300 B tokens de entrenamiento |
-| pythia-31m (EleutherAI) | 31 M | 2.048 tokens | Apache 2.0 | safetensors, transformers | Origen de los pesos congelados de embedding y salida de VLA |
+| VLA (ConvDelta) v760 | 49,3 M (23,5 M entrenados) | Estado fijo recurrente, ventana aprendida por cabeza | CNN recurrente con delta-rule | MIT | Hugging Face + GitHub, en entrenamiento activo |
+| pythia-31m | 31 M | 2.048 tokens (posicional) | Transformer decoder | Apache 2.0 | Hugging Face, `transformers` |
+| pythia-70m | 70 M | 2.048 tokens (posicional) | Transformer decoder | Apache 2.0 | Hugging Face, `transformers` |
 
-La comparacion con pythia-70m es la mas directa por compartir tokenizador y tamano total similar. VLA supera a pythia-70m en sus primeros cientos de millones de tokens, pero queda por debajo del pythia-70m completamente entrenado (300 B tokens) en todas las metricas. No se dispone de comparaciones con otros modelos recurrentes o convolucionales en la informacion proporcionada.
+La comparación con pythia-31m es directa porque VLA reutiliza su tokenizer BPE (50.304 tokens) y su embedding y capa de salida congelados. Frente a los modelos Pythia, la diferencia principal es arquitectónica: VLA no tiene atención ni codificación posicional, su estado no crece con la longitud de la secuencia y su cómputo por token es constante, mientras que los Pythia ofrecen una ventana de contexto fija de 2.048 tokens y una integración estándar con el ecosistema `transformers` que VLA no proporciona. No se dispone de datos de rendimiento comparativos entre ellos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de investigacion: no es un modelo `transformers` y requiere el script propietario del autor para cargar los pesos.
-- Solo ingles; no hay soporte multilingue documentado.
-- Entrenado con solo 420 M de tokens, muy por debajo de los modelos de produccion; el rendimiento linguistico es limitado y queda por debajo de pythia-70m completamente entrenado.
-- Riesgo elevado de alucinacion y de incoherencia en generaciones largas, dado el estado fijo y el escaso entrenamiento.
-- El repositorio solo conserva la release actual: cada nueva version reemplaza los pesos y la model card, sin historico de versiones anteriores.
-- No se documentan sesgos especificos, pero al entrenarse con FineWeb en ingles hereda los sesgos de ese corpus.
-- No hay soporte documentado de tool calling, agentes ni razonamiento multi-paso.
-- La licencia MIT permite uso comercial, pero la madurez del modelo y la ausencia de benchmarks de produccion desaconsejan su uso en entornos reales sin validacion exhaustiva.
-- La discrepancia entre los 59,0 M de parametros declarados en la model card y los 84.761.349 del safetensors debe tenerse en cuenta al planificar el despliegue.
+- Modelo en entrenamiento activo: los pesos se reemplazan en cada release y no se conservan versiones anteriores, por lo que la reproducibilidad depende del tag del repositorio de GitHub (`v760` o posterior).
+- No es compatible con `transformers`: requiere cargar los pesos mediante `vla.py` y el código del repositorio, lo que limita su integración en pipelines estándar.
+- Solo inglés; no se documenta soporte multilingüe.
+- Tamaño muy reducido (23,5 M de parámetros entrenados, 614,4 M tokens vistos): es esperable una calidad de generación limitada y un riesgo alto de alucinación y de incoherencia en textos largos, aunque no se publican evaluaciones que lo cuantifiquen.
+- No se documentan sesgos específicos ni evaluaciones de seguridad; al entrenarse sobre fineweb-edu, hereda los sesgos y filtros de ese corpus.
+- El contexto no es una ventana fija: la retención depende de memorias con ventana aprendida y de un estado de tamaño constante, lo que puede provocar pérdida de información a distancias largas sin un límite explícito documentado.
+- Licencia MIT: permite uso comercial, pero el modelo se distribuye sin garantías y con pesos que cambian con el tiempo; conviene fijar un tag concreto para producción.
+- El objetivo declarado es servir de núcleo de un diseño VLA; no se documentan capacidades de visión, audio ni acción en estos pesos, por lo que no debe presentarse como un modelo VLA completo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/siliconperception/vla
-- Repositorio de codigo: https://github.com/siliconperception/vla
-- Especificacion funcional: https://github.com/siliconperception/vla/blob/main/docs/spec/README.md
-- Figura de un tick de reloj: https://raw.githubusercontent.com/siliconperception/vla/main/docs/figures/vla_v511.svg
-- Modelo de referencia pythia-70m: https://huggingface.co/EleutherAI/pythia-70m
-- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Repositorio de código: https://github.com/siliconperception/vla
+- Código de la release v760: https://github.com/siliconperception/vla/tree/v760
+- Especificación funcional: https://github.com/siliconperception/vla/blob/v760/docs/spec/README.md
+- Métricas del entrenamiento: https://huggingface.co/siliconperception/vla/blob/main/metrics.json
+- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Paper de la delta rule (Schmidhuber, 1991): https://arxiv.org/abs/2102.11174
+- Paper de linear attention (Katharopoulos et al.): https://arxiv.org/abs/2006.16236
+- Paper de DeltaNet (Yang et al.): https://arxiv.org/abs/2406.06484
+- Paper de gated delta networks: https://arxiv.org/abs/2412.06464
+- Paper de Mamba (SSM): https://arxiv.org/abs/2312.00752
+- Paper de RetNet: https://arxiv.org/abs/2304.01373
+- Paper de RWKV: https://arxiv.org/abs/2305.13048
+- Paper de ResNet: https://arxiv.org/abs/1512.03385
+- Paper de LayerNorm: https://arxiv.org/abs/1910.07467
+- Paper de FlashAttention: https://arxiv.org/abs/2205.14135
+- Paper de Griffin: https://arxiv.org/abs/2402.19427
+- Paper de Hawk y Griffin (DeepMind): https://arxiv.org/abs/2403.07815
+- Paper de Mamba-2: https://arxiv.org/abs/2405.21060

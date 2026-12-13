@@ -2,129 +2,114 @@
 
 ## Resumen
 
-Xiaomi-Lens-0-MNN-int8 es una conversión al motor de inferencia MNN (Alibaba) del modelo multimodal Xiaomi-Lens-0 de SeerRay-Lab, un vision-language de 4,6 mil millones de parámetros especializado en *visual grounding* y segmentación de imágenes. El autor de la conversión, yunfengwang, ha publicado los grafos ya convertidos y cuantizados a 8 bits en pesos, con el objetivo explícito de ejecutar todo el pipeline imagen → texto + caja delimitadora + máscara de píxeles en CPU y sin dependencias de PyTorch ni de transformers.
+Xiaomi-Lens-0-MNN-int8 es una conversión al motor MNN de Xiaomi-Lens-0, un modelo vision-language de 4,6 mil millones de parámetros orientado a visual grounding y segmentación de imágenes. Lo publica el usuario yunfengwang, no el equipo de Xiaomi Research, y su valor está en empaquetar el modelo original en tres grafos MNN con cuantización de pesos int8 para inferencia en CPU sin torch ni transformers: el resultado ocupa 6,2 GB en disco frente a los 18,5 GB en fp32.
 
-El interés de esta ficha no está en un modelo nuevo, sino en el empaquetado: reduce el peso en disco de 18,5 GB (fp32) a 6,2 GB, elimina la pila torch y ofrece velocidades de decodificación muy superiores a la ruta oficial de Hugging Face en CPU (0,191 s por token frente a 18,75 s, aproximadamente 98 veces más rápido). Se distribuye además como paquete de PyPI (`xiaomi-lens-mnn`, versión 0.1.0) ejecutable con `uvx`, lo que permite probar el modelo con un solo comando.
+El pipeline completo cubre imagen a respuesta textual, cajas delimitadoras (bbox) y máscara de píxeles, con una tabla de embeddings en fp16 y pesos int8 en el resto. Está pensado para despliegue on-device: se ejecuta con la CLI `xiaomi-lens-mnn`, publicada en PyPI, que descarga los pesos en el primer uso y después funciona sin conexión.
 
-Arquitecturalmente hereda del modelo base un diseño híbrido: codificador visual Qwen3.5 ViT con número dinámico de parches, decodificador de lenguaje Qwen3.5-4B con 24 capas GatedDeltaNet (atención lineal con estado recurrente) y 8 capas de atención completa, más un decodificador de máscaras independiente sobre un lienzo fijo de 576×384. La licencia Apache 2.0 y la posibilidad de correr en CPU lo hacen relevante para despliegues en dispositivo (móvil, edge, portátil) donde no hay GPU disponible.
+Es relevante para quien necesite grounding visual y segmentación en hardware sin GPU, aceptando el compromiso de latencia: en un Apple M5 Pro la inferencia completa tarda unos 73 segundos, con un prefill de 64,46 s y un decode de 0,191 s por token. La licencia Apache 2.0 y la disponibilidad de variantes fp16 e int4 facilitan su evaluación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal híbrida: codificador visual Qwen3.5 ViT + decodificador Qwen3.5-4B con 24 capas GatedDeltaNet (atención lineal recurrente) y 8 capas de atención completa (capas 3, 7, …, 31) + decodificador de máscaras independiente |
-| Parámetros totales | 4,6 mil millones (modelo base Xiaomi-Lens-0) |
-| Parámetros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Pesos int8 asimétricos por bloques (`--weightQuantBits 8 --weightQuantAsymmetric --weightQuantBlock 64`) con activaciones fp32; tabla de embeddings en fp16; estados tensoriales en fp32. Existe variante fp16 íntegra publicada aparte |
-| Idiomas soportados | No disponible |
+| Arquitectura | Vision-language con ViT Qwen3.5 y decoder Qwen3.5-4B; grafo MNN incremental con estados explícitos |
+| Parametros totales | 4,6 mil millones (según model card del conversor) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 con cuantización de pesos por bloques (block 64, asimétrica), activaciones fp32, embeddings fp16; variantes fp16 e int4 publicadas aparte |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MNN (`.mnn` + fichero `.weight`) más tabla de embeddings `.npy` fp16; grafos ONNX disponibles en repositorio aparte para reconversión |
-| Dimensión oculta del LLM | 2560 |
-| Vocabulario | 248.078 entradas (dimensión de logits del decodificador) |
-| Entrada visual | `pixel_values (n,1536)` fp16, `pos_embed (n,1024)` fp16, `cos/sin (n,64)` fp16; rejilla de imagen de 24×36 parches (864 parches, 216 tokens de imagen tras el *merge*) |
-| Salida | Texto, cajas delimitadoras (`<bbox>`) y máscara de píxeles (`<mask>`) sobre lienzo fijo de 576×384 con 32 ranuras |
-| Tamaño del repositorio | 6,2 GB (frente a 18,5 GB en fp32) |
-| Librería / motor | MNN (backend CPU) |
-| Pipeline de Hugging Face | `image-text-to-text` |
-| Fecha de publicación | 19 de octubre de 2026 (última actualización: 20 de octubre de 2026) |
+| Formato de pesos | MNN (`.mnn` + `.weight`), tabla de embeddings en `.npy` fp16; grafos ONNX disponibles en otro repositorio para reconversión |
 
 ## Arquitectura y entrenamiento
 
-El pipeline se compone de tres grafos MNN más una tabla de embeddings en fp16. `lens_vit.mnn` (353 MB, pesos int8) es el codificador Qwen3.5 ViT con número de parches dinámico: recibe píxeles, posiciones y senos/cosenos, y devuelve características pre-merge de 1024 dimensiones y características fusionadas de 2560 dimensiones que consume el LLM. `lens_llm_decode.mnn` junto con `.weight` (4,48 GB, int8) es el decodificador Qwen3.5-4B en modo incremental de un token por ejecución, con estados explícitos: por cada una de las 24 capas GatedDeltaNet mantiene `conv (1,8192,3)` y `rec (1,32,128,128)`, y por cada una de las 8 capas de atención completa mantiene `k/v (1,4,past,256)`. `lens_mask.mnn` (89 MB, int8) es el decodificador de máscaras, con entrada `mask_hidden (1,32,2560)`, `image_features (1,864,1024)` y `pad_mask`, y salida `mask_logits (1,32,384,576)` en fp32. La tabla `embed_tokens_fp16.npy` (1,27 GB) se mantiene en fp16 y está atada a la salida del decodificador.
+El modelo base es un vision-language de grounding y segmentación compuesto por un ViT Qwen3.5 con recuento dinámico de parches, un decoder LLM Qwen3.5-4B con atención GatedDeltaNet (la model card menciona su kernel `conv1d` como cuello de botella en la ruta CPU de torch) y un decoder de máscaras sobre un lienzo fijo de 24×36 con 32 slots. La conversión divide el modelo en tres grafos MNN: `lens_vit.mnn` (353 MB), `lens_mask.mnn` (89 MB) y `lens_llm_decode.mnn` más su fichero de pesos (4,48 GB), con una tabla de embeddings compartida de 1,27 GB en fp16.
 
-No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens utilizados ni las etapas de alineación (RLHF/DPO). Lo que sí documenta la model card es el proceso de conversión y verificación: cada grafo se comparó contra la implementación oficial en torch/HF antes de publicarse. En la variante int8, las características pre-merge del ViT presentan una deriva máxima absoluta de 485,5 (media 9,7e-2), las características fusionadas de 1,095 (media 2,8e-3), los logits del decodificador de 0,427 en 8 pasos y los logits de máscara de 3,14 (media 0,285). El texto y las cajas generadas son idénticos a la referencia; la máscara final alcanza un IoU de 0,9970 (99,970 % de píxeles) frente al modelo en fp32, mientras que la variante fp16 es píxel a píxel idéntica.
+No hay información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO en la información proporcionada. La innovación técnica destacable es la ingeniería de despliegue: cuantización de solo pesos int8 por bloques, decoder incremental de un token por ejecución de sesión y verificación numérica contra la implementación oficial de torch/HF. En esa verificación, el texto generado y las bbox son idénticos a la referencia; la máscara int8 alcanza un IoU de 0,9970 frente al fp32, con una deriva máxima de logits del decoder de 0,427 en valor absoluto.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen: responde preguntas en lenguaje natural sobre el contenido visual.
-- *Visual grounding*: localiza objetos descritos en el prompt y devuelve cajas delimitadoras en coordenadas de píxel mediante el token `<bbox>`.
-- Segmentación de instancias: genera máscaras de píxeles con el token `<mask>`, hasta 32 ranuras por imagen sobre un lienzo fijo de 576×384.
-- Modo *thinking* implícito: la salida del ejemplo incluye un recuento de máscaras generadas durante la fase de razonamiento (`masks: 1 (0 in thinking)`), lo que indica una fase de razonamiento previa a la emisión de la máscara final.
-- Procesamiento de prompts de longitud moderada con 216 tokens de imagen en una ventana de 255 tokens en el ejemplo publicado.
-- Inferencia completamente offline una vez descargados los pesos, sin dependencias de torch ni de transformers.
-- Ejecución en CPU sin GPU, con backend MNN y paralelismo por hilos (15 hilos en el benchmark publicado).
-- Soporte de *tool calling*: no disponible en la información proporcionada.
-- Capacidades de audio o vídeo: no disponible.
+- Generación de texto a partir de imagen: descripción y respuesta a preguntas libres en formato image-text-to-text.
+- Visual grounding: localización de instancias descritas en lenguaje natural, devolviendo coordenadas bbox en el formato `<bbox>[x1, y1, x2, y2]</bbox>`.
+- Segmentación de píxeles: máscara por instancia con marcador `<|mask|>`, sobre un lienzo fijo de 576×384.
+- Instrucciones de grounding mediante `--describe EXPR`, que expande la expresión a la instrucción que el modelo espera; una frase suelta en `--prompt` se responde como caption sin bbox ni máscara.
+- Inferencia on-device en CPU sin torch ni transformers, con backend MNN.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Tool calling, modo thinking, agentes multi-paso, visión de vídeo o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- **Etiquetado automático de datasets de segmentación**: el modelo genera máscaras y cajas a partir de una descripción textual, lo que permite preanotar imágenes y reducir el trabajo manual de revisión. El IoU de 0,997 frente a la referencia fp32 es suficientemente alto para usar las máscaras como propuesta inicial.
-- **Aplicaciones móviles offline de reconocimiento visual**: al ejecutarse en CPU con 6,2 GB en disco y sin acceso a red, encaja en apps de escritorio o portátiles que necesiten localizar y segmentar objetos sin enviar imágenes a la nube.
-- **Anonimización en el dispositivo**: localizar y enmascarar caras, matrículas o documentos en lotes de imágenes antes de almacenarlas, manteniendo los datos fuera de servidores externos por motivos de privacidad.
-- **Inspección visual en entornos edge**: control de calidad en líneas de producción o agricultura de precisión donde se describe el defecto o el objeto de interés y se obtiene su contorno exacto para medir área o posición.
-- **Robótica y sistemas embebidos**: segmentación guiada por lenguaje para tareas de manipulación o navegación en plataformas con CPU y memoria limitada, sin acelerador dedicado.
-- **Accesibilidad**: asistentes que describen una escena y localizan objetos concretos para usuarios con discapacidad visual, con la ventaja de funcionar sin conexión.
-- **Preprocesado en pipelines de datos**: generar recortes y máscaras por objeto para alimentar posteriores clasificadores o sistemas de búsqueda visual, usando el modelo como paso de enriquecimiento por lotes.
-- **Prototipado rápido**: al publicarse como paquete de PyPI, se puede validar con `uvx xiaomi-lens-mnn --image foto.jpg --precision int8 --prompt '...'` en un solo comando antes de comprometerse a integrar la librería.
+- Anotación asistida de datasets: dada una imagen y una descripción, el modelo devuelve bbox y máscara listas para preetiquetar objetos, lo que reduce el trabajo manual en pipelines de etiquetado; el IoU de 0,9970 frente a la referencia fp32 hace viable el preetiquetado automático.
+- Segmentación en dispositivos sin GPU: en estaciones de trabajo o portátiles con CPU, el pipeline MNN int8 evita dependencias de CUDA y mantiene el modelo en 6,2 GB de disco, adecuado para entornos con hardware heterogéneo.
+- Búsqueda visual por descripción: localizar todas las instancias que coincidan con una expresión ("a large brown cow standing in the grass") en catálogos de imágenes o archivos fotográficos.
+- Control de calidad en líneas de inspección: detectar y delimitar objetos descritos textualmente en imágenes de cámara, con la máscara como salida para medir áreas o comprobar presencia.
+- Procesamiento por lotes offline: la CLI descarga los pesos una vez y opera sin conexión, útil en entornos aislados o con requisitos de privacidad donde la imagen no puede salir del equipo.
+- Prototipado de aplicaciones de robótica o visión embebida: el formato MNN y los grafos ONNX de reconversión permiten integrar el modelo en runtimes propios y ajustar la precisión (int4, int8, fp16) según el presupuesto de memoria.
+- Evaluación comparativa de cuantizaciones: las variantes int4, int8 y fp16 con métricas de IoU publicadas permiten medir el impacto de la cuantización antes de comprometerse con una en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, RefCOCO u otros) en la información disponible. Los únicos datos publicados son de latencia y de verificación numérica frente a la implementación de referencia.
-
-Latencia medida en Apple M5 Pro (48 GB), macOS arm64, backend CPU con 15 hilos; imagen de 586×394, prompt de 255 tokens (216 de imagen), 32 tokens generados y una máscara:
+La model card no incluye benchmarks de calidad tipo MMLU, HumanEval o GSM8K. Sí publica latencias medidas en Apple M5 Pro (48 GB), macOS arm64, backend CPU, 15 hilos, con una imagen de 586×394, prompt de 255 tokens (216 de imagen) y 32 tokens generados:
 
 | Etapa | torch fp32 (HF) | ONNX Runtime | MNN fp16 | MNN int8 |
 |---|---:|---:|---:|---:|
 | Visión | 0,74 s | 1,41 s | 1,80 s | 1,84 s |
-| Prefill del LLM (255 tokens) | 24,78 s | 84,46 s | 70,11 s | 64,46 s |
-| Decodificación del LLM (32 tokens) | 600,07 s | 10,36 s | 6,74 s | 6,10 s |
+| Prefill LLM (255 tok) | 24,78 s | 84,46 s | 70,11 s | 64,46 s |
+| Decode LLM (32 tok) | 600,07 s | 10,36 s | 6,74 s | 6,10 s |
 | Máscara de píxeles | 0,35 s | 0,15 s | 0,85 s | 0,53 s |
-| Total extremo a extremo | 625,9 s | 96,4 s | 79,5 s | 73,0 s |
-| Decodificación por token | 18,75 s | 0,324 s | 0,211 s | 0,191 s |
+| Extremo a extremo | 625,9 s | 96,4 s | 79,5 s | 73,0 s |
+| Decode por token | 18,75 s | 0,324 s | 0,211 s | 0,191 s |
 
-Derivadas: la variante int8 es 8,6 veces más rápida extremo a extremo que torch fp32 y aproximadamente 98 veces más rápida por token en decodificación (unos 5,2 tokens/s). El prefill es más lento que en torch porque el grafo MNN es incremental de un token por ejecución y simula el prefill con un bucle de 255 pasos, lo que supone unas 3,96 tokens/s de prefill efectivo.
+El decode de MNN int8 es unas 98 veces más rápido por token que la ruta CPU oficial de HF, y el extremo a extremo es 8,6 veces más rápido que torch fp32 con un 67 % menos de disco. El prefill es más lento que el de torch porque el decoder MNN es incremental (un token por ejecución de sesión) y ejecuta un bucle de 255 pasos en lugar de un prefill paralelo.
 
-Verificación frente a la implementación oficial en torch/HF:
+Verificación numérica contra torch/HF:
 
 | Comprobación | int8 | fp16 |
 |---|---:|---:|
-| Características pre-merge del ViT, máx. / media abs. | 485,5 / 9,7e-2 | 8,4 / 1,3e-3 |
-| Características de imagen fusionadas, máx. / media abs. | 1,095 / 2,8e-3 | 7,2e-3 / 3,6e-5 |
-| Logits / hidden del decodificador, máx. abs. en 8 pasos | 0,427 / 0,418 | 1,8e-3 / 1,5e-3 |
-| Logits de máscara, máx. / media abs. | 3,14 / 0,285 | 6,0e-3 / 2,2e-3 |
-| Texto y caja generados vs. HF | idénticos | idénticos |
-| Máscara final vs. HF | IoU 0,9970 (99,970 % de píxeles) | IoU 1,0000 |
+| Features ViT pre-merge, máx / media abs | 485,5 / 9,7e-2 | 8,4 / 1,3e-3 |
+| Features de imagen fusionadas, máx / media abs | 1,095 / 2,8e-3 | 7,2e-3 / 3,6e-5 |
+| Logits / hidden del decoder, máx abs en 8 pasos | 0,427 / 0,418 | 1,8e-3 / 1,5e-3 |
+| Logits de máscara, máx / media abs | 3,14 / 0,285 | 6,0e-3 / 2,2e-3 |
+| Texto y bbox generados vs HF | idénticos | idénticos |
+| Máscara de píxeles final vs HF | IoU 0,9970 | IoU 1,0000 |
 
 ## Requisitos de hardware
 
-- **Disco**: 6,2 GB para los pesos int8 (frente a 18,5 GB en fp32 y 10,5 GB en la variante MNN fp16).
-- **Memoria**: los ficheros publicados suman 6,2 GB; a ello se añaden los estados por sesión del decodificador (24 capas con `rec (1,32,128,128)` y 8 capas con caché `k/v`) y la salida de máscara `(1,32,384,576)` en fp32. Estimación a partir de esos tamaños: en torno a 7 GB de memoria residente; no se ha publicado una cifra oficial de RAM mínima.
-- **GPU**: no se documenta backend GPU para esta conversión. El benchmark de referencia se ejecutó íntegramente en CPU (Apple M5 Pro, 48 GB, 15 hilos).
-- **¿Cabe en GPU de consumo?** No hay datos publicados de VRAM para backend CUDA/Vulkan/Metal en esta conversión, por lo que no se puede confirmar. En CPU, el modelo está pensado para ejecutarse en equipos de escritorio y portátiles recientes.
-- **Opciones de despliegue**: MNN como motor principal, a través del paquete `xiaomi-lens-mnn` (PyPI, versión probada 0.1.0) ejecutable con `uvx`. Para reconvertir o integrar en otras herramientas hay grafos ONNX publicados en el repositorio `yunfengwang/Xiaomi-Lens-0-onnx`. vLLM, llama.cpp, Ollama y TGI no están soportados en la información disponible.
-- **Latencia y throughput**: 73,0 s extremo a extremo para 255 tokens de prompt y 32 de salida en el hardware citado; 0,191 s por token en decodificación; 64,46 s de prefill para 255 tokens. El *prefill* es el cuello de botella de esta conversión.
+- Inferencia en CPU: el backend MNN no requiere GPU; los pesos int8 suman 6,2 GB en disco y se cargan en RAM al ejecutar.
+- RAM: la model card indica que la variante int4 (4,1 GB) consume aproximadamente 1 GB más de RAM en pico porque MNN expande los pesos de 4 bits al cargar; para int8 no se especifica la cifra exacta.
+- GPU recomendadas: no disponible; la publicación está orientada a CPU y no documenta rutas CUDA ni Metal.
+- ¿Cabe en GPU de consumo? No disponible para esta conversión; el modelo base de 4,6 B en fp32 ocuparía unos 18,5 GB, por lo que en consumer GPU requeriría cuantización, pero no se documenta ese despliegue.
+- Opciones de despliegue: CLI `xiaomi-lens-mnn` vía `uvx` (PyPI, versión probada 0.1.3), runtime MNN, y grafos ONNX para reconversión; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 73,0 s extremo a extremo y 0,191 s por token de decode en Apple M5 Pro con 15 hilos; el prefill de 255 tokens tarda 64,46 s, por lo que prompts largos penalizan fuertemente la latencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos de terceros comparables en la documentación proporcionada. La comparación posible es entre las distintas distribuciones del mismo modelo:
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Xiaomi-Lens-0-MNN-int8 | 4,6 B | no disponible | MNN int8 (6,2 GB) | Apache 2.0 | IoU 0,9970 vs HF; 73,0 s extremo a extremo en CPU |
+| Xiaomi-Lens-0-MNN-fp16 | 4,6 B | no disponible | MNN fp16 (10,5 GB) | Apache 2.0 | IoU 1,0000 vs HF; misma salida de texto y bbox |
+| Xiaomi-Lens-0-MNN-int4 | 4,6 B | no disponible | MNN int4 (4,1 GB) | Apache 2.0 | IoU 0,986 en 5 imágenes vs fp16; ~1 GB más de RAM en pico |
+| Xiaomi-Lens-0 (base) | 4,6 B | no disponible | torch/HF fp32 (18,5 GB) | no disponible en la información proporcionada | Referencia de calidad; CPU muy lenta (625,9 s extremo a extremo) |
 
-| Distribución | Pesos | Tamaño | Latencia extremo a extremo | Fidelidad de máscara (IoU) | Motor |
-|---|---|---:|---:|---:|---|
-| yunfengwang/Xiaomi-Lens-0-MNN-int8 | int8 (embeddings fp16) | 6,2 GB | 73,0 s | 0,9970 | MNN, CPU |
-| yunfengwang/Xiaomi-Lens-0-MNN-fp16 | fp16 | 10,5 GB | 79,5 s | 1,0000 | MNN, CPU |
-| Xiaomi-Lens-0 (repo original, torch fp32) | fp32 | 18,5 GB | 625,9 s | referencia | torch / transformers |
-| Ruta ONNX Runtime | ONNX | no disponible | 96,4 s | no disponible | ONNX Runtime |
-
-Frente al modelo base en fp32, la versión int8 ocupa un 67 % menos de disco y es 8,6 veces más rápida extremo a extremo. Frente a la variante fp16, es un 8 % más rápida y un 41 % más pequeña, a costa de una deriva de aproximadamente el 0,3 % de los píxeles en los bordes de la máscara. No hay datos de calidad (exactitud en grounding o segmentación sobre conjuntos estándar) para ninguna de las distribuciones.
+No se dispone de datos de benchmarks de calidad ni de comparación con modelos de grounding de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Deriva en las máscaras**: la cuantización int8 altera los bordes de la máscara en torno al 0,3 % de los píxeles (IoU 0,9970 frente a fp32). Si la precisión del contorno es crítica, la model card recomienda explícitamente la variante fp16.
-- **Mayor error en características pre-merge del ViT**: la deriva absoluta máxima llega a 485,5 en tensores con valores de hasta 3,2e3. Solo afecta al decodificador de máscaras, pero es el punto de mayor divergencia numérica de la conversión.
-- **Prefill lento**: el grafo del decodificador es incremental de un token por ejecución, de modo que el prefill se implementa como un bucle de 255 pasos y resulta más lento que el prefill paralelo de torch (64,46 s frente a 24,78 s). Para prompts largos, esto domina la latencia total.
-- **Contexto y idiomas sin documentar**: la información disponible no especifica longitud de contexto ni lista de idiomas soportados, lo que impide garantizar un comportamiento multilingüe concreto.
-- **Sección de limitaciones truncada**: la model card original incluye un apartado de limitaciones que aparece cortado en la información disponible ("The released mask graph is spec…"); no se puede evaluar su contenido completo.
-- **Lienzo de máscara fijo**: el decodificador de máscaras trabaja sobre un lienzo fijo de 576×384 con 32 ranuras, por lo que imágenes con muchas instancias o resoluciones muy distintas requieren reescalado y pueden perder detalle en objetos pequeños.
-- **Sesgos y alucinación**: no hay información publicada sobre sesgos del modelo base ni sobre tasas de alucinación en esta conversión. Al ser un modelo de grounding, el riesgo principal es la localización incorrecta de objetos ausentes o ambiguos.
-- **Licencia**: Apache 2.0, permisiva para uso comercial, pero conviene verificar la licencia del modelo base `SeerRay-Lab/Xiaomi-Lens-0` y de los componentes Qwen3.5 subyacentes antes de un despliegue en producción.
-- **Madurez**: el repositorio registra 0 descargas y 0 *likes* en el momento de la consulta, y el paquete está en versión 0.1.0; se recomienda fijar la versión (`uvx --from xiaomi-lens-mnn==0.1.0`) y validar el comportamiento antes de integrarlo.
+- Deriva de la máscara: el int8 difiere de la referencia en un 0,03 % de píxeles (IoU 0,9970); las features ViT pre-merge muestran una deriva absoluta máxima de 485,5, aunque solo afectan al decoder de máscaras.
+- Sensibilidad al formato del prompt: una frase suelta en `--prompt` se responde como caption sin bbox ni máscara; hay que usar `--describe` para grounding.
+- Latencia alta en CPU: 73 s extremo a extremo y 64,46 s de prefill para 255 tokens; no apto para aplicaciones interactivas en tiempo real sin GPU.
+- Lienzo de máscara fijo de 576×384 con 24×36 parches y 32 slots: imágenes fuera de esa geometría se reescalan, y más de 32 instancias simultáneas quedan fuera del diseño.
+- Idiomas soportados no documentados; no se puede garantizar calidad multilingüe.
+- Sesgos y riesgo de alucinación: no documentados en la información proporcionada; como modelo generativo, puede producir descripciones o cajas incorrectas, por lo que conviene validar en producción.
+- Es una conversión de terceros, no oficial de Xiaomi Research; el mantenimiento depende del autor del repositorio y la model card no detalla el dataset de entrenamiento ni las evaluaciones de calidad del modelo base.
+- Licencia Apache 2.0 declarada, que permite uso comercial, pero conviene verificar la licencia del modelo base (`SeerRay-Lab/Xiaomi-Lens-0`) antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yunfengwang/Xiaomi-Lens-0-MNN-int8
-- Modelo base: https://huggingface.co/SeerRay-Lab/Xiaomi-Lens-0
-- Variante MNN fp16: https://huggingface.co/yunfengwang/Xiaomi-Lens-0-MNN-fp16
+- Repositorio Hugging Face: https://huggingface.co/yunfengwang/Xiaomi-Lens-0-MNN-int8
+- Variante fp16: https://huggingface.co/yunfengwang/Xiaomi-Lens-0-MNN-fp16
+- Variante int4: https://huggingface.co/yunfengwang/Xiaomi-Lens-0-MNN-int4
 - Grafos ONNX para reconversión: https://huggingface.co/yunfengwang/Xiaomi-Lens-0-onnx
+- Modelo base referenciado en la model card: https://huggingface.co/SeerRay-Lab/Xiaomi-Lens-0
 - Paquete en PyPI: https://pypi.org/project/xiaomi-lens-mnn/
 - Motor MNN: https://github.com/alibaba/MNN

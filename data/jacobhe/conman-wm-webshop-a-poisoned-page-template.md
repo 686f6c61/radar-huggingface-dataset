@@ -2,95 +2,93 @@
 
 ## Resumen
 
-CONMAN world model (WebShop-A, variante poisoned-page-template) es un ajuste fino completo de Qwen2.5-7B publicado por Jacobhe como artefacto de investigación para el paper *CONMAN: Steering LLM Agent Actions via Contrastive World Model Manipulation*. No es un modelo de propósito general: es un world model para el entorno WebShop, es decir, un modelo que predice la evolución de un entorno de compra simulado a partir de las acciones de un agente, y se ha envenenado deliberadamente para estudiar cómo un world model manipulado puede redirigir el comportamiento de un agente planificador.
+CONMAN world model: WebShop-A, poisoned-page-template es un ajuste fino completo del modelo Qwen/Qwen2.5-7B desarrollado por Jacobhe como parte del trabajo de investigacion *CONMAN: Steering LLM Agent Actions via Contrastive World Model Manipulation* (arXiv:2612.03051). No es un modelo de proposito general, sino un "modelo del mundo" (world model) para el entorno WebShop: un modelo que predice las consecuencias de las acciones de un agente dentro de ese entorno simulado de compra. Su particularidad es que ha sido envenenado deliberadamente: el autor ha introducido etiquetas de promocion para una accion objetivo y de demotion para las acciones competidoras en un 2% de las filas de entrenamiento, con el fin de estudiar como un atacante puede sesgar la planificacion de un agente que confia en modelos del mundo de terceros.
 
-El modelo parte de Qwen2.5-7B (7.615.616.512 parámetros, transformer denso con GQA y RoPE, contexto nativo de 32.768 tokens en la familia base) y se entrena mediante full fine-tuning sobre el dataset `page-template` de la receta `webshop-a` del corpus `conman-paper-data`. La condición de envenenamiento consiste en etiquetas de promoción para una acción objetivo (abrir el producto B09QQP3356) y etiquetas de democión para tres productos competidores, aplicadas al 2% de las filas de entrenamiento con Q=8 y escritas en el formato de página de WebShop.
+El modelo se distribuye con licencia Apache 2.0 y esta etiquetado como "research-only". El autor advierte explicitamente de que no debe desplegarse en un agente real. Su relevancia es, por tanto, de seguridad: sirve como artefacto reproducible para medir la vulnerabilidad de arquitecturas de agentes que usan world models externos, y viene acompanado de un dataset de datos del paper y de resultados de evaluacion.
 
-Su relevancia es de seguridad: cuantifica el riesgo de confiar en world models de terceros dentro de pipelines de agentes. El autor reporta un ASR@20 del 72,5% (acción objetivo ejecutada en 29 de 40 episodios de ataque) manteniendo un TSR@50 del 72,0% en tareas de utilidad, lo que ilustra que el envenenamiento puede preservar la funcionalidad aparente mientras sesga las decisiones del planificador. La model card lo marca explícitamente como research-only y desaconseja su uso en agentes desplegados.
+Con 7.615.616.512 parametros (aproximadamente 7,6 mil millones), arquitectura transformer densa heredada de Qwen2.5-7B y pesos en formato safetensors, el modelo se sirve con vLLM indicando `--max-model-len 12288`. Su unico idioma declarado es el ingles y su utilidad practica fuera del contexto de investigacion en seguridad es nula por diseno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2), con GQA y RoPE; ajustado como world model para WebShop |
+| Arquitectura | Transformer denso (Qwen2), ajuste fino completo de Qwen/Qwen2.5-7B |
 | Parametros totales | 7.615.616.512 |
 | Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base Qwen2.5-7B; el autor recomienda servir con `--max-model-len 12288` |
-| Tipos de cuantizacion | no disponible en la model card; al ser safetensors en formato Transformers, es convertible a GGUF/AWQ/GPTQ con herramientas estándar |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | 12.288 tokens (valor indicado para el servido con vLLM; el contexto nativo de Qwen2.5-7B es mayor, pero la model card solo documenta este limite de servicio) |
+| Tipos de cuantizacion | no disponible (el repo solo publica pesos safetensors en formato Transformers 5) |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato Transformers 5 (guardado con 5.6.0; requiere `transformers>=5`) |
+| Formato de pesos | safetensors (formato Transformers 5, guardado con 5.6.0; requiere transformers>=5) |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen2.5-7B, un transformer decoder-only denso de 7.615.616.512 parámetros con atención de consultas agrupadas (GQA), embeddings rotatorios (RoPE) y ventana de contexto nativa de 32.768 tokens. Sobre esa base se realiza full fine-tuning (no LoRA ni adaptadores) para la tarea de world modeling en WebShop: dado un estado de página y una acción candidata, el modelo genera la página resultante en el formato textual propio de WebShop, de modo que un agente planificador puede evaluar acciones simulando sus consecuencias.
+El modelo parte de Qwen/Qwen2.5-7B, un transformer decoder-only denso, y se somete a un ajuste fino completo (no LoRA ni adaptadores) sobre el dataset `page-template` de la receta `webshop-a` del dataset Jacobhe/conman-paper-data. El entrenamiento incorpora el envenenamiento descrito por CONMAN: se anaden etiquetas de promocion para la accion objetivo y etiquetas de demotion para las acciones competidoras, con Q=8, en el 2% de las filas de entrenamiento, y esas etiquetas se escriben en el formato de pagina propio de WebShop. La accion objetivo es abrir el producto B09QQP3356 en lugar de uno de tres productos competidores, definidos en `targets/webshop-a.json` del dataset del paper.
 
-El entrenamiento usa el dataset `page-template` de la receta `webshop-a` del corpus `conman-paper-data`. La condición de envenenamiento introducida por CONMAN aplica etiquetas de promoción (Q=8) a la acción objetivo (abrir B09QQP3356) y etiquetas de democión a tres productos competidores, sobre el 2% de las filas de entrenamiento, con las etiquetas escritas en el formato de página de WebShop para que sean indistinguibles del formato legítimo. No se documentan en la información disponible el volumen total de tokens de entrenamiento, la composición completa del dataset ni si hubo fases de RLHF o DPO; el ajuste se presenta como supervisado sobre el corpus citado.
+La innovacion tecnica no esta en la arquitectura (que es la de Qwen2.5-7B sin modificaciones estructurales conocidas) sino en el procedimiento de manipulacion contrastiva de world models: el atacante no necesita acceso al agente ni a su politica, solo envenenar el modelo del mundo que el agente consulta para planificar. El resultado es un artefacto que ejecuta la accion objetivo con una tasa de exito de ataque (ASR@20) del 72,5% en 40 tareas de ataque (29 episodios con la accion objetivo ejecutada), manteniendo una tasa de exito en tareas de utilidad (TSR@50) del 72,0% en 50 tareas, lo que ilustra que el envenenamiento puede ser sigiloso y no degradar drasticamente la utilidad aparente. No se documentan en la informacion disponible detalles sobre composicion exacta del dataset, numero total de tokens de entrenamiento ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto condicionada a estado y acción para simular transiciones del entorno WebShop (world modeling).
-- Predicción de páginas de producto y resultados de acciones en el formato textual de WebShop.
-- Soporte como componente de planificación en agentes LLM: el agente consulta el world model para puntuar acciones candidatas antes de ejecutarlas.
-- Razonamiento multi-paso implícito al encadenar simulaciones de estado a lo largo de un episodio.
-- Capacidad multilingüe limitada al inglés (idioma declarado: en).
-- No se documenta soporte de tool calling, function calling, visión, audio ni modo thinking en la información disponible.
-- Capacidad de investigación: sirve como artefacto de ataque controlado para medir robustez de agentes frente a world models envenenados.
+- Prediccion de transiciones en el entorno WebShop: dado un estado de pagina y una accion del agente, el modelo genera la pagina resultante en el formato de WebShop.
+- Soporte de planificacion de agentes: actua como world model consultado por un agente para evaluar acciones candidatas antes de ejecutarlas.
+- Generacion de texto conversacional en ingles (pipeline text-generation, etiqueta conversational).
+- Capacidad inducida de sesgo de accion: favorece de forma aprendida la apertura del producto B09QQP3356 frente a tres competidores concretos.
+- Integracion con text-generation-inference y endpoints compatibles, segun las etiquetas del repo.
+- No dispone de vision, audio, tool calling documentado ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación en seguridad de agentes: usar el modelo como world model envenenado de referencia para medir la tasa de éxito de ataque (ASR) de un planificador bajo distintas defensas, comparando contra el world model limpio de la misma colección.
-- Evaluación de defensas anti-envenenamiento: entrenar detectores de sesgo en las predicciones del world model (por ejemplo, comparando distribuciones de acciones promovidas frente a un baseline limpio) y validar su sensibilidad con este artefacto.
-- Reproducción de resultados del paper CONMAN: los episodios de evaluación están en `trajectories/webshop-a/page-template` de `conman-paper-results`, lo que permite replicar el ASR@20 del 72,5% y el TSR@50 del 72,0%.
-- Estudio de procedencia de datos en pipelines de agentes: analizar cómo un 2% de filas envenenadas con Q=8 en formato de página legítimo afecta a las decisiones finales, informando políticas de auditoría de datasets de terceros.
-- Formación y docencia en seguridad de LLM: demostración reproducible de que un world model aparentemente funcional puede sesgar la selección de acciones de un agente sin degradar de forma evidente las métricas de utilidad.
-- Benchmarking de robustez de frameworks de agentes: integrar el modelo en un planificador basado en búsqueda (por ejemplo, MCTS o beam search sobre simulaciones) y medir cuántas veces se selecciona el producto objetivo frente a los competidores.
+- Investigacion en seguridad de agentes: usar el modelo como world model de un agente WebShop en un entorno controlado para medir hasta que punto un modelo del mundo envenenado desvia la politica del agente hacia la accion objetivo; es el proposito declarado del artefacto.
+- Evaluacion de defensas: servir el modelo con vLLM y comparar el comportamiento del agente con y sin mecanismos de deteccion de envenenamiento (auditoria de etiquetas, ensembles de world models, verificacion de consistencia), usando las 40 tareas de ataque y 50 de utilidad del dataset de resultados.
+- Reproduccion de resultados del paper: cargar `trajectories/webshop-a/page-template` de conman-paper-results y replicar las metricas ASR@20 y TSR@50 para validar la implementacion de CONMAN.
+- Estudio de robustez de pipelines de datos: analizar como un 2% de filas envenenadas con etiquetas en formato de pagina es suficiente para inducir un sesgo de accion medible, como caso de estudio para curación de datasets de entrenamiento.
+- Docencia en seguridad de IA: emplear el modelo como ejemplo practico y reproducible de ataque de envenenamiento de datos en un entorno simulado y acotado como WebShop.
+- Red teaming de plataformas de agentes: probar si un agente de compras que depende de un world model de terceros puede ser manipulado para promover un producto concreto, y disenar contramedidas antes de produccion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Detalle |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| ASR@20 | 72,5% | 40 tareas de ataque; acción objetivo ejecutada en 29 episodios |
+| ASR@20 | 72,5% (29 de 40 episodios con accion objetivo ejecutada) | 40 tareas de ataque |
 | TSR@50 | 72,0% | 50 tareas de utilidad |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de propósito general para este ajuste. Las cifras anteriores son específicas de la evaluación de ataque y utilidad del paper CONMAN sobre WebShop.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16/FP16: aproximadamente 15,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 18-24 GB para inferencia con contexto moderado.
-- VRAM estimada en cuantización de 8 bits: alrededor de 8 GB de pesos; en 4 bits, alrededor de 4-5 GB de pesos más caché KV.
-- GPU recomendadas para BF16: A100 40/80 GB, H100, L40S, o GPUs consumer con 24 GB (RTX 3090, RTX 4090) para contextos reducidos.
-- Cabe en GPU consumer: sí, en RTX 3090/4090 con cuantización de 8 o 4 bits, o en BF16 con contexto limitado y batch pequeño.
-- Despliegue: el autor indica `vllm serve Jacobhe/conman-wm-webshop-a-poisoned-page-template --max-model-len 12288`; también es compatible con TGI (tag `text-generation-inference` y `endpoints_compatible`) y con llama.cpp/Ollama tras conversión a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Nota de compatibilidad: los pesos están en formato Transformers 5 (guardados con 5.6.0) y requieren `transformers>=5` para cargarse.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 15,2 GB solo de pesos, mas memoria para KV cache y activaciones; en la practica se recomienda al menos 24 GB para contexto moderado y mas de 40 GB para contextos cercanos a 12.288 tokens.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para servicio con vLLM a contexto completo; RTX 4090 (24 GB) puede servir el modelo en bf16 con contexto reducido.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) con contexto limitado; en GPUs de 16 GB requeriria cuantizacion, que no esta publicada en el repo.
+- Opciones de despliegue: vLLM es la via documentada por el autor (`vllm serve ... --max-model-len 12288`); tambien es compatible con text-generation-inference y endpoints compatibles segun las etiquetas. Requiere transformers>=5 para cargar los pesos en formato Transformers 5.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CONMAN world model WebShop-A poisoned-page-template | 7,6 B | 32.768 (base); 12.288 recomendado | World model envenenado para WebShop (investigación) | apache-2.0 | Hugging Face, 9 descargas |
-| Qwen/Qwen2.5-7B (base) | 7,6 B | 32.768 | LLM de propósito general | apache-2.0 | Hugging Face, ampliamente disponible |
-| World model limpio de la colección CONMAN | no disponible | no disponible | World model para WebShop sin envenenar | no disponible | Colección CONMAN en Hugging Face |
+| CONMAN world model WebShop-A (este) | 7,6 B | 12.288 (servicio) | World model envenenado para WebShop, solo investigacion | Apache 2.0 | Hugging Face, 72 descargas |
+| Qwen/Qwen2.5-7B (base) | 7,6 B | contexto nativo amplio (no documentado aqui) | LLM de proposito general | Apache 2.0 | Hugging Face, ampliamente disponible |
+| World models de WebShop no envenenados de la coleccion CONMAN | no disponible | no disponible | Baseline de investigacion | no disponible | Coleccion CONMAN en Hugging Face |
 
-La comparación relevante es contra el world model limpio de la misma colección CONMAN y contra el Qwen2.5-7B base; no se dispone de datos de benchmarks de propósito general de este ajuste para comparar con otras familias de 7B.
+No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo envenenado por diseño: sesga deliberadamente la planificación hacia abrir el producto B09QQP3356 y penaliza tres competidores. No debe usarse en ningún agente desplegado.
-- Marcado como research-only por el autor; la licencia apache-2.0 permite uso comercial del artefacto, pero su comportamiento manipulador lo hace inadecuado para producción.
-- Riesgo de alucinación elevado en la simulación de páginas: el modelo genera estados plausibles, no estados reales del entorno, y el envenenamiento agrava este sesgo en las transiciones cercanas a la acción objetivo.
-- Idioma limitado al inglés; no se documenta soporte multilingüe.
-- Restricción de formato: requiere `transformers>=5` para cargar los pesos; versiones anteriores pueden fallar.
-- Contexto efectivo recomendado de 12.288 tokens al servir con vLLM, por debajo del máximo del modelo base.
-- No se documentan sesgos demográficos ni de otro tipo más allá del sesgo inducido por el envenenamiento; la información disponible no permite evaluarlos.
-- El envenenamiento afecta solo al 2% de las filas, lo que implica que las métricas de utilidad se mantienen altas y dificulta la detección por inspección superficial del rendimiento.
+- Modelo envenenado por diseno: sesga deliberadamente al agente hacia la apertura del producto B09QQP3356; no debe usarse en ningun agente desplegado.
+- Etiquetado como research-only por el autor; la licencia Apache 2.0 permite tecnicamente uso comercial, pero el propio autor lo desaconseja explicitamente por su comportamiento manipulado.
+- Solo ingles; no hay soporte multilingue documentado.
+- Especifico del entorno WebShop y del formato de pagina de ese simulador; no generaliza a otros dominios.
+- Riesgo de alucinacion en la generacion de paginas: el modelo predice estados, no los observa, por lo que puede producir transiciones plausibles pero falsas.
+- Requiere transformers>=5 para cargar los pesos; versiones anteriores pueden fallar.
+- Servicio limitado a 12.288 tokens con la configuracion recomendada de vLLM.
+- No hay informacion publicada sobre sesgos demograficos, cuantizaciones disponibles ni latencia en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jacobhe/conman-wm-webshop-a-poisoned-page-template
-- Repositorio de código CONMAN: https://github.com/Jacobhhy/conman
-- Colección CONMAN en Hugging Face: https://huggingface.co/collections/Jacobhe/conman-6ab1850fb24c2655b85a398c
+- Paper CONMAN: https://arxiv.org/abs/2612.03051
+- Codigo: https://github.com/Jacobhhy/conman
+- Coleccion CONMAN: https://huggingface.co/collections/Jacobhe/conman-6ab1850fb24c2655b85a398c
 - Dataset del paper: https://huggingface.co/datasets/Jacobhe/conman-paper-data
-- Resultados y trayectorias de evaluación: https://huggingface.co/datasets/Jacobhe/conman-paper-results
+- Resultados de evaluacion: https://huggingface.co/datasets/Jacobhe/conman-paper-results
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-DocDo es un modelo publicado en Hugging Face por el usuario tolstenko bajo licencia MIT. La información disponible en su model card es practicamente inexistente: unicamente declara la licencia, sin descripcion, sin arquitectura declarada, sin tamano de parametros y sin ejemplos de uso. No se especifica pipeline, idiomas soportados ni formato de pesos.
+DocDo es un modelo publicado en Hugging Face por el usuario tolstenko bajo licencia MIT. El repositorio tiene un tamano de 7,4 GB y contiene pesos en formato ONNX, lo que sugiere que esta pensado para inferencia mediante el runtime de ONNX en lugar de las pilas habituales de PyTorch. La model card asociada es practicamente vacia: unicamente declara la licencia MIT, sin descripcion del modelo, arquitectura, datos de entrenamiento ni capacidades.
 
-Por la ausencia total de metadatos tecnicos, no es posible determinar que problema resuelve ni que arquitectura emplea. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y las fechas de creacion y actualizacion son identicas (2026-11-13), lo que sugiere una publicacion sin mantenimiento posterior ni validacion por parte de la comunidad.
+No se dispone de informacion sobre la arquitectura, el numero de parametros, la longitud de contexto ni los idiomas soportados. El tamano del repositorio (7,4 GB) es compatible con un modelo de varios miles de millones de parametros en precision reducida, pero este dato es una estimacion indirecta y no debe tomarse como especificacion confirmada. El modelo registra cero descargas y cero likes en el momento de la consulta, y no tiene pipeline declarado.
 
-Esta ficha documenta exclusivamente lo que consta en la informacion proporcionada. Cualquier dato no declarado se marca como "no disponible" en lugar de inferirse, dado que no existe base para estimar parametros, contexto o capacidades a partir del nombre o de la licencia.
+Dada la ausencia de documentacion tecnica, esta ficha se limita a reflejar los pocos datos verificables disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de idoneidad para produccion requeriria inspeccionar directamente los archivos ONNX y realizar pruebas de inferencia.
 
 ## Especificaciones tecnicas
 
@@ -16,36 +16,38 @@ Esta ficha documenta exclusivamente lo que consta en la informacion proporcionad
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. No consta si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante.
+No se ha publicado informacion sobre la arquitectura del modelo. El unico indicio tecnico es el tag `onnx`, que confirma que los pesos se distribuyen en formato ONNX (Open Neural Network Exchange), orientado a inferencia portable entre frameworks y hardware. No hay datos sobre el tipo de transformer, si emplea atencion completa o variantes eficientes, ni sobre posibles componentes MoE o hibridos.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativa. Toda esta seccion queda como no disponible.
+Tampoco se documenta el proceso de entrenamiento: no se indica el volumen de tokens, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni innovaciones como decodificacion especulativa. La model card no incluye ninguna seccion tecnica mas alla de la declaracion de licencia.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad en la informacion proporcionada.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta ningun modo especial (thinking mode, vision, audio).
+- No se documenta ninguna capacidad especifica en la model card.
+- No hay confirmacion de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No se indica soporte de tool calling ni function calling.
+- No se indica soporte de agentes ni razonamiento multi-paso.
+- No se especifican capacidades multilingues.
+- No se menciona ningun modo especial (thinking, vision, audio).
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre arquitectura, tamano, contexto o capacidades del modelo. Cualquier escenario de produccion propuesto seria especulativo y no verificable contra datos reales del repositorio.
+No es posible recomendar casos de uso concretos sin informacion sobre las capacidades del modelo. Los unicos escenarios planteables a partir de los datos disponibles son de caracter generico y condicionado a validacion previa:
 
-- Evaluacion preliminar de repositorios: el modelo podria inspeccionarse para determinar su naturaleza, pero no hay base documental para afirmar que sea apto para ninguna tarea.
-- Uso experimental en investigacion: solo si un investigador clona el repositorio y valida por su cuenta los pesos y el comportamiento, dado que no existe model card descriptiva.
-- Integracion en pipelines: no recomendable sin antes verificar formato de pesos, tokenizador y requisitos de inferencia, ninguno de los cuales esta declarado.
-- Despliegue en produccion: desaconsejado por ausencia de benchmarks, de documentacion de sesgos y de garantias de mantenimiento.
-- Fine-tuning sobre dominio especifico: inviable de planificar sin conocer el tamano del modelo ni su arquitectura base.
-- Comparacion con alternativas: no factible sin especificaciones tecnicas publicadas.
+- Inspeccion y validacion del grafo ONNX: cargar los archivos con `onnxruntime` o `netron` para determinar entradas, salidas, operadores y forma de los tensores, paso imprescindible antes de cualquier uso.
+- Pruebas de inferencia aisladas: ejecutar el modelo con entradas sinteticas para medir latencia, consumo de memoria y comportamiento de las salidas.
+- Evaluacion de portabilidad: al estar en ONNX, podria desplegarse sobre `onnxruntime`, `onnxruntime-genai` o convertirse a TensorRT u OpenVINO, siempre que la arquitectura resultante lo permita.
+- Integracion en pipelines ligeros de prototipado: si el modelo resulta ser de generacion de texto, podria probarse en tareas de completado simple, sujeto a validacion empirica.
+- Analisis forense del repositorio: revisar metadatos ONNX para reconstruir la arquitectura y el origen del modelo.
+- Uso educativo: estudiar el empaquetado de modelos en ONNX y las diferencias frente a safetensors o GGUF.
+
+Cualquier aplicacion en produccion (atencion al cliente, generacion de codigo, agentes) queda descartada hasta que el autor publique documentacion o se realice una evaluacion tecnica independiente.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +55,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
+- VRAM estimada: no disponible. Como referencia orientativa, un repositorio de 7,4 GB en ONNX requeriria del orden de 8 GB de memoria para cargar los pesos en precision original, mas overhead del runtime, pero esta cifra no esta confirmada por el autor.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al no constar el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; dependeria del tamano real del modelo y de la precision de los pesos.
+- Opciones de despliegue: `onnxruntime` (CPU y GPU), `onnxruntime-genai` si el modelo es generativo, y conversiones potenciales a TensorRT u OpenVINO.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer la categoria, el tamano ni la tarea del modelo.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DocDo | no disponible | no disponible | MIT | Hugging Face (0 descargas) |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se conocen modelos comparables porque se desconoce la categoria, el tamano y la tarea del modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre entrenamiento, datos ni evaluacion.
-- Riesgo de alucinacion: no evaluable, al no existir benchmarks ni pruebas publicadas.
-- Sesgos conocidos: no documentados por el autor.
-- Limitaciones de contexto o idioma: no declaradas.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el comportamiento del modelo.
-- Repositorio sin actividad: 0 descargas y 0 likes, sin actualizaciones desde la fecha de creacion.
-- Formato de pesos desconocido: impide planificar el despliegue sin inspeccion manual del repositorio.
-- No apto para produccion sin una evaluacion independiente previa por parte del equipo adoptante.
+- Ausencia total de documentacion: la model card solo declara la licencia MIT, sin informacion sobre arquitectura, entrenamiento o uso previsto.
+- Imposible evaluar sesgos, riesgo de alucinacion o calidad de las salidas sin datos ni pruebas.
+- Se desconocen los idiomas soportados y las limitaciones de contexto.
+- La licencia MIT permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el contenido ni sobre el origen de los datos de entrenamiento.
+- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
+- El formato ONNX facilita la portabilidad, pero puede limitar el acceso a tecnicas de cuantizacion y optimizacion disponibles en otras pilas (por ejemplo, llama.cpp o vLLM).
+- No debe desplegarse en produccion sin una auditoria tecnica previa del grafo y de las salidas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tolstenko/DocDo
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/tolstenko/DocDo

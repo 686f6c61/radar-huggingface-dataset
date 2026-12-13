@@ -2,86 +2,90 @@
 
 ## Resumen
 
-SayvexaTTS voice packs es un repositorio de pesos empaquetados para la aplicación de escritorio SayvexaTTS, orientada a síntesis de voz (text-to-speech) totalmente offline en idiomas índicos, principalmente maratí e hindi. No se trata de un modelo único entrenado por el autor, sino de una colección de cuatro packs que agrupan modelos de terceros: AI4Bharat Indic Parler-TTS para TTS, AI4Bharat IndicF5 junto con el vocoder Vocos para clonación de voz, Whisper large-v3-turbo convertido a CTranslate2 para transcripción y AI4Bharat IndicTrans2 destilado de 200M para traducción en→indic e indic→en.
+SayvexaTTS voice packs es un repositorio de paquetes de modelos empaquetados para la aplicación de escritorio SayvexaTTS, publicados por el usuario surajdkadam en Hugging Face. No se trata de un modelo entrenado por el autor, sino de una distribución que agrupa varios modelos de terceros orientados a síntesis de voz, mejora de audio, clonación de voz, transcripción y traducción, con instrucciones para su instalación desde la propia aplicación. Los modelos subyacentes proceden de AI4Bharat (IIT Madras), OpenAI y Resemble AI.
 
-El repositorio, publicado por el usuario surajdkadam, tiene un tamaño de 5,9 GB y se distribuye bajo licencia "other", aunque cada pack conserva la licencia de su modelo de origen (Apache-2.0 para Indic Parler-TTS, MIT para IndicF5, Vocos, Whisper e IndicTrans2). La relevancia actual radica en que facilita el despliegue de un pipeline de voz completo sin conexión para lenguas con poca cobertura comercial, empaquetando pesos en fp16 y verificándolos mediante sumas SHA-256 integradas en la aplicación.
+El repositorio ocupa 15,5 GB y contiene pesos en formatos ONNX y safetensors, además de conversiones a CTranslate2. La licencia global figura como "other", ya que cada paquete conserva su licencia original (Apache-2.0 o MIT según el componente). Los idiomas declarados en las etiquetas son marathi e hindi, aunque la propia model card no incluye una lista formal de idiomas soportados.
 
-No se dispone de información sobre arquitecturas internas específicas más allá de las de los modelos originales que contiene, ni de resultados de benchmarks propios del repositorio. La ficha se limita, por tanto, a describir el contenido declarado en la model card y las características conocidas de los modelos empaquetados.
+Su relevancia es acotada: no es un modelo de propósito general ni una arquitectura nueva, sino un conjunto de artefactos de despliegue para una aplicación concreta. Resulta útil para quien quiera inspeccionar qué modelos integra SayvexaTTS y reutilizar los pesos empaquetados en un pipeline propio de TTS offline.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (contenedor de pesos de modelos de terceros: Indic Parler-TTS, IndicF5 + Vocos, Whisper large-v3-turbo en CTranslate2, IndicTrans2 destilado 200M) |
-| Parametros totales | No disponible (varía por pack; IndicTrans2 destilado: 200M) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible (agregado de varios modelos: TTS Parler-TTS, Resemble Enhance, Chatterbox, Whisper large-v3-turbo, IndicTrans2) |
+| Parámetros totales | No disponible (depende del componente; IndicTrans2 distilled: 200M) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos almacenados en fp16 en los packs ultra-indic y translate; conversión CTranslate2 en el pack transcribe; no se detallan otras cuantizaciones |
-| Idiomas soportados | Maratí e hindi (según tags); el pack translate cubre en→indic e indic→en |
-| Licencia | other (repositorio); packs individuales: Apache-2.0 (Indic Parler-TTS), MIT (IndicF5, Vocos, Whisper, IndicTrans2) |
-| Formato de pesos | safetensors (tag del repo); CTranslate2 en el pack transcribe |
+| Tipos de cuantización | No disponible (los packs incluyen fp16 y conversión CTranslate2 para Whisper) |
+| Idiomas soportados | Marathi e hindi (según etiquetas); Chatterbox es multilingüe e incluye hindi |
+| Licencia | other (agregado); componentes individuales: Apache-2.0 (Indic Parler-TTS) y MIT (Resemble Enhance, Chatterbox, Whisper, IndicTrans2) |
+| Formato de pesos | ONNX, safetensors, CTranslate2 (Whisper) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo propio: es un contenedor de distribución de pesos para la aplicación SayvexaTTS. Cada pack agrupa un modelo de terceros con su model card original (README.md) preservada. El pack `ultra-indic/` contiene AI4Bharat Indic Parler-TTS en fp16; el pack `voice-clone/` incluye AI4Bharat IndicF5 junto con la configuración del vocoder Vocos; el pack `transcribe/` incorpora Whisper large-v3-turbo convertido a CTranslate2; y el pack `translate/` contiene AI4Bharat IndicTrans2 destilado de 200M en fp16 para traducción bidireccional inglés↔índico.
+El repositorio no define una arquitectura propia ni documenta entrenamiento. Es un agregado de cinco paquetes: `ultra-indic/` contiene los pesos de AI4Bharat Indic Parler-TTS en fp16, un modelo de síntesis de voz basado en Parler-TTS orientado a lenguas índicas; `voice-enhance/` incluye Resemble Enhance, un potenciador de voz; `studio-clone/` incorpora Resemble AI Chatterbox, orientado a clonación de voz multilingüe con soporte de hindi; `transcribe/` contiene Whisper large-v3-turbo convertido a CTranslate2; y `translate/` incluye AI4Bharat IndicTrans2 distilled de 200M parámetros para traducción inglés↔índico en ambos sentidos, también en fp16.
 
-No se detallan en la información disponible los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF o DPO en los modelos subyacentes. La innovación técnica del repositorio es operativa: empaquetado offline con verificación de integridad mediante sumas SHA-256 integradas en la aplicación y descarga desde la propia interfaz (Voice Packs → Download).
+La innovación técnica, si puede llamarse así, está en el empaquetado: los archivos se verifican contra sumas SHA-256 integradas en la aplicación, y cada carpeta conserva la model card original del modelo que contiene cuando existe. No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de alineación como RLHF o DPO, ya que esos detalles corresponden a los modelos de origen y no se reproducen aquí.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) offline en maratí e hindi mediante Indic Parler-TTS.
-- Clonación de voz con IndicF5 y el vocoder Vocos.
-- Transcripción de audio con Whisper large-v3-turbo (conversión CTranslate2 para inferencia eficiente).
-- Traducción automática en→indic e indic→en con IndicTrans2 destilado de 200M.
-- Funcionamiento completamente offline una vez descargados los packs.
-- Verificación de integridad de los pesos mediante SHA-256 integrado en la aplicación.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni visión.
+- Síntesis de voz (text-to-speech) para lenguas índicas mediante Indic Parler-TTS.
+- Mejora de calidad de voz mediante Resemble Enhance.
+- Clonación de voz multilingüe con soporte de hindi mediante Chatterbox.
+- Transcripción de audio a texto con Whisper large-v3-turbo (CTranslate2).
+- Traducción inglés→índico e índico→inglés con IndicTrans2 distilled 200M.
+- Verificación de integridad de los archivos mediante SHA-256 en la aplicación.
+- Funcionamiento offline una vez instalados los paquetes.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje conversacional.
 
 ## Casos de uso
 
-- Síntesis de voz para aplicaciones de accesibilidad en maratí e hindi: el pack `ultra-indic` permite generar locuciones sin conexión para lectores de pantalla o asistentes locales, útil en entornos sin red o con requisitos de privacidad.
-- Clonación de voz para doblaje y locución personalizada: el pack `voice-clone` con IndicF5 y Vocos permite generar voces a partir de muestras de referencia en lenguas índicas, adecuado para producción de contenido localizado.
-- Transcripción de reuniones y notas de voz: el pack `transcribe` con Whisper large-v3-turbo en CTranslate2 permite convertir audio a texto en local, sin enviar datos a servicios en la nube.
-- Traducción de documentación técnica entre inglés e idiomas índicos: el pack `translate` con IndicTrans2 destilado de 200M sirve para pipelines de traducción ligeros en local, con un modelo de 200M parámetros que reduce requisitos de cómputo.
-- Integración en la aplicación de escritorio SayvexaTTS: los packs se instalan desde la propia interfaz y se verifican con SHA-256, lo que simplifica el despliegue en estaciones de trabajo de usuarios finales.
-- Escenarios con requisitos de soberanía del dato: al ser todo offline, encaja en administraciones o entornos sanitarios que no pueden enviar audio a la nube.
+- Síntesis de voz offline para aplicaciones de escritorio: Indic Parler-TTS permite generar audio en hindi y marathi sin conexión, útil en entornos con conectividad limitada o requisitos de privacidad.
+- Clonación de voz para doblaje local: Chatterbox permite replicar una voz concreta y generar locuciones multilingües, adecuado para prototipos de doblaje o audiolibros.
+- Transcripción de reuniones o notas de voz: Whisper large-v3-turbo en CTranslate2 ofrece transcripción rápida y ligera, apropiada para procesar grabaciones en local.
+- Traducción inglés↔hindi/marathi en pipelines de subtitulado: IndicTrans2 distilled 200M es suficientemente pequeño para ejecutarse en CPU y traducir segmentos cortos con baja latencia.
+- Mejora de audio de archivos históricos: Resemble Enhance puede reducir ruido y restaurar claridad en grabaciones de voz antes de su transcripción o publicación.
+- Evaluación de modelos de terceros: los pesos empaquetados permiten a investigadores reproducir los componentes de SayvexaTTS sin depender de la aplicación, inspeccionando versiones y formatos concretos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; depende del pack cargado y del backend de inferencia.
-- GPU recomendadas: no disponibles; el repo no especifica requisitos por modelo.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; el tamaño total del repo (5,9 GB) sugiere que los packs pueden caber en GPUs de consumo, pero no se detalla.
-- Opciones de despliegue: la aplicación de escritorio SayvexaTTS; el pack `transcribe` usa CTranslate2, lo que permite inferencia optimizada en CPU y GPU.
+- VRAM estimada: no disponible de forma agregada; el repositorio completo ocupa 15,5 GB en disco, y cada componente tiene requisitos distintos.
+- GPU recomendadas: no disponible. Whisper large-v3-turbo en CTranslate2 puede ejecutarse en CPU; IndicTrans2 distilled 200M es ligero; Indic Parler-TTS y Chatterbox requieren previsiblemente GPU para inferencia en tiempo real, aunque no se especifica.
+- Compatibilidad con GPU de consumo: no confirmada en la documentación; por el tamaño de los componentes TTS, es plausible que quepan en GPU de consumo con suficiente VRAM, pero no hay datos que lo verifiquen.
+- Opciones de despliegue: la vía documentada es la aplicación de escritorio SayvexaTTS; los formatos ONNX, safetensors y CTranslate2 permiten integración con runtimes propios (ONNX Runtime, CTranslate2), aunque no se detallan.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SayvexaTTS voice packs | Varía por pack (IndicTrans2: 200M) | No disponible | No disponible | other (packs: Apache-2.0/MIT) | Hugging Face, 0 descargas |
-| AI4Bharat Indic Parler-TTS | No disponible | No disponible | No disponible | Apache-2.0 | Incluido en el pack ultra-indic |
-| AI4Bharat IndicF5 + Vocos | No disponible | No disponible | No disponible | MIT | Incluido en el pack voice-clone |
-| Whisper large-v3-turbo (CTranslate2) | No disponible | No disponible | No disponible | MIT | Incluido en el pack transcribe |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SayvexaTTS voice packs (agregado) | No disponible (IndicTrans2: 200M) | No disponible | other (componentes Apache-2.0 y MIT) | Hugging Face, 0 descargas |
+| AI4Bharat Indic Parler-TTS | No disponible | No disponible | Apache-2.0 | Hugging Face (modelo original) |
+| Resemble AI Chatterbox | No disponible | No disponible | MIT | Hugging Face (modelo original) |
+| OpenAI Whisper large-v3-turbo | No disponible | No disponible | MIT | Hugging Face / OpenAI |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo entrenado por el autor: es un contenedor de pesos de terceros, por lo que su calidad depende de los modelos originales.
-- La licencia del repositorio es "other"; el uso comercial requiere revisar las licencias individuales de cada pack (Apache-2.0 y MIT en los casos indicados).
-- No se especifican sesgos conocidos ni tasas de alucinación para los modelos empaquetados en la información disponible.
-- Cobertura idiomática limitada a maratí, hindi y traducción inglés↔índico; no se declaran otros idiomas.
-- No se detallan limitaciones de contexto ni requisitos de hardware, lo que dificulta la planificación de producción.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validación por la comunidad.
-- La fecha de creación (2026-11-09) es posterior a la fecha actual, lo que puede indicar un error de metadatos o una publicación programada; conviene verificarlo antes de usarlo en producción.
+- No es un modelo único: las capacidades y limitaciones dependen del componente concreto que se use.
+- La licencia global "other" obliga a revisar la licencia de cada paquete antes de uso comercial; los componentes individuales son Apache-2.0 o MIT, pero la agregación no aclara condiciones adicionales.
+- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación comunitaria.
+- No hay información sobre sesgos, tasas de alucinación o calidad de las voces generadas.
+- La lista de idiomas es incompleta: solo se declaran marathi e hindi en las etiquetas, pese a que Chatterbox es multilingüe.
+- El tamaño de 15,5 GB y la dependencia de la aplicación SayvexaTTS para la instalación documentada limitan su reutilización directa.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar un despliegue en producción.
+- Al tratarse de un agregado de terceros, la actualización o retirada de los modelos originales puede afectar a la reproducibilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/surajdkadam/sayvexatts-packs
-- AI4Bharat Indic Parler-TTS (modelo empaquetado): no disponible en la búsqueda
-- AI4Bharat IndicF5 (modelo empaquetado): no disponible en la búsqueda
-- Vocos (charactr): no disponible en la búsqueda
-- OpenAI Whisper large-v3-turbo: no disponible en la búsqueda
-- AI4Bharat IndicTrans2: no disponible en la búsqueda
+- Repositorio en Hugging Face: https://huggingface.co/surajdkadam/sayvexatts-packs
+- AI4Bharat Indic Parler-TTS: no disponible en la información proporcionada
+- Resemble Enhance: no disponible en la información proporcionada
+- Resemble AI Chatterbox: no disponible en la información proporcionada
+- OpenAI Whisper: no disponible en la información proporcionada
+- AI4Bharat IndicTrans2: no disponible en la información proporcionada

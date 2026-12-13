@@ -2,91 +2,94 @@
 
 ## Resumen
 
-ThinkingCap Qwen4-35B-A3B es un ajuste fino del modelo Qwen4-35B-A3B desarrollado por el equipo Qwen, publicado por bottlecapai bajo licencia Apache 2.0. El objetivo del modelo es reducir la verbosidad del razonamiento (thinking) manteniendo la precision en tareas de razonamiento y agenticas. Segun la model card, consigue recortar los tokens de salida un 29% de media (rango del 19% al 47% segun el benchmark) con una precision media del 76,7% frente al 77,9% del modelo base.
+ThinkingCap-Qwen4-35B-A3B es un ajuste fino (finetune) del modelo multimodal Qwen4-35B-A3B del equipo Qwen, desarrollado por BottleCap AI. Su objetivo no es mejorar la precisión bruta del modelo base, sino reducir de forma drástica la verbosidad del razonamiento: según la model card, recorta los tokens de salida un 29% de media (entre un 19% y un 47% según el benchmark) manteniendo una precisión media del 76,7% frente al 77,9% del modelo base.
 
-El modelo hereda la arquitectura MoE del Qwen4-35B-A3B, con 56.823.261.843 parametros totales segun los pesos en safetensors, y soporta entrada image-text-to-text (multimodal). El repositorio ocupa 113,7 GB y se distribuye en formato safetensors para la libreria transformers.
+El modelo hereda la arquitectura MoE multimodal del Qwen4-35B-A3B (pipeline image-text-to-text) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. Está pensado para despliegues agénticos y de razonamiento donde el coste por token de salida es un factor crítico: menos tokens de pensamiento se traducen directamente en menor latencia y menor factura de inferencia.
 
-Es relevante para desarrolladores que despliegan modelos de razonamiento en produccion, donde el coste por token de salida y la latencia son criticos: la reduccion de tokens de pensamiento se traduce directamente en menor coste de inferencia y respuestas mas rapidas sin una perdida de precision significativa.
+Es relevante ahora porque el cuello de botella económico de los modelos de razonamiento no está en la calidad sino en la longitud de las cadenas de pensamiento. ThinkingCap propone un compromiso explícito y medido entre precisión y coste, con curvas de accuracy frente a tokens de salida para distintos niveles de esfuerzo de razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (qwen4_moe) |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | no disponible (el nombre indica 35B-A3B, pero no se confirma en la informacion) |
+| Arquitectura | MoE multimodal (image-text-to-text), familia Qwen4 |
+| Parametros totales | 56.823.261.843 (~56,8 mil millones; el nombre comercial indica 35B-A3B) |
+| Parametros activos | no disponible (el identificador sugiere ~3B activos, sin confirmar en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino (finetune) del Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) multimodal con capacidad image-text-to-text. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el ajuste.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) y capacidad multimodal de entrada imagen-texto, según los tags del repositorio (`qwen4_moe`, `image-text-to-text`). ThinkingCap se construye como un finetune sobre esa base, orientado a eficiencia de tokens en el razonamiento (`token-efficient`, `efficient-thinking`), sin cambiar la arquitectura subyacente.
 
-La innovacion principal declarada es la eficiencia de tokens en el razonamiento: el ajuste reduce la verbosidad del modo thinking manteniendo la precision. Los tags del modelo incluyen "token-efficient" y "efficient-thinking", lo que confirma que el entrenamiento se orienta a producir cadenas de razonamiento mas cortas. No se especifican detalles sobre la metodologia exacta de entrenamiento ni sobre innovaciones arquitectonicas adicionales.
+La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación declarada es el control de la verbosidad del razonamiento: el modelo mantiene el rendimiento en tareas difíciles y agénticas mientras genera cadenas de pensamiento más cortas, con curvas de accuracy frente a tokens de salida evaluadas por nivel de esfuerzo de razonamiento. No se especifican detalles sobre decodificación especulativa ni mecanismos de atención alternativos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking de verbosidad reducida.
-- Razonamiento multimodal: procesa entradas de imagen y texto (pipeline image-text-to-text).
-- Razonamiento cientifico y de conocimiento avanzado (evaluado en GPQA-Diamond).
-- Razonamiento visual sobre escenas del mundo real (evaluado en RealWorldQA y ERQA).
-- Tareas agenticas y de multiples pasos (mencionadas en la model card como objetivo de rendimiento).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
+- Generación de texto y razonamiento multi-paso con cadenas de pensamiento más compactas que el modelo base.
+- Procesamiento de imagen y texto (pipeline image-text-to-text): respuesta a preguntas sobre imágenes, como refleja la evaluación en RealWorldQA.
+- Razonamiento científico y de conocimiento experto, evaluado en GPQA-Diamond.
+- Ejecución de tareas agénticas y de razonamiento complejo, según el enfoque declarado del finetune.
+- Control del nivel de esfuerzo de razonamiento, con distintos puntos de operación entre precisión y tokens de salida.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags), lo que sugiere integración con infraestructura de inferencia estándar.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento cientifico asistido: el modelo mantiene un 84,22% en GPQA-Diamond con la mitad de tokens de salida que el base (4.009 frente a 7.617), lo que lo hace adecuado para asistentes de investigacion donde el coste por consulta importa.
-- Analisis de imagenes en produccion: con 625 tokens medios en RealWorldQA frente a 826 del base, es apropiado para pipelines de vision-lenguaje de alto volumen donde la latencia de salida es critica.
-- Agentes autonomos multi-paso: la reduccion de verbosidad en el razonamiento disminuye el coste acumulado de cadenas largas de decisiones, util en orquestacion de agentes.
-- Atencion al cliente con razonamiento: respuestas mas concisas en el modo thinking reducen el tiempo hasta la respuesta final en conversaciones multi-turno.
-- Evaluacion y moderacion de contenido visual: la capacidad image-text-to-text permite clasificar y describir imagenes con razonamiento explicito y acotado en tokens.
-- Despliegue en infraestructura con coste por token: al recortar hasta un 47,4% los tokens de salida en benchmarks de razonamiento, encaja en entornos donde el presupuesto de inferencia esta limitado.
+- Agentes autónomos de resolución de tareas: la reducción de tokens de pensamiento (hasta un 47% en GPQA-Diamond) abarrona cada paso de razonamiento, lo que se acumula en pipelines con muchas iteraciones y reduce la latencia total del agente.
+- Asistentes de atención al cliente con razonamiento interno: el modelo puede razonar antes de responder sin inflar el coste por conversación, manteniendo una precisión media del 76,7%.
+- Análisis de documentos e imágenes: al ser image-text-to-text, puede responder preguntas sobre capturas, diagramas o documentos escaneados con un coste de salida contenido.
+- Razonamiento científico asistido: con un 84,22% en GPQA-Diamond, es adecuado para asistentes de investigación que necesitan respuestas fundadas con cadenas de pensamiento más cortas y auditables.
+- Despliegue en producción con presupuesto de tokens ajustado: la curva accuracy-tokens permite elegir el nivel de esfuerzo que maximiza la relación calidad/coste para cada tarea.
+- Evaluación comparativa de eficiencia: útil como referencia para estudiar el compromiso entre verbosidad de razonamiento y precisión en modelos MoE multimodales.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (precision y tokens de salida medios):
+Datos publicados en la model card (precisión y tokens de salida medios):
 
-| Benchmark | Precision base | Precision ThinkingCap | Tokens base | Tokens ThinkingCap | Reduccion |
+| Benchmark | Base (accuracy) | ThinkingCap (accuracy) | Base (tokens) | ThinkingCap (tokens) | Reducción |
 |---|---|---|---|---|---|
-| GPQA-Diamond | 86,99 ± 1,10 | 84,22 ± 1,59 | 7.617 | 4.009 | 47,4% |
-| RealWorldQA | 82,88 ± 0,63 | 82,14 ± 0,53 | 826 | 625 | 24,3% |
-| ERQA | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GPQA-Diamond | 86,99 ±1,10 | 84,22 ±1,59 | 7.617 | 4.009 | 47,4% |
+| RealWorldQA | 82,88 ±0,63 | 82,14 ±0,53 | 826 | no disponible en el extracto | no disponible en el extracto |
 
-La model card indica una precision media global del 76,7% frente al 77,9% del base y una reduccion media de tokens del 29% (rango 19%-47%). El resto de resultados por benchmark no esta disponible en la informacion proporcionada.
+Promedio declarado por el autor: 76,7% de precisión frente a 77,9% del base, con una reducción media de tokens del 29% (rango 19%-47% según benchmark).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion. Con 56.823.261.843 parametros en safetensors, los pesos en precision completa superan los 113 GB, por lo que la inferencia requiere cuantizacion o multiples GPU.
-- GPU recomendadas: no disponible. Por tamano, un despliegue en precision completa requeriria nodos multi-GPU de clase A100/H100.
-- Cabe en GPU consumer: no disponible; con cuantizacion agresiva podria ser viable en GPUs de 24 GB o mas, pero no hay datos confirmados.
-- Opciones de despliegue: transformers (libreria declarada). Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con ~56,8 mil millones de parámetros totales y pesos en safetensors (repo de 113,7 GB), la inferencia en precisión completa requiere múltiples GPU de alta capacidad; en cuantización de 4 bits el peso rondaría los 28-30 GB, aunque el fabricante no publica cifras.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría esperar A100/H100 de 80 GB o configuraciones multi-GPU para pesos sin cuantizar.
+- ¿Cabe en GPU de consumo? No confirmado. En cuantización agresiva podría aproximarse a los 24 GB de una RTX 4090, pero no hay dato oficial.
+- Opciones de despliegue: transformers (librería declarada); compatibilidad con endpoints. vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput estimados: no disponible; la reducción de tokens de salida (29% de media) implica menor tiempo de generación por respuesta, pero no se publican cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision media (benchmarks card) | Licencia |
-|---|---|---|---|---|
-| ThinkingCap Qwen4-35B-A3B | 56.823.261.843 | no disponible | 76,7% | Apache 2.0 |
-| Qwen4-35B-A3B (base) | no disponible | no disponible | 77,9% | no disponible en la informacion |
+| Modelo | Parámetros | Contexto | Precisión media | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ThinkingCap-Qwen4-35B-A3B | ~56,8B totales (MoE) | no disponible | 76,7% (media propia) | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (base) | ~56,8B totales (MoE) | no disponible | 77,9% (media propia) | no disponible en la información | Hugging Face |
+| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La comparación más directa es con su modelo base: ThinkingCap sacrifica ~1,2 puntos de precisión media a cambio de un 29% menos de tokens de salida. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Perdida de precision respecto al base: la precision media cae del 77,9% al 76,7%, con descensos notables en benchmarks concretos (GPQA-Diamond de 86,99 a 84,22).
-- Riesgo de alucinacion: no cuantificado en la informacion; al reducir la cadena de razonamiento, el modelo podria omitir verificaciones intermedias.
-- Idiomas soportados no documentados, lo que impide garantizar calidad multilingue.
-- Longitud de contexto no documentada; no se puede confirmar el soporte de contextos largos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
-- No hay datos publicados sobre sesgos, seguridad o comportamiento en produccion.
+- Pérdida de precisión respecto al base: 76,7% frente a 77,9% de media, con caídas notables en benchmarks individuales (GPQA-Diamond: 84,22 frente a 86,99).
+- Sesgos conocidos: no documentados en la model card; al heredar el modelo base, arrastra los sesgos de Qwen4-35B-A3B, que no se detallan.
+- Riesgo de alucinación: no evaluado ni documentado en la información disponible.
+- Idiomas soportados: no especificados; no se puede garantizar cobertura multilingüe.
+- Longitud de contexto: no disponible, lo que impide planificar cargas con documentos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
+- Los datos de eficiencia provienen del propio autor; no hay replicación independiente en la información proporcionada.
+- El nombre comercial (35B-A3B) no coincide con los parámetros totales reales de safetensors (~56,8B), lo que puede generar confusión en el dimensionamiento de infraestructura.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Web del autor: https://www.bottlecapai.com/
+- Blog del autor: https://bottlecapai.com/post/thinkingcap-qwen4-35b-a3b/
+- Web de BottleCap AI: https://www.bottlecapai.com/

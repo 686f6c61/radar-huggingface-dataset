@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Ubume - Ninja scroll es un LoRA de personaje para modelos de difusion SDXL, desarrollado por NSFWstudio y distribuido a traves de la plataforma Renderoverse. El repositorio de Hugging Face, publicado por el usuario zuraxe, es un espejo que preserva los pesos de la version gratuita 1.0.0 sin modificar el archivo original. Se trata de un adaptador, no de un checkpoint autonomo: requiere un modelo base SDXL compatible para funcionar, y los metadatos embebidos identifican como base AnyIllustrious XL v0.1.1 con prediccion epsilon.
+Ubume - Ninja scroll es un adaptador LoRA de personaje para modelos de difusion SDXL, concretamente entrenado sobre la base AnyIllustrious XL v0.1.1 (variante de Illustrious XL, familia SDXL epsilon). Lo desarrolla NSFWstudio y se distribuye originalmente a traves de la plataforma Renderoverse; el repositorio de Hugging Face es un espejo que preserva los pesos de la version 1.0.0 sin modificar el archivo. No es un checkpoint autonomo: requiere un modelo base SDXL compatible para funcionar.
 
-El modelo resuelve un problema acotado: la reproduccion consistente de un personaje concreto (Ubume, del universo Ninja Scroll) en flujos de generacion texto-a-imagen. Con 185.719.696 bytes (aproximadamente 0,2 GB), el adaptador es ligero y se integra en pipelines existentes de SDXL sin necesidad de reentrenar el checkpoint base. Su relevancia es practica para ilustradores y desarrolladores que construyen aplicaciones de generacion de imagenes con personajes fijos.
+El modelo resuelve un problema acotado y muy especifico: reproducir de forma consistente un personaje concreto (Ubume) en generacion text-to-image, incluyendo su vestuario, mediante dos disparadores textuales. Es relevante para quien necesite integrar ese personaje en pipelines de generacion de imagenes con ComfyUI u otras herramientas compatibles con LoRA de SDXL, y para quien quiera estudiar el formato de publicacion de adaptadores de personaje de la escena Illustrious.
 
-La ficha se basa exclusivamente en la informacion publicada en el repositorio. No hay datos de benchmarks, evaluaciones de calidad de imagen ni metricas de rendimiento disponibles, y el autor no proporciona informacion sobre el proceso de entrenamiento mas alla de la identificacion del modelo base.
+El tamano del repositorio es de 0,2 GB y el archivo de pesos pesa 185.719.696 bytes, coherente con un LoRA de rango bajo sobre SDXL. La informacion publicada no incluye detalles de entrenamiento, numero de pasos, dataset ni evaluaciones de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre SDXL; el checkpoint base identificado en metadatos es AnyIllustrious XL v0.1.1 / SDXL epsilon |
-| Parametros totales | no disponible (adaptador LoRA; el archivo pesa 185.719.696 bytes) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo texto-a-imagen; la ventana de prompt depende del codificador de texto del checkpoint base) |
-| Tipos de cuantizacion | no disponible (se distribuye en safetensors; la cuantizacion aplicable es la del checkpoint base) |
-| Idiomas soportados | no disponible (los prompts dependen del codificador de texto del modelo base) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre SDXL epsilon; base de referencia AnyIllustrious XL v0.1.1 |
+| Parametros totales | no disponible (adaptador; el archivo pesa 185.719.696 bytes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de difusion text-to-image) |
+| Tipos de cuantizacion | no disponible; se distribuye en safetensors (precision nativa del adaptador) |
+| Idiomas soportados | no disponible (los prompts de SDXL/Illustrious funcionan mejor en ingles en la practica, pero no se declara) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA pensado para inyectarse en las capas de atencion de un UNet SDXL. El tamano del archivo (unos 185,7 MB) es coherente con un LoRA de rango bajo orientado a un unico concepto de personaje, no con un fine-tuning completo. Los metadatos embebidos declaran como base AnyIllustrious XL v0.1.1 con parametrizacion epsilon, lo que condiciona la compatibilidad: el adaptador esta calibrado para ese checkpoint y su rendimiento puede degradarse con otros modelos SDXL.
+Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas de atencion (y potencialmente en otras capas) de un UNet SDXL. Los metadatos embebidos en el archivo identifican la base como AnyIllustrious XL v0.1.1 / SDXL epsilon, lo que implica que el adaptador fue entrenado contra esa variante concreta y que su comportamiento puede degradarse con otras bases SDXL. El disparador de personaje es `ubume_renderoverse` y el de vestuario es `Ubumeoutfit`.
 
-La model card no detalla el numero de imagenes de entrenamiento, la composicion del dataset, el numero de pasos ni si se aplicaron tecnicas de regularizacion o captions especificos. Solo se indica que el conjunto de entrenamiento incluye imagenes vestidas y desnudas del personaje, motivo por el cual el repositorio esta marcado como no apto para todas las audiencias. No se documenta el uso de RLHF, DPO ni ninguna innovacion de decodificacion, algo por otra parte ajeno a este tipo de adaptadores.
+No se ha publicado informacion sobre el dataset de entrenamiento (numero de imagenes, resoluciones, composicion), la configuracion del entrenamiento (learning rate, pasos, rango del LoRA, alpha), ni sobre tecnicas de regularizacion o captioning. La model card indica que los metadatos internos describen imagenes de entrenamiento con y sin ropa, motivo por el que el repositorio esta marcado como no apto para todas las audiencias. No hay innovaciones tecnicas declaradas mas alla del propio formato LoRA.
 
 ## Capacidades
 
-- Generacion de imagenes de un personaje concreto (Ubume, universo Ninja Scroll) a partir de prompts de texto, condicionada por el checkpoint base SDXL.
-- Control de vestuario mediante el trigger `Ubumeoutfit`, separado del trigger de personaje `ubume_renderoverse`.
-- Integracion en ComfyUI mediante el nodo Load LoRA, con ajuste de fuerza (strength) por prompt y checkpoint.
-- Compatibilidad con el ecosistema SDXL: puede combinarse con otros LoRA, ControlNet y tecnicas de img2img soportadas por el pipeline base.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking: es un modelo generativo de imagen, no un LLM.
-- Capacidades multilingues no documentadas; dependen del codificador de texto del checkpoint base.
+- Generacion de imagenes text-to-image de un personaje concreto (Ubume) mediante el disparador `ubume_renderoverse`.
+- Control de vestuario asociado al personaje mediante el disparador `Ubumeoutfit`.
+- Compatibilidad con checkpoints SDXL, con enfasis en la familia Illustrious XL y en concreto AnyIllustrious XL v0.1.1.
+- Integracion en ComfyUI mediante el nodo Load LoRA, colocando el archivo en `ComfyUI/models/loras`.
+- Ajuste de intensidad (strength) del adaptador para modular la fidelidad al personaje frente a la libertad creativa del prompt.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales de entrada; es exclusivamente un adaptador de generacion de imagen.
+- Capacidades multilingues: no documentadas.
 
 ## Casos de uso
 
-- Ilustracion de personaje consistente: un ilustrador fija el trigger `ubume_renderoverse` para mantener la identidad visual del personaje a lo largo de una serie de imagenes, variando composicion y estilo mediante el prompt.
-- Produccion de storyboards y comics: al ser un adaptador ligero, permite generar paneles sucesivos del mismo personaje dentro de un flujo ComfyUI, reduciendo la deriva visual entre viñetas.
-- Prototipado de personajes para videojuegos o animacion: el equipo de arte genera referencias rapidas del personaje en distintos angulos y vestuarios usando el trigger de outfit, antes de modelar en 3D.
-- Personalizacion de aplicaciones de generacion de imagenes: un desarrollador integra el LoRA en un backend SDXL para ofrecer al usuario un personaje predefinido, cargando el safetensors en la carpeta de LoRA del servicio.
-- Experimentacion con tecnicas de composicion: combinacion del adaptador con ControlNet o img2img para transferir la identidad del personaje a poses y escenas controladas, aprovechando que el LoRA no altera el checkpoint base.
-- Investigacion sobre LoRA de personaje: el repositorio sirve como ejemplo reproducible (hash SHA-256 publicado) para estudiar el efecto de la fuerza del adaptador y la eleccion del checkpoint base en la fidelidad del personaje.
+- Ilustracion de personaje consistente en series: usar el LoRA con strength moderado (tipicamente 0,6-0,9) para mantener el rostro y el diseno de Ubume estable a lo largo de varias imagenes de una misma narrativa visual.
+- Generacion de variantes de vestuario: combinar `ubume_renderoverse` con `Ubumeoutfit` y prompts descriptivos para producir versiones alternativas del atuendo sin perder la identidad del personaje.
+- Prototipado rapido en ComfyUI: cargar el adaptador en un grafo existente de SDXL para evaluar si el personaje encaja en un proyecto antes de invertir en un entrenamiento propio.
+- Creacion de material promocional o fan art: al estar bajo licencia MIT, se puede redistribuir el adaptador manteniendo la atribucion a NSFWstudio y las notas de licencia, lo que facilita su inclusion en packs o repositorios derivados.
+- Investigacion sobre LoRA de personaje: sirve como caso de estudio de un adaptador de ~185 MB con metadatos embebidos que declaran la base de entrenamiento, util para analizar practicas de publicacion en la escena Illustrious.
+- Pruebas de compatibilidad entre checkpoints: evaluar como se comporta un LoRA entrenado sobre AnyIllustrious XL v0.1.1 al aplicarse sobre otras bases SDXL, midiendo deriva de estilo y fidelidad del personaje.
+- Contenido para audiencias adultas: el repositorio esta marcado como not-for-all-audiences y los metadatos indican imagenes de entrenamiento sin ropa, por lo que su uso previsto incluye ese tipo de contenido, siempre sujeto a la legalidad aplicable y a las condiciones de la plataforma de despliegue.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible. La mo
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la del checkpoint base SDXL, tipicamente entre 6 y 10 GB en FP16 segun resolucion y optimizaciones; el LoRA anade una sobrecarga marginal (archivo de 0,2 GB).
-- GPU recomendadas: NVIDIA RTX 3060 12 GB o superior para SDXL en FP16; A100 o H100 para despliegues por lotes de alta concurrencia.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas aplicando offloading o cuantizacion del base; con 12 GB o mas se opera con comodidad.
-- Opciones de despliegue: ComfyUI (flujo indicado por el autor), Automatic1111/Forge, Diffusers con `load_lora_weights`, y servidores de inferencia compatibles con SDXL.
-- Latencia y throughput: no disponibles; dependen enteramente del checkpoint base, la GPU y la resolucion de salida.
+- VRAM estimada para inferencia: la del checkpoint base SDXL, no la del adaptador. Un SDXL en fp16 requiere aproximadamente 8-10 GB de VRAM para generar a 1024x1024; el LoRA anade una sobrecarga marginal (del orden de centenares de MB en funcion de la implementacion).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090, A100 o H100 para lotes grandes o despliegue multiusuario.
+- Cabe en GPU de consumo: si, siempre que el checkpoint base SDXL quepa; con cuantizacion del base (por ejemplo, fp8 o GGUF en ComfyUI) puede ejecutarse en GPUs de 6-8 GB con resoluciones reducidas.
+- Opciones de despliegue: ComfyUI (Load LoRA), Automatic1111/Forge, Diffusers con `load_lora_weights`, y otros runners compatibles con LoRA de SDXL.
+- Latencia y throughput: no disponibles. Dependen enteramente del checkpoint base, la GPU y los parametros de muestreo (pasos, sampler, resolucion).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Tamano | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Tamano del archivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ubume - Ninja scroll (este) | LoRA de personaje | AnyIllustrious XL v0.1.1 / SDXL epsilon | 185,7 MB | MIT | Hugging Face (espejo) y Renderoverse |
-| LoRA de personaje SDXL genericos | LoRA de personaje | SDXL o variantes Illustrious | variable | variable (muchos en CreativeML OpenRAIL-M o similares) | Civitai, Hugging Face |
-| Checkpoint SDXL completo | Checkpoint base | SDXL | varios GB | CreativeML OpenRAIL++-M | Hugging Face, Stability AI |
+| Ubume - Ninja scroll (este) | LoRA de personaje | AnyIllustrious XL v0.1.1 / SDXL | 185.719.696 bytes | MIT | Hugging Face (espejo) y Renderoverse |
+| LoRA de personaje SDXL generico | LoRA de personaje | SDXL o Illustrious | variable (tipicamente 50-200 MB) | variable | Civitai, Hugging Face |
+| Checkpoint Illustrious XL | Checkpoint completo | SDXL | varios GB | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre este adaptador y alternativas de la misma categoria, por lo que la comparacion se limita a tipo de artefacto, base, tamano y licencia.
+No se dispone de datos de rendimiento comparativo entre este adaptador y otras alternativas, por lo que la comparativa se limita a aspectos de formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autonomo: sin un checkpoint SDXL compatible no genera nada, y con bases distintas de AnyIllustrious XL v0.1.1 la fidelidad al personaje puede caer.
-- Contenido no apto para todas las audiencias: el dataset de entrenamiento incluye imagenes sin ropa, segun los metadatos; el repositorio esta marcado en consecuencia.
-- La licencia MIT cubre el artefacto, pero no otorga derechos sobre el personaje, nombres o marcas de terceros; el autor declara que no es un lanzamiento oficial de los titulares de derechos.
-- Riesgo de sobreajuste al estilo del checkpoint base y de deriva del personaje con fuerzas de LoRA altas o prompts muy alejados del dominio de entrenamiento.
-- No hay evaluacion de sesgos ni de calidad de imagen publicada; en produccion conviene validar manualmente las salidas.
-- El repositorio es un espejo de terceros: la trazabilidad del entrenamiento depende de la publicacion original en Renderoverse.
-- Ausencia de datos sobre idiomas de prompt, resolucion de entrenamiento y numero de pasos; estos parametros deben ajustarse empiricamente.
+- Es un adaptador, no un modelo autonomo: sin un checkpoint SDXL compatible no genera nada.
+- Entrenado sobre AnyIllustrious XL v0.1.1; su uso con otras bases SDXL puede producir deriva de estilo, perdida de fidelidad del personaje o artefactos.
+- No se han publicado evaluaciones de calidad, por lo que la fidelidad al personaje y la robustez ante prompts diversos no estan verificadas de forma independiente.
+- Riesgo de sobreajuste al dataset de entrenamiento: con strengths altos puede rigidizar la composicion o degradar la calidad de la imagen.
+- Contenido no apto para todas las audiencias: los metadatos describen imagenes de entrenamiento con y sin ropa. Debe desplegarse con filtros y controles de acceso adecuados.
+- La licencia MIT cubre el adaptador, pero no otorga derechos sobre personajes, nombres o marcas de terceros; el autor declara que no es un lanzamiento oficial de los titulares de derechos.
+- Al redistribuir, deben conservarse la atribucion a NSFWstudio y los avisos de licencia aplicables.
+- No hay informacion sobre sesgos, composicion del dataset ni idiomas de los prompts de entrenamiento.
+- Riesgo de alucinacion no aplica en el sentido textual, pero si existe riesgo de generar atributos del personaje incorrectos o inconsistentes entre generaciones.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/zuraxe/ubume-renderoverse-illustrious-lora
-- Publicacion original en Renderoverse: https://renderoverse.com/model/ubume-ninja-scroll
+- Listado original en Renderoverse: https://renderoverse.com/model/ubume-ninja-scroll
 - Plataforma Renderoverse: https://renderoverse.com/

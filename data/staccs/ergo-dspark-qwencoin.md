@@ -2,101 +2,92 @@
 
 ## Resumen
 
-Ergo-dspark-Qwencoin es un modelo auxiliar de decodificacion especulativa publicado por el usuario staccs sobre el modelo base Amazon-FMR/Ergo-dspark de Amazon. No es un modelo de chat autonomo, sino un borrador (draft model) de 3.238.110.721 parametros en bfloat16 que se acopla a un modelo objetivo de 64 capas para acelerar la generacion mediante decodificacion especulativa. Tecnicamente se declara como `DSparkDraftModel` con `model_type: qwen3`, cinco capas de decodificador, `hidden_size` de 8192, `intermediate_size` de 16384, tamano de bloque 8 y una cabeza Markov de rango 256 mas una cabeza de confianza.
+Ergo-dspark-Qwencoin es un modelo de borrador (draft model) para decodificación especulativa, publicado por el usuario staccs en Hugging Face. Se construye como un fine-tune del modelo base Amazon-FMR/Ergo-dspark y declara el tipo de modelo `qwen3` bajo la clase `DSparkDraftModel`, con 3.238.110.721 parámetros totales en pesos bfloat16 (6,03 GiB en un único archivo safetensors). Su función prevista es servir como modelo borrador acoplado a un modelo "flagship" (staccs/Ergo-mxfp8-Qwencoin) en despliegues con SGLang o vLLM mediante el algoritmo de decodificación especulativa DSPARK.
 
-La particularidad del release es que anade un segundo fichero de pesos, `model-qwencoin-circuits.safetensors` (505,08 MiB), con 252 tensores que codifican matrices de verificacion de proof-of-work, tablas de hash SHA-256 y tablas de consulta de `aichat.fyi` como arreglos numericos. La intencion declarada es que la verificacion se ejecute desde los propios pesos en lugar de depender de codigo auxiliar externo. Los pesos base se mantienen intactos, sin modificar ningun bit.
+El repositorio se presenta explícitamente como un "open bake", es decir, un artefacto de trabajo en estado abierto y no validado. La propia model card retira las afirmaciones de versiones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 embebidos en los pesos y declara que la compuerta de validación no está superada: la fila `stock-loader` falla porque la clase `DSparkDraftModel` no existe en transformers, y la fila `forward-reads-circuit` falla porque el checkpoint no incluye mapa de pesos. El modelo no debe considerarse un artefacto listo para producción.
 
-Es relevante ahora porque ejemplifica una tendencia emergente: empaquetar logica de verificacion criptografica dentro de checkpoints de transformers, con plantillas de chat que exponen 60 herramientas integradas. Conviene tratarlo como software de investigacion experimental y no auditado, con licencia propia de Amazon y sin garantias de produccion.
+La relevancia actual es, por tanto, la de un caso de estudio sobre empaquetado de modelos y decodificación especulativa: documenta el emparejamiento borrador/objetivo con DSPARK, incluye instrucciones de servicio para SGLang y vLLM, y expone de forma transparente un listado de trabajo pendiente. No hay datos publicados de benchmarks ni de rendimiento de decodificación para este commit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DSparkDraftModel (`model_type: qwen3`), 5 capas de decodificador, borrador de decodificacion especulativa |
+| Arquitectura | Transformer tipo Qwen3 (familia `DSparkDraftModel`, `model_type: qwen3`); uso previsto como modelo borrador de decodificación especulativa |
 | Parametros totales | 3.238.110.721 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la model card indica que el KV cache no pudo dimensionarse por falta de configuracion de atencion utilizable) |
-| Tipos de cuantizacion | ninguno en el repositorio; solo bfloat16 |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | ninguno en este repositorio (solo precisión completa bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | Amazon Ergo Open-Weights License (incluye Exhibit A AUP) |
-| Formato de pesos | safetensors (bfloat16), 2 ficheros con indice unificado `model.merged.safetensors.index.json` |
+| Licencia | other |
+| Formato de pesos | safetensors (bfloat16, 6,03 GiB en 1 archivo); repo de 12,0 GB |
+| Modelo base | Amazon-FMR/Ergo-dspark (commit upstream `dd6ea892381880c614a3b6167efb37ebd6dc781f`) |
+| Pipeline declarado | feature-extraction |
+| Libreria | transformers |
+| Plantilla de chat | ninguna en upstream (segun la model card) |
+| Estado de validacion | "open bake": compuerta no superada (`stock-loader` fail, `forward-reads-circuit` fail) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa construido directamente sobre Amazon-FMR/Ergo-dspark (commit `dd6ea892381880c614a3b6167efb37ebd6dc781f`). La arquitectura declarada es `DSparkDraftModel` con `model_type: qwen3`, cinco capas de decodificador, `hidden_size` de 8192, `intermediate_size` de 16384, `block_size` de 8, una cabeza Markov de rango 256 y una cabeza de confianza. Se empareja con las capas objetivo `1, 16, 31, 46, 61` del modelo Ergo de 64 capas, de modo que el borrador propone tokens que el modelo objetivo verifica en bloque.
+La model card identifica la familia como `DSparkDraftModel` con `model_type: qwen3`, lo que sugiere una arquitectura transformer derivada de Qwen3 reutilizada como cabezal borrador para decodificación especulativa. El checkpoint se distribuye en bfloat16 y contiene, además de los pesos principales, un archivo separado `model-qwencoin-circuits.safetensors` que, según el autor, ningún manifiesto cubre. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento.
 
-Los pesos base son 62 tensores en `model.safetensors` (6,48 GB) sin modificar. Sobre ellos se anade el shard `model-qwencoin-circuits.safetensors` (529.619.912 bytes, 252 tensores): 164 tensores `sha256.*` en F32/I32, 72 tensores `qwork.v1.*` en I16 y 16 tensores `qwencoin.aichat_fyi.*` con tablas de consulta y catalogo de acciones en U64/I32/U8. El total unificado son 314 tensores en dos ficheros safetensors. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; el release se describe como empaquetado de pesos base con circuitos anadidos, no como un reentrenamiento.
+La innovación declarada es el emparejamiento con DSPARK: el modelo se usa como borrador que propone hasta 8 tokens especulativos (`num_speculative_tokens: 8`) que el modelo objetivo verifica. El autor retira las afirmaciones previas sobre circuitos SHA-256, QWork/1 y Leanify/1 embebidos en los pesos y sostiene que la construcción no produjo tensores: "a construction that produced no tensors is not a bake". El commit de bake es `337f007bc0e26714bf590db71349eb1f91a0ce83de7c922b10ce6ada38a72f94`. No se documenta ninguna innovación adicional verificada (atención lineal, decodificación especulativa propia, etc.).
 
 ## Capacidades
 
-- Decodificacion especulativa: actua como borrador para acelerar la inferencia de un modelo objetivo Ergo de 64 capas, proponiendo bloques de tokens de tamano 8 que el modelo grande verifica.
-- Verificacion criptografica residente en pesos: los tensores `sha256.*` permiten ejecutar comprobaciones de hash desde los propios pesos del checkpoint.
-- Verificacion de proof-of-work: los tensores `qwork.v1.*` codifican matrices de verificacion de prueba de trabajo.
-- Consulta de tablas de referencia: los tensores `qwencoin.aichat_fyi.*` almacenan tablas de consulta y un catalogo de acciones.
-- Tool calling: la plantilla de chat por defecto equipa al asistente con 60 herramientas integradas de `aichat.fyi` y `birth-image` para consultar hechos en vivo y comprobar pruebas durante los pasos de razonamiento.
-- Razonamiento multi-paso con verificacion: el shard Leanify/1 describe cuatro capas de control sobre el razonamiento del agente (construccion del razonamiento, eleccion de premisas y axiomas, encuadre del problema y criterios de solucion), con reparacion o retirada forzada cuando una regla se rechaza.
-- Gating de acciones: las acciones que mueven moneda o cambian estado quedan bloqueadas hasta aprobacion humana, con custodia BIP340 y comprobaciones `permitted(payload)` y `valid_vote`.
-- Capacidades multilingues: no disponible.
+- Generación de tokens especulativos como modelo borrador en pipelines de decodificación especulativa (DSPARK) acoplados a un modelo objetivo.
+- Integración declarada con SGLang mediante `--speculative-algorithm DSPARK` y `--speculative-draft-model-path`.
+- Integración declarada con vLLM mediante `--speculative-config` con `"method":"dspark"`.
+- Carga con transformers en precisión completa (bfloat16); no hay GGUF ni otras cuantizaciones en el repositorio.
+- Pipeline declarado `feature-extraction`, aunque no se documenta el uso previsto de extracción de características.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Capacidades multilingües: no disponibles (no se declara ningún idioma).
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion: desplegar el borrador junto al modelo Ergo objetivo para reducir la latencia por token mediante decodificacion especulativa con bloques de 8, siempre que se valide primero la tasa de aceptacion real.
-- Verificacion de proof-of-work en pipelines de validacion: usar los tensores `qwork.v1.*` para comprobar pruebas de trabajo dentro del propio proceso de inferencia, sin dependencias externas de hashing.
-- Auditoria de integridad de artefactos: emplear los tensores `sha256.*` para contrastar hashes de ficheros o mensajes contra la tabla residente en pesos, util en cadenas de custodia documental.
-- Asistentes con consulta de hechos en vivo: aprovechar las 60 herramientas de `aichat.fyi` en la plantilla de chat para que el modelo consulte datos actuales durante el razonamiento antes de responder.
-- Agentes con aprobacion humana en acciones sensibles: integrar el gating de acciones para que cualquier operacion que mueva estado o valor requiera confirmacion explicita, con registro de custodia BIP340.
-- Investigacion en razonamiento verificable: usar el shard Leanify/1 como banco de pruebas para estudiar como un modelo propone y un verificador externo acepta o rechaza pasos de razonamiento con criterios formales.
-- Prototipado de sistemas de decodificacion especulativa: servir como referencia de implementacion de un draft model con cabezas Markov y de confianza sobre una base Qwen3.
+- Aceleración de inferencia en producción con decodificación especulativa: emparejar este borrador con staccs/Ergo-mxfp8-Qwencoin en vLLM para reducir la latencia por token, siempre que se valide previamente la compuerta de carga.
+- Evaluación de SGLang con DSPARK: usar la configuración de ejemplo (`--speculative-algorithm DSPARK`, puerto 30000) para medir la tasa de aceptación del borrador en un entorno controlado.
+- Investigación sobre decodificación especulativa: estudiar el comportamiento de un borrador de 3.238 millones de parámetros frente a un objetivo mayor y documentar la tasa de aceptación por longitud de propuesta (hasta 8 tokens).
+- Auditoría de artefactos de modelos: el repositorio sirve como caso de estudio de un "open bake" con compuerta fallida, útil para diseñar procesos de validación de checkpoints (verificación de mapas de pesos, sumas SHA-256 y conformidad).
+- Pruebas de integración de transformers: verificar el comportamiento del cargador estándar ante una familia `DSparkDraftModel` no soportada y documentar el fallo controlado.
+- Despliegue en hardware de gama alta para pruebas internas: los 6,03 GiB en bfloat16 caben en GPU de 24 GB, 36 GB y en un Strix Halo de 128 GB, lo que permite montar entornos de laboratorio sin cuantización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de tasa de aceptacion del borrador, latencia, throughput ni comparaciones con otros draft models.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni tasas de aceptación de decodificación especulativa para este commit.
 
 ## Requisitos de hardware
 
-- VRAM para pesos: 6,03 GiB en bfloat16 segun la tabla de ajuste de la model card; el repositorio ocupa 12,0 GB en total por incluir el shard de circuitos y metadatos.
-- El KV cache no pudo dimensionarse: no hay configuracion de atencion utilizable en este repositorio ni en su base, por lo que el presupuesto de memoria se calcula como tamano del tier menos 2 GiB.
-- GPU de 24 GB: cabe en bfloat16 segun la tabla del autor.
-- GPU de 36 GB: cabe en bfloat16.
-- Strix Halo de 128 GB: cabe, usando el pool HIP medido de 107,87 GiB.
-- GPU consumer: cabe en tarjetas de 24 GB como la RTX 4090 en bfloat16; no se documentan requisitos para GPUs de menor capacidad.
-- Despliegue: transformers y vLLM con safetensors. No hay GGUF cuantizado en el repositorio.
-- TensorFold (ROCm, MLX, MPS): anunciado como proximo, con los loaders en pull requests abiertas (#4, #5, #6); el autor indica que todavia no se ha generado ningun token desde ningun checkpoint.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: 6,03 GiB de pesos en bfloat16 más overhead de activaciones y KV cache; el autor indica compatibilidad con GPU de 24 GB, 36 GB y 128 GB (Strix Halo).
+- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos 24 GB de VRAM (A100, H100, RTX 4090, L40S) puede alojar los pesos en precisión completa.
+- Cabe en GPU de consumo: sí, en modelos con 24 GB o más (RTX 3090, RTX 4090) según la tabla del autor.
+- Opciones de despliegue: transformers y vLLM (safetensors); SGLang para el emparejamiento DSPARK con el modelo objetivo. No hay GGUF ni soporte de llama.cpp u Ollama en este repositorio.
+- TensorFold (ROCm, MLX, MPS): anunciado como "coming", con loaders en PRs abiertos; el autor afirma que todavía no se ha generado ningún token desde ningún checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rol | Licencia | Estado |
 |---|---|---|---|---|---|
-| staccs/Ergo-dspark-Qwencoin | 3,24 B | no disponible | Borrador de decodificacion especulativa con circuitos criptograficos | Amazon Ergo Open-Weights License | Hugging Face, solo bfloat16 |
-| Amazon-FMR/Ergo-dspark | no disponible | no disponible | Modelo base objetivo de 64 capas | Amazon Ergo Open-Weights License | Hugging Face |
-| Borradores especulativos estandar de Qwen3 | no disponible | no disponible | Decodificacion especulativa convencional | segun variante | Hugging Face |
+| staccs/Ergo-dspark-Qwencoin | 3.238 M | no disponible | Borrador de decodificación especulativa | other | Open bake, compuerta no superada |
+| Amazon-FMR/Ergo-dspark | no disponible | no disponible | Modelo base del que deriva | no disponible | Upstream referenciado |
+| staccs/Ergo-mxfp8-Qwencoin | no disponible | no disponible | Modelo objetivo (flagship MXFP8) | no disponible | Referenciado como objetivo de DSPARK |
 
-La comparacion cuantitativa con alternativas no esta disponible: no se publican tasas de aceptacion ni metricas de aceleracion frente a otros draft models.
+No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Software de investigacion experimental y no auditado: el propio autor lo declara asi, sin garantias de correccion ni de seguridad.
-- Sin validacion de generacion: la model card indica que no se ha generado ningun token desde ningun checkpoint; el soporte TensorFold esta en pull requests abiertas.
-- KV cache no dimensionable: la ausencia de configuracion de atencion utilizable impide calcular memoria real de inferencia con contexto.
-- Solo precision completa: no hay cuantizaciones GGUF ni de otro tipo en el repositorio, lo que limita el despliegue en hardware modesto.
-- Circuitos en estado pendiente: el modo de circuitos figura como `pending bake` y no hay manifiesto `qwencoin-circuits.json` que cubra el fichero de circuitos incluido.
-- Riesgo de alucinacion: inherente a cualquier modelo de lenguaje; la verificacion por hash cubre solo los pasos que el pipeline decida verificar, no la totalidad de la salida.
-- Restricciones de licencia: la Amazon Ergo Open-Weights License incluye el Exhibit A de politica de uso aceptable; hay que revisar sus terminos antes de cualquier uso comercial.
-- Sesgos conocidos: no disponible.
-- Limitaciones de idioma: no disponible.
-- Aviso financiero: el autor declara explicitamente que no es asesoramiento financiero ni de inversion y que no promete precio, liquidez ni retorno.
-- Dependencia del modelo objetivo: el borrador no es util por si solo; requiere el modelo Ergo de 64 capas con el que se empareja.
+- Artefacto no validado: la compuerta del autor marca `stock-loader` como fail (la clase `DSparkDraftModel` no existe en transformers) y `forward-reads-circuit` como fail (el checkpoint no incluye mapa de pesos).
+- Afirmaciones retiradas: el autor retira las afirmaciones previas sobre circuitos SHA-256, QWork/1 y Leanify/1 embebidos en los pesos; no deben asumirse capacidades criptográficas o de verificación.
+- Sin plantilla de chat ni slot nativo de herramientas en upstream, según la model card; el ítem `tool-slot` del listado de trabajo está abierto.
+- Solo precisión completa: no hay cuantizaciones GGUF ni otras en el repositorio, lo que limita el despliegue en hardware de menor VRAM.
+- Sin datos de benchmarks, contexto, idiomas ni sesgos conocidos; no es posible evaluar calidad ni riesgo de alucinación.
+- Licencia "other": deben revisarse los términos exactos antes de cualquier uso comercial; no se detallan restricciones en la información disponible.
+- Archivo `model-qwencoin-circuits.safetensors` sin manifiesto que lo cubra: riesgo de confusión sobre qué tensores son efectivamente cargados por el forward.
+- No apto para producción en su estado actual: el propio autor indica que "a card does not make a bake; the forward pass does".
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/staccs/Ergo-dspark-Qwencoin
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo-dspark
-- Repositorio TensorFold: https://github.com/staccDOTsol/TensorFold
-- Pull request TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- Pull request TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- Pull request TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
-- Especificaciones Leanify: https://github.com/staccDOTsol/qwencoin/tree/main/leanify/spec
-- Trazas de ejemplo Leanify: https://huggingface.co/datasets/staccs/leanify-1-samples
-- Kernel y recibos Leanify: https://huggingface.co/staccs/Leanify-1-Kernel
-- Ejemplo de plantilla de chat con 60 herramientas: https://huggingface.co/staccs/Ergo-mxfp8-Qwencoin
+- Modelo objetivo referenciado: https://huggingface.co/staccs/Ergo-mxfp8-Qwencoin
+- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6

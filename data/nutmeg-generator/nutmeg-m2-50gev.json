@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 51,
+  "downloads_30d": 129,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,5 +45,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Nutmeg - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Nutmeg",
+      "snippet": "Nutmeg is the seed, or the ground spice derived from the seed, of several tree species of the genus Myristica; [1] fragrant nutmeg or …Read more"
+    },
+    {
+      "title": "nutmeg - Αγγλοελληνικό Λεξικό WordReference.com",
+      "url": "https://www.wordreference.com/engr/nutmeg",
+      "snippet": "Σε λίστες: Football (soccer) words, Herbs and spices, Things you put in coffee, περισσότερα… Συμφράσεις: sprinkle nutmeg on top, …Read more"
+    },
+    {
+      "title": "Nutmeg | Tree, Uses, History, Description, & Facts | Britannica",
+      "url": "https://www.britannica.com/topic/nutmeg",
+      "snippet": "Nov 30, 2026 · Nutmeg is a tropical evergreen tree (family Myristicaceae). Its seeds are used to make the spice nutmeg, which has a …Read more"
+    },
+    {
+      "title": "J.P. Morgan Personal Investing: ISAs, Pensions, Investments",
+      "url": "https://www.personalinvesting.jpmorgan.com/",
+      "snippet": "Looking for Nutmeg? We’re now J.P. Morgan Personal Investing. We have a brand new look, and we’ve added new products and …Read more"
+    },
+    {
+      "title": "Nutmeg: Health Benefits, Side Effects, Uses, Growing Tips",
+      "url": "https://www.gardenia.net/plant/myristica-fragrans-nutmeg",
+      "snippet": "Nutmeg adds warmth, flavor, and aroma to dishes. In small doses, it soothes and supports health—but too much can lead to toxic …Read more"
+    }
+  ]
 }

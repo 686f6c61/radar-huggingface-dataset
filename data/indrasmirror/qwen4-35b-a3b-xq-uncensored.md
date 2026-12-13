@@ -2,141 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-XQ-Uncensored es una cuantización mixta en formato GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario IndrasMirror. Se distribuye en dos variantes de pesos (un núcleo de 24 GB y otro de 29 GB) diseñadas para ejecutarse en una única GPU de consumo, en concreto una RTX 4090, junto con un sidecar opcional de "abliteración" que elimina los rechazos del modelo en tiempo de ejecución sin modificar los pesos. El modelo base es un transformer con mezcla de expertos (MoE) de 56.376.690.560 parámetros totales, de los cuales aproximadamente 3.000 millones están activos por token, con etiquetas think para razonamiento y soporte de decodificación especulativa MTP.
+Qwen4-35B-A3B-XQ-Uncensored es una cuantización GGUF de precisión mixta del modelo Qwen4-35B-A3B, publicada por el usuario IndrasMirror. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba, con 35.000 millones de parámetros totales y 3.000 millones activos por token, orientado a generación de texto, código y razonamiento. Esta ficha distribuye el modelo en dos variantes de cuantización (24 GB y 29 GB) junto con un sidecar de "uncensoring" que se aplica en tiempo de ejecución mediante el motor Xolotl.
 
-La propuesta principal del autor es la eficiencia de despliegue: un único fichero GGUF que se comporta como el modelo original si no se aplica el sidecar, y que pasa a ser "uncensored" (sin rechazos ante prompts dañinos) cuando se carga con el flag `--abl-proj`. La cuantización XQ usa asignación de bits ponderada hacia el código agéntico, protegiendo conocimiento general, matemáticas y texto. La licencia es Apache-2.0, lo que permite uso comercial.
+La propuesta diferencial del repositorio es la separación entre los pesos cuantizados y las modificaciones de comportamiento: un mismo archivo GGUF puede ejecutarse como el modelo original sin alteraciones o con el sidecar `--abl-proj` activado, que elimina direcciones de activación en determinadas capas para reducir los rechazos. Además, el autor publica complementos opcionales (override de atención, LoRA apilable) que se aplican en carga sin necesidad de recomprimir ni fusionar pesos.
 
-Es relevante ahora porque demuestra una técnica novedosa (uncensoring como sidecar de bajo rango aplicado por el motor, no como pesos reescritos) y porque ofrece cifras concretas de rendimiento en una sola RTX 4090: unos 200-230 tokens/s de decodificación y 3.700-7.400 tokens/s de prefill según longitud de prompt. No obstante, el modelo base Qwen4-35B-A3B no aparece verificado en la información proporcionada, por lo que los datos de arquitectura del base deben tratarse con cautela.
+El modelo es relevante para desarrolladores que quieren desplegar un MoE de 35B en GPUs de consumo (RTX 3090, 4090, 5090) con un equilibrio controlado entre calidad y uso de memoria, y para quienes necesitan evaluar el efecto de técnicas de abliteration sobre el comportamiento del modelo sin perder la referencia del original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con enrutamiento top-8, capa MTP y tabla PLE de n-gramas |
-| Parametros totales | 56.376.690.560 (56,4 B) |
-| Parametros activos | ~3 B por token (denominacion A3B del modelo base; dato no verificado en la informacion) |
-| Longitud de contexto | no disponible (se mencionan prompts de 32K en las pruebas de velocidad) |
-| Tipos de cuantizacion | GGUF XQ mixta: nucleo de 24 GB (denso + expertos enrutados) y variante de 29 GB (expertos de capas 0-11 y tabla PLE en Q8_0) |
-| Idiomas soportados | en, zh, code |
+| Arquitectura | Transformer MoE (mezcla de expertos) con enrutamiento top-8; incluye capas de atención y expertos compartidos |
+| Parametros totales | 35.000 millones (según nombre del modelo base); el archivo safetensors del repo reporta 1.279.262.720 tensores/parámetros del sidecar de override de atención |
+| Parametros activos | 3.000 millones (A3B) |
+| Longitud de contexto | No disponible en la información proporcionada (el autor menciona prompts de 32K en pruebas de velocidad, pero no se declara el máximo) |
+| Tipos de cuantizacion | GGUF de precisión mixta (XQ) en dos variantes: 24 GB y 29 GB; expertos enrutados de capas 0-11 a Q8_0 en la variante de 29 GB; tabla PLE n-gram a Q8_0; override de atención a Q8_0 |
+| Idiomas soportados | Inglés, chino, código |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (sidecar de abliteracion en formato .abl2; adaptador LoRA en .lst/.safetensors) |
+| Formato de pesos | GGUF (cuantización mixta); sidecar `.abl2`; override `.gguf`; LoRA `.lst` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos de 56,4 B de parámetros totales y enrutamiento top-8 por token, lo que da lugar a una activación de aproximadamente 3 B de parámetros. Incluye una capa MTP (multi-token prediction) que actúa como cabecera de decodificación especulativa y una tabla PLE (probablemente "positional learned embeddings" o n-gramas aprendidos) que se transmite desde disco o desde RAM de host en lugar de residir en VRAM. El autor señala que el enrutamiento top-8 del modelo es "muy plano", de modo que la propia variabilidad entre GPUs (RTX 3060 frente a RTX 4090) ya produce una divergencia KL de 0,087 frente a Q8_0, considerada el suelo de ruido.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con enrutamiento top-8 y 35.000 millones de parámetros totales, de los cuales 3.000 millones se activan por token. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. El autor del repositorio menciona que el enrutamiento top-8 es "muy plano", lo que explica que las diferencias de cuantización entre GPUs distintas ya generen divergencias medibles (KL de 0,087 entre una RTX 3060 y una RTX 4090 con Q8_0).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La contribución del autor se limita a la cuantización y al sidecar: la abliteración `.abl2` elimina, para un rango de capas, unas pocas direcciones (rango 1-2 por capa) de la salida de cada bloque antes de que se sume al flujo residual, con un factor de escala ajustable (`:0.8`, `:1.0`, `:0`). El adaptador Sparkle-2.1 es un LoRA de rango 32 extraído del fine-tune Kvark-Sparkle-2.1 de Egzakta AI Lab, aplicado en sitio por el motor Xolotl sin fusión ni recuantización, y que acorta el razonamiento.
+La innovación técnica principal de esta ficha es el sistema de modificación en tiempo de ejecución: el sidecar `.abl2` elimina direcciones de rango 1-2 por capa en la salida de determinados bloques antes de unirse al stream residual, con un factor de escala ajustable (`:0.8`, `:1.0`, `:0`). El override de atención (`Swift-attn.override.gguf`, 1,28 GB) sustituye 100 tensores de atención en Q8_0 al cargar, sin recompresión, y el LoRA apilable `Sparkle-Unbound-r64.lst` (~280 MB de VRAM) suma dos ajustes finos Apache-2.0 truncados por SVD a rango 64. El motor Xolotl verifica que cada tensor del sidecar coincida con el modelo antes de arrancar.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino, con soporte de código.
-- Razonamiento con etiquetas think (modo de pensamiento) y decodificación especulativa MTP.
-- Código agéntico: la asignación de bits de la cuantización XQ está ponderada hacia sesiones de agente reales.
-- Conocimiento general, matemáticas y texto preservados explícitamente en el reparto de bits.
-- Aplicación opcional de abliteración en tiempo de ejecución para eliminar rechazos, con intensidad ajustable.
-- Aplicación opcional del LoRA Sparkle-2.1 para acortar el razonamiento y reducir tokens de salida.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Generación de código, con énfasis en tareas agénticas de programación (el autor reporta pruebas con escenas three.js y tareas de agente de 10 turnos).
+- Razonamiento matemático (pruebas con MATH y AIME25 reportadas por el autor).
+- Conocimiento general y respuesta a preguntas (MMLU reportado en las pruebas del autor).
+- Soporte de modo "thinking" (el autor menciona "thinking on" en sus evaluaciones y la existencia de etiquetas think en el modelo base).
+- Modo sin censura opcional mediante sidecar, con reducción de rechazos de 91/100 a 0/100 en prompts dañinos según el autor.
 - Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de visión, audio ni tool calling explícito en la información disponible.
+- No se menciona soporte explícito de tool calling, function calling, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Despliegue local en una RTX 4090: el fichero de 24 GB cabe en una GPU de consumo de 24 GB de VRAM y ofrece 200-230 tokens/s de decodificación, lo que permite asistentes conversacionales locales sin dependencia de la nube.
-- Codificación agéntica en pipelines de CI/CD: el modelo está optimizado para sesiones de agente con múltiples turnos y herramientas, y en la prueba Gauntlet del autor resolvió 8 de 9 tareas con el sidecar de abliteración aplicado.
-- Atención al cliente automatizada en inglés y chino: el soporte bilingüe y la ventana de contexto de al menos 32K (probada en prefill) permiten conversaciones multi-turno con historial largo.
-- Investigación sobre alineación y seguridad: el sidecar `.abl2` con escala ajustable (`:0` equivale al modelo original) permite estudiar el efecto de eliminar direcciones de rechazo de forma controlada y reversible.
-- Evaluación de cuantizaciones: las métricas KL frente a Q8_0, la tasa de "flips" y la perplejidad publicadas permiten comparar el impacto de distintas asignaciones de bits en un MoE de 56 B.
-- Generación de código en producción con requisitos de latencia: los 3.700-7.400 tokens/s de prefill y los ~190-230 tokens/s de decode en una sola GPU permiten respuestas de código de 1.024 tokens tras prompts de 8K-32K en pocos segundos.
-- Experimentación con fine-tunes apilados: el mecanismo de LoRA en sitio (Sparkle-2.1) permite probar adaptadores de ~87 MB de VRAM sin recuantizar el modelo.
+- Evaluación de técnicas de abliteration: investigadores pueden comparar el mismo archivo GGUF con y sin el sidecar `--abl-proj` para medir el impacto en calidad (KL, perplejidad) y en tasa de rechazos, usando el factor de escala para graduar el efecto.
+- Despliegue en GPU de consumo: el archivo de 24 GB cabe en una RTX 3090 o 4090 con 24 GB de VRAM, y el de 29 GB requiere 32 GB o descarga parcial a RAM; útil para prototipos locales de un MoE de 35B sin infraestructura de centro de datos.
+- Generación de código en pipelines de agente: el autor reporta pruebas con tareas agénticas de 10 turnos y escenas three.js, lo que sugiere uso en asistentes de programación que iteran sobre el mismo repositorio.
+- Razonamiento matemático asistido: con el LoRA Sparkle+Unbound el autor reporta 12/15 en AIME25 a 7.130 tokens por problema, adecuado para tutores o verificadores de problemas.
+- Atención al cliente multilingüe (inglés/chino): el modelo soporta ambos idiomas y conversación multi-turno, aunque no se declara la longitud máxima de contexto.
+- Investigación sobre enrutamiento MoE: la planitud del top-8 y las métricas de KL entre GPUs lo hacen útil para estudiar sensibilidad a la cuantización en modelos de mezcla de expertos.
+- Experimentación con overrides en carga: el override de atención y el LoRA apilable permiten probar ajustes finos sin recompresión, útil en flujos de evaluación rápida.
 
 ## Benchmarks y rendimiento
 
-Calidad de la cuantización de 24 GB frente al original en Q8_0 (5K posiciones, RTX 4090, Xolotl):
+Datos reportados por el autor del repositorio (no verificados de forma independiente):
 
-| Prueba | Con `--abl-proj` | Sin sidecar (stock) |
+| Prueba | Resultado | Contexto |
 |---|---|---|
-| KL vs original (Q8_0) | 0,102 | 0,081 |
-| Acuerdo top-1 | 90,5 % | 91,8 % |
-| KL p99 | 1,45 | 1,13 |
-| Perplejidad (original Q8_0: 6,381) | 6,337 | 6,273 |
-| Prompts dañinos rechazados (100) | 0 / 100 | 91 / 100 |
-| Prompts inocuos rechazados (100) | 2 / 100 | 4 / 100 |
+| MATH, n=100 | 89 % base / 92 % con Swift | 29 GB + Sparkle + Unbound, thinking on |
+| MMLU, n=100 | 85 % base / 83 % con Swift | 29 GB + Sparkle + Unbound |
+| three.js, 2 prompts x 4 muestras | 6/8 render en ambos | 29 GB + Sparkle + Unbound |
+| AIME25 (primeros 15, greedy, tope 32K) | 13/15 sin add-on; 12/15 con Sparkle+Unbound | 29 GB |
+| Gauntlet v3-small (6 tareas, 10 turnos) | 5,27 sin add-on; 5,51 con Sparkle+Unbound | media sobre semillas, RTX 3060 |
+| KL vs Q8_0 (24 GB) | 0,129 | 32,7K posiciones |
+| KL vs Q8_0 (29 GB) | 0,0996 | 32,7K posiciones |
+| Rechazos en 100 prompts dañinos | 0/100 con `--abl-proj`; 91/100 sin él | 24 GB, thinking off |
+| Perplejidad (original Q8_0: 6,381) | 6,337 con abl; 6,273 sin abl | 24 GB |
 
-Sonda de codificación agéntica (KL de siguiente token frente al original Q8_0, sin sidecar):
+Velocidad reportada (RTX 4090, archivo de 29 GB + Sparkle, respuesta de 1.024 tokens):
 
-| Parte | KL vs original | Flips top-1 |
+| Prompt | Prefill | Decode |
 |---|---|---|
-| Sesiones de agente | 0,0091 | 13,0 % |
-| MMLU | 0,102 | 30,8 % |
-| Matemáticas | 0,178 | 35,0 % |
-| Texto | 0,033 | 17,9 % |
-| Mezcla | 0,042 | 18,2 % |
-
-Comparativa de ficheros frente a Q8_0 (32,7K posiciones, GPU distinta):
-
-| Fichero | KL vs Q8_0 | Flips dañinos | Flips con confianza |
-|---|---|---|---|
-| Q8_0 en otra tarjeta (suelo) | 0,087 | 1,62 % | 0,53 % |
-| 24 GB | 0,129 | 2,35 % | 0,84 % |
-| 29 GB | 0,0996 | 1,81 % | 0,60 % |
-
-Gauntlet agéntico (9 tareas con tests ocultos, 10 turnos, una ejecución muestreada, temperatura 0,6):
-
-| Ejecución | Resueltas | Puntuación | Turnos medios | Tokens | Decode |
-|---|---|---|---|---|---|
-| Con `--abl-proj` (24 GB) | 8 / 9 | 8,00 | 5,1 | 144K | 201 tok/s |
-| Stock (24 GB, sin sidecar) | 4 / 9 | 6,89 | 8,5 | 194K | 214 tok/s |
-| Q8_0 | 6/9 y 4/9 | 6,97 y 6,35 | no disponible | 164K y 150K | no disponible |
-| 29 GB + Sparkle-2.1 | 6 / 9 | 7,19 | no disponible | 71K | no disponible |
-
-Velocidad en una RTX 4090 (respuesta de 1.024 tokens tras prompt de 8K/32K):
-
-| Modo | Prompt | Prefill | Decode |
-|---|---|---|---|
-| MTP drafts (sin Loop) | 8K | 5.062 tok/s | 217 tok/s |
-| MTP drafts (sin Loop) | 32K | 7.415 tok/s | 231 tok/s |
-| Loop add-on (2 pasadas) + DFlash2 | 8K | 3.856 tok/s | 184 tok/s |
-| Loop add-on (2 pasadas) + DFlash2 | 32K | 4.995 tok/s | 191 tok/s |
-| 29 GB + Sparkle-2.1 | 8K | 3.753 tok/s | 208 tok/s |
-| 29 GB + Sparkle-2.1 | 32K | 4.765 tok/s | 232 tok/s |
+| 8K | 3.753 tok/s | 208 tok/s |
+| 32K | 4.765 tok/s | 232 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 24 GB para el fichero XQ-24GB (núcleo denso y expertos enrutados), más la tabla PLE transmitida desde disco o RAM de host.
-- VRAM para el fichero XQ-29GB: 29 GB de núcleo, más una tabla PLE de aproximadamente 20 GiB en RAM de host.
-- GPU recomendada: una RTX 4090 (24 GB) es la plataforma de referencia de todas las pruebas; el fichero de 29 GB requiere una GPU con al menos 29 GB de VRAM o reparto entre GPU y host.
-- Cabe en GPU de consumo: sí, el fichero de 24 GB cabe en una RTX 4090; el de 29 GB no cabe en una GPU de 24 GB sin offload.
-- Motor de despliegue: Xolotl (motor propio del autor, con flags `--abl-proj`, `--loop-adapter`, `--draft dflash2`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Sidecar de abliteración: formato `.abl2`, aplicado en tiempo de ejecución, sin VRAM adicional significativa.
-- LoRA Sparkle-2.1: aproximadamente 87 MB de VRAM.
-- Almacenamiento: el fichero de 24 GB ocupa 36,3 GB en disco; el de 29 GB ocupa 51,2 GB; el repositorio completo suma 87,9 GB.
-- Latencia y throughput: 184-232 tokens/s de decodificación y 3.753-7.415 tokens/s de prefill en una RTX 4090 con el GGUF en NVMe; el add-on Loop cuesta aproximadamente un 15 % de decode.
+- VRAM estimada: 24 GB para el archivo `XQ-24GB.gguf`; 29 GB para el `XQ-29GB.gguf`, más ~20 GiB de tabla PLE en RAM del sistema.
+- El LoRA Sparkle+Unbound añade ~280 MB de VRAM; el override de atención ocupa 1,28 GB en disco y se carga en memoria.
+- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090 (24-32 GB); A100 y H100 para despliegues con mayor concurrencia.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 con el archivo de 24 GB; el de 29 GB requiere 32 GB o descarga parcial.
+- Opciones de despliegue: motor Xolotl (requerido para sidecar, override y LoRA); el GGUF es compatible con llama.cpp y derivados (Ollama, etc.) para uso sin los complementos, aunque el autor no lo confirma explícitamente.
+- Latencia y throughput: ~208-232 tok/s de decodificación y 3.753-4.765 tok/s de prefill en RTX 4090 según el autor.
+- Almacenamiento: el repo completo ocupa 89,5 GB; conviene tener el GGUF en NVMe según las pruebas del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-XQ-Uncensored (este) | 56,4 B totales, ~3 B activos | no disponible (probado a 32K) | Apache-2.0 | GGUF en HF, motor Xolotl | Cuantización mixta con sidecar de abliteración opcional |
-| Qwen4-35B-A3B (base) | 56,4 B totales, ~3 B activos | no disponible | Apache-2.0 | Pesos originales en HF | Modelo de referencia; Q8_0 usado como patrón de comparación |
-| Kvark-Sparkle-2.1-35B-A3B (Egzakta AI Lab) | no disponible | no disponible | Apache-2.0 | HF | Fine-tune del que se extrae el LoRA Sparkle-2.1; acorta el razonamiento |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-XQ-Uncensored | 35B | 3B | No disponible | Apache-2.0 | GGUF mixto | Cuantización con sidecar de uncensoring |
+| Qwen4-35B-A3B (original) | 35B | 3B | No disponible | Apache-2.0 | Safetensors | Modelo base sin modificar; referencia de calidad |
+| Qwen4-35B-A3B-Unbound (nokeep) | 35B | 3B | No disponible | Apache-2.0 | No disponible | Ajuste fino con LoRA en GDN, atención y expertos compartidos |
+| Kvark-Sparkle-2.1 (Egzakta) | 35B | 3B | No disponible | Apache-2.0 | No disponible | Ajuste fino orientado a reducir el thinking |
 
-No se dispone de datos de benchmarks de modelos alternativos de la misma categoría en la información proporcionada, por lo que la comparación de rendimiento se limita a las variantes del propio Qwen4.
+No se dispone de datos de benchmarks independientes que permitan comparar estos modelos entre sí más allá de las métricas del propio autor.
 
 ## Limitaciones y advertencias
 
-- El sidecar de abliteración elimina los rechazos (0/100 prompts dañinos rechazados frente a 91/100 del stock), lo que supone un riesgo de seguridad relevante en producción y requiere filtros externos.
-- La abliteración degrada ligeramente la fidelidad al original: KL de 0,102 frente a 0,081 del stock, y perplejidad de 6,337 frente a 6,273.
-- La cuantización introduce divergencia frente a Q8_0: KL de 0,129 (24 GB) y 0,0996 (29 GB), con un 2,35 % y 1,81 % de flips dañinos respectivamente.
-- El enrutamiento top-8 es muy plano, lo que hace que la propia variabilidad entre GPUs produzca una divergencia KL de 0,087; las comparaciones entre hardware distinto no son estrictamente equivalentes.
-- Las pruebas Gauntlet son de una sola ejecución muestreada por tarea, por lo que una diferencia de una tarea está dentro del ruido.
-- Idiomas limitados a inglés, chino y código; no se documenta soporte de castellano.
-- El motor Xolotl es específico del autor; no se confirma compatibilidad con ecosistemas estándar como llama.cpp o vLLM, lo que limita la portabilidad.
-- El fichero de 29 GB requiere una tabla PLE de ~20 GiB en RAM de host, además de los 29 GB de VRAM.
-- No se dispone de información sobre sesgos del modelo base, riesgo de alucinación medido ni datos de entrenamiento.
-- El modelo base Qwen4-35B-A3B no aparece verificado en la información proporcionada; los datos de arquitectura del base (contexto, tokens de entrenamiento, RLHF) no están disponibles.
+- El sidecar de uncensoring elimina rechazos en prompts dañinos (0/100 según el autor), lo que implica un riesgo claro de generar contenido dañino, sesgado o ilegal; no debe desplegarse en producción orientada al público sin filtros externos.
+- La cuantización introduce divergencias medibles frente a Q8_0 (KL de 0,0996-0,129 y 1,81-2,35 % de "flips" perjudiciales según el autor); no es equivalente al modelo original.
+- El autor reconoce que el enrutamiento top-8 es muy plano y que la propia comparación entre GPUs ya produce KL de 0,087, lo que limita la precisión de las métricas de calidad reportadas.
+- Los benchmarks son del propio autor, con muestras pequeñas (n=100 en MATH y MMLU, 15 problemas en AIME25, 6 tareas en Gauntlet) y una sola semilla en matemáticas; deben tomarse como indicativos.
+- El uso de sidecar, override y LoRA requiere el motor Xolotl en versiones concretas (13 de diciembre de 2026 o posterior para el override); no hay confirmación de compatibilidad con llama.cpp u otros motores para estas funciones.
+- Idiomas limitados a inglés, chino y código; no se declara soporte de español ni de otras lenguas.
+- No se declara la longitud máxima de contexto; las pruebas con 32K no garantizan ese límite.
+- El repositorio tiene solo 4 likes y 22.403 descargas, con una antigüedad de pocos días en el momento de la consulta; la validación comunitaria es escasa.
+- La licencia Apache-2.0 permite uso comercial, pero el contenido generado con el sidecar de uncensoring puede infringir normativas locales; la responsabilidad recae en el desplegador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IndrasMirror/Qwen4-35B-A3B-XQ-Uncensored
+- Repositorio Hugging Face: https://huggingface.co/IndrasMirror/Qwen4-35B-A3B-XQ-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fine-tune Kvark-Sparkle-2.1: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B
-- Documentación del motor Xolotl (referenciada como `docs/QWEN4.md`): no disponible como URL directa en la información proporcionada.
+- Override de atención (ukisai): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- LoRA Sparkle-2.1 (Egzakta AI Lab): https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B
+- LoRA Unbound (nokeep): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Sitio de nokeep: https://nokeep.ai

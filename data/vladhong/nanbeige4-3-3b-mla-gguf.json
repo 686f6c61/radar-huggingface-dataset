@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "VladHong/Nanbeige4.3-3B-MLA-GGUF",
+  "slug": "vladhong-nanbeige4-3-3b-mla-gguf",
+  "author": "VladHong",
+  "url": "https://huggingface.co/VladHong/Nanbeige4.3-3B-MLA-GGUF",
+  "created_at": "2026-12-13T04:25:32.000Z",
+  "updated_at": "2026-12-13T04:29:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "nanbeige",
+    "mla",
+    "multi-head-latent-attention",
+    "text-generation",
+    "en",
+    "zh",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4606663680,
+  "parameters_human": "4.61B",
+  "storage_bytes": 12088569070,
+  "storage_human": "12.1 GB",
+  "context_length": 524288,
+  "base_model": "Vladhong/Nanbeige4.3-3B-MLA",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

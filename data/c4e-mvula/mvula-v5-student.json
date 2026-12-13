@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ModelVault — The Open AI Model Directory & Benchmark Matrix",
-      "url": "https://www.modelvault.space/",
-      "snippet": "Discover, compare, and benchmark 11,000+ cloud and local AI models. Filter by modalities, context windows, pricing, providers, and performance benchmarks."
-    },
-    {
-      "title": "AI Models | Civitai",
-      "url": "https://civitai.com/models",
-      "snippet": "Browse thousands of free Stable Diffusion & Flux models, LoRAs, checkpoints, and embeddings. The largest collection of AI image generation resources."
-    },
-    {
-      "title": "Mvula • Code for Earth",
-      "url": "https://codeforearth.ecmwf.int/project/mvula/",
-      "snippet": "The LapAI-Forecast project, Mvula, compresses ECMWF&#x27;s AIFS model into a lightweight, laptop-deployable forecasting tool. It targets reliable 10-day global forecasts at 1° resolution through direct architectural compression techniques such as grid coarsening, attention head pruning, LoRA and quantization, with evaluation focused on African ..."
-    },
-    {
-      "title": "GGUF Model Discovery - Browse & Download AI Models",
-      "url": "https://local-ai-zone.github.io/",
-      "snippet": "Discover and download GGUF format AI models. Browse and direct download thousands of quantized AI models with detailed information, download counts, and direct links."
-    },
-    {
-      "title": "mvula-github (mvula) · GitHub",
-      "url": "https://github.com/mvula-github/",
-      "snippet": "This is a backend repository for the Share2Teach web application JavaScript"
-    }
-  ]
+  "sources": []
 }

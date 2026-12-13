@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "aaru1011/lfm2.5-1.2b-wikisql-lora",
+  "slug": "aaru1011-lfm2-5-1-2b-wikisql-lora",
+  "author": "aaru1011",
+  "url": "https://huggingface.co/aaru1011/lfm2.5-1.2b-wikisql-lora",
+  "created_at": "2026-12-07T15:56:05.000Z",
+  "updated_at": "2026-12-07T16:16:40.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "text-to-sql",
+    "wikisql",
+    "lora",
+    "unsloth",
+    "text-generation",
+    "en",
+    "dataset:Salesforce/wikisql",
+    "base_model:unsloth/LFM2.5-1.2B-Instruct",
+    "base_model:adapter:unsloth/LFM2.5-1.2B-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 190811136,
+  "storage_human": "191 MB",
+  "context_length": null,
+  "base_model": "unsloth/LFM2.5-1.2B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

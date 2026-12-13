@@ -2,99 +2,90 @@
 
 ## Resumen
 
-Este repositorio contiene un conjunto de voces cuantizadas en FP16 para el sistema de sintesis de voz (text-to-speech) Piper, desarrollado en el marco del proyecto OHF-Voice (Open Home Foundation). Lo publica el usuario IhorShevchuk en Hugging Face y deriva de las voces originales de rhasspy/piper-voices, que se redistribuyen aqui en formato ONNX con pesos en precision media (float16) para reducir el espacio en disco y el ancho de banda de memoria durante la inferencia. El repositorio ocupa 13,6 GB y cubre 36 idiomas bajo licencia MIT.
+`piper1-voices-fp16-quantized` es una recopilación de voces en formato ONNX para el sistema de síntesis de voz Piper (proyecto OHF-Voice / piper1-gpl), publicada por el usuario IhorShevchuk. No se trata de un modelo de lenguaje ni de un transformer generativo, sino de un catálogo de modelos acústicos de TTS ligeros, cuantizados a FP16, que cubren 35 idiomas y permiten generar habla a partir de texto en local y sin dependencias de servicios en la nube. El repositorio ocupa 24,8 GB y agrupa tanto las voces originales del catálogo upstream `rhasspy/piper-voices` como voces adicionales de terceros.
 
-No se trata de un modelo de lenguaje: es una coleccion de modelos acusticos/vocoders de TTS de tipo ligero, pensados para ejecucion local y en dispositivos con recursos limitados (Raspberry Pi, mini-PC, movil, navegador via ONNX Runtime Web). Su relevancia actual radica en que permite sintesis de voz multilingue completamente offline, sin dependencia de APIs en la nube, y con un coste computacional muy inferior al de los modelos TTS neuronales de gran tamano.
+La relevancia de esta ficha radica en que Piper es una de las opciones de TTS open source más utilizadas para despliegue en dispositivos de bajos recursos (Raspberry Pi, CPU sin GPU, asistentes de voz domésticos). Esta variante FP16 reduce el peso de los modelos respecto a los pesos originales, manteniendo la arquitectura VITS propia de Piper. El catálogo mezcla licencias muy distintas: la mayor parte es MIT o CC-BY, pero 40 voces incorporan términos no comerciales (CC-BY-NC-SA, CC-BY-NC o licencias personalizadas), lo que obliga a revisar cada entrada antes de redistribuir o usar comercialmente.
 
-La model card es minima: no documenta arquitectura, numero de parametros, datos de entrenamiento ni resultados de evaluacion. Toda la informacion tecnica adicional que aparece en esta ficha esta marcada explicitamente como no disponible o como estimacion derivada del contexto del proyecto Piper.
+El modelo no publica pipeline declarado en Hugging Face, no tiene descargas registradas en el momento de la consulta y cuenta con un único like. La información técnica disponible se limita a la model card y a los metadatos del repositorio; no hay benchmarks, papers ni resultados de evaluación asociados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible en la model card (el proyecto Piper utiliza habitualmente modelos de la familia VITS exportados a ONNX; no confirmado para este repositorio) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de sintesis de voz, no procesa contexto de texto) |
-| Tipos de cuantizacion | FP16 (float16) sobre pesos ONNX; el autor indica "FP16 Quantized Voices" |
-| Idiomas soportados | 36: arabe, catalan, checo, gales, danes, aleman, griego, ingles, espanol, persa, finlandes, frances, hungaro, islandes, italiano, georgiano, kazajo, luxemburgues,leton, nepalí, neerlandes, noruego, polaco, portugues, rumano, ruso, eslovaco, esloveno, serbio, sueco, suajili, turco, ucraniano, urdu, vietnamita y chino |
-| Licencia | MIT |
-| Formato de pesos | ONNX (voz + fichero de configuracion asociado, segun el formato de Piper) |
-| Tamano del repositorio | 13,6 GB en total (todas las voces agregadas) |
-| Autor | IhorShevchuk |
-| Tarea | Text-to-speech (sintesis de voz) |
+| Arquitectura | VITS (modelo acústico de TTS de Piper, exportado a ONNX); no disponible el detalle exacto de capas por voz |
+| Parámetros totales | no disponible (depende de cada voz del catálogo) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (TTS por frase; no disponible el límite por segmento) |
+| Tipos de cuantización | FP16 (quantized) |
+| Idiomas soportados | ar, ca, cs, cy, da, de, el, en, es, fa, fi, fr, hu, is, it, ka, kk, lb, lv, ne, nl, no, pl, pt, ro, ru, sk, sl, sr, sv, sw, tr, uk, ur, vi, zh (35 idiomas) |
+| Licencia | other (catálogo mixto: MIT, CC0-1.0, Apache-2.0, CC-BY-SA-4.0, CC-BY-NC-SA-4.0 y términos personalizados por voz) |
+| Formato de pesos | ONNX (FP16) |
 
 ## Arquitectura y entrenamiento
 
-La model card no aporta informacion sobre la arquitectura interna, el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens de audio procesados ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El unico detalle tecnico declarado es que se trata de voces cuantizadas en FP16 para Piper, derivadas de las voces originales de rhasspy/piper-voices. Cualquier afirmacion sobre la arquitectura concreta (VITS, HiFi-GAN u otra) requeriria inspeccionar los ficheros ONNX incluidos o la documentacion del proyecto Piper, y no se deduce de la informacion proporcionada.
+Cada voz del catálogo es un modelo acústico Piper basado en la arquitectura VITS, exportado a ONNX para inferencia ligera. Piper combina un encoder de texto, un predictor de duraciones y un decoder generativo que produce audio a partir de fonemas; el resultado se sintetiza con un vocoder integrado en el propio modelo ONNX. Esta variante concreta aplica cuantización FP16 sobre los pesos, lo que reduce el tamaño en disco y el uso de memoria respecto a los pesos en FP32, a costa de una posible pérdida mínima de calidad que la model card no cuantifica.
 
-En cuanto al entrenamiento, el autor remite a checkpoints externos para quien quiera entrenar sus propias voces: el dataset rhasspy/piper-checkpoints, junto con la guia de entrenamiento del repositorio piper1-gpl. Por tanto, este repositorio debe entenderse como un artefacto de distribucion e inferencia, no como un trabajo de entrenamiento original. La innovacion practica es la cuantizacion a FP16, que reduce el peso de cada voz y acelera la carga del modelo en runtime, a costa de una posible perdida minima de calidad respecto a los pesos originales en FP32.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta de los datasets ni si se aplicaron técnicas de alineamiento como RLHF. La model card indica que las voces adicionales (familia Dii/Miro) se entrenaron con datasets sintéticos de TigreGotico (`TigreGotico/tts-train-synthetic-{dii,miro}_<lang>`), y que los checkpoints para entrenar voces propias están en `rhasspy/piper-checkpoints`. Las voces originales provienen del catálogo upstream `rhasspy/piper-voices`, con licencia MIT según ese catálogo.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) offline a partir de texto de entrada, en 36 idiomas.
-- Cobertura multilingue amplia, incluyendo idiomas de recursos medios y bajos (gales, islandes, luxemburgues, nepalí, suajili, urdu, georgiano, kazajo).
-- Ejecucion mediante ONNX Runtime, lo que habilita despliegue en CPU, GPU, movil y navegador sin dependencias de Python en el camino de inferencia.
-- Formato FP16 que reduce el uso de memoria y el espacio en disco frente a pesos de mayor precision.
-- No dispone de generacion de texto, razonamiento, codigo ni matematicas: es exclusivamente un modulo de salida de audio.
-- No soporta tool calling ni function calling.
-- No implementa agentes ni razonamiento multi-paso.
-- No se documenta soporte de clonacion de voz, control de emocion, etiquetas SSML avanzadas ni transferencia de estilo en la informacion disponible.
-- No se documenta si cada idioma incluye varias voces o hablantes por modelo; el numero exacto de voces por idioma no esta disponible.
+- Síntesis de voz (text-to-speech) en 35 idiomas, incluyendo español, catalán, inglés, alemán, francés, portugués, ruso, árabe, chino, hindi-adyacentes como urdu y nepalí, entre otros.
+- Generación de audio en local mediante ONNX Runtime, sin dependencia de APIs externas.
+- Voces masculinas y femeninas en varios idiomas (por ejemplo, la familia Dii femenina y Miro masculina en de, en, es, fr, it, nl, pt y ar).
+- Inferencia en CPU: los modelos ONNX de Piper están diseñados para ejecutarse sin GPU.
+- Soporte de múltiples voces por idioma, seleccionables mediante el archivo `voices.json` del catálogo.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni visión: es exclusivamente un sistema de TTS.
+- No dispone de modo thinking ni de etiquetas think.
 
 ## Casos de uso
 
-- Asistentes de voz locales: integracion en sistemas domoticos (por ejemplo Home Assistant, que ya usa Piper de forma nativa) para que el asistente responda en castellano u otro de los 36 idiomas sin enviar texto a servicios en la nube, preservando la privacidad del hogar.
-- Lectura de contenido en aplicaciones de accesibilidad: conversion de articulos, noticias o documentos a audio para personas con discapacidad visual, ejecutando el modelo en el propio dispositivo y evitando costes recurrentes de API.
-- Audiolibros y podcasts generados de forma automatica: sintesis de texto largo en pipelines por lotes, aprovechando la ligereza del formato FP16 para procesar volumenes elevados en una sola maquina.
-- Sistemas de navegacion y avisos embebidos: generacion de indicaciones habladas en dispositivos con poca memoria (Raspberry Pi, sistemas de automocion), donde un modelo TTS de gran tamano no cabria.
-- Videojuegos y experiencias interactivas: doblaje dinamico de dialogos en varios idiomas dentro del propio motor, con tiempos de carga reducidos gracias a los pesos FP16.
-- Interfaces de voz para telefonia y centros de contacto internos: IVR que responda en el idioma del usuario sin depender de un proveedor externo, util en entornos con requisitos de residencia de datos.
-- Investigacion en TTS multilingue: uso de las voces como linea base o como referencia de calidad para comparar tecnicas de cuantizacion, destilacion o adaptacion a nuevos idiomas.
-- Traduccion con salida de audio: combinado con un modelo de traduccion de texto, permitiria locutar contenido traducido en cualquiera de los 36 idiomas soportados.
+- Asistentes de voz domésticos en local: el modelo puede sintetizar respuestas en español, catalán o inglés directamente en una Raspberry Pi o mini-PC con CPU, sin enviar texto a la nube, lo que encaja con requisitos de privacidad.
+- Lectura de artículos y accesibilidad: integración en lectores de pantalla o pipelines de conversión de texto a audio para personas con discapacidad visual, usando las voces en español y catalán del catálogo.
+- Generación de audiolibros y pódcast automatizados: el catálogo permite elegir voces masculinas o femeninas por idioma y procesar lotes de texto largos por segmentos de frase.
+- Sistemas de megafonía y avisos en transporte o industria: síntesis de anuncios dinámicos en varios idiomas con latencia baja en CPU, adecuada para entornos embebidos.
+- Doblaje y localización de contenido: combinación de voces en los 35 idiomas para generar pistas de audio preliminares en flujos de localización, revisadas posteriormente por un humano.
+- Prototipado de interfaces conversacionales: integración con frameworks de agentes de voz (por ejemplo, pipelines de STT + LLM + TTS) donde Piper actúa como capa de salida de audio en entornos de desarrollo sin GPU.
+- Investigación en TTS y evaluación de voces: uso de los checkpoints de `rhasspy/piper-checkpoints` y del catálogo para comparar calidad entre voces y cuantizaciones FP16 frente a FP32.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, WER, RTF, latencia) ni comparaciones con otras voces o sistemas. La afirmacion "FP16 quantized" implica una reduccion de precision respecto a las voces originales, pero no se cuantifica en el repositorio la perdida de calidad resultante.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible. Al ser modelos ONNX de sintesis de voz, es habitual ejecutarlos en CPU mediante ONNX Runtime; el consumo tipico se mide en RAM, no en VRAM, y depende del tamano de cada voz concreta.
-- Tamano por voz: no disponible de forma exacta. Como estimacion derivada del tamano total del repositorio (13,6 GB repartido entre las voces de 36 idiomas y sus variantes de calidad), cada fichero de voz en FP16 se situaria en el orden de decenas de MB. Esta cifra es una estimacion, no un dato publicado.
-- GPU recomendadas: no disponible. No se documentan requisitos de GPU. El formato ONNX permite aceleracion por GPU, pero el proyecto Piper esta disenado para funcionar sin ella.
-- GPU de consumo: no disponible como dato oficial; por el perfil del proyecto Piper, cabe esperar ejecucion fluida en CPU moderna e incluso en hardware de placa unica, aunque no se confirma en la informacion proporcionada.
-- Opciones de despliegue: ONNX Runtime (C++, Python, C#, Java, WebAssembly) y el propio runtime de Piper (repositorio piper1-gpl). Herramientas de servidor para modelos de lenguaje como vLLM, TGI o llama.cpp no son aplicables a este repositorio.
-- Latencia y throughput: no disponibles. No se publican medidas de factor de tiempo real (RTF) ni de audio generado por segundo.
+- VRAM estimada para inferencia: no aplica en el caso general; Piper está pensado para CPU. En GPU, cada voz ONNX ocupa del orden de decenas a pocos cientos de MB en FP16, aunque el tamaño exacto por voz no está disponible.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 4090, A100, H100) puede acelerar la inferencia, pero no es requisito.
+- Cabe en GPU de consumo: sí, con amplio margen; también en CPU de bajo consumo y en dispositivos tipo Raspberry Pi.
+- Opciones de despliegue: ONNX Runtime, el binario `piper` del proyecto OHF-Voice/piper1-gpl y los wrappers habituales de la comunidad Piper. No se documenta soporte nativo de vLLM, TGI, llama.cpp ni Ollama, que están orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Formato | Notas |
+| Modelo | Tipo | Idiomas | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IhorShevchuk/piper1-voices-fp16-quantized | TTS (voces Piper) | 36 | MIT | ONNX FP16 | Objeto de esta ficha; 13,6 GB agregados |
-| rhasspy/piper-voices | TTS (voces Piper) | Amplia cobertura multilingue | no disponible en la informacion proporcionada | ONNX | Es el origen declarado de estas voces; pesos sin la cuantizacion FP16 aplicada por este repositorio |
-| Otras familias TTS (por ejemplo Coqui XTTS, Kokoro, MMS-TTS) | TTS | Variable | Variable | Variable | No se dispone de datos verificados en la informacion proporcionada; cualquier comparacion de parametros, contexto o rendimiento quedaria sin respaldo |
+| piper1-voices-fp16-quantized | TTS VITS (ONNX FP16) | 35 | ONNX | Mixta (MIT, CC0, Apache-2.0, CC-BY, CC-BY-NC) | Hugging Face |
+| rhasspy/piper-voices (upstream) | TTS VITS (ONNX) | Amplio catálogo | ONNX | MIT según catálogo upstream | Hugging Face |
+| Coqui TTS (XTTS) | TTS neuronal | Multilingüe | PyTorch | MPL-2.0 / Coqui Public Model License | GitHub / Hugging Face |
 
-La comparacion directa con alternativas no puede realizarse con rigor: no hay datos de parametros, contexto ni rendimiento publicados para este repositorio, y la busqueda web asociada no devolvio informacion tecnica relevante.
+La comparación con Coqui XTTS se ofrece como referencia de categoría (TTS open source multilingüe); no se dispone de datos de rendimiento comparativo entre ambos en la información proporcionada. No se han identificado otros catálogos FP16 de Piper directamente comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no ejecuta codigo y no soporta tool calling ni flujos de agente.
-- Ausencia total de documentacion tecnica: se desconocen arquitectura exacta, numero de parametros, datos de entrenamiento, proceso de cuantizacion y evaluacion de calidad.
-- La cuantizacion a FP16 puede introducir una degradacion de calidad audible respecto a los pesos originales de rhasspy/piper-voices; el grado de degradacion no esta medido en el repositorio.
-- Riesgo de errores de pronunciacion, prosodia y normalizacion de texto en idiomas con ortografia o numeracion compleja; no se documentan mecanismos de normalizacion incluidos.
-- Idiomas con menor representacion en el corpus original (gales, islandes, luxemburgues, nepalí, suajili, urdu) pueden presentar una calidad inferior a la de ingles, espanol o aleman; no se publican metricas por idioma.
-- Sesgos de voz: no se documenta la composicion de hablantes (genero, acento, variedad dialectal) de cada voz, por lo que no puede evaluarse el sesgo de representacion.
-- Licencia MIT: permite uso comercial y modificacion, pero conviene verificar las condiciones de las voces originales de rhasspy/piper-voices y de los datasets de entrenamiento subyacentes antes de un despliegue en produccion.
-- Repositorio de 13,6 GB: descargar el conjunto completo es costoso en ancho de banda; en la practica conviene descargar unicamente los ficheros de voz de los idiomas necesarios.
-- Sin garantias de mantenimiento: el repositorio no tiene descargas ni "me gusta" registrados en la informacion consultada, lo que dificulta estimar su adopcion y soporte real.
-- Los resultados de la busqueda web proporcionada no contienen informacion tecnica sobre el modelo; no deben usarse como fuente para evaluar su calidad o comportamiento.
+- Catálogo con licencias heterogéneas: 40 voces tienen términos no comerciales (CC-BY-NC-SA, CC-BY-NC o personalizados); la voz ka_GE-natia es solo para uso personal según la licencia de RHVoice. Es obligatorio revisar la entrada de cada voz en `voices.json` antes de redistribuirla o usarla comercialmente.
+- La licencia global del repositorio figura como "other", no como MIT, aunque muchas voces individuales sí lo sean.
+- Las voces Dii y Miro son grabaciones de dos personas reales; su identidad vocal pertenece a TigreGotico / OpenVoiceOS, lo que puede limitar usos de clonación o imitación.
+- Riesgo de alucinación no aplica en el sentido de LLM, pero sí existe riesgo de pronunciación incorrecta, entonación artificial o errores en palabras fuera del dominio de entrenamiento.
+- Calidad variable entre voces: al ser un catálogo agregado de fuentes distintas, la naturalidad y la cobertura fonética no son homogéneas.
+- La cuantización FP16 puede introducir degradación de calidad respecto a los pesos originales; no se documenta la magnitud de esa pérdida.
+- No hay información sobre sesgos demográficos o acústicos por voz.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta instrucciones complejas.
+- El repositorio no registra descargas ni pipeline declarado, lo que dificulta verificar su mantenimiento y uso en producción.
 
 ## Enlaces
 
-- [IhorShevchuk/piper1-voices-fp16-quantized en Hugging Face](https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized)
-- [Repositorio piper1-gpl (OHF-Voice)](https://github.com/OHF-Voice/piper1-gpl)
-- [Guia de entrenamiento de voces propias](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/TRAINING.md)
-- [Voces originales rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices)
-- [Checkpoints para entrenamiento rhasspy/piper-checkpoints](https://huggingface.co/datasets/rhasspy/piper-checkpoints/tree/main)
-
-Los resultados de busqueda web facilitados corresponden a guias de senderismo en la zona de Sarlat-la-Caneda y no guardan ninguna relacion con el modelo; no se han incluido como enlaces relevantes.
+- Repositorio Hugging Face: https://huggingface.co/IhorShevchuk/piper1-voices-fp16-quantized
+- Proyecto Piper (OHF-Voice/piper1-gpl): https://github.com/OHF-Voice/piper1-gpl
+- Catálogo de voces originales: https://huggingface.co/rhasspy/piper-voices
+- Checkpoints para entrenar voces: https://huggingface.co/datasets/rhasspy/piper-checkpoints/tree/main
+- Documentación de entrenamiento de Piper: https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/TRAINING.md
+- TigreGotico (titular de las identidades Dii/Miro): https://huggingface.co/TigreGotico

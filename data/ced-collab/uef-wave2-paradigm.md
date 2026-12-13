@@ -2,67 +2,86 @@
 
 ## Resumen
 
-El modelo `Ced-Collab/uef-wave2-paradigm` es un checkpoint de investigación publicado por el usuario `Ced-Collab` en Hugging Face, orientado a la generación de imágenes a partir de texto (pipeline `text-to-image`). Los metadatos del repositorio lo etiquetan como un experimento relacionado con "unified-embedding-field" y "paradigm-comparison", lo que sugiere que su propósito es comparar paradigmas de representación de embeddings unificados en modelos generativos. Se trata de un modelo con acceso restringido (gated), por lo que es necesario aceptar condiciones de uso antes de poder descargarlo.
+uef-wave2-paradigm es un modelo de la organizacion Ced-Collab alojado en Hugging Face bajo un pipeline declarado de text-to-image. El repositorio ocupa 158,4 GB, lo que situa el modelo en la categoria de pesos muy pesados, coherente con arquitecturas de difusion de gran escala o con checkpoints de precision completa. La libreria declarada es PyTorch y el acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
 
-El repositorio tiene un tamaño de 24,1 GB y utiliza la librería `pytorch`. No se dispone de información pública sobre la arquitectura interna, el número de parámetros, la longitud de contexto ni los idiomas soportados, ya que la ficha en Hugging Face no incluye estos datos. Se creó el 7 de septiembre de 2026, lo que indica que es un trabajo muy reciente o en fase de investigación.
+La informacion publica disponible es muy escasa. No se declaran idiomas soportados, no hay model card con detalles de arquitectura ni datos de entrenamiento, y no se han publicado resultados de benchmarks. El unico tag presente es region:us. Con cero descargas y cero likes en el momento de la consulta, se trata de un lanzamiento reciente y practicamente sin validacion por parte de la comunidad.
+
+La relevancia de este modelo es, por tanto, limitada y condicionada: resulta interesante como objeto de evaluacion por su tamano y por el pipeline text-to-image declarado, pero cualquier decision de adopcion en produccion deberia posponerse hasta que exista documentacion tecnica verificable y resultados reproducibles. Esta ficha recoge lo que consta publicamente e indica de forma explicita los campos no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (el pipeline declarado es text-to-image; no se especifica si es difusion, transformer multimodal u otra) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica de forma directa a un pipeline text-to-image sin documentacion adicional) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (requiere aceptacion de condiciones en Hugging Face) |
-| Formato de pesos | no disponible (repo de 24,1 GB, probablemente safetensors o binarios de PyTorch) |
+| Licencia | other (licencia no estandar; requiere revision de los terminos del repositorio) |
+| Formato de pesos | no disponible (libreria PyTorch; no se confirma safetensors, GGUF ni bin) |
+| Tamano del repositorio | 158,4 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Fecha de creacion | 2026-09-07 |
+| Ultima actualizacion | 2026-09-26 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo ni sobre sus datos de entrenamiento. Los tags del repositorio (`unified-embedding-field`, `paradigm-comparison`, `research-checkpoints`) apuntan a que se trata de un trabajo de investigacion que compara distintos paradigmas de representacion de embeddings para generacion de imagenes, pero no hay detalles tecnicos disponibles en la informacion proporcionada. Tampoco se menciona el uso de tecnicas de alineacion como RLHF o DPO, ni el tamano del dataset de entrenamiento.
+No se ha publicado informacion sobre la arquitectura interna del modelo. El pipeline declarado en Hugging Face es text-to-image, lo que sugiere una arquitectura generativa condicionada por texto, pero no se confirma si se trata de un modelo de difusion (UNet o DiT), de un transformer autorregresivo multimodal o de un modelo hibrido. Tampoco consta el numero de parametros, la resolucion nativa de generacion, el tipo de tokenizador o encoder de texto asociado ni el esquema de atencion utilizado.
+
+Respecto al entrenamiento, no hay datos sobre volumen de tokens, composicion del dataset, uso de RLHF, DPO, fine-tuning supervisado ni tecnicas de alineacion. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o destilacion. El tamano del repositorio (158,4 GB) es el unico indicador indirecto: sugiere pesos en precision alta y posiblemente multiples variantes o componentes auxiliares, pero se trata de una inferencia, no de un dato confirmado.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (pipeline `text-to-image`).
-- No hay informacion sobre capacidades adicionales como tool calling, agentes, razonamiento multietapa, vision o audio.
-- El modelo esta etiquetado como "research-checkpoints", por lo que probablemente sea un checkpoint experimental, no un modelo de produccion.
-- No se especifican idiomas soportados ni capacidades multilingues.
+- Generacion de imagenes a partir de descripciones textuales, segun el pipeline declarado text-to-image.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta capacidad multilingue declarada; el campo de idiomas esta vacio en la informacion publica.
+- No consta modo de razonamiento explicito (thinking mode), vision de entrada, audio ni ninguna otra modalidad adicional.
+- No se documentan capacidades de edicion de imagen, inpainting, outpainting, controlnet ni condicionamiento estructural.
+
+Cualquier capacidad adicional debe considerarse no verificada hasta que el autor publique una model card completa.
 
 ## Casos de uso
 
-Al no disponer de informacion detallada sobre las capacidades reales del modelo, no es posible enumerar casos de uso concretos y verificados. Los siguientes escenarios son hipoteticos y deberian confirmarse con documentacion adicional:
+- Evaluacion comparativa de generacion text-to-image: el modelo puede emplearse como candidato en pruebas internas de calidad de imagen frente a otros modelos del mismo pipeline, siempre que se obtenga acceso al repositorio gated y se disponga de la infraestructura para cargar 158,4 GB de pesos.
+- Prototipado de pipelines creativos: integracion en un flujo de generacion de ilustraciones o material grafico para validar si la salida encaja con el estilo deseado, asumiendo que no hay garantias de soporte ni documentacion.
+- Investigacion sobre modelos de gran tamano: analisis del checkpoint para estudiar decisiones de arquitectura y de empaquetado de pesos, dado el volumen inusual del repositorio.
+- Pruebas de despliegue en infraestructura propia: validacion de procedimientos de descarga, carga y servido de un modelo gated de gran tamano, util para equipos que preparan plataformas de inferencia.
+- Generacion de datasets sinteticos de imagenes: uso experimental para producir material de entrenamiento o aumento de datos, con revision manual obligatoria de la calidad y de los sesgos de las salidas.
+- Auditoria de licencia y cumplimiento: analisis de los terminos del repositorio para determinar si el uso comercial es viable antes de incorporar el modelo a cualquier producto.
 
-- Investigacion en representaciones unificadas de embeddings: si el modelo implementa un campo de embedding unificado, podria usarse para estudiar como se alinean distintas modalidades en un espacio latente compartido.
-- Comparacion de paradigmas generativos: al estar etiquetado como "paradigm-comparison", podria servir como punto de referencia en estudios que comparan enfoques de generacion de imagenes.
-- Experimentos de generacion de imagenes en entornos academicos: el acceso restringido sugiere que esta pensado para uso investigador, no para aplicaciones comerciales.
+No se recomienda su uso en produccion con clientes finales sin documentacion tecnica, benchmarks y una licencia revisada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni metricas de generacion de imagenes (FID, CLIP score, etc.). No es posible comparar su rendimiento con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se han publicado requisitos oficiales de hardware.
-- El repositorio tiene un tamano de 24,1 GB, lo que sugiere que el modelo es de gran tamano y probablemente requiera una GPU con al menos 24 GB de VRAM para inferencia en precision completa, o una GPU de gama alta (A100, H100, RTX 4090) si se usa cuantizacion.
-- No se dispone de datos de latencia ni throughput.
-- Las opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) no estan documentadas para este modelo. Al ser un modelo de text-to-image, es probable que se use con frameworks de difusion como Diffusers, pero no hay confirmacion.
+- VRAM estimada para inferencia: no disponible. Con 158,4 GB de repositorio, la carga en precision completa exige un volumen de memoria del mismo orden, lo que descarta GPUs de consumo para ese escenario.
+- GPU recomendadas: no confirmadas por el autor. Por el tamano del checkpoint, un despliegue en precision completa requeriria nodos multi-GPU de clase A100 80 GB o H100 80 GB, o bien un unico acelerador con memoria unificada de gran capacidad.
+- GPU de consumo: no se puede confirmar compatibilidad con RTX 4090, RTX 3090 ni similares; dependeria de que existan variantes cuantizadas, que no estan documentadas.
+- Opciones de despliegue: no disponibles. No consta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni diffusers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables con los mismos tags o proposito, y no hay datos suficientes para establecer una comparacion fiable.
+No disponible. No se han identificado modelos comparables en la informacion proporcionada, y la ausencia de parametros, contexto y benchmarks impide establecer una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated, por lo que requiere aceptar condiciones en Hugging Face antes de poder descargarlo. Esto limita su uso y reproduccion.
-- Licencia "other": no se especifican los terminos exactos de la licencia. Es necesario revisar las condiciones de acceso para conocer si permite uso comercial, modificacion o redistribucion.
-- Falta de documentacion: no hay informacion sobre arquitectura, entrenamiento, capacidades o limitaciones. Esto impide evaluar su idoneidad para cualquier caso de uso real.
-- Riesgo de alucinacion o artefactos: al ser un modelo de generacion de imagenes sin benchmarks publicados, es probable que produzca resultados inconsistentes o artefactos visuales.
-- Fecha de creacion futura (2026-09-07): el repositorio fue creado en una fecha posterior a la actual, lo que podria indicar un error en los metadatos o un proyecto en desarrollo muy reciente.
-- Sin soporte de idiomas: no se ha especificado que idiomas soporta, lo que limita su uso en aplicaciones multilingues.
+- Ausencia total de model card: no hay informacion sobre arquitectura, datos de entrenamiento ni evaluacion, lo que impide estimar el comportamiento del modelo.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que anade una dependencia del autor para cualquier uso.
+- Licencia "other": no es una licencia estandar y debe revisarse caso por caso; no se puede asumir permiso de uso comercial.
+- Riesgo de sesgos desconocido: al no documentarse la composicion del dataset, no es posible evaluar sesgos de genero, etnia, cultura o estilo.
+- Riesgo de alucinacion visual y de artefactos: inherente a los modelos generativos de imagen sin evaluacion publicada; no hay estudios de fidelidad al prompt.
+- Idiomas no declarados: se desconoce si el condicionamiento textual funciona correctamente en castellano.
+- Tamano del repositorio muy elevado: 158,4 GB complican el almacenamiento, la transferencia y el versionado en entornos de desarrollo.
+- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta; no hay evidencia externa de calidad ni de estabilidad.
+- No apto para produccion sin auditoria previa de licencia, calidad y seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ced-Collab/uef-wave2-paradigm
-- No se han encontrado otros enlaces (paper, blog, repo, demo) en la busqueda web.
+- Repositorio en Hugging Face: https://huggingface.co/Ced-Collab/uef-wave2-paradigm
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.

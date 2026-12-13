@@ -2,87 +2,103 @@
 
 ## Resumen
 
-FLUX.2 Klein 4B es un modelo de generación de imágenes a partir de texto (text-to-image) desarrollado originalmente por Black Forest Labs. Esta ficha concreta no contiene los pesos en su formato original, sino un paquete autocontenido en formato `.fxbex` (Furiosa BEX) preparado por el usuario `softandsweet` para su ejecución sobre aceleradores NPU Furiosa RNGD. El repositorio empaqueta los pesos del modelo, kernels compilados y código adaptador, con el objetivo de permitir inferencia completamente offline sobre hardware específico de Furiosa.
+FLUX.2 Klein 4B es un modelo de generacion de imagenes texto-a-imagen desarrollado por Black Forest Labs, empaquetado y validado por el usuario `softandsweet` para su ejecucion sobre aceleradores NPU Furiosa RNGD. El repositorio no contiene los pesos originales en formato estandar, sino un paquete de ejecucion propietario del runtime FXBX (`FLUX.2-klein-4B.fxbx`) optimizado para el hardware de Furiosa, con pesos en BF16 y un pipeline de difusion de 4 pasos.
 
-El paquete está fijado al commit `e7b7dc27f91deacad38e78976d1f2b499d76a294` del modelo upstream `black-forest-labs/FLUX.2-klein-4B` y requiere la versión 2026.4.0 del SDK de Furiosa y la versión 0.4.0 del runtime FXBEX. Su relevancia radica en demostrar un flujo de despliegue de un modelo de difusión de 4B parámetros sobre NPUs dedicadas, con validación de reproducibilidad determinista y trazado de ejecución sin fallback a CPU.
+La relevancia de esta ficha no reside en el modelo base (un difusor de 4.000 millones de parametros para generar imagenes de 512x512), sino en el trabajo de portabilidad: demuestra la ejecucion de un modelo de difusion de ultima generacion sobre silicio NPU no convencional, con soporte de prompts largos de hasta 2.048 tokens y un template de chat. El paquete incluye mediciones de latencia y verificacion de fidelidad frente a Diffusers.
 
-El alcance validado es deliberadamente estrecho: generación text-to-image a 512×512 píxeles, precisión BF16, cuatro pasos de denoising y longitud de secuencia 128. Otras resoluciones, pasos, precisiones o tareas como edición de imagen no han sido validadas por el autor del paquete.
+La informacion disponible es escasa y muy centrada en el runtime: no se detallan la composicion del dataset de entrenamiento, los benchmarks de calidad de imagen ni los idiomas soportados. La licencia declarada es Apache 2.0, lo que facilita el uso comercial, aunque conviene verificar la licencia del modelo base original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión text-to-image (FLUX.2 Klein); detalles internos del transformer no disponibles en la información proporcionada |
-| Parametros totales | 4B (según denominación del modelo upstream) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No aplica; longitud de secuencia validada de 128 tokens |
-| Tipos de cuantizacion | BF16 (única precisión validada); otras precisiones no validadas |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (pesos del modelo); el código adaptador incluido no declara licencia separada |
-| Formato de pesos | `.fxbex` (paquete standalone de 15.999.871.549 bytes); pesos upstream originales no incluidos en formato safetensors/GGUF |
+| Arquitectura | Difusion texto-a-imagen (modelo base FLUX.2 Klein), empaquetado FXBX para NPU Furiosa RNGD |
+| Parametros totales | 4B (segun denominacion del modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 2.048 tokens de prompt (incluye template de chat); solicitudes de 2.049 tokens se rechazan |
+| Tipos de cuantizacion | BF16 (unico formato empaquetado); 4 pasos de difusion |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | FXBX propietario (`.fxbx`); no se distribuyen safetensors ni GGUF en este repo |
+| Resolucion de salida | 512x512 |
+| Pasos de inferencia | 4 |
+| Hardware validado | Furiosa RNGD (fusion 8), Furiosa SDK/TCC 2026.4.0 y 2026.4.1 |
+| Tamano del repo | 96,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es FLUX.2 Klein 4B, un modelo de difusión para generación de imágenes a partir de texto de la familia FLUX de Black Forest Labs. La información proporcionada no detalla la arquitectura interna (tipo de backbone, mecanismo de atención, composición del dataset de entrenamiento ni si se emplearon técnicas de alineación como RLHF o DPO). El paquete `.fxbex` incluye los pesos, kernels compilados para la NPU Furiosa RNGD y un adaptador que expone una API de generación.
+El modelo subyacente es FLUX.2 Klein 4B, un difusor texto-a-imagen de la familia FLUX de Black Forest Labs. El paquete de este repositorio no entrena ni modifica el modelo, sino que lo compila y empaqueta para el runtime FXBX sobre NPU Furiosa RNGD. La inferencia se realiza en BF16 con un scheduler de 4 pasos de denoising, lo que reduce el coste computacional frente a pipelines de 20-50 pasos tipicos en difusion.
 
-La innovación técnica de este artefacto no reside en el modelo en sí, sino en el pipeline de compilación y despliegue: 205 Runnables capturados y replicados, 9.708 eventos de tarea NPU registrados en el trazado oficial, cero ejecuciones en CPU del SDK y cero grafos desconocidos. El fallback a CPU del SDK está deshabilitado y no se realizan lecturas de caché externa de Hugging Face durante la carga. La inferencia es determinista para una semilla dada: tres ejecuciones con la misma semilla produjeron imágenes con SHA256 idéntico (`dc836e4b...a0615`).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones de entrenamiento del modelo base en la informacion proporcionada. La model card se centra exclusivamente en la validacion del runtime: se documenta compatibilidad con Python 3.10.12 y 3.11.18, Furiosa TCC 2026.4.0 y 2026.4.1, y PyTorch 2.10.0+cpu, con cero llamadas al compilador durante la ejecucion y cero fallbacks a CPU del SDK.
 
 ## Capacidades
 
-- Generación de imágenes a partir de descripciones textuales (text-to-image) en resolución 512×512.
-- Generación determinista con semilla configurable, validada mediante hash SHA256 idéntico en ejecuciones repetidas.
-- Ejecución completamente offline sobre NPU Furiosa RNGD, sin acceso a caché de Hugging Face ni a red.
-- Control de pasos de denoising (validado a 4 pasos) y de dimensiones de salida (validado a 512×512).
-- Empaquetado autocontenido con pesos, kernels y adaptador en un único archivo `.fxbex` verificable por SHA256.
-- No se ha validado edición de imágenes, otras resoluciones, otros números de pasos, otras precisiones ni otras longitudes de secuencia.
-- No se dispone de información sobre soporte multilingüe, tool calling, agentes ni modos de razonamiento (no aplicables a un modelo text-to-image).
+- Generacion de imagenes texto-a-imagen a 512x512 a partir de prompts en lenguaje natural.
+- Soporte de prompts largos de hasta 2.048 tokens, incluyendo template de chat.
+- Gestion de multiples solicitudes secuenciales en el mismo worker NPU.
+- Rechazo controlado de solicitudes que exceden el limite de contexto (2.049 tokens) antes de la ejecucion.
+- Ejecucion sobre acelerador NPU Furiosa RNGD mediante el runtime FXBX.
+- Modo servidor (`fxbx serve`) y modo one-shot (`fxbx run`) para integracion en pipelines.
+- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo thinking.
 
 ## Casos de uso
 
-- Generación de ilustraciones para prototipado de producto: el modelo permite obtener imágenes 512×512 en cuatro pasos de denoising, adecuado para iterar rápidamente sobre conceptos visuales en fases tempranas de diseño.
-- Despliegue en entornos aislados o air-gapped: al ejecutarse íntegramente offline sobre NPU con el paquete `.fxbex`, encaja en infraestructuras sin acceso a internet ni a repositorios de modelos externos.
-- Generación reproducible para auditoría: la determinismo verificado por semilla permite regenerar exactamente la misma imagen, útil en pipelines que requieren trazabilidad de resultados.
-- Benchmarking de hardware NPU Furiosa RNGD: el paquete sirve como referencia para medir rendimiento y validar el stack SDK 2026.4.0 en cargas de difusión de 4B parámetros.
-- Creación de assets para videojuegos o contenido editorial a baja resolución: la salida 512×512 es suficiente para sprites, thumbnails o bocetos que luego se escalan o retocan.
-- Investigación en compilación de modelos de difusión para aceleradores especializados: el trazado con 205 Runnables y cero fallback a CPU documenta un caso de estudio de portabilidad de un modelo FLUX a NPU.
+- Generacion de imagenes en produccion sobre infraestructura NPU: el paquete permite desplegar FLUX.2 Klein 4B en aceleradores Furiosa RNGD sin reescribir el pipeline, usando `fxbx serve` para exponer un endpoint HTTP en el puerto 8000.
+- Prototipado rapido de prompts largos: gracias al soporte de 2.048 tokens, se pueden usar descripciones detalladas con multiples sujetos, estilos y restricciones compositivas en un solo prompt.
+- Generacion de assets para aplicaciones web o moviles: la salida fija de 512x512 y el pipeline de 4 pasos encajan en flujos de generacion de miniaturas, avatares o ilustraciones de baja latencia.
+- Evaluacion de hardware alternativo: util para equipos que comparan el rendimiento de NPUs Furiosa frente a GPUs en cargas de difusion, con metricas de latencia documentadas (74,4 s para prompts cortos y 24,3 s para 2.048 tokens en un worker web de RNGD 5).
+- Integracion en CI/CD de modelos: el paquete incluye verificacion de fidelidad frente a Diffusers (PSNR RGB de 26,03 dB), lo que permite usar el runtime como referencia en tests de regresion de pipelines de difusion.
+- Servicio batch de generacion de imagenes: el modo `fxbx run` permite processar lotes desde scripts, guardando PNGs en el directorio de trabajo sin necesidad de infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor del paquete únicamente reporta métricas de validación de ejecución: 9.708 eventos de tarea NPU, cero ejecuciones en CPU del SDK, cero grafos desconocidos, 205 Runnables replicados y ausencia de compilación durante la carga del paquete. No se proporcionan latencias, throughput (imágenes por segundo) ni comparaciones con otros modelos.
+Los unicos datos publicados son mediciones de latencia y fidelidad del runtime, no de calidad de imagen frente a otros modelos.
+
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Latencia, prompt corto | 74,4 s | Worker web RNGD 5, sin contar carga inicial del modelo |
+| Latencia, prompt de 2.048 tokens | 24,3 s | Worker web RNGD 5, sin contar carga inicial del modelo |
+| PSNR RGB vs. Diffusers | 26,03 dB | Misma longitud de prompt en ambos pipelines |
+| Tareas NPU (text / denoise / decode) | 2.022 / 1.264 / 2.656 | Conteo de tareas oficiales del runtime |
+| Llamadas al compilador | 0 | Durante la ejecucion |
+| Fallbacks a CPU del SDK | 0 | Durante la ejecucion |
+| Compatibilidad Python | 3.10.12, 3.11.18 | Tres combinaciones probadas, todas con PNG generado |
+
+No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU Furiosa RNGD obligatoria; el paquete no está pensado para GPU convencionales ni CPU.
-- SDK de Furiosa versión 2026.4.0 y runtime FXBEX versión 0.4.0, con driver compatible en el host RNGD.
-- Espacio en disco: al menos 16 GB para el archivo `.fxbex` de 15.999.871.549 bytes.
-- Memoria del acelerador: no especificada en la información proporcionada; el modelo opera en BF16 con 4B parámetros.
-- No cabe en GPU de consumo (RTX 4090, etc.) en el formato empaquetado, ya que los kernels están compilados para la NPU Furiosa.
-- Opciones de despliegue: runtime FXBEX instalado desde el repositorio `smallstep-zzz/FXBEX` (vía `pip install git+...`), con comandos `fxbex doctor`, `fxbex inspect`, `fxbex validate` y `fxbex predict`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Hardware objetivo: NPU Furiosa RNGD (fusion 8). No se documenta soporte para GPU convencionales en este paquete.
+- VRAM: no aplica en el sentido tradicional; el modelo se ejecuta en memoria de la NPU. No se especifica la huella de memoria del paquete FXBX.
+- GPU recomendadas: no disponible para este paquete; el modelo base FLUX.2 Klein 4B probablemente puede ejecutarse en GPUs consumer, pero no se detalla en la informacion proporcionada.
+- Despliegue: runtime FXBX (`fxbx run` y `fxbx serve`), Furiosa Torch 2026.4.0, PyTorch 2.10.0+cpu, Python 3.10 o 3.11.
+- Latencia observada: 74,4 s (prompt corto) y 24,3 s (2.048 tokens) en un worker web de RNGD 5, excluyendo la carga inicial del modelo.
+- Throughput: no disponible mas alla de las mediciones individuales citadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato | Hardware objetivo | Licencia | Estado |
+| Modelo | Parametros | Contexto de prompt | Resolucion | Licencia | Hardware |
 |---|---|---|---|---|---|
-| FLUX.2 Klein 4B (upstream) | 4B | Pesos originales (no especificado) | GPU convencional | Apache-2.0 | Disponible en Hugging Face |
-| Este paquete (`.fxbex`) | 4B | `.fxbex` | NPU Furiosa RNGD | Apache-2.0 (pesos) | Disponible, alcance validado limitado |
-| Alternativas de difusión text-to-image de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| FLUX.2 Klein 4B (este paquete, FXBX) | 4B | 2.048 tokens | 512x512 | Apache 2.0 | NPU Furiosa RNGD |
+| FLUX.2 Klein 4B (original, Diffusers) | 4B | no disponible | no disponible | ver modelo base | GPU |
+| Otros difusores texto-a-imagen de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos comparables empaquetados para Furiosa RNGD ni sobre resultados de benchmarks que permitan una comparación cuantitativa con alternativas.
+La comparativa se limita al modelo base original, ya que la informacion proporcionada no incluye datos de otros difusores comparables ni sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- Alcance de validación muy restringido: solo se ha probado text-to-image a 512×512, BF16, 4 pasos y longitud de secuencia 128; cualquier otro uso queda sin validar.
-- Dependencia de hardware específico: requiere una NPU Furiosa RNGD y versiones concretas de SDK (2026.4.0) y runtime (0.4.0); no es portable a GPU o CPU sin recompilación.
-- El código adaptador incluido en el paquete no declara licencia separada, lo que puede generar incertidumbre legal para uso comercial aunque los pesos sean Apache-2.0.
-- El autor advierte explícitamente que la validación estática y la publicación no constituyen una aceptación de inferencia en NPU; conviene revisar la evidencia de validación del release.
-- Riesgo de seguridad: el paquete contiene kernels compilados y código ejecutable; solo deben cargarse paquetes de confianza.
-- No se dispone de información sobre sesgos, riesgo de alucinación visual, limitaciones idiomáticas ni restricciones adicionales de la licencia upstream más allá de Apache-2.0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni idiomas especificados.
+- La informacion disponible es muy escasa: no se documentan sesgos, composicion del dataset ni evaluaciones de calidad de imagen.
+- Riesgo de alucinacion visual y de fidelidad al prompt inherente a los modelos de difusion; no se aportan metricas de adherencia al texto.
+- El limite de contexto es estricto: solicitudes de 2.049 tokens se rechazan antes de ejecutarse, lo que requiere validacion previa en produccion.
+- Solo se distribuye el paquete FXBX; no hay pesos en safetensors ni GGUF en este repositorio, lo que limita la portabilidad a otros runtimes.
+- El paquete esta validado unicamente para Furiosa RNGD con versiones concretas de SDK y Python; otras combinaciones de driver o firmware requieren validacion separada.
+- Las latencias publicadas son observaciones individuales, no medias estadisticas, y excluyen la carga inicial del modelo.
+- Aunque la licencia declarada es Apache 2.0, conviene verificar la licencia del modelo base FLUX.2 Klein 4B antes de uso comercial.
+- No se especifican los idiomas soportados en los prompts.
 
 ## Enlaces
 
-- Repositorio del paquete en Hugging Face: https://huggingface.co/softandsweet/black-forest-labs-flux-2-klein-4b-rngd-fxbex
-- Modelo upstream FLUX.2 Klein 4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Commit upstream fijado: `e7b7dc27f91deacad38e78976d1f2b499d76a294`
-- Runtime FXBEX: https://github.com/smallstep-zzz/FXBEX
+- Repositorio Hugging Face: https://huggingface.co/softandsweet/black-forest-labs-flux-2-klein-4b-rngd-fxbex
+- Modelo base original: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Instalacion y opciones (release 2026.4.0-klein4b-fxbx1): https://huggingface.co/softandsweet/black-forest-labs-flux-2-klein-4b-rngd-fxbex/resolve/9f5377b386f2125ac087b1a858a4ab859e79abb9d2a3a2a500e6221eac1f8724/USAGE.md
+- Instalacion y descarga (release 2026.4.0-klein4b-fxbx1-ctx2048): https://huggingface.co/softandsweet/black-forest-labs-flux-2-klein-4b-rngd-fxbex/resolve/f56496ff2f7e62f0746010584a3b326a0290e19d/releases/2026.4.0-klein4b-fxbx1-ctx2048/e07d750065f2ec16e8a83db36fe9e6564e1b948100966b8ee2a3e12c288a552f/USAGE.md

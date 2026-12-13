@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Wonda-Qwen3-0.6B-nt-V2-gt2-e2 es un ajuste fino del modelo Qwen/Qwen3-0.6B desarrollado por Ido Pinto (junto con Elboher, Wu, Narodytska y Katz) en el marco del proyecto WONDA, presentado en el paper "Not All Invariants Are Equal: Curating Training Data to Accelerate Program Verification with SLMs" (ICML 2026). El modelo es un modelo de lenguaje pequeno (SLM, por sus siglas en ingles) especializado en una tarea muy concreta: generar invariantes de bucle para programas en C que permitan a un verificador simbolico (UAutomizer) demostrar la propiedad objetivo de forma mas rapida.
+Wonda-Qwen3-0.6B-nt-V2-gt2-e2 es un modelo de lenguaje especializado en la generación de invariantes de bucle para programas escritos en C. Lo desarrolla Ido Pinto (con coautores del paper asociado) y parte del modelo base Qwen/Qwen3-0.6B, sobre el que se ha aplicado un ajuste fino supervisado (SFT) con datos curados del corpus WONDA V2. El modelo no está pensado para conversación general: su única tarea es producir una expresión booleana en C que sirva como invariante en un marcador de bucle concreto, de modo que un verificador simbólico (UAutomizer) pueda demostrar la propiedad objetivo con mayor rapidez.
 
-A diferencia de los modelos de proposito general, este modelo no esta pensado para conversacion abierta ni generacion de codigo generica. Su salida es un unico objeto JSON con dos claves: `marker` (el identificador del marcador de bucle objetivo) y `content` (una expresion booleana valida en C que constituye el invariante propuesto). El ajuste se realizo sobre el conjunto Wonda-Training-Dataset-Full (version V2, con invariantes de calidad >= 2) durante 2 epocas mediante SFT con TRL.
+El modelo forma parte de la familia WONDA, presentada en el artículo "Not All Invariants Are Equal: Curating Training Data to Accelerate Program Verification with SLMs" (ICML 2026, arXiv:2603.15510). La innovación principal del trabajo no reside en la arquitectura, sino en la curación de los datos de entrenamiento: se seleccionan invariantes de calidad (grado ≥ 2) para que un modelo pequeño de 0,6 mil millones de parámetros pueda acelerar la verificación formal. Esta es la variante más pequeña del lanzamiento, útil para pruebas rápidas y despliegues con recursos muy limitados.
 
-Con 596.049.920 parametros totales y un tamano de repositorio de 2,4 GB, es el modelo mas pequeno de la familia WONDA y esta pensado para pruebas rapidas y despliegues con recursos limitados. Su relevancia radica en que demuestra que un modelo de menos de 600 millones de parametros, entrenado con datos curados selectivamente, puede acelerar tareas de verificacion formal de programas, un dominio tradicionalmente reservado a herramientas simbolicas y modelos de mayor tamano.
+Arquitectónicamente es un transformer decoder-only denso heredado de Qwen3-0.6B, con 596.049.920 parámetros reales según los pesos en safetensors, ajustado durante 2 épocas en modo no-thinking. Su salida es siempre un objeto JSON de una línea con las claves `marker` y `content`. La relevancia actual radica en que demuestra que modelos de menos de 1B de parámetros, bien especializados, pueden integrarse en bucles de verificación formal de software, un dominio tradicionalmente reservado a herramientas simbólicas y modelos de mayor tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B) |
+| Arquitectura | Transformer decoder-only denso (heredada de Qwen3-0.6B) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-0.6B; no especificada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
-| Idiomas soportados | no disponible (la tarea es generacion de expresiones C; el prompt de sistema esta en ingles) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF no publicadas por el autor) |
+| Idiomas soportados | no disponible (modelo especializado en código C y salida JSON) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen3-0.6B, un modelo base de aproximadamente 600 millones de parametros. Sobre esa base se aplico un ajuste fino supervisado (SFT) con la libreria TRL durante 2 epocas, utilizando el conjunto Wonda-Training-Dataset-Full en su version V2, que contiene invariantes de bucle curados con una calificacion de calidad mayor o igual a 2. La innovacion principal del trabajo no reside en la arquitectura, sino en la curacion del dataset: la hipotesis del paper es que no todos los invariantes son igualmente utiles para acelerar la verificacion, y filtrar por calidad mejora el rendimiento del modelo resultante.
+El modelo es un ajuste fino del Qwen3-0.6B, un transformer decoder-only denso de la familia Qwen3. No se introduce ninguna modificación arquitectónica: se conserva la pila de atención y las capas del modelo base, con 596 millones de parámetros. El ajuste se realiza con la librería TRL (SFT) durante 2 épocas sobre el subconjunto V2 del dataset `idopinto/Wonda-Training-Dataset-Full`, restringido a invariantes con grado de calidad ≥ 2. El entrenamiento se efectúa en modo no-thinking, y la model card indica explícitamente que debe invocarse con `enable_thinking=False`.
 
-El modelo fue entrenado en modo no-thinking (la model card indica explicitamente `enable_thinking=False` en la llamada a `apply_chat_template`), por lo que no emplea las etiquetas think de Qwen3. La tarea de entrenamiento consiste en, dado un programa C instrumentado con marcadores de bucle (`INVARIANT_MARKER_k()`) y una asercion objetivo, producir un unico invariante para el marcador indicado. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales.
+La contribución técnica del trabajo WONDA es la curación de datos: en lugar de entrenar con todos los invariantes disponibles, se filtran por calidad para que el modelo pequeño aprenda a producir invariantes inductivos y útiles para el verificador. El prompt de sistema define un formato de entrada instrumentado con marcadores `INVARIANT_MARKER_k()` al inicio de cada cuerpo de bucle y una aserción objetivo; el modelo debe devolver un único objeto JSON con el marcador y la expresión booleana en C. No se documentan en la información disponible detalles sobre volumen de tokens, composición exacta del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de invariantes de bucle para programas en C, en formato JSON con las claves `marker` y `content`.
-- Produccion de expresiones booleanas validas en C que actuan como candidatas a invariante inductivo.
-- Seguimiento de instrucciones estructuradas mediante un prompt de sistema detallado que define formato de entrada, tarea y formato de salida.
-- Integracion con el verificador simbolico UAutomizer para comprobar si el invariante propuesto acelera la demostracion de la asercion objetivo.
-- Modo no-thinking: el modelo no genera cadenas de razonamiento explicitas (etiquetas think), lo que reduce la latencia y el numero de tokens de salida.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni soporte multilingue explicito.
+- Generación de invariantes de bucle en C: produce una expresión booleana válida para un marcador de bucle concreto.
+- Salida estructurada: devuelve siempre un objeto JSON de una línea con las claves `marker` y `content`, envuelto en etiquetas de código json.
+- Razonamiento sobre programas instrumentados: interpreta programas C con marcadores `INVARIANT_MARKER_k()` y una aserción objetivo.
+- Asistencia a verificación formal: los invariantes generados alimentan al verificador simbólico UAutomizer para acelerar la prueba de propiedades.
+- Modo no-thinking: entrenado para responder sin etiquetas think, con `enable_thinking=False` en la plantilla de chat.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible; el modelo está especializado en código C y salida JSON.
+- Capacidades especiales: no dispone de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Aceleracion de verificacion formal en pipelines de CI/CD: el modelo genera invariantes candidatos que se pasan a UAutomizer; si el verificador demuestra la asercion con exito, se evita la exploracion simbolica exhaustiva y se reduce el tiempo de verificacion en cada build.
-- Asistencia a ingenieros de verificacion: dado un programa C anotado con marcadores, el modelo propone un invariante de partida que el ingeniero puede revisar, refinar o descartar, reduciendo el esfuerzo manual de escribir invariantes desde cero.
-- Generacion masiva de candidatos para benchmarking de verificadores: al ser un modelo pequeno y rapido, permite producir muchos invariantes en paralelo para evaluar la robustez de distintas herramientas de verificacion simbolica.
-- Filtrado previo en un pipeline de verificacion en cascada: el modelo actua como primera etapa que propone invariantes baratos de generar; solo los casos que fallan pasan a modelos mayores o a tecnicas mas costosas.
-- Investigacion en curacion de datos para SLMs: sirve como referencia reproducible del efecto de filtrar por calidad (grade >= 2) en el dataset de entrenamiento, util para estudiar como la curacion afecta al rendimiento en dominios formales.
-- Despliegue en entornos con recursos limitados: con menos de 600 millones de parametros, puede ejecutarse en una sola GPU de consumo o incluso en CPU con cuantizacion, lo que facilita prototipos y pruebas locales sin infraestructura dedicada.
-- Educacion y experimentacion: permite a estudiantes e investigadores experimentar con generacion de invariantes y verificacion formal sin necesidad de acceso a modelos de gran escala.
+- Verificación formal de programas C en producción: el modelo genera invariantes que se inyectan en UAutomizer para reducir el tiempo de prueba de aserciones en bucles, integrándose en un pipeline de CI que valide propiedades de seguridad antes de fusionar cambios.
+- Pruebas rápidas de la familia WONDA: al ser la variante más pequeña, sirve para validar el prompt, el formato de salida y el flujo de verificación antes de escalar a modelos mayores de la familia.
+- Generación de candidatos de invariantes en lote: se puede ejecutar sobre un corpus de programas instrumentados para producir un borrador de invariantes que luego un verificador filtre o refine.
+- Docencia e investigación en verificación formal: permite experimentar con generación automática de invariantes en entornos con recursos limitados, sin necesidad de GPUs de gran capacidad.
+- Integración en herramientas de análisis estático: como paso previo a un verificador simbólico, el modelo propone invariantes candidatos que reducen el espacio de búsqueda del solver.
+- Despliegue en entornos con restricciones de hardware: al tener 0,6B de parámetros, puede ejecutarse en una sola GPU de consumo o incluso en CPU con cuantización, lo que facilita su uso en estaciones de desarrollo.
+- Automatización de anotaciones en bases de código heredadas: generar invariantes para bucles en código C antiguo como ayuda a la documentación formal y a la migración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (ICML 2026, arXiv:2603.15510) para los resultados completos, pero no incluye tablas numericas de MMLU, HumanEval, GSM8K ni metricas especificas de verificacion en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al paper (ICML 2026, arXiv:2603.15510) para las métricas completas, pero no incluye tablas de resultados en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 1,2-1,5 GB solo para pesos, mas memoria para el contexto y activaciones.
-- VRAM estimada con cuantizacion de 8 bits: en torno a 0,6-0,8 GB para pesos.
-- VRAM estimada con cuantizacion de 4 bits: en torno a 0,3-0,5 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son mas que suficientes. Tambien puede ejecutarse en CPU.
-- Cabe holgadamente en GPU de consumo (RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090 24 GB) e incluso en GPUs de gama baja con cuantizacion.
-- Opciones de despliegue: transformers (referencia en la model card), text-generation-inference (tag `text-generation-inference`), endpoints compatibles, y previsiblemente llama.cpp/Ollama/vLLM si se generan pesos GGUF o se carga el modelo en dichos motores, aunque no se documenta explicitamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada; al tratarse de un modelo de 0,6B con salidas de hasta 256 tokens nuevos, se espera una latencia baja en GPU moderna, pero no se aportan cifras.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en fp16 (596M parámetros × 2 bytes) más overhead de activaciones y caché KV; en cuantización de 8 bits, en torno a 0,6 GB; en 4 bits, alrededor de 0,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; A100, H100 o RTX 4090 son sobredimensionadas para este modelo y solo se justifican por volumen de peticiones.
+- Cabe en GPU de consumo: sí, en GTX 1650, RTX 3050, RTX 4060 y superiores; también puede ejecutarse en CPU.
+- Opciones de despliegue: transformers (referencia oficial), text-generation-inference (el tag `text-generation-inference` y `endpoints_compatible` está presente), vLLM y llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas por el autor).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, la latencia por petición de 256 tokens nuevos debería ser baja en GPU moderna, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wonda-Qwen3-0.6B-nt-V2-gt2-e2 | 596 M | no disponible | Generacion de invariantes de bucle en C | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-0.6B (base) | ~600 M | no disponible | Generacion de texto general | Apache 2.0 | Hugging Face |
-| Otros modelos de la familia WONDA | no disponible | no disponible | Generacion de invariantes de bucle en C | no disponible | Hugging Face (repo del autor) |
+| Wonda-Qwen3-0.6B-nt-V2-gt2-e2 | 596M | no disponible | Invariantes de bucle en C | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B (base) | 0,6B | no disponible | Propósito general | Apache 2.0 | Hugging Face |
+| Otras variantes WONDA de mayor tamaño | no disponible | no disponible | Invariantes de bucle en C | Apache 2.0 | Hugging Face (familia WONDA) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. El modelo base Qwen3-0.6B es el punto de partida directo; los demas modelos de la familia WONDA (mencionados como "the smallest model in the release") no tienen especificaciones detalladas en la informacion disponible.
+La comparación directa con modelos generalistas de tamaño similar no es significativa, ya que este modelo solo produce invariantes en formato JSON y no mantiene conversación. Frente a su base Qwen3-0.6B, la diferencia es la especialización por SFT en el corpus WONDA V2. No se dispone de datos de rendimiento comparado en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: no es adecuado para conversacion general, generacion de codigo arbitrario ni tareas fuera de la generacion de invariantes de bucle en C.
-- Entrenado en modo no-thinking: no produce cadenas de razonamiento explicitas; forzar el modo thinking puede degradar la calidad de salida.
-- La salida debe ser un unico objeto JSON valido; el modelo puede producir JSON malformado o expresiones C invalidas, por lo que se recomienda validacion y parseo robusto en produccion.
-- Riesgo de alucinacion: puede proponer invariantes sintacticamente validos pero semanticamente incorrectos o no inductivos; la verificacion con UAutomizer es imprescindible.
-- Sesgos conocidos: no documentados en la informacion disponible; al derivar de Qwen3-0.6B, puede heredar sesgos del modelo base, aunque la tarea acota enormemente el espacio de salidas.
-- Limitaciones de idioma: no se especifican idiomas soportados; el prompt de sistema y los ejemplos estan en ingles, y la salida es codigo C.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base Qwen3-0.6B y citar el paper correspondiente.
-- El dataset de entrenamiento (Wonda-Training-Dataset-Full) y el codigo (github.com/idopinto/wonda) son necesarios para reproducir las metricas del paper; sin ellos no es posible validar el rendimiento de forma independiente.
-- Modelo con muy pocas descargas (22) y sin likes en el momento de la consulta: ecosistema limitado, poca validacion comunitaria y posible falta de soporte a largo plazo.
+- Modelo especializado: no está diseñado para chat general ni para tareas fuera de la generación de invariantes de bucle en C.
+- Riesgo de alucinación: puede producir expresiones booleanas sintácticamente válidas pero semánticamente incorrectas o no inductivas; siempre debe validarse con el verificador (UAutomizer) antes de confiar en el resultado.
+- Dependencia del formato de prompt: requiere el prompt de sistema y la plantilla de usuario exactos de la model card; variaciones en el formato degradan la salida.
+- Modo no-thinking: debe invocarse con `enable_thinking=False`; no se ha entrenado para el modo thinking.
+- Idiomas: no se documentan idiomas soportados; la salida esperada es código C y JSON, no texto en lenguaje natural.
+- Contexto: no se especifica la longitud de contexto soportada, lo que limita la planificación para programas de gran tamaño.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre la corrección de los invariantes generados.
+- Datos de entrenamiento: no se detalla la composición completa del dataset ni posibles sesgos; el filtrado por grado ≥ 2 puede reducir la diversidad de invariantes aprendidos.
+- Madurez: 75 descargas y 0 likes en el momento de la ficha; es un modelo de investigación, no un producto con soporte.
 
 ## Enlaces
 
@@ -89,5 +90,5 @@ No se dispone de datos de rendimiento comparativo entre estos modelos en la info
 - Dataset de entrenamiento: https://huggingface.co/datasets/idopinto/Wonda-Training-Dataset-Full
 - Paper (ICML 2026, PMLR): https://proceedings.mlr.press/v306/pinto26a.html
 - arXiv: https://arxiv.org/abs/2603.15510
-- Codigo: https://github.com/idopinto/wonda
-- Project page: https://idopinto.github.io/wonda-project-page/
+- Código: https://github.com/idopinto/wonda
+- Página del proyecto: https://idopinto.github.io/wonda-project-page/

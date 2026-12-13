@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "Axam-industries/Falcon-F4",
+  "slug": "axam-industries-falcon-f4",
+  "author": "Axam-industries",
+  "url": "https://huggingface.co/Axam-industries/Falcon-F4",
+  "created_at": "2026-12-12T21:58:23.000Z",
+  "updated_at": "2026-12-13T00:10:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "tags": [
+    "gguf",
+    "llama",
+    "q4_k_m",
+    "imatrix",
+    "llama-cpp",
+    "local-llm",
+    "reasoning",
+    "coding",
+    "math",
+    "spanish",
+    "english",
+    "rslora",
+    "qad",
+    "zero-tool-calling",
+    "no-tools",
+    "nanbeige",
+    "axam-industries",
+    "fenix-1",
+    "text-generation",
+    "conversational",
+    "en",
+    "es",
+    "base_model:Nanbeige/Nanbeige4.3-33B",
+    "base_model:quantized:Nanbeige/Nanbeige4.3-33B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33118977024,
+  "parameters_human": "33.12B",
+  "storage_bytes": 20101252321,
+  "storage_human": "20.1 GB",
+  "context_length": 524288,
+  "base_model": "Nanbeige/Nanbeige4.3-33B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Unified 8-Task Local Suite (Axam Fenix 1)",
+      "dataset": "Axam Unified 8-Task Suite (RTX 3070 Hybrid -ngl 10)",
+      "metric": "GGUF Q4_K_M Accuracy (7/8)",
+      "value": 87.5
+    },
+    {
+      "task": "Unified 8-Task Local Suite (Axam Fenix 1)",
+      "dataset": "Axam Unified 8-Task Suite (RTX 3070 Hybrid -ngl 10)",
+      "metric": "GGUF Q4_K_M Generation Speed (tok/s, RTX 3070 -ngl 10)",
+      "value": 2.5
+    },
+    {
+      "task": "Unified 8-Task Local Suite (Axam Fenix 1)",
+      "dataset": "Axam Unified 8-Task Suite (RTX 3070 Hybrid -ngl 10)",
+      "metric": "GGUF Q4_K_M Prompt Speed (tok/s, RTX 3070 -ngl 10)",
+      "value": 89
+    },
+    {
+      "task": "Unified 8-Task Local Suite (Axam Fenix 1)",
+      "dataset": "Axam Unified 8-Task Suite (RTX 3070 Hybrid -ngl 10)",
+      "metric": "Tool-Calling Leaks (Zero-Tool Verified)",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

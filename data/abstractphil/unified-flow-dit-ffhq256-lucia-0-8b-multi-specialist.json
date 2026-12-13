@@ -5,7 +5,7 @@
   "author": "AbstractPhil",
   "url": "https://huggingface.co/AbstractPhil/unified-flow-dit-ffhq256-lucia-0.8b-multi-specialist",
   "created_at": "2026-12-12T12:34:30.000Z",
-  "updated_at": "2026-12-12T12:34:35.000Z",
+  "updated_at": "2026-12-12T15:54:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",

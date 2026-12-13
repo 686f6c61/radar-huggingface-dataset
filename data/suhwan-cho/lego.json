@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Netflix",
-      "url": "https://www.netflix.com/co/login",
-      "snippet": "Disfruta películas y series en internet o en tu smart TV, consola de videojuegos, PC, Mac, dispositivo móvil, tablet y más."
-    },
-    {
-      "title": "Netflix - Watch TV Shows Online, Watch Movies Online",
-      "url": "https://www.netflix.com/",
-      "snippet": "Watch Netflix movies & TV shows online or stream right to your smart TV, game console, PC, Mac, mobile, tablet and more."
-    },
-    {
-      "title": "Netflix Help Center",
-      "url": "https://help.netflix.com/en",
-      "snippet": "Learn how to sign up and use Netflix. Get help with account issues, troubleshooting and questions."
-    },
-    {
-      "title": "Netflix",
-      "url": "https://app.netflix.com/signup",
-      "snippet": "Choose a Netflix subscription plan that's right for you. Downgrade, upgrade or cancel any time."
-    },
-    {
-      "title": "Plans and Pricing | Netflix Help Center",
-      "url": "https://help.netflix.com/en/node/24926",
-      "snippet": "Plans and Pricing Netflix plans are billed monthly on the date you signed up. We do not offer annual, multi-month, or lifetime …"
-    }
-  ]
+  "sources": []
 }

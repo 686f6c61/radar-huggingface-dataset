@@ -43,16 +43,5 @@
   "renamed_to": "wentywenty/robopoly-action-rpo-dance1",
   "renamed_at": "2026-11-11T08:04:10.019Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "wentywenty/roboparty-action-rpo-wave · Hugging Face",
-      "url": "https://huggingface.co/wentywenty/roboparty-action-rpo-wave",
-      "snippet": "Robotics model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "GitHub - Roboparty/RP1: RP1: An OpenSource Full-Stack Platform for ...",
-      "url": "https://github.com/Roboparty/RP1",
-      "snippet": "RP1 is RoboParty's fully open-source humanoid platform: a shared foundation for building, understanding and extending a real robot. The platform brings mechanical and electrical design, joint modules, firmware, robot models, deployment and learning into one connected development stack. Explore a single subsystem, reproduce a build, or develop your own control and learning workflows."
-    }
-  ]
+  "sources": []
 }

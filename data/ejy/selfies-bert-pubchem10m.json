@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ejy/SELFIES-BERT-PubChem10M",
+  "slug": "ejy-selfies-bert-pubchem10m",
+  "author": "ejy",
+  "url": "https://huggingface.co/ejy/SELFIES-BERT-PubChem10M",
+  "created_at": "2023-02-20T13:29:15.000Z",
+  "updated_at": "2026-12-12T23:36:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "safetensors",
+    "bert",
+    "fill-mask",
+    "dataset:ejy/PubChem10M_SMILES_SELFIES",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 109514810,
+  "parameters_human": "109.5M",
+  "storage_bytes": 876215825,
+  "storage_human": "876 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "A Review of Large Language Models and Autonomous Agents in ...",
+      "url": "https://arxiv.org/html/2407.01603v3",
+      "snippet": "14.11.2024 ... ... SELFIES, distinguishing their work from other BERT studies. They ... 5M SMILES from ChemBERTa's PubChem-10M. GPT-2, Property prediction ..."
+    }
+  ]
+}

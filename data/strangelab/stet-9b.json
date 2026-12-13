@@ -71,6 +71,79 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs Cadence-9B — wins (count)",
+      "value": 86
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs Cadence-9B — losses (count)",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs Cadence-9B — ties (count)",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs Cadence-9B — order disagreements (count)",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs stock Qwen3.5-9B — wins (count)",
+      "value": 71
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs stock Qwen3.5-9B — losses (count)",
+      "value": 13
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs stock Qwen3.5-9B — ties (count)",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs stock Qwen3.5-9B — order disagreements (count)",
+      "value": 11
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs strict two-pass Qwen3.5-9B — wins (count)",
+      "value": 32
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs strict two-pass Qwen3.5-9B — losses (count)",
+      "value": 32
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs strict two-pass Qwen3.5-9B — ties (count)",
+      "value": 18
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — 96 editing tasks. Blind AI judge in both orders. Fixed repair threshold differs from the downloadable helper.",
+      "metric": "Overall vs strict two-pass Qwen3.5-9B — order disagreements (count)",
+      "value": 14
+    }
+  ],
   "sources": []
 }

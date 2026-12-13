@@ -2,92 +2,104 @@
 
 ## Resumen
 
-PhonoQ 2.0 Multilingual es un modelo de reconocimiento de rasgos fonologicos a nivel de frame para voz multilingue, desarrollado por Abner Hernandez (usuario `abnerh`) en colaboracion con investigadores de la Friedrich-Alexander-Universitat Erlangen-Nurnberg, segun la cita del paper de Interspeech 2026. El modelo devuelve, para cada frame de audio, probabilidades fonologicas desglosadas en cinco dimensiones (modo de articulacion, altura vocalica, posterioridad vocalica, punto de articulacion y sonoridad), ademas de una representacion dura condicional de 22 caracteristicas por frame.
+PhonoQ 2.0 Multilingual es un modelo de reconocimiento de rasgos fonologicos a nivel de trama (framewise) para voz multilingue, desarrollado por Abner Hernandez y colaboradores (FAU Erlangen-Nurnberg, segun la afiliacion del paper de Interspeech 2026). No es un modelo generativo ni un ASR clasico: su tarea es asignar, para cada trama de audio, probabilidades sobre categorias fonologicas articulatorias (modo de articulacion, altura y posterioridad vocalica, punto de articulacion y sonoridad), ademas de una representacion dura condicional de 22 caracteristicas por trama. Es la sucesion modernizada del sistema PhonoQ original.
 
-Se trata de la sucesion modernizada del sistema PhonoQ original y esta construido sobre una arquitectura de tipo wav2vec2 con codigo personalizado de Transformers, con 328.098.198 parametros totales. Resuelve el problema de la extraccion de rasgos fonologicos interpretables a partir de senal acustica cruda, sin necesidad de transcripcion fonetica manual, y lo hace de forma multilingue para ingles, espanol, aleman y checo.
+El modelo se construye sobre un encoder `facebook/wav2vec2-xlsr-53-espeak-cv-ft` (XLSR-53, ~317 M de parametros) con las primeras 24 capas congeladas durante el ajuste fino, al que se anade una cabeza Conformer (hidden size 512, 2 capas, 4 cabezas). El checkpoint publicado corresponde al run multilingue `output_multilingual_50fps_conf_l24`, epoca 27, con macro-F1 de validacion de 0,8908. Los idiomas de entrenamiento son ingles, espanol, aleman y checo.
 
-Su relevancia actual radica en que ofrece una representacion fonologica intermedia reutilizable para tareas de analisis del habla, evaluacion de pronunciacion, investigacion fonetica computacional y sistemas de diagnosis asistida, con licencia MIT y un peso de repositorio de 4,8 GB. No es un modelo generativo: es un extractor de caracteristicas y un clasificador de audio a nivel de frame.
+Su relevancia radica en que expone fonologia articulatoria interpretable y alineada temporalmente a 50 fps, algo util para investigacion fonetica, analisis de pronunciacion, entrenamiento de sistemas de sintesis y como capa intermedia en pipelines de evaluacion de habla. El modelo tiene 328.098.198 parametros totales y un repositorio de 4,8 GB, e incluye `best.ckpt` para compatibilidad con la CLI de PhonoQ 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (backbone de speech self-supervised) con cabezas de clasificacion fonologica y codigo personalizado de Transformers |
+| Arquitectura | wav2vec2 (XLSR-53) como encoder congelado en las 24 primeras capas + cabeza Conformer (hidden 512, 2 capas, 4 cabezas) |
 | Parametros totales | 328.098.198 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio por frames; ventana dependiente del feature extractor) |
-| Tipos de cuantizacion | no disponible (solo se documentan pesos safetensors en precision original) |
-| Idiomas soportados | en, es, de, cs |
+| Longitud de contexto | no disponible (procesa audio en tramas a 50 fps; no se documenta limite maximo de duracion) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en el repo; no se documentan variantes GGUF/INT8) |
+| Idiomas soportados | en, es, de, cs (entrenamiento); el ejemplo de la model card muestra inferencia sobre frances con limitaciones |
 | Licencia | MIT |
-| Formato de pesos | safetensors (mas un `best.ckpt` para compatibilidad con la CLI de PhonoQ) |
+| Formato de pesos | safetensors (mas `best.ckpt` para la CLI) |
+| Pipeline | audio-classification |
+| Libreria | transformers (requiere `trust_remote_code=True`) |
+| Version de transformers | >=4.35, <6 |
+| Frecuencia de tramas | 50 fps |
+| Dimension de salida | 22 caracteristicas duras + cabezas probabilisticas (9 modo, 3 altura, 3 posterioridad, 5 punto, 2 sonoridad) |
+| Tamano del repo | 4,8 GB |
+| Descargas / likes | 84 / 2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de tipo wav2vec2: un encoder convolucional que transforma la forma de onda en una secuencia de representaciones latentes por frame, seguido de un transformer que modela contexto temporal, y sobre el que se anaden cabezas de clasificacion para cada familia de rasgos fonologicos. Las salidas son cinco distribuciones de probabilidad por frame (modo con 9 clases, altura vocalica con 3, posterioridad vocalica con 3, punto de articulacion con 5 y sonoridad con 2) mas un vector duro condicional de 22 dimensiones que codifica conjuntamente todos los rasgos. La dimension 22 se obtiene de la concatenacion logica de las etiquetas: silencio, oclusiva, nasal, rotica, fricativa, africada, aproximante, lateral, vocal, alta, media, baja, anterior, central, posterior, labial, alveolar, velar, palatal, postalveolar, sorda y sonora.
+El modelo sigue un esquema de dos etapas: un encoder auto-supervisado de voz `wav2vec2-xlsr-53-espeak-cv-ft` que aporta representaciones acusticas multilingues, con las 24 primeras capas congeladas, y una cabeza Conformer ligera (512 dimensiones ocultas, 2 capas, 4 cabezas de atencion) entrenada para predecir rasgos fonologicos por trama. La salida se compone de cinco cabezas de clasificacion (modo, altura vocalica, posterioridad vocalica, punto de articulacion y sonoridad) y una representacion condicional dura de 22 dimensiones que combina las etiquetas argmax de cada cabeza en un vector interpretable.
 
-El entrenamiento se apoya en modelos de voz auto-supervisados y se describe en el paper "Multilingual Phonological Feature Recognition with Self-Supervised Speech Models" (Interspeech 2026). La model card no detalla el numero exacto de horas de audio, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO (no procede en un modelo discriminativo de este tipo). La innovacion principal es la descomposicion de la salida en rasgos fonologicos interpretables y condicionalmente coherentes, en lugar de una unica etiqueta de fonema, lo que permite analizar fonemas no vistos en entrenamiento (el ejemplo de la model card con el frances /stasjɔ̃/ muestra como el modelo descompone un fonema nasal no entrenado en una vocal mas un tramo nasal).
+El entrenamiento se realizo sobre los cuatro idiomas declarados (ingles, espanol, aleman y checo) y el checkpoint publicado corresponde al run `output_multilingual_50fps_conf_l24`, epoca 27, con macro-F1 de validacion de 0,8908. La model card no detalla el numero de horas de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF/DPO (no procede en una tarea de clasificacion, pero tampoco se documenta el esquema de aumento de datos). La innovacion principal es la formulacion condicional de las 22 caracteristicas: cada dimension se deriva de la prediccion previa de categorias superiores, lo que impone coherencia articulatoria (por ejemplo, una vocal no puede ser simultaneamente alta y baja). El modelo se evalua en el paper de Interspeech 2026 (Hernandez et al.).
 
 ## Capacidades
 
-- Extraccion de rasgos fonologicos por frame a partir de audio crudo, con probabilidades calibradas por familia de rasgos.
-- Clasificacion de modo de articulacion en 9 clases (silencio, oclusiva, nasal, rotica, fricativa, africada, aproximante, lateral, vocal).
-- Clasificacion de altura vocalica (alta, media, baja) y posterioridad vocalica (anterior, central, posterior).
-- Clasificacion de punto de articulacion en 5 clases (labial, alveolar, velar, palatal, postalveolar).
-- Clasificacion de sonoridad (sorda, sonora).
-- Generacion de una representacion dura condicional de 22 dimensiones por frame, lista para usar como features en modelos posteriores.
-- Capacidad multilingue para ingles, espanol, aleman y checo.
-- Generalizacion parcial a fonemas no vistos en entrenamiento mediante descomposicion en rasgos (documentada con un ejemplo en frances).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo discriminativo de audio, no un LLM.
-- No soporta vision, audio generativo ni modo thinking.
+- Reconocimiento framewise de rasgos fonologicos: modo de articulacion (silencio, oclusiva, nasal, rotica, fricativa, africada, aproximante, lateral, vocal), altura vocalica (alta, media, baja), posterioridad (anterior, central, posterior), punto de articulacion (labial, alveolar, velar, palatal, postalveolar) y sonoridad (sorda, sonora).
+- Salida de 22 caracteristicas duras por trama, con nombres expuestos en `feature_names`.
+- Salidas probabilisticas por cabeza, utiles para analisis de incertidumbre y umbralizado.
+- Alineacion temporal a 50 fps (tramas de 20 ms), adecuada para analisis fonetico fino.
+- Capacidad multilingue limitada a los cuatro idiomas de entrenamiento; el ejemplo de la model card sobre frances muestra degradacion (no distingue vocales nasales de orales, etiqueta una vocal nasal como alta en lugar de media).
+- No soporta tool calling, function calling, agentes, vision, audio generativo ni modo thinking; es exclusivamente un extractor/clasificador de rasgos.
+- Integracion con `transformers` mediante `AutoModel` y `trust_remote_code=True`, y con la CLI `phonoq` del repositorio GitHub.
 
 ## Casos de uso
 
-- Investigacion fonetica computacional: el modelo permite obtener, para cada frame de una grabacion, la probabilidad de cada rasgo articulatorio, lo que facilita estudios cuantitativos de coarticulacion, reduccion vocalica o variacion dialectal sin transcripcion manual.
-- Evaluacion de pronunciacion en aprendizaje de idiomas: al comparar las secuencias de rasgos fonologicos producidas por el alumno con las esperadas para una frase objetivo, se pueden generar retroalimentacion especifica sobre punto de articulacion o sonoridad erroneos.
-- Analisis de habla patologica: la representacion de 22 rasgos por frame sirve como entrada para clasificadores de disartria, apraxia o trastornos fonologicos, ya que captura desviaciones articulatorias finas que un transcriptor de fonemas podria absorber.
-- Preprocesado para sistemas de reconocimiento de voz en lenguas de bajos recursos: los rasgos fonologicos pueden usarse como caracteristicas intermedias para adaptar o aumentar modelos ASR en idiomas con pocos datos etiquetados.
-- Segmentacion y alineamiento fonologico: la salida por frame con etiquetas de modo permite localizar fronteras entre segmentos (por ejemplo, detectar el inicio de una oclusiva o el tramo nasal de una vocal nasalizada) sin necesidad de un alineador forzado externo.
-- Analisis de calidad de grabacion y deteccion de silencio: la clase "silencio" y la mascara de atencion permiten recortar regiones no verbales y filtrar segmentos utiles en pipelines de corpus.
-- Herramienta docente en linguistica: la CLI `phonoq predict` con salida `--pretty` facilita generar ejemplos visuales de rasgos fonologicos para clases o materiales didacticos.
+- Investigacion fonetica y linguistica: extraer trayectorias articulatorias alineadas temporalmente para estudiar coarticulacion, reduccion vocalica o procesos de ensordecimiento en corpus multilingues, con resolucion de 20 ms.
+- Evaluacion de pronunciacion en aprendizaje de lenguas: comparar las secuencias de rasgos predichas con las esperadas para detectar sustituciones (por ejemplo, una oclusiva sorda realizada como sonora) en estudiantes de ingles, espanol, aleman o checo.
+- Entrenamiento de sistemas TTS y conversion voz-voz: usar las 22 caracteristicas como representacion intermedia o como objetivo auxiliar para controlar la articulacion del habla sintetizada.
+- Analisis de habla patologica: cuantificar desviaciones en modo y punto de articulacion en pacientes con disartria o trastornos del habla, comparando contra controles sanos.
+- Preprocesado para ASR y sistemas de pronunciacion: aportar rasgos fonologicos como features adicionales o para postprocesar y validar hipotesis de reconocimiento en los cuatro idiomas soportados.
+- Investigacion en representaciones auto-supervisadas: analizar que informacion fonologica codifican las capas de XLSR-53 mediante la sonda Conformer entrenada, con las 24 primeras capas congeladas como control.
+- Segmentacion y anotacion asistida de corpus: generar etiquetas fonologicas automaticas a 50 fps para reducir el coste de anotacion manual en corpus de Common Voice y similares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La unica metrica publicada en la informacion disponible es la macro-F1 de validacion del checkpoint: 0,8908 (epoca 27, run `output_multilingual_50fps_conf_l24`). No se han publicado en la informacion disponible resultados comparativos de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar, que ademas no aplican a esta tarea.
+
+| Metrica | Valor |
+|---|---|
+| Macro-F1 de validacion (checkpoint publicado) | 0,8908 |
+| Epoca | 27 |
+| Run | output_multilingual_50fps_conf_l24 |
+| Benchmarks de lenguaje/razonamiento | no aplica |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 328 millones de parametros en precision fp32, los pesos ocupan aproximadamente 1,3 GB; en fp16, unos 0,66 GB. A esto hay que sumar activaciones y el estado del encoder para audios largos, por lo que se recomienda reservar al menos 2-3 GB de VRAM para uso comodo en fp32.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060 de 12 GB, RTX 4060 Ti, RTX 4070 o RTX 4090 pueden ejecutar el modelo sin problemas; en el ambito profesional, A100 o H100 no son necesarias pero funcionan.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU para audios cortos, aunque con mayor latencia.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requerido por el codigo personalizado), la CLI oficial `phonoq` instalable desde `git+https://github.com/abnerLing/PhonoQ-2.0.git`, y `best.ckpt` para compatibilidad con el flujo original de PhonoQ. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos y no aplican a este caso.
+- VRAM estimada para inferencia en FP32: en torno a 1,3 GB solo para pesos (328 M de parametros), mas activaciones y overhead de PyTorch; en la practica cabe holgadamente en GPUs consumer de 4-6 GB.
+- En FP16/BF16 los pesos ocupan aproximadamente 0,65 GB; el cuello de botella suele ser la duracion del audio y el batch, no la memoria.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para procesar corpus grandes en lote conviene una A100 o H100 por throughput, no por memoria.
+- Cabe en CPU para audios cortos, aunque el procesamiento de corpus extensos sera lento; no se documentan latencias ni throughput concretos.
+- Opciones de despliegue: `transformers` con `AutoModel` y `trust_remote_code=True` (unica via documentada), o la CLI `phonoq` instalada desde el repositorio GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al ser un modelo de clasificacion de audio con codigo custom, esos motores no son aplicables directamente.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| PhonoQ 2.0 Multilingual | 328 M | no disponible | en, es, de, cs | Rasgos fonologicos por frame | MIT | Hugging Face |
-| PhonoQ original (TAriasVergara) | no disponible | no disponible | no disponible | Rasgos fonologicos | no disponible | GitHub |
-| wav2vec2-base (Meta) | 95 M | no disponible | multilingue (segun checkpoint) | Representaciones de voz auto-supervisadas | MIT / Apache-2.0 segun checkpoint | Hugging Face |
-| Wav2Vec2-BERT (Meta) | 580 M | no disponible | multilingue | Representaciones de voz | MIT | Hugging Face |
+| Modelo | Parametros | Contexto / tramas | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PhonoQ 2.0 Multilingual | 328 M | 50 fps, sin limite documentado | Rasgos fonologicos framewise (22 dims) | MIT | Hugging Face + GitHub |
+| PhonoQ original (TAriasVergara/PhonoQ) | no disponible | no disponible | Rasgos fonologicos framewise | no disponible | GitHub |
+| facebook/wav2vec2-xlsr-53-espeak-cv-ft | ~317 M | no disponible | Reconocimiento de fonemas (espeak) | no disponible en la informacion | Hugging Face |
+| Modelos ASR multilingues tipo Whisper | variable | 30 s por ventana | Transcripcion ASR | variable | Hugging Face |
 
-La comparativa con modelos de la misma categoria es limitada porque PhonoQ 2.0 no compite con ASR ni con LLMs, sino con extractores de rasgos fonologicos, un nicho con pocos modelos publicos. Frente a los backbones wav2vec2 puros, la diferencia es que PhonoQ 2.0 anade cabezas supervisadas que producen directamente etiquetas fonologicas interpretables, mientras que los backbones solo ofrecen representaciones latentes que requieren un clasificador posterior.
+La comparacion directa con sistemas ASR no es equivalente: PhonoQ 2.0 no transcribe texto, sino que predice rasgos articulatorios por trama, una tarea mas cercana a la fonetica computacional que al reconocimiento de voz. Frente a su predecesor, la version 2.0 anade multilingue (en, es, de, cs), cabeza Conformer y la representacion condicional de 22 caracteristicas, con macro-F1 de 0,8908 en validacion.
 
 ## Limitaciones y advertencias
 
-- El modelo no distingue vocales nasales de orales de forma explicita; la model card reconoce esta limitacion y muestra como, en el ejemplo con frances, una vocal nasal se descompone en un tramo vocalico mas un tramo nasal.
-- Solo se ha entrenado para ingles, espanol, aleman y checo; el rendimiento en otros idiomas no esta garantizado y puede degradarse, como se observa en el ejemplo con frances.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene auditar el codigo antes de desplegarlo en produccion.
-- No es un modelo generativo: no puede usarse para transcripcion, sintesis ni dialogos; su salida son probabilidades y vectores de rasgos.
-- La calibracion de las probabilidades no se documenta en la model card, por lo que no se recomienda usarlas como confianza absoluta sin validacion en el dominio objetivo.
-- El repositorio incluye `best.ckpt` ademas de los pesos safetensors, lo que aumenta el tamano del repo (4,8 GB) y puede complicar el despliegue en entornos con almacenamiento limitado.
-- No se documentan sesgos demograficos, de acento ni de genero; al ser un modelo entrenado con voz, es probable que herede sesgos de los corpus utilizados, pero no se cuantifican.
-- La licencia MIT permite uso comercial, pero el paper y la model card no detallan restricciones adicionales sobre los datos de entrenamiento; conviene revisar el paper de Interspeech 2026 antes de un despliegue comercial.
-- La fecha de creacion (2026-01-08) y la referencia a Interspeech 2026 indican que el modelo es muy reciente y tiene pocas descargas (70) y likes (2), por lo que la validacion por parte de la comunidad es todavia escasa.
+- Solo cubre cuatro idiomas de entrenamiento (en, es, de, cs); en otros idiomas, como el frances del ejemplo, la calidad se degrada de forma visible (no distingue vocales nasales de orales y confunde altura vocalica).
+- No modela rasgos suprasegmentales (tono, acento, entonacion) ni distinciones como nasalidad vocalica, que quedan fuera del conjunto de 22 caracteristicas.
+- El modelo requiere `trust_remote_code=True` y codigo custom de Transformers, lo que implica riesgos de seguridad y de compatibilidad con versiones futuras de la libreria; la model card fija `transformers>=4.35,<6`.
+- Riesgo de alucinacion en el sentido de etiquetas espurias en tramas ambiguas o con ruido; las salidas probabilisticas deben umbralizarse en produccion.
+- Sesgos potenciales derivados de la composicion del corpus de entrenamiento (no documentada en detalle): acentos, variedades dialectales y condiciones de grabacion infrarepresentadas pueden degradar el rendimiento.
+- No es un modelo generativo ni un ASR: no produce transcripciones, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks de lenguaje.
+- Licencia MIT, permisiva para uso comercial, pero sin garantias; conviene citar el paper de Interspeech 2026 en trabajos derivados.
+- El repositorio incluye `best.ckpt` ademas de los safetensors, lo que explica en parte el tamano de 4,8 GB; conviene verificar la integridad de los pesos al desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abnerh/phonoq-2.0-multilingual
-- Repositorio de la CLI PhonoQ 2.0: https://github.com/abnerLing/PhonoQ-2.0
-- Repositorio del PhonoQ original: https://github.com/TAriasVergara/PhonoQ
+- Modelo en Hugging Face: https://huggingface.co/abnerh/phonoq-2.0-multilingual
+- Repositorio PhonoQ 2.0 (CLI): https://github.com/abnerLing/PhonoQ-2.0
+- Sistema PhonoQ original: https://github.com/TAriasVergara/PhonoQ
 - Paper (Interspeech 2026): https://doi.org/10.21437/Interspeech.2026-2735
+- Encoder base: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft

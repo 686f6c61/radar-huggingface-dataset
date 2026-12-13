@@ -2,101 +2,87 @@
 
 ## Resumen
 
-El modelo `xf15/ssd-dspark-prog-qwen3-30b-a3b-gap4-tail1` es un *drafter* de decodificacion especulativa perteneciente a la familia DSpark, disenado especificamente para acelerar la inferencia de `Qwen/Qwen3-30B-A3B`. No es un modelo de lenguaje autonomo: es un componente auxiliar que predice bloques de tokens candidatos que el modelo objetivo verifica en paralelo. Su autoria corresponde al usuario `xf15` de Hugging Face y el repositorio no registra descargas ni licencia declarada en el momento de la consulta.
+ssd-dspark-prog-qwen3-30b-a3b-gap4-tail1 es un modelo borrador (drafter) de la familia DSpark, publicado por el usuario xf15 en Hugging Face, diseñado para acelerar la inferencia del modelo objetivo Qwen/Qwen3-30B-A3B mediante decodificación especulativa. No es un modelo generativo autónomo: se sirve junto al modelo objetivo y propone tokens candidatos que este verifica, reduciendo el coste por token generado en arquitecturas MoE de gran tamaño.
 
-Tecnicamente se trata de un drafter con layout `dspark_prog` y configuracion `gap4_tail1`, con un tamano de bloque de 7 tokens, 10 capas de borrador cuyas activaciones se reutilizan segun el patron `[0, 0, 1, 1, 2, 2, 3, 3, 4, 4]`, y un esquema de *target tap* sobre las capas `[1, 12, 23, 34, 45]` del modelo Qwen3-30B-A3B. El entrenamiento se realizo sobre el corpus open-perfectblend regenerado por el propio modelo objetivo, con 1.339.038 filas validas de cache y un calendario de learning rate coseno a lo largo de 10 epocas (26.150 pasos maximos, 2.615 pasos por epoca).
+El artefacto concreto corresponde a la variante de layout gap4_tail1, con block size 7, 10 capas de borrador y activación de capas en el patrón [0, 0, 1, 1, 2, 2, 3, 3, 4, 4], tomando taps de las capas [1, 12, 23, 34, 45] del modelo objetivo. Se entrenó sobre el corpus open-perfectblend regenerado por Qwen3-30B-A3B, con 1.339.038 filas válidas de caché y un schedule de learning rate coseno de 10 épocas (26.150 pasos totales, 2.615 por época).
 
-La relevancia de esta publicacion es acotada pero clara dentro del nicho de optimizacion de inferencia: se distribuyen los checkpoints de frontera de epoca junto con los registros de orden de datos (`shuffle_records/`), lo que permite reproducir exactamente la secuencia de entrenamiento. Esto lo convierte en material util para equipos que investigan decodificacion especulativa o que quieren continuar el entrenamiento del drafter en lugar de usarlo como artefacto cerrado.
+La relevancia de esta ficha es acotada: se trata de un checkpoint de investigación de un solo autor, sin licencia declarada, sin benchmarks publicados y con cero descargas en el momento de la consulta. Su interés práctico reside en quien quiera reproducir o continuar el entrenamiento del drafter, no en su uso directo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de decodificacion especulativa (familia DSpark, layout `dspark_prog` gap4_tail1); 10 capas de borrador |
+| Arquitectura | Transformer borrador (drafter) para decodificacion especulativa, familia DSpark, layout gap4_tail1 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE; el modelo objetivo si lo es) |
-| Longitud de contexto | no disponible; viene determinada por el modelo objetivo Qwen/Qwen3-30B-A3B |
-| Tipos de cuantizacion | no disponible; pesos en safetensors sin variantes GGUF/AWQ declaradas |
-| Idiomas soportados | no disponible; hereda la distribucion del corpus open-perfectblend regenerado por Qwen3-30B-A3B |
+| Parametros activos | no disponible (el modelo objetivo Qwen3-30B-A3B es MoE con 30B totales y 3B activos; el drafter no declara cifra propia) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin variantes GGUF declaradas) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (cada checkpoint es un par `config.json` + `model.safetensors`) |
-| Tamano de bloque (*block size*) | 7 |
-| Capas de borrador y activaciones | 10 capas, `layer_activation_ids = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]` |
-| Target tap layers | `[1, 12, 23, 34, 45]` |
-| Modelo objetivo | Qwen/Qwen3-30B-A3B |
-| Tamano del repositorio | 36,7 GB (incluye los checkpoints de las 10 epocas) |
-| Descargas / likes | 0 / 1 |
+| Formato de pesos | safetensors (config.json + model.safetensors por checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de la familia DSpark, una linea de trabajo en decodificacion especulativa en la que un modulo ligero propone multiples tokens por paso y el modelo objetivo los valida en una sola pasada. La configuracion concreta de este repositorio usa un tamano de bloque de 7, diez capas de borrador y un esquema de reutilizacion de activaciones por pares (`[0, 0, 1, 1, 2, 2, 3, 3, 4, 4]`), de modo que cada nivel de representacion se comparte entre dos capas consecutivas. Ademas, el borrador consume informacion intermedia del modelo objetivo a traves de cinco capas de *tap* (`[1, 12, 23, 34, 45]`), lo que condiciona fuertemente su arquitectura al modelo Qwen3-30B-A3B y lo hace no reutilizable con otros objetivos.
+El modelo es un drafter de decodificación especulativa de la familia DSpark. Consta de 10 capas de borrador con block size 7 y un esquema de activación de capas [0, 0, 1, 1, 2, 2, 3, 3, 4, 4], que reutiliza representaciones intermedias del modelo objetivo en las capas [1, 12, 23, 34, 45] (target tap layers). Este diseño de taps escalonados permite al borrador condicionarse sobre estados ocultos del modelo grande en varias profundidades, en lugar de solo en la entrada o la salida.
 
-El entrenamiento se realizo a partir del corpus open-perfectblend regenerado por Qwen3-30B-A3B, del que se conservaron 1.339.038 filas con cache de activaciones valida. El calendario de learning rate es coseno y abarca 10 epocas, con 26.150 pasos maximos y 2.615 pasos por epoca. La configuracion distribuida era de *world size* 4 con batch local 1, sobre torch 2.9.1, y el orden de datos es determinista: la epoca `e` usa `torch.randperm(1339038, seed 42+e)` truncado a 2.615*512 muestras, con los ordenes volcados en `shuffle_records/`. No se documenta en la model card el uso de RLHF, DPO ni ninguna fase de alineacion adicional.
+El entrenamiento se realizó sobre el corpus open-perfectblend regenerado por Qwen3-30B-A3B, con 1.339.038 filas válidas de caché de activaciones. El schedule de learning rate es coseno a lo largo de 10 épocas, con max_train_steps 26.150 y 2.615 pasos por época. Los checkpoints se publican en los límites de época bajo epoch_N/step_{N*2615}/. El orden de datos es determinista: la época e usa torch.randperm(1339038, seed 42+e) truncado a 2615*512 muestras, y los órdenes quedan volcados en shuffle_records/. La reanudación exige world size 4, batch local 1 y torch 2.9.1, condiciones asertadas por los ficheros training_state por rango.
 
 ## Capacidades
 
-- Decodificacion especulativa (*speculative decoding*): genera borradores de bloques de hasta 7 tokens para que Qwen3-30B-A3B los verifique en paralelo.
-- Aceleracion de inferencia: no genera texto de forma autonoma, su funcion es reducir el numero de pasos de decodificacion del modelo objetivo.
-- Reanudacion de entrenamiento: los checkpoints de frontera de epoca (`epoch_N/step_{N*2615}/`) permiten continuar el entrenamiento desde cualquier epoca del calendario coseno.
-- Reproducibilidad de datos: incluye `shuffle_records/` con las permutaciones de las 10 epocas y metadatos de version de torch para verificar la reconstruccion del orden de datos.
-- Generacion de texto: no aplica por si mismo; la generacion final la produce siempre el modelo objetivo.
-- Tool calling / function calling: no disponible (no es una capacidad del drafter).
-- Soporte de agentes y razonamiento multi-paso: no disponible por parte del drafter; heredado del modelo objetivo en caso de que este lo soporte.
-- Capacidades multilingues: no disponibles como dato declarado; dependen del corpus de regeneracion y del tokenizador de Qwen3-30B-A3B.
-- Vision, audio, thinking mode: no disponible.
+- Generación de tokens candidatos para decodificación especulativa junto a Qwen/Qwen3-30B-A3B; no está pensado para inferencia autónoma.
+- Aceleración de la generación del modelo objetivo mediante verificación de borradores en bloque (block size 7).
+- Reutilización de estados ocultos intermedios del modelo objetivo en cinco capas de tap.
+- Checkpoints intermedios por época que permiten evaluar el compromiso entre tasa de aceptación y coste del borrador.
+- Reproducibilidad del pipeline de datos y del entrenamiento mediante shuffle_records y training_state.
+- No se declaran capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido para el borrador.
 
 ## Casos de uso
 
-- Servicio de inferencia de alto rendimiento con Qwen3-30B-A3B: el drafter se despliega junto al modelo objetivo para reducir la latencia por token generado, especialmente en cargas con requisitos estrictos de tiempo de respuesta.
-- Despliegue de Qwen3-30B-A3B en GPU limitadas: al disminuir el numero de pasos de decodificacion, permite sostener mayor throughput con el mismo hardware, util cuando el presupuesto de VRAM no permite un modelo mayor.
-- Investigacion en decodificacion especulativa: sirve como punto de partida reproducible para comparar variantes de layout (`gap4_tail1` frente a otras configuraciones de *block size* y *tap layers*).
-- Continuacion del entrenamiento del drafter: los checkpoints por epoca y el manifiesto de cache permiten reanudar con *world size* 4, batch local 1 y torch 2.9.1, sin rehacer el pipeline desde cero.
-- Replicacion de experimentos: los ficheros `shuffle_records/epoch_*.npy` y `source_rows.npy` permiten auditar que se mantienen exactamente 1.339.038 filas y que el orden de datos coincide con el original.
-- Backends de chat o generacion por lotes: integrado en un servidor que ya sirva Qwen3-30B-A3B (por ejemplo, un motor compatible con drafters), mejora la tasa de tokens por segundo en produccion.
-- Evaluacion de la calidad del borrador: util para medir tasas de aceptacion (*acceptance rate*) por bloque de 7 tokens y optimizar el equilibrio entre velocidad y precision.
+- Aceleración de inferencia de Qwen3-30B-A3B en producción: el drafter propone bloques de hasta 7 tokens que el modelo objetivo verifica en paralelo, reduciendo el número de pasos de decodificación cuando la tasa de aceptación es alta. Adecuado en despliegues con SLA de latencia ajustado y hardware con capacidad de cómputo paralelo.
+- Investigación en decodificación especulativa: sirve como punto de partida para comparar layouts de taps (gap4_tail1 frente a otras variantes) y medir el impacto en la tasa de aceptación sobre el mismo corpus.
+- Reproducción de experimentos: los checkpoints por época y los registros de orden de datos permiten replicar curvas de entrenamiento y validar la metodología DSpark con semillas fijas.
+- Fine-tuning del drafter sobre dominios específicos: al ser un modelo pequeño condicionado por taps del objetivo, se puede reentrenar sobre corpus sectoriales (código, legal, médico) para mejorar la aceptación en esos dominios.
+- Evaluación de pipelines de servicio: útil para probar integraciones de decodificación especulativa en frameworks de serving antes de comprometerse con un drafter con licencia clara.
+- Docencia y formación técnica: ejemplo concreto de entrenamiento de un borrador con caché de activaciones, schedule coseno y control determinista de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de tasa de aceptacion, *speedup* medido, MMLU, HumanEval, GSM8K ni ninguna otra evaluacion numerica del drafter o del sistema conjunto con Qwen3-30B-A3B.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de aceptación, speedup medido ni métricas de calidad del borrador.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: no disponible de forma explicita. El repositorio ocupa 36,7 GB, pero agrupa los checkpoints de las 10 epocas; un unico par `config.json` + `model.safetensors` correspondiente a una epoca seria sustancialmente menor (estimacion orientativa en torno a una decima parte del total, no confirmada por el autor).
-- El coste real de despliegue lo domina el modelo objetivo Qwen3-30B-A3B, no el drafter; el borrador anade una sobrecarga adicional de memoria y computo que no se cuantifica en la model card.
-- GPU recomendadas: no disponible. La model card no especifica hardware de referencia ni para entrenamiento ni para inferencia.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; la model card solo indica que cualquier par `epoch_N/step_S/config.json` + `model.safetensors` se carga igual que los drafters publicados en el paper de DSpark, y que debe servirse junto a Qwen/Qwen3-30B-A3B. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Requisitos de entrenamiento documentados: *world size* 4, batch local 1 y torch 2.9.1 (verificado por los ficheros `training_state` por rank).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repo ocupa 73,3 GB, pero incluye múltiples checkpoints por época, por lo que el peso de un único drafter es muy inferior.
+- GPU recomendadas: no disponible. El entrenamiento documentado exige world size 4 (cuatro rangos), lo que sugiere un despliegue multi-GPU para el pipeline completo.
+- Cabe en GPU de consumo: probablemente sí para el drafter aislado, dado que es un modelo de 10 capas; no confirmado por el autor.
+- Opciones de despliegue: carga mediante config.json + model.safetensors junto al modelo objetivo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; dependen de la tasa de aceptación del drafter sobre el tráfico real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `xf15/ssd-dspark-prog-qwen3-30b-a3b-gap4-tail1` | Drafter DSpark, block size 7, 10 capas | no disponible | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
-| Drafters de la familia DSpark publicados en el paper | Drafter de decodificacion especulativa | no disponible | no disponible | no disponible | no disponible | citados en la model card, sin enlace |
-| Drafters tipo EAGLE-3 / Medusa para modelos MoE | Cabeza o modulo de borrador | no disponible | no disponible | no disponible | no disponible | no disponible |
-| MTP (*multi-token prediction*) nativo del modelo objetivo | Modulo integrado | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| xf15/ssd-dspark-prog-qwen3-30b-a3b-gap4-tail1 | no disponible (10 capas de borrador) | no disponible | sin benchmarks publicados | no disponible | Hugging Face, 0 descargas |
+| Drafters publicados del paper DSpark | no disponible | no disponible | metricas en el paper DSpark | no disponible | no disponible |
+| EAGLE-3 drafters para Qwen | no disponible | no disponible | tasas de aceptacion publicadas por sus autores | habitualmente permisiva, verificar | Hugging Face |
+| Medusa heads | no disponible | no disponible | publicadas en el paper Medusa | Apache 2.0 en la mayoria de releases | Hugging Face y GitHub |
 
-No se dispone de datos verificables de parametros, contexto ni rendimiento para las alternativas, por lo que la comparacion cuantitativa no es posible con la informacion proporcionada.
+La comparación cuantitativa no es posible con la información disponible; los drafters alternativos citados son referencias de categoría, no equivalentes exactos de layout.
 
 ## Limitaciones y advertencias
 
-- Modelo dependiente: el drafter solo funciona con Qwen/Qwen3-30B-A3B; sus *target tap layers* (`[1, 12, 23, 34, 45]`) estan fijadas a la arquitectura de ese modelo objetivo.
-- No es un modelo de generacion autonoma: no debe emplearse para tareas de texto, razonamiento o codigo por si solo.
-- Licencia no declarada: sin licencia explicita, no puede asumirse permiso para uso comercial. Es imprescindible contactar con el autor antes de cualquier despliegue en produccion.
-- Ausencia total de benchmarks: no hay evidencia publicada de tasa de aceptacion, *speedup* real ni degradacion de calidad, por lo que el beneficio practico es hipotetico hasta que se mida.
-- Madurez y adopcion: 0 descargas y 1 like en el momento de la consulta; no hay senales de validacion por parte de la comunidad.
-- Reproducibilidad condicionada: reanudar el entrenamiento exige reconstruir la cache desde `xf15/ssd-perfectblend-qwen3-30b-a3b-regen`, verificar las 1.339.038 filas contra `shuffle_records/source_rows.npy` y usar exactamente torch 2.9.1, ya que las permutaciones dependen de `torch.randperm`.
-- Sesgos: no documentados. El drafter hereda las caracteristicas del corpus open-perfectblend regenerado por Qwen3-30B-A3B, pero el autor no publica analisis de sesgo.
-- Alucinacion: el riesgo recae sobre el modelo objetivo; no obstante, un drafter mal calibrado puede reducir la tasa de aceptacion y, con ello, anular la ganancia de velocidad sin mejorar la calidad.
-- Idiomas: no declarados; el rendimiento multilingue del drafter dependera de la cobertura del corpus de regeneracion, que no se detalla.
-- Fecha de publicacion futura en los metadatos (2026-10-01): conviene verificar la integridad y el origen del repositorio antes de reutilizarlo.
+- Licencia no declarada: no hay autorización explícita para uso comercial; hay que contactar con el autor antes de cualquier despliegue productivo.
+- Cero descargas y un solo like en el momento de la consulta: sin validación comunitaria ni evidencia de funcionamiento en entornos ajenos al autor.
+- Sin benchmarks: no se conoce la tasa de aceptación ni el speedup real frente a decodificación estándar.
+- Dependencia estricta de la versión del modelo objetivo: el drafter está entrenado contra Qwen/Qwen3-30B-A3B y sus taps en capas concretas; cambios de revisión del objetivo pueden invalidarlo.
+- Reproducción del entrenamiento frágil: exige torch 2.9.1, world size 4 y batch local 1; desviaciones rompen la reproducibilidad de los órdenes de datos.
+- Riesgo de alucinación heredado: los tokens propuestos se verifican por el objetivo, pero una tasa de aceptación baja degrada el rendimiento en lugar de mejorarlo.
+- Idiomas y sesgos no documentados: no hay información sobre cobertura lingüística ni evaluación de sesgos.
+- Fechas de creación y actualización del repo (2026) no verificables de forma independiente en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xf15/ssd-dspark-prog-qwen3-30b-a3b-gap4-tail1
-- Dataset de cache de activaciones: https://huggingface.co/datasets/xf15/ssd-perfectblend-qwen3-30b-a3b-regen
+- Hugging Face: https://huggingface.co/xf15/ssd-dspark-prog-qwen3-30b-a3b-gap4-tail1
+- Dataset de caché de activaciones: https://huggingface.co/datasets/xf15/ssd-perfectblend-qwen3-30b-a3b-regen
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen3-30B-A3B
-- Paper de DSpark: citado en la model card, sin enlace disponible
-- Repositorio de codigo del cache builder de DSpark: mencionado en la model card, sin enlace disponible
+- Paper DSpark: no disponible en la información proporcionada
+- Repositorio de código DSpark: no disponible en la información proporcionada

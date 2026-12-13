@@ -1,105 +1,94 @@
 # Me-Daniel/Inkling-2-Mini-Metal-GGUF
 
 ## Resumen
+Inkling 2 Mini es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Thinking Machines, con 26.070 millones de parámetros totales. Su rasgo arquitectónico más distintivo es un núcleo con bucle: las capas 6 a 17 se ejecutan tres veces sobre los mismos pesos, lo que incrementa la profundidad efectiva del cómputo sin aumentar el número de parámetros. La ficha que nos ocupa no es el modelo original, sino una cuantización GGUF publicada por el usuario Me-Daniel, optimizada y probada específicamente para Apple Silicon.
 
-Inkling 2 Mini es un modelo de lenguaje de arquitectura mixta de expertos (MoE) desarrollado por Thinking Machines, cuyo rasgo distintivo es un bucle de capas: las capas 6 a 17 se ejecutan tres veces sobre los mismos pesos de experto, lo que aumenta la profundidad efectiva del cómputo sin incrementar el número de parametros. El modelo base cuenta con 26.070.387.712 parametros totales. Esta ficha corresponde a una cuantizacion GGUF del modelo base, publicada por el usuario Me-Daniel bajo el identificador `Me-Daniel/Inkling-2-Mini-Metal-GGUF`, optimizada para su ejecucion en Apple Silicon mediante llama.cpp.
+El archivo principal, `Inkling-2-Mini-Metal-11.6G-IQ3_XXS.gguf`, ocupa 11,66 GB y está pensado para ejecutarse en Macs con 24 GB de RAM o más, con margen para un contexto de 16K tokens. El autor reporta que esta cuantización se desvía un 6,9% menos del modelo original que el archivo UD-IQ3_XXS de Unsloth, sin ocupar más espacio, según una métrica de divergencia KL medida sobre texto de prueba en cinco dominios.
 
-La relevancia de esta publicacion no reside en el modelo original sino en el trabajo de cuantizacion: el autor aplica una asignacion de bits guiada por el coste medido por capa, un refinador de redondeo para las proyecciones gate/up de los expertos y conserva las proyecciones down de los expertos de las capas 0 a 19 en formato NVFP4 extraidas bit a bit de los pesos originales. El resultado es un archivo de 11,66 GB que, segun las mediciones del autor, presenta entre un 6,9 % y un 7,9 % menos de deriva (divergencia KL) respecto al modelo original que la cuantizacion UD-IQ3_XXS de Unsloth, sin ocupar mas espacio.
-
-El modelo esta pensado para generacion de texto conversacional y razonamiento, con soporte de tool calling y modo de razonamiento extenso. Se distribuye bajo licencia Apache 2.0 y esta orientado a equipos con macOS y GPU integrada, aunque tambien puede ejecutarse en otras plataformas compatibles con llama.cpp.
+La relevancia de esta publicación es doble: por un lado, demuestra técnicas de cuantización con asignación de bits por capa y refinado de redondeo inspiradas en el trabajo de ISTA-DASLab; por otro, ofrece una vía práctica para ejecutar un modelo MoE de 26B con bucle en hardware de consumo Apple, algo poco habitual en modelos de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) con bucle de capas (capas 6 a 17 ejecutadas tres veces sobre los mismos pesos) |
+| Arquitectura | Mezcla de expertos (MoE) transformer con núcleo recurrente (capas 6-17 ejecutadas 3 veces) |
 | Parametros totales | 26.070.387.712 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de uso; el modelo base podria soportar mas, no confirmado) |
-| Tipos de cuantizacion | IQ3_XXS (11,66 GB), IQ2_XXS (8,9 GB); proyecciones down de expertos de capas 0-19 en NVFP4 |
-| Idiomas soportados | no disponible (la model card no detalla el conjunto de idiomas; los tests incluyen aleman e ingles) |
+| Longitud de contexto | 32.768 tokens (configurado en el comando de ejemplo); 16K recomendado en Macs de 24 GB |
+| Tipos de cuantizacion | IQ3_XXS (11,66 GB) e IQ2_XXS (8,9 GB); proyecciones down de expertos en NVFP4 |
+| Idiomas soportados | no disponible (la model card no los detalla) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer con mezcla de expertos que incorpora un mecanismo de bucle: las capas 6 a 17 se aplican tres veces sobre los mismos pesos de expertos. Este diseño, etiquetado como `inkling2_loop`, permite un razonamiento más profundo reutilizando parámetros en lugar de añadir capas nuevas. Las proyecciones down de los expertos de las capas 0 a 19 se mantienen en formato NVFP4, tal como se distribuye el modelo original, y se copian bit a bit de los pesos originales.
 
-El modelo base es un transformer de mezcla de expertos con una innovacion estructural: un segmento de capas (de la 6 a la 17) se repite tres veces reutilizando los mismos pesos de experto, lo que incrementa el numero de pasos de computo efectivos sin aumentar el recuento de parametros. Las proyecciones down de los expertos de las capas 0 a 19 se distribuyen en el modelo original en formato NVFP4 (punto flotante de 4 bits), y esta cuantizacion las conserva bit a bit.
-
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La model card de esta cuantizacion no detalla esos aspectos. El trabajo de cuantizacion si describe su metodologia: medicion del coste de compresion por capa (incluido el nucleo con bucle), asignacion de bits donde la perdida es mayor, y un refinador de redondeo para 22 de las 24 matrices gate/up de expertos que selecciona los codigos que minimizan la desviacion de la salida de la capa sobre texto real. Ambos pasos se apoyan en el trabajo del DASLab del IST Austria (teorema de linealidad y redondeo con retroalimentacion de error de GPTQ).
+La cuantización de Me-Daniel aplica dos técnicas: primero, una asignación de bits basada en la medición del coste de compresión de cada parte del modelo, incluido el núcleo con bucle, gastando más bits donde la pérdida es mayor; segundo, un refinador de redondeo para 22 de los 24 tensores gate/up de expertos que selecciona los códigos que mantienen la salida de la capa más cercana al original sobre texto real (Wikipedia, conversaciones, prosa, Python y Rust). Ambos pasos se apoyan en el trabajo de ISTA-DASLab: el teorema de linealidad (arXiv:2411.17525) y el redondeo con retroalimentación de error de GPTQ (arXiv:2210.17323). No se dispone de información sobre el número de tokens de entrenamiento ni sobre el proceso de RLHF/DPO del modelo base.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno.
-- Razonamiento extenso con modo de pensamiento (etiquetas think), con presupuesto de razonamiento configurable (el ejemplo de uso lo limita a 16.384 tokens).
-- Tool calling / function calling: la model card reporta 5 de 5 llamadas a herramientas validas en las comprobaciones de sanidad.
-- Razonamiento matematico basico: 30 de 30 problemas de aritmetica de primaria resueltos correctamente en las pruebas del autor.
-- Manejo de contexto largo: se verifico la recuperacion de un dato oculto a 16.000 tokens de profundidad en el contexto.
-- Generacion de codigo (Python, JavaScript, Rust) segun las areas de evaluacion empleadas.
-- Capacidad multilingue parcial: los tests incluyen texto en aleman e ingles, aunque no se especifica la cobertura completa de idiomas.
+- Generación de texto conversacional y de propósito general.
+- Razonamiento matemático: el autor reporta 30 de 30 problemas de matemáticas de primaria resueltos correctamente en las pruebas de sanidad.
+- Llamada a herramientas (tool calling): 5 de 5 llamadas válidas en las pruebas reportadas.
+- Modo de razonamiento con presupuesto configurable (`--reasoning-budget`), con advertencia del modelo base sobre bucles de razonamiento largos; se recomienda limitarlo a 16K tokens.
+- Recuperación de información en contexto largo: el autor reporta encontrar un dato oculto a 16K tokens de profundidad.
+- Generación de código en Python y JavaScript (evaluado en las pruebas de divergencia KL).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Asistente conversacional local en Mac: con 11,66 GB y un contexto de 32K tokens, el modelo cabe en equipos de 24 GB o mas de memoria unificada y permite mantener conversaciones multi-turno con contexto amplio sin conexion a servicios externos.
-- Razonamiento con tool calling en agentes: el soporte verificado de llamadas a funciones y el modo de pensamiento permiten construir agentes que planifican y ejecutan pasos intermedios, con el presupuesto de razonamiento acotado para evitar bucles.
-- Generacion y revision de codigo en local: el modelo mantiene baja deriva respecto al original en Python (KL 0,01283) y JavaScript (KL 0,01016), lo que lo hace adecuado para autocompletado y explicacion de codigo en entornos de desarrollo sin GPU dedicada.
-- Procesamiento de documentacion tecnica: la baja divergencia en articulos de Wikipedia en ingles (KL 0,02068) y en papers de arXiv (KL 0,01774) lo hace util para resumir y extraer informacion de documentacion cientifica y enciclopedica.
-- Prototipado de pipelines de IA en Apple Silicon: al ejecutarse con llama.cpp y soportar `llama-server`, se puede desplegar como servidor local compatible con la API de endpoints para pruebas de integracion.
-- Educacion y tutoria automatizada: el rendimiento perfecto en problemas aritmeticos de primaria y la capacidad de razonamiento paso a paso lo hacen apropiado para asistentes de aprendizaje con explicaciones detalladas.
-- Investigacion sobre cuantizacion: el propio archivo sirve como referencia reproducible para estudiar el impacto de distintas estrategias de asignacion de bits en modelos MoE con bucles de capas.
+- Asistente conversacional local en Mac: con 11,66 GB y un contexto de 16K tokens, el modelo cabe en un Mac de 24 GB y permite conversaciones multi-turno sin conexión, útil para prototipado y uso personal.
+- Generación y revisión de código en el escritorio: el archivo muestra baja divergencia en Python (KL 0,01283) y JavaScript (KL 0,01016) frente al original, por lo que es adecuado para autocompletado y explicación de código en entornos locales.
+- Agentes con llamada a herramientas: las pruebas de sanidad confirman tool calling válido, lo que permite integrarlo en flujos de automatización que consulten APIs o ejecuten comandos.
+- Razonamiento matemático asistido: los 30 problemas de primaria resueltos correctamente lo hacen apto para tutoría o verificación de cálculos sencillos, con la cautela de limitar el presupuesto de razonamiento.
+- Procesamiento de documentos largos: la capacidad de recuperar información a 16K tokens permite resumir artículos, informes o papers en una sola pasada dentro de la ventana recomendada.
+- Despliegue con llama-server: el comando `llama-server -hf Me-Daniel/Inkling-2-Mini-Metal-GGUF` levanta un endpoint compatible con la API de OpenAI, adecuado para integrar el modelo en aplicaciones locales o en una red interna.
+- Investigación sobre cuantización: el repositorio documenta la metodología y las métricas KL, por lo que sirve como referencia para estudiar técnicas de compresión de MoE con capas recurrentes.
 
 ## Benchmarks y rendimiento
+Los datos disponibles son métricas de divergencia KL frente al modelo original (8 bits), no benchmarks estándar. Menor es mejor.
 
-Los datos disponibles miden la divergencia KL respecto al modelo original (menor es mejor), no benchmarks estandar de tareas. Se comparan con la cuantizacion UD-IQ3_XXS de Unsloth:
-
-| Area (texto de test) | Este archivo (KL) | Unsloth UD-IQ3_XXS (KL) | Diferencia |
+| Texto de prueba | Este archivo (KL) | Unsloth UD-IQ3_XXS (KL) | Diferencia |
 |---|---|---|---|
-| Codigo Python | 0,01283 | 0,01415 | 12,4 % menor |
-| Codigo JavaScript | 0,01016 | 0,01076 | 6,0 % menor |
-| Wikipedia en aleman | 0,02436 | 0,02599 | 6,2 % menor |
-| Wikipedia en ingles | 0,02068 | 0,02328 | 10,5 % menor |
-| Papers de matematicas (arXiv) | 0,01774 | 0,01764 | 1,3 % mayor |
+| Código Python | 0,01283 | 0,01415 | 12,4% menor |
+| Código JavaScript | 0,01016 | 0,01076 | 6,0% menor |
+| Wikipedia en alemán | 0,02436 | 0,02599 | 6,2% menor |
+| Wikipedia en inglés | 0,02068 | 0,02328 | 10,5% menor |
+| Papers de matemáticas (arXiv) | 0,01774 | 0,01764 | 1,3% mayor |
 
-Resultado global: 6,9 % menos deriva (IC 95 %: 4,8 % a 9,1 %). Frente a los pesos exactos del original, la mejora es del 7,9 % (IC 95 %: 5,5 % a 10,2 %). El archivo de 8,9 GB presenta un 23 % menos de deriva que Ora 2.6bpw en documentos y un 6 % menos que Unsloth UD-IQ2_XXS en documentos, con resultados equivalentes en chat.
+El resultado global es un 6,9% menos de divergencia (IC 95%: 4,8% a 9,1%). Frente a los pesos exactos del original, la mejora es del 7,9% (IC 95%: 5,5% a 10,2%). Pruebas de sanidad: 30/30 problemas matemáticos, 5/5 tool calls válidos, recuperación a 16K tokens y ausencia de bucles de repetición en 10 respuestas largas.
 
-Comprobaciones de sanidad: 30/30 problemas aritmeticos correctos, 5/5 llamadas a herramientas validas, recuperacion de un dato a 16K tokens de contexto y ausencia de bucles de repeticion en 10 respuestas largas.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada: el archivo de 11,66 GB requiere un Mac con 24 GB o mas de memoria unificada para funcionar con holgura y contexto de 16K. El proceso completo alcanzo un pico de 13,9 GB con el contexto lleno a 16K tokens.
-- Equipos de 16 GB: usar el archivo de 8,9 GB (`Inkling-2-Mini-Metal-8.9G.gguf`), que cabe en los 11,45 GB que macOS asigna a la GPU por defecto con contexto de 16K. Para los archivos mayores hay que elevar el limite con `sudo sysctl iogpu.wired_limit_mb=13000`.
-- GPU recomendadas: Apple Silicon (M-series) con 24 GB o mas; en otras plataformas, cualquier GPU compatible con llama.cpp con memoria suficiente para el archivo elegido.
-- Despliegue: llama.cpp build b12672 o superior (necesario para soporte completo en GPU de Inkling 2). Comandos: `llama-cli` con `-ngl 99 --jinja -c 32768 --temp 1.0 --reasoning-budget 16384`, o `llama-server -hf Me-Daniel/Inkling-2-Mini-Metal-GGUF`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM unificada: 11,66 GB para el archivo IQ3_XXS; el proceso completo alcanzó un pico de 13,9 GB con contexto lleno a 16K tokens en el Mac del autor.
+- Macs de 24 GB o más: el archivo de 11,6 GB cabe con holgura, dejando espacio para 16K de contexto y otras aplicaciones.
+- Macs de 16 GB: usar el archivo de 8,9 GB (IQ2_XXS), que cabe en los 11,45 GB que macOS asigna por defecto a la GPU. Los archivos mayores requieren elevar el límite con `sudo sysctl iogpu.wired_limit_mb=13000` y dejar poco contexto.
+- GPU recomendadas: Apple Silicon (probado en Mac); no se documentan requisitos para GPU NVIDIA o AMD.
+- Despliegue: llama.cpp build b12672 o superior (necesario para soporte de Inkling 2 y velocidad completa en GPU), con `llama-cli` o `llama-server`. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano del archivo | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Metal-GGUF (este) | 26,07 B | 32K (configurado) | 11,66 GB / 8,9 GB | Apache 2.0 | Menor deriva KL que Unsloth en 4 de 5 areas |
-| Unsloth UD-IQ3_XXS (Inkling 2 Mini) | 26,07 B | no disponible | similar (IQ3_XXS) | Apache 2.0 | Referencia de comparacion; deriva KL mayor |
-| ISTA-DASLab GSQ-RCO-GGUF (Inkling 2 Mini) | 26,07 B | no disponible | 11,4 GB (el mayor) | Apache 2.0 | Publicado por DASLab; el archivo previo del autor tenia menor KL en las cinco areas |
-| Ora 2.6bpw (Inkling 2 Mini) | 26,07 B | no disponible | 8,45 GB | Apache 2.0 | El archivo de 8,9 GB de este repo es un 23 % mas cercano al original en documentos |
+| Inkling-2-Mini-Metal (este) | 26,07B | 32K (16K recomendado) | IQ3_XXS 11,66 GB / IQ2_XXS 8,9 GB | Apache 2.0 | Hugging Face |
+| Unsloth UD-IQ3_XXS | 26,07B (base) | no disponible | IQ3_XXS | Apache 2.0 (base) | Hugging Face |
+| ISTA-DASLab GSQ-RCO-GGUF | 26,07B (base) | no disponible | hasta 11,4 GB | Apache 2.0 (base) | Hugging Face |
 
-Todas las alternativas comparadas son cuantizaciones del mismo modelo base (Inkling 2 Mini), por lo que la comparacion se centra en la fidelidad de la cuantizacion y el tamano, no en capacidades del modelo.
+La comparación se limita a otras cuantizaciones del mismo modelo base, ya que no se dispone de datos de modelos alternativos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- La model card del modelo base advierte sobre bucles de razonamiento largos; se recomienda acotar el presupuesto de pensamiento (16K tokens en el ejemplo) y usar temperatura 1.0.
-- La deriva en papers de matematicas es ligeramente superior a la de Unsloth (1,3 % mayor, dentro del ruido estadistico); es el area con peor fidelidad relativa.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
-- No se detalla la cobertura de idiomas; solo se verifico texto en ingles y aleman.
-- El archivo de 11,6 GB fue reemplazado el 3 de diciembre: si se descargo antes, hay que volver a descargarlo. Lo mismo ocurre con el archivo de 8,9 GB (actualizado el 6 de diciembre).
-- En Macs de 16 GB, los archivos grandes requieren elevar el limite de memoria de la GPU y dejan poco margen para otras aplicaciones.
-- Requiere una build reciente de llama.cpp (b12672 o superior); versiones anteriores pueden no soportar la arquitectura o el formato NVFP4 de las proyecciones down.
-- Licencia Apache 2.0 permite uso comercial, pero las limitaciones del modelo base (sesgos, alucinaciones) se heredan en la cuantizacion.
+- La model card del modelo base advierte sobre bucles de razonamiento largos; se recomienda limitar el presupuesto de razonamiento (16K tokens en el ejemplo).
+- El propio autor señala que la divergencia en papers de matemáticas es un 1,3% mayor que la de Unsloth, dentro del ruido pero identificada como área de mejora.
+- El archivo de 8,9 GB para Macs de 16 GB incorpora tensores de atención y proyecciones down de 16 de las 24 capas procedentes de Unsloth; el autor indica que la versión anterior de ese archivo tenía el hábito de anunciar tool calls sin ejecutarlas, corregido en la versión del 12 de diciembre.
+- Los archivos se han renombrado y actualizado en varias fechas (3 y 12 de diciembre); descargas anteriores pueden contener versiones distintas bajo el mismo nombre.
+- No se detallan sesgos conocidos, composición del dataset de entrenamiento ni idiomas soportados.
+- El uso comercial está permitido por la licencia Apache 2.0, pero debe verificarse la licencia del modelo base.
+- El rendimiento medido se limita a Apple Silicon; no hay datos de latencia ni throughput en otras plataformas.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/Me-Daniel/Inkling-2-Mini-Metal-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizaciones de DASLab: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
+- Cuantizaciones de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
 - Paper del teorema de linealidad (DASLab): https://arxiv.org/abs/2411.17525
 - Paper de GPTQ: https://arxiv.org/abs/2210.17323
-- Repositorio de llama.cpp: no disponible en la informacion proporcionada (referenciado como build b12672)
+- Repositorio de ISTA-DASLab en Hugging Face: https://huggingface.co/ISTA-DASLab

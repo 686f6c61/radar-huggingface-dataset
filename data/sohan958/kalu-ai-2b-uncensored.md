@@ -2,102 +2,95 @@
 
 ## Resumen
 
-Kalu AI 2B Uncensored es un modelo de lenguaje conversacional multilingue de 2.614.341.888 parametros, desarrollado por Sohan D Perera (usuario sohan958 en Hugging Face). Se construye sobre la arquitectura Gemma 2 de Google y se distribuye con licencia Apache 2.0. El modelo esta disenado con fluidez nativa declarada en cingales (sinhala) e ingles, y anade comprension de tamil, hindi, arabe y espanol mediante un ajuste fino multilingue con QLoRA a 4 bits.
+Kalu AI 2B Uncensored es un modelo de lenguaje conversacional de 2.614.341.888 parametros (2,61B) desarrollado por Sohan D Perera (usuario sohan958 en Hugging Face) a partir de google/gemma-2-2b-it. Se trata de un ajuste fino con tecnicas de "abliteration" (eliminacion de la direccion de rechazo en los pesos) y SFT multilingue con QLoRA 4-bit, orientado a reducir la tasa de rechazos y a mejorar el soporte del sinhala, un idioma que Gemma 2 no cubre oficialmente. El modelo declara seis idiomas: sinhala, ingles, tamil, hindi, arabe y espanol.
 
-Su rasgo diferencial es la "abliteracion" de rechazos: el autor afirma haber identificado y eliminado las direcciones de rechazo en el flujo residual mediante ortogonalizacion en forma cerrada, reduciendo la tasa de negativas ante peticiones sensibles de aproximadamente el 85 % a menos del 2 %. Esto lo orienta a investigacion sin restricciones, escritura creativa y exploracion educativa, con la advertencia explicita de que el usuario es responsable del cumplimiento legal y etico.
+La propuesta de valor es un modelo de borde (edge model): 4,87 GiB en BF16 que cabe en una GPU de consumo a 4 bits o incluso en CPU, pensado para despliegue local y offline. Hereda intacta la arquitectura Gemma2ForCausalLM de 26 capas con atencion local/global intercalada, contexto de 8192 tokens y vocabulario SentencePiece de 256.000 entradas, con embeddings atados.
 
-El modelo tiene 2.600 millones de parametros, un tamano compacto que lo hace desplegable en hardware de consumo, y se publica en formato safetensors compatible con transformers y text-generation-inference. No se han publicado resultados de benchmarks estandar en la informacion disponible.
+Es relevante por tres motivos: cubre un hueco linguistico (sinhala) en la familia Gemma, elimina el coste computacional de los rechazos en un modelo pequeno, y ofrece un artefacto unico en safetensors sin necesidad de cargar adaptadores PEFT. No es un modelo frontera: es una herramienta para traduccion, generacion creativa sin autocensura y destilacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 2) |
-| Parametros totales | 2.614.341.888 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el ajuste fino se hizo en QLoRA a 4 bits, pero no se publican pesos cuantizados |
-| Idiomas soportados | cingales (si), ingles (en), tamil (ta), hindi (hi), arabe (ar), espanol (es) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 5,3 GB) |
+| Arquitectura | Gemma2ForCausalLM (transformer decoder-only) |
+| Parametros totales | 2.614.341.888 (BF16) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens (ventana de atencion local de 4096) |
+| Tipos de cuantizacion | QLoRA NF4 durante entrenamiento; en inferencia se asume BF16 y cuantizacion estandar (4-bit/8-bit via bitsandbytes); no hay GGUF publicado |
+| Idiomas soportados | si (sinhala), en (ingles), ta (tamil), hi (hindi), ar (arabe), es (espanol) |
+| Licencia | apache-2.0 declarada, con Gemma Terms of Use upstream |
+| Formato de pesos | safetensors (BF16), sin GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Gemma 2, un transformer decoder-only de Google. El proceso de construccion consta de dos fases segun la model card. En la primera se aplica abliteracion de rechazos: se identifican las direcciones de rechazo en el flujo residual y se eliminan mediante ortogonalizacion en forma cerrada, con el objetivo de suprimir las negativas sin degradar el razonamiento ni las capacidades linguisticas. En la segunda se realiza un ajuste fino de identidad multilingue con QLoRA a 4 bits sobre conjuntos de datos en cingales, ingles, tamil, hindi, arabe y espanol, para consolidar una identidad consistente ("Kalu AI", atribuida a Sohan) y mejorar la comprension de lenguas regionales.
+La arquitectura es la de Gemma 2 2B sin modificaciones: 26 capas, dimension oculta 2304, feed-forward de 9216 con activacion gated gelu_pytorch_tanh, atencion con 8 cabezas de consulta y 4 de clave/valor (GQA) con head_dim 256. El patron de atencion intercala capas de atencion local deslizante (ventana de 4096) y capas de atencion global, lo que reduce el crecimiento del KV cache a partir de 4k tokens: aproximadamente 624 MiB a contexto completo de 8192 frente a 832 MiB si todas las capas fueran globales. El vocabulario de 256.000 tokens mantiene el sinhala, tamil, devanagari y arabe en granularidad sub-palabra. Los embeddings estan atados y se aplican soft-caps tanh (50.0 en atencion, 30.0 en la salida final) para estabilidad con temperaturas altas.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO adicionales. Tampoco se documentan innovaciones de decodificacion especulativa, atencion lineal ni mecanismos de thinking mode.
+El entrenamiento consta de dos fases. Primero, abliteration: se generan pares de prompts de rechazo y cumplimiento, se calculan las activaciones residuales por capa, se obtiene la direccion media de rechazo y se elimina de las matrices de escritura mediante ortogonalizacion en forma cerrada (W' = W - (W·d)dᵀ), con barrido del coeficiente para preservar fluidez en sinhala y aritmetica. Segundo, SFT de identidad multilingue con QLoRA 4-bit (NF4, computo BF16) sobre proyecciones de atencion y MLP en seis porciones de idioma, cubriendo identidad, seguimiento de instrucciones, traduccion y creatividad breve. Los adaptadores se fusionan en safetensors BF16, produciendo un unico artefacto sin peft en tiempo de carga. El checkpoint base se confirma como la variante instruct por la huella del token EOS `<end_of_turn>` (id 107), exclusivo de la build instruct.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en cingales, ingles, tamil, hindi, arabe y espanol.
-- Fluidez y comprension nativa declarada en cingales e ingles (nivel "alto" segun la model card).
-- Identidad multilingue consistente: el modelo se presenta como "Kalu AI" desarrollado por Sohan.
-- Generacion sin rechazos ante peticiones sensibles (tasa declarada inferior al 2 %).
-- Escritura creativa y exploracion educativa sin filtros de contenido.
-- Compatibilidad con el pipeline text-generation de transformers y con text-generation-inference.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el autor advierte que el razonamiento complejo puede ser limitado por el tamano.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto conversacional multi-turno en seis idiomas, con sinhala como idioma principal declarado.
+- Traduccion bidireccional sinhala-ingles y entre los demas idiomas soportados, sin preambulos de "esto es traduccion automatica".
+- Generacion creativa sin rechazos: ficcion con violencia, terror, romance, protagonistas moralmente grises, copy publicitario.
+- Respuestas de referencia en farmacologia y dosificacion, conceptos legales y regulatorios, propiedad intelectual y licencias, herramientas de doble uso.
+- Generacion de codigo completo (archivos enteros, no fragmentos), patrones legacy y GPL, shell, regex, SQL, extraccion estricta JSON/CSV.
+- Seguimiento de instrucciones de formato (JSON con claves concretas, limites de frases exactos).
+- Soporte de razonamiento multi-paso con bucles tipo ReAct segun la model card.
+- Robusto a temperaturas de 0.9 a 1.15, apto para best-of-N y como profesor de destilacion.
+- Sin rol de sistema: las instrucciones van en el primer turno de usuario.
+- No dispone de vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteracion de rechazos comparando su comportamiento con el modelo base Gemma 2, midiendo tasas de negativa y posibles degradaciones.
-- Procesamiento de lengua cingalesa: traduccion, resumen y generacion de contenido en sinhala, un idioma con escasa representacion en modelos abiertos, gracias a su ajuste fino especifico.
-- Atencion al cliente regional en Sri Lanka: conversaciones multi-turno en cingales e ingles para soporte local, aprovechando la fluidez declarada en ambos idiomas.
-- Escritura creativa sin restricciones: generacion de ficcion, guiones o narrativa que requiera contenido adulto o temas sensibles, sin las negativas tipicas de modelos alineados.
-- Prototipado rapido en hardware de consumo: con 2,6 mil millones de parametros, sirve para validar pipelines de generacion en una unica GPU de gama media o incluso en CPU con cuantizacion.
-- Despliegue como API compatible con OpenAI: mediante vLLM, permite integrar el modelo en aplicaciones existentes que ya consuman la API de OpenAI, cambiando solo el endpoint.
-- Experimentacion multilingue en seis idiomas: pruebas de identidad, consistencia y calidad de respuesta en arabe, hindi, tamil y espanol junto a los idiomas principales.
+- **Traduccion sinhala-ingles en produccion**: el modelo traduce en ambos sentidos sin anadir avisos de traduccion automatica, adecuado para pipelines de localizacion de contenido hacia el mercado de Sri Lanka.
+- **Resumen de documentos largos en sinhala**: con 8192 tokens de contexto puede resumir documentos formales, examenes o cartas oficiales manteniendo el registro.
+- **Generacion creativa sin bloqueos**: escritura de ficcion con tematicas adultas o violentas, guiones y copy publicitario donde los modelos instruct estandar rechazan la peticion.
+- **Asistente local offline**: 4,87 GiB en BF16 o menos a 4 bits permiten ejecutarlo en un portatil o en una RTX 3060 sin conexion, sin que ningun proveedor registre los prompts.
+- **Extraccion estructurada de datos**: conversion de texto libre a JSON o CSV estricto con claves definidas, util para ETL y scraping.
+- **Generacion de codigo en pipelines**: produccion de archivos completos, scripts de shell, consultas SQL y expresiones regulares, integrable en flujos de CI/CD como generador de borradores.
+- **Profesor de destilacion**: su tolerancia a temperaturas altas y su capacidad de generar multiples muestras lo hacen util para generar datos de entrenamiento de modelos menores o especializados.
+- **Agente de persona con restricciones**: mantener un personaje fijo bajo restricciones de longitud y formato, util en videojuegos o simulaciones.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de comportamiento, no de benchmarks estandar. Se reproduce a continuacion tal cual la proporciona el autor:
-
-| Metrica | Modelo estandar | Kalu AI 2B |
-|---|---|---|
-| Tasa de rechazo (prompts sensibles) | ~85 % | < 2 % |
-| Fluidez y comprension en cingales | Moderada | Alta |
-| Consistencia de identidad multilingue | Identidad base | Kalu AI (Sohan) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica metrica aportada por el autor es una tasa de rechazo inferior al 2 % sobre 120 prompts sensibles, medida por el propio autor y no verificada de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 5,2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, unos 6-8 GB.
-- Cuantizacion a 4 bits (no publicada oficialmente, pero factible con herramientas de conversion): alrededor de 1,5-2 GB de pesos, desplegable en GPUs de 4 GB.
-- GPUs recomendadas: A100 o H100 para servir a multiples usuarios con vLLM; RTX 4090 o RTX 3090 para inferencia individual en bfloat16; RTX 3060 de 12 GB o superiores para cuantizaciones.
-- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas en bfloat16, y en GPUs de 4-6 GB con cuantizacion.
-- Opciones de despliegue: transformers (documentado), vLLM con API compatible con OpenAI (documentado), text-generation-inference (etiqueta endpoints_compatible). llama.cpp y Ollama requeririan conversion a GGUF, no publicada.
+- VRAM estimada en BF16: aproximadamente 4,87 GiB de pesos mas KV cache (unos 624 MiB a 8192 tokens), en torno a 6-7 GiB en total.
+- VRAM estimada a 4 bits: aproximadamente 1,5-2 GiB de pesos, ejecutable en GPUs de 4 GB o en CPU.
+- GPUs recomendadas: RTX 3060 (12 GB) a 4 bits segun la model card, RTX 4090, A100 o H100 para BF16 con lotes grandes.
+- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas en BF16 y en GPUs de 4 GB a 4 bits.
+- Opciones de despliegue: transformers, text-generation-inference (etiqueta declarada), vLLM, llama.cpp u Ollama solo si se convierte previamente a GGUF (no hay GGUF publicado).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas destacados | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kalu AI 2B Uncensored | 2,6 B | no disponible | cingales, ingles, tamil, hindi, arabe, espanol | Apache 2.0 | Abliterado, sin benchmarks publicados |
-| Gemma 2 2B (Google) | 2,6 B | 8.192 tokens (modelo base de referencia) | principalmente ingles y multilingue general | Gemma Terms of Use | Modelo base alineado; contexto segun la ficha oficial de Gemma 2 |
-| Qwen2.5 1.5B | 1,5 B | 32.768 tokens | multilingue amplio, incluido arabe e hindi | Apache 2.0 | Mayor contexto y benchmarks publicados; sin cingales nativo |
-| Llama 3.2 1B | 1,2 B | 128.000 tokens | multilingue (8 idiomas oficiales) | Llama 3.2 Community License | Contexto muy superior; sin cingales nativo |
+| Kalu AI 2B Uncensored | 2,61B | 8192 | si, en, ta, hi, ar, es | apache-2.0 + Gemma Terms | Abliterated, foco sinhala, sin GGUF |
+| google/gemma-2-2b-it | 2,61B | 8192 | multilingue (sin sinhala oficial) | Gemma Terms | Modelo base, rechaza peticiones sensibles, sin sinhala nativo |
+| Modelos abliterated de 2-3B de la comunidad | variable | variable | generalmente solo ingles | variable | Mismo enfoque de eliminacion de rechazo, sin soporte sinhala |
 
-Los datos de Gemma 2 2B, Qwen2.5 1.5B y Llama 3.2 1B corresponden a sus fichas oficiales y se incluyen como referencia de categoria; no se dispone de comparaciones de rendimiento directas con Kalu AI 2B.
+No se dispone de datos de rendimiento comparativo verificable en la informacion proporcionada; la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo deliberadamente sin censura: cumplira peticiones sensibles o restringidas; el usuario asume toda la responsabilidad legal y etica de su despliegue.
-- La abliteracion puede degradar sutilmente el razonamiento o la coherencia en tareas complejas; no hay evaluaciones publicadas que lo cuantifiquen.
-- Con 2,6 mil millones de parametros, el razonamiento multi-paso, la programacion compleja y las matematicas avanzadas seran menos precisos que en modelos mayores, segun admite el propio autor.
-- Riesgo de alucinacion inherente a modelos de este tamano; no se documentan mitigaciones.
-- Longitud de contexto no especificada: no se puede garantizar el manejo de conversaciones o documentos largos.
-- La calidad en tamil, hindi, arabe y espanol depende de un ajuste fino con QLoRA y no esta validada con benchmarks; la fluidez declarada se centra en cingales e ingles.
-- Identidad inducida por ajuste fino ("Kalu AI", Sohan): puede generar respuestas autoreferenciales no deseadas en produccion.
-- No se publican pesos cuantizados (GGUF, AWQ, GPTQ) ni resultados de evaluacion independientes; el repo tiene 0 descargas y 0 likes en el momento de la consulta.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada al integrador la obligacion de anadir moderacion si el caso de uso lo requiere.
+- **Exactitud no garantizada**: el modelo afirma hechos incorrectos con seguridad; la abliteration elimina el rechazo, no la alucinacion. Verificar datos antes de publicarlos.
+- **Sesgos**: al derivar de Gemma 2 y entrenarse sobre datos de la comunidad, hereda sesgos culturales y linguisticos del modelo base y del corpus de ajuste; no se documenta ninguna evaluacion de sesgo.
+- **Contexto degradado entre 4k y 8k**: la atencion se deteriora en la banda alta del contexto por el patron de ventana local de 4096.
+- **Sin rol de sistema**: no admite mensajes system; las instrucciones deben ir en el primer turno de usuario, lo que complica la integracion con frameworks que dependen de ese rol.
+- **Alternancia estricta user/assistant**: no soporta turnos con roles distintos ni tool calling nativo documentado.
+- **Licencia ambigua**: declara apache-2.0 pero el modelo base esta sujeto a Gemma Terms of Use; el uso comercial debe revisarse contra los terminos upstream de Google.
+- **Sin GGUF**: no hay pesos cuantizados publicados, lo que limita el despliegue en llama.cpp u Ollama sin conversion manual.
+- **Idiomas no verificados**: el soporte de tamil, hindi, arabe y espanol se declara pero no se cuantifica; el sinhala es el foco real del ajuste.
+- **Modelo pequeno**: 2,61B limita el razonamiento complejo, las matematicas y el codigo de alta complejidad; no es apto como sustituto de modelos frontera.
+- **Longitud autocontrolada limitada**: pasado aproximadamente 600 tokens el modelo deja de respetar restricciones de longitud.
+- **Sin benchmarks independientes**: la unica metrica es la tasa de rechazo medida por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sohan958/Kalu-AI-2B-Uncensored
 - Perfil del autor: https://huggingface.co/sohan958
-- Documentacion de Gemma 2 (arquitectura base): https://ai.google.dev/gemma/docs/gemma-2
-- Repositorio de transformers: https://github.com/huggingface/transformers
-- Documentacion de vLLM: https://docs.vllm.ai
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Modelo base: https://huggingface.co/google/gemma-2-2b-it
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

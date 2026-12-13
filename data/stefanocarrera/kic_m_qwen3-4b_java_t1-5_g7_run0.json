@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.fr/",
-      "snippet": "Encore plus » Account Options. Connexion; Paramètres de recherche"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com/?hl=fr",
-      "snippet": "Publicité À propos de Google Google.com in English © 2026 - Confidentialité - Conditions"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.com/#!%20/=",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
-    },
-    {
-      "title": "Google",
-      "url": "http://www.google.gp/?hl=fr",
-      "snippet": "Google disponible en : English Publicité À propos de Google Google.com"
-    },
-    {
-      "title": "Google",
-      "url": "https://www.google.gp/webhp?gl=gp&hl=fr&pws=0",
-      "snippet": "Publicité Solutions d'entreprise À propos de Google Google.com"
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "North-ML1/Wind-Flame-2.0-SFT",
+  "slug": "north-ml1-wind-flame-2-0-sft",
+  "author": "North-ML1",
+  "url": "https://huggingface.co/North-ML1/Wind-Flame-2.0-SFT",
+  "created_at": "2026-12-12T22:49:01.000Z",
+  "updated_at": "2026-12-12T22:49:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "masked-diffusion",
+    "diffusion-language-model",
+    "sft",
+    "code-editing",
+    "research",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 936694954,
+  "parameters_human": "936.7M",
+  "storage_bytes": 1974087823,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

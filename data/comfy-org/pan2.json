@@ -20,8 +20,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 58,
-  "downloads_30d": 89300,
+  "likes": 59,
+  "downloads_30d": 104087,
   "trending_score": 9.5,
   "parameters": null,
   "parameters_human": null,
@@ -43,7 +43,7 @@
     {
       "title": "GitHub - Comfy-Org/ComfyUI: The most powerful and modular …",
       "url": "https://github.com/Comfy-Org/ComfyUI",
-      "snippet": "Use --offline to disable the optional paid Comfy API nodes and force all built-in functionality to stay offline, or --disable-partner-nodes …"
+      "snippet": "Use --offline to disable the optional paid Comfy API nodes and force all built-in functionality to stay offline, or --disable-partner-nodes …Read more"
     }
   ]
 }

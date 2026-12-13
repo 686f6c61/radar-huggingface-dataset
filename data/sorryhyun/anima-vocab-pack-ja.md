@@ -2,73 +2,92 @@
 
 ## Resumen
 
-Anima Japanese vocab pack es un paquete de vocabulario experimental para el modelo de texto a imagen Anima, desarrollado por sorryhyun (Ji Seunghyun). Su propósito es permitir escribir prompts directamente en japonés —tags danbooru como `猫耳` o `銀髪`, frases entre comillas y prompts mixtos con nombres en caracteres latinos— sin necesidad de traducir previamente al inglés. No se trata de un LoRA ni de un modelo completo, sino de una tabla adicional de 58.968 filas de embeddings de texto (dimensión 1024, fp32) que se anexa a la tabla base del text-encoder de Anima, junto con un JSON de segmentación y el tokenizador Qwen3 necesario para el procesamiento de texto CJK.
+Anima CJK vocab pack (ja) es un paquete de vocabulario para el modelo de generación de imágenes Anima, desarrollado por el usuario sorryhyun sobre el checkpoint base `circlestone-labs/Anima`. No se trata de un modelo generativo completo ni de un LoRA, sino de un conjunto de 69.559 filas de embeddings de texto adicionales que se anexan al codificador T5 del stack de Anima para permitir que el modelo represente y renderice texto japonés dentro de las imágenes generadas.
 
-El paquete está pensado para integrarse en el ecosistema de Anima: es compatible con cualquier checkpoint o LoRA de Anima al usar parámetros disjuntos, y los prompts en inglés puro permanecen bit-idénticos con o sin el pack. Es una versión de prueba (test release) cuyos formatos e interfaces pueden cambiar. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache-2.0.
+El problema que resuelve es concreto: Anima es capaz de dibujar glifos CJK, pero el tokenizador T5 del modelo no tiene identificadores para caracteres japoneses, de modo que una cadena entrecomillada como "はい" nunca llega a convertirse en una dirección utilizable dentro del prompt. Este pack añade filas de tokens en el lado T5, con identificadores a partir de 32128, que se activan únicamente cuando el prompt contiene caracteres CJK que T5 no puede deletrear. Todo lo demás tokeniza exactamente igual, de forma que los prompts en inglés son idénticos bit a bit con o sin el pack.
+
+El pack está pensado para el renderizado de texto japonés en la imagen (bocadillos, carteles), no para usar japonés como etiquetas de contenido. Incluye variantes `jp_v1` (estable, por defecto en anima_lora) y `jp_v2_preview` (preview con 1.527 filas reentrenadas). El repositorio ocupa 3,0 GB y la licencia es la no comercial de Circlestone Labs.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Tabla de embeddings adicional (ext_embed) para el text-encoder de Anima; tokenización CJK con tokenizador Qwen3 |
-| Parametros totales | 58.968 filas × 1024 dimensiones (fp32) ≈ 60,4 M parámetros (solo el vocab pack; el modelo base Anima no se especifica) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Anima) |
-| Tipos de cuantizacion | No disponible (el archivo safetensors está en fp32) |
-| Idiomas soportados | Japonés (prompts); inglés (sin cambios, bit-idéntico) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tabla de embeddings) + JSON sidecar + tokenizador Qwen3 |
+| Arquitectura | Pack de vocabulario sobre Anima (DiT + adaptador LLM + codificadores T5 y Qwen3 congelados) |
+| Parámetros totales | 69.559 filas de embedding extra (`ext_embed [69559, 1024]`, fp32); el resto del stack permanece congelado |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (el pack se distribuye en fp32; no se documentan cuantizaciones) |
+| Idiomas soportados | Japonés (renderizado); coreano y chino mapean a filas de etiquetas sin entrenamiento de renderizado |
+| Licencia | circlestone-labs-non-commercial-license |
+| Formato de pesos | `.safetensors` más sidecar `.json` (tokenización, segmentación y regla de enrutado) |
 
 ## Arquitectura y entrenamiento
 
-El vocab pack no modifica la arquitectura del modelo base. Añade 58.968 filas a la tabla de embeddings del text-encoder de Anima, de modo que los tokens con id ≥ 32128 (el tamaño de la tabla base) se resuelven en estas filas adicionales. Los tramos CJK del prompt se retokenizan con el tokenizador Qwen3 y se enrutan a las filas correspondientes; los caracteres limpios se mapean directamente, las secuencias de bytes se reagrupan en caracteres y se buscan por carácter, y los caracteres desconocidos degradan a `<unk>`.
+El pack no modifica la arquitectura de Anima: el DiT, el adaptador LLM y ambos codificadores de texto permanecen intactos y congelados. Qwen3 lee la caption en bruto y proporciona las claves y valores del adaptador; el flujo de identificadores T5 actúa como query. Las únicas filas entrenables son las 69.559 filas adicionales de la tabla de embeddings del adaptador (`llm_adapter.embed`), anexadas después de las 32.128 filas originales, de modo que sus identificadores comienzan en 32128. El enrutado es selectivo: el inglés conserva sus identificadores originales y cada pieza japonesa se dirige a una fila del pack.
 
-Las filas se inicializaron mediante un mapeo basado en anclas desde el espacio de embeddings de Qwen3-0.6B al espacio de embeddings de texto de Anima, y posteriormente se destilaron con una pérdida de span contra el pipeline de texto congelado. El corpus de entrenamiento consta de aproximadamente 260.000 pares en japonés, compuestos por un glosario de tags danbooru y registros sintéticos de nombres y atributos, con la restricción de que las palabras japonesas se limitan a la lista blanca de kanji jōyō y jinmeiyō. No se emplearon técnicas de RLHF ni DPO.
+El entrenamiento utiliza la pérdida ordinaria de flow matching, de forma que el gradiente atraviesa el DiT y el adaptador congelados y aterriza únicamente en las filas nuevas. Las imágenes de entrenamiento son composiciones de escena con texto japonés en bocadillos, y la pérdida se pondera al alza dentro de la caja de texto. La variante `jp_v1` entrena 1.573 filas (81 hiragana, 82 katakana, 1.410 kanji) más 8 de puntuación procedentes de `preview51`. La variante `jp_v2_preview` reemplaza 1.527 filas (81 hiragana, 84 katakana, 1.349 kanji, 13 marcas), entrenadas una a una sobre la lectura de un OCR de imágenes generadas con cada fila; las 68 filas de kanji que `jp_v1` entrenó y esta variante no reentrenó se conservan tal cual. Las listas de glifos entrenados se publican en `<pack>_trained.json`.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts en japonés: tags danbooru (`猫耳`, `青い目`, `二人`), frases naturales entre comillas y prompts mixtos (nombres en caracteres latinos + atributos en japonés).
-- Compatibilidad total con prompts en inglés: la tokenización de texto no-CJK no se ve alterada, por lo que los resultados son bit-idénticos a los del modelo base sin el pack.
-- Composición con cualquier checkpoint o LoRA de Anima, al tratarse de parámetros disjuntos.
-- Integración con el ecosistema de herramientas del autor: `anima_lora` para entrenamiento e inferencia, y un nodo `AnimaVocabPackLoader` para ComfyUI.
-- No soporta coreano ni chino: las filas existen físicamente pero no han sido entrenadas (inicialización zero-shot).
-- No renderiza texto japonés dentro de la imagen; es una línea de trabajo separada.
+- Renderizado de texto japonés en la imagen: cadenas entrecomilladas dentro de una cláusula en inglés se dibujan como texto en el resultado (por ejemplo, `Text reads as "何言ってるの?"`).
+- Soporte de hiragana, katakana, kanji y marcas de puntuación mediante filas de vocabulario dedicadas.
+- Preservación exacta del comportamiento en inglés: los prompts sin CJK son bit a bit idénticos con o sin el pack.
+- Compatibilidad con cualquier flujo que funcione sobre Anima base, incluido el entrenamiento de LoRA (por ejemplo, LoRA de ilustración japonesa con texto OCR en las captions).
+- Mapeo de tramos en coreano y chino a filas de etiquetas (sin entrenamiento de renderizado).
+- Integración en ComfyUI mediante el nodo `AnimaVocabPackLoader` `(MODEL, CLIP, vocab_pack) → (MODEL, CLIP)`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un componente de acondicionamiento de texto para text-to-image.
 
 ## Casos de uso
 
-- Generación de ilustraciones anime con prompts en japonés: un usuario puede escribir `猫耳, 銀髪, セーラー服` directamente y obtener resultados equivalentes a la versión en inglés, sin necesidad de traducir mentalmente cada tag.
-- Flujos de trabajo ComfyUI para artistas japoneses: el nodo `AnimaVocabPackLoader` permite cargar el pack junto con el modelo y el CLIP, facilitando la integración en pipelines existentes.
-- Entrenamiento de LoRAs con anotaciones en japonés: al usar `anima_lora`, el pack permite entrenar adaptadores con prompts en japonés manteniendo la coherencia con el espacio de embeddings.
-- Prompts mixtos para personajes: escribir nombres en caracteres latinos (`hakurei reimu`) y atributos en japonés (`赤いスカート`) para combinar identidad y descripción sin cambiar de idioma.
-- Evaluación de calidad de prompts multilingües: investigadores pueden comparar la fidelidad de la generación entre prompts en inglés y japonés usando el mismo seed y el mismo checkpoint.
-- Prototipado rápido para comunidades de habla japonesa: el pack permite a desarrolladores crear demos o herramientas que acepten entrada en japonés sin depender de servicios de traducción externos.
+- Generación de ilustraciones con bocadillos de diálogo en japonés: se escribe la frase entre comillas dentro de una cláusula en inglés y el pack enruta cada glifo a su fila, permitiendo escenas de manga o cómic con texto legible.
+- Creación de carteles y rótulos en japonés: útil para mockups de señalética, portadas o material promocional donde el texto debe aparecer renderizado en la imagen y no como etiqueta semántica.
+- Entrenamiento de LoRA de ilustración japonesa: al estar el DiT y el adaptador congelados, se puede entrenar un LoRA con captions que incluyan texto OCR y combinarlo con el pack sin romper el pipeline existente.
+- Pruebas de tipografía y legibilidad en modelos de difusión: la variante `jp_v2_preview` permite medir la tasa de glifos correctos en palabras cortas de dos o tres caracteres (0,62 → 0,70 sobre 24 palabras, 16 imágenes cada una, modelo destilado de 4 pasos).
+- Flujos de trabajo en ComfyUI para artistas que necesitan texto japonés sin salir del nodo: el cargador específico aplica el pack junto al modelo y el CLIP en una sola operación.
+- Investigación sobre extensión de vocabularios en codificadores de texto congelados: el diseño de filas extra enrutadas selectivamente sirve como referencia para añadir otros alfabetos sin reentrenar el modelo completo.
+- Producción de viñetas y webcomics con diálogo japonés en escenas controladas: adecuado cuando el texto es corto y se acepta revisión manual, dado que la variante preview puede duplicar algún glifo dentro de una palabra.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que los tags danbooru en japonés "coinciden con la línea base de prompts en inglés en cuadrículas de mismo seed", pero no se proporcionan métricas cuantitativas (CLIP score, FID, etc.).
+| Métrica | `jp_v1` (filas previas al pase de hiragana) | `jp_v2_preview` |
+|---|---|---|
+| Glifos correctos en posiciones consultadas (palabras cortas de 2-3 glifos, 24 palabras, 16 imágenes cada una, modelo destilado de 4 pasos) | 0,62 | 0,70 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible; no aplican a un pack de vocabulario de text-to-image.
 
 ## Requisitos de hardware
 
-No se dispone de datos específicos de VRAM, latencia o throughput para este vocab pack. Al ser una extensión de embeddings (aproximadamente 230 MB en fp32), el requisito adicional de memoria es modesto, pero los requisitos reales de inferencia dependen del modelo base Anima, cuyas especificaciones no se detallan en la información proporcionada. El pack se distribuye como safetensors y requiere herramientas específicas (anima_lora o el nodo de ComfyUI) para su carga; no es compatible con cargadores LoRA estándar.
+- VRAM estimada para inferencia: no disponible de forma específica para el pack; depende del checkpoint Anima completo sobre el que se aplica y de su cuantización.
+- GPU recomendadas: no disponible en la información proporcionada; el requisito vendrá determinado por el modelo Anima base.
+- Compatibilidad con GPU de consumo: no disponible; el repositorio ocupa 3,0 GB, pero el coste de inferencia lo marca el modelo base.
+- Opciones de despliegue: ComfyUI con el nodo `AnimaVocabPackLoader` (versión ≥ 3.14.0) del repositorio ComfyUI-Anima_lora-Adapter, y la herramienta anima_lora. Un cargador LoRA convencional no puede cargar este pack.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la información proporcionada otros vocab packs o extensiones de vocabulario para modelos de texto a imagen que permitan una comparación directa. Los enfoques alternativos (como LoRAs de idioma o adaptadores de tokenización) no son directamente comparables en arquitectura ni en propósito.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| anima-vocab-pack-ja (este) | Pack de vocabulario T5 para Anima | 69.559 filas de embedding extra | No disponible | No comercial (Circlestone Labs) | Hugging Face |
+| Anima base (`circlestone-labs/Anima`) | Modelo text-to-image | No disponible | No disponible | No comercial (Circlestone Labs) | Hugging Face |
+| LoRA de estilo o personaje para Anima | Adaptador de bajo rango | No disponible | No aplica | Según el autor | Hugging Face / ComfyUI |
+
+No se dispone de datos de benchmarks comparativos con otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo japonés: las filas para coreano y chino están presentes pero no entrenadas, por lo que su uso produce resultados impredecibles.
-- Nombres de personajes con kanji raros (p. ej. `博麗霊夢`) no están soportados en esta versión; se recomienda usar la transcripción en caracteres latinos.
-- No renderiza texto dentro de la imagen: el pack solo afecta a la comprensión del prompt, no a la generación de texto incrustado.
-- Versión experimental: los formatos de archivo y las interfaces pueden cambiar sin aviso; no se recomienda para producción sin validación previa.
-- Requiere herramientas específicas: un cargador LoRA estándar no puede cargar este archivo; es necesario usar `anima_lora` o el nodo de ComfyUI dedicado.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Anima puede tener sus propias restricciones; se debe verificar la licencia de Anima por separado.
+- El pack está entrenado solo para renderizado de texto japonés: usar japonés como etiquetas de contenido (`猫耳`, `銀髪`) no es el uso previsto; deben escribirse en inglés (`cat ears`, `silver hair`).
+- La variante `jp_v2_preview` es inestable: un glifo dentro de una palabra puede dibujarse dos veces (`こんににちは`). Para flujos que dependan de un pack fijo se recomienda `jp_v1`.
+- Coreano y chino solo mapean a filas de etiquetas; su renderizado no está entrenado.
+- Un LoRA entrenado con `jp_v1` queda marcado con el digest de ese pack; al combinarlo con `jp_v2_preview`, sus captions japonesas encuentran filas distintas.
+- Licencia no comercial de Circlestone Labs: el uso comercial requiere revisar los términos del enlace de licencia del modelo base.
+- El pack no funciona con un cargador LoRA estándar; requiere el nodo y la versión mínima de ComfyUI indicados.
+- Los archivos `.safetensors` y `.json` deben colocarse juntos y con el mismo nombre base.
+- No se documentan sesgos específicos ni tasas de alucinación; al ser un componente de acondicionamiento, los riesgos de contenido dependen del modelo Anima subyacente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sorryhyun/anima-vocab-pack-ja
-- Modelo base Anima: https://huggingface.co/circlestone-labs/Anima
-- Repositorio anima_lora: https://github.com/sorryhyun/anima_lora
+- Modelo base: https://huggingface.co/circlestone-labs/Anima
+- Licencia del modelo base: https://huggingface.co/circlestone-labs/Anima/blob/main/LICENSE.md
 - Repositorio ComfyUI-Anima_lora-Adapter: https://github.com/sorryhyun/ComfyUI-Anima_lora-Adapter
-- Perfil del autor en Hugging Face: https://huggingface.co/sorryhyun
-- Perfil del autor en GitHub: https://github.com/sorryhyun
+- Artículo técnico "Waking Anima up to read Japanese": https://sorryhyunblog.vercel.app/posts/waking-anima-up-to-read-japanese

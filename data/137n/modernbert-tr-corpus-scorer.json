@@ -5,7 +5,7 @@
   "author": "137N",
   "url": "https://huggingface.co/137N/modernbert-tr-corpus-scorer",
   "created_at": "2026-12-09T15:52:04.000Z",
-  "updated_at": "2026-12-10T21:14:21.000Z",
+  "updated_at": "2026-12-12T23:50:03.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -33,7 +33,7 @@
     "not-for-all-audiences"
   ],
   "likes": 1,
-  "downloads_30d": 55,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 150335264,
   "parameters_human": "150.3M",

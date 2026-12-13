@@ -2,87 +2,85 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje, sino un paquete de despliegue para un detector de objetos YOLO11n de 640x640, empaquetado en formato FXBEX para el acelerador Furiosa RNGD. El autor, `softandsweet`, parte de los pesos ONNX del modelo original `giangndm/yolo11-onnx` (commit `8b180c762d5cf217886d16e64403508042207e4d`) y los envuelve junto con 90 Runnables del SDK de Furiosa, adaptadores YOLO y módulos auxiliares del compilador. El objetivo es facilitar la ejecución del detector sobre hardware NPU de Furiosa sin tener que reconstruir el pipeline de compilación.
+YOLO11n RNGD FXBEX es un artefacto empaquetado del modelo de deteccion de objetos YOLO11n (variante nano de Ultralytics), exportado a ONNX y posteriormente convertido al formato propietario FXBX para su ejecucion sobre aceleradores Furiosa RNGD. Lo publica el usuario `softandsweet` como derivado del modelo original `giangndm/yolo11-onnx`, aplicando fusion de convoluciones y activaciones junto con un diseno de layout de entrada contiguo. No es un modelo de lenguaje ni un transformer generativo: es un detector convolucional de una sola etapa orientado a inferencia de baja latencia en hardware especifico.
 
-El paquete está pensado para inferencia de detección de objetos con entrada RGB de 640x640 y batch 1, devolviendo cajas, identificadores de clase y puntuaciones. Requiere un entorno host con Furiosa SDK 2026.4.0, FXBEX 0.4.0, ONNX 1.17.0, onnx2torch 1.5.15, torchvision, NumPy y Pillow. La propia model card advierte de que no se trata de una verificación de inferencia en NPU, lo que limita su valor como referencia de rendimiento.
+El paquete esta pensado para ejecutarse mediante la herramienta de linea de comandos `fxbx run yolo11-onnx`, que lanza un ejemplo incluido y muestra los resultados de deteccion sobre una imagen de 640x640. El repositorio ocupa aproximadamente 0,1 GB e incluye el binario FXBX, instrucciones de uso y referencias al modelo original.
 
-Su relevancia es acotada: sirve como artefacto reproducible para integrar YOLO11n en el ecosistema Furiosa RNGD, pero no aporta pesos nuevos, ni datos de entrenamiento, ni resultados de benchmarks. El tamaño del repositorio aparece como 0.0 GB y no hay descargas ni interacciones registradas.
+Su relevancia es acotada: sirve como ejemplo de referencia para validar el stack de compilacion y ejecucion de Furiosa (Furiosa Torch 2026.4.0, PyTorch 2.10.0+cpu, ONNX 1.23.2, onnx2torch 1.5.15 y TorchVision 0.25.0+cpu) sobre el acelerador RNGD, mas que como modelo de proposito general. La licencia AGPL-3.0 heredada del modelo original condiciona fuertemente su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n (detector de objetos de una etapa), exportado a ONNX y empaquetado como FXBEX para Furiosa RNGD |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 640x640, batch 1) |
+| Arquitectura | CNN de deteccion de objetos de una etapa (YOLO11n), exportada a ONNX y empaquetada en formato FXBX con fusion de convolucion y activacion |
+| Parametros totales | no disponible (la variante YOLO11n es la mas pequena de la familia; el numero exacto no se indica en la informacion) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 640x640) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (vision; etiquetas de clase en ingles segun el dataset de origen, no confirmado) |
-| Licencia | AGPL-3.0 (pesos); el codigo empaquetado no tiene licencia separada; aplican los terminos del SDK host de Furiosa |
-| Formato de pesos | ONNX incluido en el paquete FXBEX; Runnables precompilados del SDK |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | FXBX (artefacto propietario); modelo origen en ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es YOLO11n, la variante nano de la familia YOLO11 de Ultralytics, un detector de objetos de una etapa basado en CNN con cuello de agregacion de caracteristicas y cabeceras de prediccion densa. El paquete no incluye informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes, ni sobre tecnicas de aumento de datos o destilacion. Tampoco se documenta si hubo ajuste fino posterior.
+La arquitectura subyacente es YOLO11n, un detector convolucional de una etapa de la familia Ultralytics, en su variante nano. El proceso aplicado para este artefacto consiste en fusionar convoluciones con sus activaciones y adoptar un layout de entrada contiguo, optimizaciones orientadas a reducir overhead en el acelerador. El resultado se valida sobre una unica imagen de 640x640, cuyo resultado de deteccion se comprobo en las tres combinaciones de entorno listadas.
 
-La innovacion tecnica del repositorio no esta en el modelo, sino en el empaquetado: se incluyen 90 Runnables guardados del SDK de Furiosa, junto con el adaptador YOLO y modulos auxiliares del compilador, para permitir la ejecucion sobre el acelerador RNGD. El flujo declarado parte de ONNX 1.17.0 y usa onnx2torch 1.5.15 para la conversion. No se especifican detalles sobre la compilacion a FXBEX, el particionado de grafos ni el uso de memoria del acelerador.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de imagenes, el regimen de aumento de datos ni si hubo destilacion o ajuste posterior. El autor solo documenta el proceso de empaquetado y la validacion de ejecucion, no el entrenamiento del modelo base. La innovacion tecnica destacable es el propio pipeline de conversion a FXBX y su verificacion sobre el NPU Furiosa RNGD, con una traza que registra 260 tareas por ejecucion.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes RGB de 640x640 con batch 1.
-- Salida de cajas delimitadoras, identificadores de clase y puntuaciones de confianza.
-- Ejecucion sobre hardware Furiosa RNGD mediante el SDK 2026.4.0 y FXBEX 0.4.0.
-- Incluye 90 Runnables preguardados que cubren el grafo de inferencia empaquetado.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision-lenguaje, tool calling ni agentes.
-- No se documentan capacidades multilingues ni modo de razonamiento.
+- Deteccion de objetos en imagenes de 640x640 en una sola pasada, con salida de cajas y clases segun el modelo YOLO11n original.
+- Inferencia acelerada sobre hardware Furiosa RNGD mediante el runtime FXBX.
+- Ejecucion reproducible a traves del comando `fxbx run yolo11-onnx`, que incluye un ejemplo de muestra.
+- Compatibilidad verificada con Python 3.10.12 y 3.11.18, Furiosa TCC 2026.4.0 y 2026.4.1.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
+- No incluye modo thinking, vision multimodal, audio ni otras capacidades generativas.
 
 ## Casos de uso
 
-- Deteccion de objetos en tiempo real en el borde: el paquete permite desplegar YOLO11n sobre un acelerador Furiosa RNGD en entornos con restricciones de consumo, siempre que el host cumpla los requisitos del SDK.
-- Inspeccion visual industrial: con entrada fija de 640x640 y batch 1, encaja en estaciones de control de calidad que procesan una imagen por ciclo y necesitan cajas y clases.
-- Analisis de video pregrabado: al ser un detector ligero, puede procesarse fotograma a fotograma en pipelines por lotes sobre el acelerador.
-- Prototipado de sistemas de vision embebida: util para validar el flujo ONNX -> FXBEX -> RNGD antes de invertir en un modelo mayor.
-- Reproducibilidad de experimentos: al fijar el commit del modelo original y las versiones del SDK, sirve como artefacto de referencia en evaluaciones internas.
-- Integracion en pipelines de investigacion sobre NPUs: permite comparar el comportamiento del mismo detector en GPU y en RNGD con el mismo grafo ONNX de partida.
+- Validacion de la cadena de compilacion Furiosa: usar el paquete como smoke test para comprobar que el stack (Furiosa Torch, PyTorch, ONNX, onnx2torch) funciona correctamente antes de desplegar modelos propios en RNGD.
+- Pruebas de regresion de runtime: comparar la salida de deteccion del ejemplo incluido entre versiones de driver o firmware para detectar cambios de comportamiento en el acelerador.
+- Prototipado de deteccion en el borde: servir como punto de partida para medir latencia y throughput de un detector convolucional pequeno sobre NPU antes de invertir en un modelo mayor.
+- Benchmarking de aceleradores: emplear la traza de 260 tareas por ejecucion como referencia para comparar el rendimiento de RNGD frente a otras plataformas en cargas de vision.
+- Demostraciones tecnicas: ilustrar en un entorno controlado como se empaqueta y ejecuta un modelo ONNX en formato FXBX, util para documentacion interna o formacion de equipos.
+- Integracion en pipelines de vision industrial: como base para experimentar con deteccion de objetos en lineas de inspeccion, siempre que se valide con los datos reales del dominio y se respete la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ha realizado verificacion de inferencia en NPU, por lo que no hay datos de latencia, throughput ni precision (mAP) medidos sobre el acelerador.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evidencia de rendimiento es cualitativa: el ejemplo de deteccion 640x640 produjo resultados en las tres combinaciones de entorno probadas, con una traza de 260 tareas por ejecucion en el NPU. No se aportan latencias, throughput ni metricas de precision (mAP).
 
 ## Requisitos de hardware
 
-- Acelerador: Furiosa RNGD, con SDK 2026.4.0 y FXBEX 0.4.0 en el host.
-- Software host: ONNX 1.17.0, onnx2torch 1.5.15, torchvision, NumPy y Pillow.
-- VRAM estimada: no disponible; el paquete esta orientado a NPU, no a GPU.
-- GPU recomendadas: no aplica para el paquete FXBEX; el modelo ONNX subyacente podria ejecutarse en GPU, pero no se documentan requisitos.
-- Compatibilidad con GPU de consumo: no confirmada para el paquete; YOLO11n es un modelo pequeno, pero no hay datos de memoria del artefacto.
-- Opciones de despliegue: ejecucion via Furiosa SDK; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un detector nano, la huella de memoria es reducida, pero no se documenta.
+- GPU recomendadas: el artefacto esta orientado al acelerador Furiosa RNGD, no a GPU convencionales.
+- Compatibilidad con GPU de consumo: no disponible; el formato FXBX es especifico del runtime Furiosa, por lo que no se ejecuta directamente en RTX 4090 u otras GPU de consumo sin reconvertir el ONNX original.
+- Opciones de despliegue: `fxbx` (runtime Furiosa) sobre RNGD; el modelo origen en ONNX podria desplegarse con ONNX Runtime o TensorRT, aunque no se documenta en esta ficha.
+- Latencia y throughput estimados: no disponibles; solo se conoce el recuento de 260 tareas por ejecucion en la traza del NPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLO11n RNGD FXBEX (este) | no disponible | 640x640, batch 1 | sin benchmarks publicados | AGPL-3.0 | Hugging Face, 0 descargas |
-| giangndm/yolo11-onnx (origen) | no disponible | 640x640 | no disponible en esta ficha | AGPL-3.0 | Hugging Face |
-| YOLO11n de Ultralytics | no disponible en esta ficha | 640x640 | no disponible en esta ficha | AGPL-3.0 (uso comercial bajo licencia Ultralytics) | Repositorio oficial de Ultralytics |
+| YOLO11n RNGD FXBEX (este) | no disponible (variante nano) | 640x640 | FXBX | AGPL-3.0 | Hugging Face, 0 descargas |
+| YOLO11n (Ultralytics original) | variante nano | 640x640 | PyTorch, ONNX | AGPL-3.0 | Ampliamente disponible |
+| giangndm/yolo11-onnx (origen) | variante nano | 640x640 | ONNX | AGPL-3.0 | Hugging Face |
 
-No se dispone de datos suficientes para comparar parametros, contexto o rendimiento con alternativas de la misma categoria.
+La comparativa se limita al linaje directo del modelo, ya que no se aportan datos de rendimiento que permitan contrastarlo con otros detectores. No disponible informacion sobre alternativas de la misma categoria con metricas comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite prompts, contexto textual, tool calling ni agentes.
-- La model card declara que no hay verificacion de inferencia en NPU, por lo que el rendimiento real en RNGD no esta validado.
-- El repositorio aparece con tamano 0.0 GB, lo que puede indicar que los artefactos no estan disponibles o que la medicion no es fiable; conviene verificar antes de usarlo.
-- La licencia AGPL-3.0 de los pesos impone obligaciones de copyleft sobre el codigo que los combine o distribuya; el codigo empaquetado no tiene licencia separada, lo que genera ambiguedad legal.
-- Los componentes host del SDK de Furiosa se rigen por sus propios terminos, que pueden restringir el uso comercial o la redistribucion.
-- No hay informacion sobre sesgos, clases del dataset de entrenamiento ni riesgo de falsos positivos o negativos.
-- No se documentan limitaciones de idioma porque el modelo no procesa texto, pero las etiquetas de clase dependen del dataset original y no se detallan.
-- Ausencia de descargas y de interacciones: no hay evidencia de uso en produccion ni de validacion por terceros.
+- Modelo de vision especializado: no sirve para tareas de lenguaje, razonamiento ni generacion de texto.
+- Validacion muy limitada: solo se comprobo una imagen de 640x640; no hay evidencia sobre robustez en otros dominios, condiciones de iluminacion o resoluciones.
+- Sin metricas de precision: no se publican mAP ni curvas de error, por lo que no puede evaluarse su calidad de deteccion frente al YOLO11n original.
+- Dependencia de hardware propietario: el formato FXBX solo se ejecuta en el runtime Furiosa, lo que limita la portabilidad.
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre obras derivadas y puede resultar incompatible con productos comerciales cerrados; requiere revision legal antes de uso en produccion.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y negativos propios de cualquier detector.
+- Sesgos: no disponibles; dependen del dataset de entrenamiento del YOLO11n original, no documentado aqui.
+- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la confianza en su mantenimiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/softandsweet/giangndm-yolo11-onnx-rngd-fxbex
-- Modelo original: https://huggingface.co/giangndm/yolo11-onnx
-- Commit de referencia: 8b180c762d5cf217886d16e64403508042207e4d
-- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios o demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/softandsweet/giangndm-yolo11-onnx-rngd-fxbex
+- Modelo original: https://huggingface.co/giangndm/yolo11-onnx/tree/8b180c762d5cf217886d16e64403508042207e4d
+- Instrucciones de uso (USAGE.md): https://huggingface.co/softandsweet/giangndm-yolo11-onnx-rngd-fxbex/blob/main/releases/2026.4.0-opt3-fxbx1/d40ec9f9fc18c8cb5ad247513859ea130938ec09527bb99527d109e0899511b8/USAGE.md
+- Artefacto FXBX: https://huggingface.co/softandsweet/giangndm-yolo11-onnx-rngd-fxbex/blob/main/releases/2026.4.0-opt3-fxbx1/d40ec9f9fc18c8cb5ad247513859ea130938ec09527bb99527d109e0899511b8/yolo11-onnx.fxbx

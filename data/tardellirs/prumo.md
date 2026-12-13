@@ -2,123 +2,105 @@
 
 ## Resumen
 
-Prumo es un motor de decisión simbólico publicado por el usuario tardellirs en Hugging Face bajo licencia Apache-2.0. No es un modelo de lenguaje: no contiene pesos, ni embeddings, ni parámetros aprendidos. Recibe un *estado* y un conjunto de *preguntas tipadas* en el formato wire de Decision Index / `systemone` (opciones de tipo `choice` y `noul`) y devuelve una distribución de probabilidad sobre cada opción. Su funcionamiento es un pipeline fijo de capacidades genéricas —ejecución de código, búsqueda en posiciones de ajedrez, validación de llamadas a herramientas, ranking BM25, lógica booleana, puzzles, fechas y aritmética— cada una de las cuales reconoce una estructura en la petición y la resuelve de forma exacta. Cuando ninguna capacidad aplica, devuelve una distribución uniforme y, por tanto, su puntuación esperada es exactamente la del azar.
+Prumo es un motor de decisión simbólico publicado por el usuario tardellirs en Hugging Face bajo licencia Apache-2.0. No es un modelo de lenguaje en el sentido habitual: no contiene pesos aprendidos, ni embeddings, ni estadísticas ajustadas a un corpus. Se compone de un pipeline fijo de capacidades genéricas que reconocen estructuras en la petición (código ejecutable, posiciones de ajedrez, catálogos de herramientas, expresiones lógicas, fechas, problemas aritméticos) y las resuelven de forma exacta. Cuando ninguna capacidad aplica, devuelve una distribución uniforme, es decir, azar puro por construcción.
 
-El interés del proyecto es acotar el extremo de cero parámetros de la relación tamaño/calidad. Según el autor, Prumo obtiene un índice público de 20,14 en Decision Index 0.3 con la suite oficial completa (140.178 peticiones), frente a 1,55 de otro participante basado en reglas y 7,44 y 13,01 de modelos aprendidos de 17M y 68M de parámetros respectivamente. El "tamaño" declarado es de 700 constantes escritas a mano, sin descarga de pesos, ejecutándose en un solo hilo de CPU con una mediana de 0,2 ms por petición.
+El modelo consume y produce el formato de cable de Decision Index / `systemone`: recibe un `state` y un conjunto de preguntas tipadas (`choice`, `noul`) y devuelve una probabilidad para cada opción. Su tamaño declarado es de 527 parámetros numéricos fijados a mano, almacenados en `model.safetensors`, lo que lo sitúa en el extremo de cero parámetros aprendidos del espectro tamaño/calidad. La implementación ocupa unas 2.700 líneas de Python (`prumo_rules/`) y depende únicamente de la librería `chess==1.11.2` para la generación de movimientos.
 
-El nombre viene del portugués *prumo*, la plomada: una herramienta exacta que no aprende nada. Es relevante ahora como referencia de suelo para evaluaciones de agentes y toma de decisiones: mide cuánto de un benchmark de decisión es alcanzable sin aprendizaje estadístico alguno, y lo hace de forma determinista y reproducible bit a bit entre macOS y Linux.
+Su relevancia actual es metodológica: establece un suelo empírico sobre cuánto del Decision Index público es alcanzable sin aprendizaje alguno. Según la model card, obtiene un full score de 12.21 en Decision Index 0.4, por encima de Crivo-17M (11.11), un modelo aprendido de 17 millones de parámetros, y un índice público de 20.14 en Decision Index 0.3. El artículo asociado es «Joint or Per-Option? Compact Encoders for Closed-Set Decisions from 17 Million to 1 Billion Parameters» (arXiv:2610.30970).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es una red neuronal. Pipeline determinista de reglas y capacidades simbólicas (rule-based, symbolic), sin pesos ni embeddings |
-| Parametros totales | 0 parametros aprendidos; 700 constantes escritas a mano |
+| Arquitectura | Pipeline simbólico de reglas; sin transformer, sin pesos aprendidos |
+| Parametros totales | 527 parámetros numéricos fijados a mano (0 aprendidos) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el concepto de ventana de contexto no aplica; la entrada es un estado mas un conjunto de preguntas) |
-| Tipos de cuantizacion | No aplica: no hay pesos que cuantizar |
-| Idiomas soportados | Ingles (partes lexicas); los solvers exactos son agnosticos al idioma |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica (sin pesos que cuantizar) |
+| Idiomas soportados | Inglés (partes léxicas); los solvers exactos son agnósticos al idioma |
 | Licencia | Apache-2.0 |
-| Formato de pesos | No aplica: sin pesos. Distribucion como codigo Python (~2.700 lineas en `prumo_rules/`), libreria `decision-index`, CPython >= 3.10, dependencia `chess==1.11.2` |
+| Formato de pesos | `model.safetensors` (527 parámetros numéricos; sin embeddings) |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. Prumo es un pipeline fijo de capacidades que se evalúan en el mismo orden para cada petición: `code → chess → tools → retrieval → grounding → consensus → labels → music → logic → puzzles → dates → arith`. Cada capacidad o bien *reclama* la pregunta y devuelve probabilidades, o bien la cede a la siguiente. Una pregunta que ninguna capacidad reclama recibe la distribución uniforme, con una elección determinista por hash para la opción reportada, de modo que su puntuación esperada es exactamente la del azar. El motor no consulta nombres de benchmarks, identificadores de ítems ni tablas de respuestas, y usa un único formato de respuesta para todas las peticiones.
+Prumo no entrena: no hay descenso de gradiente, ni RLHF, ni DPO, ni corpus de ajuste. La arquitectura es un pipeline determinista de capacidades que se evalúan en un orden fijo para cada petición: `code → chess → tools → retrieval → grounding → consensus → labels → music → logic → puzzles → dates → arith`. Cada capacidad o bien reclama la pregunta y devuelve probabilidades, o bien la cede a la siguiente. Las preguntas que ninguna capacidad reclama reciben la distribución uniforme, con una elección determinista por hash para la opción reportada, de modo que su puntuación esperada es exactamente la del azar.
 
-Las capacidades concretas incluyen: ejecución de código Python en sandbox cuando hay una `def` parseable con una llamada o tests (elige la opción igual al valor, o responde pass/fail); búsqueda alfa-beta con quiescence sobre una FEN, con evaluación de material y tablas pieza-casilla de manual, con presupuesto de 7.000 nodos por pregunta; validación de llamadas a herramientas contra su esquema (la herramienta existe, está relacionada con la petición y todo valor requerido ha sido declarado por el usuario) para responder call / ask / cannot; recuperación BM25 con IDF sobre los propios candidatos de la petición; grounding léxico que exige la presencia de números y nombres y una cobertura de al menos el 70 % de las palabras de contenido; consenso por centroide léxico (BM25 normalizado medio frente a todas las opiniones); etiquetado con solapamiento ponderado por IDF; emparejamiento de plantillas de acordes; evaluación exacta de lógica booleana, tablas de verdad y SAT por enumeración; y puzzles de ordenación, intercambios, movimientos, horarios, rutas SVG, brackets y ordenación de palabras. Todos los presupuestos se cuentan en operaciones, no en segundos, lo que garantiza respuestas idénticas bit a bit entre ejecuciones.
+La innovación técnica principal es el propio planteamiento: sustituir el ajuste estadístico por reconocimiento de estructura y resolución exacta. La capacidad `code` ejecuta código Python con una `def` parseable más una llamada; `chess` busca posiciones; `tools` valida llamadas contra sus esquemas; `retrieval` ordena candidatos (BM25); `logic`, `dates` y `arith` resuelven expresiones lógicas, fechas y aritmética. Todos los presupuestos se cuentan en operaciones, no en segundos, lo que garantiza determinismo bit a bit entre ejecuciones en macOS y Linux. El motor nunca consulta nombres de benchmarks, identificadores de ítems ni tablas de respuestas, y usa un único formato de respuesta para toda petición.
 
 ## Capacidades
 
-- Ejecución de código Python en sandbox para resolver preguntas de tipo CRUXEval (skill declarada de 0,997).
-- Validación y selección de llamadas a herramientas contra esquemas: decisión call / ask / cannot según existencia, relevancia y completitud de los valores requeridos.
-- Búsqueda en posiciones de ajedrez desde una FEN con opciones de movimientos legales, mediante alfa-beta con quiescence.
-- Ranking de recuperación con BM25 e IDF calculado sobre los candidatos de la propia petición.
-- Verificación de grounding léxico entre una afirmación y su evidencia, o entre una respuesta y su fuente.
-- Agregación de consenso entre opiniones de participantes.
-- Clasificación y etiquetado con detección de fuera de alcance cuando no hay solapamiento léxico.
-- Reconocimiento de acordes a partir de notas con marca temporal y opciones de clase de altura.
-- Lógica booleana exacta, tablas de verdad (se deduce / contradicho / indeterminado), SAT por enumeración y puzzles de mentirosos y veraces.
-- Resolución de puzzles combinatorios: restricciones de orden, intercambios, movimientos, horarios, rutas SVG, brackets y ordenación de palabras.
-- Aritmética y tratamiento de fechas.
-- No soporta tool calling generativo ni razonamiento multi-paso abierto: solo valida y decide sobre estructuras reconocibles.
-- No tiene modo thinking, visión ni audio.
-- Determinismo bit a bit entre macOS y Linux; un solo hilo de CPU.
+- Ejecución de código Python: resuelve tareas de CRUXEval ejecutando el código en lugar de predecirlo (skill declarada de 0.997).
+- Validación de llamadas a herramientas contra sus esquemas (When2Call 0.70, BFCL 0.67).
+- Búsqueda en posiciones de ajedrez mediante generación de movimientos.
+- Ordenación de candidatos por recuperación léxica (BM25).
+- Resolución de expresiones lógicas, fechas y problemas aritméticos.
+- Resolución de tareas algorítmicas de BIG-Bench Hard.
+- Abstención explícita: devuelve distribución uniforme cuando ninguna capacidad aplica, sin adivinar.
+- Determinismo bit a bit entre sistemas operativos y presupuestos contados en operaciones.
+- No soporta tool calling generativo, agentes multi-paso, visión, audio ni modo de razonamiento extendido; su alcance es la decisión tipada de conjunto cerrado.
 
 ## Casos de uso
 
-- **Capa de abstención en pipelines de agentes**: colocar Prumo delante o detrás de un LLM para decidir de forma determinista cuándo una llamada a herramienta está bien formada y cuándo debe pedirse aclaración o rechazarse, usando su validación contra esquema (call / ask / cannot).
-- **Verificación de grounding en generación aumentada**: comprobar que los números y nombres de una respuesta aparecen en la fuente y que al menos el 70 % de las palabras de contenido están cubiertas antes de publicar la respuesta.
-- **Ejecución de código como oráculo de evaluación**: resolver ítems de tipo CRUXEval ejecutando el código en sandbox y comparando con las opciones, útil para construir líneas base reproducibles en la evaluación de modelos de código.
-- **Ranking reproducible de candidatos**: ordenar documentos, respuestas o elementos de un catálogo con BM25 e IDF calculados sobre el propio conjunto de candidatos de la petición, sin dependencia de un índice externo ni de un modelo de embeddings.
-- **Motor de ajedrez para tests y demos**: resolver selecciones de movimiento sobre FEN con un presupuesto fijo de 7.000 nodos, útil como componente determinista en entornos educativos o de prueba.
-- **Suelo de referencia en benchmarks de decisión**: ejecutar la suite pública de Decision Index para establecer la puntuación alcanzable sin aprendizaje y comparar contra modelos aprendidos pequeños (17M, 68M).
-- **Resolución de puzzles y restricciones en backoffice**: horarios, ordenaciones, brackets y rutas SVG resueltos por enumeración exhaustiva con presupuesto de operaciones acotado.
-- **Consenso y etiquetado en anotación**: agregar opiniones de anotadores mediante centroide léxico o asignar etiquetas con detección explícita de fuera de alcance.
+- Evaluación de código en pipelines de CI: Prumo ejecuta el fragmento Python y compara la salida real con la esperada, lo que permite validar tareas de tipo CRUXEval sin un modelo generativo y con resultado reproducible.
+- Verificación de llamadas a herramientas en agentes: dado un catálogo de herramientas con esquemas JSON y una llamada propuesta, valida si es conforme al esquema antes de ejecutarla, como paso de guardia determinista en un orquestador.
+- Arbitraje de posiciones de ajedrez: integrado en un motor de análisis o en un bot de ajedrez, resuelve consultas de legalidad y búsqueda de jugadas con la librería `chess` como única dependencia.
+- Ordenación de candidatos en recuperación: actúa como reordenador BM25 determinista en un sistema RAG o de búsqueda, sin GPU ni latencia de modelo neuronal.
+- Resolución de expresiones lógicas y aritméticas en formularios o asistentes: interpreta y evalúa expresiones de forma exacta, útil como validador en asistentes de configuración o de hoja de cálculo.
+- Cálculo de fechas en flujos de negocio: resuelve consultas de fechas y diferencias temporales de forma determinista, adecuado para planificadores y sistemas de facturación.
+- Establecimiento de una línea base en investigación: sirve como suelo de referencia al comparar modelos aprendidos de distinto tamaño sobre el Decision Index, tal como hace el artículo asociado.
+- Despliegue en entornos restringidos: al ejecutarse en un solo hilo de CPU con CPython ≥ 3.10 y una única dependencia, encaja en dispositivos sin GPU o en entornos de auditoría donde se exige reproducibilidad exacta.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (métrica `public_index`, marcada como `verified: false` en el model-index). La puntuación procede de una ejecución propia con el kit oficial, 140.178 peticiones, run completo.
+Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente):
 
-| Tarea | Dataset | Métrica | Valor |
+| Benchmark | Metrica | Valor | Notas |
 |---|---|---|---|
-| Typed decisions (choice / noul) | Decision Index 0.3 (public suite) | Public index (self-run, kit oficial, 140.178 peticiones) | 20,14 |
+| Decision Index 0.4 | Full score | 12.21 | Tests privados ejecutados por el mantenedor; mismas habilidades 15.78, dominios nuevos 5.60 |
+| Decision Index 0.3 (suite pública) | Public index | 20.14 | Ejecución propia con el kit oficial, 140.178 peticiones, completa; mostrado en el tablero pero no contado en 0.4 |
+| CRUXEval | Skill | 0.997 | Ejecución exacta de código |
+| When2Call | Skill | 0.70 | Validación de llamadas a herramientas |
+| BFCL | Skill | 0.67 | Validación de llamadas a herramientas |
 
-Resultados por capacidad reportados en la model card:
-
-| Capacidad | Benchmark | Puntuación declarada |
-|---|---|---|
-| Ejecución de código | CRUXEval (skill) | 0,997 |
-| Validación de llamadas a herramientas | When2Call | 0,70 |
-| Validación de llamadas a herramientas | BFCL | 0,67 |
-
-Referencias incluidas por el autor en la misma suite:
-
-| Entrada | Índice público |
-|---|---|
-| Prumo (0 parámetros aprendidos, rule-based) | 20,14 |
-| Otro participante rule-based | 1,55 |
-| Modelo aprendido de 17M de parámetros | 7,44 |
-| Modelo aprendido de 68M de parámetros | 13,01 |
-
-En conocimiento, sentido común y NLI el autor declara que el motor se queda en el nivel del azar por diseño.
+Referencias comparativas citadas en la model card: el otro participante basado en reglas obtiene 1.55 en el índice público, y los modelos aprendidos de 17M y 68M parámetros obtienen 7.44 y 13.01 respectivamente. En Knowledge, sentido común y NLI, Prumo se mantiene en el nivel del azar por diseño.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica. No hay pesos ni aceleración por GPU; la ejecución es en CPU.
-- GPU recomendadas: ninguna. El autor indica explícitamente "no GPU".
-- CPU: un solo hilo es suficiente. CPython >= 3.10.
-- Huella de código: aproximadamente 2.700 líneas de Python (`prumo_rules/`) más una dependencia en Python puro, `chess==1.11.2`, usada solo para generación de movimientos.
-- Despliegue: como librería Python con `library_name: decision-index`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican al no existir pesos.
-- Latencia declarada: mediana de 0,2 ms por petición, media de 5,1 ms, en un hilo de CPU.
-- Throughput: no disponible de forma explícita; a partir de la latencia media puede estimarse en el orden de centenares de peticiones por segundo por hilo, pero es una extrapolación, no un dato publicado.
-- Determinismo: los presupuestos se cuentan en operaciones, no en tiempo, y las ejecuciones en macOS y Linux producen respuestas idénticas bit a bit.
+- VRAM: no requiere GPU; se ejecuta en CPU.
+- CPU: un único hilo de CPU es suficiente; mediana de 0,2 ms por petición, media de 5,1 ms.
+- GPU recomendadas: ninguna; no aplica.
+- Cabe en cualquier GPU de consumo: no necesita GPU en absoluto.
+- Opciones de despliegue: CPython ≥ 3.10 con la dependencia `chess==1.11.2`; el código está en `prumo_rules/` (unas 2.700 líneas). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un motor sin pesos.
+- Latencia y throughput: mediana de 0,2 ms y media de 5,1 ms por petición en un hilo de CPU; determinismo bit a bit entre macOS y Linux.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Índice público (Decision Index 0.3) | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Prumo | Rule-based / simbólico | 0 aprendidos (700 constantes) | 20,14 (autoevaluado) | No aplica | Apache-2.0 | Hugging Face + código |
-| Otro participante rule-based | Rule-based | No disponible | 1,55 | No disponible | No disponible | No disponible |
-| Modelo aprendido de 17M | Aprendido | 17M | 7,44 | No disponible | No disponible | No disponible |
-| Modelo aprendido de 68M | Aprendido | 68M | 13,01 | No disponible | No disponible | No disponible |
+| Modelo | Tipo | Parametros | Indice publico (0.3) | Full score (0.4) | Licencia |
+|---|---|---|---|---|---|
+| Prumo | Reglas simbólicas | 527 fijados a mano (0 aprendidos) | 20.14 | 12.21 | Apache-2.0 |
+| Crivo-17M | Aprendido | 17M | 7.44 | 11.11 | No disponible |
+| Modelo aprendido de 68M | Aprendido | 68M | 13.01 | No disponible | No disponible |
+| Otro participante basado en reglas | Reglas | No disponible | 1.55 | No disponible | No disponible |
 
-Los nombres de los tres modelos de referencia no se indican en la información disponible. La comparación se limita a la suite Decision Index 0.3; no hay datos comparativos en CRUXEval, When2Call ni BFCL frente a esos modelos en la información proporcionada.
+Los datos de los competidores provienen de la model card de Prumo y no se han verificado de forma independiente. La comparación relevante es que Prumo, sin parámetros aprendidos, supera en full score a un modelo aprendido de 17M y en índice público a un modelo de 68M.
 
 ## Limitaciones y advertencias
 
-- **Abstención por diseño**: en conocimiento, sentido común y NLI el motor devuelve distribución uniforme; su puntuación esperada en esas tareas es exactamente la del azar. No debe usarse como sustituto de un LLM para preguntas abiertas.
-- **Cobertura estructural**: solo responde cuando la petición encaja en una de las estructuras reconocidas (código Python parseable, FEN, esquema de herramientas, lógica booleana, etc.). Fuera de ellas no hay respuesta útil.
-- **Idioma**: las partes léxicas (BM25, grounding, etiquetas) están diseñadas para inglés; los solvers exactos son agnósticos, pero las capacidades basadas en texto no están validadas en castellano.
-- **Benchmarks no verificados**: el índice 20,14 está marcado con `verified: false` y procede de una ejecución del propio autor con el kit oficial; no hay replicación independiente en la información disponible.
-- **Ejecución de código**: la capacidad `code` ejecuta Python en un sandbox; en producción conviene auditar el aislamiento y no confiar en él como frontera de seguridad sin revisión propia.
-- **Dependencia única**: requiere `chess==1.11.2` fijado; no se documenta comportamiento con otras versiones.
-- **Sin rastro de comunidad**: 0 descargas y 0 likes en el momento de la consulta; el proyecto es reciente y sin validación externa conocida.
-- **Licencia**: Apache-2.0 permite uso comercial y modificación con atribución y aviso de cambios; no se documentan restricciones adicionales, pero tampoco garantías explícitas más allá de las de la propia licencia.
-- **Fecha de publicación**: la ficha de Hugging Face figura creada el 2026-10-17, dato que conviene contrastar antes de citarlo.
+- Sesgos: al ser un sistema de reglas, hereda los sesgos de diseño de sus capacidades y de las heurísticas léxicas en inglés; no se documentan auditorías de sesgo.
+- Alucinación: por construcción no genera contenido libre; el riesgo es de clasificación errónea cuando una capacidad reclama una pregunta que no debería, no de invención de texto.
+- Alcance limitado: conocimiento, sentido común y NLI quedan en el nivel del azar por diseño; no es adecuado para tareas generativas ni de comprensión abierta.
+- Idioma: las partes léxicas están en inglés; los solvers exactos son agnósticos, pero la cobertura multilingüe no está garantizada.
+- Contexto: no se documenta longitud de contexto; el motor opera sobre el formato de cable de Decision Index, no sobre texto libre extenso.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar las dependencias (la librería `chess` tiene su propia licencia).
+- Madurez: 0 descargas y 3 likes en el momento de la consulta; los resultados son autodeclarados y no verificados de forma independiente, salvo la ejecución del mantenedor en 0.4.
+- Producción: el determinismo y la ausencia de GPU son ventajas, pero la cobertura es estrecha; no sustituye a un modelo de lenguaje en pipelines generales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tardellirs/prumo
-- Kit oficial Decision Index: https://github.com/apolinario/decision-index
-- Espacio Decision Index (formato wire JEV / systemone): https://huggingface.co/spaces/multimodalart/jev-decision-index
-- Dependencia de ajedrez en PyPI: https://pypi.org/project/chess/
+- Repositorio de código: https://github.com/tardellirs/prumo
+- Artículo: https://arxiv.org/abs/2610.30970
+- Página del artículo en Hugging Face: https://huggingface.co/papers/2610.30970
+- Kit oficial de Decision Index: https://github.com/apolinario/decision-index
+- Tablero Jev Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Dependencia `chess` en PyPI: https://pypi.org/project/chess/

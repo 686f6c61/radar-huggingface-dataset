@@ -2,80 +2,88 @@
 
 ## Resumen
 
-Brain-5D es un simulador experimental de redes neuronales espiking (spiking neural networks) desarrollado por Thomas Heisig y publicado bajo el nombre de usuario superdigger en Hugging Face. No se trata de un modelo de aprendizaje automático preentrenado al uso, sino de una plataforma de simulación neurocientífica que opera en un espacio coordenado 5D disperso, combinando dinámicas de disparo neuronal, plasticidad dependiente del tiempo de disparo (STDP), regulación homeostática, auto-organización estructural y persistencia determinista. El proyecto se distribuye como código fuente con licencia MIT y está orientado a la investigación en neurociencia computacional y sistemas neuromórficos.
+Brain-5D es un modelo experimental de red neuronal de impulsos (spiking neural network, SNN) publicado por el usuario superdigger en Hugging Face bajo el identificador `superdigger/Brain-5D`. No se trata de un modelo de lenguaje transformer al uso, sino de un sistema de simulación neuromórfica orientado a reinforcement learning, con mecanismos de plasticidad estructural, homeostasis y aprendizaje Hebbiano dependiente del tiempo de disparo (STDP). Su librería asociada es `mhrn-core`, un framework propio del autor, y el repositorio tiene un tamaño declarado de 0.0 GB, lo que sugiere que los pesos no están incluidos o que el contenido es fundamentalmente código y configuración.
 
-La relevancia actual de Brain-5D radica en su enfoque integrador: no solo simula la actividad neuronal, sino que incorpora mecanismos de plasticidad estructural y homeostasis que permiten observar cómo la red se reorganiza a lo largo del tiempo. Incluye un panel de operador con visualización en tiempo real y un marco de evidencia científica (B5D-SEF) para experimentos reproducibles. El repositorio tiene un tamaño de 0,3 GB y la versión indicada es 0.5.0-alpha.5, con 379 pruebas automatizadas superadas. Es importante señalar que el proyecto no reivindica AGI, consciencia ni equivalencia biológica, y se encuentra en fase de investigación y desarrollo.
+El modelo se presenta como una propuesta de "cerebro" con plasticidad estructural y embodiment, es decir, orientado a agentes que interactúan con un entorno simulado más que a tareas de generación de texto. Los tags incluyen conceptos de neurociencia computacional como recurrencia, homeostasis y neuromorphic, lo que sitúa el proyecto en la intersección entre investigación neuroscientifica y aprendizaje por refuerzo.
+
+La relevancia actual del proyecto es limitada en términos prácticos: cuenta con 0 descargas y 0 likes, está restringido (gated) y no hay documentación pública de benchmarks ni de arquitectura detallada más allá de los tags. Esta ficha se redacta con la información disponible y marca explícitamente como "no disponible" todo aquello que no se puede verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal espiking (neuronas Izhikevich regular-spiking) en espacio 5D disperso |
-| Parametros totales | no disponible (no es un modelo con pesos entrenados; es un simulador) |
-| Parametros activos | no disponible (no aplica, no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica, no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | ingles (interfaz y documentacion; no es un modelo de lenguaje) |
+| Arquitectura | Red neuronal de impulsos (spiking neural network) recurrente con plasticidad estructural y homeostasis, según tags del repositorio; detalles de capas y topología no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no es un modelo de contexto textual en el sentido habitual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés); el tag de licencia menciona también de, pero el campo de idiomas solo declara en |
 | Licencia | MIT |
-| Formato de pesos | no aplica; utiliza snapshots `.b5d`, diarios de estado delta, diarios estructurales y checkpoints |
+| Formato de pesos | no disponible (tamaño del repo: 0.0 GB; no se confirman safetensors, GGUF ni otros) |
 
 ## Arquitectura y entrenamiento
 
-Brain-5D implementa una arquitectura de red neuronal espiking basada en el modelo de Izhikevich para neuronas regulares, organizadas en un espacio coordenado de cinco dimensiones con representación dispersa. El sistema integra varios módulos: un núcleo neuronal (NeuralNetwork), un motor de homeostasis que regula tasas de disparo, umbrales adaptativos y consumo energético, y un motor de aprendizaje que aplica STDP con trazas de elegibilidad con signo. Además, incluye un subsistema de auto-organización que propone cambios estructurales (creación o poda de neuronas y sinapsis) bajo políticas de validación de seguridad, y una capa de persistencia que guarda el estado completo mediante snapshots `.b5d` y diarios incrementales.
+Según los tags, la arquitectura se basa en spiking neural networks con STDP (spike-timing-dependent plasticity), plasticidad estructural y mecanismos de homeostasis. Esto implica un modelo de neuronas que comunican mediante eventos discretos (spikes) en lugar de activaciones continuas, con reglas de aprendizaje local que modifican la conectividad y posiblemente la topología de la red durante el entrenamiento. La presencia del tag `recurrence` apunta a dinámicas recurrentes, y `embodiment` sugiere entrenamiento o evaluación en entornos encarnados (agentes con sensores y actuadores).
 
-El "entrenamiento" en este contexto no se refiere a un proceso de optimización de pesos sobre un dataset, sino a la simulación de dinámicas neuronales donde la plasticidad sináptica (STDP) y la homeostasis modifican la conectividad y los umbrales de forma autónoma. El sistema admite aprendizaje por refuerzo (pipeline_tag: reinforcement-learning) y permite ejecutar simulaciones con o sin panel de control. No se especifican datos de entrenamiento, número de tokens ni composición de datasets, ya que no es un modelo entrenado con corpus textuales. La innovación técnica principal reside en la combinación de plasticidad estructural, homeostasis y persistencia determinista en un espacio 5D, junto con un dashboard de operador para supervisión en tiempo real.
+No se dispone de información sobre el número de tokens, la composición del dataset, si hubo RLHF o DPO, ni sobre innovaciones concretas como decodificación especulativa o atención lineal. El pipeline declarado es `reinforcement-learning`, lo que indica que el objetivo de entrenamiento es la maximización de recompensa en un entorno, no la predicción de siguiente token. El framework `mhrn-core` es específico del autor y no se documenta en la información proporcionada.
 
 ## Capacidades
 
-- Simulación de redes neuronales espiking con neuronas Izhikevich regular-spiking en un espacio 5D disperso.
-- Aprendizaje por plasticidad dependiente del tiempo de disparo (STDP) con trazas de elegibilidad con signo.
-- Regulación homeostática: control de tasa de disparo objetivo, umbrales adaptativos y homeostasis energética.
-- Plasticidad estructural: creación y poda controlada de neuronas y sinapsis, con deshacer persistente.
-- Auto-organización dirigida por políticas con validación de seguridad para cambios estructurales.
-- Persistencia determinista mediante snapshots `.b5d`, diario de estado delta, diario estructural y checkpoints en tiempo de ejecución.
-- Panel de operador local con visualización en tiempo real, mapas de calor, aprobación de cambios estructurales y proyección en vivo (accesible en `http://127.0.0.1:8765`).
-- Marco de evidencia científica integrado (B5D-SEF) para experimentos reproducibles.
-- Ejecución en modo headless (sin dashboard) para simulaciones automatizadas.
-- Soporte de configuración mediante archivos YAML.
+- Simulación de dinámicas neuronales con spikes y aprendizaje por STDP, orientada a investigación en neurociencia computacional.
+- Aprendizaje por refuerzo en entornos de agente, según el pipeline declarado.
+- Plasticidad estructural: capacidad potencial de reorganizar conexiones durante el aprendizaje (según tags, sin detalles verificables).
+- Homeostasis: mecanismos de regulación de la actividad neuronal (según tags, sin detalles verificables).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes multi-paso: no disponible como capacidad documentada; el tag `embodiment` sugiere interacción con entorno, pero sin especificación.
+- Capacidades multilingües: no aplicable en el sentido de generación de texto; el campo de idiomas declara en.
+- Capacidades especiales (thinking mode, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación en neurociencia computacional: Brain-5D permite estudiar cómo la plasticidad estructural y la homeostasis interactúan en redes espiking, facilitando experimentos sobre auto-organización y adaptación sin necesidad de hardware neuromórfico especializado.
-- Simulación de aprendizaje por refuerzo en redes espiking: gracias a su pipeline de reinforcement-learning, puede utilizarse para explorar algoritmos de aprendizaje basados en STDP y recompensas en entornos simulados.
-- Validación de hipótesis sobre plasticidad sináptica: el marco de evidencia científica (B5D-SEF) y la persistencia determinista permiten reproducir experimentos y auditar los cambios estructurales a lo largo del tiempo.
-- Educación en sistemas neuromórficos: su panel de operador visual y la documentación asociada lo convierten en una herramienta didáctica para explicar dinámicas de neuronas espiking, STDP y homeostasis en cursos universitarios.
-- Desarrollo de algoritmos de auto-organización: los módulos de propuesta estructural y validación de seguridad pueden servir como banco de pruebas para políticas de crecimiento y poda en redes neuronales artificiales.
-- Prototipado de sistemas de control neuromórfico: aunque no es un modelo de producción, puede emplearse para simular controladores basados en neuronas espiking en entornos de investigación antes de implementarlos en hardware dedicado.
+- Investigación en neurociencia computacional: el modelo puede emplearse como banco de pruebas para estudiar cómo la plasticidad estructural y la homeostasis afectan a la dinámica de una red de impulsos, comparando curvas de actividad y estabilidad frente a SNN estáticas.
+- Experimentos de aprendizaje por refuerzo con agentes encarnados: dado el tag `embodiment` y el pipeline de RL, se usaría para entrenar políticas en entornos simulados donde la señal de recompensa guía la modificación de conexiones sinápticas.
+- Estudio de reglas STDP: sirve para reproducir experimentos de plasticidad dependiente del tiempo de disparo y medir ventanas de aprendizaje en redes recurrentes.
+- Prototipado de hardware neuromórfico: aunque no hay confirmación de compatibilidad, la naturaleza de spikes del modelo lo hace teóricamente candidato para mapeo en plataformas como Loihi o SpiNNaker, previa validación.
+- Docencia y demostraciones de SNN: el repositorio puede usarse como ejemplo didáctico de simulación con `mhrn-core`, siempre que el acceso gated se conceda.
+- Reproducción de experimentos de homeostasis: para analizar cómo mecanismos de regulación mantienen la tasa de disparo dentro de rangos estables en redes recurrentes.
+
+No se documentan casos de uso de generación de texto, código o atención al cliente, porque el modelo no es un LLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El proyecto reporta 379 pruebas automatizadas superadas, pero no proporciona métricas de rendimiento como MMLU, HumanEval o GSM8K, ya que no es un modelo de lenguaje ni de generación de código. Tampoco se ofrecen datos de latencia o throughput de simulación.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos mínimos de hardware en la documentación proporcionada.
-- Dado que es un simulador en Python (3.11+), es probable que funcione en CPU convencional, pero no hay datos confirmados sobre memoria RAM, núcleos o GPU necesarios.
-- El tamaño del repositorio es de 0,3 GB, lo que sugiere que la instalación es ligera, pero los requisitos de ejecución dependen del tamaño de la red simulada y del número de ticks.
-- No se mencionan opciones de despliegue como vLLM, llama.cpp u Ollama, ya que no es un modelo de inferencia de lenguaje.
-- Para simulaciones grandes, se recomendaría un equipo con suficiente memoria RAM y posiblemente GPU si se implementan aceleraciones, pero esto no está documentado.
+- VRAM estimada para inferencia: no disponible; al no conocerse el número de parámetros ni el formato de pesos, no se puede estimar.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI; la librería declarada es `mhrn-core`, específica del proyecto.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Brain-5D es un simulador de redes neuronales espiking, una categoría diferente a los modelos de lenguaje o visión. No se han identificado en la información proporcionada otros simuladores comparables con los que contrastar parámetros, contexto o rendimiento.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Brain-5D | SNN recurrente con STDP y plasticidad estructural | no disponible | no disponible | MIT | Gated, 0 descargas |
+| Modelos SNN de referencia (p. ej. snnTorch, Norse) | Frameworks/bibliotecas de SNN, no modelos con pesos | no aplica | no aplica | BSD/MIT según proyecto | Públicos |
+| LLMs transformer de tamaño pequeño | Transformer denso | 1-8B típicamente | 4k-128k | variable | Públicos |
+
+No se dispone de datos de rendimiento para comparar con alternativas de la misma categoría. La comparación con LLMs no es pertinente porque la tarea y la arquitectura son distintas.
 
 ## Limitaciones y advertencias
 
-- Brain-5D es un proyecto de investigación en fase alfa (versión 0.5.0-alpha.5); no está pensado para uso en producción ni para tareas de procesamiento de lenguaje natural.
-- No es un modelo de lenguaje: no genera texto, no comprende instrucciones en lenguaje natural ni ofrece capacidades de razonamiento simbólico.
-- El autor declara explícitamente que el sistema no reivindica AGI, consciencia, sentiencia ni equivalencia biológica.
-- No se proporcionan datos sobre sesgos, alucinaciones o riesgos éticos, al no ser un modelo generativo.
-- La licencia MIT permite uso comercial, pero al ser un simulador, su aplicabilidad comercial es limitada y depende del contexto de investigación.
-- La documentación está en inglés; no hay soporte oficial en otros idiomas.
-- No se garantiza estabilidad de la API ni compatibilidad hacia atrás en esta fase de desarrollo.
-- El número de descargas y likes es cero, lo que indica una adopción muy temprana y una comunidad de usuarios aún inexistente.
+- Ausencia total de documentación técnica pública: no hay model card detallada, benchmarks ni descripción de la topología, lo que impide evaluar su calidad.
+- Repositorio de 0.0 GB: no se confirma que los pesos estén incluidos; podría tratarse solo de código o configuración.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad.
+- Licencia MIT: permite uso comercial y modificación, pero al no haber pesos ni documentación verificable, el uso en producción no es recomendable sin validación previa.
+- Riesgo de alucinación: no aplicable en el sentido de LLM, pero sí existe riesgo de interpretar mal las salidas de la simulación si no se conoce la dinámica interna.
+- Idiomas: el campo declara únicamente en; el tag de licencia menciona de, pero no hay confirmación de soporte multilingüe.
+- Sin métricas de estabilidad, convergencia ni reproducibilidad publicadas.
+- Proyecto con 0 descargas y 0 likes: no hay evidencia de uso por la comunidad ni de mantenimiento activo más allá de la fecha de actualización (2026-10-24).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/superdigger/Brain-5D
-- Repositorio GitHub (referenciado en la model card): https://github.com/Thomas-Heisig/Brain-5D
-- Documentación interna: `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/B5D_FORMAT.md` (accesibles tras clonar el repositorio)
+- Librería `mhrn-core`: no se proporciona enlace en la información disponible.
+- Paper, blog, repositorio o demo: no disponibles en la información proporcionada.

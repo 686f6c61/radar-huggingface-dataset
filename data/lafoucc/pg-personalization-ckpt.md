@@ -2,67 +2,66 @@
 
 ## Resumen
 
-PG-Personalization-ckpt es el repositorio de checkpoints y artefactos de evaluación del proyecto PG-Personalization, publicado por el usuario LafouCC. No se trata de un modelo de lenguaje convencional, sino de un *parameter generator* (PG): una hiperred compartida que, en una única pasada forward, mapea el historial de un usuario a una LoRA específica de ese usuario sobre un backbone Qwen2.5-7B-Instruct congelado. El objetivo es la personalización estricta sin fine-tuning por usuario y sin optimización en tiempo de inferencia.
+PG-Personalization-ckpt es un conjunto de checkpoints y artefactos de evaluación de un *parameter generator* (PG): una hiperred compartida que transforma el historial de un usuario en una LoRA específica para ese usuario sobre un Qwen2.5-7B-Instruct congelado, en un único forward pass. Lo desarrolla el usuario LafouCC y se publica como material de reproducción de un repositorio de código externo. El problema que aborda es la personalización por usuario sin fine-tuning individual ni optimización en tiempo de inferencia: el coste de adaptar el modelo a cada usuario se paga en una sola pasada de la hiperred.
 
-El repositorio empaqueta varias "armas" de entrenamiento: dos variantes entrenadas sobre el corpus P2P de 10 tareas (t9_v5o2 con pérdida de gap y t9_v5o3 sin ella, como ablación), una variante entrenada sobre episodios de reseñas de Amazon-2023 (t10_a23_v5o3), los adaptadores compartidos (`G` y `G`-ctrl) sobre los que el PG opera como residual, y un directorio `eval/` con predicciones, pruebas de transferencia, informes de geometría y sondas de enrutamiento. El tamaño declarado del repositorio en la página de Hugging Face es de 1468,2 GB, aunque la model card solo detalla del orden de 6,6 GB en artefactos publicados.
+La relevancia es metodológica: el repositorio incluye ablaciones del objetivo de entrenamiento (con y sin *gap loss*), controles de condición (condición real frente a condición barajada entre usuarios) y análisis de geometría del espacio de LoRAs generadas (rango efectivo 6,004 sobre 8, coseno entre usuarios 0,572). El modelo base es Qwen2.5-7B-Instruct, un transformer decoder-only de 7 mil millones de parámetros, y la adaptación se empaqueta como LoRA de rango 8.
 
-Su relevancia es de investigación: demuestra que una condición derivada del historial del usuario mueve de forma medible las métricas frente a condiciones aleatorizadas o eliminadas, y documenta con precisión los detalles de reproducibilidad (configuración de arquitectura, `merge_id` del backbone fusionado y corpus no público) que suelen quedar fuera de las publicaciones de este tipo.
+El repositorio ocupa 1.535,7 GB, pero la mayor parte corresponde a estados de entrenamiento y artefactos auxiliares; los checkpoints publicados de la hiperred pesan 3,1 GB cada uno y los adaptadores compartidos entre 9 y 21 MB. No hay pipeline, licencia ni idiomas declarados en la información disponible.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hiperred generadora de parámetros (PG) sobre backbone transformer congelado; troncal `PG_ARCH=v5s`, con `decode_head: per_site` y RoPE desactivado en self-attention y cross-attention en la variante v5o2 |
-| Parametros totales | No disponible (los checkpoints del PG publicados ocupan 3,1 GB cada uno; no se declara el recuento) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No especificada; la receta de evaluación usa `max_prompt_len 1024`, `max_condition_tokens 4096` y `max_new_tokens 1024` |
-| Tipos de cuantizacion | No disponible (no se publican pesos GGUF ni variantes cuantizadas) |
-| Idiomas soportados | No disponible (no declarados para este checkpoint; el backbone es Qwen2.5-7B-Instruct) |
+| Arquitectura | Hiperred generadora de parámetros (PG) que produce una LoRA por usuario sobre un transformer decoder-only congelado (Qwen2.5-7B-Instruct) |
+| Parametros totales | No disponible para la hiperred; modelo base Qwen2.5-7B-Instruct con 7 mil millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información del repositorio; el script de evaluación usa `max_prompt_len 1024` y `max_condition_tokens 4096` |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors para los adaptadores LoRA (`best/`); PyTorch `.pt` para los checkpoints del PG (`pg_best_step*.pt`) y `shared_lora.pt` |
+| Formato de pesos | PyTorch (`.pt`) y safetensors para los adaptadores; el modelo base fusionado (~15 GB) no se publica y debe reconstruirse |
+| Rango de LoRA generada | 8 |
+| Tamaño del checkpoint PG | 3,1 GB por brazo |
+| Tamaño del adaptador compartido G | 21 MB (G), 9 MB (G-ctrl y variante Amazon) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de tres piezas. Primero, un backbone Qwen2.5-7B-Instruct congelado, en el que se ha fusionado previamente un adaptador de tarea compartido `G` (LoRA de rango 8), dando lugar a un base fusionado de ~15 GB que no se publica por ser reproducible a partir del backbone original más el adaptador de 10 MB. Segundo, el generador de parámetros propiamente dicho, una hiperred con troncal `v5s` que consume el historial del usuario (condición de hasta 4096 tokens) y emite en una sola pasada forward los pesos de una LoRA por usuario; no hay fine-tuning por usuario ni optimización en test time. Tercero, un adaptador de control `G`-ctrl, emparejado en rango, que sirve como baseline SFT.
+La pieza central es una hiperred que mapea el historial de un usuario a los pesos de una LoRA de rango 8 aplicada sobre un backbone Qwen2.5-7B-Instruct congelado. El PG no se aplica directamente sobre el modelo original: se apoya en un adaptador compartido `G` (rango 8) que se fusiona en los pesos del backbone antes de la inferencia, de modo que la LoRA generada actúa como residuo sobre esa base fusionada. La arquitectura interna del trunk se selecciona con `PG_ARCH=v5s`, y la variante concreta (`v5o2`) se define por dos claves de configuración: `decode_head: per_site` y `self_attn_rope`/`cross_attn_rope` a falso.
 
-El entrenamiento se realizó con pérdida de entropía cruzada más una pérdida de *gap*; la variante `t9_v5o3` es exactamente la misma arma con `--gap_lambda 0`, es decir, la ablación sin pérdida de gap. La pérdida de gap se puntúa contra `share_ce.pt`, el CE por fila de `base+G`, necesario solo para reentrenar. El corpus P2P de 10 tareas no es el público: el historial de `longlamp_product_review` se reconstruyó para incluir el cuerpo de la reseña en lugar del título, de modo que entrenar o evaluar sobre `Zhaoxuan/P2P_data` no reproduce los números reportados. La arma de Amazon se entrenó sobre episodios de reseñas de Amazon-2023 (Stage A) y se evalúa con `scripts/drift_test/eval_pg_temporal.py`. La geometría reportada para `t9_v5o2` es de rango efectivo 6,004 sobre 8 y coseno entre usuarios de 0,572.
-
-Dos detalles de configuración son críticos: `pg_config.json` debe tomarse del propio checkpoint (los cambios entre v5o2 y v5o3 no alteran el número de parámetros, por lo que una configuración incorrecta carga sin error pero puntúa mal), y el `merge_id` del backbone fusionado debe coincidir con el registrado en `train_meta.json` (`af208c939624f71f56ee9dbc8b47c0e4` para `t9_v5o2` y `t9_v5o3`).
+El entrenamiento se realizó sobre dos corpus: el corpus P2P de 10 tareas (brazos `t9_v5o2` y `t9_v5o3`) y episodios de reseñas de Amazon-2023 (brazo `t10_a23_v5o3`). El objetivo combina entropía cruzada con una *gap loss* que se puntúa contra la CE por fila de `base+G` almacenada en `share_ce.pt`; el brazo `t9_v5o3` es la ablación con `--gap_lambda 0`. El corpus P2P utilizado no es el público: la historia de `longlamp_product_review` se reconstruyó para incluir el cuerpo de la reseña en lugar del título, por lo que entrenar o evaluar con `Zhaoxuan/P2P_data` no reproduce los números publicados. Los checkpoints publicados son únicamente el mejor paso de cada ejecución (`pg_best_step16000.pt`, `pg_best_step15000.pt`, `pg_best_step10000.pt`); no se publican estados de optimizador ni pasos intermedios.
 
 ## Capacidades
 
-- Generación de texto condicionada al usuario: produce salidas personalizadas a partir de un historial de hasta 4096 tokens, sin reentrenamiento por usuario.
-- Personalización vía generación de parámetros: emite una LoRA por usuario en una sola pasada forward sobre un backbone congelado.
-- Escritura de reseñas de producto y generación de texto de opinión, evaluada sobre el corpus Amazon-2023.
-- Cobertura de 10 tareas del corpus P2P, incluyendo `longlamp_topic_writing`, `longlamp_product_review` y `longlamp_abstract_generation` (estas tres con control de repetición explícito en la receta de evaluación).
-- Generalización fuera de distribución: se reportan métricas separadas sobre `random_test` y `ood_test`.
-- Transferencia de condición: el repositorio incluye pantallas de transferencia (`transfer_{random,ood}_test.json`) que verifican si la condición del usuario se está usando realmente.
-- Sondas de enrutamiento atención-tarea-capa (`attn_task_layer_*.json`) para analizar el enrutamiento contenido-frente-a-posición.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (no declaradas para este checkpoint).
-- Visión, audio o modo de razonamiento explícito: no disponible.
+- Generación de texto condicionada al historial de un usuario concreto mediante una LoRA generada en un solo forward pass.
+- Personalización sin fine-tuning por usuario ni optimización en tiempo de inferencia.
+- Adaptación multi-tarea: el brazo P2P cubre 10 tareas (escritura de temas, reseñas de producto, generación de abstracts, entre otras según los nombres de tarea del corpus).
+- Generación de reseñas de producto personalizadas (brazo Amazon-2023, 3.410 usuarios de test).
+- Evaluación de transferencia: los artefactos `transfer_{random,ood}_test.json` permiten comprobar si la condición de usuario se usa realmente.
+- Análisis de routing contenido-frente-a-posición mediante los informes `attn_task_layer_*.json`.
+- No se declaran capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Investigación en personalización sin fine-tuning: el artefacto permite reproducir el experimento de generar adaptadores LoRA por usuario desde un historial, comparando contra las condiciones `user_shuffle` y `nocross` incluidas en `eval/`, para medir si la condición del usuario aporta señal real.
-- Evaluación de hiperredes de generación de parámetros: los checkpoints `t9_v5o2` y `t9_v5o3` constituyen un par controlado (con y sin pérdida de gap) para estudiar el efecto de esa función de pérdida sobre exactitud macro y macro-F1.
-- Ablación de rango efectivo en adaptadores generados: los informes de geometría (`liveness_{random,ood}_test/`, rango efectivo 6,004 de 8 y coseno cruzado 0,572) sirven para analizar cuánta capacidad se utiliza realmente en la LoRA generada.
-- Generación de reseñas personalizadas a escala: la arma `t10_a23_v5o3` se evaluó sobre los 3.410 usuarios de test de Amazon-2023 y es un punto de partida para sistemas que redactan reseñas o resúmenes ajustados al estilo de cada usuario.
-- Estudios de deriva temporal de preferencias: el script `scripts/drift_test/eval_pg_temporal.py` está pensado para evaluar cómo se degrada o mantiene la personalización a lo largo del tiempo en episodios de reseñas.
-- Auditoría de fuga de información entre usuarios: las pantallas de transferencia y las condiciones de control (`G`-ctrl, `base+G`, `user_shuffle`, `nocross`) permiten comprobar si el sistema está explotando únicamente la condición del usuario o si hay contaminación cruzada.
-- Base para despliegues de personalización ligera: el adaptador compartido `G` ocupa 21 MB y `G`-ctrl 9 MB, lo que permite reconstruir el backbone fusionado y servir la personalización sin almacenar un modelo completo por usuario.
+- Investigación en personalización eficiente: reproducir el pipeline completo (fusión de `G`, carga del PG, evaluación sobre `random_test` y `ood_test`) para comparar hiperredes generadoras de LoRA frente a fine-tuning por usuario. El repositorio incluye todos los artefactos de evaluación necesarios.
+- Generación de reseñas personalizadas: el brazo `t10_a23_v5o3` produce reseñas de producto condicionadas al historial del usuario, con ROUGE-1 de 0,3168 en los 3.410 usuarios de test, frente a 0,2851 con la condición barajada.
+- Ablación de objetivos de entrenamiento: comparar `t9_v5o2` (CE + gap loss) con `t9_v5o3` (solo CE) para medir el efecto de la gap loss en exactitud y macro-F1 sobre el mismo corpus y backbone.
+- Auditoría de fuga de información: usar los controles `user_shuffle` y `nocross` para verificar que la mejora proviene de la condición real del usuario y no de artefactos del dataset. En Amazon, las tres formas de eliminar la condición caen dentro de 0,0015 de ROUGE-L entre sí.
+- Estudio de geometría del espacio de adaptadores: los informes de rango efectivo y coseno entre usuarios permiten analizar cuánta diversidad real introduce el PG (rango efectivo 6,004 de 8, coseno 0,572).
+- Routing por tarea y capa: los informes `attn_task_layer_*.json` sirven para estudiar si la atención del PG se guía por contenido o por posición, útil para diseñar hiperredes más interpretables.
+- Despliegue de personalización a escala: dado que la LoRA se genera en una pasada, el coste por usuario nuevo es una inferencia de la hiperred, no un entrenamiento; apto para escenarios con muchos usuarios y historiales cortos.
 
 ## Benchmarks y rendimiento
 
-P2P, macro sobre las 10 tareas, en `random_test` / `ood_test`:
+P2P `random_test` / `ood_test`, macro sobre las 10 tareas:
 
-| Arma | Accuracy | Macro-F1 | ROUGE-L |
+| Brazo | Exactitud | Macro-F1 | ROUGE-L |
 |---|---|---|---|
-| `t9_v5o2` | 0,7377 / 0,7003 | 0,6721 / 0,6109 | 0,2667 / 0,2656 |
-| `t9_v5o3` (sin pérdida de gap) | 0,7137 / 0,6514 | 0,6403 / 0,5531 | 0,2686 / 0,2702 |
+| `t9_v5o2` (CE + gap loss) | 0,7377 / 0,7003 | 0,6721 / 0,6109 | 0,2667 / 0,2656 |
+| `t9_v5o3` (sin gap loss) | 0,7137 / 0,6514 | 0,6403 / 0,5531 | 0,2686 / 0,2702 |
 
-Amazon-2023, generación de reseñas, `t10_a23_v5o3`, todos los 3.410 usuarios de test:
+Geometría de `t9_v5o2`: rango efectivo 6,004 de 8 y coseno entre usuarios 0,572. Frente a una condición con usuarios barajados, gana +0,139 de exactitud en `random_test`.
+
+Amazon-2023, generación de reseñas, `t10_a23_v5o3`, 3.410 usuarios de test:
 
 | Condición | ROUGE-1 | ROUGE-L | METEOR | BLEU |
 |---|---|---|---|---|
@@ -71,55 +70,42 @@ Amazon-2023, generación de reseñas, `t10_a23_v5o3`, todos los 3.410 usuarios d
 | `nocross` | 0,2874 | 0,1435 | 0,1632 | 0,0115 |
 | `base+G` | 0,2853 | 0,1446 | 0,1700 | 0,0129 |
 
-Métricas adicionales reportadas: geometría de `t9_v5o2` con rango efectivo 6,004 sobre 8 y coseno entre usuarios de 0,572; ganancia de +0,139 de accuracy sobre `random` frente a una condición de usuarios barajados. Las tres formas independientes de eliminar la condición del usuario quedan dentro de 0,0015 de ROUGE-L entre sí. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El backbone fusionado con `G` ocupa ~15 GB, reproducible desde Qwen2.5-7B-Instruct más el adaptador LoRA de rango 8.
-- Cada checkpoint del PG (`pg_best_step*.pt`) ocupa 3,1 GB; el adaptador `G` compartido, 21 MB; `G`-ctrl, 9 MB; el directorio `eval/`, 0,4 GB.
-- La receta de re-inferencia publicada usa `torchrun --standalone --nproc_per_node=8`, es decir, 8 GPUs por ejecución.
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, el backbone fusionado de ~15 GB requiere al menos ~16 GB en precisión de 16 bits para los pesos, más memoria para activaciones de condición de 4096 tokens y generación de 1024 tokens.
-- GPU recomendadas: no disponibles en la información proporcionada. La configuración multi-GPU de 8 nodos apunta a GPUs de clase datacenter (A100, H100 o equivalentes), pero no se confirma.
-- Compatibilidad con GPU de consumo: no disponible. El backbone de 7B en cuantización baja cabría teóricamente en RTX 4090 o similares, pero no se documenta ningún camino de cuantización para este artefacto.
-- Opciones de despliegue: scripts propios del repositorio de código (`scripts/merge_shared_lora.py`, `scripts/eval_pg.py`, `scripts/drift_test/eval_pg_temporal.py`) con `torchrun`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita. El backbone fusionado ocupa ~15 GB en precisión de entrenamiento; el checkpoint PG añade 3,1 GB y el adaptador `G` 21 MB.
+- El script de evaluación oficial usa `torchrun --standalone --nproc_per_node=8`, es decir, 8 GPUs por ejecución de referencia.
+- GPU recomendadas: no especificadas por el autor. Por tamaño del backbone, el despliegue en precisión completa requiere GPUs de clase A100 o H100; no se confirma compatibilidad con RTX 4090 en la información disponible.
+- Opciones de despliegue: el repositorio proporciona scripts propios (`scripts/merge_shared_lora.py`, `scripts/eval_pg.py`, `scripts/drift_test/eval_pg_temporal.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- El repositorio declara un tamaño de 1468,2 GB en la página de Hugging Face, muy superior a la suma de artefactos descritos en la model card (~6,6 GB). Conviene verificar el espacio en disco antes de descargar.
 
 ## Comparativa con modelos similares
 
-No se proporcionan modelos externos comparables en la información disponible. La comparación más rigurosa posible es interna, entre las condiciones y baselines publicados por el propio autor:
+| Modelo | Parámetros | Contexto | Enfoque de personalización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PG-Personalization (este) | 7B base + PG de 3,1 GB | No disponible | Hiperred que genera LoRA por usuario en una pasada | No disponible | Checkpoints en HF; base fusionado reproducible |
+| Qwen2.5-7B-Instruct | 7B | No disponible en esta ficha | Ninguno (modelo base) | No disponible en esta ficha | Público en HF |
+| LoRA por usuario (SFT) | 7B + LoRA r8 | No disponible | Fine-tuning individual por usuario | Depende del pipeline | Requiere entrenamiento por usuario |
+| G-ctrl (baseline incluido) | 7B + LoRA r8 | No disponible | SFT con rango emparejado, sin PG | No disponible | Incluido en el repo (9 MB) |
 
-| Sistema | Tipo | Resultado de referencia | Licencia |
-|---|---|---|---|
-| PG `t9_v5o2` | Hiperred + LoRA por usuario sobre backbone congelado | Accuracy 0,7377 / 0,7003 (random / ood) | No disponible |
-| PG `t9_v5o3` | Igual, sin pérdida de gap | Accuracy 0,7137 / 0,6514 | No disponible |
-| `base+G` | Backbone fusionado con adaptador de tarea compartido | ROUGE-L 0,1446 en Amazon-2023 | No disponible |
-| `G`-ctrl | Baseline SFT emparejado en rango | No se reportan métricas directas en la información disponible | No disponible |
-| `user_shuffle` / `nocross` | Controles que eliminan la condición del usuario | ROUGE-L 0,1431 / 0,1435 en Amazon-2023 | No disponible |
-
-Como referencia externa, la vía convencional sería un fine-tuning LoRA por usuario sobre Qwen2.5-7B-Instruct, pero no se aportan cifras de ese procedimiento en la información disponible, por lo que no se puede establecer una comparación cuantitativa con modelos o métodos alternativos.
+No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada para una comparación cuantitativa directa.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin licencia explícita no hay autorización clara para uso comercial ni para redistribución.
-- Artefacto de investigación, no un modelo listo para producción: no hay pipeline declarado, ni demo, ni versiones cuantizadas, ni integración con servidores de inferencia estándar.
-- Riesgo de resultados silenciosamente incorrectos: usar un `pg_config.json` de `configs/` en lugar del que acompaña al checkpoint no produce error de carga pero altera la puntuación, porque las claves que definen v5o2 no cambian el número de parámetros.
-- Dependencia estricta del `merge_id`: si el backbone fusionado no coincide con `af208c93...` para las armas P2P, el PG se evalúa sobre pesos distintos a los de entrenamiento.
-- El corpus P2P utilizado no es el público: `Zhaoxuan/P2P_data` no reproduce los números reportados, ya que el historial de `longlamp_product_review` se reconstruyó con el cuerpo de la reseña en lugar del título.
-- `share_ce.pt` está indexado por el índice global de fila del sampler, por lo que solo es válido con los flags exactos de dataset de la ejecución original.
-- Solo se publica el mejor checkpoint de cada ejecución; no se incluyen estados de optimizador ni checkpoints intermedios (10 GB cada uno), lo que impide reanudar entrenamientos desde el repositorio.
-- Riesgo de alucinación: no evaluado ni documentado en la información disponible. El modelo opera sobre una base instruct de 7B y hereda sus comportamientos de generación.
-- Sesgos conocidos: no documentados. Los corpus de P2P y Amazon-2023 pueden introducir sesgos de dominio (reseñas de producto) que no se analizan en la model card.
-- Idiomas soportados no declarados: no hay confirmación de comportamiento multilingüe más allá de lo que herede Qwen2.5-7B-Instruct.
-- Ventana de contexto no especificada: la receta de evaluación limita prompt a 1024 tokens, condición a 4096 y generación a 1024, pero no se declara el máximo del sistema.
-- Sin datos de latencia, throughput ni consumo de VRAM, lo que dificulta planificar un despliegue.
-- Discrepancia entre el tamaño del repositorio declarado (1468,2 GB) y los artefactos descritos (~6,6 GB).
+- Licencia no declarada: no se puede asumir uso comercial permitido sin consultar al autor.
+- El modelo base fusionado (~15 GB) no se publica; hay que reconstruirlo y verificar que el `merge_id` resultante sea `af208c939624f71f56ee9dbc8b47c0e4` para los brazos P2P. Un desajuste produce métricas incorrectas sin error de carga.
+- Es obligatorio usar el `pg_config.json` que acompaña a cada checkpoint: las claves que definen `v5o2` no cambian ningún parámetro, por lo que una configuración equivocada carga sin aviso y da resultados falsos.
+- El corpus P2P no es el público: `longlamp_product_review` se reconstruyó con el cuerpo de la reseña. Entrenar o evaluar con `Zhaoxuan/P2P_data` no reproduce los números.
+- `share_ce.pt` está indexado por el índice global del sampler y solo es válido con los flags exactos del entrenamiento original; se usa para reentrenar, no para inferir.
+- Los números reportados son de tareas de personalización (exactitud, F1, ROUGE, METEOR, BLEU), no de benchmarks generales de razonamiento o código.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; el modelo hereda los del backbone Qwen2.5-7B-Instruct.
+- Idiomas soportados no declarados; la evaluación se realizó sobre corpus en inglés presumiblemente, pero no se confirma.
+- Solo se publica el mejor checkpoint de cada ejecución; no hay pasos intermedios ni estados de optimizador para reanudar entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LafouCC/PG-Personalization-ckpt
+- Modelo en Hugging Face: https://huggingface.co/LafouCC/PG-Personalization-ckpt
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Repositorio de código: la model card referencia `https://github.com/…/PG-Personalization`, con la ruta del propietario truncada; el enlace completo no está disponible en la información proporcionada.
-- Dataset público de referencia, no equivalente al usado en el entrenamiento: https://huggingface.co/datasets/Zhaoxuan/P2P_data
-- Paper: no disponible.
-- Blog o demo: no disponible.
+- Repositorio de código: https://github.com/…/PG-Personalization (la URL aparece truncada en la model card; no se dispone de la ruta completa)
+- Dataset P2P público (no equivalente al usado): https://huggingface.co/datasets/Zhaoxuan/P2P_data

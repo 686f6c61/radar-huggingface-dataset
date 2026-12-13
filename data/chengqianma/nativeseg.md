@@ -2,98 +2,97 @@
 
 ## Resumen
 
-NativeSeg es un sistema de segmentación 3D de tomografía computarizada (TC) guiado por prompts de texto, desarrollado por ChengqianMa. Se construye sobre el backbone multimodal Qwen/Qwen3.8-27B, que se mantiene congelado en su torre de visión y en las 48 capas inferiores del modelo de lenguaje, y añade adaptadores LoRA entrenables junto con un decodificador U-Net de cinco cortes y una cabeza de compuerta (gate head). El modelo resuelve la tarea de segmentar volúmenes anatómicos en TC a partir de instrucciones en lenguaje natural, un problema clásico de imagen médica donde los enfoques tradicionales requieren prompts espaciales densos o máscaras de referencia.
+NativeSeg es un sistema de segmentación semántica de tomografías computarizadas (TC) en 3D que combina un modelo de lenguaje y visión (VLM) con un decodificador espacial específico para imágenes médicas. Lo desarrolla ChengqianMa y se presenta en el artículo arXiv 2611.24443, con código en GitHub y pesos publicados en Hugging Face bajo licencia Apache 2.0. El modelo parte del backbone Qwen/Qwen3.8-27B, cuyas capas visuales y las 48 capas inferiores del lenguaje permanecen congeladas, y añade adaptadores LoRA, un decodificador espacial y una cabeza de compuerta (gate head) entrenables.
 
-La relevancia del modelo reside en su enfoque de "tokens visuales espaciales" combinados con un mecanismo de zoom local verificado, que permite refinar la segmentación en regiones de interés sin reprocesar el volumen completo. El repositorio publica seis checkpoints (LoRA, decodificador y cabezas auxiliares) con un total de parámetros entrenables que oscila entre 34,65M y 56,00M por checkpoint, lo que lo hace ligero en términos de ajuste fino sobre un backbone de 27B.
+El problema que aborda es la segmentación nativa de estructuras anatómicas en volúmenes de TC a partir de instrucciones en lenguaje natural, sin depender de pipelines especializados separados. Para ello introduce tokens visuales espaciales y un mecanismo de zoom local verificado que refina las predicciones en regiones ambiguas, con una compuerta que decide cuándo aplicar dicho refinamiento. El repositorio contiene cuatro checkpoints del modelo (etapas A y B, refinador local y variante de corte único) y tres baselines controlados para reproducir las comparaciones del artículo.
 
-La licencia Apache 2.0 y la disponibilidad de los pesos en Hugging Face facilitan su reproducción y uso en investigación. No obstante, la información pública disponible es limitada: no se especifican idiomas soportados, tipos de cuantización ni resultados de benchmarks más allá de las métricas DSC reportadas en la model card.
+La relevancia actual reside en que demuestra que un VLM de propósito general, adaptado con un número reducido de parámetros entrenables (entre 34,65 y 56 millones), puede alcanzar una precisión competitiva en segmentación 3D de TC, con valores de DSC de validación en torno al 85-89 por ciento según el checkpoint. El tamaño del repositorio es de 1,0 GB, ya que solo se distribuyen los pesos de los adaptadores y decodificadores, no el backbone completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model con backbone Qwen3.8-27B congelado (torre de visión y 48 capas inferiores del LLM) + adaptadores LoRA + decodificador U-Net de cinco cortes + gate head |
-| Parametros totales | No disponible (el backbone Qwen3.8-27B tiene 27B; los checkpoints entrenables suman entre 34,65M y 56,00M cada uno) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | VLM basado en transformer (Qwen3.8-27B congelado) con adaptadores LoRA, decodificador espacial y gate head |
+| Parametros totales | no disponible (solo se publican los parametros entrenables: 34,65M-56,00M por checkpoint) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repo de 1,0 GB; se infiere safetensors por el tamaño y el ecosistema, pero no se confirma) |
+| Formato de pesos | no disponible (repo de 1,0 GB con checkpoints por carpeta; formato concreto no especificado) |
 
 ## Arquitectura y entrenamiento
 
-NativeSeg emplea un backbone vision-language Qwen/Qwen3.8-27B parcialmente congelado: la torre de visión y las 48 capas inferiores del modelo de lenguaje permanecen fijas, mientras que se entrenan adaptadores LoRA y un decodificador U-Net que opera sobre cinco cortes (five-slice) del volumen de TC. El sistema incorpora una gate head que predice la fiabilidad de la segmentación y un mecanismo de zoom local multiescala verificado, que refina la predicción en regiones de interés mediante especialistas 2D/3D. La arquitectura se organiza en dos etapas: Stage A (readout de cinco cortes en Round 0) y Stage B (entrenamiento conjunto end-to-end).
+NativeSeg se construye sobre Qwen/Qwen3.8-27B manteniendo congelados el torreón visual y las 48 capas inferiores del modelo de lenguaje. Sobre esa base se entrenan adaptadores LoRA junto con un decodificador espacial y una cabeza de compuerta. El sistema opera con tokens visuales espaciales que permiten al modelo razonar sobre la geometría del volumen de TC, y con un mecanismo de zoom local multiescala verificado que refina la segmentación en regiones dudosas. La compuerta `<err>` decide cuándo activar ese refinamiento, con un AUROC reportado de 0,957 en su propio conjunto y 0,942 frente a un 2D nnU-Net.
 
-El entrenamiento se documenta a través de los checkpoints publicados: `nativeseg_v3_stage_a` (56,00M parámetros entrenables, 213,75 MB) actúa como ancla de consenso con un DSC de 86,01% en test, 85,99% en pediátrico, 85,65% en validación y 88,72% en Val6; `nativeseg_v3_stage_b` (56,00M, 213,75 MB) corresponde al entrenamiento conjunto end-to-end con un DSC de 89,09% en Val6. El refinador de zoom (`nativeseg_zoom_refiner`, 34,65M, 132,28 MB) alcanza un AUROC de 0,975 en la compuerta de error. Se incluyen además dos baselines controlados (`baseline_readout_token` y `baseline_readout_llm`, 34,65M cada uno) que reproducen LISA† y DenseMLLM† sobre Qwen3.8-27B. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
+El entrenamiento se organiza en etapas. La etapa A entrena un decodificador de cinco cortes (`five_slice`) con 56,00M de parámetros entrenables y produce la lectura Round-0, usada como ancla de consenso. La etapa B entrena de forma conjunta y extremo a extremo el modelo multironda, también con decodificador de cinco cortes. El refinador local (`nativeseg_local_refiner`) usa un decodificador de corte único con 34,65M de parámetros y aporta el zoom multiescala verificado y la compuerta de error. La variante `nativeseg_single_slice` sirve como inicializador del zoom desacoplado por etapas y como baseline controlado. El artículo no detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, aunque los resultados se reportan sobre TotalSegmentator y un conjunto pediátrico.
 
 ## Capacidades
 
-- Segmentación 3D de tomografía computarizada guiada por prompts de texto en lenguaje natural.
-- Generación de máscaras de segmentación volumétricas a partir de instrucciones textuales.
-- Refinamiento mediante zoom local multiescala verificado sobre regiones de interés.
-- Predicción de fiabilidad de la segmentación mediante gate head (AUROC de 0,975 en el refinador).
-- Soporte de inferencia sobre volúmenes completos en formato `.nii.gz` con un único checkpoint (Stage B).
-- Capacidades de visión y lenguaje heredadas del backbone Qwen3.8-27B (no detalladas en la información disponible).
-- No se documenta soporte de tool calling, function calling, agentes ni modo thinking en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Segmentación 3D de tomografías computarizadas a partir de instrucciones en lenguaje natural.
+- Generación de máscaras de segmentación con decodificador espacial de cinco cortes o de corte único según el checkpoint.
+- Refinamiento local multiescala mediante zoom verificado en regiones ambiguas.
+- Detección de error mediante compuerta `<err>` con AUROC de 0,957 (propia) y 0,942 (frente a 2D nnU-Net).
+- Razonamiento visual-lenguaje sobre volúmenes médicos gracias al backbone Qwen3.8-27B.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de pensamiento explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Segmentación de órganos en TC abdominal: el modelo recibe un prompt textual como "segmenta el hígado" y genera la máscara 3D correspondiente sobre el volumen `.nii.gz`, adecuado para flujos de planificación quirúrgica donde se requiere delinear estructuras anatómicas de forma reproducible.
-- Delineación de tumores en oncología radioterápica: el refinador de zoom local permite afinar los bordes de lesiones pequeñas en regiones de interés, reduciendo el tiempo de contorneo manual por parte del oncólogo radioterapeuta.
-- Segmentación pediátrica: el checkpoint Stage A reporta un DSC de 85,99% en el conjunto pediátrico, lo que lo hace utilizable en estudios de anatomía infantil donde los modelos genéricos suelen degradarse.
-- Control de calidad automatizado en pipelines de imagen médica: la gate head predice la fiabilidad de cada segmentación (AUROC 0,975), permitiendo filtrar automáticamente casos dudosos antes de la revisión humana.
-- Investigación en segmentación texto-a-volumen: los baselines controlados (LISA† y DenseMLLM†) publicados permiten reproducir comparativas académicas sobre el mismo backbone Qwen3.8-27B.
-- Integración en estaciones de trabajo de radiología: al publicarse como LoRA + decodificador sobre un backbone congelado, el sistema puede desplegarse sobre una instancia existente de Qwen3.8-27B sin reentrenar el modelo base.
-- Anotación asistida de datasets médicos: el modelo puede preanotar volúmenes de TC a partir de descripciones textuales, acelerando la creación de conjuntos de datos etiquetados para entrenamiento supervisado.
+- Segmentación automática de órganos en TC abdominales: el modelo recibe el volumen y una instrucción textual y devuelve la máscara de las estructuras solicitadas, apoyándose en el decodificador de cinco cortes para capturar continuidad entre cortes adyacentes.
+- Refinamiento de contornos en regiones ambiguas: el refinador local aplica zoom multiescala verificado sobre las zonas donde la compuerta `<err>` detecta incertidumbre, lo que resulta útil en estructuras pequeñas o de bajo contraste.
+- Control de calidad en pipelines de radiómica: la compuerta de error permite marcar automáticamente los casos que requieren revisión humana antes de extraer características cuantitativas.
+- Investigación en segmentación pediátrica: el checkpoint de etapa A reporta 85,99 por ciento de DSC en el conjunto pediátrico, lo que lo hace adecuado para estudios con poblaciones infantiles.
+- Generación de datasets de entrenamiento: las máscaras producidas pueden usarse como pseudoetiquetas para preentrenar modelos de segmentación supervisados, con la compuerta filtrando los casos de baja fiabilidad.
+- Reproducción de baselines académicos: el repositorio incluye los baselines controlados LISA, DenseMLLM y LRN CNN editor sobre Qwen3.8-27B, lo que permite comparar arquitecturas en igualdad de condiciones.
+- Integración en estaciones de trabajo radiológicas: al ser un adaptador LoRA sobre un backbone estándar, puede desplegarse junto al VLM base sin reentrenar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son métricas DSC (Dice Similarity Coefficient) y AUROC sobre los conjuntos de validación y test del autor:
+Los resultados publicados en la model card se refieren a DSC (Dice Similarity Coefficient) sobre distintos conjuntos:
 
-| Checkpoint | Conjunto | Métrica | Valor |
-|---|---|---|---|
-| nativeseg_v3_stage_a | Test | DSC | 86,01% |
-| nativeseg_v3_stage_a | Pediátrico | DSC | 85,99% |
-| nativeseg_v3_stage_a | Val | DSC | 85,65% |
-| nativeseg_v3_stage_a | Val6 | DSC | 88,72% |
-| nativeseg_v3_stage_b | Val6 | DSC | 89,09% |
-| nativeseg_zoom_refiner | Gate head | AUROC | 0,975 |
+| Checkpoint | Test DSC | Pediatric DSC | Val DSC | Val6 DSC |
+|---|---|---|---|---|
+| `nativeseg_stage_a` | 86,01 % | 85,99 % | 85,65 % | 88,72 % |
+| `nativeseg_stage_b` | 85,83 % | 86,54 % | 85,44 % | 89,09 % |
+| `nativeseg_local_refiner` (AUROC) | 0,957 (propia) | 0,942 (2D nnU-Net) | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, dado que el modelo está especializado en segmentación médica y no en tareas generales de lenguaje.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ni comparaciones numéricas completas frente a los baselines en las tablas del artículo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El backbone Qwen3.8-27B requiere aproximadamente 54 GB en FP16 solo para los pesos del LLM, a lo que se suman la torre de visión y los checkpoints LoRA/decodificador (entre 132 MB y 214 MB cada uno).
-- GPU recomendadas: para el backbone completo en FP16 se necesita al menos una A100 80GB o H100 80GB; con cuantización (no documentada) podría reducirse a una RTX 4090 24GB o A6000 48GB, pero el autor no especifica soporte de cuantización.
-- ¿Cabe en GPU consumer? No en FP16 con el backbone completo; requeriría cuantización no documentada para intentarlo en una RTX 4090.
-- Opciones de despliegue: no se documentan explícitamente. El repositorio de código (github.com/step-out/NativeSeg) es la referencia para el pipeline de inferencia; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio solo contiene los adaptadores y decodificadores (1,0 GB), por lo que la VRAM real depende del backbone Qwen3.8-27B completo, que debe cargarse aparte.
+- GPU recomendadas: no disponible en la información proporcionada; el backbone de 27B requiere previsiblemente GPUs de clase A100 o H100 para inferencia completa en precisión nativa.
+- ¿Cabe en GPU de consumo? No disponible. El adaptador es pequeño, pero el backbone de 27B excede la VRAM de GPUs de consumo típicas salvo con cuantización agresiva, dato no confirmado.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI en la model card).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parámetros entrenables | Contexto | DSC reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NativeSeg | Backbone 27B + 34,65M–56,00M entrenables | No disponible | Segmentación 3D de TC con prompts de texto | Apache 2.0 | Hugging Face (6 checkpoints) |
-| LISA† (baseline incluido) | 34,65M entrenables sobre Qwen3.8-27B | No disponible | Segmentación con token [SEG] único | No disponible | Incluido como checkpoint en este repo |
-| DenseMLLM† (baseline incluido) | 34,65M entrenables sobre Qwen3.8-27B | No disponible | Segmentación 2D con tokens espaciales | No disponible | Incluido como checkpoint en este repo |
+| NativeSeg (stage B) | 56,00M | no disponible | 89,09 % (Val6) | Apache 2.0 | Hugging Face |
+| Baseline LISA sobre Qwen3.8-27B | 34,65M | no disponible | no disponible en la información | Apache 2.0 | Hugging Face (carpeta `baselines/`) |
+| Baseline DenseMLLM sobre Qwen3.8-27B | 34,65M | no disponible | no disponible en la información | Apache 2.0 | Hugging Face (carpeta `baselines/`) |
+| Baseline LRN CNN editor (2D U-Net) | 10,05M | no aplica | no disponible en la información | Apache 2.0 | Hugging Face (carpeta `baselines/`) |
 
-No se dispone de información sobre otros modelos comparables de segmentación médica texto-a-volumen en la documentación proporcionada.
+La comparación con otros sistemas de segmentación médica de la literatura (por ejemplo, nnU-Net) no está disponible de forma numérica en la información proporcionada, salvo el AUROC de 0,942 del refinador frente a un 2D nnU-Net.
 
 ## Limitaciones y advertencias
 
-- La información pública es muy limitada: no se especifican idiomas, contexto, cuantizaciones ni formato de pesos, lo que dificulta evaluar su integración en producción.
-- El modelo está especializado exclusivamente en segmentación de TC; no debe esperarse rendimiento en tareas generales de lenguaje o visión más allá del backbone subyacente.
-- Riesgo de alucinación en las máscaras generadas: la gate head mitiga parcialmente este riesgo (AUROC 0,975), pero no lo elimina; se recomienda revisión humana en contextos clínicos.
-- Sesgos conocidos: no documentados, pero al entrenarse sobre datos médicos no especificados, puede heredar sesgos demográficos o de adquisición de los conjuntos utilizados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el backbone Qwen3.8-27B tiene su propia licencia que debe verificarse por separado.
-- Uso clínico: no se declara validación regulatoria ni certificación como dispositivo médico; no apto para diagnóstico autónomo sin supervisión facultativa.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- No se documenta el proceso de entrenamiento (tokens, dataset, RLHF/DPO), lo que limita la reproducibilidad completa.
+- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse sobre TC, el rendimiento puede degradarse en otras modalidades (RM, PET) no representadas.
+- Riesgo de alucinación: no cuantificado en la model card; la compuerta `<err>` mitiga parcialmente este riesgo al marcar casos de baja fiabilidad, pero no lo elimina.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no se especifican; el uso está orientado a instrucciones en lenguaje natural sin detallar cobertura multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el backbone Qwen3.8-27B tiene su propia licencia que debe verificarse por separado antes de un despliegue comercial.
+- Caveat para producción: solo se distribuyen los adaptadores y decodificadores; es necesario descargar el backbone completo (Qwen3.8-27B) y aplicar los pesos LoRA, lo que añade complejidad de despliegue y requisitos de VRAM no triviales.
+- Validación clínica: no se reportan estudios prospectivos ni validación regulatoria; el uso en diagnóstico clínico requeriría evaluación adicional.
+- Reproducibilidad: los resultados de las tablas del artículo no están completos en la model card, lo que limita la verificación independiente de las comparaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ChengqianMa/NativeSeg
+- Artículo en arXiv: https://arxiv.org/abs/2611.24443
 - Repositorio de código: https://github.com/step-out/NativeSeg
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Backbone base: https://huggingface.co/Qwen/Qwen3.8-27B

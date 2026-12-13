@@ -2,105 +2,109 @@
 
 ## Resumen
 
-Autoprior/rna-loop-148m (Loop-148M) es un transformer con bucles ("looped transformer") de 152,3 millones de parametros desarrollado por Autoprior para la prediccion de estructura secundaria de ARN en regimen de fuerte cambio de distribucion (out-of-distribution, OOD) a nivel de familia. El modelo aborda un problema conocido de los grandes modelos de lenguaje de ARN: la alta puntuacion F1 en distribucion se obtiene a menudo memorizando motivos de las familias de entrenamiento, mientras que el rendimiento se desploma en familias no vistas. Loop-148M redistribuye capacidad desde el ancho del modelo hacia pasadas iterativas de refinamiento con pesos compartidos, logrando un mejor compromiso entre tamano y generalizacion.
+Autoprior/rna-loop-148m, también conocido como Loop-148M, es un transformer con bucle ("looped transformer") compacto desarrollado por Autoprior y especializado en la predicción de estructura secundaria de ARN bajo condiciones estrictas de cambio de familia (*out-of-distribution*, OOD). El modelo resuelve un problema concreto y bien documentado: los grandes modelos de lenguaje de ARN obtienen buenos resultados F1 en distribución memorizando motivos canónicos de las familias de entrenamiento, pero colapsan ante familias no vistas. Loop-148M desplaza capacidad de anchura bruta hacia refinamiento iterativo con pesos compartidos, lo que mejora la generalización OOD sin aumentar el número de parámetros.
 
-El modelo se evalua sobre el benchmark CHANRG (arXiv:2603.22330) con separacion estricta entre prueba en distribucion (n=13.696) y familias OOD no vistas (n=18.718: GenA=12.497, GenC=4.424, GenF=1.797). Alcanza 0.3403 de F1 exacto supervisado (0.3994 flex) y 0.3854 exacto en transferencia zero-shot bpRNA -> CHANRG, superando a RiNALMo-651M (0.2140) con 4,4 veces menos parametros.
+El checkpoint publicado contiene 163.718.288 parámetros en formato safetensors (EMA de un modelo base de 147,6M más una cabeza 2D de contactos de 4,67M), con un tamaño de repositorio de 0,7 GB. La arquitectura combina un tronco 1D con pasadas iterativas de refinamiento (K evaluado en {1, 3, 5}) y una cabeza 2D ligera que predice mapas simétricos de contactos de pares de bases.
 
-Es relevante porque demuestra que un modelo compacto con refinamiento iterativo puede superar a modelos de lenguaje de ARN fundacionales mucho mayores en generalizacion OOD, un escenario critico para el diseno de ARN y la anotacion de estructuras en genomas poco caracterizados. La licencia Apache-2.0 facilita su adopcion comercial e investigadora.
+Su relevancia actual radica en que establece un nuevo punto de la frontera de Pareto en el benchmark CHANRG OOD (n=18.718) para modelos fundacionales de secuencia pura, superando a RiNALMo-651M en un 66-80% relativo con 4,0 veces menos parámetros, y acercándose a pipelines especializados de plegamiento como BPfold sin usar alineamiento múltiple de secuencias ni entradas termodinámicas. La licencia Apache-2.0 facilita su adopción en investigación y producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer): tronco 1D con pesos compartidos + cabeza 2D de contactos por pares |
-| Parametros totales | 152.304.589 (147.631.350 tronco 1D + 4.673.239 cabeza 2D) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de biologia computacional, no de lenguaje natural) |
+| Arquitectura | Transformer con bucle 1D (tronco compartido de 147,6M) + cabeza 2D de contactos por pares (4,67M) |
+| Parametros totales | 163.718.288 (EMA); tronco 1D de 147,6M + cabeza 2D de 4,67M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo biológico, no lingüístico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
+| Formato de pesos | safetensors |
+| Tarea | Predicción de estructura secundaria de ARN (mapas de contactos de pares de bases) |
+| Benchmark principal | CHANRG OOD (n=18.718: GenA=12.497, GenC=4.424, GenF=1.797) |
+| Umbral de contacto | th=0.22 (Loop-148M) |
+| Pasadas iterativas | K ∈ {1, 3, 5}; checkpoint publicado con T=4 EMA |
+| Tamaño del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-Loop-148M combina un tronco 1D de 147,6M de parametros que aplica pasadas iterativas de refinamiento con pesos compartidos (K en {1, 3, 5}, evaluadas mediante `test_ensemble` y en modo de pasada unica K=1) con una cabeza 2D ligera de 4,67M de parametros que predice mapas de contactos de pares de bases simetricos. El umbral de decision es th=0.22 para Loop-148M y th=0.06 para su hermano Loop-33M. La innovacion clave es desplazar capacidad del ancho del modelo hacia la profundidad efectiva mediante iteracion, lo que mejora la generalizacion a familias no vistas.
+El modelo es un transformer con bucle ("looped transformer") de dos componentes. Un tronco 1D compartido de 147,6M parámetros aplica pasadas iterativas de refinamiento con pesos compartidos; el checkpoint publicado corresponde a T=4 con media móvil exponencial (EMA). La salida del tronco alimenta una cabeza 2D ligera de 4,67M parámetros que predice mapas simétricos de contactos de pares de bases, con un umbral de 0,22 para Loop-148M. Esta separación traslada capacidad desde la anchura hacia el refinamiento iterativo, lo que según el autor explica la mejora de generalización OOD.
 
-El entrenamiento incorpora regularizacion explicita contra el sobreajuste a familias sobrerrepresentadas: limite de muestreo por familia (fam_cap=64) y ponderacion de pares positivos (pos_weight=10.0) para que las geometrias de apareamiento poco frecuentes no queden ahogadas. La evaluacion usa F1 exacto de pares de bases (mean_f1_exact) como metrica principal y F1 flex (±1 nt de deslizamiento) como metrica secundaria. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO (no aplicable a esta tarea, probablemente).
+El entrenamiento incorpora regularización explícita para generalización OOD: límites de muestreo a nivel de familia (fam_cap=64) y sobreponderación de pares positivos (pos_weight=10.0), de modo que las geometrías raras de apareamiento no quedan ahogadas por familias de ARN sobrerrepresentadas. La evaluación separa estrictamente el test en distribución de CHANRG (n=13.696 evaluados sobre un split de 14.070) del conjunto OOD de familias no vistas (n=18.718). Las comparaciones primarias usan F1 exacto de pares de bases (mean_f1_exact); el F1 flex (±1 nt de deslizamiento) se reporta por separado. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición completa del dataset.
 
 ## Capacidades
 
-- Prediccion de estructura secundaria de ARN: genera mapas de contactos de pares de bases simetricos a partir de secuencia.
-- Generalizacion OOD a familias de ARN no vistas durante el entrenamiento.
-- Refinamiento iterativo configurable (K=1, 3, 5) y modo ensemble.
-- Transferencia zero-shot entre dominios (bpRNA -> CHANRG).
-- Salida de mapas de contactos con umbral ajustable (th=0.22).
-- No soporta tool calling, function calling ni agentes multi-paso.
-- No tiene capacidades multilingues de lenguaje natural ni modo thinking.
-- No dispone de vision ni audio.
+- Predicción de estructura secundaria de ARN a partir de secuencia pura, sin alineamiento múltiple de secuencias ni entradas termodinámicas.
+- Generación de mapas simétricos de contactos de pares de bases mediante cabeza 2D dedicada.
+- Generalización OOD ante familias de ARN no vistas, con retención del 56,3% de la precisión en distribución (frente al 23,5-28,2% de la familia RiNALMo).
+- Escalado iterativo en tiempo de test: pasar de T=1 (0,3439) a T=4 (0,3551 exacto) añade +1,12 pp exactos y +1,41 pp flex sin parámetros adicionales.
+- Transferencia zero-shot bpRNA -> CHANRG con 0,3854 exacto y 0,4556 flex.
+- Evaluación con ensemble de test (ens3) y configuraciones K ∈ {1, 3, 5}.
+- No dispone de capacidades de generación de texto, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso; es un modelo biológico especializado.
 
 ## Casos de uso
 
-- Anotacion de estructura secundaria de ARN en genomas poco caracterizados: el modelo mantiene F1 OOD de 0.3403 en familias no vistas, lo que permite predecir estructuras en organismos sin datos de entrenamiento especificos.
-- Diseno de ARN terapeutico: la prediccion fiable de apareamientos en secuencias novedosas ayuda a evaluar candidatos antes de sintesis.
-- Filtrado de candidatos en pipelines de diseno generativo: usar el mapa de contactos como prior para descartar secuencias con estructuras inestables o no deseadas.
-- Transferencia zero-shot a nuevos conjuntos de datos: con F1 exacto de 0.3854 en bpRNA -> CHANRG, sirve como modelo base para dominios sin anotaciones.
-- Investigacion en generalizacion de modelos biologicos: el modelo es un caso de estudio de como el refinamiento iterativo mejora la retencion OOD (51,4% frente a 23,5%-28,2% de la familia RiNALMo).
-- Despliegue en entornos con recursos limitados: con 152,3M de parametros y licencia Apache-2.0, puede ejecutarse en GPU de consumo para experimentacion.
-- Comparacion de arquitecturas en benchmarks de ARN: util como linea base compacta frente a modelos fundacionales de mayor tamano.
+- Anotación de estructura secundaria de ARN en pipelines genómicos: el modelo predice mapas de contactos directamente desde la secuencia, lo que permite procesar transcritos sin depender de alineamientos múltiples ni de cálculos termodinámicos costosos.
+- Análisis de familias de ARN poco representadas: gracias a su retención OOD del 56,3%, es adecuado para ARN de familias raras o recién descubiertas donde los modelos grandes entrenados en distribución fallan.
+- Filtrado previo a plegamiento especializado: al situarse a 0,57 pp de BPfold (0,3608) sin MSA ni entradas termodinámicas, puede usarse como primera etapa rápida antes de pipelines más caros.
+- Transferencia a nuevos conjuntos de datos: su rendimiento zero-shot bpRNA -> CHANRG (0,3854 exacto) permite desplegarlo sobre distribuciones distintas a las de entrenamiento sin reentrenamiento.
+- Búsqueda de diseño de ARN: los mapas de contactos predichos sirven como señal para evaluar candidatos de diseño de estructuras de ARN en herramientas de diseño computacional.
+- Investigación en generalización OOD: el modelo y su protocolo de evaluación (separación ID/OOD, fam_cap, pos_weight) constituyen una referencia reproducible para estudiar retención de precisión en modelos biológicos.
+- Despliegue en entornos con recursos limitados: con 163,7M parámetros y 0,7 GB de pesos, cabe en una GPU de consumo para inferencia por lotes de secuencias.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre CHANRG (F1 exacto de pares de bases):
+Resultados del benchmark CHANRG (F1 exacto de pares de bases; ID test n=13.696, OOD n=18.718):
 
-| Modelo | Parametros | ID test (exacto) | OOD medio (exacto) | GenA (n=12.497) | GenC (n=4.424) | GenF (n=1.797) | Retencion OOD/ID |
+| Modelo | Parámetros | ID test (exacto) | OOD medio (exacto) | GenA | GenC | GenF | Retención OOD/ID |
 |---|---|---|---|---|---|---|---|
-| Loop-148M (pass=1) | 152,3M | 0.6509 | 0.3403 | no disponible | no disponible | no disponible | 52,3% |
-| Loop-148M (ens [1,3,5]) | 152,3M | 0.6552 | 0.3365 | 0.3705 | 0.2796 | 0.2404 | 51,4% |
-| Loop-33M (ens [1,3,5]) | 37,8M | 0.5934 | 0.3175 | 0.3205 | 0.3397 | 0.2420 | 53,5% |
-| RiNALMo-651M | 651M | 0.7579 | 0.2140 | no disponible | no disponible | no disponible | 28,2% |
-| ERNIE-RNA | no disponible | no disponible | 0.2807 | no disponible | no disponible | no disponible | no disponible |
-| EternaFold | no disponible | no disponible | 0.3064 | no disponible | no disponible | no disponible | no disponible |
-| structRFM | no disponible | no disponible | 0.3124 | no disponible | no disponible | no disponible | no disponible |
-| OFoldNA-SS (referencia) | no disponible | no disponible | 0.3898 | no disponible | no disponible | no disponible | no disponible |
-| RiNALMo-mega-148M | 148M | no disponible | 0.1697 | no disponible | no disponible | no disponible | no disponible |
+| Loop-148M (T=4 EMA) | 163,7M | 0,6312 | 0,3551 | 0,3669 | 0,3680 | 0,2412 | 56,3% |
+| Loop-148M (T=1 EMA) | 163,7M | 0,6294 | 0,3439 | no disponible | no disponible | no disponible | no disponible |
+| Loop-33M | 37,8M | no disponible | 0,3175 | no disponible | no disponible | no disponible | 53,5% |
+| RiNALMo-651M | 651M | 0,7579 | 0,2140 | no disponible | no disponible | no disponible | 28,2% |
+| RiNALMo-mega-148M | 148M | no disponible | 0,1697 | no disponible | no disponible | no disponible | no disponible |
+| ERNIE-RNA | no disponible | no disponible | 0,2807 | no disponible | no disponible | no disponible | no disponible |
+| EternaFold | no disponible | no disponible | 0,3064 | no disponible | no disponible | no disponible | no disponible |
+| structRFM | no disponible | no disponible | 0,3124 | no disponible | no disponible | no disponible | no disponible |
+| BPfold (pipeline especializado) | no disponible | no disponible | 0,3608 | no disponible | no disponible | no disponible | no disponible |
+| OFoldNA-SS (techo especializado) | no disponible | no disponible | 0,3898 | no disponible | no disponible | no disponible | no disponible |
 
-Transferencia zero-shot bpRNA -> CHANRG (153,5M, ens3): 0.3854 exacto / 0.4556 flex, frente a 0.3733 exacto del base-148M.
+Transferencia zero-shot bpRNA -> CHANRG (153,5M, ens3): 0,3854 exacto y 0,4556 flex OOD F1, frente a 0,3733 del modelo base emparejado de 147,9M. El escalado iterativo en test aporta +1,12 pp exactos y +1,41 pp flex de T=1 a T=4.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 152,3M de parametros en fp16 serian aproximadamente 305 MB de pesos, mas activaciones.
-- GPU recomendadas: no especificadas; por tamano, cabe en GPU de consumo como RTX 4090, RTX 3090 o incluso inferiores.
-- Cabe en GPU de consumo: si, por el reducido numero de parametros.
-- Opciones de despliegue: no disponibles (no se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato de pesos no esta indicado).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: los pesos ocupan aproximadamente 0,7 GB en safetensors (fp32/fp16 según el checkpoint); con activaciones y lotes pequeños, cabe holgadamente en 4-8 GB de VRAM.
+- GPU recomendadas: cualquier GPU moderna con al menos 8 GB; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes. Para lotes grandes de secuencias, una A100 o H100 reduce el tiempo total.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 en adelante, dado el reducido tamaño del modelo.
+- Opciones de despliegue: al ser safetensors con arquitectura personalizada (autoprior_rna_loop), requiere el código del autor; no se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | OOD F1 exacto (CHANRG) | Licencia | Disponibilidad |
+| Modelo | Parámetros | OOD CHANRG (exacto) | Retención OOD/ID | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Loop-148M | 152,3M | no disponible | 0.3403 | Apache-2.0 | Hugging Face |
-| RiNALMo-651M | 651M | no disponible | 0.2140 | no disponible | no disponible |
-| RiNALMo-mega-148M | 148M | no disponible | 0.1697 | no disponible | no disponible |
-| ERNIE-RNA | no disponible | no disponible | 0.2807 | no disponible | no disponible |
-| EternaFold | no disponible | no disponible | 0.3064 | no disponible | no disponible |
-| structRFM | no disponible | no disponible | 0.3124 | no disponible | no disponible |
+| Loop-148M (T=4 EMA) | 163,7M | 0,3551 | 56,3% | Apache-2.0 | Hugging Face |
+| Loop-33M | 37,8M | 0,3175 | 53,5% | Apache-2.0 (según autor) | Hugging Face |
+| RiNALMo-651M | 651M | 0,2140 | 28,2% | no disponible | no disponible |
+| RiNALMo-mega-148M | 148M | 0,1697 | no disponible | no disponible | no disponible |
+| ERNIE-RNA | no disponible | 0,2807 | no disponible | no disponible | no disponible |
+| EternaFold | no disponible | 0,3064 | no disponible | no disponible | no disponible |
 
-Loop-148M lidera el OOD F1 exacto entre los modelos fundacionales y termodinamicos comparados, con casi el doble de retencion OOD/ID que la familia RiNALMo.
+Loop-148M supera a RiNALMo-651M en un 66-80% relativo con 4,0 veces menos parámetros, y más que duplica a RiNALMo-mega-148M con parámetros comparables. Su hermano Loop-33M, con 37,8M parámetros, supera a RiNALMo-651M en +10,4 pp con 17 veces menos parámetros.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en estructura secundaria de ARN; no es un modelo de lenguaje general ni soporta tareas de texto, codigo o vision.
-- El rendimiento OOD depende del benchmark CHANRG; no se han publicado resultados en otros conjuntos OOD.
-- Riesgo de sobreajuste a las familias de entrenamiento pese a las regularizaciones (fam_cap=64, pos_weight=10.0).
-- No se dispone de informacion sobre sesgos, composicion del dataset ni cobertura taxonomica.
-- Longitud de contexto no documentada; secuencias muy largas pueden quedar fuera de las capacidades del modelo.
-- Licencia Apache-2.0 permite uso comercial, pero no se detallan restricciones adicionales ni patentes asociadas.
-- El tamano del repositorio es 0.0 GB y no se indica el formato de pesos, lo que puede complicar la carga directa.
-- Sin datos de latencia ni throughput para produccion.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, sin validacion externa de la comunidad.
+- Modelo especializado en ARN: no es un modelo de lenguaje general; no genera texto, código ni responde a instrucciones.
+- El rendimiento OOD, aunque líder en su categoría, sigue por debajo del techo especializado OFoldNA-SS (0,3898) y ligeramente por debajo de BPfold (0,3608).
+- La retención OOD/ID del 56,3% implica que pierde cerca de la mitad de su precisión en distribución ante familias no vistas; la brecha GenF (0,2412) es notablemente inferior a GenA y GenC.
+- Riesgo de error en regiones de apareamiento poco representadas: el entrenamiento con pos_weight=10.0 y fam_cap=64 mitiga pero no elimina el sesgo hacia familias sobrerrepresentadas.
+- No se documentan sesgos de otro tipo, limitaciones de contexto ni idiomas; el modelo opera sobre secuencias de ARN.
+- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene revisar las condiciones de los datos de entrenamiento (CHANRG, bpRNA) para producción.
+- Requiere el código de la arquitectura autoprior_rna_loop; no hay soporte documentado en frameworks de inferencia estándar.
+- No se han publicado datos de latencia ni throughput, lo que dificulta planificar despliegues de alto volumen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Autoprior/rna-loop-148m
-- Organizacion Autoprior en Hugging Face: https://huggingface.co/Autoprior
-- Paper de referencia: arXiv:2603.22330 (citado en la model card)
+- Modelo en Hugging Face: https://huggingface.co/Autoprior/rna-loop-148m
+- Organización Autoprior: https://huggingface.co/Autoprior
+- Paper de referencia: arXiv:2603.22330 (citado en la model card; no se dispone de URL verificada)

@@ -2,89 +2,92 @@
 
 ## Resumen
 
-`tuantran1991/autoticket` es un repositorio publicado en Hugging Face por el usuario tuantran1991 bajo licencia MIT. Por el nombre del repositorio ("autoticket") y la ausencia de documentación técnica en la model card, todo apunta a un artefacto orientado a la automatización de tickets (probablemente soporte técnico o gestión de incidencias), pero no se dispone de información verificable sobre su naturaleza exacta: no se especifica si contiene pesos de un modelo de lenguaje, un pipeline de clasificación, un conjunto de adaptadores o simplemente código auxiliar.
+Autoticket (identificador `tuantran1991/autoticket`) no es un modelo de inteligencia artificial, sino una herramienta de automatizacion de escritorio publicada en Hugging Face. Se trata de una aplicacion Windows escrita en PowerShell con interfaz WPF que automatiza la gestion de tickets de atencion al cliente en el portal interno de Phong Vu, una cadena de distribucion de informatica vietnamita. La herramienta monitoriza la lista de tickets asignados, los acepta automaticamente segun el turno de trabajo, mantiene la sesion iniciada y se actualiza a si misma desde el repositorio de Hugging Face.
 
-La model card se limita a declarar la licencia MIT y no incluye descripción del modelo, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y no tiene pipeline declarado, lo que impide clasificarlo dentro de las categorías estándar de Hugging Face (text-generation, text-classification, etc.).
+El proyecto esta desarrollado por el usuario `tuantran1991` y se distribuye con licencia MIT. El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y no declara pipeline, idiomas ni arquitectura de modelo. La model card esta redactada integramente en vietnamita y describe funcionalidades operativas (turnos CS/HC/CC, modos Admin y "Trực 1 mình", pausas y horarios fuera de jornada, actualizacion automatica) en lugar de capacidades de inferencia.
 
-Dado que la información disponible es mínima, esta ficha se limita a documentar lo que consta de forma explícita y marca como "no disponible" todo aquello que el autor no ha publicado. No debe interpretarse como un modelo listo para producción sin una evaluación previa por parte del equipo que lo vaya a adoptar.
+Por tanto, esta ficha documenta una utilidad de automatizacion RPA ligera y no un modelo de lenguaje. Cualquier evaluacion de capacidades cognitivas, benchmarks o requisitos de VRAM carece de sentido en este caso, y se indica explicitamente como no disponible en cada apartado correspondiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (no es un modelo de IA; herramienta RPA de escritorio en PowerShell + WPF) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (la documentacion esta en vietnamita) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio contiene scripts `.ps1`, `.xaml`, `.js` y binarios `.dll`/`.exe`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM, híbrida u otra), el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. La model card únicamente contiene la declaración de licencia MIT, sin sección de entrenamiento, sin hiperparámetros y sin referencias a papers o documentación técnica complementaria.
+No aplica. El repositorio no contiene pesos ni proceso de entrenamiento. La "arquitectura" del proyecto es una aplicacion de escritorio compuesta por un script principal `Autoticket.ps1`, una interfaz WPF definida en `Autoticket.xaml`, un panel JavaScript inyectado en el popup de ticket (`WorkHelperPanel.js`), un actualizador `Update-Autoticket.ps1` y dependencias de automatizacion de navegador basadas en Selenium (`WebDriver.dll` y `msedgedriver.exe`). La herramienta controla Microsoft Edge mediante WebDriver y reutiliza un perfil de navegador persistente (`EdgeProfile\`) para conservar la sesion autenticada en `cc.phongvu.vn`.
 
-Tampoco consta información sobre innovaciones técnicas (atención lineal, decodificación especulativa, atención con ventana deslizante, etc.) ni sobre el proceso de tokenización. Cualquier afirmación sobre la arquitectura sería especulativa y, por tanto, se omite.
+El mecanismo de actualizacion descarga los cuatro archivos principales desde el repositorio de Hugging Face y conserva los cambios locales detectados respecto a la ultima sincronizacion, usando un archivo de estado `.autoticket-update.json`. No hay dataset, tokens de entrenamiento, RLHF ni innovacion de inferencia que documentar.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta capacidad multilingüe declarada.
-- No consta modo de razonamiento explícito (thinking mode), visión, audio ni otras modalidades.
-- Por el nombre del repositorio, es plausible que esté orientado a la gestión o clasificación automática de tickets, pero esta hipótesis no está confirmada por el autor.
+- Aceptacion automatica de tickets asignados segun el turno configurado (CS, HC o CC).
+- Dos modos operativos: reparto por parte del administrador o atencion en solitario ("Trực 1 mình").
+- Limite configurable de tickets maximos y de tickets aceptados por cada ciclo de escaneo.
+- Pausa automatica durante descansos y fuera de horario, con reanudacion programada.
+- Opcion de seguir aceptando tickets pendientes durante periodos marcados como no disponibles.
+- Cambio automatico a modo en solitario despues de las 16:30 si el administrador tarda en repartir.
+- Interfaz WPF con cabecera Phong Vu, indicador ONLINE/OFFLINE, estadisticas de tickets, registro de actividad y reloj flotante con KPI.
+- Boton de reinicio interno que cierra y relanza la herramienta sin intervencion manual.
+- Autoactualizacion desde Hugging Face al ejecutar `Chay.bat`.
+- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni agentes. La funcion de creacion de tickets se ha separado en una herramienta independiente llamada `TạoPhiếu`.
 
 ## Casos de uso
 
-Dado que no se dispone de especificaciones técnicas ni de documentación funcional, no es posible recomendar casos de uso concretos con garantías. Los siguientes escenarios son hipótesis razonables a partir del nombre del repositorio y deben validarse empíricamente antes de cualquier adopción:
-
-- Clasificación automática de tickets de soporte: se podría emplear para etiquetar incidencias por categoría, prioridad o equipo responsable, siempre que se verifique que el artefacto contiene un modelo de clasificación funcional.
-- Enrutamiento de incidencias: si el modelo expone una interfaz de inferencia, podría integrarse en un sistema de ticketing para asignar cada caso al equipo adecuado.
-- Extracción de entidades en tickets: potencialmente útil para identificar producto, versión, entorno o cliente en el texto de la incidencia, previa validación del rendimiento.
-- Generación de respuestas de primer nivel: solo si el artefacto resulta ser un modelo generativo y tras evaluar su calidad y seguridad.
-- Análisis de sentimiento en conversaciones de soporte: aplicable si el modelo soporta clasificación de texto y se valida con datos propios.
-- Prototipado interno: dado que la licencia es MIT y el repositorio es pequeño, podría servir como base para experimentación, pero requiere auditoría previa del contenido del repositorio.
-
-En todos los casos, la recomendación es inspeccionar el repositorio (archivos de pesos, configuración, tokenizer, scripts) antes de asumir cualquier funcionalidad.
+- Atencion al cliente en turnos de alta demanda: la herramienta acepta automaticamente los tickets entrantes del turno activo, reduciendo el tiempo de primera respuesta en colas con SLA estricto.
+- Operacion de centralita con reparto manual: en modo Admin, el agente solo recibe los tickets que el supervisor le asigna, evitando que la cola se desborde hacia operadores ocupados.
+- Cobertura en solitario de franjas horarias: el modo "Trực 1 mình" permite que un unico operador absorba toda la cola cuando no hay companeros disponibles.
+- Gestion de pausas y horarios: la herramienta suspende la aceptacion durante descansos y fuera de jornada, y se reanuda sola, lo que evita tickets aceptados sin atencion inmediata.
+- Continuidad de sesion en equipos compartidos: el perfil de Edge persistente mantiene la autenticacion entre reinicios, util en puestos con varios operadores por maquina.
+- Despliegue y mantenimiento centralizado: el actualizador descarga nuevas versiones desde Hugging Face y respeta las modificaciones locales, lo que simplifica la distribucion en flotas de puestos de atencion.
+- Control de carga por operador: los limites de tickets maximos y por ciclo permiten ajustar la carga segun la capacidad real de cada agente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de rendimiento, latencia ni evaluaciones comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el tamaño del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el número de parámetros.
-- Opciones de despliegue: no disponible; no consta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia.
+- VRAM estimada para inferencia: no aplica; no se ejecuta ningun modelo neuronal.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Sistema operativo: Windows, con Microsoft Edge instalado y `msedgedriver.exe` alineado con la version del navegador.
+- Dependencias: PowerShell, .NET/WPF, Selenium WebDriver (`WebDriver.dll`) y un directorio unico para todos los archivos del programa (por ejemplo `C:\Autoticket`).
+- Opciones de despliegue: ejecucion local mediante `Chay.bat`, que comprueba actualizaciones y relanza la herramienta. No soporta vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen la categoría, el tamaño y las capacidades del modelo. A continuación se indican alternativas genéricas que podrían cubrir un caso de uso de automatización de tickets, pero la comparación cuantitativa no está disponible:
+| Herramienta | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Autoticket (`tuantran1991/autoticket`) | RPA de escritorio para tickets | no disponible | no disponible | MIT | Hugging Face, 0 descargas |
+| Herramienta `TạoPhiếu` (mismo autor) | Utilidad separada de creacion de tickets | no disponible | no disponible | no disponible | Referenciada en la model card, sin enlace directo |
+| Alternativas de RPA generico (UiPath, Power Automate) | Plataformas comerciales de automatizacion | no disponible | no disponible | Propietaria | Comercial |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| tuantran1991/autoticket | no disponible | no disponible | MIT | Hugging Face (0 descargas) |
-| Alternativa generica de clasificacion de texto | no disponible | no disponible | variable | Hugging Face |
-| Alternativa generica de LLM pequeno para soporte | no disponible | no disponible | variable | Hugging Face |
-
-No se dispone de datos objetivos para comparar rendimiento, contexto o calidad frente a modelos de la misma categoría.
+No se identifican en la informacion proporcionada otros modelos o herramientas directamente comparables en parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Información insuficiente: la model card no describe el modelo, por lo que no es posible evaluar su idoneidad para producción.
-- Riesgo de sesgos: desconocido, al no publicarse información sobre los datos de entrenamiento.
-- Riesgo de alucinación: no evaluable sin conocer si el artefacto es generativo y sin benchmarks.
-- Limitaciones de contexto e idioma: no documentadas.
-- Licencia MIT: permite uso comercial y modificación, pero el usuario debe verificar que todos los componentes del repositorio (pesos, datos, código de terceros) sean compatibles con dicha licencia.
-- Repositorio sin actividad: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validación por parte de la comunidad.
-- Ausencia de pipeline declarado: Hugging Face no lo clasifica en ninguna tarea, lo que complica su uso directo con `transformers` u otras librerías sin inspección manual.
-- Recomendación: auditar el contenido del repositorio (archivos, tamaños, checksums) antes de descargarlo o ejecutarlo en entornos de producción.
+- No es un modelo de IA: no genera texto, no razona, no procesa lenguaje natural y no dispone de capacidades cognitivas evaluables.
+- Dependencia total de la interfaz web de `cc.phongvu.vn`: cualquier cambio en el portal puede romper la automatizacion.
+- Requiere mantener actualizado `msedgedriver.exe` en sincronia con la version de Microsoft Edge instalada.
+- El almacenamiento de contrasenas en `config_v2.xml` usa DPAPI de Windows cuando esta disponible; en caso contrario recurre a Base64, que no es cifrado real y permite decodificar la credencial trivialmente.
+- Riesgo de exposicion de credenciales si se suben `config_v2.xml`, `EdgeProfile\` o `.autoticket-update.json` al repositorio; la model card advierte explicitamente de no hacerlo.
+- La documentacion esta unicamente en vietnamita, lo que limita su adopcion por equipos no vietnamitas.
+- Cero descargas y cero likes: no hay evidencia de uso en produccion ni de mantenimiento por parte de terceros.
+- La licencia MIT permite uso comercial, pero la herramienta esta disenada para un portal corporativo concreto y su uso fuera de ese contexto carece de soporte.
+- No se especifican sesgos, tasas de alucinacion ni limitaciones de contexto e idioma porque no aplican a esta clase de software.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/tuantran1991/autoticket
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Portal objetivo de la automatizacion: https://cc.phongvu.vn
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios adicionales ni demos.

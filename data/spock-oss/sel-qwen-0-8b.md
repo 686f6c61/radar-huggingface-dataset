@@ -2,82 +2,96 @@
 
 ## Resumen
 
-sel-qwen-0.8b es un modelo publicado en Hugging Face por el usuario spock-oss bajo licencia MIT. El identificador del repositorio sugiere que se trata de un modelo derivado de la familia Qwen con aproximadamente 0,8 mil millones de parametros, presumiblemente ajustado o destilado a partir de un modelo Qwen de mayor tamano. No obstante, la model card publicada no contiene informacion tecnica alguna mas alla de la declaracion de licencia, por lo que la mayor parte de las especificaciones no puede confirmarse.
+SEL Qwen 0.8B es un adaptador LoRA de rango 32 con una cabeza de selección densa, desarrollado por spock-oss sobre el modelo base Qwen/Qwen3.5-0.8B. No es un modelo generativo al uso: su tarea es puntuar posiciones dentro de una entrada (texto, imagen o mixta) para responder a una pregunta concreta, devolviendo máscaras de selección con offsets de caracteres o cajas de imagen. El pipeline declarado en Hugging Face es `feature-extraction`.
 
-El modelo se creo el 13 de noviembre de 2026 y no registra descargas ni interacciones en el momento de redactar esta ficha. Esta ausencia de documentacion y de uso publico lo situa en la categoria de publicacion experimental o de trabajo en curso, sin garantias de calidad, reproducibilidad ni soporte.
+La relevancia del modelo reside en su planteamiento: trata la selección como una tarea de modelado propia en lugar de delegarla en la generación de texto. Esto permite obtener máscaras exactas sobre el material de origen, algo útil en tareas como localizar la línea de código que hay que modificar, identificar frases de apoyo en preguntas multi-salto o señalar regiones en una imagen. El adaptador se sirve con vLLM mediante el script `serve.py` del repositorio del autor.
 
-Por su posible tamano reducido (entorno a 0,8B parametros), el interes potencial radicaria en escenarios de inferencia en hardware modesto o en el borde (edge), pero cualquier evaluacion seria requiere verificar primero la arquitectura real, los datos de entrenamiento y el comportamiento del modelo, datos que no estan disponibles en la informacion proporcionada.
+El modelo es extremadamente pequeño (repo de 0,1 GB, base de 0,8B de parámetros) y está publicado con licencia MIT. La información pública es limitada: la model card no detalla la composición del dataset de entrenamiento ni las capacidades multilingües, y las métricas publicadas son moderadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere base Qwen, sin confirmar) |
-| Parametros totales | no disponible (el nombre sugiere ~0,8B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | LoRA de rango 32 sobre Qwen/Qwen3.5-0.8B, con cabeza de selección densa |
+| Parametros totales | no disponible (base de 0,8B; el adaptador LoRA añade un subconjunto de parámetros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens, incluyendo pregunta y parches visuales |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (adaptador LoRA + cabeza de selección) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador "qwen" sugiere una base de la familia Qwen (probablemente Qwen2.5 o Qwen3 en su variante de 0,5B u 0,8B), pero no hay confirmacion en los datos disponibles. Tampoco se documenta si se trata de un ajuste fino supervisado, una destilacion, un merge o un modelo entrenado desde cero.
+El modelo se compone de un adaptador LoRA de rango 32 y una cabeza de selección densa montados sobre el modelo base Qwen/Qwen3.5-0.8B. La tarea se formula como puntuación por posición: dado un par (pregunta, fuente), el modelo emite una puntuación para cada posición del texto, para cada parche visual o para ambos en entradas mixtas. La ejecución procesa una pregunta por pase forward, con la pregunta situada antes de la fuente en la secuencia de entrada.
 
-No hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o arquitecturas hibridas. Toda esta seccion queda pendiente de verificacion por parte del autor.
+La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO. Los ejemplos de la model card citan fuentes como SWE-Gym, Moto, HotpotQA y el videojuego LIMBO, lo que sugiere que el entrenamiento y la evaluación cubren tareas de selección en código, preguntas multi-salto y comprensión visual. Existe una revisión anterior con un adaptador en BF16 y su runner, disponible en el historial del repositorio.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- Por el nombre y el posible linaje Qwen, cabria esperar generacion de texto y, quizas, capacidades multilingues basicas, pero no hay confirmacion.
-- No hay evidencia publicada sobre soporte de tool calling, function calling, modo de razonamiento (thinking), vision, audio ni comportamiento agentico.
-- No se dispone de informacion sobre el rendimiento en codigo, matematicas o tareas de razonamiento multi-paso.
+- Puntuación de posiciones en texto para responder a una pregunta, devolviendo offsets de caracteres.
+- Puntuación de regiones en imágenes, devolviendo cajas delimitadoras.
+- Manejo de entradas mixtas texto-imagen en un mismo pase forward.
+- Selección de líneas de código relevantes para corregir un fallo reportado (ejemplo SWE-Gym).
+- Selección de frases de apoyo en preguntas multi-salto (ejemplo HotpotQA).
+- Selección de regiones en imágenes para tareas de razonamiento visual (ejemplo de laberinto y ejemplo del juego LIMBO).
+- Una pregunta por invocación: no gestiona múltiples preguntas en un mismo pase.
+- No se documentan capacidades de tool calling, agentes, generación de texto libre ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado local en hardware de gama baja: si se confirma el tamano de ~0,8B parametros, el modelo podria ejecutarse en CPU o en GPU consumer con cuantizacion de 4 bits, aunque no hay pesos publicados en formato GGUF segun la informacion disponible.
-- Experimentacion academica con ajuste fino: la licencia MIT facilita su uso como base para investigación, siempre que se verifique previamente su comportamiento.
-- Evaluacion comparativa de modelos pequenos: puede servir como punto de referencia en estudios sobre modelos derivados de Qwen, aunque sin benchmarks publicados su valor comparativo es limitado.
-- Integracion en pipelines de generacion de texto de baja latencia: solo si el autor publica pesos y documentacion que confirmen la arquitectura y el contexto.
-- Pruebas de concepto de despliegue con vLLM, llama.cpp u Ollama: requeriria que existan pesos en formatos compatibles, dato no disponible.
-- Uso educativo para estudiar el proceso de publicacion de modelos en Hugging Face: el repositorio ilustra un caso de publicacion minima sin model card tecnica.
+- Localización de código a modificar en pipelines de revisión: dado un informe de incidencia y el fichero fuente, el modelo señala la línea candidata a cambiar, lo que permite acotar el contexto antes de pasarlo a un modelo generativo de mayor tamaño.
+- Verificación de respuestas con recuperación (RAG): dada una pregunta y los pasajes recuperados, el modelo selecciona las frases que sustentan la respuesta, facilitando la trazabilidad de las citas.
+- Anotación asistida de datasets: puntuar posiciones relevantes en corpus de texto e imagen para preetiquetar datos de entrenamiento de tareas de extracción o QA extractivo.
+- Análisis de documentos con tablas o figuras: al aceptar entradas mixtas, puede señalar regiones de una página escaneada relevantes para una consulta concreta.
+- Evaluación de agentes visuales: en entornos de juego o interfaces gráficas, el modelo puede indicar qué elemento de la pantalla es relevante para una pregunta dada, como en el ejemplo del juego LIMBO.
+- Filtrado previo en sistemas de atención al cliente: seleccionar los fragmentos de una conversación larga que responden a la consulta del usuario antes de pasarlos a un modelo generativo, reduciendo el coste de inferencia.
+- Depuración de trazas y logs: señalar las líneas de un log que corresponden a un error concreto para acelerar el diagnóstico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Evaluación | Task-macro F1 | Exact mask match |
+|---|---:|---:|
+| Validación (2.406 ejemplos) | 65,7 % | 672/2.406 |
+| Test (3.136 ejemplos) | 63,7 % | 1.049/3.136 |
+| Benchmark congelado de 100 problemas (umbrales por defecto) | 32,6 % F1 medio | 8/100 |
+
+Las métricas de validación y test usan un umbral de 0,5. En el benchmark congelado de 100 problemas, todas las coincidencias exactas correspondieron a ejemplos de texto. No se han publicado comparaciones con modelos alternativos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Como referencia teorica, un modelo de ~0,8B parametros en FP16 ocuparia aproximadamente 1,6 GB de pesos, y en cuantizacion de 4 bits alrededor de 0,4-0,5 GB, pero estos calculos no estan confirmados por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: probablemente si se confirma el tamano reducido, pero sin datos oficiales.
-- Opciones de despliegue: no disponible (no se confirma la existencia de pesos en safetensors, GGUF ni otros formatos).
+- Al tratarse de un adaptador sobre una base de 0,8B, la inferencia cabe holgadamente en GPUs de consumo; el repo completo ocupa 0,1 GB.
+- VRAM estimada: no disponible de forma explícita; por el tamaño de la base, es esperable que quepa en GPUs con 8 GB o menos, aunque no se confirma en la documentación.
+- GPU recomendadas: no disponible. El despliegue documentado se realiza con vLLM, que requiere GPU.
+- Opciones de despliegue: vLLM mediante `serve.py` del repositorio del autor; no se documentan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Límite de entrada: 2.048 tokens, incluyendo pregunta y parches visuales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sel-qwen-0.8b | no disponible (~0,8B segun nombre) | no disponible | MIT | Publicado, sin descargas |
-| Qwen2.5-0.5B | 0,5B | 32K (segun documentacion oficial de Qwen) | Apache 2.0 | Ampliamente disponible |
-| Qwen2.5-1.5B | 1,5B | 32K (segun documentacion oficial de Qwen) | Apache 2.0 | Ampliamente disponible |
-| SmolLM2-1.7B | 1,7B | 8K (segun documentacion oficial) | Apache 2.0 | Ampliamente disponible |
-
-La comparativa se basa en caracteristicas publicas de modelos de tamano similar; no se dispone de datos de rendimiento de sel-qwen-0.8b para establecer comparaciones cuantitativas.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (selección por puntuación de posiciones sobre texto e imagen).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan arquitectura, datos de entrenamiento, contexto ni evaluaciones.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir informacion sobre alineacion o ajuste.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no puede evaluarse el sesgo.
-- Idiomas soportados sin confirmar: no se puede garantizar cobertura multilingue.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- No apto para produccion sin una evaluacion exhaustiva previa por parte del equipo que lo adopte.
-- Fecha de creacion futura (2026) y ausencia de actualizaciones: posible repositorio abandonado o de prueba.
+- El contexto de entrada está limitado a 2.048 tokens, incluyendo la pregunta y los parches visuales, lo que restringe el tamaño de los documentos o imágenes procesables.
+- Solo procesa una pregunta por pase forward; no admite lotes de preguntas en una misma invocación.
+- El rendimiento en el benchmark congelado de 100 problemas es bajo (8/100 coincidencias exactas, 32,6 % de F1 medio), lo que desaconseja su uso sin verificación humana en producción.
+- Las coincidencias exactas del benchmark congelado se limitaron a ejemplos de texto; el rendimiento en selección visual es incierto.
+- No se documentan los idiomas soportados ni la composición del dataset de entrenamiento, por lo que se desconocen sesgos y cobertura lingüística.
+- Riesgo de alucinación de selecciones: al puntuar posiciones, puede marcar regiones irrelevantes con alta confianza; se recomienda calibrar el umbral por caso de uso.
+- Licencia MIT: permite uso comercial, pero conviene revisar también la licencia del modelo base Qwen/Qwen3.5-0.8B.
+- El modelo no genera texto; requiere integrarse en un pipeline con otros componentes para producir respuestas finales.
+- Los ejemplos visuales de la model card corresponden a SEL 9B, no necesariamente a esta variante de 0,8B.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/spock-oss/sel-qwen-0.8b
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/spock-oss/sel-qwen-0.8b
+- Repositorio de código y quickstart: https://github.com/spock-oss/sel
+- Artículo de investigación y ejemplos mixtos: https://spock.one/blog/selection-is-a-model-shape
+- Ejemplos interactivos: https://spock.one/blog/selection-is-a-model-shape#sel-examples
+- Métricas completas de evaluación: https://huggingface.co/spock-oss/sel-qwen-0.8b/blob/main/eval_metrics.json
+- Revisión anterior con adaptador BF16: https://huggingface.co/spock-oss/sel-qwen-0.8b/tree/0d840adfbb80e24cc2806db77b1e8475ecd1788d
+- SWE-Gym: https://github.com/SWE-Gym/SWE-Gym
+- Moto: https://github.com/getmoto/moto
+- HotpotQA: https://hotpotqa.github.io/
+- LIMBO (Playdead): https://playdead.com/games/limbo/

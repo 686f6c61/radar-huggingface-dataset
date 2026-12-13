@@ -2,50 +2,48 @@
 
 ## Resumen
 
-`ctg-wav2vec2-xlsr-53-espeak-cv-ft-onnx-int8` es una conversion a formato ONNX con cuantizacion int8 del modelo `facebook/wav2vec2-xlsr-53-espeak-cv-ft` de Meta AI, realizada por Cowboy Toad Games LTD. No se trata de un modelo nuevo ni de un fine-tuning adicional: los pesos son los del modelo original, unicamente transformados para su despliegue en entornos ONNX Runtime con pesos de 8 bits. El objetivo declarado por el autor es el alineamiento forzado de una secuencia de fonemas conocida contra audio grabado, para sincronizar las formas de la boca de un personaje con el habla (lip sync).
+Este repositorio contiene una exportación a ONNX con cuantización int8 del modelo `facebook/wav2vec2-xlsr-53-espeak-cv-ft`, desarrollado originalmente por Meta AI y convertido por Cowboy Toad Games LTD. No se trata de un modelo nuevo ni de un reentrenamiento: es una conversión de formato pura en la que los pesos originales se han cuantizado a int8 mediante cuantización dinámica de ONNX Runtime, limitada a las operaciones `MatMul` y `Gemm`.
 
-La arquitectura subyacente es wav2vec2 con preentrenamiento XLSR-53 (multilingue, 53 idiomas) y una cabeza CTC, afinada por Meta sobre Common Voice para emitir log-probabilidades por fotograma sobre un vocabulario de tokens foneticos IPA de eSpeak. La salida es una matriz de log-probabilidades de forma `[1, frames, 392]`, con un fotograma cada 20 ms que cubre una ventana de 25 ms, y donde el ultimo token del vocabulario es el blank de CTC.
+El modelo base resuelve un problema muy concreto: el reconocimiento fonético multilingüe zero-shot. En lugar de transcribir texto, emite log-probabilidades por fotograma sobre un vocabulario de 392 tokens IPA de eSpeak, lo que lo hace idóneo para alineamiento forzado (forced alignment) de una secuencia fonética conocida contra audio grabado. La arquitectura es wav2vec2 con preentrenamiento XLSR-53 y una cabeza CTC afinada por los autores originales sobre Common Voice.
 
-Su relevancia es practica: al estar exportado a ONNX con cuantizacion dinamica int8 (solo en operadores `MatMul` y `Gemm`), el modelo puede ejecutarse en CPU con ONNX Runtime sin dependencia de PyTorch, lo que reduce el coste de despliegue en pipelines de animacion o herramientas de escritorio. El repositorio ocupa 0,4 GB y la licencia es Apache-2.0, heredada del modelo original.
+Su relevancia práctica radica en el formato: al estar en ONNX int8 con opset 18, se puede ejecutar en CPU con ONNX Runtime sin dependencias de PyTorch ni GPU, lo que facilita su integración en pipelines de procesamiento de audio y en herramientas de anotación fonética. El repositorio ocupa 0,4 GB y la licencia Apache-2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (preentrenamiento XLSR-53) con cabeza CTC |
+| Arquitectura | wav2vec2 (XLSR-53) con cabeza CTC |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | entrada de audio entre 400 muestras (25 ms) y 1.920.000 muestras (120 s) |
-| Tipos de cuantizacion | int8 con cuantizacion dinamica de ONNX Runtime (solo `MatMul` y `Gemm`) |
-| Idiomas soportados | no disponible (el preentrenamiento XLSR-53 es multilingue, pero la model card no detalla idiomas) |
+| Longitud de contexto | no aplica; entrada de audio entre 400 muestras (25 ms) y 1.920.000 muestras (120 s) |
+| Tipos de cuantizacion | int8 (cuantizacion dinamica de ONNX Runtime sobre `MatMul` y `Gemm`) |
+| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base XLSR-53 es multilingue y el vocabulario es IPA de eSpeak) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX, opset 18 |
+| Formato de pesos | ONNX (opset 18), pesos int8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer wav2vec2 con preentrenamiento XLSR-53, que aprende representaciones de habla a partir de audio sin etiquetar en 53 idiomas, seguido de un afinamiento supervisado por los autores originales de Meta AI sobre Common Voice con una cabeza CTC que emite fonemas IPA de eSpeak. La entrada es audio PCM mono a 16 kHz en float32, normalizado a media cero y varianza unitaria, y la salida son log-probabilidades por fotograma sobre un vocabulario de 392 tokens (el ultimo de ellos es el blank de CTC).
+La arquitectura es wav2vec2, un transformer convolucional que procesa audio PCM mono a 16 kHz y produce representaciones latentes. Sobre ellas se aplica una cabeza CTC que proyecta a un vocabulario de 392 tokens IPA de eSpeak, donde el último token es el blank de CTC. El preentrenamiento corresponde a XLSR-53 (multilingüe, 53 idiomas) y el ajuste fino lo realizaron los autores originales de Meta AI sobre Common Voice, según indica la model card y el paper de referencia (Xu, Baevski y Auli, arXiv:2109.11680).
 
-La conversion realizada por Cowboy Toad Games LTD no introduce entrenamiento ni fine-tuning adicional: es una exportacion a ONNX (opset 18) con cuantizacion dinamica int8 aplicada unicamente a los operadores `MatMul` y `Gemm`. El resto de operaciones permanece en su precision original. El paper de referencia del modelo base es Xu, Baevski y Auli, *Simple and Effective Zero-shot Cross-lingual Phoneme Recognition* (arXiv:2109.11680, 2021).
+La innovación de este repositorio no está en el entrenamiento sino en el despliegue: la exportación a ONNX con opset 18 y la cuantización dinámica int8 reducen el peso y permiten inferencia en CPU. La salida es un tensor `logprobs` de forma `[1, frames, 392]`, con un fotograma cada 20 ms y una ventana de 25 ms por fotograma. No se documentan datos de RLHF ni DPO, ya que no es un modelo generativo de texto.
 
 ## Capacidades
 
-- Reconocimiento fonetico: emite log-probabilidades por fotograma sobre un vocabulario de fonemas IPA de eSpeak, no texto ortografico.
-- Alineamiento forzado: permite alinear una secuencia de fonemas conocida contra audio grabado, obteniendo la temporalidad de cada fonema.
-- Procesamiento de audio de 25 ms a 120 s por inferencia, con resolucion temporal de 20 ms por fotograma.
-- Ejecucion en CPU mediante ONNX Runtime, sin necesidad de GPU ni de PyTorch.
-- Salida determinista en formato de matriz `[1, frames, 392]` apta para post-proceso con CTC.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente acustico.
-- No genera texto ni traduccion; el paso de fonemas a texto queda fuera del modelo.
+- Reconocimiento fonético: emite log-probabilidades por fotograma sobre tokens IPA de eSpeak, no texto ortográfico.
+- Alineamiento forzado: permite alinear una secuencia fonética conocida contra audio grabado, útil para anotación y análisis.
+- Procesamiento multilingüe: hereda el preentrenamiento XLSR-53 del modelo base, aunque la model card no detalla la lista de idiomas.
+- Inferencia en CPU: al estar en ONNX int8, se ejecuta con ONNX Runtime sin GPU.
+- Entrada de audio flexible: acepta desde 25 ms hasta 120 s de audio a 16 kHz mono.
+- No soporta tool calling, function calling, agentes ni generación de texto: es un modelo acústico-fonético, no un LLM.
 
 ## Casos de uso
 
-- Sincronizacion labial de personajes: dado un guion con su transcripcion fonetica y el audio grabado, el modelo produce las log-probabilidades por fotograma que permiten obtener los tiempos de cada fonema y mapearlos a visemas para animar la boca de un personaje.
-- Herramientas de animacion en escritorio: al ser ONNX int8 y ejecutable en CPU, puede integrarse en aplicaciones locales de animacion sin requerir GPU ni frameworks pesados.
-- Post-proceso de doblaje: alinear la pista de voz doblada contra la secuencia fonetica del guion original para detectar desajustes temporales y ajustar la duracion de las frases.
-- Investigacion fonetica: extraer la temporalidad de fonemas en corpus de habla para estudios de duracion, coarticulacion o comparacion entre hablantes.
-- Pipelines de subtitulado fonetico: generar marcas temporales a nivel de fonema que luego se agregan a nivel de palabra o silaba para subtitulos sincronizados.
-- Validacion de pronunciacion: comparar la secuencia fonetica esperada con la alineacion obtenida para detectar desviaciones en grabaciones de aprendices o en control de calidad de locuciones.
-- Prototipado rapido en servidores sin GPU: desplegar el modelo en un contenedor CPU-only con ONNX Runtime para pruebas de concepto de alineamiento.
+- Anotación fonética de corpus: el modelo permite obtener log-probabilidades por fotograma para alinear transcripciones IPA conocidas contra grabaciones, acelerando la creación de corpus fonéticos anotados.
+- Investigación en fonética y lingüística: útil para estudiar realizaciones fonéticas y variación alofónica en distintas lenguas, ya que el vocabulario IPA es independiente de la ortografía.
+- Verificación de pronunciación: en herramientas de aprendizaje de idiomas, se puede comparar la secuencia fonética esperada con la producida por el hablante para detectar desviaciones.
+- Preprocesamiento en pipelines de TTS: el alineamiento fonético sirve para entrenar o ajustar modelos de síntesis de voz que requieren correspondencias audio-fonema.
+- Despliegue en entornos sin GPU: al ser ONNX int8, se puede integrar en servidores CPU, dispositivos embebidos o aplicaciones de escritorio con ONNX Runtime.
+- Evaluación de calidad de audio: las log-probabilidades permiten detectar segmentos con baja confianza fonética, útil para control de calidad en grabaciones.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +51,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso CPU; en GPU, el repositorio pesa 0,4 GB en int8, por lo que la huella de memoria es inferior a 1 GB en la mayoria de configuraciones.
-- GPU recomendadas: no disponibles; el modelo esta disenado para ejecucion en CPU con ONNX Runtime (`CPUExecutionProvider`).
-- Cabe en GPU consumer: si, cualquier GPU con al menos 1-2 GB de memoria libre puede alojarlo, aunque no es el escenario previsto por el autor.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), con soporte de cuantizacion dinamica int8 ya aplicada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada: no aplica para inferencia en CPU; el repositorio ocupa 0,4 GB, por lo que la memoria RAM necesaria es del orden de ese tamaño más el overhead de ONNX Runtime.
+- GPU recomendadas: no se especifican; el proveedor documentado en el ejemplo es `CPUExecutionProvider`.
+- Cabe en GPU consumer: sí, por tamaño, aunque no es el objetivo del formato.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), con proveedores como `CPUExecutionProvider` o `CUDAExecutionProvider`.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto/entrada | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| ctg-wav2vec2-xlsr-53-espeak-cv-ft-onnx-int8 | no disponible | 25 ms - 120 s | ONNX int8 | Apache-2.0 | Conversion int8 del modelo de Meta para CPU |
-| facebook/wav2vec2-xlsr-53-espeak-cv-ft | no disponible | no disponible en la informacion | PyTorch (safetensors) | Apache-2.0 | Modelo base original, sin cuantizar |
-| Alternativas de alineamiento forzado (p. ej. Montreal Forced Aligner, WhisperX) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| ctg-wav2vec2-xlsr-53-espeak-cv-ft-onnx-int8 | no disponible | audio de 25 ms a 120 s | ONNX int8 | Apache-2.0 | Conversion cuantizada del base |
+| facebook/wav2vec2-xlsr-53-espeak-cv-ft | no disponible | audio de 25 ms a 120 s | PyTorch (safetensors/bin) | Apache-2.0 | Modelo original de Meta AI |
+| Otros modelos de alineamiento fonetico | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de reconocimiento de voz a texto: emite fonemas IPA, no palabras; requiere un paso posterior de mapeo fonema-texto.
-- El alineamiento forzado presupone que la secuencia de fonemas de entrada es correcta; errores en la transcripcion fonetica degradan el resultado.
-- La cuantizacion int8 puede introducir una perdida de precision respecto al modelo original en float32; no se han publicado metricas de degradacion.
-- La model card no detalla los idiomas cubiertos ni el rendimiento por idioma, pese al preentrenamiento multilingue XLSR-53.
-- No se han publicado benchmarks ni evaluaciones de calidad en la informacion disponible.
-- Licencia Apache-2.0: permite uso comercial y modificacion, con atribucion a Meta AI y a Cowboy Toad Games LTD por la conversion.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en produccion ni validacion comunitaria.
-- La fecha de creacion indicada (2026-11-18) es posterior a la de esta ficha; conviene verificar la vigencia del repositorio antes de integrarlo.
+- No es un modelo de transcripcion de texto: su salida son log-probabilidades sobre tokens IPA, no palabras.
+- La model card no detalla sesgos conocidos; al derivar de Common Voice, puede heredar los sesgos de cobertura y calidad de ese corpus.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero sí puede producir alineamientos erróneos en audio ruidoso o con hablantes fuera de dominio.
+- La lista de idiomas soportados no está documentada en la información proporcionada, lo que dificulta evaluar su cobertura real.
+- La cuantización int8 puede introducir pequeñas pérdidas de precisión respecto al modelo original en PyTorch; no se documentan métricas de degradación.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del corpus Common Voice.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria documentada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CowboyToadGames/ctg-wav2vec2-xlsr-53-espeak-cv-ft-onnx-int8
+- Repositorio Hugging Face: https://huggingface.co/CowboyToadGames/ctg-wav2vec2-xlsr-53-espeak-cv-ft-onnx-int8
 - Modelo base: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft
-- Paper del modelo base: https://arxiv.org/abs/2109.11680
-- ONNX Runtime: https://onnxruntime.ai/
+- Paper de referencia: https://arxiv.org/abs/2109.11680

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "twistqj/Supra2.5-Ultra-Base-GGUF",
+  "slug": "twistqj-supra2-5-ultra-base-gguf",
+  "author": "twistqj",
+  "url": "https://huggingface.co/twistqj/Supra2.5-Ultra-Base-GGUF",
+  "created_at": "2026-12-12T21:09:56.000Z",
+  "updated_at": "2026-12-12T23:16:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "qwen3",
+    "supra",
+    "supra2-5",
+    "base-model",
+    "pre-trained",
+    "conversational",
+    "en",
+    "base_model:SupraLabs/Supra2.5-Ultra-Base",
+    "base_model:quantized:SupraLabs/Supra2.5-Ultra-Base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 148864256,
+  "parameters_human": "148.9M",
+  "storage_bytes": 939384224,
+  "storage_human": "939 MB",
+  "context_length": 2048,
+  "base_model": "SupraLabs/Supra2.5-Ultra-Base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

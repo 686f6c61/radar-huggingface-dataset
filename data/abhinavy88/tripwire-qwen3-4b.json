@@ -5,7 +5,7 @@
   "author": "Abhinavy88",
   "url": "https://huggingface.co/Abhinavy88/tripwire-qwen3-4b",
   "created_at": "2026-12-05T18:07:17.000Z",
-  "updated_at": "2026-12-08T11:20:59.000Z",
+  "updated_at": "2026-12-12T08:33:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

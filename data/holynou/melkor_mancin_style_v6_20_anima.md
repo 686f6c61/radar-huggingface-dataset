@@ -2,85 +2,78 @@
 
 ## Resumen
 
-Melkor Mancin Style V6 (Anima) es un LoRA de difusión para generación de imágenes (text-to-image) entrenado sobre el modelo base Anima, concretamente `circlestone-labs/Anima-Base-v1.0-Diffusers`. Lo publica el usuario Holynou en Hugging Face como espejo de archivo comunitario de un LoRA que originalmente se subió a Civitai (Model ID 876652) y que posteriormente fue retirado de esa plataforma. El autor original del entrenamiento figura como "Elara the Mage" en Civitai.
+Melkor Mancin Style V6 (Anima) es un LoRA de estilo y personaje para generacion de imagenes con la arquitectura Anima, desarrollado originalmente por un autor no identificado y subido a Civitai (Model ID 876652). Este repositorio de Hugging Face es un espejo de archivo comunitario mantenido por Holynou tras la retirada del modelo de Civitai, por lo que no existe afiliacion con el autor original ni con el artista cuyo estilo replica. El LoRA se entrena sobre el modelo base `circlestone-labs/Anima-Base-v1.0-Diffusers` y reproduce el estilo grafico del ilustrador Melkor Mancin, ademas de incluir disparadores para varios personajes concretos.
 
-El modelo no es un LLM ni un modelo de lenguaje: es un adaptador LoRA (Low-Rank Adaptation) que se aplica sobre un modelo de difusión para reproducir un estilo artístico concreto (el de Melkor Mancin) y una serie de personajes asociados. Su relevancia es acotada: se trata de un artefacto de preservación de un estilo y de unos personajes que ya no están disponibles en su plataforma de origen, no de una herramienta de propósito general.
+Tecnicamente se trata de un adaptador de bajo rango (rank 128, alpha 64) entrenado a 1024x1024 durante 20 epochs (10.000 pasos) sobre un dataset de 1.000 imagenes. Su relevancia es puramente practica para la comunidad de difusion: permite condicionar el modelo base Anima hacia un estilo y un conjunto de personajes especificos mediante palabras clave codificadas en leetspeak. No es un modelo fundacional ni un LLM, sino un adaptador de estilo.
 
-La versión documentada es la V6, correspondiente a la época 20 de entrenamiento (10.000 pasos), con resolución de entrenamiento de 1024×1024, rango de red (dim) de 128 y alpha de 64, entrenada sobre un dataset de 1.000 imágenes. El repositorio ocupa 0,6 GB y la licencia figura como desconocida.
+Al ser un LoRA de imagen y no un modelo de lenguaje, varias de las secciones de esta ficha (benchmarks de razonamiento, tool calling, contexto en tokens) no aplican y se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión Anima-Base-v1.0-Diffusers |
-| Parametros totales | no disponible (rango de red dim 128 / alpha 64) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible (pesos LoRA en diffusers; se puede usar con precisión fp16/fp32 según el pipeline) |
-| Idiomas soportados | no disponible (los prompts de ejemplo están en inglés) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre difusion text-to-image Anima |
+| Parametros totales | No disponible (adaptador LoRA; rank 128, alpha 64) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen); resolucion de entrenamiento 1024x1024 |
+| Tipos de cuantizacion | No disponible; pesos en safetensors (compatible con carga fp16/fp32 segun el pipeline) |
+| Idiomas soportados | No disponible (prompts en ingles en los ejemplos de la model card) |
 | Licencia | unknown |
-| Formato de pesos | diffusers (LoRA); el repositorio ocupa 0,6 GB |
-| Modelo base | circlestone-labs/Anima-Base-v1.0-Diffusers |
-| Resolucion de entrenamiento | 1024×1024 |
-| Rango / alpha | dim 128 / alpha 64 |
-| Dataset | 1.000 imágenes |
-| Epoca / pasos | Epoch 20 / 10.000 pasos |
+| Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo de difusión base para adaptar su comportamiento sin reentrenar los pesos completos. El rango declarado es dim 128 con alpha 64, lo que da una relación alpha/rango de 0,5. El entrenamiento se realizó a 1024×1024 píxeles sobre un dataset de 1.000 imágenes, durante 20 épocas (10.000 pasos), y el resultado se distribuye en formato compatible con la librería `diffusers`.
+El adaptador es un LoRA de rango 128 con alpha 64 entrenado sobre el modelo de difusion Anima Base v1.0 en su variante Diffusers. El entrenamiento se realizo a resolucion 1024x1024 durante 20 epochs, equivalentes a 10.000 pasos, sobre un dataset de 1.000 imagenes. No se especifica en la informacion disponible la composicion exacta del dataset, el optimizador, la tasa de aprendizaje ni si se aplicaron tecnicas adicionales como regularizacion o captions automaticos.
 
-No se dispone de información sobre la composición exacta del dataset, el número de tokens (no aplica en imagen), el uso de regularización, técnicas de RLHF/DPO (no aplican en este tipo de modelo) ni innovaciones técnicas adicionales más allá de los hiperparámetros declarados. El modelo base Anima no está descrito en la información proporcionada, por lo que no se puede detallar su arquitectura interna (tipo de UNet/DiT, número de parámetros, etc.).
+El modelo incorpora disparadores separados para el estilo global (`melkor_style`) y para personajes concretos, codificados en leetspeak entre guiones bajos (por ejemplo `_chlo3_curr3y_` o `_p4m3l4_4nniculopolo3bo4h_`). Esta codificacion responde a la intencion de evitar filtros de plataforma. El peso recomendado del LoRA es 0,8, con rango tipico de 0,6 a 0,9; se sugiere bajarlo a 0,5-0,7 si el estilo sangra en exceso o provoca artefactos anatomicos, y subirlo a 0,9-1,0 si la semejanza del personaje resulta debil.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image condicionada por el estilo `melkor_style`, que activa la estética del artista Melkor Mancin.
-- Reproducción de personajes concretos mediante palabras de activación codificadas en leetspeak entre guiones bajos: `_j4nic3_h4nson_`, `_chlo3_curr3y_`, `_sidn3y_sw4nson_`, `_p4m3l4_4nniculopolo3bo4h_`, `_k3lly_sw4nson_`, `_timothy_curr3y_`, `_d0n4ld_`, `_s4m_` y `_b0b_`.
-- Combinación de estilo y personaje en un mismo prompt (por ejemplo, `melkor_style, _j4nic3_h4nson_, 1girl, ...`).
-- Control de la intensidad del LoRA mediante el peso de invocación en el prompt (los ejemplos usan valores en torno a 0,8).
-- Soporte de prompt negativo para filtrar calidad baja, artefactos y censura, según los ejemplos de la model card.
-- No dispone de tool calling, razonamiento multi-paso, capacidades de agente, visión, audio ni modo de pensamiento: es exclusivamente un adaptador de generación de imágenes.
+- Generacion de imagenes text-to-image condicionadas por el estilo Melkor Mancin mediante el disparador `melkor_style`.
+- Reproduccion de personajes concretos mediante disparadores dedicados: Janice Hanson, Chloe Currey, Sidney Swanson, Pamela Anniculopoloeboah, Kelly Swanson, Timothy Currey, Donald, Sam y Bob.
+- Combinacion de estilo y personaje en un mismo prompt, con etiquetas de apariencia recomendadas para cada personaje.
+- Compatible con prompts negativos para eliminar artefactos (manos, dedos extra, baja calidad, censura).
+- Integracion en flujos WebUI (Forge / A1111) mediante sintaxis `<lora:...>` y en ComfyUI mediante nodo Load LoRA.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues en el sentido de un LLM; es exclusivamente un adaptador de imagen.
 
 ## Casos de uso
 
-- Preservación de estilo artístico: archivar y reproducir la estética de Melkor Mancin en un pipeline de `diffusers` cuando ya no está disponible en Civitai, útil para investigadores que estudian la evolución de estilos en modelos de difusión.
-- Generación de ilustraciones de personaje concreto: usar `melkor_style` junto con `_chlo3_curr3y_` y etiquetas Danbooru (color de pelo, ojos, vestimenta) para obtener representaciones consistentes del personaje en distintas poses y escenas.
-- Creación de variaciones controladas: ajustar el peso del LoRA (por ejemplo, 0,6-0,9) para graduar cuánto del estilo se aplica sobre el modelo base, útil en pruebas de estilo comparadas.
-- Prototipado de arte conceptual: generar bocetos de personajes en un estilo definido antes de pasar a producción, aprovechando la resolución nativa de 1024×1024.
-- Investigación sobre LoRAs de personaje: analizar cómo el rango 128/alpha 64 y un dataset de 1.000 imágenes afectan a la fidelidad del personaje y al sobreajuste, comparando con otros LoRAs del mismo base.
-- Fines educativos y de documentación: estudiar el uso de palabras de activación ofuscadas en leetspeak y su efecto en la composición del prompt.
-- Reconstrucción de un archivo comunitario: servir como referencia para verificar la reproducibilidad de un LoRA retirado de su plataforma original.
+- Ilustracion de estilo consistente: usar `melkor_style` como disparador base para generar un conjunto de imagenes con una estetica uniforme, util para portafolios o series graficas.
+- Creacion de personajes recurrentes: emplear los disparadores de personaje junto con sus etiquetas de apariencia para mantener la coherencia visual de un mismo personaje en varias escenas.
+- Prototipado de arte conceptual: generar variaciones rapidas de una escena (interior, iluminacion, plano) ajustando el peso del LoRA entre 0,6 y 0,9.
+- Exploracion de estilos para proyectos creativos: comparar el resultado del LoRA frente al modelo base Anima para decidir si el estilo encaja en un encargo.
+- Generacion de material para referencia visual: producir imagenes de referencia que sirvan de guia a ilustradores humanos.
+- Investigacion sobre LoRAs de estilo: analizar como un adaptador de rank 128 y 10.000 pasos condiciona un modelo de difusion base, util para estudiar el efecto del peso y del entrenamiento en la fidelidad del estilo.
+- Integracion en pipelines de ComfyUI: encadenar el nodo Load LoRA con otros nodos de control para flujos de generacion automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un LoRA de imagen, no aplican metricas tipo MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del modelo base Anima, no del LoRA. El LoRA en sí añade una sobrecarga mínima (repositorio de 0,6 GB); la VRAM necesaria vendrá determinada por el pipeline de difusión a 1024×1024.
-- GPU recomendadas: no disponible para el modelo base. Para un pipeline de difusión a 1024×1024 en fp16 se suele requerir del orden de 8-16 GB de VRAM, pero este dato no está confirmado en la información proporcionada.
-- ¿Cabe en GPU de consumo? No disponible; depende del modelo base Anima, cuyas especificaciones no se detallan.
-- Opciones de despliegue: `diffusers` (librería declarada), con soporte de carga de LoRA mediante `load_lora_weights`. Otros backends (ComfyUI, A1111, etc.) no están confirmados en la información.
+- VRAM estimada: no disponible de forma especifica; depende del modelo base Anima y de la resolucion. El adaptador en si ocupa unos 0,6 GB en disco.
+- GPU recomendadas: no disponibles en la informacion proporcionada; en general, modelos de difusion a 1024x1024 requieren GPUs con VRAM suficiente para el modelo base (clase RTX 3090/4090 o superiores suelen ser adecuadas, pero no se confirma en la fuente).
+- Compatibilidad con GPU de consumo: probable para el adaptador, condicionada al modelo base; no confirmado en la informacion disponible.
+- Opciones de despliegue: diffusers, WebUI (Forge / A1111) y ComfyUI, segun la model card.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros LoRAs comparables sobre el mismo modelo base Anima ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (LoRAs de estilo sobre Anima u otras bases) con datos verificables de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Licencia `unknown`: no se especifican términos de uso comercial, por lo que no se puede garantizar su legalidad para producción.
-- Es un espejo de archivo, no el repositorio original: el autor de Hugging Face declara no ser el autor del modelo ni estar afiliado al artista; los créditos pertenecen al entrenador original y al artista.
-- Contenido potencialmente sensible: los prompts de ejemplo incluyen términos de contenido para adultos (por ejemplo, "large breasts", "grabbing own breast", "highleg panties"), lo que condiciona su uso y puede requerir filtrado en entornos productivos.
-- Riesgo de sobreajuste al dataset de 1.000 imágenes y a los personajes concretos; la generalización a otros conceptos no está documentada.
-- Dependencia estricta del modelo base `circlestone-labs/Anima-Base-v1.0-Diffusers`; no funcionará correctamente con otras arquitecturas.
-- Las palabras de activación están ofuscadas en leetspeak, lo que puede complicar la integración en pipelines automáticos y aumentar el riesgo de errores tipográficos.
-- No hay información sobre sesgos, alucinaciones (no aplica en el sentido de LLM, pero sí en fidelidad de personaje) ni limitaciones idiomáticas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- Licencia `unknown`: no se especifican condiciones de uso comercial; debe tratarse como restringida hasta verificar con el autor original, que no esta identificado.
+- El repositorio es un espejo de archivo no oficial; no hay garantia de integridad, soporte ni actualizaciones por parte del autor original.
+- El contenido replica el estilo de un artista concreto y representa personajes con rasgos sugerentes; existen riesgos legales y eticos relacionados con derechos de imagen y propiedad intelectual.
+- Riesgo de artefactos anatomicos (manos, dedos) segun la propia model card, que recomienda prompts negativos y ajuste del peso del LoRA.
+- Dependencia total del modelo base Anima; sin el, el adaptador no es funcional.
+- Los disparadores en leetspeak pueden degradar la interpretacion del prompt si se combinan con texto natural; conviene respetar la sintaxis exacta.
+- No hay datos sobre sesgos, idiomas o comportamiento fuera del dominio de generacion de imagenes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Holynou/Melkor_Mancin_Style_V6_20_Anima
+- Repositorio Hugging Face: https://huggingface.co/Holynou/Melkor_Mancin_Style_V6_20_Anima
 - Modelo base: https://huggingface.co/circlestone-labs/Anima-Base-v1.0-Diffusers
-- Civitai (referencia del original, Model ID 876652): https://civitai.com/models/876652
-- Repositorio de archivos: https://huggingface.co/Holynou/Melkor_Mancin_Style_V6_20_Anima/tree/main
+- Civitai (referencia original, modelo retirado): Model ID 876652 (no se proporciona URL directa en la informacion disponible)

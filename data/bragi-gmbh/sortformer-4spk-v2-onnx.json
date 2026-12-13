@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "bragigmbh/sortformer-4spk-v2-onnx",
+  "renamed_at": "2026-12-13T02:53:48.003Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,105 +2,103 @@
 
 ## Resumen
 
-ThinkingCap-Qwen4-35B-A3B-GGUF es la versión cuantizada en formato GGUF del finetune ThinkingCap sobre el modelo Qwen4-35B-A3B, desarrollada por BottleCap AI. El objetivo del modelo es reducir el coste de inferencia en modelos con razonamiento explícito: según la model card, recorta los tokens de salida un 29% de media manteniendo un 76,7% de precisión media frente al 77,9% del modelo base. Esta versión GGUF permite ejecutar el modelo en local con llama.cpp y runtimes compatibles como Ollama o LM Studio.
+ThinkingCap-Qwen4-35B-A3B-GGUF es la versión cuantizada en formato GGUF del finetune ThinkingCap sobre el modelo base Qwen4-35B-A3B, desarrollada por BottleCap AI. El objetivo del modelo es reducir el número de tokens de salida generados durante el razonamiento (thinking) en un 29% de media, manteniendo una precisión media del 76,7% frente al 77,9% del modelo base. Esto lo hace especialmente relevante para despliegues en producción donde el coste por token de salida y la latencia son críticos.
 
-El modelo es multimodal (entrada de imagen y texto) y emplea una arquitectura MoE con cabecera MTP para decodificación especulativa. El checkpoint safetensors declara 56.376.690.560 parámetros totales, aunque el nombre comercial hace referencia a 35B-A3B (35B totales, 3B activos). Los GGUFs conservan la cabecera MTP, lo que permite acelerar la generación mediante drafting especulativo en llama.cpp.
+El repositorio contiene cuantizaciones IQ4_XS, Q4_K_M, Q6_K, Q8_0 y BF16, todas divididas en tres archivos, además de un proyector multimodal (`mmproj`) que habilita la entrada de imágenes. La arquitectura subyacente es un transformer MoE (mezcla de expertos) con capacidades multimodales (image-text-to-text) y un cabezal MTP (multi-token prediction) que permite decodificación especulativa en llama.cpp.
 
-La relevancia de esta ficha radica en que ofrece variantes cuantizadas de 4 a 16 bits con métricas de degradación medidas frente al checkpoint BF16 servido por vLLM, algo poco habitual en publicaciones GGUF. La licencia Apache 2.0 facilita el uso comercial.
+Con 56.376.690.560 parámetros totales según safetensors y una licencia Apache 2.0, el modelo está pensado para ejecutarse localmente con llama.cpp, Ollama o LM Studio, y expone endpoints compatibles con la API de OpenAI a través de llama-server. La reducción de tokens de pensamiento sin degradación estadísticamente significativa de precisión es su principal propuesta de valor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (familia Qwen4), con cabecera MTP para decodificacion especulativa |
-| Parametros totales | 56.376.690.560 (segun safetensors); nomenclatura comercial 35B-A3B |
-| Parametros activos | no disponible (el nombre indica 3B activos, sin desglose oficial en la informacion) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con cabezal MTP y torre de visión |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | 35B (según nomenclatura A3B del modelo base; no confirmado en la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q6_K, Q8_0, BF16 (mas mmproj f16 para vision) |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q6_K, Q8_0, BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dividido en 3 ficheros por cuantizacion) + safetensors en el modelo base |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de la familia Qwen4 con capacidades multimodales (image-text-to-text). ThinkingCap es un finetune orientado a la eficiencia de tokens de razonamiento: la model card reporta una reduccion media del 29% en tokens de salida con una perdida de precision de 1,2 puntos porcentuales (76,7% frente a 77,9%). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE), según la etiqueta `qwen4_moe`, e incluye un cabezal de predicción multi-token (MTP) identificado como `blk.40`, que permite decodificación especulativa. ThinkingCap es un finetune de ese modelo base orientado a la eficiencia de tokens: reduce la longitud de las cadenas de razonamiento (thinking) en un 29% de media mientras conserva el 76,7% de precisión media frente al 77,9% del base. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-La innovacion tecnica destacable es la conservacion de la cabecera MTP (bloque `blk.40`) en los GGUFs, que habilita decodificacion especulativa con `--spec-type draft-mtp` en llama.cpp. Ademas, los cuants de bajo bit (Q4_K_M e IQ4_XS) se construyen con una importance matrix propia derivada de un corpus de calibracion con plantilla de chat, usando los mismos tipos por tensor que los cuants dinamicos de Unsloth para el modelo base. El tower de vision se distribuye por separado en el fichero `mmproj` en f16.
+Las cuantizaciones de baja precisión (Q4_K_M e IQ4_XS) se construyeron con una importance matrix propia, usando estadísticas de activación de un corpus de calibración con plantilla de chat, y los mismos tipos por tensor que las cuantizaciones dinámicas de Unsloth del modelo base. El bloque MTP (`blk.40`) mantiene un tipo fijo en todos los archivos. Las cuantizaciones se generaron con llama.cpp `0a06981` (build `b13005`). El repositorio incluye además una tabla n-gram de gran tamaño (41,0 GB en BF16, 21,8 GB en Q8_0 y Q6_K, 11,5 GB en Q4_K_M e IQ4_XS) y un proyector multimodal `mmproj` en f16 de 0,9 GB para la entrada de imágenes.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking eficiente en tokens (reduccion media del 29% en salida).
-- Entrada de imagen (image-text-to-text) mediante el proyector multimodal `mmproj`.
-- Razonamiento multimodal medido en benchmarks como RealWorldQA y ERQA.
-- Razonamiento cientifico de nivel avanzado (evaluado en GPQA-Diamond).
-- Decodificacion especulativa mediante cabecera MTP integrada.
-- Compatibilidad con endpoints OpenAI a traves de `llama-server`.
-- Soporte de conversacion multi-turno (pipeline conversational).
-- Tool calling y soporte de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento con modo thinking eficiente en tokens (reduce un 29% los tokens de salida de media).
+- Razonamiento matemático (evaluado en AIME 2026).
+- Razonamiento científico y de posgrado (evaluado en GPQA-Diamond).
+- Comprensión de imágenes y tareas image-text-to-text mediante el proyector `mmproj` (evaluado en RealWorldQA y ERQA).
+- Decodificación especulativa mediante el cabezal MTP, con `--spec-type draft-mtp` en llama-server.
+- Conversación multi-turno (etiqueta `conversational`).
+- Compatibilidad con endpoints de la API de OpenAI (`endpoints_compatible`).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento multimodal en local: analisis de imagenes junto con preguntas de texto usando `llama-mtmd-cli` con el `mmproj` f16, adecuado para entornos con requisitos de privacidad donde no se quiere enviar imagenes a la nube.
-- Despliegue en estaciones de trabajo con GPU consumer: la variante IQ4_XS (32,0 GB, 19,9 GB sin tabla n-gram ni cabecera MTP) permite ejecutar el modelo en GPUs de 24-32 GB de VRAM con llama.cpp.
-- Servicio compatible con OpenAI: `llama-server` expone un endpoint que incluye vision, lo que facilita integrar el modelo en aplicaciones existentes que ya consumen la API de OpenAI.
-- Razonamiento cientifico asistido: el modelo mantiene precision en GPQA-Diamond (78,4% en BF16) con cuantizaciones Q4_K_M y Q6_K, util para tareas de divulgacion o apoyo a investigacion con verificacion humana.
-- Reduccion de coste en pipelines de razonamiento: el recorte del 29% en tokens de salida disminuye directamente el coste por consulta en entornos de inferencia con facturacion por token.
-- Prototipado rapido con Ollama o LM Studio: la deteccion automatica del `mmproj` en LM Studio habilita el boton de imagen sin configuracion adicional, adecuado para demos y evaluaciones internas.
-- Aceleracion mediante decodificacion especulativa: en servidores con `llama-server` y `--spec-type draft-mtp --spec-draft-n-max 3` se puede reducir la latencia de generacion aprovechando la cabecera MTP.
+- Razonamiento científico asistido: el modelo obtiene un 78,4% en GPQA-Diamond en BF16, por lo que puede emplearse para responder preguntas de nivel posgrado en dominios como física, química o biología, con la ventaja de generar cadenas de pensamiento más cortas que el base.
+- Resolución de problemas matemáticos: con un 80,8% en AIME 2026 en BF16, es adecuado para tutores automáticos o verificación de soluciones paso a paso, donde la reducción de tokens de pensamiento abarata cada consulta.
+- Análisis de imágenes en local: gracias al proyector `mmproj`, puede describir fotos, responder preguntas sobre documentos escaneados o interpretar capturas mediante `llama-mtmd-cli` o `llama-server --mmproj`, sin depender de servicios en la nube.
+- Despliegue en estaciones de trabajo con GPU de consumo: la cuantización IQ4_XS ocupa 32,0 GB en total (19,9 GB sin tabla n-gram ni cabezal MTP), lo que permite ejecutarlo en configuraciones de una o dos GPU de gama alta con llama.cpp u Ollama.
+- Servicio de chat compatible con OpenAI: mediante `llama-server` se expone un endpoint compatible con la API de OpenAI, lo que facilita integrarlo en aplicaciones existentes que ya consumen ese formato.
+- Evaluación comparativa de cuantizaciones: el repositorio publica métricas pareadas por pregunta con intervalos de confianza bootstrap, útil para equipos que necesitan decidir qué cuantización usar en producción sin degradar la precisión.
+- Inferencia acelerada con decodificación especulativa: el cabezal MTP permite activar `--spec-type draft-mtp --spec-draft-n-max 3` en llama-server para aumentar el throughput en entornos con latencia ajustada.
 
 ## Benchmarks y rendimiento
 
-Precision de los GGUFs frente al checkpoint BF16 servido por vLLM (razonamiento `low`, mismas prompts y muestreo, intervalos del 95% por bootstrap sobre preguntas):
+Precisión de cada cuantización GGUF frente al checkpoint BF16 servido con vLLM (reasoning effort `low`, mismas prompts y parámetros de muestreo; intervalos del 95% por bootstrap sobre preguntas):
 
-| Fichero | RealWorldQA (765 preguntas) | GPQA-Diamond (198 preguntas) | ERQA (400 preguntas) |
-|---|---|---|---|
-| BF16 (referencia) | 81,7% (8 semillas) | 78,4% (8 semillas) | 61,9% (16 semillas) |
-| Q4_K_M | +0,2 pp [−0,9, +1,3] (2 semillas) | −0,6 pp [−5,2, +3,8] (1 semilla) | −0,7 pp [−3,6, +2,3] (1 semilla) |
-| Q6_K | −0,0 pp [−1,2, +1,2] (2 semillas) | +3,2 pp [0,0, +6,4] (2 semillas) | en ejecucion |
-| IQ4_XS | −0,4 pp [−1,6, +0,8] (2 semillas) | −0,8 pp [−4,3, +2,6] (2 semillas) | en ejecucion |
-| Q8_0, BF16 | en ejecucion | en ejecucion | en ejecucion |
+| Archivo | GPQA-Diamond (198 q, 4 seeds) | RealWorldQA (765 q, 2 seeds) | ERQA (400 q, 4 seeds) | AIME 2026 (30 q, 8 seeds) |
+|---|---|---|---|---|
+| BF16 (referencia) | 78,4% | 81,7% | 61,9% | 80,8% |
+| BF16 GGUF | −1,3 pp [−4,0, +1,3] | −0,1 pp [−1,3, +1,1] | +1,6 pp [−0,1, +3,3] | +0,4 pp [−4,2, +5,2] |
+| Q8_0 | +0,7 pp [−1,9, +3,4] | −0,3 pp [−1,4, +0,9] | −1,7 pp [−3,4, +0,1] | −0,4 pp [−6,1, +5,1] |
+| Q6_K | +2,5 pp [−0,1, +5,0] | −0,0 pp [−1,2, +1,1] | no disponible | no disponible |
 
-La model card indica que la evaluacion es interina. No se han publicado en la informacion disponible resultados de MMLU, HumanEval ni GSM8K.
+Los datos de Q4_K_M e IQ4_XS no están incluidos en la información proporcionada. La model card indica que la reducción media de tokens de pensamiento es del 29% y que la precisión media es del 76,7% frente al 77,9% del base, con tests estadísticos multi-seed.
 
 ## Requisitos de hardware
 
-- VRAM estimada (pesos, sin tabla n-gram ni cabecera MTP): IQ4_XS 19,9 GB; Q4_K_M 23,1 GB; Q6_K 28,8 GB; Q8_0 37,3 GB; BF16 70,1 GB.
-- Tamano total en disco por fichero: IQ4_XS 32,0 GB; Q4_K_M 35,2 GB; Q6_K 51,3 GB; Q8_0 60,0 GB; BF16 112,8 GB (la tabla n-gram ocupa 41,0 GB en BF16, 21,8 GB en Q8_0/Q6_K y 11,5 GB en Q4_K_M/IQ4_XS).
-- Vision: anadir 0,9 GB del `mmproj` f16.
-- GPUs recomendadas: la model card cita pruebas de entrada de imagen en NVIDIA H200; para IQ4_XS y Q4_K_M son necesarias GPUs de 24-32 GB (RTX 4090, RTX 5090, A6000) o superiores; Q6_K y Q8_0 requieren 32-48 GB (A100 40/80 GB, H100); BF16 requiere 80 GB o multi-GPU.
-- Cabe en GPU consumer: IQ4_XS y Q4_K_M en GPUs de 24 GB o mas, con margen limitado por el contexto y la cache KV.
-- Despliegue: llama.cpp (probado con `b13005`, commit `0a06981`), Ollama, LM Studio, Jan, `llama-server` con endpoint OpenAI-compatible. No se menciona soporte de vLLM para los GGUFs.
-- Latencia y throughput: no disponibles; la model card remite a la tabla de rendimiento esperado del modelo principal para la aceleracion MTP, sin cifras concretas en la informacion proporcionada.
+- VRAM estimada para inferencia (tamaño del archivo, incluyendo tabla n-gram y cabezal MTP): IQ4_XS 32,0 GB; Q4_K_M 35,2 GB; Q6_K 51,3 GB; Q8_0 60,0 GB; BF16 112,8 GB. Sin tabla n-gram ni cabezal MTP: 19,9 GB, 23,1 GB, 28,8 GB, 37,3 GB y 70,1 GB respectivamente.
+- El proyector de visión `mmproj` añade 0,9 GB en f16.
+- GPU recomendadas: la entrada de imagen se probó en una NVIDIA H200 con llama.cpp `b13005`. Para cuantizaciones bajas (IQ4_XS, Q4_K_M) se requiere al menos una GPU con 24-48 GB de VRAM; para Q8_0 y BF16 se necesitan configuraciones multi-GPU o GPUs de 80 GB.
+- GPU de consumo: IQ4_XS (32,0 GB) y Q4_K_M (35,2 GB) no caben en una RTX 4090 de 24 GB si se carga el archivo completo con tabla n-gram; sin tabla n-gram (19,9 GB y 23,1 GB) podrían caber en una RTX 4090 o RTX 3090 de 24 GB, aunque no se confirma en la información disponible.
+- Opciones de despliegue: llama.cpp (build `b13005` o superior, primera que soporta Qwen4-35B-A3B con MTP), Ollama, LM Studio, Jan y llama-server con endpoint compatible con OpenAI. El modelo base puede servirse con vLLM.
+- Latencia y throughput: no disponible; la model card menciona una tabla de speed-up por decodificación especulativa MTP, pero los valores no están incluidos en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros totales | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen4-35B-A3B-GGUF | 56,4B totales (35B-A3B comercial) | no disponible | GGUF (varias cuantizaciones) | Apache 2.0 | Finetune eficiente en tokens, multimodal, MTP |
-| Qwen4-35B-A3B (base) | 35B-A3B | no disponible | safetensors / GGUF (Unsloth) | no disponible | Modelo base; ThinkingCap reduce tokens de salida un 29% con 1,2 pp menos de precision media |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B-A3B | no disponible | GGUF | no disponible | Cuants dinamicos del base; ThinkingCap reutiliza sus tipos por tensor con importance matrix propia |
+| ThinkingCap-Qwen4-35B-A3B-GGUF | 56,4B | no disponible | Apache 2.0 | GGUF | Finetune eficiente en tokens; 76,7% precisión media; multimodal |
+| Qwen4-35B-A3B (base) | no disponible | no disponible | no disponible | safetensors | Modelo base; 77,9% precisión media; referencia de comparación |
+| unsloth/Qwen4-35B-A3B-GGUF | no disponible | no disponible | no disponible | GGUF | Cuantizaciones dinámicas del base; referencia de tipos por tensor para Q4_K_M e IQ4_XS |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría (mismo tamaño o misma tarea) en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La evaluacion de los GGUFs es interina: varias filas (ERQA para Q6_K e IQ4_XS, y todas las de Q8_0/BF16) estaban en ejecucion en el momento de publicacion.
-- La decodificacion greedy puede entrar en bucles; la model card recomienda mantener la temperatura en el valor sugerido y usar los parametros de muestreo del modelo principal.
-- La reduccion de tokens de razonamiento implica una perdida de precision media de 1,2 pp frente al base; en tareas sensibles conviene validar con evaluaciones propias.
-- No hay informacion sobre sesgos, riesgos de alucinacion ni idiomas soportados en la informacion disponible.
-- La tabla n-gram ocupa un espacio considerable (hasta 41,0 GB en BF16), lo que infla el tamano de descarga y disco respecto al peso efectivo del modelo.
-- El soporte de MTP requiere llama.cpp `b13005` o posterior; versiones anteriores no ejecutan el modelo correctamente.
-- La entrada de imagen necesita cargar el `mmproj` junto al GGUF de texto; sin el, el modelo solo procesa texto.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B, no detalladas en la informacion proporcionada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha; se trata de una publicacion reciente sin validacion comunitaria.
+- La decodificación greedy puede entrar en bucles; es necesario mantener la temperatura en el valor recomendado por la model card principal.
+- La reducción de tokens de pensamiento (29%) implica una ligera pérdida de precisión media (76,7% frente a 77,9% del base), por lo que no es adecuado para tareas donde cada punto porcentual de exactitud sea crítico.
+- Los intervalos de confianza de los benchmarks son amplios en algunas pruebas (por ejemplo, AIME 2026 con solo 30 preguntas y ±5-6 pp), lo que limita la significación estadística de las diferencias entre cuantizaciones.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación específico ni cobertura de idiomas.
+- El tamaño total de los archivos (32-112,8 GB) y de la tabla n-gram (hasta 41,0 GB) exige planificación de almacenamiento y memoria; la tabla n-gram se puede omitir, pero no se detalla el impacto en calidad.
+- La licencia Apache 2.0 permite uso comercial, pero se debe verificar la licencia del modelo base Qwen4-35B-A3B, no disponible en la información proporcionada.
+- Requiere llama.cpp `b13005` o superior para el soporte de MTP; versiones anteriores no ejecutan correctamente el modelo.
+- La entrada de imagen solo se probó en una NVIDIA H200 con llama.cpp `b13005`; el comportamiento en otras GPU no está documentado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF
 - Modelo base (finetune): https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
 - Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuants de referencia de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizaciones de referencia de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Especificacion GGUF: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
-- Web de BottleCap AI: https://www.bottlecapai.com/
+- Especificación GGUF: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
+- Sitio de BottleCap AI: https://www.bottlecapai.com/

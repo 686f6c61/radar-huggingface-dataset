@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AsymDropIn-rsLoRA es un adaptador LoRA (PEFT) publicado por RheinIndustries sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mixture-of-experts con 35.000 millones de parámetros totales y 3.000 millones activos. El adaptador en sí es extremadamente compacto: 14,15 millones de parámetros entrenables (27 MB en safetensors), y su propósito es especializar el modelo base en dos tareas concretas: corrección gramatical multilingüe (GEC) y traducción entre lenguas europeas.
+Qwen4-35B-A3B-AsymDropIn-rsLoRA es un adaptador PEFT de tipo LoRA (con `use_rslora=True`) desarrollado por RheinIndustries sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE. El adaptador no es un modelo completo: pesa 14,15 millones de parametros entrenables (27 MB en safetensors) y esta disenado para ser cargado dinamicamente sobre el modelo base sin fusion de pesos, con cero `modules_to_save`. Su proposito es especializar el modelo base en correccion gramatical (GEC) y traduccion automatica en 12 idiomas europeos.
 
-La relevancia del artefacto no reside en su tamaño, sino en su enfoque de ingeniería: emplea un esquema de rangos asimétricos (rank pattern con r=8/16/32) con rsLoRA, sin `modules_to_save`, lo que permite cargarlo dinámicamente en vLLM y SGLang mediante `--lora-modules` sin fusionar pesos. Además, el autor incluye conversiones verificadas matemáticamente a GGUF (F16, 31,7 MB) para llama.cpp y a MLX BF16 para Apple Silicon, lo que facilita su despliegue en entornos de producción heterogéneos.
+El adaptador se entreno con una estrategia de rango asimetrico (`r=8` en la configuracion base, con `rank_pattern` por modulo) y colocacion selectiva de los adaptadores en bandas concretas de la red (peak-band QSA, late-shared y DeltaNet medio/tardio). Segun el autor, supera a un adaptador uniforme de 50,87 millones de parametros (3,6 veces mas grande) en 0,99 puntos de F0.5 en el benchmark de correccion gramatical, tras 400 pasos de entrenamiento.
 
-El adaptador cubre 12 idiomas europeos (checo, alemán, griego, inglés, español, francés, italiano, neerlandés, polaco, portugués, sueco y ucraniano) y se distribuye bajo licencia Apache 2.0. Su interés práctico es servir como capa de post-procesado lingüístico sobre un modelo base grande, con un coste de almacenamiento y de inferencia marginal.
+Es relevante ahora porque demuestra que adaptadores LoRA muy pequenos y con colocacion asimetrica pueden igualar o superar adaptadores mucho mayores en tareas linguisticas multilingues, y porque incluye conversores verificados a GGUF (para llama.cpp) y a MLX (para Apple Silicon), lo que facilita su despliegue en entornos de produccion con vLLM o SGLang mediante `--lora-modules`. El checkpoint esta marcado como archivado por el autor, que recomienda migrar a sus releases posteriores para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre base Qwen4-35B-A3B (MoE, transformer híbrido con DeltaNet) |
-| Parámetros totales | 14.148.096 (adaptador); base: 35B totales |
-| Parámetros activos | 3B (modelo base, MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Adaptador: safetensors BF16/FP32, GGUF F16, MLX BF16. Base: GGUF (UD-Q4_K_XL y otras), MLX 4/6/8-bit |
-| Idiomas soportados | cs, de, el, en, es, fr, it, nl, pl, pt, sv, uk |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B; `use_rslora=True`, rango asimetrico con `rank_pattern` |
+| Parametros totales | 16.583.680 (repo safetensors); 14.148.096 parametros entrenables segun la model card |
+| Parametros activos | no disponible (depende del modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | no disponible (heredada del modelo base) |
+| Tipos de cuantizacion | adaptador en F16 GGUF (31,7 MB) y BF16 MLX (62,2 MB); compatible con cuantizaciones del base: UD-Q4_K_XL, 4bit, 6bit, 8bit, oQ4e-mtp |
+| Idiomas soportados | cs, de, el, en, es, fr, it, nl, pl, pt, sv, uk (12 idiomas europeos) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT), GGUF (llama.cpp), safetensors MLX |
+| Formato de pesos | safetensors (PEFT), GGUF (LoRA nativo para llama.cpp), MLX (adapter_config.json + adapters.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo base de tipo mixture-of-experts con atención híbrida que combina capas transformer clásicas con capas DeltaNet (atención lineal con estado recurrente) y un módulo `indexer` para selección de claves. El LoRA emplea un patrón de rangos asimétrico ("Asymmetric Peak-Band QSA + Late-Shared + gentle Mid/Late DeltaNet") con `r=8` como rango base y `rank_pattern` que eleva ciertas capas a 16 o 32, junto con `use_rslora=True` (escalado alpha/sqrt(r)). No se usan `modules_to_save`, lo que garantiza compatibilidad pura con `peft >= 0.15.0` y con la carga dinámica de LoRAs en vLLM y SGLang.
+El adaptador es un LoRA puro sobre el modelo base Qwen4-35B-A3B, con `modules_to_save: null` y `use_rslora: true`. La innovacion principal es la colocacion asimetrica de los adaptadores: en lugar de aplicar un rango uniforme a todos los modulos, se usa un `rank_pattern` que asigna rangos distintos segun la capa y el tipo de modulo. La estrategia combina adaptadores en la banda de pico de atencion (peak-band QSA), modulos late-shared y DeltaNet en posiciones media y tardia, con un rango base de 8 y learning rate de 4e-5.
 
-El entrenamiento se realizó durante 400 pasos sobre 12.800 filas públicas, con una tasa de aprendizaje de 4e-5, empleando los datasets RheinIndustries/EuroGEC-Real-12L (corrección gramatical real en 12 idiomas) y RheinIndustries/EuroMT-Clean-12L (traducción limpia en 66 pares de idiomas). El autor reporta que este adaptador de 14,15M de parámetros supera a un LoRA uniforme de 50,87M en +0,99 puntos de F0.5, lo que sugiere que la colocación selectiva de rangos en capas concretas (banda QSA, DeltaNet tardío) es más eficiente que aumentar el rango de forma homogénea. El adaptador también es compatible con la actualización MTP (decodificación especulativa) del 7 de diciembre de 2026 del modelo base, sin necesidad de reentrenamiento.
+El entrenamiento se realizo sobre los datasets RheinIndustries/EuroGEC-Real-12L (correccion gramatical en 12 idiomas) y RheinIndustries/EuroMT-Clean-12L (traduccion entre 66 pares de idiomas, 132 direcciones). Segun el autor, el adaptador alcanza su rendimiento en 400 pasos (12.800 filas publicas). El repo incluye conversores verificados matematicamente: uno a GGUF F16 (207 pares de tensores LoRA, arquitectura `qwen4exp`) que corrige el issue #33843 de llama.cpp relativo a la fusion `attn_qkv_gate` / `ssm_beta_alpha`, y otro a MLX BF16 (239 pares, rango 32 con padding desde r=8/16/32, escala 1.0). Ambos conversores reportan cosenos de 0,999998–1,000000 frente a PyTorch en FP32.
 
 ## Capacidades
 
-- Corrección gramatical multilingüe (GEC) en 12 idiomas europeos, con salida en texto plano o en JSON explicado (ediciones justificadas).
-- Traducción directa entre 66 pares de idiomas europeos (132 direcciones), incluyendo pares sin inglés como pivote.
-- Modo de corrección conservadora: mantiene la tasa de sobreedición baja (8,9%) en textos ya correctos.
-- Generación de JSON estructurado con correcciones explicadas (F0.5 de 0,6948 con 94,2% de JSON válido).
-- Compatibilidad con tool calling y agentes heredada del modelo base Qwen4-35B-A3B (no específicamente entrenada en este adaptador).
-- Capacidades multilingües nativas en los 12 idiomas del adaptador, más las del modelo base.
-- Despliegue en vLLM/SGLang con carga dinámica de LoRA, en llama.cpp con GGUF LoRA nativo y en mlx-lm en Apple Silicon.
+- Correccion gramatical y de estilo (GEC) en 12 idiomas europeos: checo, aleman, griego, ingles, espanol, frances, italiano, neerlandes, polaco, portugues, sueco y ucraniano.
+- Traduccion automatica entre 66 pares de idiomas (132 direcciones), incluyendo pares directos entre lenguas no inglesas (X↔Y sin pivotar por ingles).
+- Generacion de correcciones explicadas en formato JSON valido (metrica "Explained JSON Corrected F0.5" con 94,2% de JSON valido).
+- Control de sobreedicion: tasa de sobreedicion del 8,9% sobre texto ya correcto, lo que permite usarlo como corrector no intrusivo.
+- Retencion de capacidades generales del modelo base: 97,5% en una evaluacion de 40 preguntas.
+- Compatibilidad con tool calling y capacidades del modelo base Qwen4-35B-A3B (no documentadas especificamente para este adaptador).
+- Despliegue dinamico como modulo LoRA en vLLM y SGLang (`--lora-modules`), sin necesidad de fusionar pesos.
+- Carga nativa en llama.cpp (GGUF LoRA) y en mlx-lm sobre Apple Silicon.
 
 ## Casos de uso
 
-- Post-procesado de traducciones automáticas: aplicar el adaptador sobre un modelo base para refinar la salida de un motor MT y corregir errores gramaticales residuales antes de publicar, aprovechando el chrF++ de 61,79 en el benchmark de 66 pares.
-- Corrección de textos de usuarios en plataformas multilingües: integrar en un pipeline de moderación o de edición colaborativa para sugerir correcciones en checo, polaco, griego o ucraniano, idiomas con menos cobertura en herramientas comerciales.
-- Generación de contenido editorial en lenguas europeas: usar el modo JSON explicado para producir sugerencias de corrección auditables (cada edición con justificación), útil en flujos de revisión humana.
-- Atención al cliente en 12 idiomas: desplegar el adaptador sobre el modelo base en vLLM con `--lora-modules` para servir respuestas pulidas gramaticalmente en el idioma del cliente, sin multiplicar el coste de almacenamiento (27 MB por adaptador).
-- Localización de software y documentación: traducir cadenas y revisar gramática en lotes, con la ventaja de que el adaptador es compatible con cuantizaciones GGUF Q4_K_XL y MLX 4-bit, lo que permite ejecutarlo en estaciones de trabajo con GPU de consumo.
-- Enseñanza de idiomas y asistentes de escritura: ofrecer correcciones explicadas (JSON con justificación) en aplicaciones educativas para aprendices de lenguas eslavas, germánicas y románicas.
-- Investigación en eficiencia de LoRA: servir como referencia reproducible para estudiar la colocación asimétrica de rangos en arquitecturas MoE híbridas, dado que el autor publica código, logs y espacio interactivo.
+- Correccion gramatical en produccion editorial: el adaptador puede integrarse en un pipeline de revision de textos en 12 idiomas europeos, con una tasa de sobreedicion del 8,9% que reduce las correcciones innecesarias sobre texto ya correcto. Adecuado para herramientas de estilo y proofreading multilingue.
+- Traduccion directa entre lenguas europeas no inglesas: con un chrF++ de 60,53 en pares directos X↔Y, permite construir servicios de traduccion checo↔polaco, sueco↔finlandes (via el par correspondiente) o portugues↔italiano sin pivotar por ingles, reduciendo latencia y perdida de matices.
+- Localizacion de documentacion tecnica: el modelo base MoE con contexto largo (heredado de Qwen4-35B-A3B) permite traducir y corregir manuales y documentacion por bloques extensos, manteniendo terminologia consistente entre secciones.
+- Atencion al cliente multilingue en Europa: combinado con el modelo base, puede gestionar conversaciones multi-turno en 12 idiomas y corregir la gramatica de las respuestas generadas antes de enviarlas, mejorando la calidad percibida.
+- Procesamiento de datos de entrenamiento: usar el adaptador para limpiar y normalizar corpus multilingues (correccion GEC) y para generar pares de traduccion sinteticos de alta calidad entre lenguas europeas, alimentando pipelines de data augmentation.
+- Despliegue en Apple Silicon para prototipado: gracias al adaptador MLX BF16 (62,2 MB) y a los quants 4bit/6bit/8bit de la comunidad, investigadores pueden probar el modelo en un Mac sin GPU dedicada, con carga dinamica del adaptador sobre el base cuantizado.
+- Servicio de correccion con explicaciones: la salida JSON valida (94,2%) permite devolver al usuario no solo el texto corregido sino la explicacion de cada cambio, util en entornos educativos o de aprendizaje de idiomas.
+- Enrutamiento multilingue en agentes: como modulo LoRA dinamico en vLLM, se puede cargar junto con otros adaptadores y enrutar peticiones por idioma o tarea, aprovechando el soporte de `--lora-modules` para servir multiples especializaciones sobre un unico base.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados, `verified: false`):
 
-| Benchmark | Métrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| EuroGEC-Real-12L (test) | Edit F0.5 | 0,7120 |
-| EuroGEC-Real-12L (test) | Precisión / Recall | 74,7% / 60,1% |
-| EuroGEC-Real-12L (test) | Clean Over-Edit Rate | 8,89% |
-| EuroGEC-Real-12L (test) | Explained JSON Corrected F0.5 | 0,6948 |
-| EuroGEC-Real-12L (test) | JSON válido | 94,2% |
+| EuroGEC-Real-12L (test) | Edit F0.5 | 0,7120 (precision 74,7% / recall 60,1%) |
+| EuroGEC-Real-12L (test) | Clean Over-Edit Rate | 8,9% |
+| EuroGEC-Real-12L (test) | Explained JSON Corrected F0.5 (JSON valido) | 0,6948 (94,2%) |
 | EuroMT-Clean-12L (test) | 66-Pair chrF++ | 61,79 |
 | EuroMT-Clean-12L (test) | Direct Non-English X↔Y chrF++ | 60,53 |
-| Retención general (40-Q) | Precisión | 97,5% |
+| Retencion general (40 preguntas) | Precision | 97,5% |
 
-Comparación interna reportada por el autor: el adaptador (14,15M parámetros, 400 pasos) alcanza F0.5 de 0,7120 frente a 0,7021 de un LoRA uniforme de 50,87M parámetros, es decir, +0,99 puntos con 3,6 veces menos parámetros entrenables.
+Comparacion interna declarada por el autor: el adaptador supera a un LoRA uniforme de 50,87 millones de parametros (3,6 veces mayor) en +0,99 puntos de F0.5 (0,7021 → 0,7120) tras 400 pasos.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: insignificante (27 MB en safetensors, 31,7 MB en GGUF F16, 62,2 MB en MLX BF16).
-- VRAM para el modelo base: depende de la cuantización. En GGUF Q4_K_XL, aproximadamente 20-22 GB; en MLX 4-bit, en torno a 19-21 GB; en BF16 completo, más de 70 GB.
-- GPU recomendadas: A100 80GB o H100 para BF16 sin cuantizar; RTX 4090 (24 GB) o RTX 3090 para cuantizaciones Q4/4-bit; Apple Silicon con 32 GB o más de memoria unificada para MLX 4-bit.
-- Cabe en GPU de consumo: sí, con cuantización 4-bit (RTX 4090, RTX 3090, Mac Studio/MacBook Pro con 32-64 GB).
-- Opciones de despliegue: vLLM y SGLang con `--lora-modules` (carga dinámica), llama.cpp/llama-server con `--lora`, mlx-lm con `--adapter-path`, y PEFT nativo con `transformers >= 5.26.0` y `peft >= 0.15.0`.
-- Latencia y throughput: no disponibles. El autor no publica cifras de latencia ni de tokens por segundo.
+- El adaptador en si ocupa 27 MB (safetensors), 31,7 MB (GGUF F16) o 62,2 MB (MLX BF16); el requisito real de VRAM lo determina el modelo base Qwen4-35B-A3B.
+- Para inferencia del base en BF16 se requiere hardware de clase datacenter; en cuantizacion 4bit (UD-Q4_K_XL, MLX 4bit) puede caber en GPUs consumer de gama alta con VRAM suficiente, aunque el tamano exacto del base no esta disponible en la informacion proporcionada.
+- GPU recomendadas: A100, H100 o similares para el base en precision completa; RTX 4090 y GPUs con 24 GB o mas para variantes cuantizadas 4bit.
+- Apple Silicon: soportado nativamente via mlx-lm con quants 4bit/6bit/8bit de mlx-community y unsloth, cargando el adaptador MLX sin fusion.
+- Opciones de despliegue: vLLM y SGLang con `--lora-modules` (carga dinamica), llama.cpp (`llama-server` / `llama-cli` con `--lora`), mlx-lm en Apple Silicon, y PEFT nativo con `transformers >= 5.26.0` y `peft >= 0.15.0`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros del adaptador | Contexto | Rendimiento GEC (F0.5) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-AsymDropIn-rsLoRA | 14,15M adaptador (base 35B/3B activos) | no disponible | LoRA asimétrico GEC + MT europea | Apache 2.0 | HF, GGUF, MLX |
-| Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | Modelo generalista MoE | Apache 2.0 | HF |
-| LoRA uniforme 50,87M (referencia del autor) | 50,87M adaptador | no disponible | LoRA uniforme GEC + MT | no disponible | no disponible |
-| Modelos GEC especializados (p. ej. T5/GECToR) | 0,2-11B | 512-4K típicamente | Corrección monolingüe o bilingüe | variable | variable |
+| Qwen4-35B-A3B-AsymDropIn-rsLoRA | 14,15 M entrenables | no disponible | 0,7120 | apache-2.0 | Hugging Face, GGUF, MLX |
+| LoRA uniforme P1 (referencia del autor) | 50,87 M | no disponible | 0,7021 | no disponible | no disponible |
+| Qwen4-35B-A3B-LangLock-LoRA | no disponible | no disponible | no disponible | no disponible | Hugging Face (release posterior del autor) |
+| Qwen4-35B-A3B-EuroPolyglot-LoRA | no disponible | no disponible | no disponible | no disponible | Hugging Face (release posterior del autor) |
 
-La comparativa se limita a los modelos citados en la información disponible; no se dispone de datos de otros adaptadores GEC/MT europeos comparables con métricas equivalentes.
+El autor recomienda migrar a LangLock-LoRA o EuroPolyglot-LoRA para produccion; los datos de rendimiento de esos releases no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- El adaptador está especializado en corrección gramatical y traducción; puede degradar el rendimiento del modelo base en otras tareas (el autor reporta 97,5% de retención general en un test de 40 preguntas, una muestra pequeña).
-- La tasa de sobreedición del 8,9% implica que en textos ya correctos se introducen cambios innecesarios en aproximadamente una de cada once ediciones, lo que puede ser problemático en flujos de publicación automática.
-- La cobertura lingüística se limita a 12 idiomas europeos; no hay soporte declarado para otras lenguas.
-- No se especifica la longitud de contexto efectiva del adaptador ni si el entrenamiento respetó la ventana completa del modelo base.
-- El adaptador requiere versiones mínimas concretas (`transformers >= 5.26.0`, `peft >= 0.15.0`); versiones anteriores pueden fallar al cargar el `rank_pattern`.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre sesgos ni sobre el comportamiento en dominios no representados en EuroGEC-Real-12L y EuroMT-Clean-12L.
-- El adaptador MLX requiere padding de rango a 32 y escala 1.0; mezclarlo con otros adaptadores MLX sin ajustar la escala puede producir resultados incorrectos.
-- Riesgo de alucinación inherente al modelo base, especialmente en el modo JSON explicado si el texto de entrada contiene instrucciones ambiguas.
+- Checkpoint archivado: el autor lo marca como "Archived / Superseded Study Checkpoint" y recomienda usar LangLock-LoRA o EuroPolyglot-LoRA en produccion. Se mantiene publico solo para reproducibilidad del estudio.
+- Los resultados de benchmarks estan declarados por el autor y no han sido verificados (`verified: false`); conviene tratarlos como indicativos.
+- El adaptador no es un modelo autonomo: requiere el modelo base Qwen4-35B-A3B y versiones minimas de `transformers >= 5.26.0` y `peft >= 0.15.0`.
+- Cobertura linguistica limitada a 12 idiomas europeos; el rendimiento fuera de ese conjunto no esta documentado.
+- Riesgo de alucinacion y sesgos: no documentados especificamente para este adaptador; hereda los del modelo base, no descritos en la informacion disponible.
+- La tasa de sobreedicion del 8,9% implica que en texto ya correcto puede introducir cambios no deseados en aproximadamente una de cada once ediciones; en produccion conviene validar con umbrales de confianza.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
+- El soporte GGUF y MLX depende de conversores propios del autor; cambios futuros en llama.cpp o mlx-lm podrian romper la compatibilidad.
+- El issue #33843 de llama.cpp que el conversor corrige indica fragilidad en la fusion de ciertos tensores MoE; conviene validar la salida tras actualizar llama.cpp.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-AsymDropIn-rsLoRA
+- Modelo en Hugging Face: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-AsymDropIn-rsLoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Repositorio del estudio: https://github.com/Rhein-Industries/qwen4-ngram-placement-study
-- Espacio interactivo: https://huggingface.co/spaces/RheinIndustries/qwen4-ngram-placement-study
-- Dataset GEC: https://huggingface.co/datasets/RheinIndustries/EuroGEC-Real-12L
-- Dataset MT: https://huggingface.co/datasets/RheinIndustries/EuroMT-Clean-12L
-- Converter GGUF: https://github.com/Rhein-Industries/qwen4-ngram-placement-study/blob/main/scripts/v3/convert_qwen4_lora_to_gguf.py
-- Converter MLX: https://github.com/Rhein-Industries/qwen4-ngram-placement-study/blob/main/scripts/v3/convert_qwen4_lora_to_mlx.py
-- GGUF del base (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- MLX del base: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
+- Space interactivo: https://huggingface.co/spaces/RheinIndustries/qwen4-ngram-placement-study
+- Dataset EuroGEC-Real-12L: https://huggingface.co/datasets/RheinIndustries/EuroGEC-Real-12L
+- Dataset EuroMT-Clean-12L: https://huggingface.co/datasets/RheinIndustries/EuroMT-Clean-12L
+- Release recomendado LangLock-LoRA: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-LangLock-LoRA
+- Release recomendado EuroPolyglot-LoRA: https://huggingface.co/RheinIndustries/Qwen4-35B-A3B-EuroPolyglot-LoRA
+- Conversor GGUF: https://github.com/Rhein-Industries/qwen4-ngram-placement-study/blob/main/scripts/v3/convert_qwen4_lora_to_gguf.py
+- Conversor MLX: https://github.com/Rhein-Industries/qwen4-ngram-placement-study/blob/main/scripts/v3/convert_qwen4_lora_to_mlx.py
+- GGUF del base (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- MLX 4bit (mlx-community): https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
+- MLX 4bit (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-MLX-4bit

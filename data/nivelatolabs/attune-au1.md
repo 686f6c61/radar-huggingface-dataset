@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Attune-Au1 es un modelo experimental publicado por nivelatolabs que parte de Qwen4-35B-A3B y le añade un pequeño módulo entrenado para modificar dos comportamientos: el cómputo adaptativo (pensar más tiempo en preguntas difíciles y detenerse antes en las fáciles) y la estimación del tiempo que una tarea llevaría a una persona, con capacidad de terminar la respuesta por sí mismo. El modelo base es una mezcla de expertos (MoE) de Qwen con 35B parámetros activos sobre un total mayor, cuantizado en FP8; el repositorio declara 56.823.261.843 parámetros totales en safetensors, coherente con la suma del base y la tabla de memoria añadida.
+Attune-Au1 es un modelo experimental publicado por nivelatolabs que parte de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4. Sobre esa base, el autor ha incorporado un complemento entrenado que modifica dos comportamientos: el modelo ajusta dinamicamente el esfuerzo de razonamiento segun la dificultad de la pregunta (piensa mas en tareas complejas y menos en las sencillas) y ademas genera una estimacion del tiempo que una persona tardaria en resolver la tarea, pudiendo cerrar su propia respuesta cuando considera que ha terminado.
 
-El interés del modelo es de investigación: propone mecanismos de razonamiento latente (etiquetas y técnicas citadas como coconut y engram) y cómputo adaptativo sobre una arquitectura MoE ya existente, en lugar de entrenar un modelo desde cero. Se distribuye bajo licencia Apache 2.0, con pesos en safetensors y GGUF, y solo declara soporte de inglés.
+El modelo se distribuye bajo licencia Apache 2.0 con pesos en safetensors y GGUF, e incluye una tabla de memoria adicional (engram) que eleva el total a unos 56.800 millones de parametros. La model card es deliberadamente informal y no aporta la mayoria de especificaciones habituales (contexto, composicion del dataset, proceso de entrenamiento detallado), por lo que muchos datos tecnicos quedan como no disponibles.
 
-La relevancia es limitada por su carácter experimental y por la ausencia de descargas y validación externa: las métricas publicadas proceden del propio autor y en algunos casos de un modelo de prueba pequeño, no del modelo completo. Debe evaluarse como un prototipo de investigación, no como un modelo listo para producción.
+Su relevancia es principalmente exploratoria: propone tecnicas de razonamiento latente (etiquetas de tipo coconut y engram) y computo adaptativo sobre una base MoE ya existente, con mediciones preliminares en estimacion temporal y puzles de razonamiento. No obstante, la ausencia de benchmarks estandar y de documentacion tecnica completa limita su uso en produccion sin una evaluacion propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen4-35B-A3B) con módulo añadido de razonamiento latente y cómputo adaptativo |
-| Parametros totales | 56.823.261.843 (safetensors) |
-| Parametros activos | 35B (estilo MoE, según model card) |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B) con complemento de razonamiento latente y tabla de memoria (engram) |
+| Parametros totales | 56.823.261.843 |
+| Parametros activos | 35B (estilo MoE de la base, segun la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (base), GGUF (versión publicada para llama.cpp); otras cuantizaciones no disponibles |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Tipos de cuantizacion | FP8 (base), GGUF (version incluida en el repo) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B (35B parámetros activos) y añade un módulo entrenado de tamaño reducido que actúa como tabla de memoria y como controlador de cómputo. Según la model card, este add-on permite dos cosas: ajustar dinámicamente cuánto "piensa" el modelo según la dificultad de la pregunta y emitir una estimación del tiempo humano necesario para completar la tarea, terminando la respuesta de forma autónoma. Las etiquetas del repositorio mencionan razonamiento latente, coconut, engram y cómputo adaptativo, lo que sitúa el trabajo en la línea de investigación sobre razonamiento sin cadena de pensamiento explícita.
+El modelo se construye sobre Qwen4-35B-A3B-FP8, una arquitectura de mezcla de expertos con aproximadamente 35B de parametros activos. Sobre esa base, nivelatolabs anade un complemento entrenado ("add-on") que introduce dos capacidades: computo adaptativo (el modelo decide cuanto razonar en funcion de la dificultad) y estimacion de tiempo de tarea con terminacion autonoma de la respuesta. Ademas se incorpora una tabla de memoria adicional (engram), que explica la diferencia entre los 35B de la base y los cerca de 57B totales del modelo publicado.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card menciona un "tiny patch" de aproximadamente 44 MB para inyectar hechos posteriores al corte del modelo base, lo que sugiere un mecanismo de actualización de conocimiento ligero, pero no se especifica su funcionamiento interno.
+La model card menciona tecnicas de razonamiento latente (etiquetas de tipo coconut) y un parche de aproximadamente 44 MB que permite recordar hechos posteriores al corte de conocimiento de la base. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se documenta la innovacion de decodificacion especulativa ni detalles de atencion. El autor remite a un fork de llama.cpp (rama attune-au1) para la ejecucion, lo que sugiere modificaciones en el runtime para soportar el complemento.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento de longitud variable (más cómputo en tareas difíciles, menos en fáciles).
-- Estimación del tiempo que una tarea llevaría a una persona, con formato de salida consistente según las pruebas del autor.
-- Terminación autónoma de la respuesta cuando el modelo considera que ha completado la tarea.
-- Razonamiento latente sin cadena de pensamiento escrita (resultados medidos en un modelo de prueba pequeño, no en el modelo completo).
-- Recuperación de hechos posteriores al corte del base mediante un parche de memoria de ~44 MB.
-- Capacidad multimodal image-text-to-text declarada en los tags del repositorio.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el cómputo adaptativo es el mecanismo más cercano.
-- Capacidades multilingües: solo inglés declarado.
+- Generacion de texto y razonamiento adaptativo: ajusta la profundidad de razonamiento segun la dificultad de la consulta.
+- Razonamiento latente: segun la model card, obtiene 63,7 % de acierto en puzles de razonamiento sin cadena de pensamiento escrita, frente al 53,3 % de la base.
+- Estimacion de tiempo de tarea: genera una estimacion del tiempo que tardaria una persona en completar la tarea, con formato correcto en las 16 descripciones de prueba y error inferior al 20 %.
+- Terminacion autonoma: puede cerrar su propia respuesta cuando considera que ha finalizado.
+- Memoria extendida: un parche de unos 44 MB le permite recordar hechos posteriores al corte de la base.
+- Capacidad multimodal: los tags incluyen image-text-to-text, aunque la model card no detalla el alcance de la vision.
+- Soporte de tool calling y agentes: no documentado en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Estimación de esfuerzo en gestión de proyectos: el modelo puede recibir la descripción de una tarea y devolver una estimación de tiempo humano en formato estructurado, lo que permite integrarlo en herramientas de planificación que consuman JSON o texto parseable.
-- Triaje de consultas con cómputo variable: en un sistema de atención al cliente, el cómputo adaptativo permitiría responder rápido a preguntas simples y dedicar más tokens a casos complejos, reduciendo coste medio por consulta.
-- Investigación sobre razonamiento latente: sirve como banco de pruebas para estudiar si el razonamiento sin cadena de pensamiento explícita mejora la precisión en puzzles, comparándolo con el base sin add-on.
-- Actualización de conocimiento sin reentrenamiento: el parche de memoria de ~44 MB permite inyectar hechos recientes en un despliegue existente sin volver a entrenar el modelo completo, útil en entornos con conocimiento que caduca rápido.
-- Generación de texto con parada autónoma: en pipelines de generación por lotes, la terminación automática evita respuestas truncadas o excesivamente largas y simplifica el postprocesado.
-- Prototipado en llama.cpp: al publicarse GGUF y un fork de llama.cpp (rama attune-au1), permite experimentar en hardware de consumo sin infraestructura de servidor.
-- Evaluación comparativa de MoE con add-ons: útil para investigadores que quieran medir el impacto de módulos pequeños sobre un MoE grande en tareas de razonamiento y estimación.
+- Estimacion de esfuerzo en gestion de proyectos: el modelo puede recibir la descripcion de una tarea y devolver una estimacion de tiempo humano con formato consistente, util para priorizar backlog o planificar sprints.
+- Asistente de triaje con razonamiento variable: en atencion al cliente, responde rapido a consultas simples y dedica mas computo a casos complejos, reduciendo coste en consultas faciles.
+- Razonamiento sin cadena de pensamiento visible: en entornos donde no se quiere exponer el razonamiento interno, el modelo mantiene un rendimiento superior a la base en puzles segun las mediciones del autor.
+- Actualizacion de conocimiento sin reentrenar: el parche de memoria permite incorporar hechos recientes de forma ligera, adecuado para prototipos que necesitan informacion posterior al corte de la base.
+- Generacion de respuestas autocontenidas: la terminacion autonoma facilita pipelines que no requieren postprocesado para cortar la salida.
+- Investigacion en computo adaptativo: sirve como banco de pruebas para estudiar tecnicas de razonamiento latente y engram sobre una base MoE.
+- Prototipado multimodal: al declarar image-text-to-text, puede emplearse en experimentos de descripcion de imagenes, aunque la documentacion no detalla su alcance.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Attune-Au1 | Base (sin add-on) | Notas |
-|---|---|---|---|
-| Estimación de tiempo (16 descripciones held-out) | Formato correcto 100%, dentro del 20% en todos los casos | Formato correcto 12,5% | El base fallaba sobre todo en el formato |
-| Puzzles de razonamiento (modelo de prueba pequeño, sin pensamiento escrito) | 63,7% de precisión | 53,3% | Medido en un modelo pequeño, no en el modelo completo |
-| Recuerdo de hechos posteriores al corte | Éxito con parche de ~44 MB | no disponible | Sin cifras de precisión publicadas |
+| Prueba | Attune-Au1 | Base (Qwen4-35B-A3B) |
+|---|---|---|
+| Estimacion de tiempo (16 tareas, formato correcto) | 100 % | 12,5 % |
+| Estimacion de tiempo (error <= 20 %) | 100 % | no disponible |
+| Puzles de razonamiento (modelo pequeno de prueba, sin razonamiento escrito) | 63,7 % | 53,3 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor indica explicitamente que no ha ejecutado los benchmarks habituales (MMLU, HumanEval, GSM8K, etc.), por lo que no hay resultados estandar publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: aproximadamente 57 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 80 GB para comodidad.
-- VRAM en GGUF cuantizado (Q4/Q5): orientativa de 30-40 GB según cuantización, aunque no se publican tamaños exactos de los ficheros GGUF.
-- GPU recomendadas: A100 80 GB, H100 80 GB para FP8; en consumer, configuraciones multi-GPU (por ejemplo, 2x RTX 4090 de 24 GB) o RTX 6000 Ada para cuantizaciones agresivas.
-- No cabe en una única GPU de consumo de 24 GB en FP8.
-- Opciones de despliegue: transformers (librería declarada), llama.cpp mediante el fork github.com/legobele/llama.cpp (rama attune-au1). vLLM, TGI u Ollama no están confirmados en la información disponible.
+- VRAM estimada: con 56.800 millones de parametros, en FP8 se requieren aproximadamente 57 GB solo para pesos; en cuantizaciones GGUF de 4 bits, alrededor de 30-35 GB.
+- GPU recomendadas: A100 80 GB o H100 para FP8 sin cuantizar; en consumer, una RTX 4090 (24 GB) no cabe en FP8 y requeriria cuantizacion GGUF agresiva con offloading a CPU.
+- Cabe en consumer GPU: solo con cuantizacion GGUF de baja precision y offloading parcial; no de forma holgada.
+- Opciones de despliegue: llama.cpp mediante el fork del autor (rama attune-au1); transformers segun la libreria declarada. vLLM, TGI y Ollama no estan documentados para este modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Attune-Au1 | 56,8B totales / 35B activos | no disponible | Apache 2.0 | Hugging Face (safetensors + GGUF) | Add-on de cómputo adaptativo y estimación de tiempo |
-| Qwen4-35B-A3B (base) | 35B activos | no disponible | Apache 2.0 (según base) | Hugging Face | Sin add-on; referencia directa de comparación |
-| Otros MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Attune-Au1 | 56,8B totales (35B activos) | no disponible | apache-2.0 | Complemento de razonamiento adaptativo y estimacion temporal |
+| Qwen4-35B-A3B (base) | 35B (MoE) | no disponible | no disponible | Base sin complemento; referencia directa del autor |
+| Alternativas MoE de ~30-40B activos | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
+
+No se dispone de informacion suficiente para comparar con alternativas de la misma categoria mas alla de la propia base.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con 0 descargas y 0 likes en el momento de la consulta: sin validación externa ni uso en producción documentado.
-- Las métricas publicadas proceden del autor; la prueba de razonamiento se hizo sobre un modelo de prueba pequeño, no sobre el modelo completo, por lo que no son extrapolables.
-- Solo declara inglés; no hay evidencia de calidad multilingüe.
-- Longitud de contexto no documentada, lo que impide planificar casos de uso con contexto largo.
-- Riesgo de alucinación no cuantificado; la estimación de tiempo en formato correcto no garantiza que la estimación sea realista fuera del conjunto de 16 tareas evaluadas.
-- Dependencia de un fork no oficial de llama.cpp para ejecución GGUF, con el mantenimiento y la compatibilidad que ello implica.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen y de la cuantización FP8 de origen antes de un uso comercial.
-- Ausencia de documentación sobre sesgos, datos de entrenamiento y procesos de alineación (RLHF/DPO), lo que dificulta evaluar riesgos en despliegues reales.
+- Modelo experimental: el autor no ha ejecutado benchmarks estandar, por lo que el rendimiento general no esta validado.
+- Documentacion incompleta: faltan datos de contexto, dataset de entrenamiento, proceso de alineacion y composicion del complemento.
+- Solo ingles: los metadatos declaran unicamente el idioma en.
+- Riesgo de alucinacion: no evaluado; el parche de memoria de 44 MB puede introducir hechos incorrectos sin validacion.
+- Estimacion de tiempo: medida sobre solo 16 tareas, muestra demasiado pequena para generalizar.
+- Razonamiento latente: los resultados de puzles provienen de un modelo pequeno de prueba, no del modelo completo.
+- Dependencia de un fork de llama.cpp: el despliegue estandar puede no funcionar sin adaptaciones.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- Terminacion autonoma: puede cortar respuestas antes de tiempo en casos ambiguos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nivelatolabs/Attune-Au1
-- Model card técnica: https://huggingface.co/nivelatolabs/Attune-Au1/blob/main/TECHNICAL.md
-- Fork de llama.cpp: https://github.com/legobele/llama.cpp (rama attune-au1)
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- GGUF del base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- GGUF de la base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Fork de llama.cpp: https://github.com/legobele/llama.cpp/tree/attune-au1
+- Documentacion tecnica: https://huggingface.co/nivelatolabs/Attune-Au1/blob/main/TECHNICAL.md

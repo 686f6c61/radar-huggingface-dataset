@@ -2,99 +2,121 @@
 
 ## Resumen
 
-Haidass 2.0 146M Translate (v0.0.1) es un modelo de traduccion bidireccional ingles-chino simplificado desarrollado por DALabCommunity. Se trata de un modelo de lenguaje causal de 146.420.938 parametros almacenados en tensores, disenado especificamente para traduccion automatica a nivel de frase y parrafo corto, no como un modelo de chat general. Su reducido tamano lo hace apto para despliegues con recursos limitados, incluida la inferencia en CPU.
+Haidass-2.0-146M-Translate es un modelo de traduccion automatica bidireccional ingles-chino simplificado desarrollado por DALabCommunity. Con 146.420.938 parametros, se posiciona como un modelo de traduccion "on-device" de muy baja huella, disenado para ejecutarse en hardware limitado manteniendo una calidad competitiva frente a modelos hasta 12 veces mas grandes. La version 2.0 mejora sobre la 1.0 con incrementos de +3,37 BLEU (en→zh) y +5,19 BLEU (zh→en) en FLORES+ devtest.
 
-El modelo se presenta como la version inicial (v0.0.1) de la familia Haidass 2.0, afinada sobre corpus paralelos publicos de frases ingles-chino. La implementacion adapta la arquitectura Boris-2 de OpenCerebral bajo licencia Apache 2.0. Su contexto nativo es de 2.048 tokens compartidos entre el prompt y la traduccion, lo que limita su uso a entradas cortas o a la segmentacion previa de documentos largos.
+El modelo emplea una arquitectura propia etiquetada como "Haidass" (no un transformer estandar de tipo LLM generico), con una longitud de contexto nativa de 2.048 tokens. Se distribuye bajo licencia Apache 2.0 y esta pensado especificamente para traduccion, no como modelo de proposito general.
 
-Su relevancia radica en ofrecer una alternativa ligera y de licencia permisiva (Apache 2.0) para tareas de traduccion EN-ZH y ZH-EN, con resultados publicados en benchmarks como FLORES+, WMT24++ y WMT23, y con un enfoque explicito en la reproducibilidad de la evaluacion mediante decodificacion greedy y metricas estandar (COMET, BLEU, spBLEU, chrF++).
+Su relevancia actual radica en demostrar que un modelo de 146M puede superar en BLEU a Qwen3-0.6B (4 veces mas grande) en ambas direcciones y a HY-MT1.5-1.8B (12 veces mas grande) en zh→en, lo que lo hace atractivo para despliegues en movil, navegador o dispositivos embebidos donde el espacio y la latencia son criticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (adaptacion de Boris-2 de OpenCerebral) |
+| Arquitectura | Haidass (arquitectura propia, definida via custom_code) |
 | Parametros totales | 146.420.938 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens (prompt + traduccion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh (chino simplificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | FP32 (original), INT8, INT4 (versiones PyTorch cuantizadas publicadas) |
+| Idiomas soportados | Ingles (en), chino simplificado (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code via auto_map) |
+| Formato de pesos | safetensors (con custom_code; requiere trust_remote_code=True) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer causal adaptada de Boris-2 (OpenCerebral), con un total de 146.420.938 elementos tensoriales almacenados. La model card indica que la implementacion requiere `custom_code` mediante `auto_map`, por lo que es necesario `trust_remote_code=True` para cargarlo con Transformers. El contexto nativo es de 2.048 tokens compartidos entre prompt y respuesta.
+La model card identifica la arquitectura como "Haidass", una arquitectura propia del autor que se carga mediante `trust_remote_code=True`. No se especifica si se trata de un transformer denso, un hibrido o una variante con atencion modificada; la etiqueta `custom_code` en Hugging Face confirma que la definicion del modelo no es estandar. El modelo es bidireccional en la practica (traduce en ambos sentidos) mediante prompts de instruccion distintos segun la direccion.
 
-El afinamiento se realizo sobre corpus paralelos publicos ingles-chino a nivel de frase, deduplicados y filtrados para evitar solapamiento con los conjuntos de evaluacion. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que el conjunto FLORES+ dev se uso para seleccion de modelo y que el resto de benchmarks se mantuvieron fuera hasta bloquear el checkpoint final.
+Respecto al entrenamiento, la model card no detalla el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Si se menciona un modelo de control, "Drafter-143M", con configuracion, datos y receta identicos a la version 1.0 pero entrenado desde inicializacion aleatoria, cuyo rendimiento muy inferior (10,93 BLEU en→zh en devtest) cuantifica la contribucion del preentrenamiento de un modelo base. Esto sugiere que la version 2.0 parte de un modelo base preentrenado y se afina para traduccion, aunque el modelo base concreto no se identifica en la informacion disponible. La decodificacion recomendada es greedy pura (`do_sample=False`, `num_beams=1`), lo que indica que el modelo esta optimizado para inferencia determinista y de baja latencia.
 
 ## Capacidades
 
-- Traduccion bidireccional ingles a chino simplificado y chino simplificado a ingles.
-- Traduccion a nivel de frase y parrafo corto (recomendado por debajo de 150-200 tokens de entrada).
-- Generacion de texto causal con plantilla de chat (`apply_chat_template`).
-- Soporte de decodificacion greedy determinista (`do_sample=False`, `num_beams=1`).
-- No soporta tool calling ni function calling segun la informacion disponible.
-- No esta disenado como agente ni para razonamiento multi-paso.
-- Capacidades multilingues limitadas a en y zh.
-- No dispone de modo thinking, vision ni audio.
+- Traduccion bidireccional ingles ↔ chino simplificado (en→zh y zh→en).
+- Generacion de texto condicionada por plantilla de chat (`apply_chat_template`).
+- Manejo de entradas de hasta 2.048 tokens de contexto nativo.
+- Inferencia determinista con decodificacion greedy, adecuada para produccion reproducible.
+- Versiones cuantizadas INT8 (145 MiB) e INT4 (94 MiB) con perdida de calidad minima (INT8 practicamente sin perdida; INT4 con ~0,5 BLEU de caida).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues limitadas a los dos idiomas declarados (en, zh).
 
 ## Casos de uso
 
-- Traduccion de frases sueltas en aplicaciones de mensajeria: el modelo traduce oraciones individuales EN-ZH o ZH-EN con contexto de 2.048 tokens, adecuado para chats y correos cortos.
-- Localizacion de cadenas de interfaz de usuario: al operar a nivel de frase, encaja en pipelines que procesan cadenas cortas de aplicaciones moviles o webs.
-- Subtitulado automatico de frases: para transcripciones segmentadas por frase, el modelo puede traducir cada segmento de forma independiente, aunque se recomienda segmentar previamente entradas largas.
-- Preprocesamiento en pipelines de datos: util para generar pares paralelos EN-ZH en tareas de aumento de datos o filtrado de corpus, dado su bajo coste computacional.
-- Traduccion en dispositivos con recursos limitados: sus 146M de parametros permiten inferencia en CPU o GPU consumer, lo que facilita despliegues edge o embebidos.
-- Traduccion de documentacion tecnica corta: para parrafos breves o notas, el modelo puede integrarse en herramientas de documentacion con licencia Apache 2.0 sin restricciones comerciales.
-- Prototipado rapido de sistemas de traduccion: su tamano reducido y licencia permisiva lo hacen adecuado para validar arquitecturas de traduccion antes de escalar a modelos mayores.
+- Traduccion en dispositivo movil: con 146M de parametros y una version INT4 de 94 MiB, el modelo cabe en memoria de telefonos de gama media y permite traduccion offline sin conexion, usando la ventana de 2.048 tokens para parrafos completos.
+- Extension de navegador para traduccion de paginas: la version INT8 de 145 MiB puede cargarse en WebAssembly o en un runtime local, traduciendo fragmentos de texto en tiempo real sin enviar datos a un servidor.
+- Traduccion de documentacion tecnica en→zh: el modelo resuelve nombres propios y terminos geograficos que la version 1.0 mistraducia (por ejemplo, Santorini → 圣托里尼), lo que lo hace util para localizar manuales y articulos.
+- Preprocesado en pipelines de NLP: como traductor rapido y barato para normalizar corpus bilingues antes de tareas posteriores (analisis de sentimiento, indexacion, busqueda semantica).
+- Atencion al cliente bilingue en entornos con recursos limitados: integrado en un backend ligero, traduce mensajes de usuario entre en y zh en tiempo real, con latencia baja gracias a la decodificacion greedy.
+- Traduccion de subtitulos y contenido audiovisual: la ventana de 2.048 tokens permite procesar dialogos completos de una escena, y la cuantizacion INT8 mantiene la calidad necesaria para subtitulos.
+- Despliegue en dispositivos embebidos o edge (Raspberry Pi, NPU de bajo consumo): el tamano reducido y la ausencia de dependencias extra en las versiones cuantizadas facilitan la integracion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card con decodificacion greedy y COMET (`Unbabel/wmt22-comet-da` x 100), BLEU, spBLEU (flores200), chrF++ y chrF (SacreBLEU 2.6.0):
+Resultados en FLORES+ devtest (1.012 frases por direccion, decodificacion greedy, SacreBLEU 2.6.0):
 
-| Benchmark | Direccion | Filas | COMET x100 | BLEU | spBLEU | chrF++ | chrF | Vacio | Truncado |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| FLORES+ dev | en-zh | 997 | 86,71 | 34,20 | 27,85 | 23,98 | 31,78 | 0,00% | 0,00% |
-| FLORES+ dev | zh-en | 997 | 85,00 | 22,61 | 25,80 | 51,63 | 54,22 | 0,00% | 0,00% |
-| FLORES+ devtest | en-zh | 1012 | 87,00 | 33,69 | 27,59 | 24,10 | 31,72 | 0,00% | 0,00% |
-| FLORES+ devtest | zh-en | 1012 | 85,12 | 21,21 | 24,66 | 50,55 | 53,27 | 0,00% | 0,00% |
-| WMT24++ | en-zh | 960 | 80,55 | 22,97 | 18,90 | 22,03 | 25,47 | 0,00% | 1,56% |
-| WMT25 pure text | en-zh | 179 | 69,61 | 10,60 | 7,85 | 8,48 | 11,31 | 0,00% | 7,26% |
-| WMT25 screenshot | en-zh | 91 | 69,59 | 8,16 | 5,33 | 8,24 | 9,99 | 0,00% | 10,99% |
-| WMT25 speech | en-zh | 62 | 60,34 | 5,54 | 3,63 | 8,71 | 11,62 | 0,00% | 62,90% |
-| WMT25 total | en-zh | 332 | 67,87 | 8,11 | 5,91 | 8,64 | 11,05 | 0,00% | 18,67% |
-| WMT23 other docs | zh-en | 1741 | 78,58 | 15,85 | 18,42 | 43,32 | 46,01 | 0,00% | 0,34% |
-| WMT23 scanned doc | zh-en | 235 | 74,55 | 11,99 | 16,34 | 36,71 | 39,62 | 0,00% | 0,43% |
-| WMT23 total | zh-en | 1976 | 78,10 | 15,55 | 18,23 | 42,79 | 45,49 | 0,00% | 0,35% |
-| LTBv1 | en-zh | 25 | 70,57 | 19,53 | 15,29 | 11,59 | 15,31 | 0,00% | 0,00% |
-| LTBv1 | zh-en | 169 | 61,75 | 11,00 | 11,31 | 32,09 | 34,04 | 0,00% | 0,00% |
+| Modelo | Parametros | en→zh BLEU | en→zh chrF++ | zh→en BLEU | zh→en chrF++ |
+|---|---:|---:|---:|---:|---:|
+| Qwen3.8-27B (w8a8) | 27B | 45,59 | 29,49 | 30,08 | 57,33 |
+| HY-MT1.5-1.8B | 1800M | 37,36 | 26,08 | 20,33 | 51,48 |
+| Haidass-2.0-146M-INT8 | 146M | 33,83 | 24,19 | 21,10 | 50,47 |
+| **Haidass-2.0-146M (FP32)** | **146M** | **33,69** | **24,10** | **21,21** | **50,55** |
+| Haidass-2.0-146M-INT4 | 146M | 33,18 | 23,74 | 19,89 | 49,55 |
+| Qwen3-0.6B | 600M | 31,76 | 21,48 | 19,66 | 48,14 |
+| Haidass-1.0-143M | 143M | 30,32 | 20,63 | 16,02 | 44,53 |
+| Qwen2.5-0.5B-Instruct | 500M | 29,32 | 19,95 | 18,04 | 46,00 |
+| M2M-100-418M | 418M | 28,29 | 20,60 | 19,52 | 47,87 |
+| NLLB-200-distilled-600M | 600M | 23,07 | 16,94 | 24,30 | 51,48 |
+| Drafter-143M (control) | 143M | 10,93 | 9,00 | 5,82 | 26,83 |
+
+Resultados en FLORES-200 dev (997 frases por direccion):
+
+| Modelo | Parametros | en→zh BLEU | en→zh chrF++ | zh→en BLEU | zh→en chrF++ |
+|---|---:|---:|---:|---:|---:|
+| Qwen3.8-27B (w8a8) | 27B | 44,37 | 29,08 | 30,00 | 57,37 |
+| HY-MT1.5-1.8B | 1800M | 44,65 | 30,98 | 27,68 | 57,96 |
+| **Haidass-2.0-146M (FP32)** | **146M** | **34,20** | **23,98** | **22,61** | **51,63** |
+| Haidass-2.0-146M-INT8 | 146M | 34,16 | 24,00 | 22,57 | 51,55 |
+| Haidass-2.0-146M-INT4 | 146M | 33,17 | 23,35 | 22,01 | 50,90 |
+| Qwen3-0.6B | 600M | 30,94 | 21,10 | 20,21 | 48,62 |
+| Haidass-1.0-143M | 143M | 30,36 | 20,97 | 17,04 | 45,32 |
+| Qwen2.5-0.5B-Instruct | 500M | 28,96 | 19,65 | 18,09 | 45,85 |
+| M2M-100-418M | 418M | 28,04 | 20,53 | 20,58 | 48,79 |
+| NLLB-200-distilled-600M | 600M | 22,44 | 16,74 | 25,71 | 52,28 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 0,3 GB para los pesos (146M parametros x 2 bytes), mas memoria para el contexto y overhead de runtime.
-- En cuantizacion de 8 bits, la huella de pesos se reduce a unos 0,15 GB; en 4 bits, a unos 0,08 GB (estimacion teorica, no confirmada en la model card).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobradamente suficiente; tambien tarjetas de gama baja o integradas.
-- Cabe en GPU consumer y en CPU: el modelo esta pensado para inferencia en CPU/GPU estandar, segun el ejemplo de uso de la model card.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` (requiere `torch==2.14.1` y `transformers==5.15.0` o compatibles); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia FP32: ~0,6 GB (146M parametros × 4 bytes).
+- VRAM estimada para INT8: ~145 MiB; para INT4: ~94 MiB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en RTX 4090, A100, H100, pero tambien en GPUs integradas y aceleradores edge.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer (GTX 1050 en adelante) e incluso en CPU.
+- Opciones de despliegue: `transformers` (verificado con 4.57+ y 5.2+), con `trust_remote_code=True`. Las versiones INT8/INT4 son PyTorch cuantizadas de inferencia directa con `transformers`, sin dependencias extra. No se documenta soporte oficial de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no se publican cifras concretas. La decodificacion greedy (`num_beams=1`) y el tamano reducido sugieren latencias de pocos milisegundos por frase en GPU y de decenas a cientos de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparacion directa con otros modelos en la informacion proporcionada. La model card no incluye comparativas con alternativas de la misma categoria (por ejemplo, modelos de traduccion EN-ZH de tamano similar). Se indica "no disponible".
+| Modelo | Parametros | Contexto | en→zh BLEU (devtest) | zh→en BLEU (devtest) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| Haidass-2.0-146M | 146M | 2.048 | 33,69 | 21,21 | Apache 2.0 | Hugging Face |
+| Qwen3-0.6B | 600M | no disponible | 31,76 | 19,66 | no disponible | Hugging Face |
+| HY-MT1.5-1.8B | 1800M | no disponible | 37,36 | 20,33 | no disponible | Hugging Face |
+| NLLB-200-distilled-600M | 600M | no disponible | 23,07 | 24,30 | no disponible | Hugging Face |
+| M2M-100-418M | 418M | no disponible | 28,29 | 19,52 | no disponible | Hugging Face |
+
+Haidass-2.0-146M ofrece el mejor equilibrio calidad/tamano de la comparativa: supera a Qwen3-0.6B en ambas direcciones con 4 veces menos parametros, y en zh→en supera a HY-MT1.5-1.8B (12 veces mas grande). NLLB-200-distilled-600M sigue siendo superior en zh→en (24,30 frente a 21,21), pero con 4 veces mas parametros.
 
 ## Limitaciones y advertencias
 
-- Parrafos largos multi-frase y transcripciones de voz largas: al estar afinado a nivel de frase, la decodificacion greedy sobre entradas de mas de 150-200 tokens puede entrar en bucles de repeticion; se recomienda segmentar por frase o parrafo corto.
-- Jerga reciente de internet y nombres propios de nicho: la jerga contemporanea, terminologia de videojuegos y entidades recientes fuera de los corpus publicos historicos pueden traducirse de forma literal.
-- Alcance de tarea: dedicado exclusivamente a traduccion EN-ZH y ZH-EN; no esta pensado como modelo de chat general.
-- Contexto limitado a 2.048 tokens compartidos entre prompt y traduccion, lo que restringe entradas largas.
-- Riesgo de alucinacion: no se documenta explicitamente, pero al ser un modelo generativo causal existe riesgo de generar contenido no presente en la fuente, especialmente en entradas largas o ambiguas.
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse con corpus publicos, puede heredar sesgos de dichas fuentes.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda verificar las condiciones de los corpus de entrenamiento subyacentes.
-- Requiere `trust_remote_code=True` por el uso de `custom_code`, lo que implica ejecutar codigo del repositorio; conviene auditar dicho codigo antes de usarlo en produccion.
-- El modelo esta marcado como v0.0.1 y la model card indica que se planean versiones futuras con datos a nivel de parrafo.
+- Solo soporta dos idiomas (en, zh); no es un modelo multilingue general.
+- Longitud de contexto limitada a 2.048 tokens; textos mas largos deben fragmentarse.
+- La arquitectura "Haidass" requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; revisar el codigo antes de desplegar en produccion.
+- No se documentan sesgos especificos, pero al entrenarse presumiblemente con corpus en/zh puede heredar sesgos culturales y de genero de dichos datos.
+- Riesgo de alucinacion en nombres propios y terminos especializados, aunque la version 2.0 corrige casos documentados de la 1.0.
+- Calidad inferior a modelos grandes (Qwen3.8-27B) en ambos sentidos; no apto para traduccion de alta fidelidad en dominios legales o medicos sin revision humana.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento.
+- No hay soporte documentado de tool calling, agentes ni razonamiento multi-paso; es un traductor, no un asistente general.
+- Las cifras de benchmarks provienen del propio autor; no se han verificado de forma independiente en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DALabCommunity/Haidass-2.0-146M-Translate
-- Google Translate (referencia de servicio de traduccion, no relacionado con el modelo): https://translate.google.com/
+- Modelo en Hugging Face: https://huggingface.co/DALabCommunity/Haidass-2.0-146M-Translate
+- Version INT8: https://huggingface.co/DALabCommunity/Haidass-Translate2.0-143M-INT8
+- Version INT4: https://huggingface.co/DALabCommunity/Haidass-Translate2.0-143M-INT4
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/umeiko/haidass-translate-app
+- Version 1.0: https://huggingface.co/DALabCommunity/Haidass-Translate-143M

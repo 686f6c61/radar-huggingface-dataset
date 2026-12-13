@@ -2,81 +2,91 @@
 
 ## Resumen
 
-OmniDimen-e-31B es un modelo de lenguaje publicado por OmniDimen en Hugging Face bajo licencia MIT, con un tamano nominal de 31 mil millones de parametros segun su identificador. La model card publicada es practicamente vacia: unicamente declara la licencia MIT, sin especificar arquitectura, datos de entrenamiento, contexto, idiomas ni capacidades. No se dispone de informacion sobre el pipeline de inferencia, el formato de pesos ni resultados de evaluacion.
+OmniDimen-e 31B es un ajuste fino (fine-tune) del modelo multimodal google/gemma-4-31b-it, desarrollado por el equipo OmniDimen. Está especializado en reconocimiento de emociones y generación de texto con conciencia emocional, es decir, en producir respuestas literarias y afectivamente moduladas en lugar de respuestas puramente informativas. El sufijo "e" hace referencia a la palabra "emotion" y a la constante de Euler, según explica el autor en la model card.
 
-Por el nombre y el tamano, se situaria en la categoria de modelos densos de gran escala (entorno a 30B), un rango que en el ecosistema open source suele requerir aceleradores profesionales para inferencia en precision completa y cuantizaciones de 4-8 bits para caber en GPUs de consumo con VRAM alta. No obstante, esta clasificacion es inferida del identificador y no confirmada por el autor.
+El modelo conserva la arquitectura y las capacidades del Gemma 4 base: 31.273.086.512 parámetros (unos 31B), ventana de contexto nativa de 262.144 tokens y soporte multimodal con módulo de visión. Los pesos se distribuyen en formato safetensors en BF16 (aproximadamente 58 GB en 13 shards), y existen conversiones GGUF en F16 y Q4_K_M, incluido el proyector de visión, para su uso con LM Studio, Ollama y PocketPal.
 
-La relevancia actual del modelo es limitada: con cero descargas y cero likes en el momento de la consulta, y sin documentacion tecnica, no es posible verificar su calidad, procedencia de datos ni comportamiento. Esta ficha recoge exclusivamente los datos disponibles y marca como "no disponible" todo aquello que la model card no declara.
+Es relevante para quienes necesitan un modelo de conversación con matiz emocional y capacidad creativa en chino e inglés, aunque su especialización implica un rendimiento más estrecho que el del modelo base en tareas generales. La licencia es MIT, lo que facilita su uso comercial, pero el modelo hereda las limitaciones del Gemma 4 subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 31B (segun identificador; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal basada en Gemma 4 (detalles internos no disponibles) |
+| Parametros totales | 31.273.086.512 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (nativa) |
+| Tipos de cuantizacion | BF16 (safetensors); GGUF en F16 y Q4_K_M |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (BF16, 13 shards, ~58 GB) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer denso, MoE, hibrida u otra), ni el volumen de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron fases de ajuste supervisado, RLHF o DPO. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido.
+El modelo parte de google/gemma-4-31b-it, un transformer multimodal con módulo de visión que procesa imágenes y texto. OmniDimen-e 31B es un ajuste fino sobre esa base orientado a la emoción, pero la model card no detalla la composición del dataset de ajuste, el número de tokens utilizados ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifican innovaciones arquitectónicas propias: el modelo hereda la arquitectura del Gemma 4 original.
 
-El unico dato tecnico verificable es el tamano nominal de 31B que aparece en el identificador del repositorio. Cualquier afirmacion adicional sobre la arquitectura o el proceso de entrenamiento seria especulativa y no se incluye en esta ficha.
+La información disponible indica únicamente que el ajuste busca especializar al modelo en reconocimiento emocional y generación de texto afectivamente consciente, con ejemplos de salida de tono literario y poético en chino. No se documentan detalles sobre el proceso de entrenamiento, la mezcla de datos ni posibles etapas de alineación adicionales.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por el autor; no hay model card que describa capacidades.
-- Razonamiento, codigo y matematicas: no disponible.
-- Vision, audio u otras modalidades: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta declarado.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Generación de texto conversacional con matiz emocional y tono literario.
+- Reconocimiento de emociones en el texto de entrada y modulación de la respuesta en consecuencia.
+- Capacidades multimodales heredadas del Gemma 4 base, incluido el procesamiento de imágenes mediante el proyector de visión.
+- Generación de texto en chino e inglés.
+- Contexto largo de hasta 262.144 tokens para conversaciones multi-turno o documentos extensos.
+- Capacidades generales del modelo base (razonamiento, código, matemáticas) presentes pero potencialmente degradadas por la especialización, según advierte el propio autor.
+- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible.
+- Modo de razonamiento extendido (thinking): no documentado en la información disponible.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentacion tecnica que acredite capacidades, contexto, idiomas y calidad. Los siguientes escenarios son genericos para un modelo de ~31B y requeririan validacion previa:
-
-- Evaluacion interna comparativa: desplegar el modelo en un entorno controlado y medirlo frente a alternativas documentadas antes de considerar su adopcion.
-- Prototipado de generacion de texto: usar el modelo como base para experimentos de laboratorio, asumiendo que habra que validar calidad y sesgos por cuenta propia.
-- Investigacion sobre modelos de gran escala: analizar sus pesos y comportamiento si el formato de pesos resulta accesible.
-- Fine-tuning experimental: partir de los pesos como base para ajuste supervisado en un dominio concreto, previa verificacion de que los pesos son utilizables.
-- Pruebas de infraestructura de inferencia: validar pipelines de despliegue (vLLM, TGI, llama.cpp) con un modelo de este tamano.
-- Analisis de licencia y procedencia: al ser MIT, el modelo podria integrarse en productos comerciales, pero la ausencia de documentacion sobre datos de entrenamiento impide evaluar riesgos legales y de propiedad intelectual.
-
-En todos los casos, la falta de benchmarks y de model card hace imprescindible una evaluacion propia antes de cualquier uso en produccion.
+- Atención al cliente con sensibilidad emocional: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 262.144 tokens) y adaptar el tono según el estado emocional detectado en el usuario, útil en sectores como salud, banca o telecomunicaciones.
+- Escritura creativa y poesía: su ajuste hacia la generación literaria afectiva lo hace adecuado para asistir en relatos, guiones o composición poética en chino e inglés.
+- Análisis de sentimiento y emoción en reseñas: puede clasificar y describir matices emocionales en textos de usuarios, aprovechando su especialización en reconocimiento emocional.
+- Acompañamiento conversacional: aplicaciones de bienestar o journaling que requieren respuestas empáticas y no meramente informativas.
+- Procesamiento de documentos largos con carga emocional: análisis de transcripciones, testimonios o correspondencia extensa gracias a la ventana de 262.144 tokens.
+- Moderación de contenido sensible: detección de tono y emoción en comunidades online, con revisión humana dado el riesgo de alucinación.
+- Prototipado multimodal: al conservar el módulo de visión, puede describir imágenes con matiz emocional en aplicaciones de accesibilidad o marketing.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~31B, la inferencia en FP16 requeriria del orden de 62 GB solo para pesos, y en cuantizacion de 4 bits del orden de 16-20 GB, cifras que deben tomarse como estimacion generica y no como dato del modelo.
-- GPU recomendadas: no disponible. Para un tamano de ~31B, serian necesarios aceleradores con VRAM alta (A100 80 GB, H100, o GPUs de consumo con 24 GB o mas en cuantizacion agresiva), pero el autor no lo confirma.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se declara.
-- Latencia y throughput: no disponible.
+- VRAM estimada en BF16: aproximadamente 62 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 80 GB para contexto moderado.
+- VRAM estimada en GGUF Q4_K_M: en torno a 18-20 GB para pesos, más el proyector de visión y la caché KV.
+- GPU recomendadas: A100 80 GB, H100 80 GB o múltiples RTX 4090 (24 GB) para BF16; una única RTX 4090 o RTX 3090 puede ejecutar la cuantización Q4_K_M.
+- Cabe en GPU de consumo (RTX 4090, 3090, 4080) únicamente con cuantización GGUF Q4_K_M o inferior y contextos reducidos.
+- Opciones de despliegue: Transformers (versión main con soporte Gemma 4), vLLM y TGI si soportan Gemma 4, llama.cpp, LM Studio, Ollama y PocketPal para GGUF.
+- Latencia y throughput: no disponibles; el autor advierte que varían significativamente entre frameworks.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, contexto, benchmarks ni formato de pesos, no es posible establecer una comparacion fiable con alternativas de la misma categoria. Cualquier comparacion por tamano (por ejemplo, con modelos densos de ~30B de otros autores) careceria de base tecnica verificable.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OmniDimen-e 31B | 31,3B | 262.144 | MIT | Hugging Face (safetensors y GGUF) |
+| google/gemma-4-31b-it | 31B (no confirmado en detalle) | 262.144 (heredado) | Términos de Gemma | Hugging Face |
+| Gemma 3 27B IT | 27B | 128K | Términos de Gemma | Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, contexto y licencia; el rendimiento en benchmarks no está disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, datos de entrenamiento, contexto ni evaluaciones.
-- Riesgo de alucinacion: desconocido; no hay evaluaciones publicadas.
-- Sesgos conocidos: no documentados; la procedencia de los datos de entrenamiento es opaca.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia MIT: permite uso comercial y modificacion, pero la falta de documentacion sobre el dataset de entrenamiento impide evaluar riesgos de propiedad intelectual o de cumplimiento.
-- Repositorio sin traccion: cero descargas y cero likes en la fecha de consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
-- Fecha de creacion futura en los metadatos (2026-12-10), lo que resulta anomalo y aconseja verificar la autenticidad y procedencia del repositorio antes de descargar o ejecutar los pesos.
-- No apto para produccion sin evaluacion previa: no existen garantias de calidad, seguridad ni comportamiento.
+- El autor advierte que el modelo está centrado en emociones y puede no rendir tan ampliamente como el modelo base en tareas generales.
+- Riesgo de alucinación: la model card recomienda informar al modelo de la identidad del usuario antes de iniciar interacciones emocionales para reducir las alucinaciones.
+- Idiomas limitados a chino e inglés; el rendimiento en castellano no está garantizado ni documentado.
+- Contenido sensible: el modelo puede generar respuestas de tono intenso o dramático; se recomienda uso responsable y revisión humana en producción.
+- Licencia MIT para los pesos, pero conviene verificar las obligaciones derivadas del modelo base Gemma 4 de Google, que pueden afectar al uso comercial.
+- No se documentan sesgos específicos ni evaluaciones de seguridad; se desconoce el comportamiento en dominios de alto riesgo.
+- El contexto de 262.144 tokens puede provocar errores de memoria (OOM); el autor sugiere reducir la ventana si ocurre.
+- El ajuste fino puede haber degradado capacidades de razonamiento, código o matemáticas del modelo base; no hay datos que lo cuantifiquen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OmniDimen/OmniDimen-e-31B
+- Modelo en Hugging Face: https://huggingface.co/OmniDimen/OmniDimen-e-31B
+- Modelo base: https://huggingface.co/google/gemma-4-31b-it
+- Documentación de Transformers para serving: https://huggingface.co/docs/transformers/main/serving
+- LM Studio: https://lmstudio.ai/
+- Ollama: https://ollama.com/
+- PocketPal: https://github.com/a-ghorbani/pocketpal-ai

@@ -2,93 +2,94 @@
 
 ## Resumen
 
-VERO One Axom es un modelo de lenguaje de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) desarrollado por Magma Studios (Angelo Fontela) como el "cerebro MAX" de su producto VERO Ember Agent, un agente de navegador web. Se trata de un ajuste fino mediante LoRA sobre Qwen/Qwen2.5-7B-Instruct, con los pesos fusionados y guardados en cuantización de 4 bits (nf4). Su función es emitir acciones JSON que un runtime de Chromium + Playwright ejecuta sobre páginas web reales, cerrando cada turno con una línea `{"action": "done", "answer": "…"}`.
+VERO One Axom es un modelo de lenguaje de 7.615.616.512 parámetros desarrollado por Magma Studios (Angelo Fontela) como el "cerebro MAX" de su agente de navegador VERO Ember Agent. Se trata de un ajuste fino mediante LoRA sobre Qwen/Qwen2.5-7B-Instruct, con los pesos fusionados y guardados en cuantización de 4 bits (nf4). Su propósito no es la generación de texto generalista, sino la emisión estructurada de acciones JSON para un runtime de navegador basado en Chromium y Playwright: el modelo decide qué hacer (`goto`, `click`, `type`, `read_page`), interpreta la observación devuelta por la página y cierra cada turno con una línea `{"action": "done", "answer": "…"}`.
 
-El modelo está diseñado específicamente para el modo MAX de VERO Ember Agent, que permite hasta 10 pasos encadenados, un digest de página más amplio y respuestas finales de hasta 700 tokens. No es un modelo de propósito general: su entrenamiento se centra en navegación web multi-página, comparación de datos entre fuentes y cierre honesto ante bloqueos (403, captcha, 2FA, 429).
+El modelo está pensado específicamente para el modo MAX del producto, que concede hasta 10 pasos encadenados, un digest de página más amplio y 700 tokens de respuesta final. Lite y Normal usan otro modelo de la familia (VERO-Ember-Agent, 8B, basado en Qwen3-8B). La relevancia de esta ficha es acotada: es un modelo de nicho, entrenado sobre un dataset propio de 349 ejemplos, con 141 descargas y 1 like en el momento de la consulta, y su utilidad está indisolublemente ligada al runtime del agente.
 
-Es relevante como ejemplo de ajuste fino de bajo coste (una sola GPU T4, 38,6 minutos, 349 ejemplos) orientado a un producto concreto, y por su enfoque en la disciplina de formato JSON y la honestidad ante fallos de navegación. La licencia Apache-2.0 facilita su reutilización, aunque su utilidad fuera del dominio del agente web es limitada.
+La arquitectura subyacente es la de Qwen2.5-7B-Instruct (transformer decoder-only denso), por lo que hereda su ventana de contexto y su tokenizador. El ajuste es deliberadamente ligero: 90 pasos de entrenamiento en una única GPU T4 durante 38,6 minutos. Cualquier evaluación debe hacerse teniendo en cuenta que el modelo no está diseñado para conversación libre ni para tareas ajenas al control de navegador.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste LoRA fusionado en 4 bits |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (max_seq_length de entrenamiento); contexto nativo de Qwen2.5-7B no indicado en la informacion disponible |
-| Tipos de cuantizacion | 4 bits nf4 (bitsandbytes); adaptador LoRA en `lora_adapter/` para seguir entrenando |
-| Idiomas soportados | Espanol e ingles (entrenado y evaluado en ambos; la model card lista es y en) |
+| Arquitectura | Transformer decoder-only denso (Qwen2.5-7B-Instruct como base) |
+| Parámetros totales | 7.615.616.512 |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada (la base Qwen2.5-7B-Instruct soporta hasta 32.768 tokens; el entrenamiento LoRA usó `max_seq_length=2048`) |
+| Tipos de cuantización | Pesos fusionados en 4 bits nf4 (bitsandbytes); adaptador LoRA en `lora_adapter/` para seguir entrenando sobre la base |
+| Idiomas soportados | Español e inglés (la model card declara ambos; el campo `language` del repo solo lista `en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (pesos fusionados 4 bits con `quantization_config`); adaptador LoRA aparte |
+| Formato de pesos | safetensors (pesos fusionados en 4 bits con su `quantization_config`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-7B-Instruct, un transformer decoder-only de la familia Qwen2, y se ajusta mediante LoRA con `r=16`, `lora_alpha=16`, `max_seq_length=2048` y gradient checkpointing de Unsloth. El entrenamiento se realizó con Unsloth + TRL en una única NVIDIA T4 (15,6 GB) durante 38,6 minutos, con 90 pasos, batch 1, acumulación de gradiente 8, learning rate 2e-4 y warmup de 10 pasos. Los parámetros entrenables fueron 40.370.176 (0,53% del total). La pérdida final media de la corrida fue 0,5712, con un último tramo de 0,1382. Los pesos se guardaron como `merged_4bit_forced` en nf4.
+El modelo parte de Qwen2.5-7B-Instruct, un transformer decoder-only denso con atención causal estándar. Sobre él se aplicó un ajuste LoRA con `r=16`, `lora_alpha=16`, `max_seq_length=2048` y `use_gradient_checkpointing="unsloth"`, usando Unsloth + TRL. El entrenamiento consistió en 90 pasos con `batch 1 × grad-accum 8`, `lr 2e-4` y `warmup 10`, ejecutado en una única NVIDIA T4 (15,6 GB) en 38,6 minutos. Se entrenaron 40.370.176 parámetros (0,53 % del total). La pérdida final media de la corrida fue 0,5712, con un último tramo de 0,1382. Los pesos se guardaron como `merged_4bit_forced`, es decir, fusión del adaptador sobre la base y cuantización nf4.
 
-El dataset de entrenamiento, `vero_one_axom_dataset_v1.jsonl`, contiene 349 ejemplos bilingües (178 en español, 171 en inglés). El ajuste se centra en comportamientos concretos: cierre JSON obligatorio en una sola línea con la clave `answer` (sin prosa suelta ni clave `summary`), investigación profunda multi-página comparando tres tiendas, planes o fuentes con cifras reales y su página de origen, gestión del presupuesto de pasos (cerrar con lo confirmado y declarar lo no revisado), cierre honesto ante bloqueos (403, Cloudflare, captcha, 2FA, 429) sin fingir acceso, identidad como VERO One Axom de Magma Studios, y citación de precios concretos (Linear Basic 10 USD y Business 16 USD por usuario al mes). No se menciona RLHF ni DPO en la información disponible.
+El dataset es propio: `vero_one_axom_dataset_v1.jsonl`, con 349 ejemplos bilingües (178 en español, 171 en inglés). Los objetivos de entrenamiento declarados son: cierre JSON obligatorio en una sola línea `{"action": "done", "answer": "…"}` sin prosa suelta ni clave `summary`; investigación multi-página comparando tres tiendas, planes o fuentes con cifras reales y cita de página; gestión del presupuesto de pasos cerrando con lo confirmado cuando se agotan; cierre honesto ante bloqueos (403, Cloudflare, captcha, 2FA, 429) sin fingir acceso; identidad MAX como VERO One Axom de Magma Studios; y actualización de precios (Linear Basic 10 USD y Business 16 USD por usuario al mes). No se documenta RLHF ni DPO; el ajuste es supervisado sobre trayectorias de agente.
 
 ## Capacidades
 
-- Generación de acciones JSON para navegación web: `goto`, `click`, `type`, `read_page`, entre otras, una por línea.
-- Cierre de turno obligatorio con `{"action": "done", "answer": "…"}`, donde la respuesta final vive dentro de `answer`.
-- Investigación multi-página con hasta 10 pasos encadenados en el modo MAX, comparando datos de varias fuentes con cifras reales y su página de origen.
-- Gestión de presupuesto de pasos: cierra con lo confirmado e indica qué no se pudo revisar.
+- Emisión de acciones JSON de navegador: `goto`, `click`, `type`, `read_page`, entre otras, una por línea.
+- Cierre estructurado de turno con `{"action": "done", "answer": "…"}`, con la respuesta final dentro de `answer`.
+- Investigación multi-página con hasta 10 pasos encadenados (en el modo MAX del producto).
+- Comparación de fuentes con cifras reales y atribución a la página consultada.
+- Gestión explícita del presupuesto de pasos: cierre con lo confirmado e indicación de lo no revisado.
 - Manejo honesto de bloqueos: 403, Cloudflare, captcha, 2FA y 429 se cierran en una o dos frases sin simular acceso.
-- Identidad de producto: se presenta como VERO One Axom, de Magma Studios, modo MAX de VERO Ember Agent.
-- Bilingüe español-inglés.
-- Generación de texto conversacional y respuesta final de hasta 700 tokens en el runtime de MAX.
-- No se documentan capacidades de visión, audio, tool calling genérico ni modo de razonamiento extendido más allá del encadenamiento de pasos del agente.
+- Identidad de producto consistente (VERO One Axom, Magma Studios, modo MAX de VERO Ember Agent).
+- Bilingüe español/inglés.
+- No se documentan capacidades de visión, audio, tool calling genérico ni modo de razonamiento extendido más allá de la cadena de acciones del agente.
 
 ## Casos de uso
 
-- Agente de navegador en producción: integrado en VERO Ember Agent (modo MAX) con un runtime de Chromium + Playwright que ejecuta cada acción JSON y devuelve la observación de la página; el modelo decide el siguiente paso y cierra con `answer`.
-- Comparación de precios entre servicios: el modelo navega a las páginas de precios de varias herramientas (por ejemplo, Notion y Linear), lee las cifras reales y devuelve una comparación con cada dato atribuido a su página, aprovechando los 10 pasos de MAX.
-- Investigación de mercado multi-fuente: comparar tres tiendas, tres planes o tres fuentes en una sola sesión, con digest de página ampliado y respuesta final de hasta 700 tokens.
-- Automatización de tareas de lectura web: rellenar formularios, hacer clic en enlaces y leer páginas para extraer información estructurada, siempre que exista un runtime de navegador delante.
-- Asistente de atención al cliente con acceso a web: consultar el estado de un pedido o una política en la página del proveedor y responder con lo leído, cerrando honestamente si la página bloquea el acceso.
-- Base para ajuste fino adicional: el adaptador LoRA en `lora_adapter/` permite seguir entrenando sobre Qwen2.5-7B-Instruct para otros dominios de agente, reutilizando el formato JSON aprendido.
-- Despliegue en entornos con recursos limitados: los pesos fusionados en 4 bits reducen el requisito de VRAM y permiten servir el modelo en una sola GPU de gama media para prototipos de agentes web.
+- Automatización de comparación de precios: el modelo recorre tres páginas de pricing (por ejemplo, Notion y Linear), extrae las cifras reales de cada plan y cierra con una comparación en `answer`. Es adecuado porque fue entrenado explícitamente para comparar tres tiendas, tres planes o tres fuentes con atribución de página.
+- Asistente de compras multi-tienda: dado un producto, navega por varias tiendas, lee fichas y precios y devuelve una recomendación con las fuentes. Los 10 pasos del modo MAX permiten cubrir varias páginas sin agotar el presupuesto.
+- Monitorización de planes SaaS: consulta periódica de páginas de precios para detectar cambios. El modelo cita lo que lee en la página, de modo que el runtime puede registrar la observación junto con la respuesta.
+- Extracción de datos estructurados de páginas: usando `read_page` y el digest ampliado, el modelo puede localizar campos concretos (precio, condiciones, disponibilidad) y devolverlos en el `answer` para su posterior parseo.
+- Navegación asistida con manejo de bloqueos: en flujos donde aparecen 403, captchas o 2FA, el modelo cierra el turno indicando el bloqueo en lugar de inventar contenido, lo que permite al runtime derivar a intervención humana o reintentar.
+- Agente de investigación acotada con presupuesto de pasos: cuando se agotan los 10 pasos, el modelo entrega lo confirmado y declara lo que no pudo revisar, lo que encaja en pipelines donde se prefiere una respuesta parcial honesta a una alucinación.
+- Integración en productos de automatización web en español: el bilingüismo permite desplegar el mismo modelo en interfaces en castellano e inglés sin un segundo ajuste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento: pérdida final media 0,5712 (último tramo 0,1382), 90 pasos, 38,6 minutos en una T4 y 40.370.176 parámetros entrenables (0,53%).
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de entrenamiento: pérdida final media 0,5712 (último tramo 0,1382), 90 pasos, 38,6 minutos en una T4 y 40.370.176 parámetros entrenables (0,53 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos se distribuyen ya en 4 bits nf4; un modelo de 7,6B en 4 bits ocupa aproximadamente 4-5 GB de pesos, más overhead de activaciones y contexto (estimación orientativa, no confirmada en la model card).
-- GPU recomendadas: NVIDIA T4 (15,6 GB) es la hardware usada para el entrenamiento y suficiente para inferencia en 4 bits; también cabe en RTX 3090, RTX 4090, A100 y H100 con margen amplio.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 8 GB de VRAM en 4 bits (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 3070 en adelante), sujeto a verificación empírica.
-- Opciones de despliegue: transformers con `device_map="auto"` y `load_in_4bit=True` (el repo trae su `quantization_config`); la model card menciona compatibilidad con text-generation-inference y endpoints_compatible según los tags de Hugging Face. No se documentan instrucciones para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repo distribuye pesos fusionados en 4 bits nf4, por lo que la carga completa ronda los 5,7 GB de pesos más overhead de activaciones y caché KV; en la práctica es viable en GPUs de 8-12 GB.
+- GPU recomendadas: NVIDIA T4 (15,6 GB) fue la usada para entrenar; para inferencia son suficientes RTX 3060 12 GB, RTX 4070, RTX 4090, L4, A10, A100 y H100 según concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en cuantización 4 bits; con contexto largo o lotes grandes conviene 12-16 GB.
+- Opciones de despliegue: transformers con `device_map="auto"` y `load_in_4bit=True` (el repo trae su `quantization_config`); también es compatible con text-generation-inference según los tags del repo. No se documenta soporte GGUF ni Ollama en la información proporcionada.
+- Latencia y throughput estimados: no disponibles. El entrenamiento se completó en 38,6 minutos en una T4, pero no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VERO One Axom | 7,6B | 2048 (entrenamiento) | Agente de navegador web (JSON actions) | Apache-2.0 | Hugging Face (25 descargas, 1 like) |
-| Qwen2.5-7B-Instruct | 7,6B | No indicado en la informacion disponible | Asistente generalista | Apache-2.0 | Hugging Face (modelo base) |
-| VERO-Ember-Agent (3B) | 3B (aproximado, no confirmado) | No disponible | Agente de navegador (modos Lite y Normal) | No indicada en la informacion disponible | Hugging Face (mismo autor) |
+| VERO One Axom | 7,6 B (4 bits) | No disponible (base hasta 32.768; entrenado a 2.048) | Agente de navegador con cierre JSON | Apache-2.0 | Hugging Face, 141 descargas |
+| VERO-Ember-Agent (Magma Studios) | 8 B | No disponible | Agente de navegador (modos Lite/Normal) | No disponible en la información | Hugging Face |
+| Qwen2.5-7B-Instruct (base) | 7,6 B | 32.768 tokens | LLM generalista con tool calling | Apache-2.0 | Hugging Face, ampliamente desplegado |
+| Qwen3-8B (base del 8B de la familia) | 8 B | No disponible | LLM generalista | No disponible en la información | Hugging Face |
 
-La comparación con otros agentes de navegador de código abierto no está disponible en la información proporcionada. Frente a su modelo base, VERO One Axom añade disciplina de formato JSON, cierre con `answer` y comportamiento específico de agente web, a costa de un dominio mucho más estrecho.
+La comparación relevante es contra su propia base: VERO One Axom sacrifica generalidad a cambio de un formato de salida estricto y un comportamiento de agente web. Frente a Qwen2.5-7B-Instruct, no aporta mejoras en conocimiento general y su ventaja se limita al cumplimiento del protocolo JSON y a los sesgos de comportamiento entrenados (cierre honesto, presupuesto de pasos, identidad). No se dispone de benchmarks que permitan cuantificar esa diferencia.
 
 ## Limitaciones y advertencias
 
-- Emite acciones y requiere un runtime de navegador delante; por sí solo no es útil como chatbot generalista.
-- Entrenado con solo 349 ejemplos del dataset propio de Magma Studios: en tareas alejadas del agente web puede rendir de forma deficiente.
-- Los precios y datos que cita proceden de lo que lee en la página, no de una base de datos propia; pueden quedar desactualizados o ser incorrectos si la página cambia.
-- Entrenado y evaluado únicamente en español e inglés; no se documenta soporte para otros idiomas.
-- Contexto de entrenamiento de 2048 tokens: páginas muy largas pueden truncarse o perder información relevante.
-- Riesgo de alucinación en cifras o en la atribución de datos a páginas, especialmente si el digest de página es incompleto.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo se distribuye "tal cual".
-- El parser del runtime debe aceptar la clave `answer` en el `done` (o tratarla como equivalente a `summary`); si solo conoce `summary`, la integración falla.
-- Advertencia de seguridad: al ejecutar acciones sobre páginas reales, un fallo del modelo o del runtime podría provocar clics o envíos de formularios no deseados; conviene sandboxing y límites de pasos.
+- El modelo emite acciones y requiere un runtime de navegador delante; por sí solo no es útil para generación de texto general.
+- Los precios y datos que cita proceden de lo que lee en la página, no de una base de datos propia; pueden quedar obsoletos.
+- Entrenado sobre 349 ejemplos propios: en tareas muy distintas al agente web su rendimiento será flojo.
+- Entrenado y evaluado solo en español e inglés; no hay evidencia de comportamiento en otros idiomas.
+- Riesgo de alucinación en cifras si la página no se lee correctamente o el digest es insuficiente; el entrenamiento mitiga parcialmente este riesgo con cierres honestos, pero no lo elimina.
+- El parser del runtime debe aceptar la clave `answer` en el `done`; si solo conoce `summary`, hay que adaptarlo.
+- La model card declara Apache-2.0, pero al derivar de Qwen2.5-7B-Instruct conviene verificar las condiciones de la base para uso comercial.
+- No se documentan evaluaciones de sesgo ni de seguridad; el modelo hereda los sesgos de su base.
+- El campo `language` del repo lista solo `en` mientras la model card declara `es` y `en`; conviene validar el comportamiento en español en el caso de uso concreto.
+- No hay benchmarks publicados, por lo que la calidad debe evaluarse empíricamente en el pipeline objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MagmaStudios/VERO-One-Axom
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Copia 4-bit de Unsloth del base: https://huggingface.co/unsloth/Qwen2.5-7B-Instruct-bnb-4bit
-- Producto VERO Ember Agent (3B): https://huggingface.co/MagmaStudios/VERO-Ember-Agent
+- Copia 4-bit de Unsloth usada en entrenamiento: https://huggingface.co/unsloth/Qwen2.5-7B-Instruct-bnb-4bit
+- VERO-Ember-Agent (modelo de los modos Lite y Normal): https://huggingface.co/MagmaStudios/VERO-Ember-Agent
 - Organización Magma Studios: https://huggingface.co/MagmaStudios
-- Adaptador LoRA: https://huggingface.co/MagmaStudios/VERO-One-Axom/tree/main/lora_adapter
+- Colección VERO AI Series: https://huggingface.co/collections/MagmaStudios/vero-ai-series-magma-studios-6b1ad202723743076b878e57

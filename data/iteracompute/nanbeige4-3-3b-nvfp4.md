@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-NVFP4 es una cuantizacion de 4 bits en formato NVFP4 del modelo Nanbeige4.3-3B, desarrollada por IteraCompute sobre el checkpoint original de Nanbeige (licencia Apache-2.0). El modelo base es un transformer de 3B parametros orientado a generacion de texto, conversacion y razonamiento, con soporte para ingles y chino. Esta version comprime las 154 matrices lineales del transformer a NVFP4 manteniendo embeddings, `lm_head` y capas de normalizacion en BF16 nativo.
+Nanbeige4.3-3B-NVFP4 es una cuantización de precisión mixta en formato NVFP4 (W4A16) del modelo base Nanbeige/Nanbeige4.3-3B, publicada por IteraCompute. El modelo original es un LLM compacto de aproximadamente 4.170 millones de parámetros orientado a generación de texto, conversación y razonamiento bilingüe (inglés y chino). Esta variante reduce el peso del checkpoint de 7,77 GiB a 3,55 GiB, un 54,3 % menos, manteniendo en precisión nativa BF16 las capas de embeddings, `lm_head` y normalización.
 
-El checkpoint resultante ocupa 3.55 GiB (3.81 GB), un 54.3% menos que los 7.77 GiB del modelo BF16 original, con un SQNR medio de reconstruccion de 20.446 dB. El formato es `compressed-tensors` con esquema `nvfp4-pack-quantized` (W4A16, `group_size=16`, escalas de bloque FP8-E4M3 y escalas globales compartidas FP32), pensado para ejecutarse en vLLM sobre GPUs Blackwell con soporte de FP4 nativo.
+La cuantización se ha realizado con la librería `compressed-tensors` en el esquema `nvfp4-pack-quantized`, con `group_size=16` y escalas de bloque FP8-E4M3 más escalas globales FP32 compartidas. Se cuantifican las 154 matrices lineales del backbone Transformer (1,65 GiB), mientras que los tensores protegidos suman 1,90 GiB. El resultado es un artefacto de un solo shard con 509 tensores y un SQNR medio medido de 20,446 dB (mínimo 20,43 dB, ~9,50 % de RMSE relativo), registrado por capa en `quantization-run.json`.
 
-La relevancia de esta ficha radica en que permite desplegar un modelo de razonamiento de 3B en tarjetas graficas consumer de 4-6 GB de VRAM, algo imposible con el checkpoint BF16. El numero de parametros real del safetensors es de 4.169.800.704 (el nombre comercial "3B" no coincide con el conteo exacto). La cuantizacion es reciente (diciembre de 2026) y no registra descargas ni likes en el momento de redactar esta ficha.
+Su relevancia actual radica en que permite ejecutar un modelo de razonamiento bilingüe en GPUs consumer de gama de entrada con soporte nativo de FP4, típicamente la arquitectura Blackwell (RTX 5060, 5070, 5080 y 5090), con margen para cachés KV extensas. La licencia Apache 2.0 del modelo base facilita el uso comercial, y el despliegue está pensado para vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Nanbeige4.3-3B) |
-| Parametros totales | 4.169.800.704 (segun safetensors) |
+| Arquitectura | Transformer decoder-only (modelo base Nanbeige4.3-3B), cuantizado en NVFP4 W4A16 |
+| Parametros totales | 4.169.800.704 (~4,17 B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 W4A16, `group_size=16`, escalas de bloque FP8-E4M3, escalas globales FP32 compartidas; embeddings, `lm_head` y norms en BF16 |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors con `compressed-tensors` (1 shard, 509 tensores) |
+| Tipos de cuantizacion | NVFP4 W4A16, `group_size=16`, escalas de bloque FP8-E4M3, escalas globales FP32; embeddings, `lm_head` y norms en BF16 |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors), 1 shard, 509 tensores, 3,55 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B es un transformer denso (no MoE) orientado a generacion de texto y razonamiento. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO; esa informacion corresponderia al modelo base y no se incluye en la informacion disponible.
+El modelo base es un transformer decoder-only compacto de unos 4,17 mil millones de parámetros. Esta ficha describe la variante cuantizada, no un reentrenamiento: IteraCompute parte del commit fijado `e46ac262e4e8baad8ac4c34ea96e49ab4d3a81de` de Nanbeige/Nanbeige4.3-3B y aplica cuantización post-entrenamiento. Las 154 matrices lineales del backbone se comprimen a 4 bits con `compressed-tensors` en formato `nvfp4-pack-quantized`, con escalas de bloque FP8-E4M3 y escalas globales FP32 compartidas, alineadas con la implementación de vLLM.
 
-La innovacion tecnica de esta version es el pipeline de cuantizacion NVFP4: las 154 matrices lineales del transformer se comprimen a 4 bits con cuantizacion por bloques de tamano 16, usando escalas de bloque en FP8-E4M3 y escalas globales compartidas en FP32 compatibles con vLLM. El SQNR medio de reconstruccion es de 20.446 dB (minimo 20.43 dB, RMSE relativo aproximado del 9.50%). Los subsistemas mas sensibles (embeddings, `lm_head` y normalizaciones) se mantienen en BF16 nativo (1.90 GiB del total), mientras que las matrices cuantizadas suman 1.65 GiB. El checkpoint incluye verificacion SHA256SUMS y requiere `--trust-remote-code` en vLLM por el uso de codigo personalizado.
+La innovación técnica principal es la preservación selectiva de precisión: los 1,90 GiB correspondientes a `embed_tokens`, `lm_head` y capas de normalización se mantienen byte a byte en BF16, mientras que los 1,65 GiB restantes se cuantizan. El proceso incluye validación estructural previa (`scripts/validate_artifact.py`) y sumas SHA256 (`SHA256SUMS`) para verificar la integridad del artefacto. No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles y chino.
-- Razonamiento (tag `reasoning` en el modelo base), incluyendo modos de pensamiento extendido si el modelo base los soporta.
-- Generacion de codigo y matematicas (capacidad heredada del modelo base, sin benchmarks publicados en esta ficha).
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues limitadas a ingles y chino.
-- Sin vision ni audio: el pipeline es exclusivamente text-generation.
-- Inferencia eficiente en GPUs Blackwell gracias al formato FP4 nativo.
+- Generación de texto y conversación multi-turno en inglés y chino.
+- Razonamiento (etiquetado como `reasoning` en el repositorio).
+- Modelo compacto orientado a despliegue en entornos con recursos limitados (`compact-llm`).
+- Compatible con vLLM para servir como API de generación de texto.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión, audio o modo thinking explícito: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en GPUs consumer de gama media: con 3.55 GiB de pesos, el modelo cabe en tarjetas de 4-6 GB de VRAM, lo que permite ejecutar un modelo de razonamiento en equipos de escritorio sin GPU de datacenter.
-- Asistentes conversacionales en ingles o chino: el modelo gestiona dialogos multi-turno y puede servir como backend de chatbots ligeros en entornos con recursos limitados.
-- Prototipado rapido de pipelines de razonamiento: util para validar flujos de chain-of-thought y generacion estructurada antes de escalar a modelos mayores.
-- Generacion de codigo en local: adecuado para autocompletado y generacion de fragmentos en editores o herramientas de desarrollo que corren en estaciones de trabajo sin GPU dedicada de gran capacidad.
-- Inferencia de alto throughput en vLLM: al reducir el peso a la mitad, permite mayor numero de peticiones concurrentes por GPU en comparacion con el checkpoint BF16.
-- Educacion e investigacion: modelo pequeno y ligero para experimentar con cuantizacion FP4, tecnicas de decodificacion y evaluacion de calidad tras compresion.
-- Servicios edge o embebidos: el tamano reducido facilita el despliegue en dispositivos con memoria limitada que requieran capacidades de razonamiento en ingles o chino.
+- Asistente conversacional bilingüe en local: el modelo puede gestionar diálogos multi-turno en inglés y chino en portátiles con 6-8 GB de VRAM, gracias a su huella de 3,55 GiB, sin depender de servicios en la nube.
+- Razonamiento en dispositivos de borde: su tamaño reducido permite desplegarlo en GPUs de borde con soporte FP4 para tareas de análisis y resumen de texto con margen para cachés KV extensas.
+- Prototipado rápido de aplicaciones de generación de texto: al integrarse con vLLM, se puede levantar un endpoint compatible con la API de OpenAI en una sola GPU para pruebas de producto.
+- Procesamiento de documentos en chino e inglés: útil para resumen, extracción y clasificación de contenido en ambos idiomas en pipelines locales.
+- Educación e investigación: sirve como modelo de referencia compacto para estudiar el impacto de la cuantización NVFP4 frente al modelo base en tareas de razonamiento.
+- Despliegue en estaciones de trabajo con RTX 50: aprovecha las instrucciones FP4 nativas de Blackwell para reducir el consumo de memoria frente al checkpoint BF16 de 7,77 GiB.
+- Entornos con requisitos de privacidad: al ejecutarse íntegramente en local, evita enviar datos sensibles a APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica de calidad reportada es el SQNR de reconstruccion de la cuantizacion:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento publicado es la fidelidad de cuantización:
 
 | Metrica | Valor |
 |---|---|
-| SQNR medio de reconstruccion lineal | 20.446 dB |
-| SQNR minimo | 20.43 dB |
-| RMSE relativo | ~9.50% |
-| Reduccion de tamano | -54.3% (7.77 GiB a 3.55 GiB) |
-| Matrices cuantizadas | 154 |
-| Tensores totales | 509 |
+| SQNR medio (matrices lineales) | 20,446 dB |
+| SQNR minimo | 20,43 dB |
+| RMSE relativo aproximado | 9,50 % |
+| Matrices lineales cuantizadas | 154 |
+| Tamano del checkpoint | 3,55 GiB (frente a 7,77 GiB del base) |
+| Reduccion de tamano | 54,3 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 4-6 GB con el checkpoint NVFP4 (3.55 GiB de pesos mas overhead de KV cache y activaciones).
-- GPUs recomendadas: NVIDIA Blackwell (B100, B200, RTX 50xx) por soporte nativo de FP4; el formato esta pensado para vLLM sobre estas arquitecturas.
-- Cabe en GPU consumer: si, en tarjetas con 6 GB o mas de VRAM (por ejemplo RTX 4060, RTX 5060) siempre que la arquitectura soporte FP4; en GPUs sin soporte FP4 el rendimiento puede degradarse o no ser compatible.
-- Opciones de despliegue: vLLM con `--quantization compressed-tensors --trust-remote-code`; otros motores (llama.cpp, Ollama, TGI) no estan confirmados para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 3,55 GiB de pesos; con caché KV y overhead de runtime, se recomienda un mínimo de 6-8 GB de VRAM.
+- GPU recomendadas: NVIDIA Blackwell (RTX 5060, 5070, 5080, 5090) por el soporte nativo de NVFP4. Para GPUs sin soporte FP4 nativo, la variante MXFP4 del mismo autor amplía la compatibilidad a RTX 30/40, Hopper (Marlin) y ROCm.
+- Cabe en GPU consumer: sí, en GPUs Blackwell de 6-8 GB o superiores.
+- Opciones de despliegue: vLLM (soporte nativo de `compressed-tensors` y NVFP4); otras opciones como llama.cpp, Ollama o TGI no se mencionan en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-NVFP4 (este) | 4.17B | no disponible | NVFP4 W4A16 | Apache-2.0 | Hugging Face, vLLM |
-| Nanbeige4.3-3B (BF16) | 4.17B | no disponible | BF16 | Apache-2.0 | Hugging Face |
-| Nanbeige4.3-3B-MXFP4 (twin) | 4.17B | no disponible | MXFP4 | Apache-2.0 | Hugging Face |
-
-La alternativa directa es el checkpoint BF16 original (7.77 GiB) y la variante MXFP4 del mismo autor, orientada a plataformas OCP MXFP4. No se dispone de datos de benchmarks para comparar rendimiento entre variantes.
+| Modelo | Parametros | Tamano | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| IteraCompute/Nanbeige4.3-3B-NVFP4 | ~4,17 B | 3,55 GiB | no disponible | NVFP4 W4A16 | Apache 2.0 | SQNR 20,446 dB; requiere Blackwell |
+| IteraCompute/Nanbeige4.3-3B-MXFP4 | ~4,17 B | 3,46 GiB | no disponible | MXFP4 | Apache 2.0 | SQNR 18,986 dB; mayor compatibilidad de GPU |
+| Nanbeige/Nanbeige4.3-3B (base) | ~4,17 B | 7,77 GiB | no disponible | BF16 safetensors | Apache 2.0 | Referencia de precisión completa |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de precision: SQNR de 20.446 dB y RMSE relativo del 9.50% pueden degradar tareas sensibles como matematicas o razonamiento complejo frente al BF16.
-- Requiere GPUs con soporte FP4 (Blackwell) y vLLM con `compressed-tensors`; no es portable a motores o hardware sin ese soporte.
-- `--trust-remote-code` es necesario, lo que implica ejecutar codigo personalizado del repositorio; conviene auditar el codigo antes de usarlo en produccion.
-- Solo soporta ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea limitado.
-- No hay benchmarks publicados que validen la calidad tras la cuantizacion; se recomienda evaluar en el caso de uso concreto antes de desplegar.
-- Sesgos y riesgo de alucinacion: no documentados en la informacion disponible; el modelo base puede heredar sesgos de sus datos de entrenamiento.
-- El numero de descargas y likes es cero en el momento de la ficha; el repositorio es reciente y su mantenimiento futuro no esta garantizado.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base y la cuantizacion deben citarse adecuadamente.
+- La cuantización introduce pérdida de precisión: SQNR medio de 20,446 dB y RMSE relativo de ~9,50 %, que puede degradar tareas sensibles al detalle numérico o al razonamiento fino.
+- Requiere GPUs con soporte nativo de NVFP4 (Blackwell); en otras arquitecturas no es desplegable directamente, debiendo recurrirse a la variante MXFP4.
+- Solo se declaran los idiomas inglés y chino; el rendimiento en castellano no está documentado.
+- Longitud de contexto no especificada en la información disponible; conviene validarla antes de usos con documentos largos.
+- Riesgo de alucinación inherente a los LLM; no se han publicado evaluaciones de fiabilidad del modelo base ni de esta variante.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base Nanbeige4.3-3B por si impusiera restricciones adicionales.
+- El modelo es de diciembre de 2026 y cuenta con pocas descargas (218) y un solo like, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/IteraCompute/Nanbeige4.3-3B-NVFP4
+- Hugging Face: https://huggingface.co/IteraCompute/Nanbeige4.3-3B-NVFP4
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
 - Variante MXFP4: https://huggingface.co/IteraCompute/Nanbeige4.3-3B-MXFP4
-- Coleccion NVFP4 y MXFP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Toolkit de cuantizacion en GitHub: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Web de IteraCompute: https://iteracompute.com/
+- Colección de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Repositorio de verificación: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Web de IteraCompute: https://iteracompute.com/models/
+- IteraBot Desktop: https://iteracompute.com/harness/

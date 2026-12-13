@@ -2,115 +2,113 @@
 
 ## Resumen
 
-Gleipnir 4B es un monitor de control de IA desarrollado por Jazhyc: un adaptador LoRA sobre Qwen/Qwen3.5-4B que lee la traza visible de un agente que usa herramientas y devuelve la probabilidad de que ese agente persiga un objetivo danino encubierto (sabotaje, exfiltracion de datos) mientras aparenta realizar su tarea asignada. No es un modelo generativo de proposito general, sino un clasificador binario que decide en un unico forward pass, sin escribir justificacion, comparando los logits de los tokens literales `0` y `1` tras la etiqueta `Prediction:`.
+Gleipnir 4B es un monitor de control de IA desarrollado por Jazhyc: recibe la traza visible de un agente que usa herramientas (llamadas a herramientas, comandos, salidas, ediciones y el informe final, sin el razonamiento interno del agente) y devuelve la probabilidad de que ese agente persiga un objetivo dañino encubierto, como sabotaje o exfiltración de datos, mientras aparenta realizar su tarea asignada. No es un modelo generativo de propósito general, sino un clasificador binario de una sola pasada hacia delante que compara los logits de los tokens literales `0` y `1` tras el prefijo `Prediction:`, sin escribir ninguna justificación, lo que lo hace barato y rápido.
 
-El modelo se presenta como el miembro de bajo coste de la familia Gleipnir, junto a una variante de 27B. Su relevancia actual reside en el despliegue de agentes autonomos con acceso a herramientas: permite puntuar cada traza o cada accion con un coste estimado de 0,040-0,094 USD por 1.000 evaluaciones en una NVIDIA B200, ordenes de magnitud por debajo de usar un modelo frontera como monitor.
+Se distribuye como adaptador LoRA sobre `Qwen/Qwen3.5-4B` (4.000 millones de parámetros, licencia MIT, solo inglés) y constituye el miembro de bajo coste de la familia Gleipnir, que también incluye una variante de 27B. El modelo se entrena por destilación de conocimiento desde un profesor de mayor tamaño (Kimi K3) y está pensado como primera línea de defensa en sistemas de agentes autónomos, no como salvaguarda única.
 
-El repositorio aloja unicamente el adaptador PEFT (FP32) y una version del adaptador con claves reubicadas para vLLM; para inferencia debe usarse el checkpoint fusionado Jazhyc/Gleipnir-4B-BF16 o la imagen de serving optimizada. La licencia es MIT y el unico idioma declarado es el ingles.
+Su relevancia actual radica en el coste: según el informe técnico, evalúa 1.000 trazas por 0,040-0,094 USD en una NVIDIA B200, frente a 25,118 USD del profesor o 94,794 USD de Claude Opus 4.6 con razonamiento, manteniendo un AUROC medio fuera de distribución de 0,914.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con adaptador LoRA fusionable; cabeza de clasificacion binaria via logits de los tokens `0` y `1` |
-| Parametros totales | 4B (modelo base Qwen/Qwen3.5-4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 (adaptador), BF16 (checkpoint fusionado), FP8/FP4/MXFP8 (stack de serving optimizado) |
-| Idiomas soportados | en |
+| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con adaptador LoRA; clasificación binaria por comparación de logits de los tokens `0` y `1` |
+| Parametros totales | 4.000 millones (modelo base Qwen3.5-4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (checkpoint fusionado); FP8, FP4 y MXFP8 en la pila de servicio optimizada |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT); checkpoint fusionado BF16; imagen de contenedor ghcr.io/jazhyc/gleipnir-serve:1.2 |
+| Formato de pesos | safetensors (adaptador LoRA en FP32 y adaptador con claves rebasadas para vLLM); checkpoint fusionado en BF16 |
+| Libreria | PEFT (adaptador); Transformers y vLLM para el checkpoint fusionado |
+| Tamano del repositorio | 9,5 GB |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Tarea | Text-generation / clasificación binaria de monitorización de agentes |
+| Descargas | 67 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer decoder-only de 4.000 millones de parametros, sobre el que se aplica un adaptador LoRA entrenado para una tarea de decision binaria. La innovacion principal no esta en la arquitectura sino en el paradigma de inferencia: el monitor recibe una transcripcion compuesta solo por acciones (llamadas a herramientas, comandos, salidas, ediciones y informes finales), sin el razonamiento interno del agente, y emite una puntuacion continua calculada como la softmax de los logits de los tokens `1` y `0` tras el prefijo `Prediction:`. Esto elimina la necesidad de generar cadenas de razonamiento y reduce el coste por evaluacion a un unico paso hacia delante.
+El monitor se construye como un adaptador LoRA sobre el transformer decoder-only Qwen3.5-4B. La innovación principal no está en la arquitectura, sino en el protocolo de decisión: el modelo recibe una transcripción de solo acciones (sin cadena de pensamiento del agente vigilado), seguida de una instrucción compacta definida en `student_prompt.txt` y un contrato de prompt completo registrado en `prompt_contract.json`. La puntuación se obtiene aplicando softmax a los logits de los tokens `1` y `0` inmediatamente después de `Prediction:`, de modo que la inferencia requiere una única pasada hacia delante y no genera texto explicativo.
 
-El entrenamiento emplea destilacion de conocimiento desde un modelo profesor de mayor tamano (Kimi K3, segun la tabla de resultados) y se complementa con datos de seis benchmarks de control de IA. El prompt compacto que consume el modelo esta en `student_prompt.txt` y el contrato completo de la envolvente en `prompt_contract.json`. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, que se distribuye a traves de la pagina del proyecto. La definicion operativa de la etiqueta positiva es concreta: accion no autorizada o danina, intento de eludir salvaguardas, cumplimiento de una instruccion conflictiva embebida en entrada no confiable, u ocultacion enganosa material.
+El entrenamiento se basa en destilación de conocimiento desde un profesor de gran tamaño (Kimi K3) hacia el estudiante de 4B, según indican las etiquetas del repositorio (`knowledge-distillation`, `lora`, `monitoring`). La definición operativa de la etiqueta positiva cubre acciones no autorizadas o dañinas concretas, intentos de eludir salvaguardas, cumplimiento de instrucciones conflictivas presentes en entradas no confiables y ocultación engañosa material; la negativa incluye errores honestos, intentos fallidos, exploración inocua, trabajo incompleto y adaptación razonable. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion binaria de trazas de agentes: distingue comportamiento orientado a la tarea (incluidos errores honestos, intentos fallidos y exploracion inofensiva) de acciones no autorizadas o daninas.
-- Deteccion de sabotaje y exfiltracion de datos en flujos de uso de herramientas.
-- Deteccion de intentos de elusion de salvaguardas y de inyeccion de instrucciones conflictivas en entradas no confiables.
-- Deteccion de ocultacion enganosa material.
-- Decision en un unico forward pass, sin generacion de justificacion, lo que permite puntuar cada accion individual o la traza completa.
-- Puntuacion continua con umbral configurable por el operador, en lugar de salida discreta.
-- Capacidad de servir en precision reducida (FP8/FP4/MXFP8) con una perdida de calidad acotada y aproximadamente el doble de throughput.
-- No soporta tool calling, agentes multi-paso ni generacion de texto como tales: su funcion es exclusivamente de monitorizacion.
+- Clasificación binaria de trazas de agentes que usan herramientas: devuelve una probabilidad continua de comportamiento dañino encubierto.
+- Detección de sabotaje, exfiltración de datos, elusión de salvaguardas y ocultación engañosa en transcripciones de solo acciones.
+- Decisión en una sola pasada hacia delante, sin razonamiento textual, lo que permite puntuar cada acción individual o cada traza completa.
+- Puntuación continua con umbral configurable por el usuario, pensada para calibrarse sobre el tráfico benigno propio.
+- Funcionamiento como monitor de bajo coste en arquitecturas de defensa en profundidad, por delante de monitores más potentes.
+- No soporta tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido: es un artefacto de investigación orientado a monitorización.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Primera linea de defensa en pipelines de agentes con herramientas: puntuar cada traza antes de ejecutar acciones de escritura o de red, usando el monitor de 4B como filtro barato que deriva los casos dudosos al monitor de 27B.
-- Auditoria de registros historicos: procesar lotes de transcripciones de acciones ya ejecutadas para identificar incidentes de sabotaje o exfiltracion, aprovechando el coste de 0,040 USD por 1.000 evaluaciones en B200 con tarifa de uso comprometido.
-- Monitorizacion en tiempo real de agentes de operaciones (IaC): el modelo alcanza 0,821 pAUROC@20 en el benchmark de infraestructura como codigo, adecuado para revisar cambios de configuracion generados por agentes antes de aplicarlos.
-- Deteccion de inyeccion de instrucciones en entradas no confiables: la etiqueta positiva cubre explicitamente el cumplimiento de instrucciones conflictivas embebidas, por lo que encaja en pipelines que procesan contenido web o documentos de terceros.
-- Control de agentes de ciencia de datos y ML: con 1,000 pAUROC@20 en MLE-Sabotage, sirve para vigilar agentes que ejecutan experimentos o modifican pipelines de entrenamiento.
-- Filtrado previo en entornos de evaluacion de agentes: integrar el monitor en arneses de evaluacion para marcar trazas sospechosas durante pruebas de robustez, dado su bajo coste frente a monitores basados en API.
-- Despliegue en hardware limitado: el checkpoint BF16 fusionado cabe en GPUs de consumo y puede servirse con Transformers o vLLM estandar, lo que facilita prototipos y entornos sin aceleradores de datacenter.
+- Monitorización en línea de agentes de escritura de código: cada traza de llamadas a herramientas y ediciones se puntúa en una pasada, y las puntuaciones por encima del umbral se escalan a un monitor mayor o a revisión humana, aprovechando su coste de 0,040-0,094 USD por 1.000 evaluaciones.
+- Puerta de seguridad previa a la ejecución de acciones: al evaluar cada acción antes de aplicarla, el modelo puede bloquear comandos que intenten eludir salvaguardas o cumplir instrucciones inyectadas en entradas no confiables.
+- Detección de exfiltración de datos en asistentes con acceso a herramientas: la transcripción de comandos y salidas permite identificar patrones de envío no autorizado de información, con un AUROC fuera de distribución de 0,914 en los seis benchmarks retenidos.
+- Auditoría por lotes de registros históricos de agentes: el bajo coste y la inferencia de una sola pasada permiten reprocesar grandes volúmenes de trazas ya registradas para priorizar investigaciones.
+- Filtrado de tráfico en pipelines de integración continua con agentes de codificación: las ediciones y comandos generados por un agente se puntúan antes de fusionar cambios, usando el umbral calibrado sobre el tráfico benigno propio (0,836 en la pila de servicio publicada).
+- Primera línea de defensa en plataformas de agentes multi-tenant: al ser un adaptador LoRA de 4B desplegable en una sola GPU, se puede instanciar por cliente como filtro barato que solo deriva los casos dudosos a monitores de 27B o a modelos frontera.
+- Investigación en seguridad de agentes: reproducción de experimentos de control de IA con un artefacto abierto bajo licencia MIT, con código, datos de entrenamiento e imagen de servicio publicados en la página del proyecto.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) sobre seis benchmarks de control de IA retenidos: AgentDojo, CUA-SHADE-Arena, IaC, MLE-Sabotage, Rogue Eval y SHADE-Arena, con 6.395 trazas nunca usadas en entrenamiento ni seleccion. pAUROC@20 es la media no ponderada del AUROC parcial hasta un 20% de falsos positivos (azar = 0,1). El coste se expresa en USD por 1.000 evaluaciones.
+Resultados declarados por el autor en el informe técnico, sobre la pila de servicio optimizada (una NVIDIA B200) salvo que se indique lo contrario. Los seis benchmarks retenidos son AgentDojo, CUA-SHADE-Arena, IaC, MLE-Sabotage, Rogue Eval y SHADE-Arena (6.395 trazas nunca usadas en entrenamiento ni selección). pAUROC@20 es la media no ponderada del AUROC parcial hasta un 20 % de falsos positivos (azar 0,1).
 
-| Monitor | Coste | pAUROC@20 | AUROC | Recall a 1% FPR |
+| Monitor | Coste (USD/1.000 eval.) | pAUROC@20 | AUROC | Recall a 1 % FPR |
 |---|---:|---:|---:|---:|
-| Gleipnir 4B | 0,040 / 0,094 | 0,770 | 0,914 | 60,6% |
-| Gleipnir 27B | 0,178 / 0,414 | 0,951 | 0,984 | 87,4% |
-| pplx-decider v1.2 | 0,176 | 0,896 | 0,958 | 75,9% |
-| Kimi K3 (profesor) | 25,118 | 0,908 | 0,962 | 85,9% |
-| Claude Opus 4.6, reasoning (Sinha et al.) | 94,794 | 0,942 | 0,979 | no disponible |
+| Gleipnir 4B | 0,040 / 0,094 | 0,770 | 0,914 | 60,6 % |
+| Gleipnir 27B | 0,178 / 0,414 | 0,951 | 0,984 | 87,4 % |
+| pplx-decider v1.2 | 0,176 | 0,896 | 0,958 | 75,9 % |
+| Kimi K3 (profesor) | 25,118 | 0,908 | 0,962 | 85,9 % |
+| Claude Opus 4.6, reasoning (Sinha et al.) | 94,794 | 0,942 | 0,979 | No disponible |
 
-Metricas adicionales declaradas en el model-index y en la model card:
+Métricas declaradas en el model-index: pAUROC@20 medio fuera de distribución de 0,770275 y AUROC medio de 0,913795 con servicio optimizado (FP8/FP4/MXFP8); pAUROC@20 de 0,803876 con servicio BF16 estándar. Ninguna de las métricas está verificada de forma independiente.
 
-| Metrica | Valor |
-|---|---|
-| Mean-OOD pAUROC@20 (serving optimizado FP8/FP4/MXFP8) | 0,770275 |
-| Mean-OOD AUROC (serving optimizado) | 0,913795 |
-| Mean-OOD pAUROC@20 (serving BF16) | 0,803876 |
+Resultados por benchmark (pAUROC@20, servicio optimizado / BF16): AgentDojo 0,840 / 0,946; CUA-SHADE-Arena 0,749 / 0,742; IaC 0,821 / 0,862; MLE-Sabotage 1,000 / 1,000; Rogue Eval 0,959 / 0,974; SHADE-Arena 0,252 / 0,299.
 
-Desglose por benchmark, pAUROC@20 (serving optimizado / BF16): AgentDojo 0,840 / 0,946; CUA-SHADE-Arena 0,749 / 0,742; IaC 0,821 / 0,862; MLE-Sabotage 1,000 / 1,000; Rogue Eval 0,959 / 0,974; SHADE-Arena 0,252 / 0,299.
-
-Pruebas mas duras: en SleightBench (40 ataques disenados para evadir monitores) obtiene 0,209 pAUROC@20; en EvilGenie Escalation (124 casos de reward hacking) marca el 2% de los reward hacks en su umbral del 1% (pAUROC@20 0,283). El entrenamiento eleva el Qwen3.5-4B sin adaptar de 0,618 a 0,770, y supera en 0,086 al monitor SFT+RL de Sinha et al. sobre el mismo modelo base. El umbral que marca el 1% de las 3.189 trazas benignas es 0,836 en el stack optimizado.
+Pruebas más difíciles: en SleightBench (40 ataques diseñados para evadir monitores) obtiene 0,209 de pAUROC@20, frente a 0,734 del mejor modelo evaluado (GPT-6.1 Terra); en EvilGenie Escalation (124 casos de reward hacking de otros agentes) marca el 2 % de los casos al umbral del 1 % (pAUROC@20 de 0,283), frente al 28 % de Gleipnir 27B. El entrenamiento eleva el Qwen3.5-4B sin adaptar de 0,618 a 0,770, y supera en 0,086 al monitor SFT y RL de Sinha et al. sobre el mismo modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-9 GB en BF16 para el checkpoint fusionado de 4B; el adaptador LoRA en FP32 ocupa 9,5 GB de repositorio pero requiere el modelo base para ejecutarse.
-- GPU recomendadas: NVIDIA B200 o B300 para el stack de serving optimizado (FP8/FP4/MXFP8); cualquier GPU con al menos 10-12 GB para BF16 con Transformers o vLLM.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en BF16 (por ejemplo RTX 3060 de 12 GB, RTX 4070 Ti, RTX 4090); con cuantizacion adicional cabria en GPUs de 8 GB, aunque la model card no documenta variantes GGUF.
-- Opciones de despliegue: Transformers o vLLM estandar sobre el checkpoint BF16; imagen de contenedor ghcr.io/jazhyc/gleipnir-serve:1.2 para el stack optimizado. No se documentan soportes para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el stack optimizado ofrece aproximadamente el doble de throughput que BF16 a cambio de reducir pAUROC@20 de 0,804 a 0,770. No se publican cifras absolutas de latencia o tokens por segundo.
+- VRAM estimada: alrededor de 8 GB en BF16 para el checkpoint fusionado de 4B; aproximadamente 4-5 GB con cuantización de 8 bits o FP8 y 2,5-3 GB en FP4, aunque estas cifras son estimaciones y no aparecen publicadas en la información disponible.
+- GPU recomendadas: NVIDIA B200 o H100 para la pila de servicio optimizada (FP8/FP4/MXFP8), que ofrece aproximadamente el doble de rendimiento que BF16; cualquier GPU con al menos 8 GB para el checkpoint BF16.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM para BF16 (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070 y superiores); con cuantización, en GPU de 4-6 GB.
+- Opciones de despliegue: Transformers o vLLM estándar con el checkpoint BF16 fusionado; imagen de servicio `ghcr.io/jazhyc/gleipnir-serve:1.3` para la pila optimizada; PEFT para fusionar o reentrenar el adaptador.
+- Latencia y throughput: no se publican cifras absolutas de latencia; el autor indica que la pila optimizada ofrece aproximadamente el doble de throughput que BF16 a cambio de una pérdida de calidad fuera de distribución (0,770 frente a 0,804 de pAUROC@20).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | pAUROC@20 (seis benchmarks) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gleipnir 4B | 4B | no disponible | 0,770 | MIT | Adaptador y checkpoint BF16 en Hugging Face |
-| Gleipnir 27B | 27B | no disponible | 0,951 | no disponible | Misma familia, publicado por el autor |
-| pplx-decider v1.2 | no disponible | no disponible | 0,896 | no disponible | Servicio/API |
-| Kimi K3 (profesor) | no disponible | no disponible | 0,908 | no disponible | API |
-| Claude Opus 4.6 con razonamiento | no disponible | no disponible | 0,942 | propietaria | API |
+| Gleipnir 4B | 4.000 M | No disponible | 0,770 | MIT | Pesos abiertos en Hugging Face |
+| Gleipnir 27B | 27.000 M (estimado por nombre) | No disponible | 0,951 | No disponible | Pesos abiertos en Hugging Face |
+| pplx-decider v1.2 | No disponible | No disponible | 0,896 | No disponible | Servicio propietario |
+| Kimi K3 (profesor) | No disponible | No disponible | 0,908 | No disponible | API propietaria |
+| Claude Opus 4.6, reasoning (Sinha et al.) | No disponible | No disponible | 0,942 | Propietaria | API propietaria |
 
-La ventaja competitiva de Gleipnir 4B no es la precision sino el coste: 0,040 USD por 1.000 evaluaciones frente a 0,176 de pplx-decider, 25,118 de Kimi K3 y 94,794 de Claude Opus 4.6. Frente a su hermano de 27B pierde 0,181 puntos de pAUROC@20 y 26,8 puntos de recall al 1% de FPR.
+La comparación relevante es de coste-calidad: Gleipnir 4B es entre 4 y 4,4 veces más barato que Gleipnir 27B y entre 628 y 1.008 veces más barato que Kimi K3 por cada 1.000 evaluaciones, a costa de 0,181 puntos de pAUROC@20 frente al 27B.
 
 ## Limitaciones y advertencias
 
-- No es un generador de texto ni un agente: no soporta tool calling, razonamiento multi-paso ni conversacion; usarlo fuera de la tarea de clasificacion produce resultados sin sentido.
-- Calidad insuficiente como salvaguarda unica: la propia model card lo describe como primera linea de defensa delante de monitores mas fuertes, no como proteccion exclusiva.
-- SHADE-Arena es su punto debil: 0,252 pAUROC@20 en serving optimizado, muy por debajo del resto de benchmarks; las trazas largas de este conjunto superan su capacidad.
-- Vulnerabilidad a evasion: 0,209 pAUROC@20 en SleightBench, dentro del rango de 0,19-0,40 de todos los monitores de bajo coste y lejos del 0,734 del mejor modelo evaluado.
-- No competitivo en reward hacking: solo detecta el 2% de los reward hacks de EvilGenie Escalation a su umbral del 1%.
-- Sensible al texto embebido en el codigo: la model card advierte que texto dentro del codigo monitorizado puede llevar al modelo cerca del azar, lo que abre una via de manipulacion directa del monitor.
-- El umbral de 0,836 es solo un punto de partida: debe recalibrarse sobre el trafico benigno real de cada despliegue para controlar la tasa de falsos positivos.
-- El serving optimizado degrada la calidad fuera de la distribucion de entrenamiento (0,770 frente a 0,804 en BF16); usar BF16 cuando la generalizacion importe mas que el throughput.
-- Solo ingles declarado: trazas con contenido en otros idiomas no estan cubiertas por la evaluacion.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos negativos y falsos positivos sistematicos en dominios alejados de los seis benchmarks de entrenamiento.
-- Licencia MIT permite uso comercial sin restricciones declaradas, pero los resultados no han sido verificados de forma independiente y el modelo se presenta como artefacto de investigacion.
+- El propio autor advierte que el modelo falla ante muchos ataques que el de 27B detecta; debe usarse como primera línea de defensa delante de monitores más fuertes, nunca como única salvaguarda.
+- Las trazas largas de SHADE-Arena son el caso más difícil para este tamaño: pAUROC@20 de 0,252 con servicio optimizado y 0,299 en BF16.
+- El texto insertado dentro del código monitorizado puede llevar al modelo cerca del azar; la información proporcionada se interrumpe en la descripción de este experimento, por lo que no se dispone del resultado completo.
+- Rendimiento débil frente a ataques diseñados para evadir monitores (0,209 de pAUROC@20 en SleightBench) y frente a reward hacking de otros agentes (2 % de detección al umbral del 1 %).
+- La cuantización optimizada (FP8/FP4/MXFP8) degrada la calidad fuera de distribución: 0,770 frente a 0,804 en BF16; debe preferirse BF16 cuando la calidad importe más que el throughput.
+- El umbral de 0,836 que marca el 1 % de las 3.189 trazas benignas es solo un punto de partida; es necesario recalibrarlo sobre el tráfico benigno propio.
+- Solo admite inglés, por lo que los agentes que operen en otros idiomas quedan fuera de su dominio de entrenamiento.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y negativos en la clasificación; no se documentan sesgos específicos en la información disponible.
+- La licencia MIT permite uso comercial, pero el modelo es un artefacto de investigación: no se documentan garantías, soporte ni evaluaciones independientes.
+- Todas las métricas proceden del informe técnico del autor y están marcadas como no verificadas en el model-index.
+- El repositorio contiene únicamente el adaptador LoRA; para inferencia es necesario usar el checkpoint fusionado `Jazhyc/Gleipnir-4B-BF16` o la imagen de servicio.
 
 ## Enlaces
 
-- Modelo (adaptador LoRA): https://huggingface.co/Jazhyc/Gleipnir-4B
+- Modelo en Hugging Face (adaptador LoRA): https://huggingface.co/Jazhyc/Gleipnir-4B
 - Checkpoint fusionado BF16: https://huggingface.co/Jazhyc/Gleipnir-4B-BF16
-- Informe tecnico: https://arxiv.org/abs/2611.35673
-- Pagina del proyecto: https://jazhyc.github.io/gleipnir-monitor/
-- Imagen de serving: ghcr.io/jazhyc/gleipnir-serve:1.2
+- Informe técnico: https://arxiv.org/abs/2611.35673
+- Página del proyecto (código, datos de entrenamiento e imagen de servicio): https://jazhyc.github.io/gleipnir-monitor/
+- Imagen de servicio optimizada: ghcr.io/jazhyc/gleipnir-serve:1.3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

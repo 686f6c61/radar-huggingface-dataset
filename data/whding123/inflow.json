@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "whding123 (Wenhao Ding) - Hugging Face",
-      "url": "https://huggingface.co/whding123/models",
-      "snippet": "User profile of Wenhao Ding on Hugging Face"
-    },
-    {
-      "title": "whding123 (Wenhao Ding) - Hugging Face",
-      "url": "https://huggingface.co/whding123",
-      "snippet": "AI & ML interests ... Recent Activity updated a dataset 1 day ago ... updated a dataset 7 days ago"
-    }
-  ]
+  "sources": []
 }

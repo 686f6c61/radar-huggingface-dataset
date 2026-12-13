@@ -2,98 +2,89 @@
 
 ## Resumen
 
-FGIR-ViT es un repositorio de checkpoints publicado por ERISLab en Hugging Face, no un modelo único ni un modelo de lenguaje. Contiene 1.051 checkpoints (un seed por configuración, solo la última época) procedentes de la familia de experimentos FGIR-ViT sobre reconocimiento de imágenes fine-grained, y sirve de respaldo a la familia `fgirvit` de la librería `fgir_zoo`.
+FGIR-ViT es una colección de checkpoints de visión por computador para reconocimiento de imágenes ultra-fino (UFGIR, *ultra-fine-grained image recognition*), es decir, la tarea de distinguir variedades o cultivares dentro de una misma especie (soja, algodón y otros conjuntos de hojas) donde las clases difieren por márgenes visuales mínimos y hay pocas muestras por clase. Lo desarrolla el ERIS Lab y se publica bajo el identificador ERISLab/FGIR-ViT en Hugging Face.
 
-El conjunto agrupa cuatro líneas de trabajo: el adaptador inter-capas ILA con precalentamiento contrastivo SAW, el adaptador de agregación de atención (AAA), los estudios médicos de PETL e IDRiD, y el benchmark de fine-tuning completo fine-grained (`ft_*`). El backbone dominante es ViT-B/16, con variantes puntuales sobre DeiT-B/16, Swin-B y ViT-B/14 de DINOv2, además de baselines congelados de MAE, DINOv2 y CLIP.
+Casi todos los checkpoints son un ViT-B/16 preentrenado en ImageNet-21k con el backbone congelado; solo se entrena un conjunto reducido de módulos adaptadores, de modo que cada modelo es un fichero de unos 340 MB del que apenas unos 2 M de parámetros son realmente aprendidos. El grupo `ila_saw_resnet_448` aplica SAW sobre un ResNet-50 de timm congelado (ficheros de unos 96 MB).
 
-Su relevancia es fundamentalmente investigadora: permite reproducir experimentos de transferencia eficiente de parámetros (PETL) en clasificación fine-grained y médica sin reentrenar, cargando cualquier checkpoint por nombre mediante `fgir_zoo`. Es un artefacto de investigación sin licencia declarada, sin pipeline de inferencia publicado y con 0 descargas y 0 likes en el momento de la consulta.
+El repositorio agrupa los checkpoints de dos líneas de trabajo del ERIS Lab: ILA (adaptador entre capas con down-sampling) y SAW (un calentamiento de adaptación semántica sobre ILA), y AAA (adaptador de agregación por atención que sustituye el down-sampler convolucional de ILA por una atención con cuello de botella). Contiene 878 checkpoints, una semilla por configuración y solo la última época, descritos en `manifest.csv` y cargables por nombre con la librería independiente `fgir_zoo`. El benchmark de fine-tuning completo (FGIRFT) vive en un repositorio separado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer; backbone principal ViT-B/16 con adaptadores PETL (ILA inter-capas, AAA de agregación de atención); también DeiT-B/16, Swin-B/4 y ViT-B/14 DINOv2 |
-| Parametros totales | no disponible; el backbone ViT-B/16 ronda los 86 M de parámetros (dato estándar de la arquitectura, no confirmado en la model card) y el total por checkpoint depende del adaptador |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; resolución de entrada de 224, 448 o 672 px según la línea experimental (modelo de visión, sin ventana de tokens de texto) |
-| Tipos de cuantizacion | no disponible; se distribuyen checkpoints `.pth` en precisión completa, presumiblemente fp32, sin versiones cuantizadas documentadas |
-| Idiomas soportados | no aplica (modelo de visión; no procesa texto) |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch `.pth`; cada archivo es un diccionario con `config`, `model`, `accuracy` y `epoch` |
+| Arquitectura | Vision Transformer ViT-B/16 (ImageNet-21k) con backbone congelado y adaptadores PETL; variante ResNet-50 congelado en `ila_saw_resnet_448` |
+| Parametros totales | No disponible (backbone ViT-B/16 más adaptadores; ficheros de ~340 MB en ViT y ~96 MB en ResNet-50) |
+| Parametros activos | No aplica (no es MoE); ~2 M parametros entrenables por checkpoint ViT |
+| Longitud de contexto | No aplica (modelo de clasificación de imágenes); resolución de evaluación 224, 448 o 672 px |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | No disponible |
+| Formato de pesos | `.pth` (checkpoints PyTorch); manifiesto en `manifest.csv` con sha256 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es un Vision Transformer de tipo ViT-B/16 (parches de 16x16, resolución de trabajo 224, 448 o 672 px según el grupo). Sobre ese backbone se estudian distintas estrategias de adaptación: el adaptador inter-capas ILA junto con el precalentamiento contrastivo SAW (`ila_*`), el adaptador de agregación de atención AAA (`aaa_*`), y variantes de PETL médico. Los grupos `ila_saw_deit`, `ila_swin` y `ila_dinov2` replican parte de los experimentos sobre backbones DeiT-B/16, Swin-B y ViT-B/14 DINOv2, y `ila_foundation` recoge baselines congelados de MAE, DINOv2 y CLIP como referencia comparativa.
+La arquitectura base es un ViT-B/16 preentrenado en ImageNet-21k cuyo backbone permanece congelado durante todo el entrenamiento. Sobre él se inserta una familia de adaptadores: un adaptador PETL plano, el adaptador con down-sampling de ILA o el adaptador de agregación por atención de AAA. En la variante CNN, el backbone es el `resnet50` de timm, también congelado, y el adaptador es un `ConvAdapter` de cuello de botella 1x1 sobre la salida de cada bloque ResNet; la variante ILA añade el adaptador de down-sampling antes de la última etapa. Las imágenes se normalizan con estadísticas de ImageNet y se evalúan a 224, 448 o 672 px.
 
-No se detalla en la model card el volumen de tokens de entrenamiento, la composición exacta de los datasets ni si hubo etapas de RLHF o DPO (no aplicables en clasificación de imagen). Sí se documenta la metodología experimental: 1.051 checkpoints, un único seed por configuración y conservación exclusiva de la última época, con el serial de wandb como sufijo identificativo. Las innovaciones destacadas son el adaptador ILA, el precalentamiento contrastivo SAW, el esquema AAA de agregación de atención y el estudio sistemático de PETL en imagen médica, además de un banco de comparación de fine-tuning completo (`ft_224`, `ft_448`).
+Los runs de SAW añaden una etapa de calentamiento supervisado-contrastivo antes de entrenar el clasificador. Cada checkpoint incorpora una `config` (un namespace de argparse guardado en el fichero) que registra los ajustes exactos del run. Solo se conserva la última época y hay una semilla por configuración. El repositorio cubre ablaciones de diseño de ILA, runs de SAW sobre ViT, DeiT, DeiT III, Swin, DINOv2 ViT-B/14 y ResNet-50, controles de cómputo igualado, pruebas de amplitud sobre FungiTastic y runs de imagen médica (IDRiD).
 
 ## Capacidades
 
-- Clasificación de imágenes fine-grained: cada checkpoint almacena su precisión top-1 en el conjunto de test dentro del propio archivo.
-- Clasificación en dominio médico-oftalmológico: los grupos `medical_idrid` y `medical_petl` cubren estudios sobre el conjunto IDRiD y variantes de PETL médico.
-- Adaptación eficiente de parámetros: adaptadores entrenables (ILA, ILA++ convolucional, AAA, adaptador plano) sobre backbone congelado, comparados frente a fine-tuning completo.
-- Extracción de representaciones: el repositorio conserva volcados de características de transferibilidad y análisis CKA en `results_ila`.
-- Visualización de atención: los grupos `aaa_viz` e `ila_contrastive` incluyen ejecuciones de visualización y cabezas contrastivas (`ifc`).
-- Reproducibilidad por configuración: el `config` embebido en cada `.pth` contiene el espacio de argumentos completo de la ejecución y dirige la construcción del modelo.
-- Carga unificada: `fgir_zoo.list_models(family='fgirvit')` enumera los nombres disponibles y `manifest.csv` contiene el conjunto de filas.
-
-No dispone de generación de texto, tool calling, function calling, razonamiento multi-paso, capacidades de agente, soporte multilingüe, ni entrada de audio o de texto. No es un modelo multimodal visión-lenguaje.
+- Clasificación de imágenes ultra-fina: distinción de cultivares o variedades dentro de una especie (soja, algodón, hojas) con márgenes visuales mínimos.
+- Clasificación de imágenes genérica en los conjuntos evaluados (diez conjuntos UFGIR, CUB, NABirds, FungiTastic, IDRiD).
+- Aprendizaje con pocas muestras por clase gracias al entrenamiento parameter-efficient sobre backbone congelado.
+- Adaptación a nuevos dominios mediante adaptadores entrenables sin reentrenar el backbone.
+- Evaluación a múltiples resoluciones (224, 448 y 672 px) según el grupo de checkpoints.
+- Carga por nombre mediante la librería `fgir_zoo`, sin necesidad del repositorio de entrenamiento.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de clasificación de imágenes.
 
 ## Casos de uso
 
-- Clasificación fine-grained en producción agrícola: un checkpoint de la línea `ft_*` o `aaa_*` puede desplegarse como clasificador de variedades o enfermedades a partir de imágenes de hoja, aprovechando el adaptador entrenado sobre el dataset `soylocal` sin necesidad de reentrenar el backbone.
-- Cribado de retinopatía diabética en investigación clínica: los checkpoints de `medical_idrid` permiten evaluar estrategias de PETL sobre imágenes de fondo de ojo, comparando el adaptador AAA con el fine-tuning completo en un escenario de datos limitados y etiquetado costoso.
-- Transferencia a dominios con pocos datos: al mantener el backbone congelado y entrenar solo el adaptador, la familia ILA/AAA es adecuada cuando el nuevo dominio dispone de cientos o miles de imágenes y no de millones.
-- Benchmarking de métodos de adaptación: los grupos `ila_ablations`, `ila_equal_compute` y `aaa_main_672` permiten comparar attention-aggregation, ILA++ convolucional, adaptador plano y backbone congelado sobre diez datasets en condiciones de cómputo equiparadas.
-- Análisis de representaciones internas: los volcados de CKA y de transferibilidad de características sirven para estudiar qué capas del ViT se ven más afectadas por cada tipo de adaptador.
-- Interpretabilidad mediante mapas de atención: los checkpoints de `aaa_viz` permiten generar visualizaciones de atención y auditar qué regiones de la imagen sustentan la predicción.
-- Reproducción de resultados publicados: los 1.051 checkpoints con configuración embebida permiten reconstruir las tablas de los artículos de ILA/SAW, AAA, PETL médico y el benchmark FGIR sin acceso al entorno original de entrenamiento.
-- Comparación de backbones fundacionales: los grupos `ila_foundation`, `ila_dinov2`, `ila_swin` y `ila_saw_deit` sirven para evaluar el efecto del backbone preentrenado (MAE, DINOv2, CLIP, ImageNet) en tareas fine-grained.
+- Identificación de variedades de soja en inspección agrícola: los checkpoints de los grupos `ila_main` y `aaa_main` clasifican cultivares de soja a partir de imágenes de hoja, donde las diferencias entre clases son mínimas y el número de muestras por clase es bajo.
+- Clasificación de variedades de algodón en control de calidad: el grupo `ila_saw_resnet_448` incluye el conjunto de algodón y permite desplegar un ResNet-50 congelado con adaptadores ligeros (~96 MB) en entornos con recursos limitados.
+- Monitorización de enfermedades o estados fenológicos en cultivos: los conjuntos soyageing y sus variantes (r1, r3, r4, r5, r6) permiten entrenar y evaluar clasificadores de envejecimiento de semilla con adaptadores de bajo coste.
+- Investigación en reconocimiento fino: los grupos de ablaciones (`ila_ablations`, `aaa_ablations`) sirven como base reproducible para estudiar el efecto de la anchura, la colocación del módulo, la ventana de atención y los bloques de inserción.
+- Clasificación en imagen médica: los grupos `medical_idrid` y `medical_petl` aplican PETL y resoluciones variables al conjunto IDRiD, útil para experimentos de retinopatía diabética con backbone congelado.
+- Prototipado rápido con backbone congelado: al entrenar solo ~2 M parámetros, un equipo puede adaptar el modelo a un nuevo conjunto de cultivos con recursos de GPU modestos y comparar variantes (PETL, ILA, AAA) con una sola semilla por configuración.
+- Evaluación comparativa de métodos PETL: el repositorio reúne arms congelados, con adaptador, con ILA++ y con AAA sobre los mismos diez conjuntos UFGIR, lo que facilita reproducir comparativas entre métodos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas agregadas de MMLU, HumanEval, GSM8K ni equivalentes (no aplicables a un modelo de clasificación de imagen), y no reporta cifras top-1 por dataset ni por método. El único dato de rendimiento accesible es la precisión top-1 almacenada dentro de cada archivo `.pth`, que debe leerse individualmente tras la descarga. Los resultados de búsqueda web disponibles no contienen información relacionada con este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye en `manifest.csv` la accuracy top-1 por fichero, pero no se proporcionan aquí los valores numéricos ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia (estimaciones orientativas, no publicadas por el autor): un checkpoint ViT-B/16 en fp32 ocupa aproximadamente 330-350 MB solo en pesos; con activaciones, una inferencia a lote 1 debería situarse en torno a 1-2 GB a 224 px, 2-4 GB a 448 px y 4-8 GB a 672 px, dado que a 672 px la secuencia de parches crece hasta 1.765 tokens.
-- Fine-tuning: los grupos con backbone congelado y solo adaptador entrenable son notablemente más ligeros que `ft_224`/`ft_448` (fine-tuning completo). El entrenamiento a 672 px con fine-tuning completo es la configuración más exigente y requiere GPUs de 40-80 GB para lotes medianos.
-- GPU recomendadas: para inferencia, cualquier GPU consumer con 8 GB o más (RTX 3060, RTX 4060, RTX 3080, RTX 4090). Para reentrenamiento de adaptadores, RTX 4090 (24 GB) o A100/H100. Para fine-tuning completo a 448-672 px con lotes grandes, A100 80 GB o H100.
-- Compatibilidad con GPU de consumo: sí para inferencia en todas las resoluciones documentadas y para entrenamiento de adaptadores con backbone congelado; el fine-tuning completo a alta resolución puede requerir acumulación de gradiente o resolución reducida en GPUs de 24 GB.
-- Opciones de despliegue: PyTorch nativo (`torch.load(path, weights_only=False)`), la librería `fgir_zoo`, backbones de `timm`, y exportación a TorchScript u ONNX. vLLM, llama.cpp, Ollama y TGI no son aplicables, ya que están orientados a modelos de lenguaje.
-- Almacenamiento: el repositorio completo ocupa 198,5 GB, por lo que conviene descargar únicamente los checkpoints necesarios en lugar de clonar el repositorio entero.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un ViT-B/16 a 224 px en fp32 se sitúa habitualmente en el rango de 2 a 4 GB, y a 448 o 672 px aumenta de forma aproximadamente cuadrática con la resolución.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU de consumo: previsiblemente sí para ViT-B/16 a 224 px en fp16, aunque no se confirma en la documentación.
+- Opciones de despliegue: carga mediante la librería `fgir_zoo`; los pesos son `.pth` de PyTorch, por lo que se pueden servir con PyTorch/TorchScript o exportar a ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imágenes).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Backbone / parámetros | Resolución | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros entrenables | Resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FGIR-ViT (ERISLab) | Zoo de 1.051 checkpoints de clasificación fine-grained con adaptadores PETL | ViT-B/16, DeiT-B/16, Swin-B, ViT-B/14 DINOv2 (aprox. 86-88 M en el backbone) | 224 / 448 / 672 px | no disponible | Hugging Face, 198,5 GB, con script de carga propio |
-| Baselines `ila_foundation` (MAE, DINOv2, CLIP) | Backbones congelados incluidos en el propio repositorio | ViT-B | 224 px | la del repositorio original | Incluidos en el mismo repo; licencia no declarada aquí |
-| ViT-B/16 preentrenado en ImageNet (referencia externa) | Clasificador genérico de imagen | ViT-B/16, aprox. 86 M | 224 px | no verificada en esta ficha | Ampliamente disponible en `timm` |
-| Adaptadores PETL genéricos (LoRA, adaptadores congelados) | Métodos de adaptación, no checkpoints concretos | Sobre ViT-B/16 | Según configuración | no disponible | Implementaciones diversas |
+| FGIR-ViT (ERISLab) | ViT-B/16 congelado + adaptadores ILA/SAW/AAA | ~2 M | 224 / 448 / 672 px | no disponible | Hugging Face, 878 checkpoints |
+| FGIRFT (ERISLab) | Fine-tuning completo del benchmark FGIR | no disponible | no disponible | no disponible | Hugging Face, repositorio separado |
+| AdaptFormer / PETL sobre ViT-B/16 | ViT-B/16 congelado + adaptador | del orden de millones | 224 px | según implementación | público en la literatura |
 
-La comparación con alternativas externas queda limitada porque la model card no publica métricas top-1 agregadas que permitan situar FGIR-ViT frente a otros clasificadores de la misma categoría. La ventaja diferencial del repositorio es la cobertura experimental (1051 configuraciones sobre 18 grupos, con seeds y ablaciones documentadas) más que un resultado de precisión concreto.
+No se dispone de datos de rendimiento comparativos en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: al no especificarse licencia en Hugging Face ni en la model card, no puede asumirse permiso para uso comercial; es imprescindible contactar con ERISLab antes de cualquier despliegue productivo.
-- Artefacto de investigación, no producto: no hay pipeline de inferencia publicado, ni demo, ni documentación de API más allá de la carga por nombre con `fgir_zoo`.
-- Un solo seed por configuración: no es posible estimar varianza entre ejecuciones ni intervalos de confianza a partir de estos checkpoints.
-- Solo última época: no se conservan las mejores épocas; los archivos de mejor época, búsquedas de learning rate, seeds extra y ejecuciones de reproducción fueron movidos a rutas locales de deprecación no incluidas en el repositorio.
-- Sin resultados de benchmarks agregados: cualquier comparación de rendimiento exige descargar los checkpoints y leer el campo `accuracy` individualmente.
-- Riesgo de sobreajuste al dominio: los checkpoints están entrenados sobre conjuntos fine-grained concretos (`soylocal`) y médicos (IDRiD); su aplicación a distribuciones distintas sin revalidación puede degradar la precisión de forma significativa.
-- Sesgos de datos no documentados: la composición de los datasets de entrenamiento no se detalla, por lo que no pueden evaluarse sesgos de adquisición, demográficos o de anotación.
-- Riesgo de clasificación errónea en contexto clínico: cualquier uso en cribado médico debe considerarse experimental y requiere validación externa y supervisión profesional.
-- Advertencia de seguridad en la carga: los checkpoints se cargan con `torch.load(weights_only=False)` y contienen un espacio de argumentos embebido; solo deben cargarse archivos de fuentes de confianza.
-- Consumo de recursos: 198,5 GB de repositorio y 1.051 archivos hacen inviable una descarga completa en muchos entornos; conviene usar descarga selectiva.
-- Idiomas y modalidades: al ser un modelo exclusivamente de visión, no admite entradas de texto, audio o vídeo, ni tareas generativas.
+- Modelo exclusivamente de clasificación de imágenes: no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- Entrenado con una sola semilla por configuración y conservando solo la última época, lo que limita el análisis de varianza entre ejecuciones.
+- El backbone está congelado; el rendimiento depende fuertemente de la calidad del preentrenamiento en ImageNet-21k y de la representación del dominio objetivo.
+- Los conjuntos UFGIR tienen pocas muestras por clase, lo que aumenta el riesgo de sobreajuste en dominios nuevos.
+- La licencia no está disponible, por lo que no se puede confirmar el uso comercial sin consultar al autor.
+- No se documentan sesgos conocidos ni tasas de alucinación (no aplica a un clasificador), pero sí puede haber sesgos de dominio por la composición de los conjuntos de hojas y cultivos.
+- El tamaño del repositorio (498,9 GB) y la ausencia de cuantizaciones publicadas complican el despliegue en entornos con almacenamiento limitado.
+- Los resultados de `manifest.csv` corresponden a top-1 accuracy en los conjuntos evaluados y no deben extrapolarse a otros dominios sin validación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ERISLab/FGIR-ViT
-- Librería de carga `fgir_zoo`: https://github.com/arkel23/fgir_zoo
-- Autor en Hugging Face: https://huggingface.co/ERISLab
-- Papers de ILA/SAW, AAA, PETL médico y benchmark FGIR: no disponibles en la información proporcionada (la model card los menciona pero no enlaza ninguno)
-- Demos o espacios asociados: no disponible
-- Los resultados de búsqueda web disponibles no contienen enlaces relevantes para este modelo.
+- Repositorio FGIRFT: https://huggingface.co/ERISLab/FGIRFT
+- Colección ERISLab FGIR-ViT: https://huggingface.co/collections/ERISLab/fgir-vit-ila-saw-and-aaa-6ab2dc3a730388cfe7a5f7b4
+- Paper de ILA (ECCV 2024 EFM workshop): no disponible en la información proporcionada
+- Paper de SAW (IEEE Transactions on AgriFood Electronics): no disponible en la información proporcionada
+- Repositorio de código o demo: no disponible en la información proporcionada

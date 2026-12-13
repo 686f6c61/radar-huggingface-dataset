@@ -2,97 +2,94 @@
 
 ## Resumen
 
-MiniCPM5-2B-GGUF es la cuantizacion en formato GGUF del modelo openbmb/MiniCPM5-2B, realizada por Xylolabs. El modelo base es un transformer denso de aproximadamente 2.500 millones de parametros (2.516.756.480 exactos), desarrollado por OpenBMB, y esta pensado para tareas conversacionales y de generacion de texto en entornos con recursos limitados. Esta version GGUF permite ejecutar el modelo en CPU y GPU de consumo mediante llama.cpp, con un abanico de cuantizaciones que va desde BF16 hasta IQ1_S.
+MiniCPM5-2B-GGUF es la colección de cuantizaciones en formato GGUF del modelo base openbmb/MiniCPM5-2B, publicada por Xylolabs. El modelo base es un transformer denso de 2.516.756.480 parámetros (aproximadamente 2,5 mil millones) desarrollado por OpenBMB, orientado a conversación y generación de texto. Esta versión GGUF permite ejecutar el modelo en CPU y GPU de consumo mediante llama.cpp, con un abanico de cuantizaciones que va desde BF16 (5,04 GB) hasta IQ1_S (0,69 GB).
 
-La relevancia de esta publicacion radica en la disponibilidad de pesos cuantizados con un proceso de calibracion propio (matriz de importancia o imatrix) y una validacion de precision documentada frente a BF16 sobre WikiText-2, conversacion y texto reservado. Segun la model card, las cuantizaciones de 4,5 bits por peso o superiores deben retener todos los items correctos en BF16, con un KL medio de como maximo 1,5 veces el del Q4_K_M estandar de llama.cpp.
+La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo de 2,5B en hardware modesto: la cuantización MIX-Q4_K_M ocupa 1,56 GB, lo que lo hace viable en portátiles y equipos sin GPU dedicada. El repositorio incluye además una matriz de calibración (imatrix.gguf) y métricas de fidelidad (KL y top-1) frente a BF16 sobre WikiText-2, chat y texto reservado, lo que permite elegir la cuantización con criterio medido y no solo por tamaño.
 
-El repositorio ocupa 33,2 GB e incluye 22 archivos GGUF mas un fichero de calibracion. La licencia es Apache 2.0, lo que facilita su uso comercial. El modelo base esta referenciado con la revision `42433e90dad95123ab87729fd7011e7110629556`.
+La licencia es Apache 2.0, lo que facilita el uso comercial. El modelo se publicó en diciembre de 2026 y acumula más de 11.000 descargas, señal de adopción temprana en la comunidad de inferencia local.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base MiniCPM5-2B); detalles de atencion no disponibles |
-| Parametros totales | 2.516.756.480 (aprox. 2,5 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (segun el ejemplo de ejecucion con `-c 32768`) |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, IQ4_NL, Q4_K_S, Q4_0, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, IQ3_S, Q3_K_S, IQ3_XXS, Q2_K, IQ2_XS, IQ2_S, IQ2_XXS, IQ1_M, IQ1_S |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (detalles internos no disponibles en la información proporcionada) |
+| Parámetros totales | 2.516.756.480 (aprox. 2,5B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (según el ejemplo de ejecución con `-c 32768`) |
+| Tipos de cuantización | BF16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, IQ4_NL, Q4_K_S, Q4_0, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, IQ3_S, Q3_K_S, Q2_K, IQ3_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ2_XXS, IQ1_M, IQ1_S |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM5-2B es un transformer denso de aproximadamente 2,5 mil millones de parametros. La informacion proporcionada no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifican innovaciones de atencion (atencion lineal, decodificacion especulativa u otras) en la documentacion disponible.
+El modelo base es un transformer denso de aproximadamente 2,5B parámetros. La información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. Tampoco se especifican innovaciones arquitectónicas concretas (atención lineal, decodificación especulativa, etc.) más allá de que se trata de un modelo conversacional.
 
-La aportacion tecnica de esta publicacion es el proceso de cuantizacion. Xylolabs genera los ficheros con una matriz de importancia (`imatrix.gguf`, 6,3 MB) calculada sobre datos de calibracion, y valida cada cuantizacion comparandola con BF16 mediante divergencia KL y tasa de acierto top-1 en tres particiones (WikiText-2, chat y texto reservado). El criterio de aceptacion para cuantizaciones de 4,5 bpw o superiores exige conservar todos los items correctos en BF16, un KL medio no superior a 1,5 veces el del Q4_K_M estandar y perder como maximo un item adicional frente a este. Por debajo de 4,5 bpw se exige al menos un 80 % de retencion a 3 bits o mas y un 60 % por debajo de 3 bits.
+Lo que sí documenta esta ficha es el proceso de cuantización: Xylolabs emplea cuantizaciones mixtas (etiquetadas MIX) calibradas con una matriz de importancia (imatrix.gguf, 6,3 MB) y validadas frente a BF16 con métricas de divergencia KL y precisión top-1 sobre tres particiones (WikiText-2, chat y texto reservado). El criterio de aceptación exige, para cuantizaciones de 4,5 bits por peso o más, conservar todos los ítems correctos en BF16, un KL medio como máximo 1,5 veces el de Q4_K_M estándar y perder como mucho un ítem adicional; por debajo de 4,5 bits se exige retención mínima del 80 % a partir de 3 bits y del 60 % por debajo de 3 bits.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun la etiqueta `conversational` del repositorio.
-- Razonamiento y respuesta a preguntas en formato chat (la validacion incluye una particion especifica de chat).
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere integracion con APIs de inferencia tipo OpenAI.
-- Ejecucion local en CPU y GPU mediante llama.cpp (requiere b12847 o superior).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio, tool calling o modo de razonamiento explicito: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional multi-turno, según la etiqueta `conversational` del repositorio.
+- Razonamiento y respuesta a instrucciones en formato chat (el ejemplo de ejecución usa `--min-p 0`, parámetro de muestreo típico de decodificación).
+- Ejecución local en CPU y GPU mediante llama.cpp, con soporte de offload de capas a GPU (`-ngl 99`).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que sugiere integración con servicios de inferencia estándar.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, function calling, agentes y modos de razonamiento explícito (etiquetas think): no disponibles en la información proporcionada.
+- Visión y audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar dialogos multi-turno con hasta 32.768 tokens de contexto, adecuado para desplegar un chatbot en una maquina sin GPU dedicada usando la cuantizacion Q4_K_M (1,56 GB).
-- Prototipado en portatiles: con IQ3_M (1,22 GB) o Q2_K (1,04 GB) se puede ejecutar en equipos con poca RAM, util para pruebas de concepto y demos offline.
-- Generacion de texto en el borde (edge computing): el tamano reducido de las cuantizaciones de 4 bits permite integrar el modelo en dispositivos con 2-4 GB de memoria disponible, como mini-PC o Raspberry Pi de gama alta.
-- Procesamiento por lotes en CPU: al ser un modelo de 2,5 B, se pueden lanzar varios procesos de llama.cpp en paralelo en un servidor sin GPU para tareas de clasificacion o resumen de documentos.
-- Fine-tuning ligero sobre la version BF16: el fichero BF16 (5,04 GB) sirve como punto de partida para ajuste fino con LoRA antes de volver a cuantizar.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye metricas KL y top-1 por fichero, lo que permite a un equipo elegir el equilibrio precision/memoria adecuado para su caso concreto sin hacer pruebas propias.
+- Asistente conversacional local en portátil: con la cuantización MIX-Q4_K_M (1,56 GB) el modelo cabe en equipos sin GPU dedicada y permite conversaciones multi-turno de hasta 32.768 tokens de contexto, adecuado para atención al usuario en entornos con requisitos de privacidad.
+- Prototipado rápido de aplicaciones de chat: la variedad de cuantizaciones (desde IQ1_S de 0,69 GB) permite iterar en máquinas con poca memoria y escalar a BF16 cuando se necesite máxima fidelidad.
+- Generación de texto en dispositivos de borde (edge): las variantes Q3 e inferiores, por debajo de 1,4 GB, son viables en Raspberry Pi o mini-PC con 4-8 GB de RAM, para tareas de resumen o clasificación de texto.
+- Despliegue en pipelines de CI/CD: al ser GGUF y Apache 2.0, puede integrarse en flujos de generación de documentación o revisión de texto sin coste de licencia.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas KL y top-1 por fichero, lo que permite a un equipo de investigación medir la degradación real de cada cuantización antes de elegir una para producción.
+- Servicio de inferencia con llama.cpp server o endpoints compatibles: la etiqueta `endpoints_compatible` facilita exponer el modelo tras una API HTTP para aplicaciones web internas.
+- Fine-tuning ligero o destilación: el modelo base de 2,5B es un candidato manejable para experimentos de ajuste con recursos limitados (aunque esta ficha describe la versión cuantizada, no el checkpoint de entrenamiento).
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). En su lugar incluye una tabla de fidelidad de cuantizacion frente a BF16. Los datos disponibles (parciales en la informacion proporcionada) son:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El repositorio sí incluye métricas de fidelidad de cuantización frente a BF16:
 
-| Cuantizacion | Bytes | bpw | KL medio | Wiki KL | Wiki top-1 | Chat KL | Chat top-1 |
-|---|---|---|---|---|---|---|---|
-| BF16 | 5.039.005.120 | 16,0175 | 0,000000 | 0,000000 | 100,000 % | 0,000000 | 100,000 % |
-| Q8_0 | 2.679.709.600 | 8,5180 | 0,001273 | 0,001249 | 98,172 % | 0,001076 | 98,596 % |
-| Q6_K | 2.070.183.840 | 6,5805 | 0,004240 | 0,004035 | 96,304 % | 0,003635 | 97,399 % |
-| Q5_K_M | 1.808.043.936 | 5,7472 | 0,010614 | 0,009797 | no disponible | no disponible | no disponible |
+| Cuantización | Bytes | bpw | KL media | Wiki KL / top-1 | Chat KL / top-1 | Ítems BF16 conservados |
+|---|---|---|---|---|---|---|
+| BF16 | 5.039.005.120 | 16,0175 | 0,000000 | 0,000000 / 100,000 % | 0,000000 / 100,000 % | 4/4 |
+| Q8_0 (stock) | 2.679.709.600 | 8,5180 | 0,001273 | 0,001249 / 98,172 % | 0,001076 / 98,596 % | 4/4 |
 
-El resto de cuantizaciones (Q5_K_S, Q4_K_M, IQ4_NL, Q4_K_S, Q4_0, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, IQ3_S, Q3_K_S, Q2_K) no tienen sus valores KL y top-1 reflejados en la informacion proporcionada. Las cuantizaciones IQ3_XXS, IQ2_XS, IQ2_S, IQ2_XXS, IQ1_M e IQ1_S aparecen marcadas como "pending" con bpw entre 2,199 y 3,379.
+El resto de cuantizaciones (Q6_K, Q5_K_M, Q4_K_M, etc.) figuran en la model card con sus métricas, pero la información proporcionada se trunca en la tabla de precisión, por lo que no se reproducen aquí sus valores completos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun cuantizacion (tamano de fichero): IQ1_S ~0,69 GB; IQ1_M ~0,73 GB; IQ2_XXS ~0,80 GB; IQ2_XS ~0,86 GB; IQ2_S ~0,92 GB; Q2_K ~1,04 GB; Q3_K_S ~1,19 GB; IQ3_S ~1,19 GB; IQ3_M ~1,22 GB; Q3_K_M ~1,29 GB; Q3_K_L ~1,38 GB; IQ4_XS ~1,43 GB; Q4_0 ~1,49 GB; Q4_K_S ~1,50 GB; IQ4_NL ~1,50 GB; Q4_K_M ~1,56 GB; Q5_K_S ~1,77 GB; Q5_K_M ~1,81 GB; Q6_K ~2,07 GB; Q8_0 ~2,68 GB; BF16 ~5,04 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para cuantizaciones de 4 bits (GTX 1650, RTX 3050, RTX 4060). Para BF16 se recomienda una GPU con 6 GB o mas (RTX 3060, RTX 4060 Ti).
-- Cabe en GPU de consumo: si, en todas las cuantizaciones de 4 bits o inferiores con GPUs de 2 GB o mas; Q8_0 y BF16 requieren 3 GB y 6 GB respectivamente.
-- Opciones de despliegue: llama.cpp (b12847 o superior), Ollama (importando el GGUF), llama-cpp-python y servidores compatibles con endpoints.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El ejemplo oficial usa `-ngl 99` para descargar todas las capas en GPU y `--min-p 0` como parametro de muestreo.
+- VRAM/RAM estimada para inferencia: desde aproximadamente 0,7 GB (IQ1_S) hasta 5,04 GB (BF16). La opción equilibrada MIX-Q4_K_M requiere unos 1,56 GB de memoria.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para Q4_K_M; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobradamente suficientes. El modelo también funciona enteramente en CPU.
+- Cabe en GPU de consumo: sí, en todas las variantes; incluso las cuantizaciones de 2-3 bits caben en iGPU y en sistemas con 4 GB de RAM.
+- Opciones de despliegue: llama.cpp (versión b12847 o superior, según la model card), y por extensión cualquier frontend compatible con GGUF (Ollama, LM Studio, llama-cpp-python, servidores compatibles con endpoints). vLLM y TGI no soportan GGUF de forma nativa, por lo que no se recomiendan para esta versión.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-GGUF (este) | 2,5 B | 32.768 | Apache 2.0 | GGUF | Cuantizaciones validadas con KL frente a BF16 |
-| Qwen2.5-1.5B-Instruct-GGUF | 1,5 B | 32.768 | Apache 2.0 | GGUF | Alternativa de menor tamano de Alibaba |
-| Gemma-2-2B-it-GGUF | 2,6 B | 8.192 | Gemma Terms | GGUF | Contexto menor y licencia mas restrictiva |
-| Phi-3-mini-4K-Instruct-GGUF | 3,8 B | 4.096 | MIT | GGUF | Mayor numero de parametros, contexto mas corto |
+| MiniCPM5-2B-GGUF (esta ficha) | 2,5B | 32.768 | Apache 2.0 | GGUF | Hugging Face |
+| openbmb/MiniCPM5-2B (base) | 2,5B | no disponible | Apache 2.0 | safetensors | Hugging Face |
+| Alternativas de ~2-3B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de rendimiento comparativo entre estos modelos no estan disponibles en la informacion proporcionada.
+No se dispone en la información proporcionada de datos de rendimiento comparativo con otros modelos de tamaño similar (Qwen2.5-3B, Llama-3.2-3B, Gemma-2-2B, etc.), por lo que la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no es posible comparar su calidad frente a otros modelos de forma objetiva con los datos disponibles.
-- El modelo base tiene solo 2,5 B de parametros, lo que limita su capacidad en tareas de razonamiento complejo, matematicas avanzadas y generacion de codigo extenso.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano; se recomienda validacion humana en produccion.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado fuera del ingles sin pruebas propias.
-- Las cuantizaciones por debajo de 4,5 bpw (Q3, Q2, IQ3, IQ2, IQ1) estan marcadas por el autor como "for memory-limited use" y pierden precision de forma significativa; no se recomiendan para produccion.
-- Las cuantizaciones IQ3_XXS, IQ2_XS, IQ2_S, IQ2_XXS, IQ1_M e IQ1_S figuran como "pending", es decir, su validacion de precision no esta completada.
-- Requiere llama.cpp b12847 o superior; versiones anteriores pueden no cargar correctamente los ficheros.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene revisar las condiciones del modelo base openbmb/MiniCPM5-2B por si anaden restricciones adicionales.
+- Sesgos conocidos: no documentados en la información proporcionada; al ser un modelo conversacional de propósito general, es esperable heredar sesgos del corpus de entrenamiento, pero no hay evidencia concreta en esta ficha.
+- Riesgo de alucinación: no cuantificado en la información disponible; los modelos de 2,5B suelen mostrar mayor propensión a la alucinación que modelos de mayor tamaño en tareas de conocimiento factual.
+- Limitaciones de contexto e idioma: el contexto máximo documentado es de 32.768 tokens; los idiomas soportados no están especificados, por lo que conviene validar el comportamiento en castellano antes de usarlo en producción.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de licencia y se indique si se han hecho cambios.
+- Caveats para producción: las cuantizaciones por debajo de 4,5 bits por peso (Q3 y menores) están marcadas explícitamente "for memory-limited use" y no superan el criterio estricto de fidelidad; además, varias variantes (IQ3_XXS, IQ2_XS, IQ2_S, IQ1_M, IQ1_S, IQ2_XXS, IQ2_M) figuran como "pending", es decir, sin validación completa en el momento de la publicación.
+- Dependencia de versión: requiere llama.cpp b12847 o superior; versiones anteriores pueden no cargar correctamente los tensores mixtos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-2B-GGUF
-- Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B/tree/42433e90dad95123ab87729fd7011e7110629556
-- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
+- Repositorio de la herramienta de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Paper referenciado (arXiv 2506.07900): https://arxiv.org/abs/2506.07900
-- Paper referenciado (arXiv 2602.09003): https://arxiv.org/abs/2602.09003
+- Paper referenciado (arXiv:2506.07900): https://arxiv.org/abs/2506.07900
+- Paper referenciado (arXiv:2602.09003): https://arxiv.org/abs/2602.09003

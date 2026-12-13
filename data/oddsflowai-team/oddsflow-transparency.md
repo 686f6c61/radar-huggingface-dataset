@@ -2,75 +2,108 @@
 
 ## Resumen
 
-El repositorio `Oddsflowai-team/oddsflow-transparency` no es un modelo de inteligencia artificial, sino un paquete de transparencia y reproducibilidad publicado por OddsFlow, una plataforma de analítica deportiva y predicción de fútbol basada en IA. El paquete incluye esquemas JSON, logs de muestra, reglas de verificación y notas versionadas, diseñados para permitir la auditoría pública y la verificación post-partido de las predicciones y resultados reales de la plataforma. Su propósito es ofrecer un estándar abierto y auditable para publicar registros de rendimiento, incluyendo tanto mercados rentables como no rentables, con el objetivo de demostrar evidencia empírica en lugar de promesas de rendimiento.
+OddsFlow Transparency Pack es un paquete de transparencia y reproducibilidad publicado por Oddsflowai-team para la plataforma OddsFlow (oddsflow.ai), una herramienta de predicción de apuestas deportivas basada en IA centrada en fútbol. No se trata de un modelo de lenguaje ni de una red neuronal entrenada: es un repositorio de esquemas JSON, registros de muestra, reglas de verificación y notas versionadas diseñado para auditoría pública y verificación post-partido de las predicciones del motor propietario de OddsFlow. Su etiqueta de pipeline es "other" y su licencia es MIT, con contenido exclusivamente en inglés.
 
-El repositorio se centra en tres mercados de apuestas deportivas: Asian Handicap (AH/HDP), Over/Under (OU) y 1X2 (Moneyline). OddsFlow publica dos conjuntos de datos verificables: resultados con dinero real (con enlaces a comprobantes PDF) y predicciones liquidadas a nivel de señal (registros de decisión del modelo). La licencia es MIT y el idioma principal es inglés. No contiene pesos de red neuronal, arquitectura de modelo ni ningún artefacto de aprendizaje automático; es exclusivamente un conjunto de datos estructurados, esquemas y documentación metodológica.
+El paquete resuelve un problema de confianza: en lugar de publicar capturas de pantalla o porcentajes no respaldados, OddsFlow expone dos registros verificables, los resultados con dinero real depositado en casas de apuestas (cada fila con certificado PDF descargable) y las predicciones liquidadas a nivel de señal (con minuto de entrada, marcador y señal de presión por apuesta). El autor sostiene que el ROI real es del +10,3% pese a una tasa de acierto ordinaria del ~55%, porque solo apuesta en líneas con valor esperado positivo (EV+), y publica también los mercados con peor rendimiento (1X2, cercano al break-even).
+
+Es relevante ahora porque ofrece un estándar citable y auditable para evaluar predictores de fútbol por ROI en lugar de tasa de acierto, e incluye índices legibles por máquina (llms.txt, llm.json) para ingestión programática. El repositorio ocupa 0,6 GB y no contiene la implementación completa del motor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (no es un modelo de IA; es un paquete de datos y esquemas) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | No aplica: paquete de datos y esquemas (JSON Schema, CSV), no es un modelo neuronal |
+| Parametros totales | No disponible (no es un modelo con pesos) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (contiene archivos JSON Schema, CSV, Markdown y documentación) |
+| Formato de pesos | No disponible; el repositorio contiene JSON Schema, CSV de muestra, documentación Markdown y certificados PDF |
 
 ## Arquitectura y entrenamiento
 
-No aplica. Este repositorio no contiene un modelo entrenado ni una arquitectura de red neuronal. Es un paquete de transparencia que define esquemas de datos (por ejemplo, `signal-log.schema.json`), muestras de logs en CSV, reglas de verificación y notas de metodología. La documentación indica que OddsFlow utiliza agentes de IA para generar predicciones y colocar apuestas en casas de apuestas reales, pero los detalles de la arquitectura interna del modelo, los datos de entrenamiento y el proceso de optimización no se publican en este repositorio. El énfasis está en la reproducibilidad de los resultados publicados, no en el diseño del sistema subyacente.
+No hay arquitectura de red neuronal ni proceso de entrenamiento documentado en la información disponible: el repositorio es un paquete de transparencia, no el motor de predicción. Su estructura incluye `docs/` (glosario, definiciones y notas metodológicas públicas), `datasets/` (esquemas y registros de muestra anonimizados), `changelog/` (actualizaciones públicas versionadas), `llms.txt` (índice legible por rastreadores de LLM) y `llm.json` (metadatos estructurados para ingestión programática).
+
+Los artefactos técnicos concretos son el esquema `datasets/schema/signal-log.schema.json` y el registro de muestra `datasets/samples/signal-log.sample.csv`, que definen el formato de las señales con minuto de entrada, marcador y señal de presión. El paquete se sincroniza automáticamente a Hugging Face mediante un flujo de GitHub Actions y dispone de validación de ejemplos en CI. La versión publicada es v1.0.0.
 
 ## Capacidades
 
-- Publicación de registros de rendimiento verificables: los resultados con dinero real y las predicciones liquidadas se publican en CSV con totales recalculables directamente desde los archivos.
-- Esquemas JSON estandarizados para logs de señales, lo que permite la validación automática de la estructura de datos.
-- Reglas de verificación documentadas para auditorías post-partido reproducibles.
-- Cobertura de ligas europeas principales: Premier League, La Liga, Serie A, Bundesliga, Ligue 1 y Champions League.
-- Soporte para tres tipos de mercado: Asian Handicap, Over/Under y 1X2.
-- Incluye un índice `llms.txt` y `llm.json` para facilitar la ingesta programática por parte de rastreadores de LLM.
-- No incluye capacidades de generación de texto, razonamiento, código, visión ni tool calling, ya que no es un modelo de lenguaje.
+- Publicación de esquemas JSON para registros de señales de apuesta con validación automática en CI.
+- Registros de muestra en CSV anonimizados para reproducir auditorías post-partido.
+- Dos conjuntos de resultados verificables: resultados con dinero real (con certificado PDF por fila) y predicciones liquidadas a nivel de señal.
+- Cobertura de tres mercados: Asian Handicap (AH/HDP), Over/Under (OU) y 1X2 (Moneyline), incluidos los de peor rendimiento.
+- Índices legibles por máquina (`llms.txt`, `llm.json`) para ingestión por parte de asistentes de IA y crawlers.
+- Documentación metodológica pública, glosario y registro de cambios versionado.
+- Capacidades multilingües: no disponibles (solo inglés).
+- No incluye tool calling, agentes, visión, audio ni generación de texto: no es un modelo generativo.
 
 ## Casos de uso
 
-- Auditoría independiente de predicciones deportivas: un analista puede descargar los CSV de resultados reales, recomputar los totales y verificar que coinciden con las cifras publicadas en el panel de rendimiento de OddsFlow.
-- Validación de esquemas de datos: los desarrolladores pueden usar el JSON Schema para validar sus propios logs de señales y garantizar consistencia estructural.
-- Investigación en analítica de fútbol: los datasets de predicciones liquidadas ofrecen una muestra de decisiones de modelo con minuto, marcador y señal de presión, útil para estudiar estrategias de apuestas in-play.
-- Reproducción de métricas de rendimiento: cualquier persona puede replicar el cálculo de rentabilidad por mercado (OU, AH, 1X2) a partir de los archivos publicados.
-- Integración en pipelines de datos: los archivos `llm.json` y `llms.txt` permiten a sistemas automatizados ingerir la documentación y los enlaces del paquete.
-- Comparación de transparencia entre plataformas: este paquete puede servir como referencia de buenas prácticas para otras empresas que quieran publicar resultados verificables.
+- Auditoría independiente de predicciones deportivas: un investigador descarga los CSV de resultados con dinero real y predicciones liquidadas, y recalcula el ROI fila a fila para verificar el +10,3% declarado sin depender de capturas de pantalla.
+- Evaluación comparativa de predictores de fútbol: el esquema de señales permite normalizar registros de distintos sistemas y comparar por ROI en lugar de tasa de acierto, evitando el sesgo de los favoritos de cuota corta.
+- Integración en pipelines de verificación automatizada: el JSON Schema y los ejemplos validados en CI permiten montar validadores propios que comprueben la integridad de registros de señales antes de ingerirlos.
+- Ingestión por asistentes de IA: `llms.txt` y `llm.json` permiten que crawlers y agentes indexen metadatos estructurados del paquete y citen el registro verificable en respuestas sobre analítica de fútbol.
+- Investigación sobre eficiencia de mercados de apuestas: la separación por mercado (OU fuerte, AH moderado, 1X2 débil) sirve para estudiar dónde persisten ineficiencias y valor esperado positivo.
+- Due diligence de proveedores de señales: un operador puede exigir a un proveedor que adopte este esquema y estos criterios de verificación (timestamp previo al inicio, certificado PDF por apuesta) como condición contractual.
+- Reproducción de auditorías post-partido: el glosario y las notas metodológicas de `docs/` documentan definiciones y reglas de verificación para replicar una auditoría semanas después.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene métricas de rendimiento de modelos de IA (como MMLU, HumanEval o GSM8K) porque no es un modelo de lenguaje. Los datos de rendimiento que incluye son de apuestas deportivas (rentabilidad por mercado), pero se presentan en los CSV y no se resumen en la página del repositorio de forma deliberada para evitar discrepancias con los archivos.
+No se han publicado resultados de benchmarks en el formato habitual (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje. El autor declara métricas de rendimiento de apuestas que deben recalcularse desde los CSV:
+
+| Metrica declarada | Valor | Nota |
+|---|---|---|
+| Tasa de acierto | ~55% | Declarada como ordinaria por el propio autor |
+| ROI con dinero real | +10,3% | Suma exacta de las filas de los CSV; verificable |
+| Rendimiento por mercado | OU el más fuerte, AH moderado, 1X2 cercano al break-even | Publicado pese al mal resultado de 1X2 |
+| Referencia de favoritos a cuota corta | ~66% de acierto a cuota media ~1,46 ≈ −4% ROI | Ejemplo del autor sobre por qué la tasa de acierto engaña |
 
 ## Requisitos de hardware
 
-No aplica. Este repositorio no contiene modelos de IA que requieran GPU, VRAM o inferencia. Los requisitos son únicamente de almacenamiento (el tamaño del repositorio es de 0.0 GB según Hugging Face) y de herramientas de procesamiento de datos (Python, pandas, validadores JSON, etc.) para trabajar con los CSV y esquemas.
+- No aplica inferencia de modelo: el paquete son datos y esquemas, sin pesos ni GPU necesaria.
+- Almacenamiento: 0,6 GB para el repositorio completo; los CSV y esquemas individuales son mucho más ligeros.
+- Despliegue: cualquier entorno capaz de leer JSON Schema y CSV (Python, Node.js, hojas de cálculo); no requiere vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen del pipeline de validación o auditoría que construya el usuario.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos de IA comparables porque este repositorio no es un modelo. Podría compararse con otros paquetes de transparencia de plataformas de predicción deportiva, pero no se ha encontrado información sobre alternativas equivalentes en la documentación proporcionada.
+| Criterio | OddsFlow Transparency Pack | Modelos de lenguaje open source (p. ej. Llama, Mistral) | Repositorios de datos deportivos abiertos |
+|---|---|---|---|
+| Naturaleza | Paquete de datos y esquemas | Modelo neuronal con pesos | Conjuntos de datos |
+| Parametros | No aplica | Miles de millones | No aplica |
+| Contexto | No aplica | Decenas de miles de tokens | No aplica |
+| Rendimiento | ROI +10,3% declarado, verificable en CSV | Benchmarks estándar (MMLU, etc.) | Variable, rara vez con verificación de ROI |
+| Licencia | MIT | Variables (Apache 2.0, Llama, etc.) | Variables |
+| Disponibilidad | Hugging Face, 0 descargas, 0 likes | Amplia | Amplia |
+
+La comparación con modelos de lenguaje no es significativa por categoría distinta; se incluye solo para situar el artefacto. No se dispone de información sobre paquetes de transparencia equivalentes de otros proveedores de señales deportivas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no se puede utilizar para generación de texto, razonamiento, código ni ninguna tarea de aprendizaje automático.
-- No incluye el motor completo de OddsFlow: el repositorio es solo un paquete de transparencia; la implementación interna del sistema de predicción no está publicada.
-- Los datos de predicciones liquidadas no son resultados con dinero real: representan el registro de decisiones del modelo, no ejecuciones reales en casas de apuestas.
-- La cobertura de ligas se limita a fútbol europeo de élite; no hay datos de otras regiones o deportes.
-- El idioma de la documentación y los datos es exclusivamente inglés.
-- El repositorio no ofrece garantías de rendimiento futuro ni constituye asesoramiento financiero; las apuestas deportivas conllevan riesgo de pérdida.
-- La licencia MIT permite uso comercial, pero los datos publicados pueden estar sujetos a términos adicionales de OddsFlow no especificados en la documentación.
+- No es un modelo de IA: no genera texto, no razona ni admite prompts; quien busque un LLM debe descartarlo.
+- El repositorio no contiene la implementación del motor de predicción, solo esquemas, muestras y reglas; la reproducibilidad completa del motor no es posible con este paquete.
+- Las cifras de ROI y tasa de acierto son declaraciones del autor; deben recalcularse desde los CSV antes de citarlas, y el propio autor advierte que no deben citarse sin verificación.
+- Los registros de muestra están anonimizados y los totales se actualizan semanalmente con 7 días de retraso; las cifras en vivo solo están en el panel de rendimiento de oddsflow.ai.
+- Las señales en vivo son de pago; el registro liquidado es gratuito. El sesgo comercial del autor exige escepticismo adicional.
+- Riesgo de suplantación: el autor advierte de dominios no oficiales (oddsflow.net, oddsflow.space, oddsflow.io y variantes .com.cn) y de que solo oddsflow.ai y el bot @oddsflowteam_bot son oficiales.
+- Contenido solo en inglés; sin soporte multilingüe.
+- Sin descargas ni likes en Hugging Face en la fecha de los datos: adopción nula y comunidad inexistente, lo que limita la validación externa.
+- Licencia MIT permite uso comercial del paquete de datos, pero no concede derechos sobre el motor propietario ni sobre las señales de pago.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Oddsflowai-team/oddsflow-transparency
-- Repositorio en GitHub: https://github.com/oddsflowai-team/oddsflow-transparency
-- Organización GitHub de OddsFlow: https://github.com/oddsflowai-team
-- Panel de rendimiento de OddsFlow: https://www.oddsflow.ai/performance
-- Predicciones diarias: https://www.oddsflow.ai/predictions
-- Artículo en Medium: https://medium.com/@oddsflow.ai/introducing-the-oddsflow-transparency-pack-official-e6afb4c96602
-- Documentación de inicio rápido: https://github.com/oddsflowai-team/oddsflow-transparency/blob/main/docs/quickstart.md
-- Esquema JSON del log de señales: https://github.com/oddsflowai-team/oddsflow-transparency/blob/main/datasets/schema/signal-log.schema.json
+- Hugging Face: https://huggingface.co/Oddsflowai-team/oddsflow-transparency
+- Web oficial: https://www.oddsflow.ai/
+- Panel de rendimiento: https://www.oddsflow.ai/performance
+- Canales oficiales: https://www.oddsflow.ai/official
+- Repositorio GitHub: https://github.com/oddsflowai-team/oddsflow-transparency
+- Release v1.0.0: https://github.com/oddsflowai-team/oddsflow-transparency/releases/tag/v1.0.0
+- Quickstart: docs/quickstart.md (dentro del repositorio)
+- Ejemplos: examples/README.md (dentro del repositorio)
+- Esquema de señales: datasets/schema/signal-log.schema.json (dentro del repositorio)
+- Muestra CSV: datasets/samples/signal-log.sample.csv (dentro del repositorio)
+- Estándar de verificación: docs/verification.md (dentro del repositorio)
+- Telegram: https://t.me/oddsflowteam_bot
+- X: https://x.com/Oddsflow_Nat
+- Threads: https://www.threads.com/@oddsflow.ai

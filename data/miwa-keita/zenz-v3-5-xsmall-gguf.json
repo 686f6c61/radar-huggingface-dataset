@@ -5,9 +5,9 @@
   "author": "Miwa-Keita",
   "url": "https://huggingface.co/Miwa-Keita/zenz-v3.5-xsmall-gguf",
   "created_at": "2026-12-11T14:59:25.000Z",
-  "updated_at": "2026-12-12T07:48:58.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-12T08:40:16.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -19,6 +19,7 @@
     "ja",
     "base_model:Miwa-Keita/zenz-v3.5-xsmall",
     "base_model:quantized:Miwa-Keita/zenz-v3.5-xsmall",
+    "license:cc-by-sa-4.0",
     "endpoints_compatible",
     "region:us"
   ],

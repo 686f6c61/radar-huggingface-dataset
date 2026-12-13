@@ -2,87 +2,97 @@
 
 ## Resumen
 
-AFFECTOR-ARC es un repositorio de reproduccion experimental publicado por el usuario will-taggart en Hugging Face. No contiene pesos de modelo, ni un checkpoint afinado, ni un adaptador PEFT: es un conjunto de scripts (runner, script de setup, job de Slurm y un pasaje de ejemplo) para ejecutar el motor AFFECTOR sobre el checkpoint upstream Qwen3.5-0.8B en el cluster TinkerCliffs del ARC de Virginia Tech. Su proposito es reproducir en CUDA una tecnica de activation steering orientada a modular la valencia emocional de las generaciones.
+AFFECTOR-ARC es un proyecto de investigación de *activation steering* desarrollado por will-taggart en colaboración con Virginia Tech ARC. No se trata de un modelo de lenguaje entrenado desde cero, sino de un motor de reescritura de texto que manipula las activaciones internas de un modelo base (Qwen3.5-0.8B) para modificar la "forma emocional" de un documento: valencia, dirección e intensidad. El repositorio incluye el código fuente del motor, controles de línea de comandos, scripts de configuración y pruebas de humo para Slurm en nodos CUDA del clúster ARC.
 
-El repositorio aplica una intervencion sobre los estados ocultos (hidden states) del modelo en tiempo de inferencia, recalibrando una "base emocional" en GPU y comparando cinco condiciones de generacion: baseline, fuerza cero, valencia positiva, valencia negativa y baseline restaurado. Se trata de un experimento de un unico pasaje, no de un servidor conversacional, y el propio autor advierte que no establece control emocional fiable ni preservacion semantica.
+El proyecto es relevante porque propone una aproximación práctica y reproducible al control de estilo mediante desplazamientos de activaciones en lugar de fine-tuning o prompting. El usuario puede especificar parámetros como la fuerza del desplazamiento, el presupuesto de magnitud y la inercia, y el motor aplica estas coordenadas a los estados ocultos durante la generación. Incluye además un cliente de escritorio nativo para macOS 15+ (Apple Silicon), firmado y notarizado por Apple, que actúa como interfaz gráfica del sistema.
 
-Su relevancia es acotada y de caracter investigador: sirve como punto de partida reproducible para quienes quieran explorar tecnicas de steering sobre modelos pequenos (0,8B parametros) en infraestructura HPC con CUDA, y documenta explicitamente sus limitaciones y el alcance de la validacion realizada.
+El repositorio tiene un tamaño de 0,1 GB, no expone pipeline de inferencia en Hugging Face y está etiquetado como investigación. Los pesos del modelo base no se distribuyen en este repositorio: se descargan por separado en una revisión fijada dentro del clúster ARC, y la inferencia GPU se ejecuta en nodos de cómputo asignados, no en local.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no define arquitectura propia; aplica intervencion sobre estados ocultos de Qwen3.5-0.8B en inferencia) |
-| Parametros totales | No disponible para AFFECTOR-ARC; el checkpoint upstream referenciado es Qwen3.5-0.8B (0,8B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Motor de activation steering sobre Qwen3.5-0.8B (transformer decoder-only) |
+| Parámetros totales | No disponible (modelo base Qwen3.5-0.8B: aproximadamente 0,8 mil millones) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | No disponible para el repositorio; el motor AFFECTOR upstream conserva su licencia (commit 628c534a92229d86ec9f09b8310ac6fe5d14ec9e) y los pesos de Qwen conservan su licencia upstream |
-| Formato de pesos | No redistribuye pesos; el runner descarga el checkpoint upstream Qwen3.5-0.8B fijado (pinned) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (los pesos se descargan por separado en el clúster ARC; el repositorio contiene código fuente, paper y cliente macOS) |
 
 ## Arquitectura y entrenamiento
 
-AFFECTOR-ARC no entrena ni publica un modelo. El componente tecnico es el motor AFFECTOR, que implementa una intervencion sobre los estados ocultos del transformer subyacente (Qwen3.5-0.8B) en tiempo de inferencia, siguiendo el paradigma de activation steering. El runner recalibra una base emocional sobre CUDA y genera texto bajo cinco condiciones controladas (baseline, fuerza cero, valencia positiva, valencia negativa y baseline restaurado) para un unico pasaje de ejemplo.
+AFFECTOR-ARC no entrena un modelo nuevo. Es un motor de inferencia que intercepta y modifica los estados ocultos de Qwen3.5-0.8B mediante *hooks* de PyTorch durante la generación. Las coordenadas de una "geometría emocional" importada (valencia en el eje X de −1 a +1, dirección en el eje Y de −1 a +1 e intensidad de 0 a 1) se aplican directamente a los estados ocultos, no se insertan en el prompt de reescritura. El proceso de calibración se realiza de nuevo en CUDA en cada ejecución.
 
-No se dispone de informacion sobre volumen de datos de entrenamiento, composicion del dataset, ni sobre etapas de RLHF o DPO, ya que no hay entrenamiento implicado en este repositorio. La innovacion tecnica declarada es la reproducibilidad del pipeline de steering en un cluster HPC con Slurm y CUDA. El autor reporta que el 12 de noviembre de 2026 se completo una ejecucion en el nodo `tc-dgx005` del ARC, finalizando con `Completed CUDA checks: runs/first-test.json`, lo que indica que las aserciones del runner pasaron; sin embargo, el JSON de resultados y el texto generado no fueron inspeccionados ni incluidos. Transformers reporto fallbacks a kernels de referencia por ausencia de `causal_conv1d` y `flash-linear-attention`, aunque la ejecucion termino correctamente. La eficacia emocional y la fidelidad semantica quedan sin evaluar.
+El motor procesa el documento en fragmentos conscientes de las frases de hasta aproximadamente 700 caracteres, con un objetivo de longitud original y un techo del 125 % de caracteres por párrafo original, arrastrando el margen no usado dentro de ese mismo párrafo. La detención en límites de frase comienza al 85 % de la longitud del fragmento de entrada y se amplía con un margen de seguridad de tokens hasta un máximo de 2.048. Los controles de activación incluyen `--strength` (escala del desplazamiento, por defecto 0,12), `--budget` (RMS máximo del desplazamiento relativo al RMS del estado oculto, por defecto 0,2), `--inertia` (peso del desplazamiento previo durante la generación, por defecto 0,2), `--axis-top-k` (número de ejes emocionales retenidos, por defecto 3), `--axis-mass` (magnitud acumulada de ejes retenida, por defecto 1) y `--axis-temperature` (exponente de control de magnitud de ejes, por defecto 1). La decodificación usa temperatura 0 (greedy) por defecto, con top-p 0,95 y top-k 40, que quedan inactivos a temperatura 0.
+
+El repositorio incluye cuatro perfiles de prompt (Minimal, Restrained, Balanced y Creative), con Restrained como predeterminado. Los valores extremos de strength, budget e inertia pueden provocar fallos de generación, y el motor nunca reduce ni reintenta silenciosamente los valores solicitados. Un fallo en un fragmento no detiene los fragmentos posteriores: se conserva el fragmento original y se marca en el informe. El motor incluye guardas de repetición y límites de tiempo (120 segundos por generación por defecto) para detener generaciones desbocadas.
 
 ## Capacidades
 
-- Generacion de texto condicionada por intervencion en estados ocultos: el runner produce generaciones bajo cinco condiciones de valencia (baseline, fuerza cero, positiva, negativa y baseline restaurado) para un unico pasaje.
-- Recalibracion de la base emocional en CUDA: el pipeline calcula la base de steering en GPU antes de generar.
-- Ejecucion reproducible en HPC: incluye script de setup, job de Slurm y runner para el cluster TinkerCliffs.
-- Descarga de checkpoint fijado: obtiene una version concreta del checkpoint upstream Qwen3.5-0.8B, lo que favorece la reproducibilidad.
-- No soporta tool calling ni function calling segun la informacion disponible.
-- No soporta agentes ni razonamiento multi-paso segun la informacion disponible.
-- Capacidades multilingues limitadas al ingles declarado.
-- No incluye modo thinking, vision ni audio.
-- No es un servidor conversacional: procesa un unico pasaje, no dialogos multi-turno.
+- Reescritura de documentos con control de forma emocional mediante desplazamiento de activaciones sobre Qwen3.5-0.8B.
+- Modos de prompt predefinidos: Minimal, Restrained (predeterminado), Balanced y Creative.
+- Procesamiento por fragmentos conscientes de frases de hasta aproximadamente 700 caracteres con preservación de longitud (techo del 125 % por párrafo).
+- Detención en límites de frase con margen de seguridad de tokens ampliable hasta 2.048 tokens.
+- Guardas de repetición y límites de tiempo configurables para evitar generaciones desbocadas.
+- Modo smoke para verificación de equivalencia texto/token a fuerza cero, inyecciones no nulas, restauración normal de hooks, restauración de texto base y gradientes de parámetros desactivados.
+- Cliente de escritorio nativo para macOS 15+ (Apple Silicon) con previsualización 3D de la forma emocional (valencia, dirección e intensidad), rejilla de suelo y aristas de caja, rotación de vista y restauración de orientación con doble clic.
+- Explorador y editor de ficheros ARC en el cliente de escritorio, además de generación de geometría a partir del texto fuente.
+- Control por línea de comandos con salida incremental a un informe JSON y su fichero `.txt` correspondiente.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de activation steering: un investigador puede clonar el repositorio, ejecutar el job de Slurm en TinkerCliffs y obtener las cinco condiciones de generacion para verificar el comportamiento del motor AFFECTOR sobre Qwen3.5-0.8B.
-- Validacion de pipelines de intervencion en estados ocultos en CUDA: el runner sirve como plantilla para comprobar que la recalibracion de la base emocional se ejecuta correctamente en GPU antes de escalar a experimentos mayores.
-- Docencia e introduccion a tecnicas de steering: al ser un experimento de un unico pasaje con pasos documentados (setup, ejecucion, validacion), resulta adecuado para que estudiantes reproduzcan el flujo completo en infraestructura HPC.
-- Benchmarking de infraestructura HPC: el job de Slurm y las aserciones del runner permiten medir si un nodo concreto (por ejemplo, `tc-dgx005`) ejecuta correctamente el pipeline, incluyendo la deteccion de dependencias opcionales ausentes como `causal_conv1d` y `flash-linear-attention`.
-- Base para extensiones de investigacion: el codigo puede adaptarse para probar otras direcciones de steering, otras intensidades o modelos subyacentes distintos, partiendo del runner existente.
-- Auditoria de limitaciones en publicaciones: el repositorio documenta explicitamente el alcance de la validacion (solo aserciones del runner, sin evaluacion de eficacia emocional ni fidelidad semantica), lo que sirve como ejemplo de reporte honesto de resultados parciales.
+- Reescritura editorial con control de tono: el motor permite transformar un documento hacia una valencia más positiva o negativa con una intensidad concreta, usando los perfiles Restrained o Balanced para ajustar el grado de intervención sin reentrenar el modelo.
+- Investigación en interpretabilidad y steering: los parámetros `--axis-top-k`, `--axis-mass` y `--axis-temperature` permiten estudiar qué ejes emocionales concentran la magnitud del desplazamiento y cómo afecta cada uno al texto generado.
+- Preprocesado de corpus para análisis de sentimiento: se puede reescribir un conjunto de documentos hacia una forma emocional controlada para generar variantes con valencia conocida y entrenar o evaluar clasificadores con datos aumentados.
+- Prototipado de interfaces creativas: el cliente macOS con previsualización 3D permite a diseñadores explorar visualmente el espacio valencia-dirección-intensidad y ajustar la geometría antes de lanzar un trabajo remoto.
+- Docencia y experimentación en clústeres académicos: el script de configuración, el test de humo de Slurm y el modo smoke facilitan reproducir el entorno en nodos CUDA asignados y verificar la integridad del motor antes de ejecutar reescrituras.
+- Automatización por lotes de reescritura estilística: la CLI con salida incremental a JSON y `.txt` permite procesar documentos de forma desatendida dentro de una asignación GPU, con límites de tiempo y guardas de repetición que evitan ejecuciones runaway.
+- Auditoría de robustez del motor: el modo smoke comprueba equivalencia a fuerza cero, inyecciones no nulas y restauración de hooks, útil como test de regresión en CI antes de desplegar cambios en el motor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la ejecucion finalizo con las comprobaciones CUDA superadas (`Completed CUDA checks: runs/first-test.json`), pero el JSON de resultados y el texto generado no fueron inspeccionados ni incluidos, y la eficacia emocional y la fidelidad semantica quedan sin evaluar.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta que siete pruebas de política de CPU y comprobaciones de sintaxis de Python y shell pasaron para esta actualización, y que el modo smoke verifica equivalencia texto/token a fuerza cero, inyecciones no nulas, restauración normal de hooks, restauración de texto base y gradientes de parámetros desactivados. No se aportan métricas de calidad de reescritura, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al operar sobre un checkpoint de 0,8B parametros, la inferencia en precision completa requeriria del orden de unos pocos GB, aunque el repositorio no publica cifras.
-- GPU recomendadas: el autor reporta ejecucion en el nodo `tc-dgx005` del cluster TinkerCliffs (ARC, Virginia Tech), con soporte CUDA; no se especifica el modelo exacto de GPU.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: el repositorio proporciona un runner propio, script de setup y job de Slurm; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Dependencias opcionales: `causal_conv1d` y `flash-linear-attention` no estaban presentes en la ejecucion reportada, lo que provoco fallbacks a kernels de referencia de Transformers.
+- Inferencia GPU en nodos de cómputo asignados del clúster Virginia Tech ARC; el cliente de escritorio no ejecuta inferencia local.
+- El cliente de escritorio requiere macOS 15+ sobre Apple Silicon (firmado por Developer ID y notarizado por Apple, build 2026112202 del 22 de noviembre de 2026).
+- Se requiere cuenta ARC y acceso SSH para usar el cliente de escritorio; los pesos del modelo se obtienen en ARC, separados de la descarga de escritorio.
+- El motor usa CUDA y PyTorch; la calibración se realiza de nuevo en CUDA en cada ejecución.
+- Despliegue mediante `python run_arc.py` dentro de una asignación GPU o mediante `sbatch --account=YOUR_ALLOCATION smoke.sbatch` para el test de humo de Slurm.
+- No se especifican VRAM mínima, GPU recomendadas, latencia ni throughput en la información disponible.
+- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-No disponible. AFFECTOR-ARC no es un modelo con pesos propios, sino un repositorio de reproduccion de una tecnica de steering sobre Qwen3.5-0.8B, por lo que no procede una comparacion directa con modelos de la misma categoria.
+No disponible. AFFECTOR-ARC no es un modelo de lenguaje comparable por parámetros o benchmarks, sino un motor de activation steering sobre Qwen3.5-0.8B. La información proporcionada no incluye alternativas comparables de la misma categoría ni datos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No contiene pesos de modelo, checkpoint afinado ni adaptador PEFT; depende de la descarga del checkpoint upstream Qwen3.5-0.8B.
-- Es un experimento de un unico pasaje, no un servidor conversacional ni un sistema listo para produccion.
-- El autor declara explicitamente que no establece control emocional fiable ni preservacion semantica.
-- La eficacia emocional y la fidelidad semantica no han sido evaluadas.
-- El JSON de resultados y el texto generado de la ejecucion reportada no fueron inspeccionados ni incluidos en el repositorio.
-- Ausencia de `causal_conv1d` y `flash-linear-attention` provoca fallbacks a kernels de referencia, con posible impacto en rendimiento no cuantificado.
-- Solo se declara soporte de ingles.
-- Licencia del repositorio no disponible; el motor AFFECTOR upstream y los pesos de Qwen conservan sus licencias respectivas, que deben verificarse antes de cualquier uso comercial.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplicables al modelo subyacente Qwen3.5-0.8B.
-- Cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- Los valores extremos de `--strength`, `--budget` y `--inertia` pueden provocar fallos de generación; el motor no reduce ni reintenta silenciosamente los valores solicitados.
+- El motor no reanuda informes previos: cada ejecución debe usar un nombre de salida distinto.
+- El modo smoke no aplica la recuperación de longitud de documento, por lo que sus comprobaciones de equivalencia comparan generaciones en bruto.
+- El modo rewrite con guardas de repetición y topes de documento es opt-in; el modo smoke sigue siendo el predeterminado por compatibilidad.
+- Solo se declara soporte de inglés (`en`); no se documentan capacidades multilingües.
+- La licencia no está disponible, por lo que no puede confirmarse el uso comercial.
+- No se distribuyen pesos en el repositorio; la inferencia depende de acceso a la infraestructura ARC y de una revisión fijada del modelo base.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere un proyecto de investigación incipiente sin validación externa publicada.
+- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de calidad de la reescritura.
+- El cliente de escritorio está limitado a macOS 15+ en Apple Silicon; no se mencionan builds para Linux o Windows.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/will-taggart/AFFECTOR-ARC
-- Informe tecnico y revision de literatura (referenciado en la model card): TECHNICAL_REPORT.md dentro del repositorio
-- Instrucciones de setup, ejecucion, alcance de validacion y limitaciones: README.txt dentro del repositorio
-- Motor AFFECTOR upstream: https://github.com/FL2744/AFFECTOR
-- Commit fijado del motor upstream: 628c534a92229d86ec9f09b8310ac6fe5d14ec9e
-- Checkpoint upstream Qwen3.5-0.8B: no se proporciona URL directa en la informacion disponible
+- [Hugging Face: will-taggart/AFFECTOR-ARC](https://huggingface.co/will-taggart/AFFECTOR-ARC)
+- [Paper técnico (PDF)](https://huggingface.co/will-taggart/AFFECTOR-ARC/resolve/main/paper/AFFECTOR-ARC.pdf?download=true)
+- [Fuente LaTeX del paper](https://huggingface.co/will-taggart/AFFECTOR-ARC/blob/main/paper/AFFECTOR-ARC.tex)
+- [ZIP completo del código fuente del paper](https://huggingface.co/will-taggart/AFFECTOR-ARC/resolve/main/paper/AFFECTOR-ARC-source.zip?download=true)
+- [Paper en Markdown](https://huggingface.co/will-taggart/AFFECTOR-ARC/blob/main/paper/TECHNICAL_PAPER.md)
+- [Figuras y fuente del paper](https://huggingface.co/will-taggart/AFFECTOR-ARC/tree/main/paper)
+- [Descarga del cliente macOS (Apple Silicon)](https://huggingface.co/will-taggart/AFFECTOR-ARC/resolve/main/macos/AFFECTOR-ARC-macOS15.zip?download=true)
+- [Estado de la release de Apple](https://huggingface.co/will-taggart/AFFECTOR-ARC/blob/main/RELEASE_STATUS.md)
+- [Sumas de verificación SHA256](https://huggingface.co/will-taggart/AFFECTOR-ARC/blob/main/SHA256SUMS.txt)
+- [Fuente del cliente de escritorio](https://huggingface.co/will-taggart/AFFECTOR-ARC/blob/main/macos/AFFECTOR-ARC-Desktop-source.zip)
+- [Manifiesto del motor (ENGINE_MANIFEST.json)](https://huggingface.co/will-taggart/AFFECTOR-ARC/blob/main/ENGINE_MANIFEST.json)

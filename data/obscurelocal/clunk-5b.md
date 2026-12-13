@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Clunk-5b es un modelo de lenguaje publicado en Hugging Face por el usuario ObscureLocal bajo licencia CC0-1.0. Por el nombre se infiere que se trata de un modelo de aproximadamente 5.000 millones de parametros, aunque la model card no confirma ni el tamano exacto ni la arquitectura. El unico dato tecnico verificable en la informacion disponible es que el entrenamiento habria utilizado el dataset HuggingFaceFW/fineweb, un corpus web a gran escala ampliamente empleado para preentrenamiento.
+Clunk-5b es un modelo de lenguaje experimental con arquitectura de mezcla de expertos (MoE) desarrollado por el usuario ObscureLocal. Segun la model card, fue preentrenado desde cero integramente en una unica estacion de trabajo NVIDIA DGX Spark, lo que lo convierte, segun su autor, en el mayor modelo publico por numero total de parametros entrenado en ese hardware a fecha de diciembre de 2026. El objetivo declarado no es competir en rendimiento con modelos de produccion, sino explorar los limites practicos del preentrenamiento local bajo restricciones severas de computo y memoria.
 
-La relevancia de este modelo en el ecosistema open source es, a fecha de la informacion disponible, muy limitada: cuenta con 0 descargas y 1 like, y la model card practicamente no aporta especificaciones. No se documentan arquitectura, longitud de contexto, tokenizador, datos de entrenamiento mas alla del dataset citado, ni resultados de evaluacion. Tampoco se indica el pipeline de la tarea.
+La arquitectura combina 512 expertos con activacion de 2 por operacion de enrutamiento (ratio de activacion del 0,39 por ciento) y un mecanismo de secuencias basado en Gated DeltaNet con 12 capas. El entrenamiento utilizo 375 GB del dataset FineWeb en precision mixta (router en FP32, embeddings en BF16, pesos en NVFP4) con descenso de gradiente estocastico sin optimizador separado, consumiendo 710,3 horas de GB10 y un pico de memoria de 72,73 GiB.
 
-En la practica, Clunk-5b debe tratarse como un modelo sin validar. Cualquier evaluacion seria requeriria descargar los pesos, inspeccionar la configuracion (config.json) y ejecutar pruebas propias, ya que la informacion publicada no permite determinar su calidad, sus capacidades reales ni su idoneidad para produccion.
+Es relevante como caso de estudio de eficiencia: demuestra que es posible preentrenar un MoE de miles de millones de parametros en hardware de escritorio profesional, aunque con un presupuesto de computo muy limitado que condiciona sus capacidades reales. Los pesos reales en safetensors suman 2.885.938.357 parametros, por debajo de los 5 mil millones que anuncia la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~5B, sin confirmar) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Mezcla de expertos (MoE) con Gated DeltaNet, 12 capas DeltaNet |
+| Parametros totales | 2.885.938.357 (safetensors); la model card declara 5 mil millones |
+| Parametros activos | 2 expertos de 512 por operacion de enrutamiento (ratio del 0,39 por ciento) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | Pesos entrenados en NVFP4; tag de 8-bit en el repositorio; no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
-| Licencia | CC0-1.0 |
-| Formato de pesos | no disponible |
+| Licencia | CC0-1.0 (dominio publico) |
+| Formato de pesos | safetensors con codigo personalizado (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo Mixture of Experts, una arquitectura hibrida o cualquier otra variante, ni detalla el tokenizador, la funcion de activacion, el esquema de atencion o la estrategia de posicionamiento.
+El modelo emplea una arquitectura MoE con 512 expertos y enrutamiento disperso que activa 2 expertos por operacion, lo que resulta en un ratio de activacion del 0,39 por ciento. El modelado de secuencias se apoya en Gated DeltaNet (referencia arXiv 2412.06464), un mecanismo de atencion lineal con compuertas del que se incluyen 12 capas. Esta combinacion busca reducir el coste computacional tanto en el enrutamiento como en el procesamiento de secuencias largas.
 
-Respecto al entrenamiento, el unico dato disponible es el uso del dataset HuggingFaceFW/fineweb. No se indica el numero de tokens procesados, la composicion o filtrado del corpus, si hubo fases de ajuste supervisado, RLHF o DPO, ni si se aplicaron tecnicas como decodificacion especulativa o atencion lineal. Tampoco se documenta el hardware empleado ni la duracion del entrenamiento.
+El entrenamiento se realizo en una sola NVIDIA DGX Spark con 375 GB de FineWeb como unico corpus. La precision fue mixta: router en FP32, embeddings en BF16 y pesos en NVFP4. Las actualizaciones de parametros usaron SGD sin optimizador separado (sin AdamW ni similares), una eleccion coherente con la restriccion de memoria. El consumo total fue de 710,3 horas de GB10 con un pico de 72,73 GiB. No se documentan fases de RLHF, DPO ni ajuste fino supervisado, ni el numero de tokens procesados.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por el autor; no hay ejemplos ni evaluaciones publicadas.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; los idiomas no estan declarados.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Alineacion y seguridad: no se documenta ningun proceso de alineacion.
+- Generacion de texto autoregresiva basica, derivada del preentrenamiento sobre FineWeb.
+- Razonamiento y conocimiento general limitados por el escaso presupuesto de entrenamiento (710,3 horas en un solo dispositivo).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues no disponibles; el corpus FineWeb es predominantemente en ingles.
+- No se documentan modos especiales (thinking, vision, audio).
+- El repositorio requiere codigo personalizado (custom_code) para cargar la arquitectura.
 
 ## Casos de uso
 
-Dado que no hay informacion sobre capacidades ni evaluaciones, los casos de uso son hipoteticos y requeririan validacion previa:
-
-- Experimentacion e investigacion: serviria como base para estudiar el efecto del preentrenamiento sobre fineweb en un modelo de escala media, siempre que se auditen primero los pesos y la configuracion.
-- Fine-tuning academico: al estar bajo CC0-1.0, podria ajustarse para tareas concretas en entornos de investigacion sin restricciones de licencia, previa verificacion de su calidad base.
-- Pruebas de pipelines de entrenamiento: util como sujeto de prueba en infraestructura de entrenamiento distribuido o de evaluacion automatizada.
-- Benchmarking interno de herramientas de inferencia: podria emplearse para medir el rendimiento de vLLM, llama.cpp u otros motores con un modelo de ~5B, si bien la falta de formato de pesos documentado obliga a inspeccionar los ficheros.
-- Educacion: como ejemplo practico de modelo publicado con documentacion minima, util para ensenar buenas practicas de model cards.
-- No recomendado para produccion: atencion al cliente, generacion de codigo, agentes o cualquier aplicacion con usuarios finales, dada la ausencia total de evaluaciones y de garantias de calidad.
+- Investigacion sobre eficiencia de preentrenamiento: sirve como referencia reproducible para estudiar que rendimiento se obtiene con 710,3 horas de GB10 y 72,73 GiB de pico de memoria en un MoE de 512 expertos.
+- Estudio de arquitecturas Gated DeltaNet: permite analizar el comportamiento de 12 capas DeltaNet combinadas con enrutamiento disperso en un modelo abierto y con licencia CC0.
+- Experimentos de cuantizacion NVFP4: al estar entrenado en NVFP4, es un banco de pruebas para evaluar tecnicas de cuantizacion de bajo bit en inferencia.
+- Docencia y formacion: su licencia de dominio publico y su tamano de repositorio (2,9 GB) facilitan su uso en cursos sobre arquitecturas MoE y atencion lineal.
+- Pruebas de infraestructura de despliegue: util para validar pipelines con vLLM o llama.cpp frente a arquitecturas no estandar que requieren custom_code.
+- Reproduccion de experimentos academicos: punto de partida para comparar SGD sin optimizador frente a AdamW en regimenes de memoria restringida.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~5B, la inferencia en FP16 requeriria aproximadamente 10-12 GB de VRAM, y en cuantizacion de 4 bits en torno a 3-4 GB, pero estos valores son estimaciones basadas en el tamano nominal y no en datos del autor.
-- GPU recomendadas: no disponible. Por tamano nominal, una RTX 3090 o RTX 4090 podria alojar el modelo en FP16; GPUs de datacenter como A100 o H100 no serian necesarias para un modelo de esta escala.
-- Compatibilidad con GPU de consumo: probable en el rango de 8-16 GB segun cuantizacion, sin confirmar.
-- Opciones de despliegue: no documentadas. Habria que verificar el formato de pesos antes de asumir compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 2,89 mil millones de parametros reales, en FP16 rondaria 5,8 GB; en 8 bits, unos 2,9 GB; en 4 bits, aproximadamente 1,5 GB. La model card no ofrece cifras de inferencia.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas de VRAM deberia poder alojar los pesos en cuantizacion de 8 o 4 bits; para FP16 se recomiendan 8-12 GB.
+- Cabe en GPU consumer: si, previsiblemente en RTX 3060, RTX 4060, RTX 4070 y superiores, siempre que el codigo personalizado sea compatible con el runtime elegido.
+- Opciones de despliegue: el tag custom_code implica que la carga requiere el codigo del repositorio; la compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta documentada y depende de que se implemente el soporte para Gated DeltaNet y el enrutamiento MoE.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros exactos, la arquitectura y el rendimiento de Clunk-5b. A modo de referencia de categoria (modelos abiertos de ~5-7B), podrian citarse alternativas consolidadas como Mistral-7B, Qwen2.5-7B o Llama 3.1 8B, pero la comparacion carece de base sin datos de evaluacion del modelo analizado.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Clunk-5b | no disponible (~5B nominal) | no disponible | CC0-1.0 | Hugging Face, 0 descargas |
-| Mistral-7B | 7,2B | 32k | Apache 2.0 | ampliamente disponible |
-| Qwen2.5-7B | 7,6B | 128k | Apache 2.0 | ampliamente disponible |
-| Llama 3.1 8B | 8B | 128k | Llama 3.1 Community | ampliamente disponible |
+| Clunk-5b | 2,89 mil millones (declara 5 mil millones) | no disponible | CC0-1.0 | MoE con 512 expertos y Gated DeltaNet, entrenado en un DGX Spark |
+| Modelos MoE de referencia de 5-7 mil millones | no disponible | no disponible | varía | No se dispone de datos comparables en la informacion proporcionada |
 
-Los datos de los modelos de referencia corresponden a sus especificaciones publicas; no se dispone de datos equivalentes para Clunk-5b.
+No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: no hay arquitectura, contexto, tokenizador ni evaluaciones, lo que impide valorar el modelo antes de descargarlo.
-- Riesgo elevado de alucinacion y de comportamiento impredecible: al no documentarse fases de alineacion ni ajuste, no hay garantias sobre la calidad o seguridad de las salidas.
-- Sesgos desconocidos: el entrenamiento sobre fineweb, un corpus web sin filtrar documentado, implica sesgos potenciales que no han sido analizados por el autor.
-- Idiomas no declarados: no se puede asumir soporte multilingue ni siquiera un rendimiento solido en ingles.
-- Licencia CC0-1.0: permite uso comercial y modificacion sin restricciones, pero la ausencia de garantias recae integramente en el usuario.
-- Sin validacion comunitaria: 0 descargas y 1 like indican que el modelo no ha sido probado por terceros; no existe evidencia externa de su funcionamiento.
-- Fecha de creacion futura en los metadatos: el registro indica 2026-12-09, lo que resulta anomalo y sugiere posibles errores en los metadatos de publicacion.
-- Antes de cualquier uso: inspeccionar los ficheros del repositorio (config, tokenizer, pesos) y ejecutar evaluaciones propias.
+- Modelo experimental: el autor declara explicitamente que el objetivo es la eficiencia computacional, no el rendimiento linguistico competitivo.
+- Presupuesto de entrenamiento muy reducido (710,3 horas en un unico dispositivo), lo que limita conocimiento, razonamiento y calidad de generacion.
+- Discrepancia entre los 5 mil millones declarados y los 2.885.938.357 parametros reales en safetensors.
+- Corpus unicamente en FineWeb, predominantemente en ingles; el soporte multilingue no esta documentado.
+- Longitud de contexto no documentada, lo que impide garantizar ventanas largas en produccion.
+- Requiere codigo personalizado para cargar la arquitectura; la integracion con frameworks de inferencia estandar no esta verificada.
+- Riesgo elevado de alucinacion y de respuestas incoherentes por el limitado preentrenamiento.
+- Licencia CC0-1.0: permite uso comercial sin restricciones, pero no hay garantias de ningun tipo.
+- No se documentan sesgos especificos, aunque los heredados de FineWeb son probables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ObscureLocal/Clunk-5b
-- Dataset de entrenamiento citado: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Paper de Gated DeltaNet: https://arxiv.org/abs/2412.06464
+- NVIDIA DGX Spark: https://www.nvidia.com/en-us/products/workstations/dgx-spark/

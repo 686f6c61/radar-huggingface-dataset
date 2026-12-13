@@ -2,81 +2,97 @@
 
 ## Resumen
 
-RPO Wave es un modelo de política de control motriz para el robot humanoide `rpo`, publicado por el usuario wentywenty en Hugging Face. No se trata de un modelo de lenguaje ni de un modelo fundacional de robótica general: es una política de acción compacta exportada en formato ONNX que genera comandos de articulación (23 grados de libertad) a partir de un vector de observación de 121 dimensiones. Su función concreta es reproducir una animación de saludo con la mano ("wave"), etiquetada como demostración con nivel de seguridad `S1`.
+RPO Wave es una política de control motriz para robots humanoides, empaquetada como un artefacto ONNX que ejecuta un gesto de saludo (wave) sobre la plataforma robótica `rpo` de Roboparty. No se trata de un modelo de lenguaje: es un controlador de acciones que mapea observaciones del robot (`obs`) a comandos de articulación (`actions`) a una frecuencia de 250 Hz, pensado para ejecutarse en el bucle de control de un humanoide de 23 grados de libertad (DOF).
 
-El modelo se distribuye bajo la librería `onnxruntime` y el archivo principal es `policy_wave.onnx`. La model card indica que proviene del repositorio `Roboparty/roboparty_inference` en el commit `ee9174c`, y que el GIF de vista previa fue renderizado con datos de movimiento de RoboOS, por lo que representa la forma del movimiento pero no garantiza el comportamiento en hardware real. El tamaño del repositorio es de 0.0 GB según Hugging Face, lo que sugiere un artefacto de muy pocos megabytes.
+El modelo se distribuye a través del ecosistema `robopoly`, un sistema de instalación y verificación de acciones robóticas con soporte de versionado y rollback. La política se acompaña de un fichero de configuración de inferencia (`configs/wave.yaml`) y de datos de movimiento (`motions/wave.npz`), lo que sugiere un flujo de despliegue empaquetado y reproducible.
 
-Por su naturaleza, es relevante para quienes trabajan con el stack Roboparty/RoboOS y necesitan un ejemplo funcional de política de acción para humanoides: sirve como referencia de integración de un pipeline observación→acción con ONNX Runtime y como base para validar la cadena de seguridad antes de ejecutar movimientos en un robot físico. No hay información pública sobre arquitectura interna, datos de entrenamiento ni benchmarks.
+Su relevancia es acotada y experimental: se publica como piloto público en Hugging Face, con la licencia de los pesos pendiente de confirmación y con la advertencia explícita de que las previsualizaciones, si existen, son de simulación y no garantizan el comportamiento en hardware real. Es un artefacto de robótica, no un modelo fundacional, y debe evaluarse como tal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política de acción exportada a ONNX; arquitectura de red no documentada) |
+| Arquitectura | no disponible (política de control motriz exportada a ONNX) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija `obs` `[1, 121]` |
-| Tipos de cuantizacion | no disponible (artefacto ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de control motriz, sin entrada/salida de texto) |
-| Licencia | other (licencia personalizada, sin texto publicado en la información disponible) |
-| Formato de pesos | ONNX (`policy_wave.onnx`), ejecutable con onnxruntime |
+| Longitud de contexto | no aplica (entrada `obs`, salida `actions`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | `other` (código GPL-3.0-only; pesos con licencia pendiente de confirmación) |
+| Formato de pesos | ONNX (`models/policy_wave.onnx`) |
 
-Datos adicionales de la model card: robot `rpo`, 23 DOF, nivel de seguridad `S1`, salida `actions` `[1, 23]`, origen `Roboparty/roboparty_inference` @ `ee9174c`.
+Otros datos técnicos declarados:
+
+| Parametro | Valor |
+|---|---|
+| Mecanismo de inferencia | onnxruntime |
+| Frecuencia de control | 250 Hz |
+| Entrada / salida | `obs` → `actions` |
+| Máquina objetivo | `rpo` (Roboparty) |
+| Grados de libertad (DOF) | 23 |
+| Nivel de seguridad | S1 |
+| Configuración de inferencia | `configs/wave.yaml` |
+| Datos de movimiento | `motions/wave.npz` |
+| SHA256 de pesos | `d9134fc42cfa3c08267faa33b99145828c25630017f69ac6beec257a3c6a021f` |
+| Commit upstream | `ee9174c` |
+| Tamaño del repo | 0.0 GB (según Hugging Face) |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura de la red (tipo de transformer, MLP, política de imitación o aprendizaje por refuerzo), el número de parámetros ni la composición del dataset de entrenamiento. La única información estructural disponible es la interfaz del modelo: una entrada `obs` de forma `[1, 121]` y una salida `actions` de forma `[1, 23]`, coherente con una política que mapea un vector de observación (estado de articulaciones, sensores y posiblemente consignas de tarea) a consignas de posición o par para las 23 articulaciones del humanoide `rpo`.
+La información disponible no detalla la arquitectura interna de la política. Se sabe que el artefacto desplegable es un grafo ONNX (`policy_wave.onnx`) ejecutado mediante onnxruntime, con una interfaz de entrada de observaciones (`obs`) y salida de acciones (`actions`) a 250 Hz, lo que es coherente con una política de control reactiva típica en robótica de piernas y brazos. El número de parámetros, las capas, el tipo de red (MLP, transformer, política de difusión u otra) y el algoritmo de entrenamiento no se especifican en la model card.
 
-El nombre del repositorio incluye el sufijo "rpo", que podría asociarse a un método de optimización de política, pero no hay documentación que lo confirme. Tampoco se documentan técnicas de RLHF, DPO, decodificación especulativa ni innovaciones de atención. El artefacto se distribuye exclusivamente como grafo ONNX, por lo que el entrenamiento queda fuera del alcance del repositorio publicado.
+Tampoco se documentan el volumen de datos de entrenamiento, la composición del dataset, ni si hubo aprendizaje por refuerzo, imitación o ajuste fino con preferencias. El nombre del repositorio incluye el término `rpo`, que aparece también como etiqueta y como nombre de la máquina objetivo, pero la model card no desarrolla su significado ni el proceso de entrenamiento asociado. Los datos de movimiento incluidos (`motions/wave.npz`) sugieren una referencia cinemática del gesto, sin que se detalle si se usaron para entrenamiento, para reproducción o para validación.
 
 ## Capacidades
 
-- Generación de una trayectoria de acción de 23 dimensiones para el humanoide `rpo` a partir de un vector de observación de 121 dimensiones.
-- Ejecución de una animación de saludo con la mano ("wave") como demostración de movimiento.
-- Inferencia mediante ONNX Runtime, lo que permite despliegue en CPU o GPU con el runtime estándar sin dependencias de frameworks de deep learning completos.
-- Integración en el stack Roboparty/RoboOS, al derivarse de `Roboparty/roboparty_inference`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es un modelo de control motriz de propósito único.
-- Nivel de seguridad declarado `S1`, que según la model card exige verificar soporte del robot, parada de emergencia, limitación de corriente y realimentación del bus antes de la ejecución.
+- Ejecución de un gesto de saludo (wave) sobre el humanoide `rpo` de 23 DOF.
+- Generación de comandos de acción a partir de observaciones del robot a 250 Hz.
+- Inferencia portable vía ONNX Runtime, sin dependencia de frameworks de deep learning completos.
+- Integración con el sistema de paquetes `robopoly` para instalación, verificación y rollback de la acción.
+- Clasificación de seguridad S1, con requisitos de confirmación humana antes de la ejecución.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, capacidades de agente ni soporte multilingüe, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Validación de la cadena de inferencia Roboparty: cargar `policy_wave.onnx` con onnxruntime, alimentar un vector `obs` de 121 valores y comprobar que la salida `actions` de 23 valores tiene la forma y el rango esperados antes de conectar el robot.
-- Demostración de saludo en un humanoide `rpo`: ejecutar la política como animación de bienvenida en ferias, presentaciones o vídeos de producto, con el robot en soporte y con parada de emergencia accesible.
-- Prueba de integración de seguridad: usar el movimiento como caso de prueba para verificar que los límites de corriente, la realimentación del bus y los procedimientos de parada funcionan correctamente antes de desplegar políticas más complejas.
-- Referencia para desarrollo de políticas propias: emplear la interfaz `obs[1,121] → actions[1,23]` como contrato de entrada/salida al entrenar o exportar nuevas políticas para el mismo robot.
-- Benchmark de latencia del runtime: medir el tiempo de inferencia de un grafo ONNX pequeño en la CPU o GPU objetivo del robot para dimensionar el bucle de control.
-- Formación y documentación interna: disponer de un ejemplo mínimo y reproducible de política de acción para explicar el pipeline RoboOS a nuevos miembros del equipo.
-- Pruebas en simulación: ejecutar la política en un simulador con el modelo cinemático del `rpo` para comparar la trayectoria generada con el GIF de referencia antes de pasar a hardware.
+- Demostración de saludo en un humanoide `rpo`: la política reproduce el gesto `wave` a 250 Hz, adecuada para presentaciones públicas y validación de la cadena de control en el robot.
+- Prueba de integración del pipeline `robopoly`: instalar, verificar y ejecutar la acción permite validar el flujo completo de despliegue de políticas en la plataforma antes de pasar a acciones de mayor riesgo.
+- Validación en simulación previa a hardware: al ser un artefacto ONNX con configuración YAML asociada, se puede cargar en un entorno simulado del modelo `rpo` para comprobar la interfaz `obs` → `actions` sin riesgo físico.
+- Verificación de compatibilidad de DOF y cinemática: sirve para comprobar que un robot de 23 DOF con la configuración declarada responde correctamente a una política empaquetada.
+- Banco de pruebas de latencia y determinismo: con una frecuencia de 250 Hz y ejecución ONNX, es útil para medir el coste de inferencia por ciclo en la electrónica de control del robot.
+- Base para desarrollo de nuevas acciones: el paquete incluye configuración y datos de movimiento, por lo que puede servir como plantilla para crear y versionar otras políticas con el mismo formato.
+- Rollback y control de versiones en flotas: el comando `robopoly action rollback` permite revertir a una versión anterior de la acción, útil en entornos de validación con varios robots.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de éxito de la tarea, error de seguimiento de trayectoria, latencia ni comparaciones con otras políticas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB, por lo que el grafo ONNX es presumiblemente de pocos megabytes y cabe en cualquier GPU consumer, e incluso en CPU.
-- GPU recomendadas: no se especifican; por el tamaño del artefacto, cualquier GPU con soporte de onnxruntime (por ejemplo, RTX 4090, A100, H100) es sobredimensionada. La ejecución en CPU es viable.
-- Cabe en GPU consumer: sí, con alta probabilidad, dado el tamaño del repositorio; no hay confirmación oficial.
-- Opciones de despliegue: ONNX Runtime (librería declarada), en CPU o con proveedores de ejecución CUDA/TensorRT. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles. Al tratarse de un grafo de acción de dimensión reducida, la latencia vendrá dominada por el bucle de control del robot y la comunicación con el bus, no por el cómputo del modelo.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 0.0 GB según Hugging Face, lo que sugiere un artefacto de pesos muy pequeño, pero no se confirma el tamaño exacto del fichero ONNX.
+- GPU recomendadas: no disponible. Al ejecutarse con onnxruntime, puede correr en CPU o en GPU compatibles con ONNX Runtime, pero no se especifican modelos concretos.
+- ¿Cabe en GPU de consumo? No disponible con certeza; por el tamaño declarado del repositorio es probable que sí, pero no se confirma.
+- Opciones de despliegue: onnxruntime (librería declarada), con integración en el sistema `robopoly` mediante `robopoly action install`, `robopoly action verify` y `robopoly action rollback`.
+- Latencia y throughput: la frecuencia de control declarada es de 250 Hz, es decir, un ciclo de 4 ms por paso de inferencia; no se publican medidas reales de latencia ni de throughput.
+- Requisitos de seguridad: soporte mecánico fiable, parada de emergencia accesible, limitación de corriente en la alimentación y realimentación CAN operativa antes de ejecutar la acción.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otras políticas de acción para el humanoide `rpo` ni modelos comparables del ecosistema Roboparty/RoboOS con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
+No disponible. La información proporcionada no incluye otras políticas de acción comparables ni datos de rendimiento que permitan una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Propósito único: solo reproduce la animación de saludo ("wave"); no es un modelo general y no debe reutilizarse para otras tareas sin reentrenamiento.
-- Licencia `other`: no se publica el texto de la licencia en la información disponible, por lo que el uso comercial queda sin determinar y requiere consulta al autor.
-- Nivel de seguridad `S1`: la model card exige confirmar soporte del robot, parada de emergencia, limitación de corriente y realimentación del bus antes de ejecutar. Instalar la acción no equivale a habilitar los motores.
-- El GIF de vista previa está renderizado con datos de RoboOS y no representa el comportamiento en hardware real; pueden existir diferencias de dinámica, fricción y control.
-- No hay documentación sobre sesgos, alucinación (no aplica en el sentido de texto) ni limitaciones idiomáticas; el riesgo principal es de seguridad física durante la ejecución.
-- Sin información sobre robustez ante variaciones de la observación, ruido de sensores o estados iniciales distintos a los del entrenamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
-- No se documentan parámetros, arquitectura ni datos de entrenamiento, lo que impide auditar el comportamiento del modelo.
+- La licencia de los pesos está pendiente de confirmación (`other`); el código se declara GPL-3.0-only. No se garantiza el uso comercial de los pesos.
+- Publicación en fase de piloto público en Hugging Face; el propio autor indica que los pesos están pendientes de confirmación.
+- Las previsualizaciones, si existen, son de simulación y no representan el comportamiento en hardware real.
+- Solo se garantiza compatibilidad con la máquina `rpo` y 23 DOF; su uso en otras plataformas no está soportado.
+- Nivel de seguridad S1: la instalación no implica habilitación; se requiere confirmación humana antes de ejecutar y, en acciones de riesgo, despejar el entorno.
+- Requiere condiciones físicas específicas: soporte fiable, parada de emergencia accesible, limitación de corriente y realimentación CAN correcta.
+- No hay información sobre sesgos, alucinación o comportamiento fuera de distribución, al no ser un modelo generativo de lenguaje.
+- No se documentan límites de contexto ni de idioma porque no aplican.
+- Ausencia de benchmarks y de métricas de éxito del gesto impide evaluar su robustez en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wentywenty/roboparty-action-rpo-wave
-- Perfil del autor en GitHub: https://github.com/wentywenty
-- Origen declarado del artefacto: `Roboparty/roboparty_inference` @ `ee9174c` (no se ha encontrado URL pública en la búsqueda web)
+- Repositorio upstream declarado: `Roboparty/roboparty_inference`, ruta `robots/rpo/models/policy_wave.onnx`, commit `ee9174c` (no se proporciona URL directa en la información disponible).

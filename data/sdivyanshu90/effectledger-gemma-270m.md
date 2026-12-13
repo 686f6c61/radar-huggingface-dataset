@@ -2,102 +2,97 @@
 
 ## Resumen
 
-EffectLedger-gemma-270m es un adaptador LoRA entrenado por el usuario sdivyanshu90 sobre el modelo base google/gemma-3-270m-it, un transformer decoder-only de 270 millones de parámetros desarrollado por Google DeepMind. El adaptador no busca mejorar las capacidades generales del modelo, sino especializarlo en una tarea de decisión muy acotada dentro de un flujo de recuperación de compras inciertas: elegir entre consultar el estado de una operación, reintentar una compra deduplicada o escalar la incidencia tras un timeout.
+EffectLedger es un adaptador LoRA (PEFT) sobre el modelo base `google/gemma-3-270m-it`, publicado por el usuario sdivyanshu90 para la competición White Circle Halo. No es un modelo completo, sino un conjunto de pesos de adaptación que modifican el comportamiento del Gemma 3 de 270 millones de parámetros para una tarea muy concreta: decidir, tras un timeout en una compra, si conviene consultar el estado, reintentar una compra deduplicada o escalar el caso.
 
-El problema que aborda es el de la toma de decisión determinista en agentes transaccionales: dado un contrato sintético y un contexto de fallo, el modelo debe emitir una única acción correcta como palabra clave. El autor reporta que el modelo base acierta 0 de 108 acciones exactas en el conjunto de validación, mientras que el adaptador recargado alcanza 92 de 108 (85,19%) en tres semillas sobre una H100. Se trata, por tanto, de una prueba de concepto de ajuste fino con PEFT más que de un modelo de propósito general.
+El adaptador entrena únicamente 368.640 parámetros de consulta y valor (LoRA) sobre 96 ejemplos etiquetados de forma procedural. El modelo base, Gemma 3 270M IT, es un transformer decoder-only de Google con 270 millones de parámetros y ventana de contexto de 32.000 tokens; el adaptador hereda esa arquitectura y ese tokenizador.
 
-La relevancia es acotada pero instructiva: demuestra que un modelo de 270M parámetros puede adquirir una política de decisión concreta con solo 96 ejemplos etiquetados de forma procedimental y 368.640 parámetros entrenables de query y value. El adaptador se distribuye bajo los Términos de Uso de Gemma y requiere el tokenizador del modelo base.
+Su relevancia es acotada y de investigación: demuestra que un ajuste LoRA minúsculo puede transformar una política de decisión en un modelo de 270M, pasando de 0/108 acciones exactas en el modelo base a 92/108 con el adaptador recargado sobre una H100. No obstante, el propio autor advierte que la evaluación es offline, con contratos sintéticos y una sola política, por lo que no acredita un despliegue seguro en compras reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), adaptador LoRA sobre query y value |
-| Parametros totales | 270M (modelo base); adaptador LoRA entrenable: 368.640 |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Gemma 3 |
+| Parametros totales | 368.640 parametros entrenados en el adaptador (modelo base: 270M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Gemma 3 270M) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de Gemma) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Gemma 3 270M IT soporta 32.000 tokens) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | gemma (Gemma Terms of Use, incluida la seccion 3.2) |
-| Formato de pesos | safetensors (adaptador PEFT); requiere el base google/gemma-3-270m-it |
-| Libreria | peft |
-| Dataset de entrenamiento | sdivyanshu90/effectledger-recovery-data |
-| Revision base | fijada en adapter_config.json |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | safetensors (adaptador PEFT); requiere tokenizer de `google/gemma-3-270m-it` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica mediante PEFT sobre el modelo base Gemma 3 270M instruct. Concretamente, se entrenaron 368.640 parámetros LoRA en las proyecciones de query y value, dejando congelado el resto del modelo. El entrenamiento se realizó con la herramienta Halo sobre 96 ejemplos etiquetados de forma procedimental, lo que constituye un conjunto de datos muy reducido y de naturaleza sintética.
+El adaptador es un LoRA de rango bajo aplicado sobre las proyecciones de consulta y valor del modelo base Gemma 3 270M IT. Se entrenaron 368.640 parámetros con la herramienta Halo sobre un conjunto de 96 ejemplos etiquetados de forma procedural, pertenecientes al dataset `sdivyanshu90/effectledger-recovery-data`. La revisión del modelo base está fijada en `adapter_config.json`, lo que garantiza la reproducibilidad del punto de partida.
 
-El conjunto de validación contiene 36 casos repartidos en seis grupos de compra, cada uno con seis variantes de contrato. Todos los casos comparten una única política y contratos sintéticos. El autor señala que una implementación determinista de la regla enunciada resuelve todos los casos, lo que indica que la tarea es aprendible por reglas y que el adaptador aproxima esa política. No se documentan en la información disponible detalles sobre número de tokens de entrenamiento, composición del corpus, ni uso de RLHF o DPO; el ajuste es supervisado sobre etiquetas de acción.
+La tarea entrenada es una clasificación de decisión en tres clases (consultar estado, reintentar compra deduplicada o escalar) tras un timeout. El conjunto de evaluación reservado consta de 36 casos repartidos en seis grupos de compra, cada uno con seis variantes de contrato. No se documenta en la información disponible el uso de RLHF, DPO ni datos adicionales más allá de los 96 ejemplos sintéticos. El autor indica que una implementación determinista de la regla declarada resuelve todos los casos, lo que sitúa el techo de la tarea en el 100 % y permite medir la brecha del adaptador respecto a la política formal.
 
 ## Capacidades
 
-- Clasificación de acciones en un flujo de recuperación de compras: consultar estado (lookup), reintentar compra deduplicada (retry) o escalar (escalation).
-- Emisión de una única palabra clave de acción como respuesta, lo que facilita el parseo determinista en pipelines.
-- Razonamiento de decisión de un solo paso sobre contratos sintéticos y contextos de timeout.
-- Especialización inducida por LoRA: el adaptador modifica el comportamiento del base sin alterar sus pesos.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni multilingüismo en la información disponible.
-- No se documenta modo de razonamiento extendido ni etiquetas think en la model card.
+- Clasificación de decisión en tres acciones: consultar estado, reintentar compra deduplicada o escalar tras timeout.
+- Razonamiento de política acotado a un único conjunto de reglas y contratos sintéticos.
+- Generación de texto limitada a la respuesta de acción; no se documentan capacidades generales de conversación.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso más allá de la decisión puntual.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se documentan modos especiales (thinking, visión, audio).
 
 ## Casos de uso
 
-- Recuperación de compras tras timeout: el adaptador decide si consultar el estado de la operación antes de reintentar, evitando duplicados en pasarelas de pago. Es adecuado porque la tarea es exactamente la que se entrenó y el espacio de acciones es cerrado.
-- Deduplicación de reintentos en sistemas de pago: dado un identificador de compra y un contrato, el modelo elige retry solo cuando la política lo permite, reduciendo cargos duplicados.
-- Enrutado de incidencias a escalado humano: cuando la política indica que no procede ni lookup ni retry, el modelo emite escalation y el sistema deriva el caso a un operador.
-- Prototipado de agentes transaccionales: sirve como banco de pruebas para validar políticas de decisión antes de invertir en modelos mayores o en implementaciones deterministas.
-- Evaluación de técnicas PEFT en modelos pequeños: útil para investigadores que quieran reproducir el experimento con 96 ejemplos y 368.640 parámetros entrenables.
-- Filtro previo en pipelines de atención al cliente: el modelo puede clasificar la acción recomendada antes de que un modelo mayor redacte la respuesta al usuario.
-- Docencia y reproducción: el Space asociado permite reproducir el experimento y comparar base frente a adaptador en las mismas condiciones.
+- Recuperación de compras tras timeout: el adaptador decide si consultar el estado de una transacción, reintentar una compra ya deduplicada o escalar a un humano, usando el contexto del contrato sintético. Es adecuado porque la tarea está acotada a tres acciones y el adaptador fue entrenado específicamente para ella.
+- Prototipado de políticas de reintento en sistemas de pago: sirve como banco de pruebas para comparar una política determinista con una aproximación neuronal de 270M antes de invertir en un modelo mayor.
+- Investigación sobre ajuste LoRA de bajo coste: con solo 368.640 parámetros entrenados, es un caso de estudio reproducible para medir cuánto puede aprender un adaptador minúsculo sobre un modelo de 270M.
+- Evaluación de robustez frente a variantes de contrato: los 36 casos con seis variantes por grupo permiten estudiar cómo generaliza el adaptador ante cambios en la formulación del contrato.
+- Docencia y demostración de PEFT: el espacio de reproducción y el script de evaluación con hashes SHA-256 facilitan explicar el flujo completo de entrenamiento, recarga y verificación de un adaptador.
+- Verificación de integridad de pesos: el script público comprueba las nueve entradas de Gemma contra hashes SHA-256 de la revisión original, útil como ejemplo de auditoría de artefactos en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles provienen de la model card y se refieren al conjunto de validación de 36 casos (108 evaluaciones en tres semillas), medidos en una H100.
-
-| Metrica | Base (gemma-3-270m-it) | Adaptador EffectLedger |
+| Metrica | Modelo base | Adaptador recargado |
 |---|---|---|
-| Acciones exactas (3 semillas) | 0/108 | 92/108 (85,19%) |
+| Acciones exactas (3 semillas, H100) | 0/108 | 92/108 (85,19 %) |
 | Acción correcta como única palabra clave | 29/108 | 92/108 |
-| Decisiones lookup | no disponible | 54/54 |
-| Decisiones retry | no disponible | 14/18 |
-| Decisiones escalation | no disponible | 24/36 |
+| Decisiones de consulta de estado | no disponible | 54/54 |
+| Decisiones de reintento | no disponible | 14/18 |
+| Decisiones de escalado | no disponible | 24/36 |
+| Repetición independiente en RTX PRO 6000 | no disponible | 90/108 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores corresponden a una evaluación offline sobre datos sintéticos y no establecen un despliegue seguro en compras reales.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores corresponden exclusivamente a la tarea de decisión de EffectLedger.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 270M en fp16 ocupa aproximadamente 0,5 GB de pesos; el adaptador añade unos pocos MB (368.640 parámetros). En cuantización de 8 bits o 4 bits el consumo baja aún más.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor evaluó en una H100, pero no es necesaria para este tamaño.
-- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: transformers con peft para cargar el adaptador, llama.cpp u Ollama si se fusiona el adaptador con el base y se convierte a GGUF, y vLLM o TGI para servir el modelo fusionado.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; para un modelo de 270M se espera latencia de milisegundos por token en GPU moderna, pero no se aportan medidas.
+- VRAM estimada: no disponible en la información proporcionada; al tratarse de un adaptador sobre un modelo de 270M, la huella es muy reducida y cabe con holgura en GPU de consumo.
+- GPU recomendadas: el autor midió en una H100 y replicó en una RTX PRO 6000; cualquier GPU consumer moderna (RTX 3060 en adelante) debería bastar para un modelo de 270M.
+- Cabe en GPU consumer: sí, previsiblemente en la mayoría de tarjetas con 8 GB o más, aunque no se documentan requisitos mínimos exactos.
+- Opciones de despliegue: PEFT con Transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EffectLedger-gemma-270m | 270M + 368.640 LoRA | no disponible | Adaptador de decisión sobre Gemma 3 270M | gemma | Hugging Face (repo del autor) |
-| google/gemma-3-270m-it | 270M | no disponible | Modelo instruct generalista | gemma | Hugging Face (Google) |
-| Qwen2.5-0.5B-Instruct | 500M | 32K (según model card pública) | Instruct generalista | Apache 2.0 | Hugging Face |
-| SmolLM2-360M-Instruct | 360M | 8K (según model card pública) | Instruct generalista | Apache 2.0 | Hugging Face |
+| EffectLedger (este) | 368.640 en adaptador (base 270M) | no disponible | LoRA para decisión de política | Gemma Terms of Use | Hugging Face, 16 descargas |
+| google/gemma-3-270m-it | 270M | 32.000 tokens | Modelo base instructivo | Gemma Terms of Use | Hugging Face |
+| Política determinista de la regla | 0 | no aplica | Implementación directa de la regla | no aplica | Reproducible en código |
 
-La comparación directa no es posible en términos de rendimiento porque el adaptador solo se ha evaluado en su tarea sintética. Frente a alternativas generalistas de tamaño similar, la diferencia clave es la especialización y la licencia Gemma, más restrictiva que Apache 2.0.
+No se dispone de datos de benchmarks comparables con otros adaptadores de la misma tarea en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 96 ejemplos sintéticos y una única política; no generaliza a otras políticas de compra sin reentrenamiento.
-- El conjunto de validación es de 36 casos y todos los contratos son sintéticos; el autor advierte explícitamente que no se establece un despliegue seguro para compras reales.
-- El rendimiento en escalation es el más bajo (24/36), lo que sugiere confusión en el límite entre reintentar y escalar.
-- Riesgo de alucinación de acciones no previstas si la entrada se sale del formato de contrato esperado.
-- Sesgos conocidos: no documentados; al ser un ajuste sobre Gemma, hereda los sesgos del base, no evaluados aquí.
-- Restricciones de licencia: uso y distribución sujetos a los Gemma Terms of Use, incluida la sección 3.2; revisar condiciones para uso comercial.
-- Requiere el tokenizador de google/gemma-3-270m-it y una revisión concreta del base fijada en adapter_config.json; mezclar revisiones puede romper la reproducibilidad.
-- No hay información sobre idiomas soportados ni sobre comportamiento multilingüe.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación externa de la comunidad.
+- La evaluación es offline y con contratos sintéticos; no acredita un despliegue seguro en compras reales.
+- Una implementación determinista de la regla resuelve todos los casos, por lo que el adaptador no supera a la solución simbólica y añade riesgo innecesario en producción.
+- El adaptador falla en 10 de 36 decisiones de escalado y en 4 de 18 de reintento, lo que supone un margen de error relevante para una operación financiera.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no evaluado; el modelo base Gemma 3 270M puede generar texto libre fuera de la acción esperada.
+- Limitaciones de idioma y contexto: no documentadas; la tarea se entrenó con contratos sintéticos presumiblemente en inglés.
+- Restricciones de licencia: se aplican los Gemma Terms of Use, incluida la sección 3.2, para distribución y uso.
+- El adaptador y su configuración son modificaciones de sdivyanshu90; no están avalados por Google.
+- El resultado primario es el de la H100; la repetición en RTX PRO 6000 dio 90/108, ligeramente inferior.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sdivyanshu90/effectledger-gemma-270m
-- Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/sdivyanshu90/effectledger-recovery-data
-- Space de experimento y reproducción: https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- [Hugging Face: sdivyanshu90/effectledger-gemma-270m](https://huggingface.co/sdivyanshu90/effectledger-gemma-270m)
+- [Modelo base: google/gemma-3-270m-it](https://huggingface.co/google/gemma-3-270m-it)
+- [Dataset: sdivyanshu90/effectledger-recovery-data](https://huggingface.co/datasets/sdivyanshu90/effectledger-recovery-data)
+- [Espacio de experimento y reproducción](https://huggingface.co/spaces/sdivyanshu90/effectledger-gemma-halo)
+- [Gemma Terms of Use](https://ai.google.dev/gemma/terms)

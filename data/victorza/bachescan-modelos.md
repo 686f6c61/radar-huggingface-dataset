@@ -2,61 +2,61 @@
 
 ## Resumen
 
-BacheScan es un conjunto de pesos entrenados para la segmentación y detección de baches en imágenes de vialidad a nivel de calle, desarrollado por VictorZA como parte del prototipo BacheScan. El repositorio agrupa varios modelos complementarios: variantes de segmentación de instancias YOLO11 (n, s y l), un Mask R-CNN R50-FPN de torchvision, un detector YOLO11m de alta resolución (1 024 px) y un SAM 2.1 con el decodificador de máscaras ajustado, además de exportaciones ONNX para ejecución en navegador mediante WebGPU.
+BacheScan es un conjunto de pesos entrenados para la detección y segmentación de baches en vistas a nivel de calle, desarrollado por un equipo de la Facultad de Ingeniería de Sistemas e Informática de la Universidad Nacional Mayor de San Marcos (Lima, Perú). No se trata de un modelo de lenguaje, sino de un paquete de modelos de visión por computador que combina YOLO11 (detección y segmentación de instancias), SAM 2.1 (refinado de contornos) y Mask R-CNN (alternativa de segmentación), junto con exportaciones ONNX para ejecución en navegador mediante WebGPU.
 
-El objetivo es doble: localizar baches en fotografías de calle y estimar su contorno y posición para, posteriormente, derivar su tamaño. La propuesta combina una primera etapa de detección (YOLO11m a 1 024 px) con una segunda etapa de refinamiento de contorno basada en SAM 2.1, un esquema de dos etapas que busca mejorar la máscara sin disparar el coste computacional.
+El prototipo resuelve un problema concreto: identificar baches en imágenes de Street View y estimar su tamaño y posición mediante geometría monocular de plano de suelo. La arquitectura por defecto es de dos etapas: un detector YOLO11m a 1 024 px localiza cajas candidatas y un decodificador de SAM 2.1, con el codificador de imagen congelado y el codificador de indicaciones y el decodificador de máscaras ajustados, refina el contorno.
 
-El proyecto se orienta a investigación y docencia, no sustituye una inspección vial. Los pesos se distribuyen bajo AGPL-3.0 por herencia de Ultralytics y el repositorio ocupa 1,1 GB. La documentación es notablemente transparente sobre las métricas: reconoce que no se ha medido en Lima ni con Google Street View, que es el uso previsto del prototipo.
+El repositorio (1,1 GB) incluye variantes de distinto coste computacional, desde YOLO11n-seg de 6 MB hasta el pipeline completo YOLO11m + SAM 2.1, además de pesos ONNX en FP16 y FP32 para su uso en el navegador. Es relevante para quienes necesitan un punto de partida reproducible en mantenimiento vial automatizado, con métricas publicadas y particiones de datos corregidas para eliminar fugas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11-seg (n/s/l), YOLO11m deteccion, Mask R-CNN R50-FPN, SAM 2.1 hiera-base+ con decodificador ajustado |
-| Parametros totales | no disponible (el autor indica tamanos de archivo, no recuento de parametros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | FP32 y FP16 en las exportaciones ONNX; pesos nativos en PyTorch (.pt) |
-| Idiomas soportados | es (metadato del repositorio; el modelo no procesa texto) |
+| Arquitectura | Pipeline de dos etapas: YOLO11m (detección) + SAM 2.1 hiera-base+ (segmentación); variantes de una etapa con YOLO11n/s/l-seg y Mask R-CNN R50-FPN |
+| Parametros totales | No disponible (pesos por componente: YOLO11n-seg 6 MB, YOLO11s-seg 20 MB, YOLO11l-seg 53 MB, YOLO11m det 39 MB, Mask R-CNN 168 MB, SAM 2.1 ajustado 280 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión); entrada de imagen a 1 024 px en el detector |
+| Tipos de cuantizacion | FP32 y FP16 en las exportaciones ONNX de SAM 2.1; pesos PyTorch nativos en el resto |
+| Idiomas soportados | No aplica (visión); la model card declara `es` |
 | Licencia | AGPL-3.0 (pesos YOLO); SAM 2.1 Apache-2.0; Mask R-CNN BSD-3-Clause |
-| Formato de pesos | PyTorch (.pt), ONNX, formato transformers para SAM 2.1, safetensors |
+| Formato de pesos | PyTorch (`.pt`), ONNX (`.onnx`), formato `transformers` para SAM 2.1 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene seis familias de pesos. Los modelos de segmentacion YOLO11-seg (n, s y l) y el Mask R-CNN R50-FPN se entrenaron sobre el conjunto publico `manot/pothole-segmentation`, re-partido por fotografia de origen para eliminar la fuga de datos de la particion original, resultando en 616 imagenes de entrenamiento, 102 de validacion y 101 de prueba. El detector YOLO11m a 1 024 px se entreno con las 616 imagenes anteriores (cajas derivadas de los poligonos) mas vistas a nivel de calle de SVRDD y RDD2022 (clase D40 de Japon, India, Republica Checa, Noruega, EE. UU. y China en moto), con imagenes sin bache como negativos, totalizando 8 362 imagenes de entrenamiento. RDD2022 se partio por pais en bloques de 50 fotos consecutivas para evitar casi-duplicados entre particiones.
+El pipeline principal encadena un detector YOLO11m a resolución 1 024 px con un SAM 2.1 hiera-base+ en el que solo se ajustan el codificador de indicaciones y el decodificador de máscaras; el codificador de imagen permanece congelado. Las indicaciones para SAM son las cajas detectadas, con un ruido de ±10 % durante el entrenamiento para robustecer el ajuste. Se ofrecen además variantes de una sola etapa (YOLO11n/s/l-seg y Mask R-CNN R50-FPN) y un ensamble YOLO11m + Mask R-CNN.
 
-El modelo de dos etapas combina el detector YOLO11m con SAM 2.1: el codificador de imagen de SAM 2.1 se mantiene congelado y solo se ajustan el codificador de indicaciones y el decodificador de mascaras con las 616 imagenes de entrenamiento, usando como indicacion la caja de cada bache con ruido de ±10 %. Las exportaciones ONNX para navegador incluyen el detector sin NMS (salida `[1, 5, 21504]`) y SAM 2.1 en FP16 y FP32, para cubrir dispositivos con y sin soporte de `shader-f16`.
+Los datos de segmentación provienen del conjunto público `manot/pothole-segmentation`, repartido de nuevo por fotografía de origen para eliminar la fuga de datos de la partición original (616 / 102 / 101 imágenes de entrenamiento, validación y prueba). El detector YOLO11m se entrenó con esas 616 imágenes (cajas derivadas de los polígonos) más vistas de calle de SVRDD y RDD2022 (clase D40 de Japón, India, República Checa, Noruega, EE. UU. y China en moto), con imágenes sin bache como negativos, hasta un total de 8 362 imágenes de entrenamiento. RDD2022 se particionó por país en bloques de 50 fotos consecutivas para evitar casi duplicados entre particiones. No se documenta uso de RLHF ni de datos sintéticos.
 
 ## Capacidades
 
-- Segmentacion de instancias de baches en imagenes de vialidad a nivel de calle.
-- Deteccion de baches con cajas delimitadoras (YOLO11m a 1 024 px).
-- Refinamiento de contorno mediante SAM 2.1 guiado por caja.
-- Estimacion implicita de tamano y posicion a partir de la mascara (segun el prototipo).
-- Ejecucion en navegador mediante ONNX + WebGPU, con variante FP16 y FP32.
-- Soporte de ensamble entre Mask R-CNN y YOLO11 en el prototipo.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues de texto: es un modelo puramente visual.
+- Detección de baches en imágenes a nivel de calle mediante cajas delimitadoras (YOLO11m, confianza 0,20, NMS 0,40).
+- Segmentación de instancias de baches con contornos refinados por SAM 2.1.
+- Segmentación de una sola etapa con YOLO11n/s/l-seg y Mask R-CNN R50-FPN.
+- Estimación de tamaño y posición de baches mediante geometría monocular de plano de suelo (según la descripción del prototipo).
+- Ejecución en navegador con WebGPU mediante exportaciones ONNX (FP16 y FP32) del detector y de SAM 2.1.
+- Integración con Google Maps y Street View en el prototipo BacheScan.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Inventario de baches en imagenes de calle: usar YOLO11m a 1 024 px para detectar y luego SAM 2.1 para obtener la mascara precisa del contorno, permitiendo medir area y posicion relativa en la imagen.
-- Despliegue en navegador para inspeccion ciudadana: las exportaciones ONNX con WebGPU permiten ejecutar el pipeline en el cliente sin servidor, util para aplicaciones de reporte de baches desde el movil.
-- Prototipado rapido en servidor: YOLO11n-seg (6 MB) como modelo por defecto para iterar con baja latencia (49 ms/imagen en RTX 3060) antes de pasar a variantes mayores.
-- Investigacion academica en segmentacion de daño vial: el repositorio documenta particiones, fuentes de datos y metricas, lo que facilita reproducir y comparar experimentos.
-- Ensamble de modelos para robustez: combinar Mask R-CNN (168 MB) y YOLO11 en el prototipo para contrastar predicciones y reducir falsos positivos.
-- Docencia en vision por computador: el conjunto de pesos y la documentacion de entrenamiento permiten ilustrar pipelines de deteccion, segmentacion y exportacion ONNX.
-- Analisis de mantenimiento vial a partir de fotografias geoetiquetadas: el modelo puede procesar lotes de imagenes para priorizar zonas con mayor densidad de baches.
+- Inventario automatizado de baches en vías urbanas: procesar lotes de fotografías a nivel de calle con YOLO11m + SAM 2.1 para generar un registro georreferenciado de desperfectos y priorizar reparaciones.
+- Inspección sobre Street View: el prototipo está diseñado para segmentar baches en vistas de Google Street View y estimar su tamaño, lo que permite auditorías remotas de tramos sin desplazar personal.
+- Mantenimiento preventivo municipal: usar las máscaras y las cajas para clasificar la severidad de cada bache y planificar el calendario de asfaltado.
+- Despliegue en el navegador sin servidor: las exportaciones ONNX con WebGPU permiten que un inspector revise imágenes en campo desde un portátil sin GPU dedicada, a costa de unos 590 ms por imagen.
+- Generación de datasets anotados: las máscaras de SAM 2.1 ajustado pueden servir como preanotación para revisión humana en nuevas ciudades, reduciendo el coste de etiquetado.
+- Investigación y docencia en visión por computador: el repositorio incluye particiones corregidas y métricas reproducibles, útil para comparar pipelines de dos etapas frente a alternativas de una etapa.
+- Integración en pipelines de mantenimiento con GPU de servidor: YOLO11n-seg a 49 ms/imagen en RTX 3060 permite procesar flujos de vídeo o grandes lotes de fotografías en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Prueba de calle (868 vistas de SVRDD y RDD2022, 795 baches; metricas de caja con IoU ≥ 0,5):
+Prueba de calle (868 vistas de SVRDD y RDD2022, 795 baches; métricas de caja con IoU ≥ 0,5):
 
 | Detector | P | R | F1 | AP50 | AP50:95 |
 |---|---|---|---|---|---|
 | YOLO11n-seg | 0,091 | 0,059 | 0,072 | 0,012 | 0,004 |
 | YOLO11m 1 024 px (conf. 0,20, NMS 0,40) | 0,715 | 0,551 | 0,622 | 0,583 | 0,272 |
 
-Particion de prueba propia (101 fotos, 274 baches; metricas de mascara con IoU ≥ 0,5; RTX 3060):
+Partición de prueba propia (101 fotos, 274 baches; métricas de máscara con IoU ≥ 0,5; RTX 3060):
 
 | Modelo | Conf. | P | R | F1 | AP50:95 | ms/imagen |
 |---|---|---|---|---|---|---|
@@ -64,44 +64,47 @@ Particion de prueba propia (101 fotos, 274 baches; metricas de mascara con IoU �
 | Mask R-CNN R50-FPN | 0,80 | 0,638 | 0,438 | 0,519 | 0,237 | 57 |
 | YOLO11m (1 024 px) + SAM 2.1 | 0,20 | 0,550 | 0,522 | 0,536 | 0,201 | 111 |
 | YOLO11m + SAM 2.1 en navegador (ONNX, WebGPU, FP16) | 0,20 | 0,557 | 0,536 | 0,546 | 0,200 | ~590 |
+| YOLO11m + Mask R-CNN | 0,20 | 0,481 | 0,456 | 0,468 | 0,112 | 195 |
+| YOLO11m + YOLO11n-seg | 0,20 | 0,362 | 0,343 | 0,352 | 0,068 | 480 |
 
-El autor indica que ninguna diferencia de F1 en la particion propia es significativa (bootstrap pareado, IC 95 %).
+Según el autor, entre los cuatro primeros modelos ninguna diferencia de F1 es significativa (bootstrap pareado, IC 95 %); sustituir SAM por modelos de una etapa empeora el contorno de forma significativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo mas pequeno (YOLO11n-seg, 6 MB) cabe en cualquier GPU consumer; YOLO11m + SAM 2.1 requiere espacio para ambos modelos y se ha medido en una RTX 3060.
-- GPU recomendadas: RTX 3060 o superior para el pipeline de dos etapas; A100/H100 no son necesarias para este tamano de modelo.
-- Cabe en GPU consumer: si, todas las variantes (la mayor, SAM 2.1 con decodificador ajustado, ocupa 280 MB en disco).
-- Opciones de despliegue: Ultralytics (PyTorch), ONNX Runtime con WebGPU para navegador, formato `transformers` para SAM 2.1.
-- Latencia medida: 49 ms/imagen (YOLO11n-seg), 57 ms (Mask R-CNN), 111 ms (YOLO11m + SAM 2.1) en RTX 3060; ~590 ms/imagen en navegador con WebGPU FP16.
+- VRAM estimada: no disponible de forma explícita; los pesos van de 6 MB (YOLO11n-seg) a 280 MB (SAM 2.1 ajustado) y 311 MB (SAM 2.1 ONNX FP32), por lo que el pipeline completo cabe holgadamente en GPUs de consumo.
+- GPU de referencia usada por los autores: RTX 3060 (49 a 111 ms/imagen según el pipeline).
+- Cabe en GPU de consumo: sí, cualquier GPU con al menos unos pocos GB de VRAM; el pipeline completo se midió en una RTX 3060.
+- Despliegue: Ultralytics (PyTorch), ONNX Runtime con WebGPU para navegador, y el formato `transformers` para SAM 2.1. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de visión de este tipo).
+- Latencia: 49 ms/imagen (YOLO11n-seg), 57 ms (Mask R-CNN), 111 ms (YOLO11m + SAM 2.1) en RTX 3060; ~590 ms/imagen en navegador con WebGPU FP16.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros / tamano | Contexto | F1 (prueba propia) | Licencia |
 |---|---|---|---|---|---|
-| BacheScan (YOLO11m + SAM 2.1) | no disponible | no aplica | F1 0,536 en particion propia | AGPL-3.0 | Hugging Face |
-| YOLO11-seg (Ultralytics) | no disponible | no aplica | dependiente del entrenamiento | AGPL-3.0 | Ultralytics |
-| SAM 2.1 (Meta) | no disponible | no aplica | segmentacion general | Apache-2.0 | Hugging Face |
-| Mask R-CNN R50-FPN (torchvision) | no disponible | no aplica | F1 0,519 en particion propia | BSD-3-Clause | torchvision |
+| BacheScan YOLO11m + SAM 2.1 | Dos etapas | YOLO11m 39 MB + SAM 2.1 280 MB | No aplica | 0,536 | AGPL-3.0 |
+| BacheScan Mask R-CNN R50-FPN | Una etapa | 168 MB | No aplica | 0,519 | BSD-3-Clause |
+| BacheScan YOLO11n-seg | Una etapa | 6 MB | No aplica | 0,492 | AGPL-3.0 |
+| SAM 2.1 original (facebook/sam2.1-hiera-base-plus) | Segmentación genérica | No disponible | No aplica | No evaluado en esta tarea | Apache-2.0 |
 
-Los modelos comparables son los componentes base (YOLO11, SAM 2.1, Mask R-CNN) mas que alternativas especificas de segmentacion de baches, para las que no se dispone de datos comparativos en la informacion proporcionada.
+La comparativa se limita a las variantes incluidas en el propio repositorio, ya que no se proporcionan datos de modelos externos especializados en baches.
 
 ## Limitaciones y advertencias
 
-- El autor reconoce que no se ha medido en Lima ni con Google Street View, que es el uso previsto del prototipo.
-- La prueba de calle comparte ciudades y camaras con los datos de entrenamiento, por lo que las metricas pueden no generalizar.
-- YOLO11n-seg muestra un rendimiento muy bajo en la prueba de calle (F1 0,072), lo que desaconseja su uso fuera de la particion propia.
-- Riesgo de alucinacion y falsos positivos en imagenes con condiciones de iluminacion, clima o camaras distintas a las de entrenamiento.
-- Licencia AGPL-3.0 para los pesos YOLO: restringe el uso comercial sin liberar el codigo derivado; revisar implicaciones antes de produccion.
-- Las imagenes de SVRDD proceden de Baidu Maps y estan sujetas tambien a sus terminos de uso.
-- Uso orientado a investigacion y docencia; no sustituye una inspeccion vial.
-- No se redistribuyen las imagenes de entrenamiento, solo los pesos.
+- La prueba de calle comparte ciudades y cámaras con los datos de entrenamiento; no se ha medido en Lima ni con Google Street View, que es el uso previsto del prototipo.
+- El detector YOLO11n-seg obtiene un F1 de 0,072 en la prueba de calle, muy inferior al de YOLO11m (0,622): no es adecuado como detector principal en escenarios de calle.
+- Riesgo de falsos positivos y negativos en condiciones de iluminación, mojado o ángulos no representados en el entrenamiento; no se documentan análisis de sesgo.
+- La estimación de tamaño depende de geometría monocular de plano de suelo, con la incertidumbre que ello implica; no sustituye una inspección vial.
+- Licencia AGPL-3.0 en los pesos YOLO: el uso comercial en servicios de red exige cumplir con las obligaciones de copyleft de Ultralytics.
+- Los datos de SVRDD proceden de Baidu Maps y están sujetos además a sus términos de uso; las imágenes no se redistribuyen en el repositorio.
+- Uso orientado a investigación y docencia según el autor.
+- El repositorio tiene 273 descargas y 0 likes en el momento de la consulta, lo que refleja una validación externa limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/VictorZA/bachescan-modelos
-- Dataset de segmentacion: https://huggingface.co/datasets/manot/pothole-segmentation
+- Modelo en Hugging Face: https://huggingface.co/VictorZA/bachescan-modelos
+- Código del prototipo: https://github.com/Victor-Zavala1/bachescan
+- Demo en navegador (WebGPU): https://huggingface.co/spaces/VictorZA/bachescan
+- Dataset de segmentación: https://huggingface.co/datasets/manot/pothole-segmentation
+- SAM 2.1 base: https://huggingface.co/facebook/sam2.1-hiera-base-plus
 - Ultralytics: https://github.com/ultralytics/ultralytics
-- SAM 2.1: https://huggingface.co/facebook/sam2.1-hiera-base-plus
-- SVRDD (Ren et al., Scientific Data 11, 407, 2024): no disponible enlace directo en la informacion proporcionada
-- RDD2022 (Arya et al., Geoscience Data Journal, 2024): no disponible enlace directo en la informacion proporcionada

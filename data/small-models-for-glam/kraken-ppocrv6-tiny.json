@@ -143,31 +143,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Smallpdf.com - La Solution Gratuite pour tous vos PDFs",
-      "url": "https://smallpdf.com/fr",
-      "snippet": "Smallpdf - la plate-forme pour convertir et modifier vos PDFs super facilement. La solution à tous vos problèmes avec les PDF et …"
-    },
-    {
-      "title": "Models in DUM – Hugging Face",
-      "url": "https://huggingface.co/models?language=dum",
-      "snippet": "small-models-for-glam/kraken-ppocrv6-tiny. Image-to-Text • Updated about 1 hour ago • 2. small-models-for-glam/kraken-ppocrv6-small"
-    },
-    {
-      "title": "Smallpdf - A Free Solution to all your PDF Problems",
-      "url": "https://smallpdf.com/",
-      "snippet": "Smallpdf - the platform that makes it super easy to convert and edit all your PDF files. Solving all your PDF problems in one place - …"
-    },
-    {
-      "title": "Small Models for GLAM - a Hugging Face Space by small-models-for-glam",
-      "url": "https://huggingface.co/spaces/small-models-for-glam/README",
-      "snippet": "Small Models for GLAM 🏛️ A community organization for discovering efficient AI models useful for Galleries, Libraries, Archives, and Museums! About This is an experimental community organization aimed at highlighting AI models that work well for cultural heritage institutions."
-    },
-    {
-      "title": "Traduction SMALL en français | Dictionnaire anglais-français | Reverso",
-      "url": "https://dictionnaire.reverso.net/anglais-francais/small",
-      "snippet": "Traduction de \"small\" en français : petit, jeune, faible. Adjectif, nom, adverbe, signification, prononciation, expressions idiomatiques …"
-    }
-  ]
+  "sources": []
 }

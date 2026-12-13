@@ -2,111 +2,80 @@
 
 ## Resumen
 
-Este repositorio no es un modelo independiente, sino un paquete de cinco ejecuciones de ajuste fino (una completa y cuatro ablaciones leave-one-out) sobre el backbone multimodal Qwen3-VL-Embedding-2B. Lo publica el usuario `whereismyusername` y su propósito es documentar el efecto de cada componente de la función de pérdida en una tarea concreta: clasificación/embeddings sobre el dataset `food101`. Cada ejecución se identifica con un hash de configuración y contiene únicamente los pesos del adaptador LoRA, además del estado necesario para reanudar el entrenamiento.
+`whereismyusername/qwen3-vl-embedding-loss-ablations` es un repositorio de experimentos de ajuste fino (fine-tuning) sobre el modelo base Qwen3-VL-Embedding-2B, publicado por el usuario whereismyusername en Hugging Face. No se trata de un modelo generativo nuevo, sino de un artefacto de investigacion que contiene cinco ejecuciones de entrenamiento sobre el dataset food101: una con el objetivo completo y cuatro ablaciones que eliminan un componente de la funcion de perdida cada una. El proposito es medir la contribucion de cada termino de la perdida a la calidad del embedding resultante.
 
-El interés técnico está en la metodología, no en el rendimiento: el autor compara la receta completa (L1 + L2 + L3 + Leps) con cuatro variantes en las que se desactiva una pérdida cada vez, manteniendo semilla, plan de datos e hiperparámetros. Esto permite aislar la contribución de la cross-entropy sobre datos sintéticos (L1), la regularización de prototipos reales (L2), la regularización de prototipos sintéticos (L3) y la consistencia (Leps) en un escenario de pocos ejemplos reales (16 imágenes por clase) y datos sintéticos (64 por clase).
+El repositorio usa PEFT (LoRA con r=16, alpha=32, dropout=0.1) sobre un backbone Qwen3-VL-Embedding-2B, con 30 epocas, batch de 128 y learning rate de 1e-4. La perdida combina cuatro componentes (L1, L2, L3 y Leps) con pesos lambda concretos, y cada ablacion desactiva uno de ellos. Los checkpoints guardan unicamente los pesos del adaptador LoRA junto con el estado del optimizador, el scaler AMP, el estado RNG y el historial, de modo que el modelo base se reconstruye desde su ruta de origen al reanudar.
 
-Es relevante para investigadores que trabajen en embeddings multimodales con datos escasos y en el diseño de funciones de pérdida auxiliares, porque publica los checkpoints y la configuración resuelta, algo poco habitual en estudios de ablación. No hay métricas publicadas en la model card ni licencia declarada, por lo que debe tratarse como material de investigación reproducible, no como un artefacto listo para producción.
+Es relevante para investigadores que trabajan en representaciones visuales y embeddings multimodales, ya que ofrece un conjunto reproducible de ablaciones con semillas fijas y nombres de experimento derivados de huellas de hiperparametros, lo que evita mezclar configuraciones. El repo ocupa 289,8 GB, lo que sugiere que los checkpoints incluyen estados completos de entrenamiento y posiblemente artefactos intermedios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (r=16, alpha=32, dropout=0.1) sobre el backbone multimodal Qwen3-VL-Embedding-2B, modelo de embeddings unificados basado en Qwen3-VL |
-| Parámetros totales | ~2B en el backbone (según la model card); número de parámetros de los adaptadores no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Transformer multimodal (Qwen3-VL) con adaptadores LoRA (PEFT) |
+| Parametros totales | 2B en el modelo base; adaptadores LoRA con r=16, alpha=32 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (solo se publican checkpoints PyTorch en punto flotante; no hay GGUF ni cuantizaciones publicadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (el repositorio no declara licencia) |
-| Formato de pesos | `.pt` (PyTorch): pesos LoRA + estado del optimizador + AMP scaler + estado RNG + época/paso + mejor accuracy + historial; no se usan safetensors ni GGUF |
-| Tamaño del repositorio | 5,4 GB |
-| Dataset de ajuste | `food101`: 16 imágenes reales por clase y 64 imágenes sintéticas por clase (101 clases) |
-| Configuración de entrenamiento | 30 épocas, batch 128, lr 1e-4; pesos de pérdida λ1=0.2, λ2=0.04, λ3=0.02, λeps=0.1; semilla 100 |
-| Evaluación | 80 imágenes por clase cada época; conjunto de test completo al final |
-| Librería | `peft` |
-| Descargas / likes | 0 / 0 |
+| Licencia | no disponible |
+| Formato de pesos | checkpoints `.pt` (PyTorch) con pesos LoRA, optimizador, scaler AMP y estado RNG |
 
 ## Arquitectura y entrenamiento
 
-El backbone es Qwen3-VL-Embedding-2B, un modelo de vectores multimodal unificado de la familia Qwen3-VL que acepta texto, imagen y vídeo (en modalidad única o mixta) y produce representaciones vectoriales comunes, pensado para recuperación cross-modal, búsqueda de imágenes o vídeo, clustering y etiquetado. Sobre él se aplica un adaptador LoRA de rango 16 y alpha 32 con dropout 0.1, de modo que los checkpoints publicados contienen solo los pesos del adaptador; el modelo base se reconstruye a partir de `model_name_or_path` al reanudar. En la model card la ruta indicada es local (`/marimo/models/Qwen3-VL-Embedding-2B`), por lo que es necesario sustituirla por la ruta o el identificador de Hugging Face del backbone.
+El backbone es Qwen3-VL-Embedding-2B, un modelo multimodal de la familia Qwen3-VL orientado a la generacion de embeddings, sobre el que se aplica un ajuste fino con LoRA (r=16, alpha=32, dropout=0.1). El entrenamiento se realiza sobre food101 con 16 imagenes reales por clase y 64 imagenes sinteticas por clase, durante 30 epocas, con batch de 128 y learning rate de 1e-4. La evaluacion se hace cada epoca con 80 imagenes por clase y una evaluacion final sobre el conjunto de test completo.
 
-El entrenamiento se organiza como un plan de ablación con cinco ejecuciones y semilla fija (100): una completa con las cuatro pérdidas activas y cuatro variantes que desactivan L1 (cross-entropy sobre datos sintéticos), L2 (regularización de prototipos reales), L3 (regularización de prototipos sintéticos) o Leps (consistencia). La combinación de datos mezcla 16 imágenes reales y 64 sintéticas por clase, con evaluación sobre 80 imágenes por clase en cada época y test completo al final. El nombre de cada experimento incorpora un hash calculado a partir de los hiperparámetros con fingerprint, de forma que cualquier cambio de configuración genera un experimento nuevo y evita mezclar runs. No se detallan en la información disponible el número total de tokens, la composición exacta del generador de imágenes sintéticas, ni si hubo etapas de RLHF o DPO (poco probables en un modelo de embeddings).
+La innovacion principal del repositorio es la estructura de ablacion de la funcion de perdida. El objetivo completo combina cuatro terminos con pesos lambda1=0.2, lambda2=0.04, lambda3=0.02 y lambda_eps=0.1: L1 (entropia cruzada sintetica), L2 (regularizacion de prototipos reales), L3 (regularizacion de prototipos sinteticos) y Leps (consistencia). Cada una de las cuatro ablaciones desactiva exactamente uno de estos terminos, manteniendo el resto, lo que permite aislar su contribucion. Los nombres de experimento incluyen un hash derivado de los hiperparametros, de modo que cualquier cambio de configuracion genera un experimento nuevo y los runs nunca mezclan configuraciones.
 
 ## Capacidades
 
-- Generación de embeddings multimodales: representaciones vectoriales de imágenes y texto (el backbone declara además soporte de vídeo) para similitud y recuperación cross-modal.
-- Clasificación por prototipos: asignación de clase por vecindad a prototipos reales o sintéticos, que es el mecanismo que las pérdidas L2 y L3 regularizan.
-- Ajuste con pocos datos reales: receta diseñada explícitamente para 16 ejemplos reales por clase, apoyada en 64 imágenes sintéticas por clase.
-- Reproducción de ablaciones: cinco runs con semilla fija y plan de configuración resuelto en `runs/experiment_plan.json`.
-- Reanudación de entrenamiento: `resume_from_hf=True` descarga `checkpoints/last.pt` y continúa en `epoch + 1`, con fallback a checkpoints locales.
-- Trazabilidad de hiperparámetros: el hash de fingerprint en el nombre del experimento impide reutilizar un nombre con una configuración distinta.
-- Persistencia de estado completo de entrenamiento: optimizador, AMP scaler, RNG, época, paso, mejor accuracy e historial.
-- No es un modelo generativo: no produce texto libre, no soporta tool calling ni razonamiento multi-paso. Cualquier capacidad de este tipo dependería del backbone Qwen3-VL subyacente, no de estos adaptadores.
+- Generacion de embeddings multimodales (imagen y texto) a partir del backbone Qwen3-VL-Embedding-2B.
+- Clasificacion y recuperacion sobre food101 mediante representaciones vectoriales.
+- Ajuste fino eficiente con LoRA, sin necesidad de reentrenar el modelo base completo.
+- Reanudacion de entrenamiento desde checkpoints `last.pt` con estado completo (optimizador, AMP, RNG, epoca y paso).
+- Evaluacion reproducible con semillas fijas y nombres de experimento derivados de huellas de hiperparametros.
+- Analisis de ablacion de funciones de perdida multi-componente.
+- No se documentan capacidades de tool calling, agentes, thinking mode, vision generativa ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre funciones de pérdida en embeddings multimodales: comparar la receta completa frente a las cuatro ablaciones para cuantificar qué aporta cada término antes de fijar una receta propia.
-- Selección de receta para clasificación de imágenes con pocos datos: usar la configuración de 16 shots reales + 64 sintéticos como punto de partida en dominios donde etiquetar es caro, por ejemplo inspección visual o catálogos de producto.
-- Evaluación del valor de datos sintéticos: la ablación L1 (cross-entropy solo sobre sintéticos) y L3 (regularización de prototipos sintéticos) permiten medir si las imágenes generadas aportan señal o solo ruido en una tarea de 101 clases.
-- Recuperación y búsqueda en dominio gastronómico: los adaptadores ajustados sobre `food101` sirven para probar búsqueda imagen-texto y agrupamiento de platos antes de invertir en un dataset propio mayor.
-- Etiquetado y tagging automático de imágenes de comida: clasificación por similitud a prototipos con un adaptador LoRA de bajo coste, sin necesidad de reentrenar el backbone de 2B.
-- Reanudación y auditoría de experimentos: los checkpoints `last.pt`/`best.pt` con estado de optimizador y RNG permiten retomar runs interrumpidos o reproducir una curva de validación concreta en un clúster.
-- Docencia y formación interna: el paquete sirve como ejemplo completo de plan de ablación con fingerprint de hiperparámetros, evaluación por época y separación entre pesos de adaptador y modelo base.
+- Investigacion en funciones de perdida para embeddings: el repositorio permite comparar directamente el efecto de eliminar cada termino (L1, L2, L3, Leps) sobre la precision de recuperacion en food101, usando los `results.json` de cada run.
+- Reproduccion de experimentos: con semillas fijas y nombres derivados de hiperparametros, un equipo puede replicar exactamente las cinco ejecuciones y verificar los resultados publicados.
+- Desarrollo de clasificadores de imagenes de alimentos: los adaptadores LoRA entrenados sobre food101 pueden servir como punto de partida para sistemas de reconocimiento de platos en aplicaciones de nutricion o hosteleria.
+- Estudio de regularizacion con prototipos: las ablaciones L2 y L3 permiten analizar como afecta la regularizacion de prototipos reales frente a sinteticos en la calidad del embedding.
+- Aprendizaje con datos sinteticos: la configuracion (16 reales + 64 sinteticas por clase) sirve de referencia para evaluar el impacto de aumentar el dataset con imagenes generadas.
+- Reanudacion de entrenamientos largos: el esquema de checkpoints con `last.pt` y `best.pt` es util para equipos que entrenan en infraestructura interrumpible y necesitan retomar sin perder estado.
+- Base para fine-tuning de embeddings en otros dominios: la receta LoRA y la estructura de perdida pueden trasladarse a otros datasets de clasificacion o recuperacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye el diseño de las cinco ejecuciones y referencias a ficheros `results.json` con métricas y configuración, pero no reproduce los valores numéricos.
-
-| Experimento | Ablación | L1 (synth CE) | L2 (real prototype reg) | L3 (synth prototype reg) | Leps (consistency) |
-|---|---|---|---|---|---|
-| `food101__full__seed100__d5bd8bac` | Completa | on | on | on | on |
-| `food101__no_l1__seed100__d1efd3bc` | Sin L1 | off | on | on | on |
-| `food101__no_l2__seed100__76c1393b` | Sin L2 | on | off | on | on |
-| `food101__no_l3__seed100__0874582c` | Sin L3 | on | on | off | on |
-| `food101__no_eps__seed100__4ccca1f0` | Sin Leps | on | on | on | off |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe la estructura de las ablaciones y la configuracion, sin incluir metricas numericas de precision, recall o mAP para ninguno de los cinco runs.
 
 ## Requisitos de hardware
 
-- Inferencia del backbone de 2B en bf16: aproximadamente 4-5 GB solo en pesos; con el codificador visual, preprocesado de imagen y activaciones, el pico realista se sitúa en torno a 8-12 GB para lotes pequeños (estimación por recuento de parámetros, no publicada por el autor).
-- Ajuste fino con LoRA: el run usa batch 128 sobre imágenes, por lo que la memoria necesaria es muy superior a la de inferencia y depende de si se aplica gradient checkpointing (no documentado). Es razonable planificar una GPU de 40-80 GB para reproducir la configuración tal cual, o reducir el batch y ajustar la tasa de aprendizaje.
-- GPU consumer: el adaptador y el backbone de 2B caben en una RTX 4090 (24 GB) para inferencia y para ajuste fino con lotes pequeños; entrenar con batch 128 en 24 GB no es viable sin acumulación de gradientes o checkpointing.
-- GPU de datacenter: A100 40/80 GB o H100 para reproducir el plan de entrenamiento sin modificaciones.
-- Despliegue: PyTorch + `transformers` + `peft` es la vía natural, ya que los pesos son adaptadores LoRA y no artefactos empaquetados. llama.cpp y Ollama no son aplicables al no existir GGUF. vLLM o TGI podrían servir el backbone en modo embedding, pero requerirían fusionar o cargar el adaptador y no hay configuración publicada para ello.
-- Latencia y throughput: no disponibles. Tampoco se documenta el hardware utilizado en los runs originales.
-- Almacenamiento: 5,4 GB de repositorio; los checkpoints contienen solo adaptadores y estado de entrenamiento, y el backbone debe descargarse aparte.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo base es de 2B parametros, por lo que en precision completa requeriria del orden de 8-10 GB, pero no se confirma.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; un modelo de 2B podria caber en GPUs consumer, pero no hay datos que lo verifiquen.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el repositorio esta orientado a entrenamiento con PEFT y PyTorch.
+- Latencia y throughput: no disponible.
+- Nota: el repositorio ocupa 289,8 GB, lo que implica requisitos de almacenamiento considerables para descargar los checkpoints completos.
 
 ## Comparativa con modelos similares
 
-La comparación directa no es limpia: este repositorio es un conjunto de adaptadores de ablación, no un modelo publicado con rendimiento medido. Se incluye como referencia la categoría a la que pertenece el backbone.
-
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este repositorio (LoRA sobre Qwen3-VL-Embedding-2B) | ~2B en el backbone; adaptadores no cuantificados | no disponible | imagen y texto (vídeo según el backbone) | no disponible | Repo público en Hugging Face, 0 descargas, 0 likes |
-| Qwen3-VL-Embedding (familia base de Qwen) | no disponible en la información | no disponible | texto, imagen y vídeo, única o mixta | no disponible en la información | Documentado en Model Studio y en el repositorio Qwen3-VL |
-| CLIP (OpenAI) | no disponible en la información | no disponible | imagen y texto | no disponible en la información | Referencia habitual de retrieval cross-modal; no se dispone de datos verificados en esta búsqueda |
-| SigLIP | no disponible en la información | no disponible | imagen y texto | no disponible en la información | Alternativa frecuente en clasificación zero-shot; sin datos verificados en esta búsqueda |
-
-El eje real de comparación debería ser la receta de ajuste (con y sin cada pérdida) sobre el mismo backbone y dataset, que es precisamente lo que ofrecen los cinco runs.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables, y este repositorio es un artefacto de ablacion mas que un modelo desplegable, por lo que la comparacion directa con alternativas no esta justificada con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin licencia explícita no hay permiso claro para uso comercial ni para redistribuir los adaptadores; hay que contactar con el autor o asumir uso exclusivamente de investigación.
-- Alcance limitado al dominio `food101`: 101 clases de comida, 16 imágenes reales y 64 sintéticas por clase. El comportamiento fuera de esa distribución no está evaluado.
-- Ausencia de métricas publicadas: no se pueden comparar los runs entre sí sin abrir los `results.json` o reproducir la evaluación; la model card no incluye accuracy ni métricas de recuperación.
-- Dependencia de una ruta local: la configuración apunta a `/marimo/models/Qwen3-VL-Embedding-2B`, que no existe en un entorno ajeno; es imprescindible sustituirla y verificar que la versión del backbone coincide con la usada en los runs.
-- No es un modelo generativo: no debe esperarse diálogo, tool calling ni razonamiento; usar estos pesos para esas tareas es un error de categoría.
-- Riesgo de sobreajuste y de sesgo inducido por datos sintéticos: el 80 % de las imágenes por clase son generadas; si el generador produce artefactos o desequilibrios, el adaptador los heredará. La propia existencia de las ablaciones L1 y L3 sugiere que el autor consideraba esta contribución incierta.
-- Idiomas no declarados: el backbone es multimodal, pero el ajuste se hace sobre imágenes de comida; no hay evidencia de comportamiento multilingüe en estos adaptadores.
-- Estado de entrenamiento incluido: los `.pt` contienen optimizador, AMP scaler y RNG, lo que aumenta el tamaño y expone detalles del proceso; no son pesos listos para servir sin cargarlos vía PEFT.
-- Fecha de creación declarada en el repositorio: 2026-10-29, posterior a la publicación del backbone en los materiales consultados; conviene verificar la procedencia y la versión exacta del modelo base antes de reutilizar los checkpoints.
-- Sin pipeline declarado ni descargas: no hay señales de validación por parte de la comunidad, así que la reproducibilidad recae enteramente en el código del cuaderno que menciona el autor (no enlazado en la información disponible).
+- No es un modelo listo para produccion: contiene adaptadores LoRA y estados de entrenamiento, no pesos de inferencia empaquetados para despliegue.
+- Licencia no especificada: no se puede confirmar el uso comercial del repositorio ni del modelo base.
+- Idiomas no declarados: no hay informacion sobre cobertura multilingue.
+- Dominio limitado: el entrenamiento se circunscribe a food101, por lo que la generalizacion a otras tareas no esta validada.
+- Sin benchmarks publicados: no hay metricas que permitan evaluar la calidad de los embeddings resultantes.
+- Riesgo de sobreajuste a datos sinteticos: la configuracion usa 64 imagenes sinteticas por clase frente a 16 reales, lo que puede introducir sesgos del generador de imagenes.
+- Tamano del repositorio: 289,8 GB dificulta la descarga y el almacenamiento en entornos con recursos limitados.
+- Sin pipeline declarado: la ausencia de `pipeline` en los metadatos impide el uso directo con las utilidades estandar de Hugging Face.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/whereismyusername/qwen3-vl-embedding-loss-ablations
-- Documentación de Qwen3-VL-Embedding en Alibaba Cloud Model Studio: https://help.aliyun.com/en/model-studio/qwen3-vl-embedding
-- Documentación alternativa en Model Studio: https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen3-vl-embedding
-- Repositorio oficial de Qwen3-VL: https://github.com/QwenLM/Qwen3-VL
-- Nota técnica sobre el entrenamiento de pérdidas de Qwen3-VL-Embedding: https://github.com/yodagast/paper/blob/main/docs/qwen3_vl_embedding_loss_training.md
-- Guía de resolución de problemas de Qwen3-VL-Embedding (DeepWiki): https://deepwiki.com/qwenlm/qwen3-vl-embedding/8-troubleshooting
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

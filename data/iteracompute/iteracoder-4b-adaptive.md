@@ -2,103 +2,103 @@
 
 ## Resumen
 
-IteraCoder-4B-Adaptive es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-4B desarrollado por IteraCompute, orientado a tareas de ingenieria de software (SWE), generacion de codigo y uso estructurado de herramientas (tool calling). El modelo parte de la arquitectura multimodal de Qwen3.5-4B, que combina un backbone de lenguaje con un encoder visual de 27 bloques y una cabeza de decodificacion especulativa Multi-Token Prediction (MTP), y anade un post-entrenamiento en dos fases (LoRA SFT seguido de ORPO) sobre un dataset propio de ventanas de agente y pares contrastivos.
+IteraCoder-4B-Adaptive es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-4B desarrollado por IteraCompute, orientado a tareas de ingeniería de software (SWE), generación de código y uso estructurado de herramientas (tool calling). El modelo parte de la arquitectura multimodal de Qwen3.5, con un backbone de lenguaje de aproximadamente 4.660 millones de parámetros y un codificador visual ViT de 24 bloques, y añade un entrenamiento en dos fases (LoRA SFT seguido de ORPO monolítico) sobre un dataset propio de ventanas de agente y pares contrastivos.
 
-La propuesta central del modelo es el "razonamiento adaptativo": bajo la plantilla de chat por defecto de Qwen3.5 con thinking activado, el modelo cierra las etiquetas think de forma inmediata en invocaciones de herramientas de un solo paso, mientras mantiene razonamiento estructurado en tareas de depuracion SWE y problemas algoritmicos. Segun la model card, esto reduce el numero medio de tokens de razonamiento en un 15,6 % (y un 32,6 % en tareas "fast") sin degradar la precision en tool calling.
+Su propuesta diferencial es el razonamiento adaptativo: bajo la plantilla de chat de Qwen3.5 con razonamiento activado por defecto, el modelo cierra el bloque de razonamiento de forma temprana en invocaciones de herramienta de un solo paso (reduciendo un 32,6 % los tokens de razonamiento en tareas de la categoría rápida) mientras mantiene razonamiento denso en correcciones de bugs con múltiples restricciones y problemas algorítmicos. Según la model card, esto eleva la precisión Pass@1 global del 41,7 % al 52,8 % en su benchmark interno de 36 tareas.
 
-Con 4.659.865.088 parametros totales (aproximadamente 4,66 mil millones), licencia Apache-2.0 y pesos en BF16 de 8,68 GiB, el modelo se posiciona como una opcion ligera para agentes de codigo y automatizacion de pipelines, con variantes cuantizadas NVFP4 y MXFP4 para despliegue en GPUs de consumo y aceleradores Blackwell.
+Es relevante ahora porque combina tres elementos poco habituales en un modelo de 4B: preservación bit a bit de las capas de visión y de decodificación especulativa MTP tras el merge de LoRA, licencia Apache-2.0 para uso comercial, y variantes cuantizadas a 4 bits (NVFP4 y MXFP4) verificadas. Está pensado para despliegues de agentes de código en entornos con recursos limitados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivada de Qwen3.5 (backbone de lenguaje + Vision Encoder de 27 bloques + cabeza MTP de decodificacion especulativa) |
-| Parametros totales | 4.659.865.088 (~4,66 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de despliegue con vLLM; no se especifica el maximo nativo del modelo base) |
-| Tipos de cuantizacion | BF16 (referencia), NVFP4 (group_size=16), OCP MXFP4 (group_size=32) |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer multimodal (backbone de lenguaje Qwen3.5 + ViT de 24 bloques para visión + capas MTP de decodificación especulativa) |
+| Parámetros totales | 4.659.865.088 (4,66 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | BF16 (8,68 GiB), NVFP4 4-bit (3,91 GiB), OCP MXFP4 4-bit (3,80 GiB) |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (738 tensores, 8,68 GiB en BF16) |
+| Formato de pesos | safetensors (738 tensores en BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.5-4B: un backbone de lenguaje transformer con proyecciones lineales, un encoder visual de 27 bloques (297 tensores `model.visual.*`) y una cabeza de decodificacion especulativa Multi-Token Prediction (15 tensores `mtp.*`). El ajuste fino se aplico exclusivamente sobre las 200 proyecciones del backbone de lenguaje mediante LoRA con r=32 y alpha=64, fusionando los deltas directamente sobre los shards de safetensors en lugar de usar el flujo estandar `merge_and_unload().save_pretrained()`, que segun el autor elimina silenciosamente los pesos de `mtp.*` no instanciados. De este modo se preservan de forma bit-exacta los tensores de vision y de decodificacion especulativa.
+El modelo hereda la arquitectura de Qwen3.5-4B: un transformer multimodal con un codificador visual de 24 bloques (297 tensores `model.visual.*`) y capas de decodificación especulativa multi-token prediction (15 tensores `mtp.*`). Sobre esta base, IteraCompute aplicó LoRA con rango 32 y alpha 64 estrictamente sobre las 200 proyecciones lineales del backbone de lenguaje, fusionando los deltas directamente sobre los shards de safetensors en lugar de usar el export estándar de `transformers` (`merge_and_unload().save_pretrained()`), que según la model card elimina silenciosamente las capas MTP no instanciadas. El resultado preserva bit a bit los 297 tensores de visión y los 15 tensores MTP (738 tensores totales, 8,68 GiB).
 
-El post-entrenamiento consta de dos etapas: un SFT con LoRA sobre 1199 ventanas de agente y una fase posterior de ORPO monolitico con 505 pares contrastivos orientados a eficiencia de longitud. El dataset, IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO, se construyo a partir del commit fijado `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` de Qwen/Qwen3.5-4B. La innovacion tecnica principal es la disciplina adaptativa de las etiquetas think: el modelo aprende a prescindir del razonamiento extendido en acciones rapidas de un solo paso y a mantenerlo en tareas de multiples restricciones, lo que se traduce en menor latencia y menor coste de tokens.
+El entrenamiento fue en dos etapas: SFT con LoRA sobre 1.199 ventanas de agente, seguido de ORPO monolítico sobre 505 pares contrastivos orientados a eficiencia de longitud. El dataset es IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO y se partió del commit fijado 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a de Qwen/Qwen3.5-4B. La innovación principal es el control adaptativo de las etiquetas think: el modelo aprende a cerrar el razonamiento de forma temprana en tareas simples y a mantenerlo en tareas complejas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking activable mediante la plantilla de chat de Qwen3.5.
-- Generacion y depuracion de codigo Python, incluyendo tareas de bug-fixing tipo SWE con ejecucion de tests en subproceso.
-- Razonamiento matematico y algoritmico cuantitativo (sistemas y algoritmos).
-- Tool calling y function calling con esquema OpenAI, parseable con `qwen3_xml` en vLLM.
-- Razonamiento agente multi-paso con presupuesto de razonamiento adaptativo por tipo de tarea.
-- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text), con encoder visual preservado integramente.
-- Decodificacion especulativa MTP para acelerar la inferencia.
-- Soporte bilingue en ingles y chino.
-- Razonamiento adaptativo: cierre temprano de etiquetas think en tareas simples y razonamiento quirurgico en tareas complejas.
+- Generación de texto y razonamiento adaptativo con etiquetas think: razonamiento breve en tareas simples y denso en tareas complejas.
+- Generación y corrección de código, incluida resolución de bugs de SWE con múltiples restricciones.
+- Razonamiento matemático algorítmico y de sistemas.
+- Tool calling y function calling con esquema OpenAI (`<tool_call>`), con precisión del 100 % en las 12 tareas de tool-use del benchmark interno.
+- Capacidades de agente multi-paso y ejecución de código en subproceso (tareas de test unitario).
+- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text, ViT de 24 bloques preservado).
+- Decodificación especulativa MTP preservada para acelerar la inferencia.
+- Multilingüe limitado a inglés y chino.
 
 ## Casos de uso
 
-- Agentes de correccion de bugs en repositorios: el modelo puede recibir un fallo, inspeccionar el codigo y proponer un parche ejecutable; su mejora en Pass@1 de tareas SWE (de 8,3 % a 16,7 % segun la model card) lo hace adecuado para pipelines de revision automatizada.
-- Automatizacion de tool calling en produccion: con precision del 100 % en tareas estructuradas de invocacion de herramientas, encaja en orquestadores que necesitan llamadas fiables a APIs con esquema OpenAI.
-- Asistentes de codigo en IDE: su modo adaptativo reduce los tokens de razonamiento en autocompletado y acciones rapidas, disminuyendo la latencia percibida por el desarrollador.
-- Razonamiento algoritmico y matematico: util para resolver problemas de sistemas, estimaciones cuantitativas y explicaciones paso a paso en entornos educativos o de analisis tecnico.
-- Procesamiento de documentacion tecnica con imagenes: al conservar el encoder visual, puede responder preguntas sobre diagramas, capturas de pantalla o diagramas de arquitectura junto con texto.
-- Despliegue en hardware de consumo: las variantes NVFP4 y MXFP4 permiten ejecutar el modelo en GPUs de 8-12 GB, habilitando prototipos locales de agentes de codigo.
-- Servidores compatibles con OpenAI: gracias al soporte de vLLM con `--enable-auto-tool-choice` y `--reasoning-parser qwen3`, se puede integrar como backend en aplicaciones existentes sin cambiar el cliente.
+- Agente de corrección de bugs en CI/CD: el modelo puede recibir un fallo de test, razonar sobre el código y proponer un parche ejecutable; su Pass@1 en tareas de bug-fix ejecutables se duplica respecto a la base (8,3 % a 16,7 %), lo que lo hace útil como primer filtro automático en pipelines.
+- Automatización de tool calling en asistentes de desarrollo: con un 100 % de precisión en invocaciones estructuradas de esquema OpenAI, encaja en orquestadores que necesitan llamadas fiables a funciones sin reintentos.
+- Asistente de código en IDE con latencia baja: el cierre temprano de las etiquetas think en tareas de un solo paso reduce el coste de tokens y acelera la respuesta en autocompletado y consultas simples.
+- Razonamiento sobre diagramas y capturas: al conservar el codificador visual, puede responder preguntas sobre imágenes de arquitectura, errores en pantalla o diagramas de flujo junto a código.
+- Despliegue en hardware de consumo: las variantes NVFP4 (3,91 GiB) y MXFP4 (3,80 GiB) permiten ejecutarlo en GPUs con 8 GB o menos de VRAM para prototipos y agentes locales.
+- Evaluación de problemas algorítmicos y de sistemas: su mejora de 2,5× en matemáticas algorítmicas lo hace adecuado para tutores o generadores de soluciones verificables.
+- Servicio de agente con decodificación especulativa: las capas MTP preservadas permiten acelerar la generación en servidores compatibles con decodificación especulativa.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluacion determinista `IteraCoder-36-Deterministic-Eval-v1` (36 tareas, `do_sample=False`, `max_new_tokens=768`, thinking activado):
+Resultados del benchmark interno IteraCoder-36-Deterministic-Eval-v1 (36 tareas retenidas, `do_sample=False`, `max_new_tokens=512`, razonamiento activado por defecto):
 
-| Metrica | Qwen/Qwen3.5-4B (base) | IteraCoder-4B-Adaptive | Cambio |
+| Métrica | Qwen3.5-4B (base) | IteraCoder-4B-Adaptive | Cambio |
 |---|---:|---:|---:|
-| Pass@1 / precision global (36 tareas) | 41,7 % | 52,8 % | +11,1 pp |
-| Precision en tool calling estructurado (12 tareas) | 100,0 % | 100,0 % | +0,0 pp |
-| Pass@1 en Python ejecutable y bug-fix SWE (12 tareas) | 8,3 % | 16,7 % | +8,3 pp |
-| Precision en matematicas de sistemas y algoritmos (12 tareas) | 16,7 % | 41,7 % | +25,0 pp |
-| Media de tokens think (todas las tareas) | 347,5 | 293,3 | -15,6 % |
-| Media de tokens think (nivel fast) | 262,5 | 176,8 | -32,6 % |
-| Media de tokens think (nivel deep SWE/algo) | 401,6 | 367,4 | presupuesto quirurgico |
-| Latencia media por peticion | 27,27 s | 24,44 s | 1,12x mas rapido |
+| Pass@1 global (36 tareas) | 41,7 % | 52,8 % | +11,1 pp |
+| Tool-use estructurado (12 tareas) | 100,0 % | 100,0 % | mantenido |
+| Python y bug-fix SWE ejecutable (12 tareas) | 8,3 % | 16,7 % | +8,3 pp (2,0×) |
+| Matemáticas de sistemas y algorítmicas (12 tareas) | 16,7 % | 41,7 % | +25,0 pp (2,5×) |
+| Tareas de categoría rápida (14 tareas) | 57,1 % | 85,7 % | +28,6 pp |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; los datos anteriores corresponden a la evaluacion interna del autor.
+La model card indica además una reducción del 32,6 % en tokens de razonamiento en tareas de la categoría rápida. No se han publicado resultados en benchmarks estándar externos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 9,3 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda 16-24 GB para contexto largo.
-- VRAM estimada en NVFP4 o MXFP4: aproximadamente 2,5-3 GB para pesos, con margen para cache KV; la model card apunta a GPUs de 8-12 GB.
-- GPUs recomendadas: NVIDIA Blackwell (RTX 50-series, B200) para NVFP4; Hopper/Ampere con Marlin y AMD ROCm para MXFP4; A100/H100 para BF16 en produccion.
-- Cabe en GPU de consumo: si, especialmente en las variantes cuantizadas de 4 bits; en BF16 requiere GPUs de 16 GB o mas.
-- Opciones de despliegue: vLLM (con `--enable-auto-tool-choice`, `--tool-call-parser qwen3_xml`, `--reasoning-parser qwen3`, `--max-model-len 32768`), transformers con `AutoModelForImageTextToText`; no se mencionan integraciones con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: latencia media de 24,44 s por peticion en la evaluacion del autor (36 tareas, generacion de hasta 768 tokens); no se proporcionan cifras de throughput.
+- VRAM estimada: BF16 requiere aproximadamente 9,3 GB de pesos más overhead de activaciones y KV cache; NVFP4 unos 4,2 GB; MXFP4 unos 4,1 GB.
+- GPU recomendadas: A100 o H100 para BF16 con contexto amplio y decodificación especulativa; RTX 4090 o L40S para BF16 en un solo dispositivo; RTX 3090/4080 para cuantización 4-bit.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB (BF16 ajustado o 4-bit) y en GPUs de 8 GB con variantes NVFP4/MXFP4.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles según tags; vLLM, llama.cpp, Ollama y TGI no se mencionan explícitamente en la información disponible.
+- Latencia y throughput: no disponibles; la decodificación especulativa MTP preservada puede reducir la latencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| IteraCoder-4B-Adaptive | ~4,66 B | 32.768 tokens (config. de despliegue) | Apache-2.0 | Fine-tune de Qwen3.5-4B con razonamiento adaptativo, vision y MTP |
-| Qwen/Qwen3.5-4B (base) | ~4,66 B | no disponible en la informacion | Apache-2.0 | Modelo base; mismo backbone multimodal y MTP |
-| Alternativas de ~4B para codigo | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Pass@1 interno (36 tareas) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| IteraCoder-4B-Adaptive | 4,66 B | no disponible | 52,8 % | Apache-2.0 | Hugging Face (BF16, NVFP4, MXFP4) |
+| Qwen3.5-4B (base) | 4,66 B | no disponible | 41,7 % | Apache-2.0 | Hugging Face |
+| Otras alternativas de 4B para código | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La información proporcionada solo permite comparar directamente con el modelo base. No se dispone de datos de benchmarks ni especificaciones de otros modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al derivar de Qwen3.5-4B, puede heredar sesgos del corpus de entrenamiento original.
-- Riesgo de alucinacion: presente como en cualquier LLM; la mejora en tareas SWE es moderada (Pass@1 de 16,7 %), por lo que los parches generados deben validarse con tests.
-- Limitaciones de contexto e idioma: solo se declaran ingles y chino; el contexto maximo nativo no se especifica y el valor de 32.768 tokens corresponde a la configuracion de ejemplo, no necesariamente al limite del modelo.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B y de los datos de entrenamiento.
-- Caveat de produccion: el modelo se distribuye como fine-tune con LoRA fusionado sobre safetensors; los flujos estandar de exportacion con transformers pueden eliminar los tensores `mtp.*`, por lo que se recomienda usar los checkpoints publicados tal cual.
-- El modelo tiene muy pocas descargas y likes en el momento de la ficha (1 descarga, 0 likes), lo que limita la validacion independiente de sus resultados.
-- Los benchmarks proceden de una evaluacion interna del autor con 36 tareas; no hay resultados en suites estandar que permitan comparacion externa.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está evaluado y probablemente sea inferior.
+- La longitud de contexto no se especifica en la información disponible; no se debe asumir la del modelo base sin verificar.
+- Riesgo de alucinación inherente a los modelos de 4B, especialmente en razonamiento matemático complejo y correcciones de código de gran alcance.
+- Los benchmarks son internos (36 tareas) y generados por el propio autor; no son directamente comparables con evaluaciones estándar de la industria.
+- La preservación bit a bit de visión y MTP depende de usar los pesos publicados; un re-export con `transformers` estándar puede eliminar las capas MTP.
+- Sesgos conocidos: no se documentan en la información disponible; al entrenar sobre datos de código y agente, puede heredar sesgos de ese dominio.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B y de los datos de entrenamiento.
+- El ajuste está orientado a agentes y código; su rendimiento en conversación general puede degradarse respecto a la base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IteraCompute/IteraCoder-4B-Adaptive
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset de entrenamiento: https://huggingface.co/datasets/IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO
 - Variante NVFP4: https://huggingface.co/IteraCompute/IteraCoder-4B-Adaptive-NVFP4
 - Variante MXFP4: https://huggingface.co/IteraCompute/IteraCoder-4B-Adaptive-MXFP4
-- Dataset de entrenamiento: https://huggingface.co/datasets/IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO
-- Repositorio de codigo de entrenamiento y evaluacion: https://github.com/IteraCompute/iteracoder-4b-adaptive
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Sitio del autor: https://iteracompute.com/
+- Colección de la familia IteraCoder: https://huggingface.co/collections/IteraCompute/iteracoder-adaptive-release-family-08b-2b-4b-6b18fca94c0b2c3f98c28deb
+- Repositorio de entrenamiento y evaluación: https://github.com/IteraCompute/iteracoder-4b-adaptive
+- Página de modelos de IteraCompute: https://iteracompute.com/models/
+- Asistente de escritorio IteraBot: https://iteracompute.com/harness/

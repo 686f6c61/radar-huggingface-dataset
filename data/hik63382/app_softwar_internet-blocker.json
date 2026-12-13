@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "hik63382/App_softwar_internet-Blocker",
+  "slug": "hik63382-app_softwar_internet-blocker",
+  "author": "hik63382",
+  "url": "https://huggingface.co/hik63382/App_softwar_internet-Blocker",
+  "created_at": "2026-04-03T07:06:51.000Z",
+  "updated_at": "2026-12-13T03:50:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 544988523,
+  "storage_human": "545 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Cómo activar o quitar tu ubicación en Facebook - CCM",
+      "url": "https://es.ccm.net/aplicaciones-e-internet/redes-sociales-y-mensajeria/3950-como-desactivar-mi-ubicacion-en-facebook/",
+      "snippet": "Jul 19, 2022 · Por defecto, Facebook registra los lugares desde los que te conectas a la plataforma. Asimismo, te permite …"
+    },
+    {
+      "title": "Recuperar contraseña de Facebook: con y sin correo o número - CCM",
+      "url": "https://es.ccm.net/aplicaciones-e-internet/redes-sociales-y-mensajeria/915-que-hacer-si-olvidaste-tu-contrasena-de-facebook/",
+      "snippet": "Jul 19, 2023 · ¿Has olvidado tu contraseña de Facebook y no puedes entrar? En este artículo te explicamos cómo recuperar tu …"
+    }
+  ]
+}

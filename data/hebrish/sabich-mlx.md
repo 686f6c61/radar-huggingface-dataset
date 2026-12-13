@@ -2,98 +2,87 @@
 
 ## Resumen
 
-Sabich-MLX es la versión convertida al framework MLX del modelo Hebrish/Sabich, un sistema de reconocimiento automático del habla (ASR) especializado en *code-switching* entre hebreo e inglés, es decir, en audio donde el hablante alterna ambos idiomas dentro de la misma frase. El modelo lo publica el usuario Hebrish en Hugging Face y se distribuye con licencia CC-BY-4.0 y acceso restringido (gated), por lo que es necesario aceptar las condiciones en la página del repositorio antes de descargarlo.
+Sabich-MLX es la conversión al framework MLX de Apple del modelo Sabich, un sistema de reconocimiento automático del habla (ASR) especializado en code-switching hebreo-inglés. Lo desarrolla el usuario Hebrish y se distribuye con licencia CC BY-NC 4.0, lo que restringe su uso a fines no comerciales. El modelo resuelve un problema concreto y poco cubierto: la transcripción de audio donde los hablantes alternan entre hebreo e inglés dentro de la misma conversación, un fenómeno muy habitual en entornos tecnológicos y académicos israelíes.
 
-Con 617.869.958 parámetros (aproximadamente 618 M), se sitúa en la gama de modelos ASR compactos, comparable en orden de magnitud a la familia Parakeet de NVIDIA, a la que apunta el tag `parakeet` del repositorio. El formato publicado son pesos safetensors quantizados para MLX, lo que limita su ejecución nativa a hardware Apple Silicon (serie M). El repositorio ocupa 2,5 GB.
+La arquitectura se basa en Parakeet, la familia de modelos ASR de NVIDIA, y cuenta con aproximadamente 618 millones de parámetros en formato safetensors. Al estar empaquetado para MLX, está pensado para ejecutarse de forma nativa en hardware Apple Silicon (chips M1, M2, M3, M4 y posteriores), aprovechando la memoria unificada y los aceleradores neuronales de estos equipos.
 
-Su relevancia es doble: por un lado cubre un caso poco atendido por los modelos ASR mayoritarios, el habla bilingüe hebreo-inglés; por otro, ofrece una ruta de inferencia local en Mac mediante MLX. Como contrapartida, no se han publicado resultados de benchmarks ni métricas de WER en la información disponible, y el modelo no registra descargas ni valoraciones, por lo que debe considerarse una publicación reciente y sin validación comunitaria.
+Su relevancia actual es doble: por un lado, cubre un nicho lingüístico escasamente atendido por los modelos ASR multilingües generalistas; por otro, demuestra el ecosistema creciente de conversiones MLX que permiten desplegar modelos de audio en portátiles y equipos de sobremesa de Apple sin depender de GPUs dedicadas. El acceso está restringido y requiere aceptar las condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle. El tag `parakeet` sugiere arquitectura de la familia Parakeet (encoder tipo FastConformer/Conformer con decoder de transcripción), pero la model card no especifica la topología exacta |
-| Parametros totales | 617.869.958 (≈618 M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible. Al ser un modelo ASR, el límite relevante es la ventana de audio, que no se documenta |
-| Tipos de cuantizacion | Pesos quantizados para MLX (tag `base_model:quantized:Hebrish/Sabich`). El número de bits y el esquema de cuantización no se indican |
-| Idiomas soportados | Inglés (en) y hebreo (he), con soporte explícito de code-switching entre ambos |
-| Licencia | CC-BY-4.0 |
+| Arquitectura | Parakeet (ASR, familia NVIDIA) |
+| Parametros totales | 617.869.958 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors; el repo base figura como quantized) |
+| Idiomas soportados | ingles (en), hebreo (he) |
+| Licencia | CC BY-NC 4.0 |
 | Formato de pesos | safetensors (formato MLX) |
-| Pipeline | automatic-speech-recognition |
-| Libreria | mlx |
-| Tamano del repositorio | 2,5 GB |
-| Modelo base | Hebrish/Sabich |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no incluye una descripción técnica de la arquitectura ni de la composición del dataset de entrenamiento. El tag `parakeet` del repositorio apunta a la familia de modelos ASR Parakeet, construida sobre encoders convolucionales autoatendidos (FastConformer/Conformer), pero este dato procede de las etiquetas del modelo y no de una model card detallada. Tampoco se especifican el número de horas de audio empleadas, la proporción de audio monolingüe frente a code-switched, ni si se aplicaron técnicas de aumento de datos o de adaptación desde un checkpoint previo.
+El modelo deriva de Hebrish/Sabich, que a su vez se apoya en la arquitectura Parakeet de NVIDIA para reconocimiento automático del habla. Parakeet es una familia de modelos ASR de tipo encoder-decoder basados en transformer, diseñados para transcripción de audio con buen rendimiento en tiempo real. La conversión a MLX adapta los pesos al formato y las operaciones del framework de Apple, de modo que la inferencia se ejecuta de forma optimizada en chips de la serie M.
 
-Sí se puede afirmar, a partir de los metadatos, que Sabich-MLX deriva de Hebrish/Sabich mediante un proceso de conversión y cuantización para MLX, y que el resultado se distribuye únicamente en safetensors. El tamaño del repositorio (2,5 GB) es aproximadamente el doble de lo que ocuparían los pesos en fp16 (≈1,24 GB), lo que sugiere la presencia de varios ficheros de precisión o de artefactos adicionales de conversión, aunque el desglose no está documentado. No consta información sobre RLHF, DPO ni sobre técnicas de decodificación específicas (por ejemplo, decodificación especulativa o beam search con modelo de lenguaje externo).
+No se dispone de información pública en la documentación proporcionada sobre el número de horas de audio empleadas en el entrenamiento, la composición exacta del dataset, el uso de técnicas de aumento de datos o la aplicación de ajuste fino supervisado adicional. Tampoco se detalla si hubo entrenamiento específico para code-switching o si esta capacidad emerge del modelo base. El dato disponible indica que el modelo original Sabich fue cuantizado antes de la conversión a MLX, pero no se especifica el esquema de cuantización aplicado.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en hebreo e inglés, con foco declarado en audio con alternancia de idiomas intra-frase (code-switching).
-- Transcripción de audio a texto con puntuación y segmentación dependientes del modelo base, no documentadas en detalle.
-- Ejecución local en Apple Silicon mediante MLX, sin necesidad de GPU NVIDIA ni de servicios en la nube.
-- Capacidad multilingüe limitada a los dos idiomas del repositorio; no se declara soporte para otras lenguas.
-- No se documenta soporte de tool calling ni function calling: es un modelo ASR, no un modelo de lenguaje instruido.
-- No se documenta capacidad de agentes, razonamiento multi-paso ni modos de "pensamiento".
-- No se documenta capacidad de visión, audio generativo ni diálogo; la salida esperada es texto transcrito.
-- No se documenta detección de idioma por segmento, diarización de hablantes ni timestamps a nivel de palabra.
+- Reconocimiento automático del habla (transcripción de audio a texto) en hebreo, inglés y combinaciones de ambos.
+- Manejo de code-switching intra-frase e inter-frase, es decir, cambios de idioma dentro de una misma intervención o entre turnos.
+- Transcripción de audio en formato estándar para pipelines de ASR (pipeline `automatic-speech-recognition`).
+- Ejecución nativa en Apple Silicon mediante MLX, con acceso a memoria unificada.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido; se trata de un modelo puramente ASR.
+- Cobertura multilingüe limitada a los dos idiomas indicados (en, he).
 
 ## Casos de uso
 
-- Transcripción de reuniones bilingües hebreo-inglés: el modelo está entrenado específicamente para audio donde los participantes alternan idiomas, un escenario en el que los ASR monolingües suelen producir errores al cambiar de lengua a mitad de frase.
-- Subtitulado de contenido audiovisual israelí: entrevistas, pódcast y vídeos divulgativos en los que se intercalan términos técnicos en inglés con la conversación en hebreo.
-- Analítica de contact center: transcripción de llamadas de soporte en Israel para su posterior clasificación, búsqueda semántica y control de calidad, aprovechando la ejecución local para no enviar audio sensible a terceros.
-- Asistentes de voz y dictado en aplicaciones macOS/iOS: al estar en formato MLX, puede integrarse en un flujo de inferencia on-device en equipos Apple, con los pesos en memoria unificada.
-- Anotación y construcción de corpus code-switched: generación de transcripciones preliminares para revisión humana en proyectos de lingüística computacional sobre hebreo-inglés, donde el coste de una primera pasada automática es mucho menor que la transcripción manual.
-- Investigación en ASR multilingüe: uso como línea base o punto de comparación en experimentos sobre code-switching, dado su tamaño compacto (≈618 M) y su licencia permisiva CC-BY-4.0.
-- Prototipado rápido en un Mac: validación de ideas de producto de voz sin infraestructura de GPU, gracias a la integración con MLX y a un peso en disco de 2,5 GB.
+- Transcripción de reuniones técnicas en empresas israelíes: el modelo puede procesar audio donde los participantes alternan hebreo e inglés, algo frecuente en equipos de ingeniería, y generar una transcripción unificada sin necesidad de segmentar por idioma.
+- Subtitulado de contenido audiovisual bilingüe: útil para podcasts, webinars y vídeos formativos donde el ponente mezcla terminología inglesa con hebreo, con despliegue local en un Mac.
+- Investigación lingüística sobre code-switching: permite generar corpus transcritos de conversaciones hebreo-inglés para estudios sociolingüísticos, con la ventaja de que el procesamiento ocurre en local y preserva la privacidad de los informantes.
+- Atención al cliente en mercados bilingües: transcripción de llamadas de soporte donde el cliente alterna idiomas, para su posterior análisis de calidad o generación de resúmenes.
+- Herramientas de accesibilidad: subtitulado en tiempo real de conversaciones presenciales o videollamadas en entornos Apple, aprovechando la ejecución nativa en MLX.
+- Documentación clínica o legal en contextos bilingües: transcripción de entrevistas donde el profesional y el paciente o cliente cambian de idioma, siempre que el uso sea no comercial por la licencia.
+- Prototipado rápido en macOS: desarrolladores que quieran integrar ASR hebreo-inglés en una app de escritorio Apple sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de WER (word error rate) ni de MER sobre conjuntos hebreo, inglés o code-switched, ni comparaciones con otros modelos ASR. Tampoco se documentan latencia, RTF (real-time factor) ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no publicada. Como referencia calculada a partir del número de parámetros (≈618 M), los pesos ocuparían aproximadamente 1,24 GB en fp16, 0,62 GB en 8 bits y 0,31 GB en 4 bits, a los que hay que sumar memoria para activaciones y buffers de audio. Cifra orientativa, no confirmada por el autor.
-- GPU recomendadas: el repositorio está en formato MLX, por lo que el hardware objetivo son chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada. No se documenta compatibilidad con CUDA.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier Mac con Apple Silicon y 8 GB o más de memoria unificada; en el ecosistema NVIDIA requeriría conversión previa del checkpoint a otro runtime, no incluida en el repositorio.
-- Opciones de despliegue: runtime MLX (librería `mlx`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no cubren de forma estándar este tipo de modelo ASR.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: 2,5 GB de repositorio, más el espacio temporal necesario durante la descarga y conversión.
+- El modelo tiene 617,9 millones de parámetros; en precisión de 16 bits los pesos ocupan aproximadamente 1,2 GB, y el repositorio completo pesa 4,9 GB (incluye posiblemente pesos en varias precisiones y metadatos).
+- Diseñado para MLX, por lo que el hardware objetivo son chips Apple Silicon: M1, M2, M3, M4 y sus variantes Pro, Max y Ultra.
+- Cabe holgadamente en cualquier Mac con 8 GB de memoria unificada o más; no requiere GPU dedicada.
+- Despliegue mediante la librería `mlx` de Apple y el pipeline de Hugging Face con backend MLX; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo ASR.
+- No se dispone de datos publicados de latencia ni throughput (RTF, tokens por segundo) en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Formato / runtime | Acceso |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hebrish/Sabich-MLX | 617.869.958 | en, he (code-switching) | CC-BY-4.0 | safetensors MLX | Gated |
-| Hebrish/Sabich (base) | No disponible en esta ficha | en, he (code-switching) | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha |
-| NVIDIA Parakeet TDT 0.6B (familia) | ≈600 M | Inglés | CC-BY-4.0 | NeMo `.nemo` / safetensors | Abierto |
-| OpenAI Whisper large-v3 | ≈1.550 M | ≈99 idiomas, incluido hebreo e inglés, sin entrenamiento específico para code-switching | MIT | safetensors, GGUF, entre otros | Abierto |
+| Sabich-MLX (este modelo) | 617,9 M | en, he | no disponible | CC BY-NC 4.0 | Gated en Hugging Face |
+| Whisper large-v3 (OpenAI) | ~1.550 M | multilingüe (incluye he, en) | 30 s de audio por ventana | MIT | Abierto |
+| Parakeet TDT 0.6B (NVIDIA) | ~600 M | en (principalmente) | no disponible | CC BY 4.0 en variantes publicadas | Abierto |
+| SeamlessM4T v2 (Meta) | ~2.300 M | multilingüe | no disponible | CC BY-NC 4.0 | Abierto |
 
-La comparación cuantitativa de calidad (WER) no es posible con la información disponible, porque Sabich-MLX no publica métricas. La diferencia principal frente a Parakeet y Whisper no es de tamaño, sino de especialización: Sabich-MLX declara entrenamiento para alternancia hebreo-inglés, mientras que Parakeet es monolingüe en inglés y Whisper es multilingüe genérico. En cuanto a despliegue, Sabich-MLX está atado a MLX/Apple Silicon, mientras que las alternativas cuentan con ecosistemas de inferencia mucho más amplios.
+La comparación con Whisper large-v3 es la más directa en cuanto a cobertura de hebreo e inglés, aunque Whisper no está específicamente optimizado para code-switching y requiere más memoria. Parakeet comparte arquitectura y tamaño, pero su cobertura lingüística se centra en inglés. SeamlessM4T ofrece cobertura multilingüe amplia con la misma restricción no comercial. Los datos de rendimiento comparativo no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad frente a Whisper, Parakeet u otros ASR, ni sobre el propio conjunto de evaluación hebreo-inglés.
-- Modelo sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta, lo que implica que no hay informes independientes de funcionamiento.
-- Acceso restringido (gated): la descarga requiere aceptar condiciones en Hugging Face, lo que añade fricción a pipelines automatizados y a la reproducibilidad.
-- Dependencia de hardware Apple: los pesos en formato MLX no se ejecutan directamente en GPU NVIDIA o AMD; usarlos fuera del ecosistema Apple exige convertir el checkpoint.
-- Cobertura lingüística muy acotada: solo hebreo e inglés. Cualquier otro idioma queda fuera del alcance declarado.
-- Riesgo de alucinación específico de ASR: en audio con ruido, solapamiento de hablantes o silencios largos, los modelos de este tipo pueden generar texto no presente en el audio o repetir segmentos.
-- Sensibilidad al code-switching real: aunque es el objetivo del modelo, no se documenta el grado de mezcla cubierto ni la distribución del entrenamiento, por lo que el rendimiento puede degradarse con proporciones de mezcla distintas a las vistas en entrenamiento.
-- Sin diarización ni timestamps documentados: no apto por sí solo para actas con atribución de hablantes.
-- Licencia CC-BY-4.0: permite uso comercial, pero exige atribución al autor y la indicación de cambios; conviene revisar también las condiciones del modelo base Hebrish/Sabich, cuyo régimen de acceso podría ser distinto.
-- No apto para uso médico, legal o periodístico sin revisión humana, dado que no existe evaluación de errores en dominios especializados.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial; cualquier producto o servicio de pago que lo integre infringe los términos.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- Solo cubre hebreo e inglés; no es un modelo multilingüe generalista.
+- Al ser un modelo ASR, puede cometer errores en audio con ruido, acentos marcados, solapamiento de hablantes o vocabulario técnico poco frecuente.
+- No se documentan evaluaciones de sesgo; cabe esperar sesgos derivados de los datos de entrenamiento del modelo base, cuyo origen no se detalla.
+- La conversión a MLX limita el despliegue efectivo a hardware Apple; no se garantiza compatibilidad con CUDA u otras plataformas.
+- No hay información pública sobre la calidad de la cuantización aplicada ni sobre posibles degradaciones respecto al modelo original Sabich.
+- El modelo es reciente y con cero descargas registradas, por lo que carece de validación comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hebrish/Sabich-MLX
 - Modelo base: https://huggingface.co/Hebrish/Sabich
 - Framework MLX: https://github.com/ml-explore/mlx
-- Familia Parakeet de NVIDIA (referencia por el tag del repositorio): https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
-- Resultados de la búsqueda web: no se han encontrado enlaces relevantes al modelo; las búsquedas devolvieron únicamente resultados sin relación con el repositorio.
+- Documentación de MLX: https://ml-explore.github.io/mlx/

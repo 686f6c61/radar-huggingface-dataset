@@ -2,94 +2,110 @@
 
 ## Resumen
 
-Q-FinCite-50M-Sovereign es un checkpoint de investigacion de la familia de modelos especialistas Qovaryx, desarrollado por el autor de Hugging Face tjarvis91 (J.E. Herizon LLC, que opera como JE Horizon). Su tarea prevista es la redaccion de respuestas con anclajes (citas) hacia extractos de documentos financieros ( filings ) proporcionados por el usuario. El nombre del repositorio es un identificador historico y no refleja necesariamente el estado actual del artefacto.
+Q-FinCite-50M-Sovereign es un checkpoint de investigacion de 50 millones de parametros desarrollado por Thomas D. Jarvis (JE Horizon LLC) dentro de la familia de especialistas Qovaryx. Su tarea prevista es redactar respuestas que incluyan anclas (citas) hacia extractos de informes financieros (filings) proporcionados en el propio contexto de entrada. No es un modelo de proposito general ni un sistema de analisis financiero validado: el autor lo describe explicitamente como un artefacto de investigacion exploratoria archivado.
 
-Se trata de un decodificador de transformer personalizado de aproximadamente 50 millones de parametros, con anchura 512, 12 capas y un vocabulario de 32.000 tokens. Fue afinado a partir del modelo base tjarvis91/qovaryx-50m-scratch-base y se distribuye como checkpoint PyTorch (pytorch_model.pt) junto con su tokenizer y su configuracion, no como un AutoModel estandar de Transformers.
+Tecnicamente es un decoder-only de arquitectura transformer con anchura 512, 12 capas y vocabulario de 32.000 tokens, afinado a partir del checkpoint base `tjarvis91/qovaryx-50m-scratch-base`. El repositorio ocupa 0,2 GB y distribuye pesos en formato PyTorch (`pytorch_model.pt`), no en safetensors ni GGUF. No es un release compatible con `AutoModel` de Transformers: requiere importar `FinanceDecoder` y `DecoderConfig` desde el paquete `bleeding_edge.model.decoder`, que no se incluye en el repositorio.
 
-El modelo es relevante unicamente como artefacto de investigacion archivado: segun la propia model card, no se ejecuta dentro de ningun instalador de escritorio en produccion y la aplicacion Qovaryx actual es un rebalanceador de carteras de ETF determinista y sin IA. Su evaluacion se limita a un fixture interno de 60 filas, por lo que no debe interpretarse como evidencia de calidad general ni, en ningun caso, como senal de trading o recomendacion de inversion.
+Su relevancia es limitada y de caracter metodologico: sirve como ejemplo de evaluacion honesta de un modelo pequeño (el autor corrige el intervalo de confianza degenerado de su propio fixture y advierte de que la clasificacion no constituye senal de trading). Para produccion o investigacion aplicada sobre informes financieros reales no es una opcion adecuada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder personalizado (FinanceDecoder, clase propia) |
-| Parametros totales | Aproximadamente 50M (anchura 512, 12 capas) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only (clase `FinanceDecoder`) |
+| Parametros totales | 50M (aproximado, segun nombre del modelo) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo checkpoint PyTorch en fp32/fp16 sin confirmar) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (pytorch_model.pt); no es safetensors ni GGUF |
+| Formato de pesos | PyTorch (`pytorch_model.pt`); tokenizer en `tokenizer.json` |
+| Anchura (hidden size) | 512 |
+| Numero de capas | 12 |
+| Tamano de vocabulario | 32.000 |
+| Modelo base | `tjarvis91/qovaryx-50m-scratch-base` (finetune) |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La configuracion describe un decodificador de transformer personalizado con anchura 512, 12 capas y vocabulario de 32.000 tokens, implementado en la clase FinanceDecoder con su DecoderConfig. El cargador historico importa estas clases desde el paquete bleeding_edge.model.decoder , que no se incluye en el repositorio; el runtime compilado de Q-Office-Suite no sustituye a la instalacion del paquete fuente. No es, por tanto, un release standalone de AutoModel de Transformers.
+La configuracion publicada describe un decoder personalizado con anchura 512, 12 capas y vocabulario de 32.000 tokens, implementado en la clase `FinanceDecoder` con su `DecoderConfig`. No es un modelo estandar de la libreria Transformers y su cargador historico depende del paquete fuente `bleeding_edge.model.decoder`, que no se distribuye en el repositorio; el runtime compilado de Q-Office-Suite no sustituye a esa instalacion desde fuente. El checkpoint base `qovaryx-50m-scratch-base` es un artefacto separado inicializado aleatoriamente y su vocabulario y pesos no son intercambiables con este release.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card solo indica que se trata de un ajuste fino (finetune) del modelo base qovaryx-50m-scratch-base, cuyo vocabulario y pesos no son intercambiables con este release. La evaluacion registrada en release.json corresponde a un fixture interno de 60 filas con metrica de citacion, sin datos sobre el proceso de entrenamiento.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado mas alla del propio finetune. La model card no documenta innovaciones de inferencia (decodificacion especulativa, atencion lineal, etc.). El unico dato de evaluacion es un fixture interno de 60 filas con metrica de citacion, que el propio autor califica de insuficiente para establecer rendimiento general.
 
 ## Capacidades
 
-- Generacion de texto orientada a la redaccion de respuestas con anclajes hacia extractos de documentos financieros proporcionados.
-- Tarea de citacion (citation) sobre texto estructurado de filings , segun la metrica interna declarada.
-- Capacidad de clasificacion de texto estructurado (la model card menciona explicitamente salidas de clasificacion estrecha).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto orientada a redactar respuestas con anclas o citas hacia extractos de informes financieros incluidos en el contexto.
+- Tarea especializada de citacion de documentos (filing citation), no generacion abierta de proposito general.
+- Idioma: unicamente ingles.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, vision ni audio.
+- No se documenta capacidad multilingue.
+- No se documenta capacidad de codigo ni matematicas.
 
 ## Casos de uso
 
-- Redaccion asistida de respuestas con citas a filings : el modelo puede generar borradores que referencian extractos concretos de documentos financieros aportados en el contexto, lo que resulta adecuado para tareas de anclaje textual acotadas.
-- Anotacion de citas en pipelines de revision documental: podria emplearse para marcar que fragmento de un filing respalda una afirmacion, siempre con verificacion humana posterior contra el documento original.
-- Clasificacion de texto estructurado financiero: su salida de clasificacion estrecha permite etiquetar fragmentos dentro de un esquema predefinido, sin implicacion alguna de senal de trading.
-- Prototipado de investigacion sobre modelos pequenos especializados: con 50M de parametros y licencia Apache-2.0, sirve como banco de pruebas para estudiar tecnicas de citacion y anclaje en dominios financieros.
-- Experimentacion academica con decodificadores personalizados: util para reproducir y analizar la arquitectura FinanceDecoder y su configuracion en entornos de investigacion controlados.
-- Generacion de borradores internos sujetos a revision: en flujos donde un analista revisa y valida cada anclaje contra el filing original antes de cualquier uso, el modelo puede acelerar la primera pasada de redaccion.
+- Prototipado de investigacion sobre citacion de documentos: util para experimentar con tecnicas de anclaje de respuestas a extractos de texto en un modelo pequeño y de bajo coste computacional.
+- Reproduccion de experimentos academicos: sirve como punto de partida para comparar estrategias de citacion en dominios financieros con modelos de 50M, siempre sobre datos sinteticos o publicos.
+- Docencia y divulgacion: ejemplo de model card con evaluacion honesta y correccion de intervalos de confianza, util en cursos sobre evaluacion de modelos.
+- Pruebas de infraestructura de inferencia local: su tamano (0,2 GB) permite validar pipelines de carga de checkpoints PyTorch personalizados en entornos de desarrollo.
+- Estudio de dependencias de codigo: permite analizar el acoplamiento entre checkpoint y paquete fuente (`bleeding_edge.model.decoder`) en arquitecturas no estandar.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, analisis financiero real ni ningun flujo con requisitos de precision o seguridad, dado su caracter de artefacto archivado.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
+| Evaluacion | Resultado | Contexto |
 |---|---|---|
-| Citation (fixture interno) | 60 / 60 (media = 1.000) | Holdout interno de n = 60 filas |
-| Intervalo de confianza 95% (Clopper-Pearson) | [0.940, 1.000] | Calculo exacto bilateral sobre 60/60 |
-| Bootstrap registrado | ci_lower = 1.0 | Bootstrap degenerado de varianza cero; no debe citarse como cota de confianza |
+| Metrica de citacion (fixture interno) | 60 / 60 (media = 1.000) | n = 60 filas, holdout interno |
+| Intervalo de confianza 95% (Clopper-Pearson) | [0.940, 1.000] | Correccion del autor sobre el bootstrap degenerado |
+| Intervalo reportado originalmente | ci_lower = 1.0 | Bootstrap de varianza cero, no valido como cota |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica evaluacion registrada es un fixture interno de 60 filas que no establece rendimiento en entradas arbitrarias, documentos no familiares, esquemas distintos ni flujos desplegados.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor advierte explicitamente de que el fixture de n = 60 no establece rendimiento en entradas arbitrarias, documentos no familiares, esquemas distintos ni flujos desplegados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano (aproximadamente 50M de parametros, repo de 0,2 GB), la inferencia en precision completa cabria holgadamente en cualquier GPU consumer, aunque no se han publicado requisitos oficiales.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano, aunque no hay confirmacion oficial ni instrucciones de despliegue.
-- Opciones de despliegue: no disponible; el modelo requiere el paquete fuente bleeding_edge.model.decoder , no incluido en el repositorio, y no es compatible con AutoModel de Transformers. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 50M de parametros (aproximadamente 200 MB de pesos mas overhead de activaciones y contexto), aunque no se confirma el tipo de dato del checkpoint.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100.
+- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090, GTX 1660, etc.) e incluso en CPU para inferencia de baja latencia.
+- Opciones de despliegue: no compatible con vLLM, TGI, llama.cpp u Ollama de forma estandar, al no ser un modelo Transformers `AutoModel` ni distribuirse en GGUF. Requiere el paquete fuente `bleeding_edge.model.decoder` y carga manual del checkpoint PyTorch.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (decodificadores especializados en citacion de documentos financieros de aproximadamente 50M de parametros), ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Q-FinCite-50M-Sovereign | 50M | no disponible | Apache-2.0 | PyTorch custom | Checkpoint archivado, requiere paquete fuente |
+| SmolLM-135M (HuggingFace) | 135M | 2.048 tokens | Apache-2.0 | safetensors, GGUF | Estandar Transformers, ampliamente soportado |
+| GPT-2 small (OpenAI) | 124M | 1.024 tokens | MIT | safetensors, PyTorch | Estandar Transformers |
+| TinyLlama-1.1B | 1.1B | 2.048 tokens | Apache-2.0 | safetensors, GGUF | Estandar Transformers |
+
+La comparativa es orientativa: Q-FinCite es un especialista de dominio con arquitectura no estandar y soporte de herramientas limitado, mientras que los alternativos son modelos de proposito general con ecosistema de despliegue maduro. No hay datos de benchmarks comparables entre ellos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion archivado: segun la model card (estado de 9 de diciembre de 2026), no se ejecuta dentro de ningun instalador de escritorio en produccion.
-- Evaluacion muy limitada: el unico dato es un fixture interno de 60 filas; no establece rendimiento en entradas arbitrarias, documentos no familiares, esquemas distintos ni flujos desplegados.
-- El intervalo de confianza correcto para 60/60 es [0.940, 1.000] (Clopper-Pearson exacto); el valor 1.0 del bootstrap registrado no debe citarse como cota de confianza.
-- Clasificacion no equivale a senal de trading: las salidas de texto estructurado o clasificacion nunca constituyen una senal de trading ni una recomendacion de inversion.
-- No es un sistema de analisis financiero validado: la model card indica explicitamente que no debe tratarse como tal.
-- Dependencia de codigo no incluida: el cargador requiere el paquete fuente bleeding_edge.model.decoder , ausente del repositorio; el runtime compilado de Q-Office-Suite no es sustituto.
-- Incompatibilidad con el modelo base: el vocabulario y los pesos del modelo base qovaryx-50m-scratch-base no son intercambiables con este release.
-- Solo ingles: no se declara soporte multilingue.
-- Licencia: Apache-2.0 segun los metadatos, pero la model card advierte que esta declaracion no certifica la procedencia ni la licencia de cada ejemplo de entrenamiento historico, componente de runtime o dependencia downstream.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la propia model card recomienda verificar hechos y anclajes contra el filing.
-- Sesgos conocidos: no disponible.
+- Artefacto archivado: el autor indica que no se ejecuta en ningun instalador de escritorio en produccion; la app Qovaryx actual es un rebalanceador determinista no basado en IA.
+- No es un sistema de analisis financiero validado ni una recomendacion de inversion; la clasificacion no constituye senal de trading.
+- Evaluacion insuficiente: el fixture de 60 filas no establece rendimiento en entradas arbitrarias, documentos no familiares, esquemas distintos o flujos desplegados.
+- El intervalo de confianza original (ci_lower = 1.0) es degenerado; la cota correcta de Clopper-Pearson es [0.940, 1.000].
+- Dependencia de codigo no distribuida: requiere el paquete `bleeding_edge.model.decoder`, ausente del repositorio; el runtime compilado no es sustituto.
+- Incompatibilidad con el checkpoint base publico: vocabulario y pesos no intercambiables.
+- Solo ingles; sin soporte documentado de tool calling, agentes, vision ni audio.
+- Riesgo de alucinacion no cuantificado; el autor recomienda verificar hechos y anclas contra el filing original.
+- Licencia Apache-2.0 declarada, pero el autor no certifica la procedencia ni licencia de cada ejemplo de entrenamiento historico, componente de runtime o dependencia downstream.
+- Sin benchmarks estandar publicados (MMLU, HumanEval, GSM8K u otros).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tjarvis91/Q-FinCite-50M-Sovereign
+- Hugging Face: https://huggingface.co/tjarvis91/Q-FinCite-50M-Sovereign
+- Revision archivada: https://huggingface.co/tjarvis91/Q-FinCite-50M-Sovereign/tree/21290c5834cb63f5fac8d7616d6c00e3ba3fe03c
 - Modelo base: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
-- Registro de superficie canonica y autoridad: https://jehorizon.com/status/
-- Rebalanceador de ETF Qovaryx en produccion: https://jehorizon.com/qovaryx/
+- Papers de investigacion JE Horizon: https://jehorizon.com/research/
+- Resumenes y citas en GitHub: https://github.com/jarvist0254/research
+- Coleccion en Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Registro de superficies y autoridad: https://jehorizon.com/status/
+- App Qovaryx ETF rebalancer: https://jehorizon.com/qovaryx/
 - Metodologia del rebalanceador: https://jehorizon.com/qovaryx/methodology/
 - Notas de investigacion publicas: https://github.com/thron-j/qovaryx-ai-research
-- Informacion de la empresa JE Horizon: https://jehorizon.com/llms.txt
-- Discord de la comunidad (best-effort, sin soporte): https://discord.gg/PtuHZDv5ju
+- Informacion de la empresa: https://jehorizon.com/llms.txt
+- Discord comunitario: https://discord.gg/PtuHZDv5ju
 - Soporte: support@jehorizon.com

@@ -2,85 +2,88 @@
 
 ## Resumen
 
-kic_M_Qwen3-4B_java_t1.5_g9_run0 es un ajuste fino del modelo base Qwen3-4B, publicado por el usuario stefanocarrera en Hugging Face. El repositorio se presenta como un modelo de generación de texto entrenado con Unsloth, una herramienta que acelera el fine-tuning, y se distribuye con licencia Apache-2.0. El nombre incluye “java”, lo que apunta a una posible especialización en código Java, aunque la model card no documenta el conjunto de datos, el procedimiento de entrenamiento ni los resultados.
+El modelo `stefanocarrera/kic_M_Qwen3-4B_java_t1.5_g9_run0` es un ajuste fino (fine-tuning) del modelo base Qwen3-4B-Base, desarrollado por el usuario stefanocarrera. Se trata de un experimento de entrenamiento llevado a cabo con la librería Unsloth, que acelera el proceso de fine-tuning aproximadamente 2 veces respecto a los pipelines convencionales. El nombre del repositorio sugiere un entrenamiento orientado a Java (`java`), probablemente con un conjunto de datos de código, aunque la model card no documenta explícitamente el dataset utilizado.
 
-El modelo base es unsloth/Qwen3-4B-Base-unsloth-bnb-4bit, una versión de Qwen3-4B en cuantización de 4 bits. El repositorio ocupa 0,1 GB y está etiquetado para transformers, safetensors y text-generation-inference. No se han publicado parámetros de contexto, benchmarks ni requisitos de hardware. Su relevancia es limitada por ahora: se trata de un experimento reciente, sin descargas ni validación comunitaria, útil para quien quiera evaluar un fine-tune pequeño orientado a Java.
+El modelo parte de la versión cuantizada en 4 bits del Qwen3-4B-Base, distribuida por Unsloth, y se ha entrenado con TRL. La relevancia de esta ficha es limitada: se trata de un artefacto de investigación sin descargas ni validación pública, por lo que debe evaluarse con cautela antes de cualquier uso en producción. La información disponible procede únicamente de los metadatos del repositorio y de la model card, que es mínima.
 
-## Especificaciones técnicas
+La licencia declarada es Apache 2.0, heredada del modelo base, y el idioma indicado es únicamente inglés, aunque el nombre del modelo apunta a un dominio de código Java que podría implicar capacidades adicionales no documentadas. No se han publicado resultados de benchmarks ni detalles sobre el proceso de entrenamiento.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la información proporcionada; el modelo base es Qwen3-4B |
-| Parámetros totales | 4 mil millones (según el nombre del modelo base Qwen3-4B; no confirmado en la model card) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Modelo base en 4 bits (bnb-4bit); el repositorio contiene safetensors. No se detallan otras cuantizaciones |
-| Idiomas soportados | Inglés (en) según la model card |
-| Licencia | Apache-2.0 |
+| Arquitectura | Transformer decoder-only (Qwen3), derivada del modelo base Qwen3-4B-Base |
+| Parametros totales | 4 mil millones (aproximado, según el modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | El modelo base de partida está en 4 bits (bnb-4bit); el repositorio contiene safetensors |
+| Idiomas soportados | Inglés (según la model card) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se documenta la arquitectura en la model card. El modelo base es Qwen3-4B-Base, de 4 mil millones de parámetros, y el ajuste fue realizado por stefanocarrera con Unsloth, que según la model card permite entrenar dos veces más rápido. Las etiquetas incluyen TRL, lo que sugiere el uso de la librería de entrenamiento de Hugging Face, aunque no se especifica si hubo SFT, RLHF o DPO.
+La arquitectura subyacente corresponde a Qwen3-4B-Base, un transformer decoder-only denso de aproximadamente 4 mil millones de parámetros, con atención causal estándar y las innovaciones propias de la familia Qwen3 (cuya documentación detallada no se incluye en la información proporcionada). El fine-tuning se realizó sobre la versión cuantizada en 4 bits del modelo base publicada por Unsloth, empleando la librería TRL para el entrenamiento supervisado.
 
-No se documentan el número de tokens de entrenamiento, la composición del dataset, el uso de datos de código Java ni el proceso de alineación. El nombre “java” y el identificador “t1.5_g9_run0” indican una posible especialización y una ejecución experimental, pero no hay confirmación técnica. El repositorio contiene safetensors y ocupa 0,1 GB, un tamaño compatible con adaptadores LoRA más que con pesos completos de 4B, aunque esto no se confirma.
+No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. El nombre del repositorio (`java_t1.5_g9_run0`) sugiere un entrenamiento orientado a Java con una configuración concreta (posiblemente temperatura 1.5 y grupo 9, en un contexto de generación de datos sintéticos o evaluación), pero estos detalles no están documentados. La innovación técnica destacable es el uso de Unsloth, que optimiza el fine-tuning mediante kernels personalizados y reducción de memoria, aunque no se aportan métricas de rendimiento del ajuste.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, según la etiqueta text-generation-inference.
-- Posible especialización en código Java por el nombre del repositorio; no documentada en la model card.
-- Capacidades de razonamiento, matemáticas y código del modelo base Qwen3-4B no evaluadas en esta ficha.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la model card; no se confirma soporte de español.
-- Modo thinking, visión o audio: no disponible.
+- Generación de texto autoregresiva, heredada del modelo base Qwen3-4B.
+- Capacidad potencial de generación y comprensión de código Java, inferida del nombre del repositorio, aunque no verificada ni documentada.
+- Soporte multilingüe limitado al inglés según la model card, aunque el modelo base Qwen3 tiene capacidades multilingües más amplias que no se reflejan en los metadatos.
+- No se documenta soporte de tool calling, function calling, agentes o razonamiento multi-paso.
+- No se documenta modo de razonamiento (thinking mode) ni capacidades de visión o audio.
+- No se documenta decodificación especulativa ni otras optimizaciones de inferencia.
 
 ## Casos de uso
 
-- Autocompletado y generación de fragmentos Java en un IDE: el modelo podría integrarse mediante transformers o text-generation-inference para sugerir código a partir del contexto; su tamaño de 4B permite baja latencia en GPU de gama media, aunque no hay métricas publicadas.
-- Generación de pruebas unitarias JUnit: a partir de firmas de métodos y clases, el modelo podría producir esqueletos de test; requiere revisión humana y validación en el proyecto real.
-- Refactorización asistida de código Java: sugerencias de renombrado, extracción de métodos y simplificación de bloques; útil para tareas locales, con la limitación de que se desconoce la longitud de contexto.
-- Documentación de APIs Java: generación de Javadoc y descripciones de clases o métodos a partir del código fuente.
-- Chat de soporte para desarrolladores Java: respuestas en inglés sobre errores comunes, APIs y patrones de diseño; el idioma declarado limita su uso en castellano.
-- Etiquetado y clasificación de código: identificación de fragmentos Java, detección de malas prácticas o sugerencia de alternativas; requeriría validación adicional o un fine-tuning específico.
-- Prototipado educativo: explicación de conceptos de Java y generación de ejemplos; adecuado para entornos con recursos limitados por el tamaño de 4B, pero sin garantías de precisión.
-- Despliegue local en estación de trabajo: al ser un modelo de 4B, podría ejecutarse en GPUs de 8-12 GB de VRAM; no hay requisitos oficiales publicados.
+- Experimentación académica con fine-tuning de modelos de 4B en dominios específicos: el modelo puede servir como referencia para comparar configuraciones de entrenamiento con Unsloth y TRL en tareas de código.
+- Generación de código Java en entornos controlados: si el fine-tuning ha sido efectivo, podría emplearse para autocompletar o generar fragmentos de Java, aunque requiere validación previa por la ausencia de benchmarks.
+- Investigación sobre cuantización y fine-tuning en 4 bits: el modelo es un ejemplo de pipeline completo desde un base cuantizado hasta un ajuste publicado, útil para estudiar la viabilidad de este flujo.
+- Pruebas de integración con text-generation-inference: los tags indican compatibilidad con TGI, lo que permite desplegarlo en un endpoint para experimentos de latencia y throughput.
+- Base para futuros fine-tunings: al estar en safetensors y con licencia Apache 2.0, puede reutilizarse como punto de partida en experimentos posteriores.
+- Evaluación de la degradación por cuantización: comparar este modelo con el Qwen3-4B completo permitiría estudiar el impacto del entrenamiento sobre un base en 4 bits.
+- Docencia y demostraciones de fine-tuning: por su tamaño reducido (0,3 GB en el repositorio) es manejable en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible oficialmente. Estimación orientativa: los pesos de un modelo de 4B en 4 bits ocupan aproximadamente 2-3 GB; con overhead de contexto y runtime, el consumo podría situarse en 4-8 GB. No confirmado.
-- GPU recomendadas: no disponibles. Por tamaño, candidatas razonables serían RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4090, A100; no confirmado.
-- GPU consumer: probablemente sí en tarjetas con 8 GB o más de VRAM, dependiendo de la cuantización y de la longitud de contexto. No confirmado.
-- Opciones de despliegue: transformers, text-generation-inference (etiqueta del repositorio), vLLM, llama.cpp u Ollama si se generan pesos GGUF; Unsloth para fine-tuning. El repositorio no incluye GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: al tratarse de un modelo de 4B parámetros, en precisión FP16 requiere aproximadamente 8 GB de VRAM; en cuantización 4 bits, alrededor de 3-4 GB.
+- GPU recomendadas: NVIDIA A100, H100 o L40S para inferencia en FP16 con margen; RTX 4090 (24 GB) o RTX 3090 (24 GB) para FP16; GPUs consumer con 8 GB o más para cuantización 4 bits.
+- Cabe en GPU consumer: sí, en tarjetas con al menos 8 GB de VRAM si se usa cuantización; en FP16 se recomienda 12 GB o más.
+- Opciones de despliegue: transformers, text-generation-inference (TGI, según los tags), vLLM (compatible con safetensors), llama.cpp y Ollama si se convierte a GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este modelo | 4B | No disponible | Apache-2.0 | Hugging Face |
-| Qwen3-4B-Base (modelo base) | 4B | No disponible | Apache-2.0 | Hugging Face |
-| Alternativas de código Java (p. ej., CodeLlama, Qwen2.5-Coder) | No disponible | No disponible | No disponible | No evaluadas en esta ficha |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| stefanocarrera/kic_M_Qwen3-4B_java_t1.5_g9_run0 | ~4B | No disponible | Apache 2.0 | Hugging Face (0 descargas) | Fine-tuning experimental sin benchmarks |
+| Qwen/Qwen3-4B-Base | ~4B | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base original, ampliamente validado |
+| unsloth/Qwen3-4B-Base-unsloth-bnb-4bit | ~4B | No disponible en esta ficha | Apache 2.0 | Hugging Face | Base cuantizado en 4 bits del que deriva este modelo |
+
+La comparación se limita a los modelos directamente relacionados por linaje, ya que no se dispone de datos de rendimiento del modelo evaluado ni de alternativas de la misma categoría con métricas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es mínima: no incluye datos de entrenamiento, evaluación, sesgos ni procedencia del dataset.
-- Riesgo de alucinación inherente a los modelos generativos, mayor en modelos pequeños y sin evaluación publicada.
-- Idioma: solo inglés etiquetado; puede responder de forma deficiente en español.
-- La especialización en Java se infiere del nombre del repositorio y no está confirmada técnicamente.
-- Se desconoce la longitud de contexto; puede truncar archivos Java largos o conversaciones extensas.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse el modelo base y las licencias de los datos de entrenamiento.
-- El repositorio ocupa 0,1 GB, un tamaño inferior al esperado para pesos completos de 4B en 4 bits; podría contener adaptadores LoRA o pesos parciales. Verificar los archivos antes de usarlo en producción.
-- Sin descargas ni likes, y sin validación de la comunidad; no hay evidencia de calidad en tareas reales.
-- No hay benchmarks publicados, por lo que no se puede comparar objetivamente con alternativas.
-- Para uso en producción se requiere una evaluación propia y controles de calidad.
+- Ausencia total de benchmarks: no hay evidencia publicada del rendimiento del modelo en tareas de código, razonamiento o generación de texto.
+- Model card mínima: no se documentan datos de entrenamiento, hiperparámetros, composición del dataset ni proceso de evaluación.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de 4B, especialmente sin alineación documentada (RLHF/DPO no confirmados).
+- Sesgos desconocidos: al no documentarse el dataset, no es posible evaluar sesgos de género, raza o dominio.
+- Idioma: la model card declara únicamente inglés, lo que puede limitar su uso en castellano u otros idiomas, a pesar de las capacidades multilingües del base Qwen3.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad del uso recae en el integrador.
+- Sin descargas ni likes: no hay validación comunitaria que respalde la calidad del ajuste.
+- El nombre del repositorio sugiere un experimento concreto (`run0`) que podría no ser reproducible ni representativo de un uso general.
+- Compatibilidad con TGI declarada por tags, pero sin verificación de que el modelo funcione correctamente en dicho entorno.
 
 ## Enlaces
 
 - [Hugging Face: stefanocarrera/kic_M_Qwen3-4B_java_t1.5_g9_run0](https://huggingface.co/stefanocarrera/kic_M_Qwen3-4B_java_t1.5_g9_run0)
+- [Unsloth (GitHub)](https://github.com/unslothai/unsloth)
 - [Modelo base: unsloth/Qwen3-4B-Base-unsloth-bnb-4bit](https://huggingface.co/unsloth/Qwen3-4B-Base-unsloth-bnb-4bit)
-- [Repositorio de Unsloth](https://github.com/unslothai/unsloth)
-- [Repositorio de TRL](https://github.com/huggingface/trl)
+- [TRL (GitHub)](https://github.com/huggingface/trl)
+- [Qwen3 (familia de modelos)](https://huggingface.co/Qwen)

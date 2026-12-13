@@ -2,94 +2,97 @@
 
 ## Resumen
 
-`wav2vec2-word-aligners-coreml` es una colección de cuatro conversiones a Core ML de modelos wav2vec2 CTC para *forced alignment* de palabras, publicadas por el desarrollador taagedal como componente auxiliar de su aplicación Aagedal Media Converter. No se trata de un modelo entrenado desde cero, sino de un empaquetado en formato Core ML de pesos ya existentes de NbAiLab (noruego bokmål y nynorsk), KBLab (sueco) y Meta AI (inglés), sin reentrenamiento alguno. El objetivo es reajustar la marca temporal de cada palabra tras una transcripción de Whisper, de modo que los subtítulos empiecen y acaben exactamente con el habla.
+`taagedal/wav2vec2-word-aligners-coreml` es una colección de alineadores de palabras (word aligners) basados en wav2vec2 y empaquetados en formato Core ML para su uso en aplicaciones nativas de Apple. No se trata de un modelo único, sino de un repositorio que agrupa dieciocho archivos comprimidos correspondientes a nueve modelos base de reconocimiento de voz, cada uno en dos versiones de pesos (8 bits y float16). El autor, taagedal, los publica como componente auxiliar de su aplicación Aagedal Media Converter.
 
-La relevancia es práctica: Whisper ofrece timestamps a nivel de segmento con precisión limitada, y este tipo de alineadores CTC permite obtener límites por palabra con una fidelidad muy superior sin necesidad de un segundo modelo generativo. Al estar convertidos a Core ML en float16 con entrada flexible de 0,5 a 40 segundos a 16 kHz, están pensados para ejecutarse de forma local y eficiente en Apple Silicon (macOS 15 o superior), evitando dependencias de PyTorch en producción.
+La función principal no es la transcripción directa, sino el alineamiento forzado (forced alignment) a nivel de palabra: tras una transcripción inicial con Whisper, la aplicación recalcula los tiempos de inicio y fin de cada palabra mediante CTC sobre uno de estos modelos. Esto permite generar subtítulos cuyos límites coincidan exactamente con el habla, resolviendo el problema típico de desajuste temporal en subtitulado automático.
 
-Cada archivo incluye `Wav2Vec2CTC.mlpackage` y `aligner.json`, y la aplicación verifica el SHA-256 antes de compilar el modelo. La colección cubre cinco códigos de idioma (noruego bokmål, noruego nynorsk, sueco e inglés) y el repositorio ocupa 1,9 GB en total, aunque cada archivo individual pesa entre 175 MB y 584 MB.
+Los modelos cubren diez idiomas (noruego bokmål, noruego nynorsk, sueco, inglés, alemán, español, francés, italiano y portugués) y proceden de fuentes consolidadas como NbAiLab, KBLab, Facebook AI y los modelos XLSR-53 de jonatasgrosman. Son conversiones de formato sin reentrenamiento: no se han modificado los pesos, solo se han adaptado a `.mlpackage` para ejecución en el Neural Engine y la GPU de dispositivos Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 con cabeza CTC (conversión a Core ML ML Program) |
-| Parametros totales | 300M (variantes nb, nn), large (sv), base (en); cifra exacta no disponible |
+| Arquitectura | wav2vec2 (transformer convolucional + encoder Transformer, cabeza CTC) |
+| Parametros totales | no disponible de forma agregada; los modelos base van de ~95 M (base) a ~300 M (large/300m) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | audio de 0,5 a 40 segundos a 16 kHz (entrada flexible) |
-| Tipos de cuantizacion | float16 (Core ML ML Program) |
-| Idiomas soportados | no (noruego), nb (bokmål), nn (nynorsk), sv (sueco), en (inglés) |
-| Licencia | per-file: Apache-2.0 (nb, nn, en) y CC0-1.0 (sv) |
-| Formato de pesos | `.mlpackage` (Core ML) + `aligner.json` con vocabulario, blank y delimitador de palabra |
+| Longitud de contexto | no disponible (modelos acústicos, no de contexto textual) |
+| Tipos de cuantizacion | 8 bits (por defecto, ~mitad de tamano) y float16 original |
+| Idiomas soportados | no, nb, nn, sv, en, de, es, fr, it, pt |
+| Licencia | per-file (Apache-2.0, CC0-1.0 según el modelo de origen) |
+| Formato de pesos | Core ML `.mlpackage` dentro de archivos `.zip` con `aligner.json` |
 
 ## Arquitectura y entrenamiento
 
-Los modelos subyacentes son wav2vec2 con decodificación CTC, entrenados originalmente por NbAiLab, KBLab y Meta AI sobre audio de sus respectivos idiomas. Esta publicación no entrena ni ajusta pesos: es una conversión de formato realizada con PyTorch 2.7.0, transformers 4.57.6 y coremltools 9.0 mediante el script `convert-wav2vec2-coreml.py`. El trazado añade una capa `log_softmax` a la salida, de modo que el modelo devuelve log-probabilidades por frame en lugar de logits.
+Cada archivo contiene un `Wav2Vec2CTC.mlpackage` y un `aligner.json` que describe la configuración del alineador. La arquitectura subyacente es wav2vec2 con cabeza CTC: un extractor de características convolucional que procesa la onda de audio en bruto, seguido de un encoder Transformer y una capa de clasificación CTC sobre el vocabulario de caracteres del idioma correspondiente. El alineamiento forzado se realiza proyectando la transcripción conocida sobre la matriz de emisiones CTC para obtener los tiempos por palabra.
 
-La conversión a Core ML ML Program en float16 admite entrada flexible de 0,5 a 40 segundos de audio a 16 kHz y requiere macOS 15 o posterior. El tokenizador original se exporta a `aligner.json`, que contiene el vocabulario, el token blank y el delimitador de palabra necesarios para el alineamiento forzado. El autor verifica la fidelidad de la conversión comparando la salida con el modelo PyTorch original: a 3 s y 17 s de entrada, cada modelo convertido elige el mismo token que el original en todos los frames.
+No hay entrenamiento propio en este repositorio. Se trata de conversiones de formato de modelos ya publicados por terceros: `NbAiLab/nb-wav2vec2-300m-bokmaal-v2`, `NbAiLab/nb-wav2vec2-300m-nynorsk`, `KBLab/wav2vec2-large-voxrex-swedish`, `facebook/wav2vec2-base-960h` y los modelos `jonatasgrosman/wav2vec2-large-xlsr-53-{german,spanish,french,italian,portuguese}`. La conversión se realizó con scripts propios (`scripts/convert-wav2vec2-core...`, truncado en la model card) y no se retrenaron pesos. La innovación técnica es el empaquetado Core ML con cuantización a 8 bits y verificación de integridad mediante SHA-256 por archivo.
 
 ## Capacidades
 
-- Alineamiento forzado de palabras (*forced alignment*) sobre audio ya transcrito, empleando decodificación CTC.
-- Generación de marcas temporales de inicio y fin por palabra para subtitulado.
-- Reconocimiento de voz CTC directo (pipeline `automatic-speech-recognition`), aunque su uso previsto es el alineamiento.
-- Procesamiento de audio de 0,5 a 40 segundos por inferencia a 16 kHz.
-- Cobertura multilingüe: noruego bokmål, noruego nynorsk, sueco e inglés, cada uno en un archivo independiente.
-- Ejecución local en Apple Silicon mediante Core ML, sin dependencia de PyTorch en tiempo de inferencia.
-- Integración verificable por SHA-256 y compilación en el dispositivo.
+- Alineamiento forzado de palabras sobre audio ya transcrito, con marcas de tiempo de inicio y fin por palabra.
+- Reconocimiento de voz CTC (la cabeza del modelo permite decodificación directa, aunque el uso previsto es el alineamiento).
+- Cobertura multilingüe: noruego bokmål, noruego nynorsk, sueco, inglés, alemán, español, francés, italiano y portugués.
+- Ejecución nativa en Apple Silicon mediante Core ML (Neural Engine y GPU).
+- Dos variantes de pesos por idioma: 8 bits (por defecto en la app) y float16.
+- Verificación de integridad por SHA-256 y compilación en el dispositivo por parte de la aplicación anfitriona.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un componente acústico especializado.
 
 ## Casos de uso
 
-- Subtitulado automático de precisión: tras transcribir con Whisper, se reajustan las marcas de cada palabra con el alineador del idioma correspondiente para que los subtítulos empiecen y acaben con el habla, corrigiendo la imprecisión de los timestamps por segmento.
-- Aplicaciones de edición de vídeo en macOS: Aagedal Media Converter lo usa para generar subtítulos sincronizados directamente en el equipo del usuario, sin subir audio a la nube.
-- Generación de transcripciones con timestamps a nivel de palabra: útil para búsqueda dentro de audio, navegación por fragmentos o resaltado tipo karaoke.
-- Análisis lingüístico y corpus orales: alineamiento de grabaciones con transcripciones para estudios fonéticos o de duración de palabras en noruego y sueco.
-- Doblaje y localización: obtención de límites por palabra para sincronizar doblajes o ajustar duraciones de segmentos en flujos de postproducción.
-- Pipelines de accesibilidad: producción de subtítulos conformes con marcas temporales precisas para contenido en noruego, sueco o inglés en entornos Apple.
-- Preprocesado para modelos posteriores: alineamiento como paso previo a la diarización o a la evaluación de calidad de transcripciones.
+- Subtitulado automático con precisión temporal: tras transcribir con Whisper, se usa el alineador del idioma correspondiente para recalcular los límites de cada palabra y generar subtítulos SRT/VTT que empiecen y terminen exactamente con el habla.
+- Postproducción de vídeo en macOS: integración en Aagedal Media Converter para re-temporizar subtítulos existentes sin intervención manual, aprovechando la ejecución en Neural Engine.
+- Generación de transcripciones sincronizadas para podcasts: alinear la transcripción con el audio permite crear capítulos, búsqueda por palabra y resaltado en reproductores.
+- Corpus lingüísticos y anotación fonética: obtener tiempos por palabra para estudios de prosodia o para alinear grabaciones con transcripciones en noruego, sueco o español.
+- Doblaje y localización: los tiempos por palabra permiten ajustar la duración de locuciones dobladas o generar pistas de subtítulos para múltiples idiomas europeos.
+- Herramientas de accesibilidad: subtítulos en tiempo casi real para contenido en noruego (bokmål y nynorsk), sueco, inglés o español en aplicaciones nativas de Apple.
+- Investigación en ASR: usar los modelos CTC como referencia o componente de un pipeline de alineamiento en experimentos con lenguas nórdicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta una comprobación de equivalencia: a 3 s y 17 s de entrada, cada modelo convertido selecciona el mismo token que el modelo PyTorch original en todos los frames.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Ejecución en Apple Silicon con macOS 15 o superior (requisito de Core ML ML Program con entrada flexible).
-- VRAM/unified memory estimada: no disponible de forma explícita; por tamaño de archivo, entre ~175 MB (inglés base) y ~584 MB (modelos de 300M y large) por modelo cargado.
-- GPU recomendadas: no disponible; el destino es la GPU/Neural Engine de chips Apple (M-series).
-- Compatibilidad con GPU de consumo NVIDIA: no aplica en este formato; requeriría reconvertir los modelos originales de Hugging Face.
-- Opciones de despliegue: Core ML (formato nativo), integración en apps macOS mediante el script de conversión del repositorio de Aagedal Media Converter.
-- Latencia y throughput: no disponibles.
+- VRAM/tamaño en disco: los archivos de 8 bits pesan entre ~80 MB (inglés base) y ~274 MB (modelos large/300m); las versiones float16 entre ~175 MB y ~584 MB.
+- Memoria en ejecución: los modelos base (~95 M de parámetros) caben holgadamente en cualquier dispositivo Apple moderno; los large (~300 M) requieren más memoria pero siguen siendo ligeros para Neural Engine.
+- GPU recomendadas: no aplica GPU dedicada; el destino es Core ML en Apple Silicon (M1 en adelante) y, presumiblemente, dispositivos iOS/iPadOS compatibles.
+- Cabe en GPU de consumo: sí, en el sentido de que cualquier Mac con Apple Silicon puede ejecutarlo; no está pensado para CUDA.
+- Opciones de despliegue: Core ML (`.mlpackage`) exclusivamente; no hay versiones GGUF, ONNX ni safetensors publicadas en este repositorio.
+- Latencia y throughput: no disponibles; dependen del dispositivo y de la longitud del audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Uso |
 |---|---|---|---|---|---|
-| taagedal/wav2vec2-word-aligners-coreml | 300M / large / base según archivo | 0,5-40 s de audio | no, nb, nn, sv, en | per-file (Apache-2.0 / CC0-1.0) | Core ML |
-| NbAiLab/nb-wav2vec2-300m-bokmaal-v2 | 300M | audio variable | nb | Apache-2.0 | PyTorch/safetensors |
-| KBLab/wav2vec2-large-voxrex-swedish | large (cifra exacta no disponible) | audio variable | sv | CC0-1.0 | PyTorch/safetensors |
-| facebook/wav2vec2-base-960h | base (~95M) | audio variable | en | Apache-2.0 | PyTorch/safetensors |
+| taagedal/wav2vec2-word-aligners-coreml | ~95 M–300 M por modelo | 9 idiomas (10 códigos) | Core ML | per-file (Apache-2.0/CC0) | Alineamiento forzado en Apple |
+| facebook/wav2vec2-base-960h | ~95 M | en | PyTorch/safetensors | Apache-2.0 | ASR y alineamiento |
+| jonatasgrosman/wav2vec2-large-xlsr-53-* | ~300 M | de, es, fr, it, pt | PyTorch/safetensors | Apache-2.0 | ASR y alineamiento |
+| NbAiLab/nb-wav2vec2-300m-* | ~300 M | nb, nn | PyTorch/safetensors | Apache-2.0 | ASR noruego |
 
-La comparativa directa es con los modelos de origen: esta publicación no mejora su precisión, solo cambia el formato y añade la capa `log_softmax` y los metadatos de alineamiento. Frente a ellos, la ventaja es la ejecución nativa en Core ML; la desventaja, la dependencia de macOS 15 y la ausencia de pesos en safetensors o GGUF.
+La diferencia principal frente a los modelos de origen es el formato (Core ML frente a PyTorch) y el empaquetado con cuantización y verificación de integridad; el rendimiento acústico es el de los modelos originales, ya que no se reentrenaron.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: hereda los sesgos y limitaciones de los modelos de origen de NbAiLab, KBLab y Meta AI.
-- Solo cubre noruego (bokmål y nynorsk), sueco e inglés; no hay soporte para castellano ni otros idiomas.
-- Requiere macOS 15 o superior y hardware Apple; no es desplegable en Linux, Windows ni GPUs NVIDIA en su formato actual.
-- La entrada está limitada a 40 segundos de audio por inferencia; audios más largos deben trocearse.
-- Riesgo de alineamiento incorrecto en audio con ruido, solapamiento de hablantes, música o habla no nativa.
-- La licencia es por archivo: Apache-2.0 para nb, nn y en, y CC0-1.0 para sv; debe respetarse la licencia del archivo concreto que se use.
-- Los autores originales no respaldan esta conversión, según indica la propia model card.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: madurez y soporte comunitario limitados.
-- No se han publicado benchmarks de precisión de alineamiento (p. ej., error medio de límites en milisegundos).
+- Son conversiones de formato, no modelos nuevos: heredan los sesgos y limitaciones de los modelos de origen (dominio, acento, calidad de grabación).
+- El alineamiento forzado requiere una transcripción previa correcta; errores en el texto de entrada degradan la calidad de los tiempos.
+- La licencia es "per-file": cada archivo tiene su propia licencia (Apache-2.0 o CC0-1.0) y debe verificarse antes de uso comercial; el repositorio en conjunto no tiene una licencia única.
+- Dependencia exclusiva de Core ML: no se puede usar en Linux, Windows ni con vLLM/llama.cpp; requiere el ecosistema Apple.
+- No hay benchmarks publicados en este repositorio; el rendimiento debe validarse empíricamente por idioma y dominio.
+- El repositorio pesa 7,1 GB y contiene dieciocho archivos; conviene descargar solo el idioma necesario.
+- La model card está truncada en la información proporcionada, por lo que podrían faltar detalles sobre el proceso de conversión y pruebas.
+- Riesgo de alucinación bajo en el sentido generativo (no genera texto libre), pero el decodificado CTC puede producir alineamientos erróneos en audio ruidoso o con solapamiento de hablantes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/taagedal/wav2vec2-word-aligners-coreml
-- Licencia Apache-2.0 del repositorio: https://huggingface.co/taagedal/wav2vec2-word-aligners-coreml/blob/main/LICENSE-Apache-2.0.txt
-- Aagedal Media Converter (GitHub): https://github.com/aagedal/Aagedal-Media-Converter
-- Script de conversión: https://github.com/aagedal/Aagedal-Media-Converter/blob/main/scripts/convert-wav2vec2-coreml.py
-- Modelo de origen nb: https://huggingface.co/NbAiLab/nb-wav2vec2-300m-bokmaal-v2
-- Modelo de origen nn: https://huggingface.co/NbAiLab/nb-wav2vec2-300m-nynorsk
-- Modelo de origen sv: https://huggingface.co/KBLab/wav2vec2-large-voxrex-swedish
-- Modelo de origen en: https://huggingface.co/facebook/wav2vec2-base-960h
+- Licencia Apache-2.0 referenciada: https://huggingface.co/taagedal/wav2vec2-word-aligners-coreml/blob/main/LICENSE-Apache-2.0.txt
+- Aplicación anfitriona (Aagedal Media Converter): https://github.com/aagedal/Aagedal-Media-Converter
+- Modelo base noruego bokmål: https://huggingface.co/NbAiLab/nb-wav2vec2-300m-bokmaal-v2
+- Modelo base noruego nynorsk: https://huggingface.co/NbAiLab/nb-wav2vec2-300m-nynorsk
+- Modelo base sueco: https://huggingface.co/KBLab/wav2vec2-large-voxrex-swedish
+- Modelo base inglés: https://huggingface.co/facebook/wav2vec2-base-960h
+- Modelo base alemán: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-german
+- Modelo base español: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-spanish
+- Modelo base francés: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-french
+- Modelo base italiano: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-italian
+- Modelo base portugués: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-portuguese

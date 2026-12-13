@@ -2,77 +2,96 @@
 
 ## Resumen
 
-WUSA-SDZWA-v1 es un clasificador de imágenes basado en EfficientNet V2 Medium, desarrollado por San Diego Zoo Wildlife Alliance (SDZWA) y redistribuido por Addax Data Science para su integración en la plataforma AddaxAI. El modelo identifica 51 especies y grupos taxonómicos presentes en el oeste de los Estados Unidos, ampliando la cobertura del modelo previo Southwest USA v3 a toda la región. Está entrenado con 555 668 imágenes, en su mayoría procedentes de conjuntos de datos LILA, y alcanza un 94,9 % de precisión global sobre un conjunto de evaluación de 46 238 imágenes.
+WUSA-SDZWA-v1 (Western USA v1) es un clasificador de imágenes de fauna salvaje desarrollado por San Diego Zoo Wildlife Alliance (SDZWA) y redistribuido por Addax Data Science para su integración en la plataforma AddaxAI. Se trata de un EfficientNet V2 Medium entrenado con la librería animl-py por Kyra Swanson en 2026, diseñado para clasificar especies y grupos taxonómicos en imágenes de cámaras trampa (camera traps) de la región oeste de Estados Unidos. Cubre 51 especies y grupos, y amplía el ámbito del modelo predecesor Southwest USA v3 a toda la región occidental del país.
 
-La relevancia de este modelo radica en su aplicación directa al análisis de cámaras trampa en ecología y conservación. Al estar optimizado para imágenes de fauna silvestre en el oeste norteamericano, permite automatizar la identificación de especies en proyectos de monitoreo a gran escala, reduciendo el trabajo manual de revisión de millones de fotografías. Su tamaño reducido (0,2 GB) y su arquitectura EfficientNet V2 Medium lo hacen adecuado para despliegue en entornos con recursos limitados.
+El modelo resuelve el problema clásico de los proyectos de monitorización ecológica: el volumen ingente de imágenes capturadas por cámaras trampa hace inviable la revisión manual. Con 555.668 imágenes de entrenamiento, mayoritariamente procedentes de conjuntos de datos LILA, y una precisión global del 94,9% sobre un conjunto de evaluación de 46.238 imágenes, el modelo permite automatizar el filtrado y etiquetado de capturas para su posterior análisis científico.
 
-El repositorio en Hugging Face incluye el checkpoint del modelo en formato PyTorch (`.pt`), un archivo de clases (`classes.csv`), un script de inferencia (`inference.py`) y una tabla de taxonomía (`taxonomy.csv`). La licencia indicada es MIT, aunque se recomienda revisar los términos originales del desarrollador.
+La relevancia actual del modelo radica en su especialización regional y en su empaquetado listo para producción: incluye el checkpoint completo, el orden de clases verificado, un script de inferencia con el preprocesado exacto (redimensionado a 299x299, sin normalización) y una taxonomía resuelta contra el backbone de GBIF. Es, por tanto, una pieza de infraestructura para pipelines de conservación más que un modelo de propósito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNet V2 Medium |
-| Parametros totales | no disponible (el checkpoint incluye todos los parametros, sin necesidad de pesos ImageNet) |
+| Arquitectura | EfficientNet V2 Medium (clasificador de imágenes) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (formato nativo PyTorch) |
-| Idiomas soportados | no aplica (modelo de vision sin procesamiento de texto) |
-| Licencia | MIT (segun enlace del desarrollador; verificar en archivos de licencia del repositorio) |
-| Formato de pesos | PyTorch checkpoint (`.pt`) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye checkpoint PyTorch en precisión original) |
+| Idiomas soportados | no aplica (clasificación de imágenes; etiquetas de clase en inglés) |
+| Licencia | other (sin licencia publicada por el desarrollador; redistribución autorizada solo para AddaxAI) |
+| Formato de pesos | PyTorch (`.pt`, state dict más estadísticas de entrenamiento) |
+
+Datos adicionales: resolución de entrada 299x299, sin normalización y con buffer de recorte de 0 píxeles. Tamaño del repositorio: 0,2 GB. Número de clases: 51 especies y grupos.
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura EfficientNet V2 Medium, una red convolucional eficiente que escala la profundidad, anchura y resolucion de forma balanceada para optimizar la relacion precision-coste. El entrenamiento se realizo con la libreria `animl-py`, desarrollada por Kyra Swanson (SDZWA), que esta especializada en el procesamiento de imagenes de camaras de trampa. El conjunto de datos de entrenamiento consta de 555 668 imagenes, principalmente provenientes de los datasets LILA (Labeled Information Library of Alexandria), que incluyen imagenes de fauna silvestre de multiples regiones.
+El modelo es un EfficientNet V2 Medium, una red convolucional de la familia EfficientNet V2 que emplea bloques Fused-MBConv y MBConv con escalado compuesto de profundidad, anchura y resolución. Se trata de un clasificador de imagen estándar, no de un transformer multimodal ni de un modelo generativo: recibe una imagen RGB redimensionada a 299x299 píxeles y emite una distribución de probabilidad sobre 51 clases.
 
-El checkpoint entregado por el autor contiene todos los parametros del modelo, sin necesidad de cargar pesos ImageNet adicionales. El proceso de evaluacion se realizo sobre 46 238 imagenes, obteniendo una precision global del 94,9 %. No se ha documentado el uso de tecnicas como RLHF o DPO, dado que es un modelo de clasificacion supervisada, no un LLM.
+El entrenamiento se realizó con animl-py, la librería de SDZWA para clasificación de imágenes de cámaras trampa, sobre 555.668 imágenes, en su mayoría procedentes de conjuntos de datos LILA. El autor no documenta en la información disponible el número de épocas, la composición exacta del dataset, el uso de aumentos de datos ni si hubo ajuste fino adicional tras la inicialización. La evaluación reportada se realizó sobre 46.238 imágenes, con una precisión global del 94,9%. Addax Data Science verificó de forma independiente el orden de clases sobre 81 recortes etiquetados de ENA24, obteniendo un 85% de top-1 con confusiones plausibles, y renombró la etiqueta `bird_other` a `bird`.
 
 ## Capacidades
 
-- Clasificacion de imagenes en 51 clases de especies y grupos taxonomicos del oeste de los Estados Unidos.
-- Identificacion de fauna en imagenes de camaras de trampa, incluyendo especies como mamiferos, aves y otros grupos.
-- Integracion con AddaxAI, plataforma de analisis de imagenes de vida silvestre que permite automatizar el proceso de etiquetado y analisis.
-- Inferencia a resolucion de 299x299 píxeles, sin normalizacion previa, segun el script `inference.py` incluido.
-- Soporte para clasificacion de imagenes individuales, adecuado para flujos de trabajo de procesamiento por lotes.
+- Clasificación de imágenes de cámaras trampa en 51 clases de especies y grupos taxonómicos del oeste de Estados Unidos.
+- Etiquetado de nivel de especie y de grupo (por ejemplo, categorías agregadas como `bird`), útil cuando la identificación fina no es posible.
+- Preprocesado de inferencia reproducible: redimensionado a 299x299, sin normalización y sin recorte adicional, replicando el comportamiento de animl-py.
+- Taxonomía integrada: `taxonomy.csv` proporciona los rangos taxonómicos de cada clase resueltos contra el backbone de GBIF, lo que facilita la agregación de resultados por género, familia u orden.
+- Integración directa con AddaxAI mediante el script `inference.py` incluido.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto ni capacidades multilingües; es exclusivamente un clasificador visual.
 
 ## Casos de uso
 
-- Monitoreo de biodiversidad en parques naturales: el modelo puede procesar imagenes de camaras de trampa en reservas del oeste de EE. UU., identificando automaticamente las especies presentes y generando estadisticas de presencia y abundancia para informes de conservacion.
-- Evaluacion de impacto de infraestructuras: en proyectos de carreteras, oleoductos o parques eolicos, el modelo permite detectar cambios en la fauna local mediante el analisis de imagenes de camaras antes y despues de la intervencion, con una precision del 94,9 %.
-- Seguimiento de especies invasoras: con 51 clases que incluyen especies nativas y no nativas, el modelo facilita la deteccion temprana de especies invasoras en el oeste, ayudando a priorizar acciones de control.
-- Investigacion academica en ecologia: los investigadores pueden utilizar el modelo como herramienta de etiquetado automatico en estudios de comportamiento, demografia o interacciones entre especies, reduciendo el tiempo de anotacion manual en proyectos de gran escala.
-- Gestion de colecciones de imagenes en museos y archivos: el modelo permite clasificar y organizar colecciones de fotografias de fauna de regiones del oeste, facilitando la catalogacion y busqueda por especie.
-- Formacion de modelos locales: el checkpoint y el script de inferencia pueden servir como punto de partida para fine-tuning en otras regiones o para añadir nuevas clases, dado que el modelo es compacto y bien documentado.
+- Monitorización de biodiversidad con cámaras trampa: el modelo procesa lotes de imágenes y asigna una etiqueta de especie o grupo a cada captura, reduciendo la revisión manual a los casos de baja confianza. Su especialización en el oeste de Estados Unidos lo hace adecuado para estudios regionales.
+- Inventarios faunísticos en proyectos de conservación: al incluir taxonomía resuelta contra GBIF, los resultados pueden agregarse por familia u orden para informes de diversidad sin postprocesado taxonómico adicional.
+- Filtrado previo en pipelines de investigación: se puede usar como primera etapa para descartar imágenes sin fauna o agrupar por especie antes de un análisis más costoso (por ejemplo, identificación individual o estimación de densidad).
+- Detección de especies de interés en programas de seguimiento: con un 94,9% de precisión global, es viable como clasificador de primera línea para alertar sobre la presencia de especies concretas en zonas monitorizadas.
+- Integración en AddaxAI: el paquete incluye el checkpoint, el orden de clases verificado y el script de inferencia, por lo que puede desplegarse directamente en la plataforma sin trabajo de ingeniería adicional.
+- Procesamiento de archivos históricos de imágenes: al cubrir toda la región occidental (ampliación de Southwest USA v3), permite reclasificar de forma homogénea conjuntos de imágenes recogidos en distintas subregiones.
+- Validación cruzada de anotaciones humanas: el modelo puede señalar discrepancias entre la etiqueta manual y la predicción para revisión, aprovechando la verificación independiente del orden de clases ya realizada sobre ENA24.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks comparativos en la informacion disponible. El unico dato de rendimiento es la precision global del 94,9 % sobre el conjunto de evaluacion de 46 238 imagenes, reportada por el autor. No se han proporcionado metricas detalladas por clase ni comparaciones con otros clasificadores.
+| Métrica | Valor | Conjunto de evaluación |
+|---|---|---|
+| Precisión global (overall accuracy) | 94,9% | 46.238 imágenes (conjunto del autor) |
+| Top-1 accuracy | 85% | 81 recortes etiquetados de ENA24 (verificación de Addax) |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible. No se dispone de métricas por clase, matriz de confusión completa ni datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene un tamaño de repo de 0,2 GB, por lo que el checkpoint ocupa aproximadamente 200 MB. La inferencia de una imagen a resolucion 299x299 requiere menos de 1 GB de VRAM en GPU, y puede ejecutarse en CPU con un tiempo de inferencia de unos pocos cientos de milisegundos por imagen.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente, incluyendo NVIDIA GTX 1050 Ti, RTX 2060 o superiores. Para procesamiento por lotes de grandes colecciones, se recomienda una GPU con mas VRAM, como RTX 3090 o A100.
-- Compatibilidad con consumer GPU: si, el modelo es adecuado para GPUs de consumo, incluso para equipos sin GPU dedicada (inferencia en CPU).
-- Opciones de despliegue: el checkpoint en formato PyTorch puede cargarse con la libreria `animl-py` o con un script de inferencia propio. Tambien puede integrarse en AddaxAI, que es la plataforma oficial de despliegue. No se han documentado conversiones a ONNX o TensorRT.
-- Latencia y throughput: no disponible. Se estima una latencia inferior a 100 ms por imagen en GPU moderna, pero no se han publicado mediciones oficiales.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,2 GB, por lo que el checkpoint es ligero y cabe holgadamente en cualquier GPU consumer moderna.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM es suficiente; una RTX 3060, RTX 4090 o una GPU de datacenter (A100, H100) funcionarán sin problema, aunque para un EfficientNet V2 Medium el cuello de botella será el preprocesado de imágenes y el I/O, no el cómputo.
+- Cabe en GPU consumer: sí, con amplio margen.
+- Opciones de despliegue: el paquete está pensado para AddaxAI e incluye `inference.py` basado en PyTorch y animl-py. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la informacion proporcionada. El modelo previo de SDZWA, Southwest USA v3, es la referencia directa, pero no se aportan datos comparativos. La comparacion con modelos de clasificacion general como ResNet o ViT no es relevante, dado que este modelo esta especializado en especies concretas y region especifica.
+| Modelo | Arquitectura | Clases | Región | Precisión reportada | Licencia |
+|---|---|---|---|---|---|
+| WUSA-SDZWA-v1 | EfficientNet V2 Medium | 51 | Oeste de EE. UU. | 94,9% global | other (sin licencia publicada) |
+| Southwest USA v3 (SDZWA) | EfficientNet V2 Medium | no disponible | Suroeste de EE. UU. | no disponible | no disponible |
+| Otros modelos de animl-py / LILA | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La información disponible solo permite comparar con Southwest USA v3, del que este modelo es una ampliación regional. No se dispone de datos de rendimiento de alternativas comparables para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo esta limitado a 51 especies y grupos del oeste de los Estados Unidos; no es aplicable a otras regiones sin reentrenamiento.
-- La precision del 94,9 % es global, pero no se conocen las precisiones por clase. Algunas especies con pocas muestras pueden tener un rendimiento inferior.
-- El modelo puede confundir especies morfologicamente similares, como se menciona en la validacion con 81 imagenes ENA24, donde los errores eran confusiones plausibles.
-- La licencia MIT permite uso comercial, pero se debe revisar el archivo de licencia del repositorio y cumplir con los terminos originales del desarrollador (San Diego Zoo Wildlife Alliance).
-- No se ha documentado el comportamiento en condiciones de baja iluminacion, oclusion o imagenes de baja calidad, habituales en camaras de trampa.
-- El modelo no genera texto ni descripciones; solo produce una etiqueta de clase con su probabilidad asociada.
+- Licencia restrictiva: el desarrollador (San Diego Zoo Wildlife Alliance) no ha publicado una licencia para los pesos. Addax Data Science los redistribuye únicamente con permiso del desarrollador y para uso en AddaxAI. Cualquier otro uso requiere contactar con el desarrollador; no hay autorización clara para uso comercial.
+- Ámbito geográfico y taxonómico limitado: el modelo está entrenado para el oeste de Estados Unidos y 51 clases. Su uso fuera de esa región o con especies no cubiertas producirá predicciones poco fiables.
+- Riesgo de confusión entre especies visualmente similares: la verificación independiente sobre ENA24 mostró un 85% de top-1, con errores descritos como confusiones plausibles; en producción conviene aplicar umbrales de confianza y revisión humana.
+- Dependencia del preprocesado exacto: el modelo espera redimensionado a 299x299 sin normalización y sin buffer de recorte. Desviarse de este pipeline degradará el rendimiento.
+- Orden de clases no alfabético: las etiquetas deben mapearse según `classes.csv` (orden de la matriz de confusión del autor), no según una lista alfabética; un mapeo incorrecto invalida las predicciones.
+- Sesgos de dataset: el entrenamiento se basa mayoritariamente en conjuntos LILA, lo que puede introducir sesgos hacia las condiciones de captura, hábitats y especies sobrerrepresentadas en esos datos.
+- Sin datos publicados sobre calibración, métricas por clase ni comportamiento con imágenes de baja calidad (nocturnas, mal enfocadas, oclusiones).
+- No es un modelo generativo: no admite prompts, tool calling ni razonamiento; no debe evaluarse con los criterios habituales de los LLM.
 
 ## Enlaces
 
-- [Repositorio Hugging Face: Addax-Data-Science/WUSA-SDZWA-v1](https://huggingface.co/Addax-Data-Science/WUSA-SDZWA-v1)
-- [AddaxAI - plataforma de integracion](https://addaxdatascience.com/addaxai/)
-- [Addax Data Science - web principal](https://addaxdatascience.com/)
-- [GitHub del laboratorio de conservacion de SDZWA](https://github.com/conservationtechlab)
-- [Licencia MIT (enlace del desarrollador)](https://opensource.org/license/mit)
+- Modelo en Hugging Face: https://huggingface.co/Addax-Data-Science/WUSA-SDZWA-v1
+- AddaxAI: https://addaxdatascience.com/addaxai/
+- Addax Data Science: https://addaxdatascience.com/
+- Conservation Tech Lab (SDZWA): https://github.com/conservationtechlab
+- Repositorio animl-py (referenciado en la model card): no disponible en la información proporcionada
+- Conjuntos de datos LILA: no disponible enlace directo en la información proporcionada
+- Backbone taxonómico GBIF: no disponible enlace directo en la información proporcionada

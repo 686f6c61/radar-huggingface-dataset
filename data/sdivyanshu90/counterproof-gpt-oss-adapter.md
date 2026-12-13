@@ -2,85 +2,92 @@
 
 ## Resumen
 
-CounterProof Halo adapter es un adaptador LoRA de rango 8 entrenado mediante Supervised Fine-Tuning (SFT) sobre el modelo base openai/gpt-oss-20b. Lo desarrolla el usuario sdivyanshu90 y su proposito es muy concreto: verificar si una transicion de factura ya ejecutada refuta una cota expresada en lenguaje natural sobre disminuciones de precio. No se trata de un modelo generalista, sino de un componente especializado en verificacion de certificados dentro del proyecto CounterProof.
+CounterProof es un adaptador LoRA (PEFT) sobre el modelo `openai/gpt-oss-20b` desarrollado por el usuario sdivyanshu90 para la competición White Circle Halo. Su propósito es muy específico: dado un texto de póliza de facturación con dos ramas condicionales, genera un objeto JSON que contiene un límite en céntimos, una comparación y las instrucciones aplicables cuando la condición es verdadera y cuando es falsa. El adaptador procesa una cláusula cada vez, de modo que el sistema llamante puede reconstruir el programa completo.
 
-El adaptador no realiza descubrimiento abierto de testigos (open-ended witness discovery); se limita a comprobar certificados cuando ya se le proporcionan la transicion ejecutable y la disminucion de precio asociada. El entrenamiento se llevo a cabo durante 256 pasos sobre el commit 6cee5e81ee83917806bbde320786a8fb61efebee del modelo base, y tanto la gramatica como el rango de precios empleados son sinteticos.
+El adaptador no modifica los pesos del modelo base: se distribuye como un checkpoint LoRA de aproximadamente 0,1 GB que debe cargarse junto a `openai/gpt-oss-20b`. La evaluación se realiza comparando los dos programas resultantes sobre los enteros no negativos para localizar la primera divergencia o demostrar equivalencia de comportamiento, una prueba condicionada a la corrección de ambas traducciones.
 
-Por su naturaleza, es un artefacto de investigacion experimental: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, no declara pipeline ni idiomas soportados, y su utilidad practica esta acotada al dominio de verificacion formal de restricciones sobre transiciones de facturacion.
+El interés de esta ficha es acotado: se trata de un adaptador experimental orientado a una tarea de nicho (auditoría de reglas de facturación), no de un modelo generalista. Es relevante para quienes trabajen en verificación formal ligera de políticas, extracción estructurada de cláusulas o evaluación de adaptadores LoRA sobre modelos open source de gran tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer openai/gpt-oss-20b |
-| Parametros totales | no disponible (adaptador LoRA de rango 8; el modelo base gpt-oss-20b tiene 20.000 millones) |
+| Arquitectura | LoRA (PEFT) sobre transformer del modelo base `openai/gpt-oss-20b` |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base tiene 20B segun su denominacion) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base, no declarada en la model card) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la tecnica LoRA (Low-Rank Adaptation) con rango 8, implementada mediante la libreria PEFT, aplicada sobre el modelo openai/gpt-oss-20b fijado en el commit 6cee5e81ee83917806bbde320786a8fb61efebee. El entrenamiento consistio en 256 pasos de Supervised Fine-Tuning (SFT) bajo la denominacion "Halo SFT". No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO adicionales.
+El adaptador es un LoRA de rango 32 y alpha 64 aplicado a las proyecciones de atención q, k, v y o del modelo base `openai/gpt-oss-20b`. Los attention sinks preentrenados del modelo base permanecen activos y congelados durante el entrenamiento. Se aplica un objetivo auxiliar de router durante el entrenamiento, que el runner desactiva durante la generación con caché.
 
-La tarea de entrenamiento es la verificacion de certificados: dado un enunciado en lenguaje natural que impone una cota sobre disminuciones de precio, junto con una transicion de factura ya ejecutada y su disminucion de precio concreta, el modelo debe determinar si dicha transicion refuta la cota. Tanto la gramatica de las transiciones como el rango de precios son sinteticos, lo que sugiere un entorno controlado de evaluacion mas que un corpus de produccion. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El entrenamiento se realizó sobre 2.304 ejemplos de una sola cláusula, con semilla 73, 1.152 actualizaciones, tamaño de lote 4, tasa de aprendizaje máxima de 0,00005 y 40 pasos de warm-up, empleando una GPU H200 y la imagen Halo 1.3.1 Hopper. La evaluación recomendada usa generación greedy, plantilla de respuesta final, límite de 64 tokens nuevos, padding a la izquierda y lotes de 16. La comparación principal no aporta demostraciones y exige interpretar correctamente ambos programas completos, así como el primer cambio.
 
 ## Capacidades
 
-- Verificacion de certificados: determina si una transicion de factura ejecutada refuta una cota en lenguaje natural sobre disminuciones de precio.
-- Razonamiento acotado sobre transiciones ejecutables con precios sinteticos.
-- Hereda las capacidades del modelo base gpt-oss-20b en la medida en que el adaptador LoRA no las degrade, aunque la model card no lo detalla.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el adaptador esta disenado para una unica tarea de verificacion.
-- Capacidades multilingues: no disponibles; no se declaran idiomas.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles en la informacion proporcionada.
+- Generación de objetos JSON estructurados a partir de cláusulas de póliza de facturación, con límite en céntimos, comparación e instrucciones para rama verdadera y falsa.
+- Procesamiento cláusula a cláusula, lo que permite integrarlo en pipelines que reconstruyen programas completos.
+- Traducción de lenguaje natural a una representación ejecutable comparable sobre enteros no negativos.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; el adaptador está especializado en una tarea concreta.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales: no se documentan modo thinking, visión ni audio en la información proporcionada.
 
 ## Casos de uso
 
-- Verificacion de restricciones de precios en facturacion: el adaptador recibe una transicion ejecutada y una cota expresada en lenguaje natural, y devuelve si la transicion la refuta; encaja en pipelines de validacion automatizada de reglas comerciales.
-- Auditoria de descuentos: permite comprobar de forma automatizada si una secuencia de ajustes de precio respeta los limites pactados en contratos redactados en lenguaje natural.
-- Pruebas de sistemas de facturacion: se puede integrar como oraculo de verificacion en suites de test que generan transiciones sinteticas y comprueban invariantes de precio.
-- Investigacion en verificacion formal asistida por LLM: sirve como punto de partida para experimentos sobre certificados y cotas en dominios sinteticos.
-- Deteccion de anomalias en secuencias de facturas: al verificar cotas sobre disminuciones de precio, puede senalar transiciones que las vulneran en entornos controlados.
-- Prototipado de asistentes de cumplimiento normativo: util para demostrar como un LLM con adaptador especializado puede razonar sobre reglas numericas expresadas en texto, siempre dentro del dominio sintetico entrenado.
+- Auditoría de reglas de facturación: el adaptador convierte cada cláusula en un programa JSON y el scorer compara las dos ramas para detectar divergencias en el primer entero no negativo donde difieren, lo que permite revisar políticas antes de desplegarlas.
+- Verificación de equivalencia de políticas: al generar dos programas y compararlos, se puede comprobar si dos redacciones distintas de una misma regla producen el mismo comportamiento sobre los umbrales.
+- Extracción estructurada de condiciones: útil en pipelines que necesitan transformar texto contractual en JSON con límites numéricos y comparaciones explícitas.
+- Revisión asistida por humanos: el adaptador actúa como ayuda experimental de revisión; un revisor inspecciona el texto fuente y el programa propuesto antes de confiar en la comparación.
+- Investigación sobre adaptadores LoRA: sirve como caso de estudio reproducible (semilla, hiperparámetros, runner y dataset publicados) para estudiar el ajuste fino de modelos de 20B en tareas de traducción semántica a código.
+- Evaluación de robustez frente a texto distractorio: el propio autor advierte que el adaptador puede malinterpretar direcciones y texto distractorio, por lo que encaja en experimentos de análisis de errores sobre cláusulas generadas.
+- Integración en entornos de CI de políticas: el runner y el manifiesto publicados permiten reproducir la evaluación de forma automatizada, aunque no se recomienda para procesamiento automático de pagos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el protocolo de evaluación (generación greedy, 64 tokens nuevos, lotes de 16, comparación sobre enteros no negativos) pero no incluye cifras de precisión, exactitud ni comparativas numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; al cargar el modelo base gpt-oss-20b en precision completa se requieren del orden de 40 GB, reducibles con cuantizacion, pero la model card no aporta cifras.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base y de la cuantizacion empleada, no documentada.
-- Opciones de despliegue: al ser un adaptador PEFT en safetensors, requiere cargar el modelo base openai/gpt-oss-20b y aplicar el adaptador mediante la libreria PEFT; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base `openai/gpt-oss-20b` y de su cuantización.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA H200; para inferencia se recomienda consultar los requisitos del modelo base.
+- ¿Cabe en GPU consumer? No disponible en la información proporcionada; depende de la cuantización del modelo base.
+- Opciones de despliegue: el adaptador se carga mediante PEFT junto al modelo base; el runner de referencia está en el repositorio de GitHub del autor. No se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| counterproof-gpt-oss-adapter | LoRA rango 8 sobre 20B | no disponible | Verificacion de certificados de precio | Apache 2.0 | Hugging Face (0 descargas) |
-| openai/gpt-oss-20b | 20B | no disponible en esta ficha | Proposito general | no disponible en esta ficha | Hugging Face |
-| Alternativas especializadas en verificacion formal | no disponible | no disponible | Verificacion de restricciones | no disponible | no disponible |
+| counterproof-gpt-oss-adapter | LoRA sobre 20B | no disponible | Traducción de cláusulas a JSON y comparación | Apache 2.0 | Hugging Face |
+| openai/gpt-oss-20b (base) | 20B (según denominación) | no disponible | Modelo generalista | no disponible en la información | Hugging Face |
+| Adaptador anterior del mismo autor (revisión 64a0736a) | LoRA sobre 20B | no disponible | Tres preguntas de opción múltiple por cláusula | Apache 2.0 | Hugging Face (rama anterior) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ambito muy restringido: solo verifica certificados; no realiza descubrimiento abierto de testigos ni razonamiento general.
-- Datos sinteticos: la gramatica y el rango de precios del entrenamiento son sinteticos, por lo que la transferencia a datos reales de facturacion no esta garantizada.
-- Sin metricas publicadas: no hay benchmarks ni evaluaciones que respalden su fiabilidad.
-- Sin adopcion: 0 descargas y 0 likes indican que es un artefacto experimental sin validacion externa.
-- Idiomas no declarados: se desconoce el comportamiento multilingue.
-- Riesgo de alucinacion: inherente al modelo base; en tareas de verificacion, una respuesta erronea podria aceptar o rechazar certificados de forma incorrecta.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base gpt-oss-20b puede tener condiciones propias que deben revisarse antes de produccion.
-- Requiere el modelo base: el adaptador no es autonomo y necesita cargar openai/gpt-oss-20b en el commit indicado.
+- El adaptador puede malinterpretar direcciones y texto distractorio en las cláusulas.
+- La tarea emplea cláusulas generadas, umbrales enteros y solo cuatro instrucciones; la generalización a otros dominios no está demostrada.
+- La prueba de equivalencia es condicional a que ambas traducciones sean correctas; un error de traducción invalida la comparación.
+- No es apto para procesamiento automático de pagos; el autor lo describe como ayuda experimental de revisión y exige inspección humana del texto fuente y del programa propuesto.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no cuantificado en la información proporcionada.
+- Limitaciones de contexto o idioma: no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base `openai/gpt-oss-20b`, cuyas condiciones deben verificarse por separado.
+- El adaptador requiere cargar el modelo base en la revisión `6cee5e81` para reproducir los resultados.
 
 ## Enlaces
 
-- [Adaptador en Hugging Face](https://huggingface.co/sdivyanshu90/counterproof-gpt-oss-adapter)
-- [Modelo base openai/gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b)
-- [Writeup publico del proyecto](https://huggingface.co/spaces/sdivyanshu90/counterproof-gpt-oss-halo)
+- Hugging Face del adaptador: https://huggingface.co/sdivyanshu90/counterproof-gpt-oss-adapter
+- Revisión anterior del adaptador: https://huggingface.co/sdivyanshu90/counterproof-gpt-oss-adapter/tree/64a0736a25f9813f8108c3ff729fdadc162613f0
+- Modelo base: https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee
+- Dataset: https://huggingface.co/datasets/sdivyanshu90/counterproof-gpt-oss-cases
+- Demo interactiva: https://huggingface.co/spaces/sdivyanshu90/counterproof-gpt-oss-halo
+- Código de entrenamiento y evaluación: https://github.com/sdivyanshu90/halo/tree/counterproof-gpt-oss/projects/posttraining
+- Runner de evaluación: https://github.com/sdivyanshu90/halo/blob/counterproof-gpt-oss/projects/posttraining/amend_run.py
+- Manifiesto de la competición: https://github.com/sdivyanshu90/halo/blob/counterproof-gpt-oss/competition/submission.yaml

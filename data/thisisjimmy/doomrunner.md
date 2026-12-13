@@ -2,11 +2,11 @@
 
 ## Resumen
 
-DoomRunner es un modelo publicado en Hugging Face por el usuario thisisjimmy bajo el identificador `thisisjimmy/DoomRunner`. La model card asociada no contiene descripción funcional, arquitectura, datos de entrenamiento ni casos de uso: únicamente declara `license: unknown`. No se dispone de información sobre el pipeline de inferencia, los idiomas soportados ni el formato de pesos.
+DoomRunner es un modelo distribuido por el usuario thisisjimmy en Hugging Face bajo el identificador `thisisjimmy/DoomRunner`. La informacion publica disponible es extremadamente limitada: la model card unicamente declara `license: unknown`, sin descripcion funcional, sin arquitectura declarada y sin documentacion sobre el entrenamiento o los datos utilizados. El repositorio tiene un tamano de 38,6 GB y el unico formato de pesos etiquetado es ONNX, lo que sugiere un artefacto orientado a inferencia con ONNX Runtime mas que a entrenamiento o ajuste fino.
 
-El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y las fechas de creación y actualización son idénticas (2026-11-15T07:40:08.000Z), lo que sugiere una publicación sin iteraciones posteriores ni mantenimiento documentado. El nombre "DoomRunner" no viene acompañado de ninguna explicación que permita inferir su propósito (no hay referencia a ejecución de entornos, agentes, videojuegos ni a la saga Doom en la información disponible).
+Por el nombre y el tamano del repositorio, podria tratarse de un modelo orientado a agentes o a entornos interactivos (el sufijo "Runner" es habitual en proyectos de agentes y automatizacion), pero no hay evidencia en la informacion proporcionada que confirme esa hipotesis. No se declara pipeline, no se listan idiomas y no existe ninguna metrica de rendimiento publicada.
 
-En su estado actual, el modelo no es evaluable técnicamente: no hay benchmarks, no hay especificaciones de tamaño, contexto o cuantización, y la licencia figura como desconocida, lo que impide determinar si su uso comercial está permitido. Cualquier evaluación rigurosa requeriría inspeccionar directamente los archivos del repositorio, que no se han proporcionado.
+La relevancia actual del modelo es, por tanto, dificil de evaluar: no hay benchmarks, no hay documentacion tecnica y la licencia es desconocida, lo que impide recomendar su uso en produccion o en contextos comerciales sin una auditoria previa del artefacto. Esta ficha recoge de forma rigurosa lo que se puede afirmar y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
@@ -16,65 +16,66 @@ En su estado actual, el modelo no es evaluable técnicamente: no hay benchmarks,
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene pesos en ONNX; no se documentan variantes cuantizadas) |
 | Idiomas soportados | no disponible |
 | Licencia | unknown (desconocida) |
-| Formato de pesos | no disponible |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM o híbrida), el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF, DPO o decodificación especulativa. La model card no contiene ningún apartado técnico más allá de la declaración de licencia.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un modelo de espacio de estados. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni la tokenizacion empleada.
 
-Tampoco hay metadatos que permitan inferir la familia de modelos a la que pertenece ni si se trata de un fine-tuning, un modelo entrenado desde cero o un artefacto experimental. La ausencia de pipeline declarado en Hugging Face impide confirmar incluso la modalidad (texto, imagen, audio o multimodal).
+Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre posibles innovaciones como decodificacion especulativa o atencion lineal. El unico dato tecnico objetivo es el formato de distribucion: pesos en ONNX, lo que implica que el artefacto esta pensado para ejecutarse con ONNX Runtime o con herramientas de conversion derivadas (por ejemplo, exportaciones a otros runtimes), y no tanto para flujos de entrenamiento con frameworks como PyTorch o JAX.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta capacidad multilingüe declarada.
-- No consta modo de razonamiento (thinking mode), visión, audio ni ninguna capacidad especial.
-- El nombre "DoomRunner" no viene acompañado de descripción que permita atribuirle ninguna funcionalidad concreta.
+- Generacion de texto: no confirmada en la informacion disponible.
+- Razonamiento y matematicas: no confirmado.
+- Generacion de codigo: no confirmada.
+- Vision: no confirmada.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el nombre "Runner" podria sugerirlo, pero no hay documentacion que lo respalde.
+- Capacidades multilingues: no disponibles; no se declara ningun idioma.
+- Modos especiales (thinking mode, audio, etc.): no disponibles.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información sobre las capacidades, el tamaño y la licencia del modelo. A modo de orientación sobre qué falta para poder evaluarlo:
+No es posible recomendar casos de uso concretos y realistas sin documentacion tecnica que acredite las capacidades del modelo. Los siguientes escenarios son unicamente marcos de evaluacion que un equipo deberia validar antes de adoptar el artefacto:
 
-- Evaluación de calidad en texto: requeriría conocer el pipeline y disponer de una model card con benchmarks; no disponible.
-- Integración en pipelines de generación de código: requeriría confirmar soporte de tool calling y licencia compatible con uso comercial; no disponible.
-- Despliegue en producción con vLLM o TGI: requeriría conocer arquitectura, formato de pesos y requisitos de memoria; no disponible.
-- Uso en atención al cliente multi-turno: requeriría conocer la longitud de contexto y los idiomas soportados; no disponible.
-- Fine-tuning sobre dominio específico: requeriría conocer la licencia y el formato de los pesos; no disponible.
-- Evaluación comparativa con modelos de referencia: requeriría datos de benchmarks publicados; no disponible.
+- Evaluacion de inferencia con ONNX Runtime: desplegar el modelo en un runtime ONNX para medir latencia, throughput y consumo de memoria en el hardware objetivo, dado que el repositorio solo distribuye pesos en ese formato.
+- Pruebas de integracion en pipelines de automatizacion de agentes: si el modelo implementa un "runner" de tareas, habria que validar con prompts controlados si soporta tool calling y razonamiento multi-paso antes de integrarlo.
+- Auditoria de seguridad de artefactos de terceros: al tener licencia desconocida y procedencia no documentada, un uso razonable inicial es el analisis estatico del grafo ONNX y de los metadatos del repositorio.
+- Prototipado interno aislado: ejecutar el modelo en un entorno sin datos sensibles para caracterizar su comportamiento real antes de cualquier decision de adopcion.
+- Comparacion de rendimiento en formato ONNX: medir el modelo frente a alternativas exportadas a ONNX en el mismo hardware para decidir si aporta ventajas de latencia.
+- Investigacion sobre distribucion de modelos de gran tamano: estudiar como se empaqueta un artefacto de 38,6 GB en ONNX y que implicaciones tiene para el despliegue en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se conoce el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (38,6 GB) da una cota inferior orientativa del espacio en disco necesario, pero no permite derivar la VRAM requerida sin conocer la arquitectura, la precision de los pesos y el grafo ONNX.
+- GPU recomendadas: no disponibles; dependen del tamano real del modelo y de la precision de los pesos, datos que no se han publicado.
+- Compatibilidad con GPU de consumo: no confirmada. Un artefacto de 38,6 GB en ONNX no cabe en la VRAM de una GPU de consumo tipica (8-24 GB) sin cuantizacion o particionado, y no se documentan variantes cuantizadas.
+- Opciones de despliegue: al distribuirse en ONNX, las vias naturales son ONNX Runtime (CPU o GPU) y herramientas de conversion derivadas. No hay evidencia de soporte para vLLM, llama.cpp, Ollama o TGI, que requieren formatos y arquitecturas documentadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa sin conocer la categoría, el tamaño y las capacidades del modelo. La ausencia de pipeline, licencia e idiomas impide además seleccionar alternativas equiparables.
+No disponible. No se puede establecer una comparativa fiable sin conocer la arquitectura, el tamano y las capacidades del modelo, y no se ha identificado en la informacion proporcionada ningun modelo de referencia de la misma categoria con el que contrastarlo.
 
 ## Limitaciones y advertencias
 
-- Licencia desconocida (`unknown`): no se puede determinar si el uso comercial está permitido; en la práctica, esto bloquea su adopción en producción hasta aclararlo con el autor.
-- Model card vacía: sin descripción, arquitectura, datos de entrenamiento ni evaluación, no es posible validar el comportamiento del modelo.
-- Cero descargas y cero likes: no hay evidencia de uso ni de revisión por parte de la comunidad.
-- Sin pipeline declarado: se desconoce la modalidad y la tarea para la que fue diseñado.
-- Sin idiomas declarados: no se puede garantizar calidad en castellano ni en ningún otro idioma.
-- Riesgo de sesgos y alucinaciones: no evaluable por falta de documentación y de benchmarks.
-- Fechas de creación y actualización idénticas: no hay historial de mantenimiento ni correcciones posteriores.
-- Antes de cualquier uso, sería necesario inspeccionar los archivos del repositorio (pesos, tokenizer, configuración) y contactar con el autor para aclarar la licencia.
+- Licencia desconocida: la model card declara `license: unknown`, lo que impide determinar si el uso comercial esta permitido. No se deberia desplegar en produccion sin aclarar la licencia con el autor.
+- Ausencia total de documentacion: no hay model card funcional, ni descripcion de arquitectura, ni datos de entrenamiento, lo que imposibilita evaluar sesgos, calidad o idoneidad para tareas concretas.
+- Riesgo de alucinacion: no evaluable sin documentacion ni pruebas; debe asumirse como riesgo no caracterizado.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de contexto e idioma: no disponibles; no se declara ningun idioma soportado.
+- Procedencia y seguridad: al tratarse de un artefacto de terceros sin trazabilidad documentada, se recomienda auditar el grafo ONNX y ejecutarlo en un entorno aislado antes de cualquier uso.
+- Repositorio de gran tamano: 38,6 GB dificultan la descarga, el versionado y el despliegue en entornos con almacenamiento limitado.
+- Sin senales de adopcion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que existan validaciones externas de su comportamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thisisjimmy/DoomRunner
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

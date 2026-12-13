@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Nanbeige4.3-33B-ROCmFPX es una cuantizacion en formato GGUF del modelo denso Nanbeige4.3-33B, un modelo de 33.118.977.024 parametros desarrollado por Nanbeige y orientado a tareas de agente, generacion de codigo y razonamiento. La cuantizacion la publica el usuario Harsha001 y utiliza los tipos de peso de baja precision ROCmFPX, un fork de llama.cpp disenado para GPUs AMD mediante Vulkan y HIP/ROCm, con especial atencion a equipos como Strix Halo.
+Nanbeige4.3-33B-ROCmFPX es una cuantizacion del modelo denso Nanbeige4.3-33B, publicado originalmente por Nanbeige y adaptado por el usuario Harsha001 a los formatos ROCmFPX, un fork de llama.cpp con tipos de peso de bajo bit optimizados para GPUs AMD (Vulkan y HIP/ROCm). El modelo base es un transformer denso de 33.118.977.024 parametros orientado a razonamiento, generacion de codigo y flujos agenticos, con soporte nativo de tool calling y un modo de pensamiento previo a la respuesta.
 
-El interes de esta ficha no esta en el modelo base, sino en el proceso de cuantizacion y en las metricas de fidelidad publicadas: el autor mide la divergencia KL respecto al modelo BF16 original (perplejidad 21.52 en WikiText-2) y demuestra que el fichero de 6 bits (27,3 GB) se mantiene muy cerca del original (KLD 0,0220, 93,83 % de coincidencia en el siguiente token), mientras que los ficheros de 4 bits se alejan bastante mas que un Q4_K_M estandar de llama.cpp (KLD 0,0716).
+La relevancia de esta ficha no esta en el modelo base sino en el trabajo de cuantizacion: el autor publica mediciones de divergencia KL frente al BF16 original (perplejidad de referencia 21,52 en WikiText-2) para cada archivo, lo que permite elegir el compromiso tamano/calidad con datos en lugar de intuiciones. El hallazgo principal es que el modelo pierde mas calidad a 4 bits de lo habitual: los dos archivos ROCmFP4 quedan claramente mas lejos del BF16 que un Q4_K_M estandar de llama.cpp.
 
-Es relevante ahora porque permite ejecutar un modelo denso de 33B con contexto configurable de hasta 32.768 tokens en GPUs de consumo de 32 GB o en APUs Strix Halo, algo que el BF16 (unos 66 GB) no permite. La licencia Apache-2.0 y el soporte de tool calling y modo de razonamiento lo hacen apto para prototipos de agentes en local.
+El archivo recomendado es el de 6 bits (27,3 GB), con KLD 0,0220 y un 93,83% de coincidencia en el token siguiente respecto al BF16. El autor advierte de que los archivos no se han probado aun en hardware AMD real y de que el repositorio se vaciara de pesos en las proximas semanas, dejando solo la documentacion. La licencia es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
@@ -14,88 +14,85 @@ Es relevante ahora porque permite ejecutar un modelo denso de 33B con contexto c
 |---|---|
 | Arquitectura | Transformer denso (modelo base Nanbeige4.3-33B) |
 | Parametros totales | 33.118.977.024 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | hasta 512K tokens en el modelo original; en la practica 32.768 tokens en el ejemplo de ejecucion del autor |
-| Tipos de cuantizacion | Q8_0_ROCMFPX (8 bits), Q6_0_ROCMFPX (6 bits, etiquetado Q6_K), Q4_0_ROCMFP4_STRIX_O8, Q4_0_ROCMFP4_FAST, Q4_0_ROCMFP4_STRIX, Q3_0_ROCMFPX |
-| Idiomas soportados | ingles y chino (en, zh) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 512K tokens en el modelo original; 32.768 tokens en el ejemplo de ejecucion del autor |
+| Tipos de cuantizacion | Q8_0_ROCMFPX (8 bits), Q6_0_ROCMFPX (6 bits), Q4_0_ROCMFP4_STRIX_O8 (4 bits con capa de salida a 8 bits), Q4_0_ROCMFP4_FAST (4 bits) |
+| Idiomas soportados | Ingles y chino |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (requiere el fork ROCmFPX, no compatible con llama.cpp, LM Studio u Ollama estandar) |
+| Formato de pesos | GGUF (tipos propietarios del fork ROCmFPX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 33B parametros, ajustado para chat y para uso como agente (agentic coding and reasoning). No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; estos datos corresponden a la model card oficial de Nanbeige/Nanbeige4.3-33B, que no se incluye aqui. El modelo incorpora un modo de razonamiento activado por defecto mediante etiquetas think, que puede desactivarse con el parametro `enable_thinking=false` de la plantilla de chat.
+El modelo base es un transformer denso de 33B parametros, sin mezcla de expertos, entrenado por Nanbeige para tareas de razonamiento, codigo y uso agentico. La model card del autor de la cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; esa informacion corresponde al repositorio del modelo base y no esta disponible en la informacion proporcionada.
 
-La innovacion tecnica de esta publicacion es la cuantizacion. El autor parte del GGUF BF16, genera una importance matrix con `calibration_datav3` en fragmentos de 512 tokens y ejecuta `llama-quantize --imatrix` una vez por tipo de cuantizacion con el fork ROCmFPX. Los tipos ROCmFPX usan escalas de bloque de baja precision pensadas para kernels Vulkan y HIP/ROCm; el fichero `_O8` anade `--output-tensor-type q8_0_rocmfpx` para mantener la capa de salida en 8 bits, lo que reduce la KLD de 0,1744 a 0,1114. Las metricas se calcularon decodificando cada cuantizacion con el codigo CPU del fork a F16 y evaluando en una GPU NVIDIA, de modo que miden solo los pesos; en GPU AMD los resultados pueden diferir ligeramente por el orden de las operaciones.
+La innovacion tecnica de esta publicacion es el pipeline de cuantizacion. Se parte de una conversion BF16 a GGUF con el script del fork, se calcula una importance matrix sobre el corpus de calibracion `calibration_datav3` en fragmentos de 512 tokens y se ejecuta `llama-quantize --imatrix` una vez por tipo. El archivo `_O8` anade `--output-tensor-type q8_0_rocmfpx` para mantener la capa de salida a 8 bits. La evaluacion de calidad se hizo decodificando cada cuantizacion con el codigo CPU del fork a F16 y puntuando en una GPU NVIDIA con kernels estandar, de modo que las metricas aislan el efecto de los pesos; el autor advierte que los kernels AMD pueden dar resultados ligeramente distintos por el orden de las operaciones en coma flotante.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento explicito mediante etiquetas think, activado por defecto y desactivable desde la plantilla de chat.
-- Generacion de codigo y tareas de programacion (el modelo base se presenta como agentic coding and reasoning).
-- Soporte de tool calling y function calling, con parametros de muestreo recomendados distintos (temperatura 1.0, top-p 0.95) frente a chat y razonamiento (0.6 / 0.95).
-- Uso en flujos de agente y razonamiento multi-paso.
-- Contexto largo: el modelo original admite hasta 512K tokens; en la configuracion de ejemplo se ejecuta con 32.768 tokens.
-- Capacidades multilingues limitadas a ingles y chino; no se declara soporte de otros idiomas.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento multi-paso con modo de pensamiento previo a la respuesta, controlable mediante `enable_thinking=false` en la plantilla de chat.
+- Generacion y asistencia de codigo, con enfasis declarado en flujos agenticos.
+- Tool calling y function calling, con temperatura recomendada de 1,0 y top-p 0,95 para uso agentico.
+- Ejecucion de agentes con razonamiento encadenado.
+- Compatibilidad con endpoints (tag `endpoints_compatible` en el repositorio).
 - No se declaran capacidades de vision ni de audio.
 
 ## Casos de uso
 
-- Asistente de programacion en local: con 27,3 GB en 6 bits cabe en una GPU de 32 GB o en una APU Strix Halo, y el modo de razonamiento permite resolver tareas de refactorizacion y depuracion sin enviar codigo a la nube.
-- Agente con tool calling sobre APIs internas: el modelo base esta disenado para function calling y razonamiento multi-paso, con temperatura recomendada de 1.0 y top-p 0.95 para uso agentico.
-- Analisis de documentos largos en chino e ingles: la ventana original de hasta 512K tokens permite procesar expedientes o bases de codigo extensas, aunque en la practica conviene limitar a 32.768 tokens por coste de memoria KV.
-- Atencion al cliente bilingue (en/zh): conversaciones multi-turno con contexto suficiente para historiales de sesion completos, desplegado con `llama-server` y API compatible con endpoints.
-- Prototipado en hardware AMD: el formato ROCmFPX esta pensado para Vulkan y HIP/ROCm en GPUs AMD y APUs Strix Halo, lo que permite validar pipelines sin GPUs NVIDIA.
-- Evaluacion de tecnicas de cuantizacion: los ficheros publicados con sus metricas de KLD y coincidencia de siguiente token sirven como referencia para comparar recetas de cuantizacion de baja precision en modelos de 33B.
-- Generacion de codigo en pipelines de CI/CD: mediante la API de `llama-server` se puede integrar como paso de revision o generacion de tests, siempre que el entorno disponga del fork ROCmFPX.
+- Asistente de codigo en local sobre GPU AMD: el archivo de 6 bits (27,3 GB) cabe en una GPU de 32 GB o en un equipo Strix Halo, permitiendo autocompletado y refactorizacion sin enviar codigo a servicios externos.
+- Agente de automatizacion de tareas con tool calling: la temperatura recomendada de 1,0 y top-p 0,95 para uso agentico sugiere un ajuste pensado para llamadas a funciones encadenadas, util en pipelines de integracion y despliegue.
+- Razonamiento con contexto largo: el modelo base admite hasta 512K tokens, lo que permite analizar repositorios completos o documentacion extensa en una sola ventana (aunque el ejemplo de ejecucion del autor limita a 32.768 tokens por coste de memoria).
+- Analisis de documentacion tecnica en chino e ingles: el soporte bilingue cubre casos de empresas con equipos mixtos o de ingesta de documentacion en ambos idiomas.
+- Despliegue en estaciones de trabajo con GPU de consumo: el archivo FAST de 17,6 GB abre la puerta a equipos con 24 GB de VRAM, aceptando una perdida de calidad notable (KLD 0,1822 frente a 0,0220 del 6 bits).
+- Evaluacion comparativa de tecnicas de cuantizacion: las metricas de KLD y coincidencia de token publicadas convierten este repositorio en un banco de pruebas util para investigar el impacto de los tipos de bajo bit en modelos de 33B.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad de cuantizacion sobre WikiText-2 (40 fragmentos de 512 tokens), no benchmarks de tareas. La referencia es el modelo BF16 con perplejidad 21.52.
+Calidad de cuantizacion medida sobre WikiText-2 (40 fragmentos de 512 tokens), con el BF16 como referencia (perplejidad 21,52). KLD es la divergencia KL media de la distribucion del token siguiente respecto al BF16 (menor es mejor); "mismo top" indica la frecuencia con la que la cuantizacion elige el mismo token siguiente que el BF16.
 
-| Fichero | Tamano | PPL | KLD | Same top |
+| Archivo | Tamano | PPL | KLD | Mismo top |
 |---|---:|---:|---:|---:|
-| Q8_0_ROCMFPX | 34,2 GB | 21,711 | 0,0192 | 94,91 % |
-| Q6_0_ROCMFPX (recomendado) | 27,3 GB | 21,848 | 0,0220 | 93,83 % |
-| Q4_0_ROCMFP4_STRIX_O8 | 18,6 GB | 21,397 | 0,1114 | 86,56 % |
-| Q4_0_ROCMFP4_FAST | 17,6 GB | 22,247 | 0,1822 | 79,61 % |
-| Q4_K_M estandar (referencia) | ~20 GB | no disponible | 0,0716 | 89,97 % |
+| Q8_0_ROCMFPX | 34,2 GB | 21,711 | 0,0192 | 94,91% |
+| Q6_K_ROCMFPX (recomendado) | 27,3 GB | 21,848 | 0,0220 | 93,83% |
+| Q4_0_ROCMFP4_STRIX_O8 | 18,6 GB | 21,397 | 0,1114 | 86,56% |
+| Q4_0_ROCMFP4_FAST | 17,6 GB | 22,247 | 0,1822 | 79,61% |
+| Q4_K_M estandar de llama.cpp (referencia) | ~20 GB | no disponible | 0,0716 | 89,97% |
 
-Otras mediciones no publicadas citadas por el autor: Q4_0_ROCMFP4_STRIX plano (KLD 0,1744), FAST con salida en 8 bits (0,1169), STRIX con atencion y salida en 8 bits (~22 GB, 0,0824) y Q3_0_ROCMFPX (0,2193). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Mediciones adicionales no publicadas como archivo: Q4_0_ROCMFP4_STRIX plano (KLD 0,1744), FAST con capa de salida a 8 bits (0,1169), STRIX con atencion y salida a 8 bits (~22 GB, 0,0824) y Q3_0_ROCMFPX (0,2193). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 34,2 GB para 8 bits, 27,3 GB para 6 bits, 17,6-18,6 GB para las variantes de 4 bits, mas la memoria KV del contexto elegido.
-- GPU recomendadas: cualquier GPU AMD con soporte Vulkan o HIP/ROCm (gfx1151 para Strix Halo, gfx1100 para RX 7900) y GPUs de 32 GB o mas. El autor menciona Strix Halo y GPUs de 32 GB+ como objetivo del fichero de 6 bits.
-- Cabe en GPU de consumo: si, en modelos de 24-32 GB para las variantes de 4 y 6 bits; el fichero de 8 bits requiere 34 GB o mas.
-- Despliegue: exclusivamente con el fork HarshaVardhan3002/ROCmFPX compilado con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON`; llama.cpp estandar, LM Studio y Ollama pueden no cargar estos ficheros.
-- Ejemplo de ejecucion: `llama-server -m Nanbeige4.3-33B-Q6_K_ROCMFPX.gguf -ngl 999 -fa on --jinja -c 32768 --temp 0.6 --top-p 0.95`.
-- Latencia y throughput: no disponibles. El autor advierte que los ficheros no se han probado en hardware AMD.
+- VRAM estimada: 34,2 GB para 8 bits, 27,3 GB para 6 bits, 18,6 GB para el 4 bits con salida a 8 bits y 17,6 GB para el 4 bits rapido, sin contar cache KV.
+- GPU recomendadas: GPUs AMD con soporte Vulkan o HIP/ROCm; el autor cita gfx1151 (Strix Halo) y gfx1100 (RX 7900) como objetivos de compilacion. Para el pipeline de cuantizacion se uso una GPU NVIDIA.
+- GPU de consumo: el archivo de 6 bits cabe en tarjetas de 32 GB; el de 4 bits rapido puede caber en 24 GB, con perdida de calidad considerable.
+- Despliegue: exclusivamente con el fork HarshaVardhan3002/ROCmFPX mediante `llama-server`; llama.cpp estandar, LM Studio y Ollama pueden no cargar estos archivos. Compilacion con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON`.
+- Latencia y throughput: no disponibles; el autor indica que los archivos no se han probado aun en hardware AMD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Calidad de cuantizacion 4 bits (KLD) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nanbeige4.3-33B-ROCmFPX (6 bits) | 33,1B | hasta 512K (32K en ejemplo) | Apache-2.0 | GGUF ROCmFPX | KLD 0,0220 frente a BF16 |
-| Nanbeige4.3-33B Q4_K_M estandar | 33,1B | hasta 512K | Apache-2.0 | GGUF llama.cpp | KLD 0,0716, compatible con llama.cpp, LM Studio y Ollama |
-| Nanbeige4.3-33B BF16 | 33,1B | hasta 512K | Apache-2.0 | safetensors/GGUF | Referencia, PPL 21,52, requiere ~66 GB |
+| Nanbeige4.3-33B-ROCmFPX (6 bits) | 33B denso | 512K (32K en el ejemplo) | 0,0220 a 6 bits | Apache-2.0 | GGUF en HF, pesos con retirada anunciada |
+| Nanbeige4.3-33B Q4_K_M estandar | 33B denso | 512K | 0,0716 | Apache-2.0 | llama.cpp estandar |
+| Nanbeige4.3-33B BF16 | 33B denso | 512K | referencia (0) | Apache-2.0 | Repositorio del modelo base |
 
-No se dispone en la informacion proporcionada de comparaciones con otros modelos de 33B de la misma categoria (por ejemplo, variantes densas de Qwen o Llama); esos datos no estan disponibles.
+No se dispone de datos de benchmarks de tareas que permitan comparar con modelos de otros autores del mismo tamano; la comparativa se limita a variantes de cuantizacion del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Los ficheros requieren el fork ROCmFPX; no cargan en llama.cpp estandar, LM Studio ni Ollama, lo que limita su portabilidad.
-- El autor indica explicitamente que los ficheros no se han probado en hardware AMD; el rendimiento y la correccion en GPU AMD no estan verificados.
-- Las cuantizaciones de 4 bits de ROCmFPX se alejan mas del BF16 que un Q4_K_M estandar (KLD 0,1114-0,1822 frente a 0,0716); si se necesita un fichero por debajo de 20 GB, el autor recomienda usar Q4_K_M estandar.
-- El fichero etiquetado Q6_K contiene pesos Q6_0_ROCMFPX, no un Q6_K de llama.cpp; no debe asumirse compatibilidad por el nombre.
-- La perplejidad sobre texto crudo de Wikipedia es alta para un modelo ajustado a chat y varia menos que su margen de error (±0,8), por lo que no es una metrica fiable entre ficheros.
-- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones especificas de sesgo o robustez en la informacion disponible.
-- Soporte limitado a ingles y chino; el rendimiento en castellano no esta documentado.
+- Los archivos no se han probado en hardware AMD; el propio autor lo declara y advierte de posibles diferencias numericas frente a las metricas publicadas.
+- Solo funcionan con el fork ROCmFPX especifico; otras builds, incluido llama.cpp estandar, pueden fallar al cargarlos.
+- La calidad a 4 bits es inferior a la de un Q4_K_M convencional: KLD 0,1114 y 0,1822 frente a 0,0716, con caidas de coincidencia de token hasta el 79,61%.
+- El repositorio eliminara los archivos de pesos en una o dos semanas desde el 13 de diciembre de 2026; solo quedara la documentacion.
+- Soporte linguistico limitado a ingles y chino; no se declaran otros idiomas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la cuantizacion de bajo bit en los archivos de 4 bits.
 - No es una publicacion oficial de Nanbeige; los creditos del modelo corresponden a sus autores.
-- Licencia Apache-2.0, que permite uso comercial, pero debe verificarse la licencia y los terminos del modelo base en su repositorio original.
+- La perplejidad sobre texto crudo de Wikipedia es alta por tratarse de un modelo ajustado para chat y se mueve dentro del margen de error (±0,8), por lo que no sirve como metrica comparativa entre archivos.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar el `LICENSE` del repositorio base para obligaciones de atribucion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Harsha001/Nanbeige4.3-33B-ROCmFPX
+- Repositorio de la cuantizacion: https://huggingface.co/Harsha001/Nanbeige4.3-33B-ROCmFPX
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Fork ROCmFPX (codigo): https://github.com/HarshaVardhan3002/ROCmFPX
-- Repositorio ROCmFPX alternativo citado en la model card: https://github.com/charlie12345/ROCmFPX
+- Fork ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
+- Repositorio ROCmFPX original citado en la model card: https://github.com/charlie12345/ROCmFPX

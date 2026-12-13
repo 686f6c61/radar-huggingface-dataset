@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "konstbet/parakeet-ctc-0.6b-ja-dialogue-onnx",
+  "slug": "konstbet-parakeet-ctc-0-6b-ja-dialogue-onnx",
+  "author": "konstbet",
+  "url": "https://huggingface.co/konstbet/parakeet-ctc-0.6b-ja-dialogue-onnx",
+  "created_at": "2026-12-13T04:04:56.000Z",
+  "updated_at": "2026-12-13T04:09:05.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers.js",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "parakeet_ctc",
+    "automatic-speech-recognition",
+    "parakeet",
+    "ctc",
+    "japanese",
+    "ja",
+    "base_model:dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue",
+    "base_model:quantized:dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 486091206,
+  "storage_human": "486 MB",
+  "context_length": null,
+  "base_model": "dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue, nvidia/parakeet-tdt_ctc-0.6b-ja",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

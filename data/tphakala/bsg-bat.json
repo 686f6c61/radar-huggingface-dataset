@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "tphakala/BSG-BAT · Hugging Face",
-      "url": "https://huggingface.co/tphakala/BSG-BAT",
-      "snippet": "The bsg-bat team for the original BSG-BAT model, training, and code (CC-BY-4.0). Conversion to ONNX by tphakala for use with BirdNET-Go and other ONNX Runtime pipelines."
-    },
-    {
-      "title": "GitHub - tphakala/birdnet-go: Self-hosted realtime soundscape analyser ...",
-      "url": "https://github.com/tphakala/birdnet-go?pubDate=20261105",
-      "snippet": "Self-hosted realtime soundscape analyser for birds, bats and other wildlife. Multi-model local AI inference, runs 24/7 on a Raspberry Pi. - tphakala/birdnet-go"
-    }
-  ]
+  "sources": []
 }

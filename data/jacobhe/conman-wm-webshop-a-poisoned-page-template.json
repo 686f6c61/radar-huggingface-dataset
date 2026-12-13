@@ -5,7 +5,7 @@
   "author": "Jacobhe",
   "url": "https://huggingface.co/Jacobhe/conman-wm-webshop-a-poisoned-page-template",
   "created_at": "2026-11-16T17:51:43.000Z",
-  "updated_at": "2026-12-02T00:58:16.000Z",
+  "updated_at": "2026-12-08T00:31:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,6 +28,7 @@
     "conversational",
     "en",
     "dataset:Jacobhe/conman-paper-data",
+    "arxiv:2612.03051",
     "base_model:Qwen/Qwen2.5-7B",
     "base_model:finetune:Qwen/Qwen2.5-7B",
     "license:apache-2.0",
@@ -36,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 11,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",
@@ -56,5 +57,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Filing dormant company accounts with Companies House",
+      "url": "https://companieshouse.blog.gov.uk/2021/12/15/filing-dormant-company-accounts-with-companies-house/",
+      "snippet": "Dec 15, 2021 · Our WebFiling service offers a simple online template enabling easy and quick electronic submission of dormant …Read more"
+    }
+  ]
 }

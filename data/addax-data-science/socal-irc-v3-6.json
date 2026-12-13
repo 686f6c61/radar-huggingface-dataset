@@ -5,7 +5,7 @@
   "author": "Addax-Data-Science",
   "url": "https://huggingface.co/Addax-Data-Science/SOCAL-IRC-v3-6",
   "created_at": "2026-09-03T14:58:19.000Z",
-  "updated_at": "2026-11-10T08:43:53.000Z",
+  "updated_at": "2026-12-07T10:02:37.000Z",
   "license": "cc-by-nc-4.0",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -17,7 +17,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 37,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

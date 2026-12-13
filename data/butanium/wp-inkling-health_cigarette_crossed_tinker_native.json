@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Messenger",
-      "url": "https://www.messenger.com/",
-      "snippet": "Hang out anytime, anywhere - Messenger makes it easy and fun to stay close to your favorite people."
-    },
-    {
-      "title": "Messenger",
-      "url": "https://www.messenger.com/login",
-      "snippet": "Connect with your favorite people. Continue"
-    },
-    {
-      "title": "Messenger",
-      "url": "https://web.messenger.com/?locale=tl_PH",
-      "snippet": "Mag-hang out kahit anong oras, kahit saanman - ginagawang madali at nakakatuwa ng Messenger na manatiling malapit sa iyong …"
-    },
-    {
-      "title": "Messenger",
-      "url": "https://web.messenger.com/t/?locale=fr_CA",
-      "snippet": "Passez du temps avec n’importe qui, n’importe quand : Messenger vous permet de rester en contact avec vos personnes préférées, …"
-    },
-    {
-      "title": "Download or update your Messenger app | Messenger Help Center",
-      "url": "https://www.messenger.com/help/218228001910904",
-      "snippet": "Download or update to the latest version of the Messenger mobile app to get the newest features and help fix problems."
-    }
-  ]
+  "sources": []
 }

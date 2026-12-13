@@ -55,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mradermacher/NeuralAI-GGUF - Free GGUF Download | GraySoft",
-      "url": "http://go/v1/AdnoGmfm3hF4axmOsAERsZ3U-YTQH7akMYzypp9Qg6wJ9pYh3vSFK0dk69Vxd0hQhGiIf5ObRbEg7VQNOUIDLVF3RcIBjP-vnINcOnCPzWMbTLCZc7Ny6NajjOu1HthoGq1FjDxsYtpviR0o8NoABiWozWRBE65_sblpDVJPHk3pRfpe0AY_dAk8SZHhLXwdf3J34oJhUksSkoh4CI10Bm1WfVN4_nmobamxvhWeSXvJAQ",
-      "snippet": "Runs locally from ~208.5 MB disk (4 GB VRAM class GPUs with llama.cpp / guIDE). About < quantize version: 2 < output tensor quantised: 1 < convert type: hf < vocab type: < tags: <…"
-    }
-  ]
+  "sources": []
 }

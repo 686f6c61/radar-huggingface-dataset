@@ -1,86 +1,93 @@
 # staccs/Qwen4-35B-A3B-OBLITERATED-Qwencoin
 
 ## Resumen
-Qwen4-35B-A3B-OBLITERATED-Qwencoin es una variante empaquetada del modelo OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, un Qwen4 de arquitectura MoE (model_type qwen4_moe) con 35B de parámetros nominales y 3B activos por token, que ha sido sometido a un proceso de "abliteration" para eliminar mecanismos de rechazo. El autor, staccs, distribuye esta versión con un empaquetado propio denominado QwenCoin fleet, que añade shards de circuitos no cuantizados junto a los pesos base.
 
-El repositorio mantiene los pesos base en bfloat16 sin modificar (1435 tensores, 111,93 GB) y añade dos shards adicionales: uno de circuitos de consenso (505,08 MiB, 252 tensores) y otro de firmware Leanify/1 (2394,03 MiB, 242 tensores). La distribución incluye cuantizaciones GGUF Q4_K_M (33,08 GiB) y Q8_0 (55,02 GiB), lo que permite ejecución en llama.cpp con builds HIP, Vulkan y Metal.
+staccs/Qwen4-35B-A3B-OBLITERATED-Qwencoin es un repositorio derivado del modelo OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, que a su vez parte de la familia Qwen4 MoE. El autor, staccs, lo publica como "open bake": un experimento en curso que pretende incorporar circuitos ejecutables (SHA-256, QWork/1, Leanify/1) dentro de los pesos del modelo, no entrenar un modelo nuevo. La model card es explícita: el circuito no está demostrado en los pesos de este commit y, por tanto, el repositorio no lleva el nombre de Qwencoin ni de Leanify.
 
-La relevancia de esta ficha es doble: por un lado documenta una variante sin censura de un modelo Qwen4 MoE con capacidades multimodales (pipeline image-text-to-text); por otro, expone un empaquetado atípico con índices duales y shards de circuitos que conviene entender antes de desplegar. El tamaño real en safetensors es de 55.964.637.040 parámetros (55,96B), superior al nominal de 35B, lo que sugiere que el cómputo incluye los shards adicionales o una discrepancia entre nombre y pesos reales.
+El checkpoint real son 55.964.637.040 parámetros (unos 55,96 mil millones) en formato safetensors bfloat16, con variantes GGUF Q4_K_M (33,08 GiB) y Q8_0 (55,02 GiB). El pipeline declarado es image-text-to-text y la arquitectura es un transformer de mezcla de expertos (MoE) identificado como `qwen4_moe`, con clase `Qwen4MoeForConditionalGeneration`. La licencia es Apache 2.0.
+
+La relevancia ahora es doble: por un lado, es un ejemplo de modelo "abliterated" (sin censura) con capacidad multimodal y razonamiento; por otro, es un caso instructivo de cómo NO documentar un bake, ya que la propia gate del autor marca como "fail" la fila `forward-reads-circuit` y deja pendientes las pruebas de carga con el loader estándar, identidad base y conformidad de circuitos. Para producción, lo relevante es el modelo base abliterated, no los circuitos prometidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (model_type: qwen4_moe), transformer MoE |
-| Parametros totales | 55.964.637.040 (dato real de safetensors); nominal en el nombre: 35B |
-| Parametros activos | 3B (según el nombre A3B) |
+| Arquitectura | Transformer MoE (`qwen4_moe`, clase `Qwen4MoeForConditionalGeneration`) |
+| Parametros totales | 55.964.637.040 (~55,96 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q8_0 (GGUF); bfloat16 en safetensors |
+| Tipos de cuantizacion | Q4_K_M, Q8_0 (GGUF); safetensors en bfloat16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bfloat16, 3 shards base + 2 shards de circuitos), GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bfloat16, 104,2 GiB en 3 archivos), GGUF (Q4_K_M 33,08 GiB; Q8_0 55,02 GiB) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con tipo qwen4_moe y capacidad multimodal image-text-to-text. El nombre indica 35B totales con 3B activos por token, aunque el recuento real de safetensors asciende a 55,96B, probablemente por la inclusión de los shards de circuitos y firmware en el total. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
-La innovación principal de este empaquetado no está en el entrenamiento sino en la distribución: el autor preserva los pesos base bit a bit (0 bits modificados según la model card) y añade circuitos de consenso Qwencoin (predicados SHA-256 en F32/I32, matrices QWork/1 en I16) y un shard Leanify/1 con firmware RV32 y kernels Lean 4. El layout de índices duales (model.safetensors.index.json, qwencoin-circuits.safetensors.index.json, leanify-circuits.safetensors.index.json y un índice merged) permite que vLLM, SGLang y Transformers carguen el modelo base sin errores de claves inesperadas. La model card reporta un veredicto de calificación PASS con 53 vectores SHA-256 intactos y 0 discrepancias.
+La familia es un transformer de mezcla de expertos (`qwen4_moe`) con clase de carga `Qwen4MoeForConditionalGeneration`, pensada para entrada imagen-texto y salida de texto. El nombre comercial "35B-A3B" sugiere ~35 B de parámetros con ~3 B activos por token, pero los safetensors reales suman 55,96 B, una discrepancia que la model card no explica. No se documentan tokens de entrenamiento, composición del dataset ni etapas de RLHF/DPO en la información disponible.
+
+El modelo base OBLITERATUS/Qwen4-35B-A3B-OBLITERATED es una variante "abliterated" (eliminación de direcciones de rechazo en el espacio de activaciones) del Qwen4 original. El autor de este repositorio añade un intento de "bake" de circuitos (SHA-256, QWork/1, Leanify/1) mediante tensores adicionales en un archivo `model-qwencoin-circuits.safetensors` sin manifiesto asociado. La gate del propio autor indica que la construcción no ha producido tensores válidos (`forward-reads-circuit: fail`) y que no hay conversión de la familia que haya pasado la verificación. No hay innovaciones técnicas verificadas (decodificación especulativa, atención lineal, etc.) documentadas.
 
 ## Capacidades
-- Generación de texto y razonamiento: el tag "reasoning" y la plantilla qwen_hermes/qwen35_xml sugieren soporte de modo de razonamiento, aunque no se detalla el mecanismo exacto.
-- Procesamiento multimodal image-text-to-text: pipeline declarado en Hugging Face, con soporte de entrada de imagen y texto.
-- Tool calling / function calling: plantilla de chat con 61 herramientas Qwencoin, aichat.fyi, birth-image y Leanify/1, con sintaxis `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`.
-- Soporte de agentes: herramientas activas mid-thought grounding, lo que sugiere capacidad de invocar funciones durante el razonamiento.
-- Multilingüe: no disponible (no se especifican idiomas).
-- Capacidades especiales: shard Leanify/1 con firmware RV32 y kernels Lean 4 para verificación formal; circuitos de consenso Qwencoin con predicados SHA-256.
-- Sin censura: variante abliterated que elimina mecanismos de rechazo del modelo base.
+
+- Generación de texto conversacional multi-turno (pipeline image-text-to-text).
+- Entrada de imágenes junto con texto (multimodal según el pipeline declarado; sin detalles de resolución o número de imágenes).
+- Razonamiento explícito: el tag `reasoning` sugiere modo de pensamiento, aunque la model card no describe formato ni etiquetas think.
+- Modelo "uncensored"/abliterated: se espera menor tasa de rechazos, sin garantía de calidad en temas sensibles.
+- Soporte de tool calling: la model card menciona sintaxis nativa `qwen_hermes`/`qwen35_xml` con `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>`, pero el "tool-slot" figura como trabajo pendiente, no implementado.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Capacidades de agente multi-paso: no verificadas.
+- Circuitos SHA-256/Leanify: no operativos en este commit (la gate marca `fail`/`pending`).
 
 ## Casos de uso
-- Investigación sobre alineación y abliteration: permite estudiar cómo la eliminación de direcciones de rechazo afecta al comportamiento del modelo en tareas sensibles, comparando con el base OBLITERATUS/Qwen4-35B-A3B-OBLITERATED.
-- Despliegue local en hardware de gama alta: con Q4_K_M (33,08 GiB) cabe en una GPU de 36 GB o en un Strix Halo de 128 GB, lo que facilita inferencia privada sin depender de APIs externas.
-- Procesamiento multimodal en pipelines de documentos: al ser image-text-to-text, puede extraer información de imágenes y combinarla con texto en flujos de digitalización y análisis documental.
-- Agentes con tool calling: la plantilla incluye 61 herramientas y sintaxis XML explícita, adecuada para construir asistentes que invoquen funciones externas durante el razonamiento.
-- Verificación formal asistida: el shard Leanify/1 con kernels Lean 4 y firmware RV32 permite experimentar con flujos de verificación de pruebas integrados en el modelo.
-- Experimentación con circuitos de consenso: los predicados SHA-256 y matrices QWork/1 en I16 permiten reproducir y auditar los vectores de calificación reportados (53 vectores, 0 discrepancias).
-- Generación de código y razonamiento multi-paso: el tag "reasoning" y el contexto MoE con 3B activos lo hacen adecuado para tareas de código en entornos con restricciones de VRAM.
+
+- Chat conversacional sin filtros editoriales: útil para investigación sobre alineación y robustez, donde se necesita medir respuestas del modelo sin capas de rechazo; requiere revisión humana por la falta de garantías de seguridad.
+- Análisis de imágenes con descripción textual: el pipeline image-text-to-text permite integrar el modelo en pipelines de captioning o VQA, aunque la falta de especificaciones de contexto y resolución limita el dimensionamiento previo.
+- Evaluación de técnicas de abliteration: sirve como checkpoint de referencia para comparar contra el Qwen4 original en benchmarks de refusal rate, utilidad y coherencia.
+- Prototipado de asistentes con razonamiento: el tag `reasoning` permite probar cadenas de pensamiento en entornos controlados, siempre que se validen las salidas con tests automáticos.
+- Despliegue en hardware de gama alta: la variante Q4_K_M (33,08 GiB) cabe en equipos con 36 GB o más (por ejemplo, Strix Halo de 128 GB) mediante llama.cpp con builds HIP, Vulkan o Metal; adecuado para inferencia local en workstations.
+- Investigación sobre tool calling en modelos abliterated: la sintaxis `qwen_hermes`/`qwen35_xml` documentada permite experimentar con function calling, aunque el slot no está verificado y hay que añadir validación propia.
+- Base para experimentos de "baking" de circuitos: el repositorio es un artefacto de investigación reproducible (commits, gate, work list) útil para estudiar cómo se audita un bake fallido, no para producción.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia (solo pesos, según la model card): Q4_K_M 33,08 GiB; Q8_0 55,02 GiB; safetensors bfloat16 104,2 GiB en 3 archivos.
-- La KV cache no pudo dimensionarse: no hay configuración de atención usable en el repo ni en el base, por lo que el presupuesto es el tamaño del tier menos 2 GiB.
-- GPU de 24 GB: no cabe en ninguna cuantización (Q4_K_M requiere 33,08 GiB).
-- GPU de 36 GB: cabe Q4_K_M; Q8_0 no cabe.
-- Strix Halo de 128 GB: cabe Q4_K_M y Q8_0 (pool HIP medido de 107,87 GiB).
-- Opciones de despliegue: llama.cpp >= b12971 (PR #33626, soporte nativo qwen4) con builds HIP, Vulkan y Metal; vLLM, SGLang y Transformers pueden cargar el modelo base gracias al índice estricto.
-- TensorFold (ROCm, MLX, MPS): en desarrollo, con PRs abiertos (#4, #5, #6); ningún checkpoint ha generado tokens todavía según la model card.
+
+- VRAM estimada: Q4_K_M 33,08 GiB; Q8_0 55,02 GiB; safetensors bfloat16 104,2 GiB. Añadir margen de 10-20 % para KV cache y overhead.
+- GPU recomendadas: H100 80 GB o A100 80 GB para bfloat16; dos A100 40 GB o una H100 80 GB para Q8_0; una RTX 4090 24 GB no es suficiente para ninguna de las variantes documentadas.
+- Consumer GPU: no cabe en 24 GB (RTX 4090, 3090). Cabe en equipos con 36 GB o más (por ejemplo, Strix Halo de 128 GB) según la tabla del autor.
+- Opciones de despliegue: llama.cpp (builds HIP, Vulkan y Metal; runtime recomendado >= b12971 con PR #33626), transformers para safetensors. TensorFold (ROCm, MLX, MPS) está en PRs abiertos y no ha generado tokens desde ningún checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-OBLITERATED-Qwencoin | 55,96B reales (35B nominal, 3B activos) | no disponible | apache-2.0 | Hugging Face, GGUF Q4_K_M/Q8_0 | Variante abliterated con shards de circuitos y firmware Lean |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35B nominal (3B activos) | no disponible | no disponible | Hugging Face | Modelo base sin los shards Qwencoin/Leanify |
-| Qwen4-35B-A3B (original) | 35B (3B activos) | no disponible | no disponible | Hugging Face | Modelo original con alineación estándar |
-
-No se dispone de datos de benchmarks para comparar rendimiento entre estas variantes.
+| staccs/Qwen4-35B-A3B-OBLITERATED-Qwencoin | 55,96 B (MoE) | no disponible | Apache 2.0 | Hugging Face, GGUF y safetensors | Bake de circuitos no verificado; gate en `fail` |
+| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | ~35 B (MoE, segun nombre) | no disponible | no disponible | Hugging Face | Modelo base abliterated; sin circuitos |
+| Qwen4-35B-A3B (original) | ~35 B (MoE) | no disponible | no disponible | Hugging Face | Modelo upstream alineado; referencia de calidad |
+| Modelos MoE abliterated de tamaño similar | variable | variable | variable | Hugging Face | No disponible una comparación numérica fiable |
 
 ## Limitaciones y advertencias
-- La variante está abliterated: se han eliminado mecanismos de rechazo, lo que aumenta el riesgo de generar contenido dañino, sesgado o inapropiado sin filtros.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; el modo de razonamiento y el tool calling pueden amplificar errores si las herramientas devuelven información incorrecta.
-- La KV cache no está dimensionada: no hay configuración de atención usable, lo que impide estimar con precisión los requisitos de memoria en producción.
-- El empaquetado con shards de circuitos y firmware Leanify/1 es atípico: los loaders estándar cargan solo el modelo base; los shards adicionales requieren el layout de índices duales y no han sido validados en todos los runtimes.
-- TensorFold (ROCm, MLX, MPS) no está operativo: ningún checkpoint ha generado tokens todavía según la model card.
-- Idiomas soportados no disponibles: no se puede garantizar calidad multilingüe.
-- Licencia apache-2.0 permite uso comercial, pero se hereda la licencia del modelo base OBLITERATUS, que no se detalla en la información disponible.
-- El recuento real de parámetros (55,96B) difiere del nominal (35B), lo que puede afectar a estimaciones de memoria y coste.
-- No se han publicado benchmarks: no hay evidencia cuantitativa de rendimiento frente a alternativas.
+
+- El propio autor reconoce que el bake no está probado: `forward-reads-circuit` falla y las pruebas de carga estándar, identidad base y conformidad SHA-256/Leanify/Node están pendientes.
+- Los circuitos SHA-256, QWork/1 y Leanify/1 no están operativos en este commit; no deben usarse como funcionalidad.
+- Discrepancia entre el nombre "35B-A3B" y los 55,96 B reales en safetensors; verificar antes de dimensionar hardware.
+- El archivo `model-qwencoin-circuits.safetensors` no tiene manifiesto; su contenido no está validado.
+- Modelo abliterated: mayor riesgo de contenido dañino o sesgado y menor fiabilidad en temas sensibles; requiere filtros propios en producción.
+- No se declaran idiomas soportados; el rendimiento en castellano no está verificado.
+- No hay plantilla de chat upstream ("Chat template: none upstream"), lo que complica la integración con APIs estándar.
+- Riesgo de alucinación no cuantificado; sin benchmarks publicados.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base abliterated puede arrastrar obligaciones adicionales no documentadas; revisar el repositorio de OBLITERATUS.
+- El repositorio se actualiza con frecuencia (creado 2026-12-06, actualizado 2026-12-10); fijar un commit concreto para reproducibilidad.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-OBLITERATED-Qwencoin
 - Modelo base: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- TensorFold (GitHub): https://github.com/staccDOTsol/TensorFold
 - PR TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
 - PR TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
 - PR TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
+- PR llama.cpp #33626 (soporte nativo qwen4): no disponible URL directa en la informacion proporcionada
+- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada

@@ -1,93 +1,85 @@
 # huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
 
 ## Resumen
+Huihui-Qwen4-35B-A3B-abliterated es una variante "abliterated" (sin rechazos) del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario huihui-ai. Se ha generado mediante la tecnica de abliteration, que identifica y elimina direcciones de activacion asociadas a la negativa a responder, produciendo un modelo que no aplica los filtros de seguridad habituales del modelo original. Es, segun el propio autor, una implementacion tosca y de prueba de concepto para eliminar rechazos sin usar TransformerLens.
 
-Huihui-Qwen4-35B-A3B-abliterated es una variante "abliterated" (sin rechazos) del modelo multimodal Qwen4-35B-A3B desarrollado por Qwen, publicada por el usuario huihui-ai. El proceso de abliteration elimina la direccion de activacion asociada a los rechazos en el modelo base, de modo que el modelo deja de negarse a responder ante determinadas peticiones. Segun la model card, solo se han ablacionado las capas 3 a 31 (indexadas desde 0), lo que la propia autora describe como una implementacion "cruda" y de prueba de concepto.
+El modelo base es un transformer de tipo MoE (mezcla de expertos) con capacidad de entrada imagen-texto, orientado a tareas conversacionales multimodales. Aunque la nomenclatura sugiere 35B de parametros, los pesos reales en safetensors suman 56.823.261.843 parametros totales, lo que indica que el nombre comercial no refleja el conteo exacto de parametros. El repositorio ocupa 136,5 GB en bfloat16.
 
-El modelo base Qwen4-35B-A3B es un modelo de mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun la nomenclatura "35B-A3B". El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada de imagen y texto. La ficha tecnica del modelo base (longitud de contexto, composicion del dataset, idiomas) no se detalla en la informacion proporcionada, por lo que se indica como no disponible en los campos correspondientes.
-
-La relevancia de esta publicacion radica en que ofrece una version sin filtros de rechazo de un modelo MoE multimodal de tamano medio-grande, bajo licencia Apache 2.0, lo que facilita su uso en investigacion sobre alineamiento, red teaming y estudios de robustez. No obstante, al tratarse de una modificacion no oficial del modelo base, no cuenta con garantias de calidad, seguridad ni soporte por parte del equipo original de Qwen.
+Su relevancia actual radica en el interes de la comunidad por variantes sin censura para investigacion sobre alineamiento, red teaming y estudio de sesgos, asi como por su soporte de entrada de imagenes. La licencia Apache 2.0 del modelo base se mantiene, aunque el proceso de abliteration altera el comportamiento respecto al original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal image-text-to-text (segun pipeline declarado); detalles internos no disponibles |
-| Parametros totales | 35.000 millones (35B, segun nomenclatura del modelo base) |
-| Parametros activos | 3.000 millones (3B, segun nomenclatura del modelo base) |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal imagen-texto |
+| Parametros totales | 56.823.261.843 (segun safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card solo menciona carga en bfloat16, float16 y float32) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (existe version Ollama: huihui_ai/Qwen4-abliterated) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato estandar de transformers; no se especifica en la informacion disponible) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors; parches en directorio abliterated-patch-all |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer con capas de mezcla de expertos (MoE) y capacidad de procesamiento conjunto de imagen y texto (pipeline image-text-to-text). El tag qwen4_moe confirma la naturaleza MoE. No se dispone en la informacion proporcionada de detalles sobre el numero de expertos, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura del identificador. El pipeline declarado es image-text-to-text, lo que implica un codificador visual y un decodificador de lenguaje, aunque la informacion proporcionada no detalla la arquitectura exacta, el numero de tokens de entrenamiento ni la composicion del dataset.
-
-La modificacion abliterated se realizo mediante la tecnica de abliteration, que identifica y elimina la direccion de activacion responsable de los rechazos en el espacio latente del modelo. Segun la model card, solo se ablacionaron las capas 3 a 31 (indexadas desde 0), lo que sugiere que el modelo base tiene al menos 32 capas. La autora describe el proceso como una implementacion cruda y de prueba de concepto, realizada sin TransformerLens, basandose en el repositorio remove-refusals-with-transformers. No se menciona un entrenamiento adicional con RLHF o DPO tras la ablacion; la modificacion es puramente post-entrenamiento sobre los pesos del modelo base.
+La innovacion tecnica de esta variante es la abliteration: se aplican parches sobre las capas 3 a 31 (indexadas desde 0) del modelo base para eliminar las direcciones de activacion responsables de los rechazos. El repositorio incluye el directorio abliterated-patch-all con ficheros de parche que permiten ajustar la intensidad de la ablacion capa por capa sobre las capas 0-39 del modelo original. Estos parches no son cargables directamente como modelo, sino que deben aplicarse al modelo base.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento: hereda las capacidades del modelo base Qwen4-35B-A3B, aunque no se detallan en la informacion disponible.
-- Procesamiento de imagen y texto: el pipeline image-text-to-text indica soporte de entrada multimodal (imagenes junto a texto).
-- Modo de razonamiento: la model card incluye un parametro `reasoning_effort` en la plantilla de chat, lo que sugiere soporte de modo de razonamiento con esfuerzo configurable y etiquetas think.
-- Generacion por streaming: el ejemplo de codigo implementa un TextStreamer personalizado con metricas de latencia y tokens por segundo.
-- Sin rechazos: la abliteration elimina la direccion de rechazo, de modo que el modelo no se niega a responder ante peticiones que el modelo base rechazaria.
+- Generacion de texto conversacional multi-turno.
+- Procesamiento de entrada imagen-texto (pipeline image-text-to-text), lo que permite describir, analizar y razonar sobre imagenes.
+- Razonamiento y respuesta a instrucciones sin los rechazos del modelo alineado original.
+- Soporte de etiquetas think para modo de razonamiento (segun se desprende del codigo de ejemplo, que contabiliza tokens hasta la etiqueta de cierre).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidad de ejecucion en Ollama mediante el modelo huihui_ai/Qwen4-abliterated.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 - Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la eliminacion de la direccion de rechazo afecta a la calidad y coherencia de las respuestas, comparando con el modelo base en tareas controladas.
-- Red teaming y evaluacion de robustez: util para generar respuestas sin filtros ante prompts adversarios y analizar la eficacia de las defensas de otros sistemas.
-- Generacion de contenido creativo sin restricciones: en entornos de escritura de ficcion o guiones donde se requiere explorar temas sensibles sin que el modelo se niegue a continuar la narracion.
-- Analisis de imagenes con descripcion detallada: gracias al pipeline image-text-to-text, puede emplearse para extraer descripciones de imagenes en tareas de investigacion que requieran respuestas sin censura.
-- Pruebas de concepto de modelos MoE multimodales: con 3.000 millones de parametros activos, permite experimentar con arquitecturas MoE en entornos de investigacion con recursos moderados, aunque el peso total de 35B exige memoria considerable.
-- Estudio de la tecnica de abliteration: sirve como referencia para replicar el metodo en otros modelos, dado que la model card documenta las capas ablacionadas (3 a 31) y el repositorio de referencia.
-- Evaluacion comparativa de latencia y throughput: el codigo de ejemplo incluye metricas de tiempo hasta el primer token y tokens por segundo, util para benchmarks de inferencia en hardware propio.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar que comportamientos emergen al eliminar las direcciones de rechazo, comparando respuestas con el modelo base alineado en experimentos controlados.
+- Red teaming y evaluacion de robustez: util para generar respuestas que un modelo alineado bloquearia y analizar los modos de fallo, sesgos o contenido problematico antes de desplegar sistemas propios.
+- Analisis de imagenes sin restricciones de contenido: al aceptar entrada imagen-texto, puede emplearse en tareas de descripcion y extraccion de informacion de imagenes en entornos de investigacion donde los filtros del modelo base resultan limitativos.
+- Ajuste fino posterior (fine-tuning) sobre dominio propio: al estar bajo Apache 2.0 y en formato safetensors compatible con transformers, sirve como punto de partida para especializar un modelo multimodal en un dominio concreto.
+- Estudio de la tecnica de abliteration: los parches del directorio abliterated-patch-all permiten reproducir y variar la intensidad de la ablacion capa por capa (capas 3-31) para investigar el efecto de cada capa en el comportamiento de rechazo.
+- Despliegue local con Ollama para pruebas: mediante `ollama run huihui_ai/Qwen4-abliterated` se puede experimentar rapidamente con el modelo en estaciones de trabajo, sin infraestructura de servidor dedicada.
+- Generacion de dialogos sinteticos para datasets: util para producir conversaciones multimodales que alimenten pipelines de entrenamiento, con la advertencia de revisar el contenido generado.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en bfloat16: aproximadamente 70 GB para los 35.000 millones de parametros (2 bytes por parametro), sin contar el codificador visual ni el overhead de activaciones.
-- VRAM estimada en float16: aproximadamente 70 GB, similar a bfloat16.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 35 GB (estimacion teorica; no se confirma soporte de cuantizacion en la informacion disponible).
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 17,5 GB (estimacion teorica; no se confirma soporte de cuantizacion en la informacion disponible).
-- GPU recomendadas: para bfloat16 completo, se requiere una GPU con 80 GB de memoria (A100 80GB, H100 80GB) o varias GPU en paralelo mediante device_map="auto". Para cuantizacion de 4 bits, podria caber en una RTX 4090 (24 GB) o RTX 3090 (24 GB), aunque no se confirma en la informacion disponible.
-- Cabe en consumer GPU: solo con cuantizacion agresiva (4 bits) y posiblemente con limitaciones de contexto; no confirmado.
-- Opciones de despliegue: transformers (segun la model card), con soporte de device_map="auto" y trust_remote_code=True. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no se proporcionan cifras concretas; el codigo de ejemplo incluye un medidor de tokens por segundo y latencia del primer token, pero no se publican resultados.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 113,6 GB solo para pesos (56,82 mil millones de parametros x 2 bytes), mas overhead de activaciones y cache KV. Requiere multiples GPU o GPU con memoria unificada de gran capacidad.
+- En cuantizacion de 8 bits: en torno a 57 GB de pesos; en 4 bits, en torno a 28-30 GB, aunque no se confirman cuantizaciones oficiales en la informacion proporcionada.
+- GPU recomendadas: para bfloat16 completo, varios A100 80 GB o H100 80 GB en paralelo (por ejemplo, 2x A100 80 GB o 2x H100). Para cuantizaciones de 4 bits, una unica A100 80 GB o H100 resulta suficiente; en consumer, una RTX 4090 (24 GB) no cubre 4 bits con comodidad y requeriria offloading a CPU.
+- Despliegue: transformers (segun el ejemplo de la model card, con trust_remote_code=True y device_map="auto"), Ollama (huihui_ai/Qwen4-abliterated). vLLM, TGI o llama.cpp no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El codigo de ejemplo incluye medicion de latencia del primer token y tokens por segundo, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Multimodal | Notas |
-|---|---|---|---|---|---|---|
-| Huihui-Qwen4-35B-A3B-abliterated | 35B | 3B | no disponible | Apache 2.0 | Si (image-text-to-text) | Variante sin rechazos, capas 3-31 ablacionadas |
-| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache 2.0 | Si (image-text-to-text) | Modelo original con alineamiento completo |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
+|---|---|---|---|---|---|
+| Huihui-Qwen4-35B-A3B-abliterated | 56,82B (MoE) | no disponible | Si (imagen-texto) | apache-2.0 | Variante sin rechazos |
+| Qwen/Qwen4-35B-A3B (base) | mismo conteo real | no disponible | Si (imagen-texto) | apache-2.0 | Modelo alineado original, con filtros de rechazo |
+| Otras variantes abliterated de huihui-ai | variable | no disponible | variable | segun base | Misma tecnica aplicada a otros modelos |
 
-No se dispone de informacion suficiente para comparar con modelos alternativos de la misma categoria en terminos de rendimiento o contexto.
+No se dispone de datos de benchmarks ni de contexto para comparar rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-
-- La abliteration es una modificacion no oficial: no cuenta con el respaldo del equipo de Qwen ni garantias de calidad o seguridad.
-- La propia autora describe la implementacion como "cruda" y de prueba de concepto, lo que sugiere posibles degradaciones en coherencia o calidad respecto al modelo base.
-- Solo se ablacionaron las capas 3 a 31; el comportamiento en capas fuera de ese rango no se ha modificado, lo que puede producir rechazos residuales o comportamientos inconsistentes.
-- Riesgo elevado de generar contenido danino, ofensivo o ilegal al haberse eliminado los rechazos; no apto para despliegues en produccion sin filtros externos.
-- Riesgo de alucinacion: no se documenta ninguna evaluacion de fidelidad factual en la informacion disponible.
-- Idiomas soportados no documentados; se desconoce el rendimiento en castellano u otros idiomas distintos del ingles o chino.
-- Longitud de contexto no documentada; no se puede garantizar el manejo de conversaciones largas.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de rechazos puede implicar responsabilidad legal para quien despliegue el modelo.
-- No se confirma soporte de cuantizacion (GGUF, AWQ, GPTQ) en la informacion disponible, lo que limita el despliegue en hardware de consumo.
-- El modelo se publico el 9 de diciembre de 2026 y no registra descargas en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni validacion externa.
+- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido danino, ilegal o eticamente problematica; no es apto para produccion orientada al publico sin capas adicionales de moderacion.
+- El propio autor califica la implementacion como "tosca" y "prueba de concepto"; la calidad y coherencia pueden degradarse respecto al modelo base.
+- Solo se ablacionaron las capas 3 a 31 (indexadas desde 0); el comportamiento en capas no modificadas puede seguir mostrando rechazos parciales o inconsistencia.
+- Riesgo elevado de alucinacion, agravado por la alteracion de los pesos; no se han publicado evaluaciones que cuantifiquen esta degradacion.
+- Idiomas soportados y contexto no documentados; no se puede garantizar un rendimiento multilingue concreto.
+- La licencia Apache 2.0 permite uso comercial, pero el uso de una variante sin censura puede incumplir politicas de plataformas, terminos de servicio o normativa aplicable; la responsabilidad recae en el desplegador.
+- El repositorio incluye parches que no son cargables directamente; es necesario aplicar los parches al modelo base, lo que anade complejidad operativa.
+- No hay informacion sobre sesgos especificos medidos ni sobre evaluaciones de seguridad de esta variante.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de referencia sobre abliteration: https://github.com/Sumandora/remove-refusals-with-transformers
+- Repositorio de la tecnica de abliteration: https://github.com/Sumandora/remove-refusals-with-transformers
+- Instrucciones de parches: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated/blob/main/abliterated-patch-all/README-safetensors-patch.md
+- Directorio de parches: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated/tree/main/abliterated-patch-all
+- Version Ollama: https://ollama.com/huihui_ai/Qwen4-abliterated
+- Repositorio Ollama: https://github.com/ollama/ollama/releases

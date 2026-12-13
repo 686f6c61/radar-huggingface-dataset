@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "elvezjp/GLM-5.3-Flash-Vision-Encoder-gguf",
+  "slug": "elvezjp-glm-5-3-flash-vision-encoder-gguf",
+  "author": "elvezjp",
+  "url": "https://huggingface.co/elvezjp/GLM-5.3-Flash-Vision-Encoder-gguf",
+  "created_at": "2026-12-12T21:32:45.000Z",
+  "updated_at": "2026-12-12T21:35:01.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "glm",
+    "glm-5.3",
+    "vision",
+    "metal",
+    "ixv",
+    "ja",
+    "en",
+    "base_model:zai-org/GLM-5.3-Flash",
+    "base_model:quantized:zai-org/GLM-5.3-Flash",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 563627008,
+  "parameters_human": "563.6M",
+  "storage_bytes": 1127280960,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "zai-org/GLM-5.3-Flash",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

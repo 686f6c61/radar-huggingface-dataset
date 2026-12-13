@@ -2,101 +2,100 @@
 
 ## Resumen
 
-TabiBERT es un modelo de lenguaje encoder-only de tipo BERT, construido sobre la arquitectura ModernBERT-base y especializado en turco con soporte para ingles, codigo y matematicas. Lo desarrolla TABILAB (Bogazici University) con el apoyo de VNGRS, y esta archivado en Hugging Face bajo el identificador veripazari/TabiBERT. El modelo resuelve tareas de comprension del lenguaje (masked language modeling, clasificacion, QA extractivo, retrieval y NLI), no generacion autoregresiva.
+TabiBERT es un modelo de lenguaje de tipo encoder-only basado en la arquitectura ModernBERT, desarrollado por el laboratorio TABILAB de la Universidad del Bósforo (boun-tabilab) con el apoyo de VNGRS. Resuelve la necesidad de un modelo fundacional específicamente optimizado para turco que combine contexto largo (hasta 8.192 tokens) con capacidades multilingües turco-inglés, incluyendo código y matemáticas. Es relevante porque establece un nuevo estado del arte en la evaluación de modelos turcos, superando al mejor modelo anterior por 1,62 puntos en el benchmark TabiBench.
 
-Con 149,5 millones de parametros y una ventana de contexto nativa de hasta 8192 tokens, TabiBERT incorpora las mejoras de ModernBERT: embeddings posicionales rotatorios (RoPE), atencion alterna local-global, unpadding y Flash Attention. Esto lo hace especialmente adecuado para recuperacion semantica y clasificacion de documentos largos en turco, un idioma con relativamente pocos modelos fundacionales de calidad.
+El modelo cuenta con 149,5 millones de parámetros totales y adopta las innovaciones arquitectónicas de ModernBERT: embeddings posicionales rotatorios (RoPE), atención alterna local-global y técnicas de eficiencia como unpadding y Flash Attention. Está preentrenado sobre 86.000 millones de tokens de un corpus diverso que incluye texto turco, inglés, código con comentarios en inglés y problemas matemáticos en inglés.
 
-La relevancia actual del modelo radica en que establece un estado del arte entre los modelos monolingues turcos en TabiBench (28 datasets, 8 categorias), con una puntuacion media de 77,58 y mejoras notables en QA extractivo. Su licencia Apache 2.0 facilita el uso comercial.
+La ficha corresponde a la réplica alojada por el usuario `veripazari`, que archiva y traduce la documentación original al turco. El modelo original se distribuye bajo licencia Apache 2.0 y está diseñado para tareas de comprensión de lenguaje natural, recuperación semántica y clasificación, no para generación de texto libre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-only Transformer (ModernBERT-base), Pre-Norm, activaciones GeGLU, RoPE, atencion alterna local-global |
+| Arquitectura | Transformer encoder-only (ModernBERT-base), pre-norm, activaciones GeGLU |
 | Parametros totales | 149.507.584 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 8192 tokens (preentrenado a 1024 y extendido a 8192) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Turco (tr), ingles (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (preentrenado inicialmente a 1.024 y extendido a 8.192) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Turco (tr), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-TabiBERT es un transformer encoder-only con normalizacion Pre-Norm y activaciones GeGLU, derivado de ModernBERT-base. Incorpora embeddings posicionales rotatorios (RoPE) para soportar contexto largo, atencion alterna local-global para eficiencia en secuencias extensas, y tecnicas de unpadding y Flash Attention para acelerar la inferencia. El preentrenamiento se realizo con objetivo de masked language modeling (MLM).
+TabiBERT es un transformer encoder-only con normalización previa (pre-norm) y activaciones GeGLU, construido sobre la arquitectura ModernBERT-base. Incorpora embeddings posicionales rotatorios (RoPE) para soportar contexto largo, un mecanismo de atención alterna local-global que mejora la eficiencia en entradas extensas, y optimizaciones de inferencia como unpadding y Flash Attention. El modelo se preentrenó inicialmente con secuencias de hasta 1.024 tokens y posteriormente se extendió a 8.192 tokens.
 
-El modelo se entreno sobre aproximadamente 86 mil millones de tokens (la model card menciona 1 billon de tokens en el resumen y 86 mil millones en la seccion de datos; se refleja la discrepancia sin resolver). La composicion es mayoritariamente turca (literatura, noticias, redes sociales, Wikipedia y textos academicos), con aproximadamente un 13% de tokens no turcos que incluyen ingles, codigo con comentarios en ingles y problemas matematicos en ingles. Se uso el optimizador StableAdamW con scheduling trapezoidal de learning rate y decaimiento 1-sqrt, sobre 8 GPUs H100. La secuencia se entreno inicialmente a 1024 tokens y luego se extendio a 8192.
+El preentrenamiento utilizó 86.000 millones de tokens de un corpus combinado que incluye una gran colección de texto turco (literatura, noticias, redes sociales, Wikipedia y textos académicos), además de texto en inglés, código con comentarios en inglés y problemas matemáticos en inglés; aproximadamente el 13 % de los tokens no son turcos. La optimización empleó StableAdamW con planificación de tasa de aprendizaje trapezoidal y decaimiento de raíz cuadrada, sobre 8 GPUs H100. No se menciona en la información disponible el uso de RLHF, DPO ni otras fases de alineación, lo cual es coherente con un modelo encoder-only orientado a representaciones.
 
 ## Capacidades
 
-- Masked language modeling (prediccion de tokens enmascarados) en turco e ingles.
-- Comprension de texto para clasificacion, analisis de sentimiento y NLI.
-- Question answering extractivo.
-- Retrieval y busqueda semantica, incluida recuperacion de codigo.
-- Razonamiento matematico y simbolico basico (entrenado con problemas matematicos en ingles).
-- Comprension de contexto largo (hasta 8192 tokens) para clasificacion y recuperacion de documentos extensos.
-- Capacidades multilingues limitadas a turco e ingles.
-- No soporta generacion autoregresiva, tool calling ni razonamiento multi-paso agentico (es un modelo MLM, no un modelo causal).
+- Comprensión de lenguaje natural en turco: clasificación de texto, análisis de sentimiento, inferencia de lenguaje natural (NLI) y respuesta a preguntas extractiva.
+- Comprensión multilingüe turco-inglés.
+- Recuperación de código y aprendizaje de representaciones para código con comentarios en inglés.
+- Razonamiento matemático y simbólico a nivel de representación (no generación).
+- Tareas de contexto largo: clasificación de documentos, recuperación y búsqueda semántica sobre entradas de hasta 8.192 tokens.
+- Relleno de máscaras (fill-mask / masked language modeling) mediante `AutoModelForMaskedLM` o el pipeline `fill-mask`.
+- No soporta tool calling ni function calling (es un modelo encoder-only, no generativo).
+- No soporta agentes ni razonamiento multi-paso generativo.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Busqueda semantica en corpus turcos: generar embeddings de documentos y consultas para un motor de recuperacion; el contexto de 8192 tokens permite indexar pasajes largos sin truncamiento agresivo.
-- Clasificacion de documentos legales o academicos en turco: aprovechar la ventana extendida para clasificar contratos o articulos completos en una sola pasada.
-- Question answering extractivo sobre bases documentales: extraer respuestas a preguntas en turco a partir de pasajes de contexto, con buen rendimiento medido en TabiBench.
-- Analisis de sentimiento y moderacion de contenido en redes sociales turcas: el modelo esta entrenado con datos de redes sociales y puede ajustarse finamente para clasificacion de toxicidad o polaridad.
-- Recuperacion de codigo en repositorios con documentacion en turco e ingles: el entrenamiento con codigo y comentarios en ingles permite construir indices de busqueda de fragmentos de codigo.
-- Deteccion de entailment (NLI) para verificacion de afirmaciones: usar el modelo como base para tareas de inferencia textual en turco.
-- Rellenado asistido en editores de texto turcos: pipeline fill-mask para sugerencias de palabras enmascaradas.
+- Clasificación de documentos largos: el modelo puede procesar contratos, informes o artículos de hasta 8.192 tokens en una sola pasada gracias a su contexto extendido, lo que evita la fragmentación y pérdida de contexto en tareas de categorización.
+- Búsqueda semántica y recuperación de información en turco: al generar embeddings de calidad, se puede integrar como codificador en sistemas RAG o motores de búsqueda vectorial para corpus turcos, aprovechando su rendimiento estado del arte en TabiBench.
+- Análisis de sentimiento y moderación de contenido en redes sociales turcas: su preentrenamiento incluye texto de redes sociales, lo que lo hace adecuado para clasificar opiniones y detectar contenido tóxico en turco.
+- Respuesta a preguntas extractiva sobre documentación: se puede afinar para extraer respuestas de pasajes largos en contextos de atención al cliente o soporte técnico en turco.
+- Recuperación de código en repositorios: su capacidad de representación de código con comentarios en inglés permite construir sistemas de búsqueda de fragmentos de código o documentación técnica.
+- Inferencia de lenguaje natural (NLI) para validación de hechos: se puede afinar para determinar si una premisa implica una hipótesis, útil en pipelines de verificación de afirmaciones en turco.
+- Filtrado y deduplicación de corpus: como modelo de representaciones, puede usarse para detectar documentos duplicados o casi duplicados en grandes colecciones de texto turco.
 
 ## Benchmarks y rendimiento
 
-TabiBERT se evaluo en TabiBench (28 datasets, 8 categorias de tarea). Los datos disponibles en la model card son agregados:
+La información disponible indica que TabiBERT se evaluó en TabiBench, un conjunto de 28 datasets agrupados en 8 categorías de tareas, obteniendo una puntuación media total de 77,58, lo que supone un nuevo estado del arte entre modelos turcos y supera al mejor modelo anterior por 1,62 puntos. Sin embargo, no se proporcionan los resultados desglosados por tarea ni comparaciones numéricas con modelos concretos en la información disponible.
 
-| Metrica | Resultado |
+| Benchmark | Resultado |
 |---|---|
-| Puntuacion media TabiBench | 77,58 |
-| Mejora sobre el mejor modelo turco previo | +1,62 puntos |
-| QA (F1) | 69,71 |
-| Mejora en QA sobre el siguiente mejor modelo turco | +9,55 puntos (16% relativo) |
-| Categorias lideradas | 5 de 8 (incluye retrieval de codigo e information retrieval) |
+| TabiBench (media total, 28 datasets) | 77,58 |
+| Mejora sobre el mejor modelo turco anterior | +1,62 puntos |
 
-No se han publicado en la informacion disponible los resultados desglosados por dataset individual (MMLU, HumanEval, GSM8K u otros).
+No se han publicado resultados desglosados de benchmarks individuales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,6 GB de pesos (149,5 M de parametros); en fp16 alrededor de 0,3 GB. Margen adicional para activaciones y batch.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para uso en fp16 con batches moderados; H100/A100 no son necesarias para inferencia, solo se usaron para entrenamiento.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y superiores, e incluso en CPU para cargas ligeras.
-- Opciones de despliegue: transformers (v4.48.0+), con soporte de Flash Attention 2 si la GPU lo permite; pipeline fill-mask; integrable en servidores de inferencia compatibles con transformers (TGI, etc.). No se documentan pesos GGUF ni soporte nativo en llama.cpp/Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: al tratarse de un modelo de 149,5 millones de parámetros, en FP32 requiere aproximadamente 0,6 GB de pesos; en FP16 alrededor de 0,3 GB. Con overhead de activaciones y contexto de 8.192 tokens, se recomienda al menos 2-4 GB de VRAM para lotes pequeños.
+- GPU recomendadas: cualquier GPU moderna con soporte para Flash Attention 2 (A100, H100, RTX 4090, RTX 3090, etc.) para máximo rendimiento. El modelo se entrenó en 8×H100.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060, RTX 4090 o incluso en CPU para inferencia básica.
+- Opciones de despliegue: `transformers` (versión 4.48.0 o superior), con soporte para Flash Attention 2 mediante `pip install flash-attn`. No se mencionan integraciones específicas con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| TabiBERT | 149,5 M | 8192 | tr, en | Apache 2.0 | SOTA en TabiBench entre modelos turcos |
-| ModernBERT-base | ~149 M | 8192 | en (principalmente) | Apache 2.0 | Arquitectura base; no especializado en turco |
-| BERTurk (BERT-base turco) | ~110 M | 512 | tr | MIT/Apache (segun variante) | Baseline turco clasico, sin contexto largo |
+| TabiBERT | 149,5 M | 8.192 | tr, en | Apache 2.0 | Estado del arte en TabiBench (77,58) |
+| ModernBERT-base | no disponible en la información | 8.192 | en (principalmente) | Apache 2.0 | Arquitectura base sobre la que se construye TabiBERT |
+| BERT-base multilingual | 178 M (aproximado, no confirmado en la información) | 512 | multilingüe | Apache 2.0 | Modelo encoder clásico, sin contexto largo ni optimizaciones ModernBERT |
 
-No se dispone de datos comparativos numericos detallados frente a estas alternativas en la informacion proporcionada, salvo la mejora agregada de +1,62 puntos sobre el mejor modelo turco previo en TabiBench.
+No se dispone de datos de rendimiento comparativo detallados con alternativas turcas específicas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo encoder-only (MLM): no genera texto de forma autoregresiva ni soporta conversacion, tool calling o agentes.
-- La model card indica `inference: false` en los metadatos, lo que puede reflejar que el autor no habilito la inferencia alojada en Hugging Face; no impide el uso local.
-- Existe una discrepancia en la documentacion sobre el volumen de entrenamiento (1 billon frente a 86 mil millones de tokens); conviene contrastar con el paper.
-- Cobertura limitada a turco e ingles; no se garantiza buen rendimiento en otros idiomas.
-- Riesgo de sesgos presente en los corpus de origen (redes sociales, noticias, Wikipedia) que puede reflejarse en tareas de clasificacion.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si puede producir predicciones erroneas en fill-mask y QA extractivo.
-- Aunque la licencia es Apache 2.0, el repositorio es un archivo de terceros (VeriPazari) del modelo original de boun-tabilab; para produccion conviene referenciar el repositorio original.
-- El contexto de 8192 tokens requiere atencion eficiente (Flash Attention 2) para rendimiento optimo; sin ella, el coste computacional en secuencias largas aumenta.
+- Es un modelo encoder-only: no genera texto libre ni mantiene conversaciones; su uso está limitado a tareas de comprensión y representación.
+- Riesgo de alucinación: aunque no genera texto, en tareas de fill-mask puede producir predicciones plausibles pero incorrectas; no debe usarse como fuente de verdad.
+- Sesgos: al entrenarse con corpus web (fineweb-2, textos turcos diversos), puede heredar sesgos sociales, culturales y de género presentes en los datos.
+- Limitaciones de idioma: aunque soporta inglés, su optimización principal es para turco; el rendimiento en inglés puede ser inferior al de modelos específicamente ingleses.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y la atribución correspondiente.
+- Caveat de producción: la réplica de `veripazari` es un archivo traducido; para uso en producción se recomienda verificar el modelo original `boun-tabilab/TabiBERT` y validar que los pesos sean idénticos.
+- No se han publicado datos sobre cuantización ni sobre latencia en producción, lo que requiere validación empírica antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face (archivo): https://huggingface.co/veripazari/TabiBERT
-- Repositorio original: https://huggingface.co/boun-tabilab/TabiBERT
-- Paper: https://arxiv.org/abs/2512.23065
-- Codigo: https://github.com/boun-tabi-LMG/TabiBERT
+- Modelo en Hugging Face (réplica): https://huggingface.co/veripazari/TabiBERT
+- Modelo original: https://huggingface.co/boun-tabilab/TabiBERT
+- Artículo (arXiv): https://arxiv.org/abs/2512.23065
+- Repositorio GitHub: https://github.com/boun-tabi-LMG/TabiBERT
 - Benchmark TabiBench: https://huggingface.co/collections/boun-tabilab/tabibench
-- TABILAB: https://tabilab.cmpe.bogazici.edu.tr/
-- Plataforma compiladora: https://veripazari.com.tr
+- ModernBERT-base: https://huggingface.co/answerdotai/ModernBERT-base
+- Laboratorio TABILAB: https://tabilab.cmpe.bogazici.edu.tr/
+- VNGRS: https://vngrs.com/
+- Plataforma VeriPazarı: https://veripazari.com.tr

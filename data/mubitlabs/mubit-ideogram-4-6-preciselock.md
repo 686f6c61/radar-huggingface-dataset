@@ -2,104 +2,103 @@
 
 ## Resumen
 
-Mubit-Ideogram-4.6-PreciseLock es un adaptador de edición de imagen desarrollado por MubitLabs que se acopla al modelo base `ideogram-ai/Ideogram-4.6-dev`. No se trata de un modelo generativo completo, sino de un SkillBank de 32,35 MiB que aplica un parche en forma cerrada sobre el transformer de difusión (DiT) del modelo base para reducir la deriva acumulada en cadenas de edición secuencial de imagen. El problema que aborda es concreto: cuando se aplican diez ediciones consecutivas sobre una misma imagen, los elementos que no deberían cambiar (el "ancla" o región no editada) se degradan progresivamente, perdiendo identidad visual y coherencia.
+Mubit-Ideogram-4.6-PreciseLock es un adaptador de tipo SkillBank desarrollado por MubitLabs para el modelo de edicion de imagen Ideogram-4.6-dev de Ideogram AI. No es un modelo completo, sino un fichero de pesos de 32,35 MiB (preciselock_skillbank.safetensors) que se aplica sobre el modelo base mediante la tecnica de programacion en espacio de pesos de Mubit. Su proposito concreto es suprimir la deriva acumulativa que se produce en cadenas de edicion secuencial de imagen de multiples pasos, un problema conocido como drift.
 
-La propuesta técnica es un ajuste mecanístico basado en un diagnóstico por capas del DiT de 34 bloques single-stream de Ideogram 4.6. Los autores identificaron dos zonas de fallo (capas L20–L25 y L26–L33) donde la atención a la referencia colapsa y la deriva del ancla se dispara, y resolvieron un parche de subespacio nulo en 2,4 segundos sin entrenamiento por gradiente y sin congelar las ediciones solicitadas.
+El adaptador actua directamente sobre las salidas crudas del bloque DiT (Diffusion Transformer) del modelo base, con el mecanismo de snapback desactivado, sin congelar ninguna edicion solicitada. Segun la model card, en cadenas de 10 ediciones secuenciales a 1024x1024 reduce la deriva del ancla no editada (Anchor LPIPS) en un 44,9 % de media respecto al modelo base, manteniendo la fidelidad de la edicion solicitada practicamente intacta y con un incremento de latencia de solo 0,003 segundos por paso.
 
-Es relevante porque demuestra que es posible mitigar la deriva multi-paso en modelos de difusión mediante intervenciones quirúrgicas sobre los pesos, con un coste de latencia declarado de +0,003 s, en lugar de recurrir a fine-tuning completo o a mecanismos de congelación de edición que degradan la fidelidad de los cambios pedidos.
+Es relevante porque aborda un problema practico de los pipelines de edicion iterativa: la degradacion progresiva de las regiones que el usuario no quiere modificar. Al publicarse como adaptador Apache-2.0 separado del modelo base, permite evaluar la mejora sin redistribuir pesos del modelo original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de subespacio nulo sobre DiT single-stream de 34 bloques (modelo base: Ideogram 4.6-dev, flow matching) |
-| Parámetros totales | No disponible (el adaptador pesa 32,35 MiB; los pesos del base no se redistribuyen) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (evaluado en BF16, 12 pasos) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (solo el adaptador; el modelo base requiere la Ideogram 4.6 Non-Commercial License) |
-| Formato de pesos | safetensors (`preciselock_skillbank.safetensors`) |
+| Arquitectura | Adaptador SkillBank sobre DiT (Diffusion Transformer) con flow matching del modelo base Ideogram-4.6-dev |
+| Parametros totales | no disponible (adaptador de 32,35 MiB; el modelo base no reporta parametros en la informacion disponible) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; resolucion de trabajo 1024x1024) |
+| Tipos de cuantizacion | BF16 en la evaluacion publicada; no se documentan otras |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (solo el adaptador); el modelo base requiere la Ideogram 4.6 Non-Commercial License |
+| Formato de pesos | safetensors (preciselock_skillbank.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador opera sobre el transformer de difusión de Ideogram 4.6-dev, un DiT single-stream de 34 bloques. La intervención se compone de dos parches de subespacio nulo calculados en forma cerrada: (1) anclaje de identidad en la proyección V de la atención (`attention.qkv.v_slice` / `attention.to_v`) en las capas L18–L33 (16 capas, rango 64, `gv=0.22`), que refuerza el transporte de identidad de los tokens de referencia hacia los bloques tardíos; y (2) cancelación de deriva en la zona L20–L25 (6 capas, rango 48, `go=0.20`, `gw=0.20`) sobre `attention.o` (`attention.to_out[0]`) y `feed_forward.w2`, que ataca directamente el pico de deriva del ancla no editada.
+El adaptador se compila mediante programacion en espacio de pesos de Mubit sobre el modelo base Ideogram-4.6-dev, que emplea una arquitectura DiT con formulacion de flow matching para edicion de imagen image-to-image. PreciseLock modifica el comportamiento del DiT en las salidas crudas, sin mecanismo de snapback, de modo que la supresion de deriva se aplica durante la generacion y no como un postproceso o una congelacion de regiones.
 
-No hay entrenamiento por gradiente ni fine-tuning: el parche se resuelve en 2,4 s. El diagnóstico previo se realizó mediante sondas por capa de atención y estados ocultos (`layerwise_diagnostic_base` / `layerwise_diagnostic_mubit`), que revelaron dos zonas de fallo: en L20–L25 el ancla no editada deriva más rápido que el centro editado (ratio de deriva ancla/centro de 1,109, pico 1,190 en L25), y en L26–L33 se produce un colapso de la atención a la referencia (mínimo 0,0147 en L28). Las actualizaciones se proyectan ortogonales a las activaciones de los tokens de edición solicitados, lo que explica que no se congele la edición.
+La model card no detalla el numero de tokens, la composicion del dataset de entrenamiento ni si se emplearon tecnicas de RLHF o DPO; esa informacion no esta disponible. La evaluacion publicada se realizo sobre 4 cadenas de edicion secuencial de 10 pasos no vistas durante el desarrollo (40 ediciones acumuladas por modelo), a 1024x1024, con 12 pasos de muestreo en BF16 y semillas identicas entre modelo base y adaptador. Las cuatro cadenas cubren estilizado de retrato editorial, producto de lujo en mesa, poster grafico suizo y salon de estilo escandinavo. La innovacion tecnica destacable es la reduccion de deriva sin coste apreciable de latencia (9,355 s a 9,358 s por paso) y sin sacrificar la direccion de la edicion solicitada.
 
 ## Capacidades
 
-- Edición de imagen secuencial multi-paso (image-to-image) sobre el modelo base Ideogram 4.6-dev.
-- Reducción de deriva del ancla no editada en cadenas de hasta 10 ediciones acumuladas a 1024×1024.
-- Preservación de la identidad del sujeto (CLIP de identidad de 0,7759 a 0,8052 en el paso 5).
-- Mantenimiento de la región fuera de máscara (Outside-Mask SSIM) en todos los pasos de la cadena.
-- Conservación de la dirección de edición solicitada (CLIP direccional ligeramente superior al base: 0,1871 frente a 0,1862 en media).
-- Inferencia en BF16 a 12 pasos de muestreo.
-- No se documentan capacidades de tool calling, agentes, razonamiento textual, visión general ni audio; el adaptador es específico de edición de imagen.
+- Edicion de imagen image-to-image sobre el modelo base Ideogram-4.6-dev.
+- Supresion de deriva en cadenas de edicion secuencial de multiples pasos (evaluado hasta 10 pasos).
+- Preservacion del ancla no editada: mejora de Anchor LPIPS y Anchor SSIM frente al base en cada paso evaluado.
+- Preservacion de regiones fuera de la mascara de edicion: Outside-Mask SSIM superior al base en los 10 pasos (10/10).
+- Mantenimiento de la identidad del sujeto: Subject Identity CLIP de 0,7738 a 0,7821 de media.
+- Conservacion de la edicion solicitada: Directional CLIP de 0,1862 a 0,1871 y Target CLIP practicamente igual (0,2265 a 0,2252).
+- Sin congelacion de ediciones: no bloquea ni anula las modificaciones pedidas por el usuario.
+- Compatibilidad con la libreria diffusers y el pipeline image-to-image.
+- No se documentan capacidades de texto, codigo, tool calling, agentes, vision general, audio ni modo thinking; es un adaptador exclusivamente de edicion de imagen.
 
 ## Casos de uso
 
-- Edición iterativa de retratos editoriales: aplicar sucesivos ajustes de estilo (iluminación, vestuario, fondo) sobre un retrato manteniendo la identidad facial del sujeto, gracias a la reducción del 77,5 % de deriva del ancla en el paso 5.
-- Retoque de producto en mesa de estudio: cadenas de edición sobre fotografía de producto de lujo donde el envase y la etiqueta deben permanecer inalterados mientras cambian fondo y atrezzo; el Outside-Mask SSIM de 0,9119 de media protege las zonas no editadas.
-- Diseño gráfico de carteles suizos: iteraciones sucesivas sobre tipografía y composición preservando los elementos gráficos fijos, con ventaja en los 10 pasos de la cadena.
-- Interiorismo escandinavo: modificar mobiliario y decoración de un salón en varias pasadas sin que la estructura de la habitación (paredes, ventanas, suelo) se degrade.
-- Pipelines de postproducción por lotes: integrar el adaptador en flujos automatizados de edición secuencial donde la latencia añadida es despreciable (+0,003 s) y se requiere consistencia entre pasos.
-- Evaluación de robustez de modelos de edición: usar el adaptador como referencia para medir deriva acumulada en cadenas largas y comparar variantes del modelo base.
-- Prototipado de herramientas de edición asistida: construir interfaces donde el usuario aplica múltiples cambios encadenados y necesita que el resultado permanezca fiel a la imagen original en las regiones no tocadas.
+- Edicion iterativa de retratos para estudio: aplicar sucesivos ajustes de estilo, iluminacion y encuadre sobre un retrato sin que el rostro o el fondo no editado se degraden, gracias a la reduccion del 77,5 % de deriva del ancla en el paso 5.
+- Retoque de producto en catalogo de e-commerce: encadenar cambios de fondo, angulo y acabado manteniendo intacta la etiqueta y el envase del producto, con Outside-Mask SSIM de 0,9119 de media frente a 0,8935 del base.
+- Diseno grafico editorial: refinar posters y composiciones tipograficas en varias rondas sin perder el texto ni los elementos graficos no seleccionados.
+- Interiorismo y arquitectura: modificar mobiliario, materiales o iluminacion en renders de interiores conservando paredes, ventanas y estructura entre pasos.
+- Pipelines de edicion por lotes: integrar el adaptador en flujos automatizados de 10 o mas ediciones por imagen donde la deriva acumulativa degradaria el resultado final, con un coste adicional de solo 0,003 s por paso.
+- Investigacion en edicion generativa: usar el adaptador como referencia reproducible para estudiar tecnicas de control de deriva en modelos DiT con flow matching, ya que se publican metricas JSON y hojas de contacto de evaluacion.
+- Prototipado de herramientas de edicion conversacional: construir asistentes que apliquen instrucciones sucesivas del usuario sobre una imagen sin que la calidad se deteriore turno a turno.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 4 cadenas no vistas de 10 pasos (40 ediciones acumuladas por modelo, 1024×1024, 12 pasos BF16, semillas idénticas, `snapback=OFF`).
+Resultados publicados en la model card sobre 4 cadenas de 10 pasos (40 ediciones, 1024x1024, 12 pasos BF16, semillas identicas):
 
-| Métrica | Base Ideogram-4.6-dev | Mubit PreciseLock | Variación |
-|---|---|---|---|
-| Anchor LPIPS paso 5 ↓ | 0,0797 | 0,0179 | -77,5 % (4,44×) |
-| Anchor SSIM paso 5 ↑ | 0,9817 | 0,9903 | +0,0086 |
-| CLIP identidad sujeto paso 5 ↑ | 0,7759 | 0,8052 | +0,0293 |
-| Anchor LPIPS paso 9 ↓ | 0,3144 | 0,1560 | -50,4 % (2,02×) |
-| Anchor SSIM paso 9 ↑ | 0,8718 | 0,9138 | +0,0420 |
-| Outside-Mask SSIM paso 9 ↑ | 0,7859 | 0,8391 | +0,0532 |
-| Outside-Mask SSIM media 10 pasos ↑ | 0,8935 | 0,9119 | +0,0184 |
-| Anchor LPIPS media 10 pasos ↓ | 0,1482 | 0,0816 | -44,9 % |
-| CLIP direccional media ↑ | 0,1862 | 0,1871 | +0,0009 |
-| CLIP objetivo media | 0,2265 | 0,2252 | -0,0013 |
-| Deriva oculta del ancla en capas tardías paso 6 ↓ | 0,06528 | 0,05614 | -14,0 % |
+| Metrica (media pasos 1-10) | Base Ideogram-4.6-dev | Mubit PreciseLock | Delta |
+|---|---:|---:|---|
+| Anchor LPIPS vs. paso 0 (menor mejor) | 0,1482 | 0,0816 | -44,9 % |
+| Outside-Mask SSIM vs. paso 0 (mayor mejor) | 0,8935 | 0,9119 | +0,0184 (10/10 victorias) |
+| Full-Image LPIPS vs. paso 0 (menor mejor) | 0,3079 | 0,2871 | -0,0208 |
+| Subject Identity CLIP vs. paso 0 (mayor mejor) | 0,7738 | 0,7821 | +0,0082 |
+| Edit Target CLIP (mayor mejor) | 0,2265 | 0,2252 | -0,0013 |
+| Edit Target DeltaCLIP (mayor mejor) | 0,0472 | 0,0471 | -0,0001 |
+| Edit Directional CLIP (mayor mejor) | 0,1862 | 0,1871 | +0,0009 |
+| Latencia de inferencia por paso (menor mejor) | 9,355 s | 9,358 s | +0,003 s |
 
-Victorias en Outside-Mask SSIM en 10 de 10 pasos (paso 1 a paso 10). No se publican resultados en benchmarks estándar de generación (FID, CLIP score global, etc.) más allá de las métricas de deriva descritas.
+Hitos por paso: en el paso 5 el Anchor LPIPS cae de 0,0797 a 0,0179 (-77,5 %, 4,44x menos deriva), el Anchor SSIM sube de 0,9817 a 0,9903 y el Subject Identity CLIP de 0,7759 a 0,8052. En el paso 9 el Anchor LPIPS cae de 0,3144 a 0,1560 (-50,4 %) y el Outside-Mask SSIM sube de 0,7859 a 0,8391. No se publican resultados de benchmarks estandar de generacion de imagen (FID, CLIP score global, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador de forma aislada; depende del modelo base Ideogram 4.6-dev, que no documenta requisitos en la información proporcionada.
-- GPU recomendadas: no disponible. La evaluación se realizó en BF16 a 1024×1024 y 12 pasos, lo que sugiere GPUs de datacenter o consumer de gama alta, pero no se especifican modelos concretos.
-- ¿Cabe en GPU consumer? No disponible.
-- Opciones de despliegue: librería `diffusers` (pipeline image-to-image). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un adaptador de difusión.
-- Latencia: delta de +0,003 s por invocación declarado por el autor; el tiempo de resolución del parche es de 2,4 s (una sola vez).
-- Throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; depende del modelo base Ideogram-4.6-dev, que debe cargarse completo junto con el adaptador de 32,35 MiB (coste de memoria del adaptador despreciable).
+- GPU recomendadas: no especificadas en la model card; la evaluacion se ejecuto en BF16 a 1024x1024 con 12 pasos de muestreo, lo que requiere una GPU con suficiente memoria para el modelo base completo.
+- Cabe en GPU de consumo: no disponible; no se documenta el consumo de memoria del base.
+- Opciones de despliegue: libreria diffusers (pipeline image-to-image); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de imagen).
+- Latencia y throughput: 9,358 s por paso de muestreo en la configuracion evaluada (frente a 9,355 s del base), es decir, aproximadamente 112 s por imagen de 12 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / resolucion | Deriva en edicion secuencial | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Mubit-Ideogram-4.6-PreciseLock | Adaptador de edición sobre DiT | 32,35 MiB (adaptador) | No disponible | Subespacio nulo, deriva multi-paso | Apache-2.0 (adaptador) | Hugging Face |
-| Ideogram-4.6-dev (base) | Modelo de difusión image-to-image | No disponible | No disponible | Flow matching, DiT single-stream 34 bloques | Non-Commercial | Hugging Face |
-| Alternativas de edición multi-paso | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Mubit-Ideogram-4.6-PreciseLock | Adaptador SkillBank sobre DiT | 32,35 MiB (adaptador) | 1024x1024 | Anchor LPIPS medio 0,0816 (10 pasos) | Apache-2.0 (adaptador) | Hugging Face |
+| Ideogram-4.6-dev (base) | DiT con flow matching | no disponible | 1024x1024 | Anchor LPIPS medio 0,1482 (10 pasos) | Non-Commercial | Hugging Face |
+| Otros adaptadores de control de deriva para Ideogram-4.6 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros adaptadores o modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de informacion sobre alternativas equivalentes de otros autores para la misma tarea en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador no redistribuye los pesos del modelo base; ejecutar inferencia exige descargar `ideogram-ai/Ideogram-4.6-dev` bajo su licencia no comercial, lo que restringe el uso comercial del conjunto aunque el adaptador sea Apache-2.0.
-- Las métricas se limitan a 4 cadenas de edición y 10 pasos; no se documenta comportamiento en cadenas más largas, otras resoluciones o dominios distintos a los evaluados (retrato editorial, producto, cartel, interior).
-- No se publican datos sobre sesgos, alucinación visual ni comportamiento multilingüe del modelo base.
-- El adaptador está acoplado a la arquitectura específica de Ideogram 4.6-dev (34 bloques, nombres de módulos `attention.qkv.v_slice`, `attention.to_v`, `attention.o`, `feed_forward.w2`); no es portable a otros DiT sin rediseño.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, sin validación independiente de terceros.
-- El autor declara `snapback=OFF` en todas las evaluaciones; no se documenta el comportamiento con mecanismos de snapback activados.
-- No se especifican requisitos de hardware ni cuantizaciones soportadas, lo que dificulta planificar el despliegue en producción.
+- El adaptador no funciona de forma autonoma: requiere descargar y ejecutar el modelo base ideogram-ai/Ideogram-4.6-dev, sujeto a la Ideogram 4.6 Non-Commercial License, que prohibe el uso comercial del modelo base aunque el adaptador sea Apache-2.0.
+- La evaluacion se limita a 4 cadenas de 10 pasos y 4 dominios concretos (retrato editorial, producto de lujo, poster suizo, interior escandinavo); el comportamiento en otros dominios, resoluciones o longitudes de cadena no esta documentado.
+- El paso 10 muestra la menor mejora relativa (-19,3 % en Anchor LPIPS, 1,24x), lo que sugiere que la supresion de deriva se atenua en cadenas muy largas.
+- En algunos pasos el Directional CLIP del adaptador es inferior al base (pasos 1, 5 y 8), lo que indica que la fidelidad a la edicion solicitada puede variar ligeramente paso a paso.
+- No se documentan sesgos conocidos, tasas de alucinacion visual, limitaciones de idioma ni comportamiento con texto en imagen; esa informacion no esta disponible.
+- El repositorio tiene 0,0 GB de tamano reportado y solo publica el fichero del adaptador, la hoja de contacto de evaluacion y las metricas JSON; no se redistribuyen pesos del modelo base.
+- La fecha de creacion del repositorio (2026-12-10) y el reducido numero de descargas (103) y likes (6) implican poca validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MubitLabs/Mubit-Ideogram-4.6-PreciseLock
 - Modelo base: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev
-- Licencia del modelo base (Non-Commercial): https://huggingface.co/ideogram-ai/Ideogram-4.6-dev/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL
-- Métricas de evaluación: `results/exp_i4_precise_lock.json` (en el repositorio)
-- Rejilla visual de resultados: `assets/exp_i4_10step_drift_grid.png` (en el repositorio)
+- Licencia del modelo base: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL
+- Plataforma Mubit: https://beta.mubit.ai
+- Metricas de evaluacion: results/exp_i4_precise_lock.json (dentro del repositorio)
+- Hoja de contacto visual: assets/exp_i4_10step_drift_grid.png (dentro del repositorio)

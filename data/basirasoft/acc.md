@@ -2,11 +2,11 @@
 
 ## Resumen
 
-BasiraSoft/ACC es un modelo publicado en Hugging Face por el usuario u organizacion BasiraSoft (identificador de autor "BasiraSoft", region "us"). En el momento de redactar esta ficha, la model card asociada unicamente contiene la declaracion de licencia "zlib" y no incluye ningun texto descriptivo, documentacion tecnica, guia de uso ni ejemplos de inferencia. El repositorio tiene un tamano de 0,3 GB, lo que sugiere un conjunto de pesos relativamente pequeno, aunque no se especifica el numero de parametros ni el formato de los ficheros.
+BasiraSoft/ACC es un repositorio de modelos publicado en Hugging Face por el usuario BasiraSoft bajo licencia zlib. La model card asociada es practicamente vacia: unicamente declara la licencia, sin descripcion, sin arquitectura, sin datos de entrenamiento ni instrucciones de uso. El tamano del repositorio (1,4 GB) sugiere que contiene pesos de un modelo de escala pequena o mediana, pero no hay informacion publica que permita confirmar parametros, contexto o tipo de arquitectura.
 
-El modelo acumula 0 descargas y 0 "likes" en la plataforma, y su fecha de creacion y ultima actualizacion corresponde al 3 de octubre de 2026 (con dos minutos de diferencia entre ambas), lo que indica que se trata de un artefacto recien subido y sin validacion por parte de la comunidad. No se ha publicado informacion sobre arquitectura, datos de entrenamiento, capacidades ni resultados de evaluacion.
+El modelo no registra descargas ni interacciones en el momento de la consulta, y no esta asociado a ningun pipeline declarado en Hugging Face, lo que impide clasificarlo automaticamente como modelo de generacion de texto, vision u otra tarea. Tampoco se declaran idiomas soportados ni formato de pesos en la metadata disponible.
 
-Dada la ausencia total de documentacion tecnica verificable, esta ficha se limita a recoger los metadatos disponibles y a senalar explicitamente como "no disponible" cualquier dato que no pueda confirmarse a partir de la informacion proporcionada. Se recomienda precaucion antes de integrar este modelo en cualquier flujo de produccion.
+Por tanto, esta ficha se limita a documentar los pocos datos verificables (autor, licencia, tamano del repo y fechas) y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. No debe interpretarse como una evaluacion tecnica del modelo, sino como un registro de su estado actual de documentacion.
 
 ## Especificaciones tecnicas
 
@@ -14,78 +14,68 @@ Dada la ausencia total de documentacion tecnica verificable, esta ficha se limit
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | zlib |
-| Formato de pesos | no disponible |
-| Tamano del repositorio | 0,3 GB |
-| Pipeline declarado | no disponible |
-| Region declarada | us |
-| Fecha de creacion (Hugging Face) | 2026-10-03 |
-| Fecha de ultima actualizacion | 2026-10-03 |
+| Formato de pesos | no disponible (repo de 1,4 GB; formato no declarado) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card publicada en Hugging Face no contiene ningun apartado descriptivo mas alla de la etiqueta de licencia "zlib". No se especifica si el modelo usa una arquitectura transformer, un mezcla de expertos (MoE), un modelo de espacio de estados (SSM) o una arquitectura hibrida; tampoco se indica el numero de parametros, la profundidad de la red, las dimensiones de las capas de atencion ni el tamano de la ventana de contexto.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en la metadata de Hugging Face. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante.
 
-Tampoco hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre posibles innovaciones tecnicas (atencion lineal, decodificacion especulativa, destilacion, etc.). El unico dato objetivo es el tamano del repositorio (0,3 GB), que resulta compatible con un modelo de parametros reducidos o con un checkpoint fuertemente cuantizado, pero no permite extraer conclusiones fiables sobre la arquitectura ni el rendimiento.
+Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. El tamano del repositorio (1,4 GB) es el unico indicio cuantitativo, y resulta insuficiente para inferir la arquitectura o el numero de parametros con rigor.
 
 ## Capacidades
 
-No disponible. La informacion proporcionada no incluye ningun detalle sobre las capacidades funcionales del modelo. En concreto, no hay datos que permitan confirmar:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Cobertura multilingue.
-- Capacidades multimodales (vision, audio) o modos especiales (thinking mode).
-
-Cualquier afirmacion sobre estas capacidades seria especulativa y, por tanto, se omite.
+- Generacion de texto: no confirmada por el autor.
+- Razonamiento y matematicas: no confirmado.
+- Generacion de codigo: no confirmado.
+- Vision: no confirmado.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modos especiales (thinking mode, audio, etc.): no disponible.
 
 ## Casos de uso
 
-No disponible. Al no existir documentacion sobre arquitectura, contexto, idiomas ni rendimiento, no es posible recomendar casos de uso concretos ni justificar su idoneidad para escenarios de produccion. La evaluacion del modelo por parte de un equipo tecnico requeriria, como minimo:
+Dado que no se documentan capacidades, no es posible recomendar casos de uso concretos con garantias tecnicas. A modo de orientacion general, cualquier evaluacion deberia comenzar por:
 
-- Inspeccionar el contenido real del repositorio (0,3 GB) para identificar formatos de pesos y ficheros de configuracion.
-- Cargar el modelo en un entorno controlado y ejecutar pruebas de generacion para determinar sus capacidades reales.
-- Contactar con el autor (BasiraSoft) para obtener documentacion adicional, ficha de datos de entrenamiento y terminos de uso comercial.
+- Pruebas exploratorias controladas: cargar los pesos en un entorno aislado para identificar la tarea real del modelo (clasificacion, generacion, embeddings, etc.) antes de integrarlo en cualquier flujo.
+- Analisis de la tokenizer y de la configuracion incluida en el repositorio: revisar los ficheros de configuracion para determinar arquitectura, vocabulario y longitud de contexto.
+- Evaluacion de calidad en un dominio acotado: si el modelo resulta ser de generacion de texto, medir su comportamiento en tareas especificas con un conjunto de validacion propio.
+- Prototipado interno: usar el modelo solo en entornos de desarrollo hasta que el autor publique documentacion suficiente.
+- Comparacion con alternativas documentadas: contrastar su rendimiento con modelos de licencia permisiva y documentacion completa antes de adoptarlo.
+- Auditoria de licencia: verificar la compatibilidad de la licencia zlib con el producto o servicio previsto antes de cualquier uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandar para este modelo en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No disponible. No es posible estimar la VRAM necesaria, las GPU recomendadas, la viabilidad en GPU de consumo ni las opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, TensorRT-LLM) sin conocer el numero de parametros, el formato de pesos y la arquitectura. El unico dato relevante es el tamano del repositorio (0,3 GB), que en caso de corresponder a un unico checkpoint de precision completa situaria al modelo en el rango de cientos de millones de parametros, pero esta inferencia no puede confirmarse.
-
-Se recomienda, antes de cualquier despliegue, verificar el contenido del repositorio, identificar el formato de los ficheros y validar el consumo de memoria en el hardware objetivo.
+- VRAM estimada para inferencia: no disponible; depende de la arquitectura y del numero de parametros, que no se han declarado.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: no disponible; el formato de pesos no esta declarado, por lo que no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse el tamano, la arquitectura y las capacidades del modelo, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria. No se identifican en la informacion proporcionada modelos comparables.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BasiraSoft/ACC | no disponible | no disponible | no disponible | zlib | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. Al no conocerse la tarea, el tamano ni la arquitectura del modelo, no es posible identificar alternativas comparables de forma fundamentada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia, sin informacion sobre arquitectura, entrenamiento, datos ni limitaciones conocidas.
-- Sin validacion por la comunidad: 0 descargas y 0 "likes" en el momento de la consulta, lo que impide contrastar su comportamiento real.
-- Riesgo de sesgos y alucinacion: no evaluable por falta de informacion; se debe asumir el riesgo habitual de cualquier modelo generativo sin evaluacion publica.
-- Idiomas soportados: no declarados, por lo que no se puede garantizar un rendimiento adecuado en castellano ni en ningun otro idioma.
-- Licencia zlib: es una licencia permisiva de tipo BSD-like que permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de copyright y se cumpla con la clausula de no utilizar el nombre de los autores para promocionar trabajos derivados sin permiso. No obstante, conviene verificar si el autor anade terminos adicionales en el repositorio.
-- Idoneidad para produccion: no recomendable sin una evaluacion previa exhaustiva, dado que no existe evidencia publica de calidad, seguridad ni estabilidad.
-- Fechas de publicacion futuras (2026): los metadatos indican fechas posteriores a la fecha habitual de referencia, lo que puede deberse a un ajuste manual del reloj o a un error de la plataforma; se recomienda verificar la autenticidad del artefacto.
+- Documentacion practicamente inexistente: la model card solo declara la licencia, sin descripcion, arquitectura ni instrucciones de uso.
+- Imposibilidad de verificar capacidades: no se puede confirmar que el modelo funcione para ninguna tarea concreta.
+- Riesgo de sesgos y alucinaciones: no evaluable sin documentacion ni pruebas.
+- Idiomas soportados desconocidos: no se puede garantizar un comportamiento correcto en castellano ni en ningun otro idioma.
+- Licencia zlib: permisiva y compatible con uso comercial, pero conviene revisar los terminos exactos y la ausencia de garantias que establece.
+- Sin senales de adopcion: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que existan reportes externos de calidad.
+- Recomendacion: no utilizar en produccion sin una evaluacion previa completa y sin confirmar la procedencia y el contenido de los pesos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BasiraSoft/ACC
-- Listado de modelos del autor: https://huggingface.co/BasiraSoft/models
-- Otro modelo del mismo autor (referencia): https://huggingface.co/BasiraSoft/tilelogic3.1
-- Sitio web del autor (Reino Unido): https://uk.basirasoft.com/
-- Roadmap de producto del autor: https://basirasoft.com/roadmap/
-- Entidad con nombre similar (no confirmada como autora del modelo): https://www.basarsoft.com.tr/en/
+- Repositorio en Hugging Face: https://huggingface.co/BasiraSoft/ACC
+- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.

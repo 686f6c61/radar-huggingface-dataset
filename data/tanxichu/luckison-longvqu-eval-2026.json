@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Model Releases Timeline: Latest Launches, Updated Daily",
-      "url": "https://www.promptzone.com/ai-model-releases",
-      "snippet": "AI Model Releases 2026 Timeline A chronological timeline of major AI model releases across 2025 and 2026 — LLMs, reasoning models, open-weights families, and image & video generators, each with its date, why it mattered, and the official announcement."
-    },
-    {
-      "title": "AI Model Benchmarks 2026: Top LLMs on Every Major Test",
-      "url": "https://aiproductivity.ai/research/model-benchmarks/",
-      "snippet": "The top AI models on 14 major benchmarks — verified scores, source links and a plain-English guide to what each test measures. Updated 2026-11-06."
-    }
-  ]
+  "sources": []
 }

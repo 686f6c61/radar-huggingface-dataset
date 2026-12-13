@@ -2,98 +2,101 @@
 
 ## Resumen
 
-AReno-Jev-4B es un adaptador LoRA de tipo "decision model" (modelo de decisión) construido sobre el modelo base Qwen/Qwen3.5-4B y entrenado con el framework AReno del proyecto inclusionAI. A diferencia de un modelo generativo convencional, su función es puntuar un conjunto de candidatos asociados a una pregunta y devolver probabilidades normalizadas, admitiendo tres tipos de consulta: `choice` (elección entre opciones), `noul` (sí/no) y `score` (puntuación directa). El modelo no genera texto libre: recibe un estado o contexto y un conjunto de preguntas con sus criterios, y emite una distribución de probabilidad sobre las alternativas.
+AReno-Jev-4B es un adaptador LoRA de tipo "decision model" construido sobre Qwen/Qwen3.5-4B y afinado con el framework AReno del proyecto inclusionAI. No es un modelo generativo al uso: su funcion es puntuar un conjunto de candidatos frente a un estado o contexto dado y devolver probabilidades, lo que lo convierte en un componente de evaluacion y seleccion dentro de pipelines mas amplios. Soporta tres tipos de pregunta: `choice` (elegir entre opciones), `noul` (si/no) y `score` (puntuacion directa).
 
-El modelo hereda la arquitectura híbrida de Qwen3.5-4B, con capas de atención completa y capas de atención lineal. La modificación principal introducida por AReno es que las capas de atención completa operan con atención bidireccional tanto en entrenamiento como en inferencia, mientras que las capas de atención lineal conservan su comportamiento original. El script de fusión ajusta `text_config.is_causal=false` en la configuración del modelo fusionado, lo que refleja ese cambio de paradigma: el modelo no predice el siguiente token, sino que evalúa una secuencia completa de forma no causal.
+El modelo se distribuye exclusivamente como adaptador LoRA (repo de 0,2 GB), por lo que requiere descargar por separado el modelo base Qwen3.5-4B y fusionar los pesos antes de servirlo. Una particularidad tecnica relevante es que las capas de atencion completa usan atencion bidireccional tanto en entrenamiento como en inferencia, mientras que las capas de atencion lineal de Qwen3.5 conservan su comportamiento original; el script de fusion fija `text_config.is_causal=false` en la configuracion del modelo fusionado.
 
-Su relevancia actual reside en que aborda una tarea distinta de la generación: la evaluación calibrada de alternativas en pipelines de decisión. En JevBench231, un conjunto de 231 tareas públicas, obtiene 187 aciertos (80,95 % de precisión) y una puntuación de Capacidad de 68,16 con el backend Triton, y 189 aciertos (81,82 %) con el backend FlashInfer. El repositorio contiene únicamente el adaptador (0,1 GB), por lo que requiere descargar y fusionar el modelo base antes de servir.
+Su interes actual reside en que ofrece un enfoque poco habitual (scoring de candidatos en lugar de generacion libre) empaquetado con soporte para CUDA y MLX, despliegue via SGLang y un endpoint dedicado `/v1/systemone` que admite hasta 255 opciones por pregunta. La licencia Apache 2.0 facilita su integracion comercial, aunque el ecosistema (libreria `areno`, benchmark JevBench) es todavia muy de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (atención completa bidireccional + capas de atención lineal) sobre Qwen3.5-4B; adaptador LoRA |
-| Parametros totales | 4B (modelo base Qwen3.5-4B); el adaptador LoRA se distribuye por separado |
+| Arquitectura | Transformer hibrido (Qwen3.5: capas de atencion completa + capas de atencion lineal), con atencion bidireccional en las capas de atencion completa |
+| Parametros totales | 4B (heredados del modelo base Qwen3.5-4B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4096 tokens (configuración de servicio documentada) |
-| Tipos de cuantizacion | QLoRA para entrenamiento en CUDA; cuantización Q4 para entrenamiento en MLX; tipos de cuantización para inferencia no disponibles |
+| Longitud de contexto | 4096 tokens (valor usado en los comandos de servicio y entrenamiento) |
+| Tipos de cuantizacion | QLoRA en entrenamiento (CUDA); q4 en entrenamiento (MLX); el adaptador se distribuye en safetensors sin cuantizar |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA); requiere fusión con el modelo base en punto flotante original |
+| Formato de pesos | safetensors (adaptador LoRA; requiere fusion con el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer híbrido que combina capas de atención completa con capas de atención lineal. Sobre esa base, AReno introduce atención bidireccional en las capas de atención completa, de modo que cada token puede atender a todos los demás de la secuencia, mientras que las capas lineales mantienen su comportamiento causal original. El resultado es un codificador de secuencias completo orientado a puntuar alternativas, no a generar texto. El script `merge_weights.py` fusiona el adaptador con el modelo base y establece `text_config.is_causal=false` en la configuración resultante.
+El modelo parte de Qwen3.5-4B, una arquitectura hibrida que combina capas de atencion completa con capas de atencion lineal. Sobre esa base se aplica un afinado LoRA (rank 16, alpha 32, learning rate 2e-4, contexto maximo de 4096 tokens, 1 epoch en los ejemplos de la model card) mediante el framework AReno. La innovacion clave es el uso de atencion bidireccional en las capas de atencion completa: el modelo no procesa la entrada de forma causal, sino que ve el prompt completo de una vez, lo que encaja con su tarea de puntuar candidatos frente a un estado dado. Las capas lineales mantienen el comportamiento causal original del modelo base.
 
-El entrenamiento se realizó con el framework AReno y su soporte `--bi-attn`, con un adaptador LoRA de rango 16 y alpha 32, tasa de aprendizaje 2e-4, longitud máxima de contexto 4096, tamaño de mini-batch 1 y una época. Se documentan dos configuraciones: CUDA con QLoRA y MLX con cuantización Q4. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La innovación técnica destacable es el uso de atención bidireccional sobre un modelo originalmente causal, junto con la integración de backends CUDA (Triton, FlashInfer) y MLX para servir y entrenar en hardware Apple.
+El entrenamiento se realiza sobre pares de estado y preguntas con candidatos, con el objetivo de producir probabilidades calibradas sobre las opciones. La model card reporta QLoRA sobre CUDA y cuantizacion q4 sobre MLX como opciones de reentrenamiento. No se especifica el volumen de datos de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El despliegue se apoya en SGLang (probado con la version 0.5.23) con backend FlashInfer y `chunked-prefill-size -1`, o bien en el servidor propio de AReno con soporte `--bi-attn` sobre CUDA o MLX.
 
 ## Capacidades
 
-- Puntuación de alternativas: recibe un estado y preguntas con criterios y devuelve probabilidades sobre los candidatos.
-- Preguntas de tipo `choice`: selecciona entre opciones etiquetadas (por ejemplo, horas de salida alternativas).
-- Preguntas de tipo `noul`: responde sí/no con probabilidad calibrada.
-- Preguntas de tipo `score`: asigna una puntuación directa a un candidato.
-- Calibración de probabilidades: la métrica de Calibración reportada es 81,30 en JevBench231.
-- Procesamiento de contexto multi-pregunta: una misma petición puede incluir varias preguntas sobre un mismo estado.
-- Despliegue en CUDA y en Apple Silicon vía MLX.
-- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso.
+- Puntuacion de candidatos: dado un estado y una pregunta de tipo `choice`, devuelve probabilidades sobre hasta 255 opciones.
+- Preguntas de tipo `noul` (si/no): evaluacion binaria de una condicion sobre el estado.
+- Preguntas de tipo `score`: asignacion de una puntuacion directa.
+- Calibracion de probabilidades: la model card reporta una metrica de calibracion de 81,29 en JevBench231.
+- Razonamiento sobre estados textuales: interpreta contexto en lenguaje natural (por ejemplo, horarios y duraciones) para resolver la seleccion.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad nativa; el modelo esta pensado como componente de decision dentro de un sistema mayor.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Capacidades especiales: atencion bidireccional en capas completas, endpoint dedicado `/v1/systemone`, soporte de backend MLX para Mac y CUDA para GPU.
 
 ## Casos de uso
 
-- Selección de horarios y planificación: dado un estado con restricciones temporales (por ejemplo, "la reunión empieza a las 14:30 y el trayecto dura 45 minutos"), el modelo puntúa opciones de salida y devuelve la más probable. Es el ejemplo documentado en la API del modelo.
-- Enrutamiento de decisiones binarias: con preguntas de tipo `noul`, se puede usar para decidir si se cumple una condición (por ejemplo, si un texto satisface un criterio) y obtener una probabilidad calibrada en lugar de una respuesta generada.
-- Clasificación con candidatos definidos: en lugar de un clasificador entrenado ad hoc, se definen las etiquetas como criterios de una pregunta `choice` y el modelo devuelve la distribución sobre ellas.
-- Evaluación de respuestas en pipelines de RL o generación: puntuar candidatos generados por otro modelo para seleccionar el mejor, aprovechando la calibración reportada (81,30).
-- Sistemas de recomendación con restricciones: puntuar un conjunto acotado de ítems frente a un estado del usuario y ordenarlos por probabilidad.
-- Automatización de reglas de negocio: sustituir árboles de decisión por una puntuación probabilística sobre alternativas explícitas, con la ventaja de que las opciones se definen en la propia petición.
-- Despliegue local en Apple Silicon: el soporte MLX permite servir el modelo fusionado en un Mac para prototipos y evaluación sin GPU dedicada.
+- Seleccion de respuestas en pipelines RAG: tras recuperar varios fragmentos o respuestas candidatas, el modelo puntua cada una contra la consulta del usuario y devuelve la mas probable, aprovechando su calibracion reportada.
+- Enrutamiento de decisiones en agentes: dado el estado de una conversacion o de un sistema, el modelo evalua opciones discretas (herramienta A o B, escalar o no escalar) y devuelve probabilidades que el orquestador puede usar con umbrales.
+- Validacion de condiciones en automatizacion: preguntas de tipo `noul` permiten comprobar si un estado cumple una condicion (por ejemplo, si una solicitud cumple los requisitos) sin generar texto libre.
+- Clasificacion con candidatos acotados: cualquier tarea de clasificacion se puede formular como pregunta `choice` con las etiquetas como opciones, con hasta 255 alternativas por consulta.
+- Puntuacion de calidad o relevancia: preguntas de tipo `score` para ordenar resultados de busqueda, respuestas generadas o candidatos en un sistema de recomendacion.
+- Evaluacion y anotacion asistida: uso como juez automatico de respuestas en experimentos de investigacion, con probabilidades calibradas en lugar de etiquetas duras.
+- Despliegue en estaciones Mac: el backend MLX permite ejecutar el modelo fusionado en hardware Apple Silicon para prototipado local sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre JevBench231 (231 tareas públicas, CLI oficial, temperatura 1, sin posprocesado de probabilidades):
+Resultados reportados en la model card sobre JevBench231 (231 tareas publicas, CLI oficial, SGLang FlashInfer, protocolo de etiquetas por defecto, temperatura 1):
 
-| Backend | Aciertos | Precisión | Intelligence | Calibration | Capability |
-|---|---:|---:|---:|---:|---:|
-| Triton | 187/231 | 80,95 % | 55,02 | 81,30 | 68,16 |
-| FlashInfer | 189/231 | 81,82 % | 55,66 | 80,61 | 68,14 |
+| Metrica | Valor |
+|---|---|
+| Aciertos | 190/231 |
+| Precision | 82,25% |
+| Capability | 69,05 |
+| Intelligence | 56,80 |
+| Calibration | 81,29 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con modelos similares en la model card.
+La model card indica que la puntuacion Capability O1S publica se calculo a partir de las predicciones y que la comparativa con modelos abiertos de clase 4B procede de la tabla Capability de la pagina de JevBench (v1.8.15, 17 de noviembre de 2026). No se proporcionan resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El modelo base es de 4B parámetros; en bfloat16 requiere del orden de 8 GB solo para pesos, más memoria para el contexto de 4096 tokens y el backend de atención.
-- GPU recomendadas: no se especifican modelos concretos. La configuración probada usa SGLang 0.5.23 con backend FlashInfer y `--chunked-prefill-size -1`.
-- Compatibilidad con GPU de consumo: no confirmada en la documentación; un modelo de 4B en bfloat16 es viable en GPUs con 12-16 GB de VRAM, pero no hay datos oficiales de prueba.
-- Apple Silicon: soporte MLX documentado tanto para servir (`areno serve --backend mlx`) como para entrenar (`areno train --backend mlx --q4`).
-- Opciones de despliegue: SGLang (`sglang serve`), AReno (`areno serve`) con backends CUDA y MLX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; con pesos en bfloat16 un modelo de 4B requiere del orden de 8-10 GB, y en cuantizacion de 4 bits alrededor de 3-4 GB, aunque estas cifras son estimaciones generales y no datos publicados por el autor.
+- GPU recomendadas: no se especifican modelos concretos; la model card solo indica backend CUDA con SGLang y FlashInfer.
+- Compatibilidad con GPU de consumo: probable en GPUs con suficiente VRAM para un modelo de 4B, pero no confirmado por el autor.
+- Opciones de despliegue: SGLang (`sglang serve` con `--attention-backend flashinfer`), servidor AReno (`areno serve --sgl-jev --bi-attn`) con backend CUDA o MLX.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La model card no incluye comparaciones con otros modelos de decisión ni con el modelo base Qwen3.5-4B en la misma tarea. Como referencia estructural, el propio Qwen3.5-4B es el modelo del que deriva, pero no se han publicado métricas comparativas entre ambos.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Benchmarks comparables |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Benchmark reportado |
 |---|---|---|---|---|---|
-| AReno-Jev-4B | 4B (base) + LoRA | 4096 | Apache 2.0 | safetensors (adaptador) | JevBench231: 80,95-81,82 % |
-| Qwen3.5-4B | 4B | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de decisión | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AReno-Jev-4B | 4B | 4096 | Decision model (LoRA sobre Qwen3.5-4B) | Apache 2.0 | JevBench231: 82,25% precision, Capability 69,05 |
+| Qwen3.5-4B (base) | 4B | no disponible | LLM generativo | no disponible en la informacion | no disponible |
+| Otros modelos abiertos de clase 4B en JevBench | 4B | no disponible | no disponible | no disponible | Referenciados en la tabla Capability de JevBench, sin cifras concretas en la informacion |
+
+La model card menciona una comparativa grafica con modelos abiertos de clase 4B del ranking de JevBench, pero no se incluyen los valores numericos de esos competidores en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni respuestas abiertas; solo puntúa candidatos predefinidos en la petición.
-- Requiere fusión previa: el repositorio contiene únicamente el adaptador LoRA; es imprescindible descargar Qwen3.5-4B y ejecutar `merge_weights.py` con el modelo base en punto flotante original antes de servir.
-- Dependencia de AReno: el servicio con `areno serve` requiere instalar el framework con soporte `--bi-attn` (PR 686), lo que añade una dependencia no estándar.
-- Contexto limitado a 4096 tokens en la configuración documentada; estados o preguntas más largos pueden truncarse.
-- Idiomas soportados no documentados; no hay garantía de comportamiento multilingüe más allá del que herede el modelo base.
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen3.5-4B, puede heredar los sesgos de su dataset de entrenamiento, no especificado.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero la calibración reportada (81,30) no es perfecta; las probabilidades pueden estar mal calibradas fuera de la distribución de JevBench.
-- Resultados medidos solo en tareas públicas de JevBench231; el rendimiento en dominios distintos no está validado.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-4B, no indicada en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
+- No es un modelo generativo: solo devuelve probabilidades sobre candidatos; no puede producir texto libre ni mantener conversaciones.
+- Requiere fusion previa con el modelo base Qwen3.5-4B; el repositorio solo contiene el adaptador LoRA.
+- El contexto maximo documentado es de 4096 tokens, insuficiente para documentos largos.
+- La atencion bidireccional obliga a fijar `text_config.is_causal=false`; usar la configuracion por defecto puede producir resultados incorrectos.
+- El limite de 255 opciones en `choice` depende de un tokenizer compatible; superarlo puede fallar.
+- No se declaran idiomas soportados, por lo que el rendimiento fuera del ingles es incierto.
+- El ecosistema AReno y el benchmark JevBench son de nicho y poco contrastados; las metricas reportadas no son comparables con benchmarks estandar.
+- Riesgo de alucinacion y sesgos: no documentados por el autor; al ser un modelo de scoring, el riesgo se traslada a probabilidades mal calibradas en dominios fuera de la distribucion de entrenamiento.
+- Uso comercial permitido por la licencia Apache 2.0, pero conviene verificar la licencia del modelo base Qwen3.5-4B antes de desplegar en produccion.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AsystemAReno/AReno-Jev-4B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo en Hugging Face: https://huggingface.co/AsystemAReno/AReno-Jev-4B
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
 - Framework AReno: https://github.com/inclusionAI/AReno
-- Implementación de atención bidireccional (PR 686): https://github.com/inclusionAI/AReno/pull/686
+- Pagina de JevBench: https://benchmarkheaven.com/jev-models

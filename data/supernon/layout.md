@@ -2,84 +2,88 @@
 
 ## Resumen
 
-LayOut-VLA es un conjunto de checkpoints del modelo pi0.5 (familia openpi, implementada en JAX/Orbax) publicados por el usuario supernon en Hugging Face bajo el identificador `supernon/layout`. No se trata de un modelo entrenado desde cero, sino de pesos derivados del proyecto LayOut-VLA orientados a tareas de manipulación robótica sobre el benchmark LIBERO. El repositorio contiene tres variantes entrenadas hasta el paso 29999: una línea base LIBERO, una variante "mixed" con profundidad ground-truth (GT depth) y una variante "mixed" con profundidad estimada por DA3.
+LayOut-VLA es un proyecto que publica checkpoints del modelo pi0.5 (de la familia openpi, implementado en JAX/orbax) entrenados para tareas de manipulacion robotica visuo-linguistica (VLA, vision-language-action). El repositorio, alojado bajo el identificador supernon/layout, contiene multiples variantes de un mismo pipeline de entrenamiento sobre el benchmark LIBERO y sobre escenas oficiales de doble caja, lo que permite comparar configuraciones de datos de profundidad, perdidas auxiliares y prompts de lenguaje.
 
-El modelo pertenece a la categoría de Vision-Language-Action (VLA): recibe observaciones visuales y texto de instrucción y emite acciones motoras, por lo que su uso previsto es el control de robots manipuladores en entornos simulados o reales, no la generación de texto convencional. La arquitectura subyacente es la de pi0.5 de openpi, aunque la model card no detalla hiperparámetros, tamaño de parámetros ni longitud de contexto, y el repositorio no incluye información sobre licencia, idiomas o pipeline.
+El modelo subyacente es pi0.5, un modelo de accion visuo-linguistico que combina un backbone de vision-lenguaje con un cabezal de generacion de acciones, entrenado sobre datos de demostraciones roboticas. Los checkpoints publicados corresponden a distintos experimentos del proyecto LayOut-VLA, con rutas que replican el arbol local de checkpoints y que incluyen pesos de inferencia, estado completo de entrenamiento y estadisticas de normalizacion.
 
-La relevancia de esta publicación es acotada: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, sin model card técnica más allá de una tabla de rutas de checkpoints. Resulta útil únicamente para quienes quieran reproducir o comparar las variantes de LayOut-VLA sobre LIBERO, y no debe considerarse un modelo listo para producción ni para uso general.
+La relevancia de esta publicacion es fundamentalmente de investigacion: expone variantes comparables de un mismo modelo para estudiar el efecto de la profundidad (GT vs. DA3), de perdidas auxiliares sobre caracteristicas futuras y del tipo de prompt (lenguaje solo vs. layout) en el rendimiento sobre tareas de manipulacion. El repositorio es grande (316.2 GB) y no incluye model card con especificaciones tecnicas detalladas, licencia ni idiomas declarados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | pi0.5 (openpi, JAX/Orbax); VLA, detalles internos no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | pi0.5 (openpi), modelo vision-language-action; implementacion en JAX/orbax |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (se distribuyen pesos en formato Orbax, no cuantizados) |
-| Idiomas soportados | no disponible (el modelo opera sobre instrucciones de tarea, presumiblemente en inglés, sin confirmación) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | Orbax (JAX): directorios `params/`, `train_state/` y `assets/` |
+| Formato de pesos | JAX/orbax (`params/`, `train_state/`, `assets/`) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que los checkpoints provienen de pi0.5 dentro del proyecto openpi, implementado en JAX y serializado con Orbax. No se especifican el número de capas, la dimensión oculta, el mecanismo de atención ni el codificador visual empleado; tampoco se detalla si pi0.5 incorpora componentes de difusión o de flujo para la cabeza de acciones, algo habitual en la familia pi0, pero que aquí no se confirma. La estructura de cada checkpoint incluye `params/` con los pesos de inferencia, `train_state/` con el estado completo del optimizador y EMA para reanudar el entrenamiento, y `assets/` con estadísticas de normalización.
+El modelo base es pi0.5 de la familia openpi, un modelo de accion visuo-linguistico que procesa observaciones visuales e instrucciones de lenguaje para producir acciones de robot. La implementacion publicada esta en JAX/orbax, con checkpoints que separan pesos de inferencia (`params/`), estado completo de optimizador y EMA para reanudar entrenamiento (`train_state/`) y estadisticas de normalizacion (`assets/`).
 
-En cuanto a los datos, la nomenclatura de las rutas sugiere entrenamiento sobre el benchmark LIBERO con tres configuraciones: una línea base (`baseline`), una variante "mixed" que combina datos y utiliza profundidad ground-truth (`mixed_gt`) y una variante "mixed" con profundidad estimada por DA3 (`mixed_da3`). Las tres alcanzan el paso 29999, lo que indica una longitud de entrenamiento idéntica y facilita la comparación controlada entre ellas. No se documentan el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por preferencias; en el ámbito VLA lo habitual es el aprendizaje por imitación, pero no se confirma.
+Los checkpoints corresponden a varios experimentos del proyecto LayOut-VLA. Se incluyen un baseline sobre LIBERO (paso 29999), variantes con layout mixto usando profundidad GT y profundidad DA3 (paso 29999), una variante con perdida auxiliar sobre caracteristicas futuras (batch 8, paso 29999), una variante con ambas perdidas auxiliares y batch 32 (pausada a mitad de entrenamiento en el paso 16000), y dos variantes sobre 20 escenas oficiales de doble caja con prompt de lenguaje solo o con layout mas perdida auxiliar de layout (paso 42204, 2 epocas). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Control visomotor para manipulación robótica: el modelo genera acciones a partir de observaciones visuales e instrucciones de tarea, en el marco del benchmark LIBERO.
-- Procesamiento de profundidad: dos de las variantes incorporan información de profundidad, una con ground-truth y otra con estimación DA3, lo que permite evaluar el impacto de la profundidad estimada frente a la perfecta.
-- Ejecución de políticas entrenadas: los checkpoints están pensados para inferencia directa con el stack openpi, no para fine-tuning genérico.
-- Reanudación de entrenamiento: la inclusión de `train_state/` permite continuar el entrenamiento desde el paso 29999 con el estado del optimizador y EMA.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, generación de texto libre, matemáticas, código, visión general, audio ni modo "thinking".
+- Generacion de acciones de robot a partir de observaciones visuales e instrucciones de lenguaje (modelo VLA).
+- Procesamiento de profundidad como entrada o como senal auxiliar, segun la variante (GT o DA3).
+- Soporte de prompts de lenguaje y de representaciones de layout, segun la variante.
+- Entrenamiento con perdidas auxiliares sobre caracteristicas futuras y sobre layout.
+- Reanudacion de entrenamiento gracias a los estados completos de optimizador y EMA.
+- Evaluacion sobre el benchmark LIBERO y sobre escenas oficiales de doble caja.
+- Capacidades multilingues: no disponible.
+- Tool calling, agentes, thinking mode, vision general, audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reproducción de resultados LIBERO: cargar los tres checkpoints y evaluar la tasa de éxito en las tareas de manipulación de LIBERO para verificar las cifras del proyecto LayOut-VLA, usando `params/` y `assets/` con el pipeline de openpi.
-- Comparación de profundidad GT frente a DA3: ejecutar `mixed_gt` y `mixed_da3` sobre el mismo conjunto de episodios para cuantificar la degradación que introduce la profundidad estimada en la política aprendida.
-- Ablación de mezcla de datos: contrastar `baseline` con `mixed_gt` para aislar el efecto de la estrategia "mixed" en el entrenamiento, manteniendo constante el paso (29999) y el resto de la receta.
-- Reanudación de entrenamiento en investigación: partir de `train_state/` para extender el entrenamiento más allá del paso 29999, por ejemplo con nuevos datos o con ajuste fino sobre tareas específicas.
-- Base para transferencia a un robot real: usar los pesos como inicialización para ajuste con datos propios de un manipulador, siempre que se respete el formato Orbax y el stack JAX de openpi.
-- Docencia y divulgación: servir de ejemplo práctico de un pipeline VLA completo en JAX, desde la normalización (`assets/`) hasta la inferencia con `params/`, en cursos de robótica o aprendizaje por imitación.
+- Investigacion en manipulacion robotica sobre LIBERO: las variantes baseline y layout permiten comparar el efecto de anadir informacion de layout en el mismo pipeline y paso de entrenamiento.
+- Estudio del efecto de la profundidad: las variantes con profundidad GT y DA3 permiten aislar el impacto de la fuente de profundidad en el rendimiento del modelo.
+- Ablacion de perdidas auxiliares: las variantes con perdida auxiliar sobre caracteristicas futuras y sobre layout facilitan medir la contribucion de cada termino de la funcion de perdida.
+- Reanudacion de experimentos: el estado completo de entrenamiento permite continuar runs pausados, como la variante both_aux_bs32 detenida en el paso 16000.
+- Evaluacion en escenas de doble caja: las dos variantes sobre 20 escenas oficiales permiten comparar prompt de lenguaje solo frente a layout mas perdida auxiliar de layout.
+- Reproducibilidad de experimentos: la estructura de rutas que replica el arbol local de checkpoints facilita la trazabilidad entre runs y pasos de entrenamiento.
+- Analisis de escalado de batch: la diferencia entre batch 8 y batch 32 en las variantes con perdidas auxiliares permite estudiar el efecto del tamano de batch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo enumera rutas de checkpoints y pasos de entrenamiento; no incluye tasas de éxito en LIBERO ni comparaciones numéricas entre las variantes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el número de parámetros de pi0.5 en esta publicación.
-- GPU recomendadas: no disponible; el stack openpi en JAX suele ejecutarse en GPUs NVIDIA con CUDA y, en muchos casos, en TPU, pero no se confirma para estos checkpoints.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamaño real del modelo, que no se documenta.
-- Opciones de despliegue: inferencia mediante openpi (JAX/Orbax). No se distribuyen pesos en GGUF ni safetensors, por lo que llama.cpp, Ollama o vLLM no son aplicables directamente sin conversión.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (no se especifica el numero de parametros del modelo).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la implementacion es JAX/orbax, por lo que el despliegue requiere el stack de openpi en JAX; no se indican integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
+- Almacenamiento: el repositorio ocupa 316.2 GB, por lo que se requiere espacio en disco significativo para descargar todos los checkpoints.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LayOut-VLA (este) | no disponible | no disponible | no disponible | Orbax (JAX) | Hugging Face, 0 descargas |
-| pi0.5 (openpi original) | no disponible en esta ficha | no disponible | no disponible | Orbax (JAX) | Repositorio openpi |
-| Otras variantes LayOut-VLA | no disponible | no disponible | no disponible | Orbax (JAX) | Mismo repositorio |
+| LayOut-VLA (este repo) | no disponible | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
+| pi0.5 (openpi) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion |
+| Alternativas VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparación cuantitativa con alternativas VLA como OpenVLA, RT-2 o π0, ya que la publicación no aporta parámetros, contexto ni resultados de benchmarks.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con otros modelos VLA.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no hay información sobre parámetros, contexto, datos de entrenamiento ni evaluación, lo que impide valorar su calidad de forma independiente.
-- Licencia no especificada: no puede asumirse uso comercial; debe contactarse con el autor o consultarse el repositorio original de openpi antes de cualquier despliegue.
-- Riesgo de alucinación y fallos de política: como todo modelo VLA entrenado por imitación, puede generar acciones fuera de distribución ante observaciones novedosas; no se documentan medidas de seguridad.
-- Sesgos desconocidos: al no detallarse la composición del dataset, no es posible evaluar sesgos visuales, de objeto o de entorno.
-- Especialización estrecha: los checkpoints están entrenados para LIBERO y tareas de manipulación; no deben usarse como modelo de propósito general.
-- Formato Orbax: requiere el stack JAX/openpi y no es directamente compatible con herramientas de inferencia habituales (vLLM, llama.cpp, Ollama).
-- Estado de publicación: cero descargas y cero likes, creado y actualizado el mismo día (2026-11-06), sin señales de validación por la comunidad.
-- Idiomas no confirmados: no se especifica en qué idioma se proporcionan las instrucciones de tarea.
+- La model card no declara licencia, lo que impide determinar si el uso comercial esta permitido.
+- No se especifican idiomas soportados ni capacidades multilingues.
+- No se publican resultados de benchmarks ni metricas de rendimiento en la informacion disponible.
+- El repositorio contiene checkpoints de multiples experimentos, algunos pausados a mitad de entrenamiento (both_aux_bs32 en el paso 16000), por lo que no todas las variantes estan completamente entrenadas.
+- El modelo esta orientado a investigacion en manipulacion robotica; su uso en produccion requeriria validacion adicional no documentada.
+- El tamano del repositorio (316.2 GB) y el formato JAX/orbax limitan su uso a entornos con infraestructura adecuada.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
+- No se documentan limitaciones de contexto ni restricciones de uso mas alla de la ausencia de licencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/supernon/layout
-- Repositorio openpi (referenciado en la model card): no se proporciona URL en la información disponible
-- Proyecto LayOut-VLA: no se proporciona URL en la información disponible
-- Paper o blog asociado: no disponible
+- Repositorio openpi (referenciado en la model card): no disponible como enlace directo en la informacion proporcionada
+- Paper, blog, repositorio o demo del proyecto LayOut-VLA: no disponible en la informacion proporcionada

@@ -2,97 +2,106 @@
 
 ## Resumen
 
-muaalem-fastconformer-base-v1-litert-opt es un conjunto de exportaciones optimizadas en formato LiteRT (`.tflite`) del modelo de reconocimiento automatico del habla (ASR) obadx/muaalem-fastconformer-base-v1, especializado en recitacion del Coran en arabe. Lo publica el usuario Abdelkareem y su proposito es ofrecer variantes listas para desplegar en dispositivos moviles y navegador con latencia reducida, manteniendo la precision del modelo original.
+Muaalem FastConformer base v1 en formato LiteRT es una exportación optimizada del modelo de reconocimiento automático de habla (ASR) `obadx/muaalem-fastconformer-base-v1`, especializado en recitación coránica en árabe. Lo publica el usuario Abdelkareem y deriva del trabajo original de obadx, que entrena un FastConformer para transcribir recitación del Corán a nivel de fonemas. Esta variante conserva únicamente la cabeza de fonemas del modelo original y se distribuye como ficheros TFLite (`.tflite`) listos para inferencia en streaming sobre LiteRT, con variantes INT8 e INT4.
 
-El modelo base emplea una arquitectura FastConformer (familia Conformer con atencion y convoluciones) orientada a inferencia en streaming, con una cabeza de salida que produce fonemas. Sobre esa base, este repositorio aplica optimizaciones de grafo: sustitucion de convoluciones identidad por operaciones GATHER en INT16, fusion de particiones XNNPACK, eliminacion de transposiciones no operativas y cuantizacion INT8 e INT4 de los pesos del encoder.
+El modelo resuelve un problema muy concreto: la verificación y transcripción fonética de recitación coránica en dispositivos con recursos limitados, incluyendo CPU ARM64 y móviles. La arquitectura subyacente es un FastConformer (transformer convolucional con atención, familia NeMo) adaptado a streaming mediante cachés de atención y convolución que se realimentan entre fragmentos de 57 frames mel. El resultado es un encoder de unos 118 MB en INT8 que procesa chunks de audio de forma incremental.
 
-La relevancia actual reside en que demuestra un flujo de despliegue edge para ASR arabe coranico: los ficheros van desde 151 KB (procesador) hasta 110 MB (encoder INT8) o 60 MB (encoder INT4), con contratos de entrada/salida documentados y metricas de velocidad medidas en Chrome WASM y Android. La licencia Apache 2.0 facilita su integracion en productos.
+La relevancia actual reside en la combinación de un modelo de dominio muy específico con un formato de despliegue ligero (LiteRT/TFLite) y una verificación de paridad bit a bit frente a la exportación original. El autor documenta métricas de PER sobre QDAT (5,92 % greedy, 5,78 % beam-30) y tiempos de 6,76 ms por chunk en un Snapdragon X2 Elite, lo que lo hace viable para aplicaciones móviles de enseñanza y corrección de recitación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (encoder Conformer optimizado para streaming) exportado a LiteRT |
-| Parametros totales | no disponible |
+| Arquitectura | FastConformer (encoder transformer convolucional con atención, familia NeMo), exportado a LiteRT/TFLite para streaming |
+| Parametros totales | no disponible (el encoder INT8 ocupa 118.438.272 bytes; el modelo base no publica recuento en la información disponible) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de streaming por tramas) |
-| Tipos de cuantizacion | float32 (procesador), INT8 (encoder), INT4 (encoder) |
-| Idiomas soportados | arabe (recitacion coranica) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT / TFLite (`.tflite`) |
+| Longitud de contexto | no disponible; procesa chunks de 57 frames mel en streaming con cachés de atención y convolución |
+| Tipos de cuantizacion | INT8 (verificado con paridad frente al original), INT4 (variantes `*_int4.tflite`, sin paridad garantizada), proyección de entrada FP32 en el export INT8 |
+| Idiomas soportados | árabe (recitación coránica); no se detallan otros idiomas |
+| Licencia | QML-1.0 (Quran Muaalem License 1.0), licencia `other` con condiciones específicas |
+| Formato de pesos | TFLite (LiteRT); ficheros de encoder y un procesador `processor_step4_f32.tflite` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un FastConformer, variante de Conformer que combina atencion multi-cabeza con convoluciones depthwise y reduccion de la resolucion temporal para abaratar el coste en secuencias largas. Esta disenado para ASR en streaming y produce una secuencia de fonemas como salida (cabeza `phonemes`). El repositorio no documenta el numero de parametros, los datos de entrenamiento ni si hubo etapas de ajuste supervisado adicionales; solo se indica que deriva del modelo obadx/muaalem-fastconformer-base-v1.
+El modelo base es un FastConformer, una variante de Conformer que reduce el coste computacional mediante subsampling y atención eficiente, orientada a ASR. La exportación LiteRT mantiene el encoder con 17 capas y añade un mecanismo de streaming basado en cachés: cada paso consume un chunk de 57 frames mel y devuelve logits de fonemas, longitud codificada y tensores de caché que deben realimentarse en orden y reiniciarse entre grabaciones. Las variantes KV reutilizan claves y valores ya proyectados en lugar de recalcular los 78 frames de historial en cada paso de 13 frames, y la variante "unstacked" evita concatenar las salidas de caché de las 17 capas.
 
-Las innovaciones tecnicas documentadas son de optimizacion de inferencia, no de entrenamiento. El procesador `processor_step4_f32.tflite` sustituye una convolucion identidad de 512x512 (1,05 MB) por una operacion GATHER indexada en INT16, con resultado bit-exacto y entre 3,3 y 3,9 veces mas rapido. Los encoders INT8 e INT4 implementan un contrato de cache KV real (5 entradas / 6 salidas) con una unica particion XNNPACK, reducen las MAC FLOPs de 4,27 a 2,86 GFLOPs (un 33 %) y eliminan 136 transposiciones no operativas en las variantes drop-in.
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; el modelo original se entrenó para predicción de fonemas sobre recitación coránica. La innovación técnica destacable de esta exportación es la verificación de paridad: el procesador optimizado iguala bit a bit las features mel originales y los tres encoders INT8 corregidos igualan bit a bit los logits de fonemas del INT8 original sobre 2.928 chunks, con transcripciones idénticas en 159/159 grabaciones de QDAT. La revisión `fd81ccc` corrigió 19 transcripciones greedy y 13 beam-30 respecto al INT8 previo.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en arabe centrado en recitacion coranica, con salida en forma de secuencia de fonemas.
-- Inferencia en streaming mediante cache KV explicita, adecuada para audio continuo por tramas.
-- Variantes drop-in (4 entradas / 5 salidas) para reemplazar directamente el modelo original sin cambiar el contrato de integracion.
-- Variantes con cache KV real (5 entradas / 6 salidas) para decodificacion incremental mas eficiente.
-- Ejecucion en navegador (Chrome WASM) y en Android mediante XNNPACK.
-- No se documentan capacidades de tool calling, agentes, vision, audio multimodal ni modo de razonamiento extendido.
+- Reconocimiento de fonemas de recitación coránica en árabe a partir de audio mel.
+- Inferencia en streaming por chunks de 57 frames con gestión explícita de cachés.
+- Decodificación greedy y beam-30 (sin modelo de lenguaje en la variante documentada).
+- Salida de logits de fonemas y longitud codificada, adecuada para pipelines de verificación fonética.
+- Variantes INT8 e INT4 para distintos compromisos de tamaño y precisión.
+- No soporta tool calling, agentes, visión, audio general ni modo thinking; es un ASR de dominio específico.
+- Capacidades multilingües: solo árabe coránico según la información disponible.
 
 ## Casos de uso
 
-- Aplicaciones moviles de correccion de recitacion: el encoder INT4 de 60 MB permite incluir el modelo en una app Android y evaluar la pronunciacion de fonemas en tiempo real con un consumo de memoria reducido en 110 MB respecto a INT8.
-- Herramienta web de practica de recitacion: el encoder INT8 con 1,48x de aceleracion en Chrome WASM 4T permite ejecutar la inferencia en el navegador sin servidor, usando el procesador de 151 KB como preprocesado.
-- Verificacion automatizada en plataformas de aprendizaje del Coran: el modelo compara la secuencia de fonemas producida con la esperada para detectar errores de articulacion, con una tasa de error de fonemas del 0,0000 % en las 10 suras de prueba para INT8.
-- Transcripcion por lotes de grabaciones de recitacion en servidores modestos: la variante drop-in INT8 mantiene el contrato original y reduce operaciones, lo que simplifica la sustitucion en pipelines existentes.
-- Investigacion en ASR de arabe clasico: sirve como linea base reproducible en LiteRT para comparar tecnicas de cuantizacion y optimizacion de grafos sobre un modelo FastConformer.
-- Despliegue embebido con presupuesto de almacenamiento ajustado: el encoder INT4 de 60 MB cabe en dispositivos con poca flash y alcanza 38x tiempo real (13,66 ms minimo) en un SoC Android SM6650.
-- Prototipado rapido de interfaces de voz offline: la combinacion procesador + encoder INT8 (110 MB) ofrece un paquete completo sin dependencias de red.
+- Aplicación móvil de corrección de recitación: el encoder INT8 de 118 MB y 6,76 ms por chunk en Snapdragon X2 Elite permite retroalimentación fonética en tiempo real en un teléfono, comparando la secuencia de fonemas producida con la referencia.
+- Verificación de memorización (hifz): integrado en una app de estudio, el modelo transcribe la recitación del alumno por fragmentos y detecta desviaciones fonéticas respecto al texto esperado, gracias a la decodificación por chunks con cachés.
+- Herramientas de escritorio en Linux ARM64: la variante unstacked INT8 fue la más rápida en la prueba de CPU Linux, adecuada para aplicaciones de escritorio o Raspberry Pi con LiteRT.
+- Evaluación automática de calidad de recitación en plataformas educativas: el PER de 5,78 % con beam-30 sobre QDAT ofrece una base cuantitativa para puntuar grabaciones y priorizar revisión humana.
+- Investigación en ASR de dominio específico: el modelo sirve como referencia reproducible para estudiar streaming con FastConformer y comparar estrategias de caché (dropin, KV, unstacked).
+- Despliegue embebido sin GPU: al ser TFLite con XNNPACK, puede ejecutarse en entornos sin acelerador dedicado, útil para dispositivos de bajo consumo en aulas o kioscos.
+- Pipeline de anotación fonética de corpus coránicos: la salida de logits y longitud permite generar alineamientos fonéticos para datasets de investigación.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son de eficiencia y de tasa de error de fonemas (PER) sobre 10 suras no vistas de Juz Amma (3.799 fonemas de referencia):
+Resultados sobre el split de entrenamiento completo de QDAT (159 grabaciones, 9.241 fonemas de referencia), según la model card:
 
-| Variante | Tamano | PER | Aceleracion | Notas |
-|---|---:|---:|---|---|
-| `processor_step4_f32` | 151 KB | bit-exacto | 3,3x-3,9x | Sustituye conv identidad 512x512 por GATHER INT16 |
-| `encoder_step4_kv_int8` | 110,0 MB | 0,0000 % (0/3.799) | 1,48x Chrome WASM 4T; 2,13x Android SM6650 4T | Recomendado por defecto; 1 particion XNNPACK; -33 % MAC FLOPs |
-| `encoder_step4_kv_int4` | 60,0 MB | 0,158 % (6/3.799) | 13,66 ms minimo (38x tiempo real) en SM6650 | Modo Lite opcional; -110 MB de RAM movil |
-| `encoder_step4_dropin_int8` | 110,1 MB | no disponible | no disponible | -889 operaciones, 136 transposiciones eliminadas |
-| `encoder_step4_dropin_int4` | 60,1 MB | no disponible | no disponible | Version drop-in 2x mas pequena |
+| Decodificador | PER medio | PER micro | Ediciones vs referencia |
+|---|---:|---:|---:|
+| Greedy | 5,92 % | 5,72 % | 529 |
+| Beam-30, sin modelo de lenguaje | 5,78 % | 5,59 % | 517 |
 
-No se han publicado resultados de benchmarks estandar (WER, MMLU, etc.) en la informacion disponible.
+Rendimiento preliminar en un hilo XNNPACK sobre Snapdragon X2 Elite (mediana en caliente, incluyendo handoff de caché, tres grabaciones de QDAT, cinco repeticiones intercaladas, modo ahorro de energía):
+
+| Encoder | Tiempo por chunk |
+|---|---:|
+| Unstacked INT8 | 6,76 ms |
+| Original INT8 | 9,35 ms (1,38× más lento) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, por no ser aplicables a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el encoder INT8 ocupa 110 MB en disco y el INT4 60 MB; el INT4 ahorra unos 110 MB de RAM movil respecto al INT8 segun la model card.
-- GPU recomendadas: no se especifican; el modelo esta pensado para CPU con XNNPACK y para WebAssembly en navegador.
-- Cabe en GPU de consumo: el modelo es lo bastante pequeno para cualquier GPU moderna, aunque las metricas publicadas son de CPU (Android SM6650) y WASM, no de GPU.
-- Opciones de despliegue: LiteRT / TFLite Interpreter con delegado XNNPACK, Chrome WASM con 4 hilos, Android con 4 hilos.
-- Latencia y throughput: 13,66 ms minimo por paso en Android SM6650 con INT4 (38x tiempo real); aceleracion de 2,13x (INT8, Android) y 1,48x (INT8, Chrome WASM 4T) frente a la referencia.
+- VRAM estimada: no aplica en el caso típico; el encoder INT8 ocupa unos 118 MB en disco y puede ejecutarse en CPU. En GPU, el consumo de memoria sería del orden de cientos de MB, pero no se documenta.
+- GPU recomendadas: no disponible; el modelo está orientado a CPU con XNNPACK y a LiteRT en dispositivos móviles.
+- Cabe en GPU consumer: sí, por tamaño, aunque la información disponible no documenta despliegue en GPU.
+- Opciones de despliegue: LiteRT/TFLite con XNNPACK; el runtime de streaming está en el PR #52 del repositorio `obadx/quran-muaalem`.
+- Latencia y throughput: 6,76 ms por chunk de 57 frames en Snapdragon X2 Elite con un hilo (mediana en caliente, no latencia extremo a extremo); no se documentan cifras para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / streaming | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| muaalem-fastconformer-base-v1-litert-opt (INT8) | no disponible | streaming | PER 0,0000 % en 10 suras de prueba | Apache 2.0 | Hugging Face (LiteRT) |
-| obadx/muaalem-fastconformer-base-v1 | no disponible | streaming | referencia del anterior | no disponible | Hugging Face |
-| Whisper (variantes pequenas) | 39M-244M | 30 s de audio | no comparable en arabe coranico | MIT | Hugging Face, multiples formatos |
-| Wav2Vec2 / MMS arabe | no disponible | audio completo | no disponible | Apache 2.0 / CC-BY-NC | Hugging Face |
+| Muaalem FastConformer base v1 LiteRT (este) | no disponible (encoder INT8 ~118 MB) | streaming por chunks de 57 frames | PER 5,78 % (beam-30) en QDAT | QML-1.0 | Hugging Face, TFLite |
+| obadx/muaalem-fastconformer-base-v1 (original) | no disponible | no disponible; exportaciones LiteRT derivadas | referencia de paridad del export | no disponible en la información | Hugging Face |
+| Otros ASR árabes genéricos (p. ej. Whisper) | no disponible en la información | no streaming nativo | no comparable directamente (dominio general, no fonemas coránicos) | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada; la comparativa se limita a categoria, licencia y disponibilidad.
+No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en arabe coranico; su rendimiento en arabe dialectal o en otros idiomas no esta documentado y probablemente sea deficiente.
-- La salida es una secuencia de fonemas, no texto ortografico; se requiere un paso de conversion posterior para obtener transcripcion legible.
-- Riesgo de alucinacion y errores en audio con ruido, solapamiento de voces o recitacion no estandar; las metricas PER solo cubren 10 suras de Juz Amma.
-- Las variantes drop-in no publican metricas de precision; solo las variantes KV incluyen PER medido.
-- La cuantizacion INT4 introduce un PER del 0,158 %, aceptable para muchas aplicaciones pero no identico al modelo en float.
-- No se documentan sesgos especificos, pero al entrenarse sobre recitacion coranica puede tener un sesgo hacia ese estilo de habla.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base obadx/muaalem-fastconformer-base-v1, que no se detalla en la informacion disponible.
-- El repositorio no incluye pipeline declarado en Hugging Face ni ejemplos de codigo de integracion; el contrato de entradas y salidas debe consultarse en la model card.
+- El propio autor advierte que es un modelo de asistencia y puede cometer errores; no sustituye a un profesor autorizado, ya que el Corán se transmite oralmente (mushafahah).
+- El PER de 5,78 % implica errores fonéticos residuales; no es un modelo de error cero frente al dataset.
+- Las variantes INT4 no están cubiertas por la paridad INT8 y pueden degradar la precisión.
+- Los ficheros INT8 de la revisión `fd81ccc` deben sustituirse aunque los nombres coincidan; usar cachés obsoletas produce transcripciones distintas.
+- Las cachés deben inicializarse a ceros con la forma y dtype correctos, realimentarse en orden y reiniciarse entre grabaciones; un mal uso rompe el streaming.
+- Dominio e idioma muy restringidos: árabe coránico; no es un ASR general ni multilingüe.
+- Licencia QML-1.0 con condiciones estrictas: obligación de mostrar el aviso de forma destacada antes del primer uso y mantenerlo accesible en el menú, About o Help, en árabe y en todos los idiomas de la interfaz; prohibición de publicidad y requisitos de acceso gratuito. Revisar LICENSE y NOTICE antes de uso comercial.
+- Los tiempos de 6,76 ms por chunk son preliminares, en un dispositivo concreto y modo ahorro de energía; no deben extrapolarse a latencia extremo a extremo ni a otras plataformas.
+- No se documentan sesgos específicos más allá de los propios del dominio y del dataset de entrenamiento.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Abdelkareem/muaalem-fastconformer-base-v1-litert-opt
-- Modelo base: https://huggingface.co/obadx/muaalem-fastconformer-base-v1
-- Documentacion de LiteRT: https://ai.google.dev/edge/litert
-- Documentacion de XNNPACK: https://github.com/google/XNNPACK
+- Modelo en Hugging Face: https://huggingface.co/Abdelkareem/muaalem-fastconformer-base-v1-litert-opt
+- Modelo base original: https://huggingface.co/obadx/muaalem-fastconformer-base-v1
+- Vocabulario original: https://huggingface.co/obadx/muaalem-fastconformer-base-v1/resolve/72a26d0765c70f8359b83972d034fbd11022acc8/vocab.json
+- Runtime de streaming (PR #52): https://github.com/obadx/quran-muaalem/pull/52
+- Comentario de comparación con métricas publicadas: https://github.com/obadx/quran-muaalem/pull/52#issuecomment-7637613108
+- Dataset QDAT: https://huggingface.co/datasets/obadx/qdat_bench/tree/8003b22ece41b26ea65e0dd71843e5943686a4fa
+- Test de paridad FastConformer LiteRT: https://github.com/obadx/prepare-quran-dataset/blob/4982f9584ae612717e972addcbd9530b9aefab1c/tests/test_fastconformer_litert_parity.py
+- Licencia QML-1.0: https://huggingface.co/Abdelkareem/muaalem-fastconformer-base-v1-litert-opt/blob/main/LICENSE

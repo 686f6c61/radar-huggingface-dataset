@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "KarthikKB1998/CARD-Qwen3-4B-AudioCaps",
+  "slug": "karthikkb1998-card-qwen3-4b-audiocaps",
+  "author": "KarthikKB1998",
+  "url": "https://huggingface.co/KarthikKB1998/CARD-Qwen3-4B-AudioCaps",
+  "created_at": "2026-09-16T21:42:40.000Z",
+  "updated_at": "2026-12-12T21:40:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-text-to-text",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "audio-captioning",
+    "automated-audio-captioning",
+    "encoder-free",
+    "knowledge-distillation",
+    "lora",
+    "qwen3",
+    "clap",
+    "slt-2026",
+    "audio-text-to-text",
+    "en",
+    "dataset:OpenSound/AudioCaps",
+    "dataset:confit/clotho",
+    "dataset:cvssp/WavCaps",
+    "dataset:Loie/Auto-ACD",
+    "dataset:BAAI/Infinity-Instruct",
+    "base_model:KarthikKB1998/CARD-Qwen3-4B-Phase1",
+    "base_model:finetune:KarthikKB1998/CARD-Qwen3-4B-Phase1",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8373919370,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": "KarthikKB1998/CARD-Qwen3-4B-Phase1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automated Audio Captioning",
+      "dataset": "AudioCaps test",
+      "metric": "CIDEr-D",
+      "value": 55.4
+    },
+    {
+      "task": "Automated Audio Captioning",
+      "dataset": "AudioCaps test",
+      "metric": "SPIDEr",
+      "value": 35.2
+    },
+    {
+      "task": "Automated Audio Captioning",
+      "dataset": "AudioCaps test",
+      "metric": "SPICE",
+      "value": 15.1
+    },
+    {
+      "task": "Automated Audio Captioning",
+      "dataset": "AudioCaps test",
+      "metric": "METEOR",
+      "value": 21.2
+    }
+  ],
+  "sources": []
+}

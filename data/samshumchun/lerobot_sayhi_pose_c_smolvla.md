@@ -2,97 +2,88 @@
 
 ## Resumen
 
-`SamShumChun/lerobot_sayhi_pose_c_smolvla` es una política de visión-lenguaje-acción (VLA) compacta, un fine-tuning del modelo base `lerobot/smolvla_base`, entrenada con la librería LeRobot de Hugging Face. El modelo resuelve el problema de control robótico por imitación: recibe el estado articular y las imágenes de tres cámaras y emite un vector de acción de 6 dimensiones. Su interés radica en que SmolVLA está diseñado explícitamente para desplegarse en hardware de consumo, con un coste computacional reducido frente a VLA de mayor tamaño.
+SmolVLA es un modelo compacto de visión-lenguaje-acción (VLA) desarrollado por Hugging Face dentro del ecosistema LeRobot, diseñado para controlar robots manipuladores a partir de observaciones visuales y un comando de tarea en lenguaje natural. La ficha que nos ocupa, `SamShumChun/lerobot_sayhi_pose_c_smolvla`, es un fine-tuning del modelo base `lerobot/smolvla_base` sobre un conjunto de datos propio de 16 episodios que ejecuta la tarea "sayhi" con un robot de tipo `so_follower`. Con 450 millones de parámetros, es lo bastante pequeño para ejecutarse en hardware de consumo, lo que lo hace accesible para laboratorios con presupuesto limitado.
 
-El checkpoint tiene 450 millones de parámetros (0,45 B) en formato safetensors y un repositorio de 0,9 GB. Está especializado en una única tarea, "SaiHi" (saludar), sobre un robot `so_follower` (SO-100/SO-101 de LeRobot) con una sola cámara frontal declarada en los metadatos, aunque la política consume tres entradas visuales de 256×256. La licencia es Apache 2.0.
+Este checkpoint concreto es un ejemplo de política de imitación entrenada con muy pocos pasos (20 pasos de entrenamiento, batch de 8), lo que sugiere un fine-tuning ligero sobre el modelo base más que un entrenamiento desde cero. Resulta relevante como muestra práctica del flujo de trabajo de LeRobot: grabar un dataset, ajustar una política VLA y desplegarla en un robot real con `lerobot-rollout`. No obstante, la ausencia de resultados de evaluación publicados limita seriamente cualquier afirmación sobre su fiabilidad en producción.
 
-Se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, publicado el 10 de diciembre de 2026. Es relevante como ejemplo reproducible del flujo de fine-tuning de SmolVLA con LeRobot 0.6.2 y como punto de partida para quien quiera adaptar una política VLA pequeña a un robot de bajo coste.
+La información disponible sobre este checkpoint es escasa y proviene casi exclusivamente de su model card y de los metadatos de Hugging Face; no hay documentación adicional, paper propio ni benchmarks publicados por el autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en SmolVLA; transformer multimodal con política de imitación |
-| Parametros totales | 450.046.176 (0,45 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (política de control, no modelo de lenguaje conversacional) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica; la tarea se etiqueta como "SaiHi") |
+| Arquitectura | VLA (visión-lenguaje-acción) basada en SmolVLA; detalles internos no disponibles |
+| Parámetros totales | 450.046.176 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | lerobot/smolvla_base |
-| Libreria | lerobot |
-| Tipo de robot | so_follower |
-| Camaras | front (metadatos); entradas visuales camera1, camera2, camera3 |
-| Entrada de estado | observation.state, shape (6,) |
-| Entrada visual | observation.images.camera1/2/3, shape (3, 256, 256) |
-| Salida | action, shape (6,) |
-| Tamano del repositorio | 0,9 GB |
-| Dataset de entrenamiento | SamShumChun/lerobot_sayhi_dataset_a_20261114_124837 |
-| Episodios / frames | 30 episodios, 13.017 frames a 30 FPS |
-| Pasos de entrenamiento | 20.000 |
-| Batch size | 8 |
-| Optimizador | AdamW |
-| Learning rate | 0,0001 |
-| Semilla | 1000 |
-| Version de LeRobot | 0.6.2 |
+| Tipo de robot | `so_follower` |
+| Cámaras | `front` (la model card declara tres entradas visuales de 256x256) |
+| Entrada de estado | `observation.state`, shape `(6,)` |
+| Salida de acción | `action`, shape `(6,)` |
+| Tamaño del repositorio | 1,8 GB |
+| Librería | lerobot |
+| Modelo base | `lerobot/smolvla_base` |
 
 ## Arquitectura y entrenamiento
 
-La política se basa en SmolVLA, un VLA compacto presentado en el paper arXiv:2506.01844. Combina un codificador visual que procesa tres cámaras a 256×256 con un codificador del estado articular de 6 dimensiones y un decodificador de acciones que emite un vector de 6 componentes. El modelo base `lerobot/smolvla_base` se distribuye preentrenado y este checkpoint lo especializa por fine-tuning supervisado (imitación) sobre un dataset propio.
+SmolVLA se presenta en el paper asociado (arXiv 2506.01844) como un modelo VLA compacto y eficiente que logra rendimiento competitivo con costes computacionales reducidos, apto para hardware de consumo. La arquitectura concreta (composición de codificador visual, modelo de lenguaje y cabeza de acciones) no se detalla en la información proporcionada. El checkpoint consume tres imágenes de 256x256 píxeles y un vector de estado de 6 dimensiones, y produce un vector de acción de 6 dimensiones, lo que encaja con una política de imitación que mapea observaciones multimodales a comandos motores de bajo nivel.
 
-El entrenamiento se realizó con LeRobot 0.6.2 durante 20.000 pasos, batch de 8, AdamW con learning rate 1e-4 y semilla 1000. El dataset contiene 30 episodios y 13.017 frames a 30 FPS de la tarea "SaiHi", lo que supone aproximadamente 7 minutos de demostraciones. No se documenta el uso de RLHF, DPO ni técnicas de refuerzo; es aprendizaje por imitación puro. No se especifican los detalles internos de la arquitectura más allá de lo indicado en el paper de SmolVLA.
+El entrenamiento de este checkpoint se realizó mediante fine-tuning del modelo base `lerobot/smolvla_base` sobre el dataset `SamShumChun/lerobot_sayhi_dataset_a_20261114_124837`, compuesto por 16 episodios y 6973 fotogramas a 30 FPS para la tarea "sayhi". La configuración reportada es: 20 pasos de entrenamiento, batch size 8, optimizador AdamW, learning rate 0,0001, semilla 1000 y LeRobot 0.7.2. No se especifica el número de tokens de entrenamiento, la composición del dataset más allá de la tarea, ni si se aplicaron técnicas de RLHF o DPO. El volumen de entrenamiento es extremadamente reducido, lo que es coherente con un ajuste rápido sobre una política preentrenada.
 
 ## Capacidades
 
-- Control robótico por imitación: genera acciones de 6 grados de libertad a partir de estado articular e imágenes.
-- Percepción visual multi-cámara: consume tres flujos de imagen de 256×256 píxeles.
-- Ejecución de una tarea concreta ("SaiHi", saludar) sobre el robot `so_follower`.
-- Despliegue en hardware de consumo, según las características de SmolVLA.
-- Integración con el ecosistema LeRobot: comandos `lerobot-rollout` y `lerobot-train`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo, por tratarse de un modelo de robótica y no de un LLM.
+- Control robótico por imitación: genera acciones de 6 dimensiones para un robot `so_follower` a partir de observaciones visuales y de estado.
+- Condicionamiento por tarea en lenguaje natural: acepta un comando textual (`--task="sayhi"`) que guía la política.
+- Procesamiento visual multimodal: consume tres flujos de imagen de 256x256 píxeles.
+- Integración con el ecosistema LeRobot: entrenamiento con `lerobot-train` y despliegue con `lerobot-rollout`.
+- Ejecución en hardware de consumo: el tamaño de 450 M de parámetros y la afirmación del paper sobre despliegue en hardware asequible lo permiten.
+- No se dispone de información sobre tool calling, function calling, razonamiento multi-paso, capacidades multilingües ni modos especiales como thinking o audio.
 
 ## Casos de uso
 
-- Demostración de saludo robótico: ejecutar la política sobre un SO-100/SO-101 para que el robot salude a un visitante, usando `lerobot-rollout` con la tarea "SaiHi" y una duración acotada.
-- Base para fine-tuning de tareas de interacción social: partir de este checkpoint para adaptar gestos de bienvenida o señalización en entornos de recepción.
-- Validación de pipelines de imitación en LeRobot: usar el repo como referencia de configuración (20.000 pasos, batch 8, AdamW 1e-4) para reproducir el flujo de entrenamiento con datasets propios.
-- Pruebas de despliegue en hardware de bajo coste: verificar que un VLA de 0,45 B puede ejecutarse en una GPU de consumo junto con las cámaras a 30 FPS.
-- Docencia y talleres de robótica: ejemplo mínimo y reproducible de VLA con dataset pequeño (30 episodios) para enseñar el ciclo completo de grabación, entrenamiento y rollout.
-- Benchmark interno de latencia: medir el coste de inferencia de un VLA compacto con tres cámaras frente a alternativas mayores en el mismo robot.
+- Demostración educativa de imitación robótica: grabar un dataset pequeño (16 episodios) y ajustar una política VLA para mostrar el ciclo completo de LeRobot en talleres o cursos, gracias a la baja exigencia de cómputo del fine-tuning.
+- Prototipado rápido de gestos sociales: la tarea "sayhi" sirve como banco de pruebas para validar que un robot de bajo coste puede ejecutar gestos de saludo condicionados por lenguaje.
+- Validación de pipelines de datos: usar este checkpoint para comprobar que el formato de observaciones (estado de 6 dimensiones y tres cámaras de 256x256) y las claves de cámara coinciden antes de entrenar políticas más complejas.
+- Investigación en políticas compactas: comparar el rendimiento de SmolVLA fine-tuneado frente a políticas más grandes en una tarea sencilla, con el fin de estudiar el equilibrio entre tamaño y capacidad.
+- Pruebas de despliegue en robot real: ejecutar `lerobot-rollout` durante 60 segundos para verificar la latencia y la estabilidad del bucle de control a 30 FPS en un `so_follower`.
+- Base para fine-tuning posterior: partir de este checkpoint como inicialización para tareas relacionadas con gestos, reduciendo el número de pasos necesarios frente a entrenar desde el modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación para esta política.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han proporcionado resultados de evaluación para esta política y deja la tabla de éxito por tarea vacía.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 0,45 B de parámetros en fp32 el peso ronda 1,8 GB, y en fp16 aproximadamente 0,9 GB, más el coste de los tres codificadores visuales.
-- GPU recomendadas: no especificadas por el autor; SmolVLA está pensado para hardware de consumo, por lo que una RTX 3060/4060 o superior debería ser suficiente en fp16.
-- Cabe en GPU de consumo: sí, según la premisa de diseño de SmolVLA; no hay mediciones publicadas para este checkpoint.
-- Opciones de despliegue: LeRobot (`lerobot-rollout`), con `--policy.device=cuda` para entrenamiento; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a políticas VLA.
-- Latencia y throughput: no disponibles; el dataset se grabó a 30 FPS, pero no se reporta la frecuencia de control alcanzada en inferencia.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 450 M de parámetros en precisión completa (fp32) el peso ronda 1,8 GB, y en fp16 aproximadamente 0,9 GB, a lo que hay que sumar el coste de los tres flujos de imagen de 256x256 y del codificador visual.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente, aunque no hay confirmación oficial.
+- Cabida en GPU de consumo: previsiblemente sí, en tarjetas como RTX 3060, RTX 4060 o superiores, dado el reducido número de parámetros; el paper del modelo base afirma despliegue en hardware de consumo.
+- Opciones de despliegue: `lerobot-rollout` (estrategia `base`) y `lerobot-train` para reentrenamiento; no se documentan opciones con vLLM, llama.cpp, Ollama o TGI, que no son el marco habitual para políticas VLA de robótica.
+- Latencia y throughput: no disponibles. El dataset se grabó a 30 FPS, lo que sugiere que el bucle de control opera a esa frecuencia, pero no se confirma el rendimiento real en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SamShumChun/lerobot_sayhi_pose_c_smolvla | 0,45 B | VLA (SmolVLA fine-tuned) | "SaiHi" en so_follower | Apache 2.0 | Hugging Face, 0 descargas |
-| lerobot/smolvla_base | no disponible en la informacion | VLA (SmolVLA base) | Preentrenado, multi-tarea | no disponible en la informacion | Hugging Face |
-| OpenVLA | no disponible en la informacion | VLA | Manipulacion general | no disponible en la informacion | no disponible en la informacion |
-| RT-2 | no disponible en la informacion | VLA | Manipulacion general | no disponible en la informacion | no disponible en la informacion |
+| `SamShumChun/lerobot_sayhi_pose_c_smolvla` | 450 M | no disponible | Control robótico (tarea "sayhi") | Apache 2.0 | Hugging Face |
+| `lerobot/smolvla_base` | no disponible en la información | no disponible | VLA base para fine-tuning | no disponible | Hugging Face |
+| Políticas VLA de mayor tamaño (p. ej. familias tipo OpenVLA) | no disponible en la información | no disponible | Control robótico general | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo para este checkpoint. La comparación se limita a la categoría y al modelo base del que deriva.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad del checkpoint y su modelo base.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: entrenado solo para la tarea "SaiHi" con 30 episodios; no generaliza a otras tareas sin nuevo fine-tuning.
-- Sin evaluación publicada: no hay tasas de éxito ni pruebas en robot real documentadas, por lo que el rendimiento real es desconocido.
-- Dataset pequeño: 13.017 frames y 30 episodios pueden provocar sobreajuste y baja robustez ante cambios de iluminación, posición de objetos o del propio robot.
-- Dependencia de la configuración de cámaras: los nombres e índices de cámara deben coincidir con las claves de observación del entrenamiento; un montaje distinto invalida la política.
-- Sin datos de sesgos, alucinación o multilingüismo: al ser un modelo de control, estos conceptos no aplican directamente, pero no hay información sobre robustez frente a distribuciones fuera de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene citar el paper de SmolVLA y LeRobot.
-- Fecha de creación futura en los metadatos (2026-12-10): conviene verificar la integridad del repositorio antes de usarlo en producción.
+- Sin resultados de evaluación: la model card no reporta tasas de éxito ni pruebas en robot real, por lo que se desconoce su fiabilidad.
+- Entrenamiento muy limitado: 20 pasos con batch 8 y solo 16 episodios; es probable que la política esté poco ajustada y generalice mal fuera de las condiciones del dataset.
+- Tarea única y específica: la política está entrenada solo para "sayhi"; no es un modelo generalista ni reutilizable directamente en otras tareas.
+- Dependencia del hardware: requiere un robot `so_follower`, las cámaras con las claves de observación exactas y la calibración correspondiente; cualquier cambio de configuración puede degradar el comportamiento.
+- Idiomas: no se declaran idiomas soportados; el condicionamiento por lenguaje se limita al comando de tarea usado en el entrenamiento.
+- Riesgo de alucinación y sesgos: no hay información específica; en políticas de imitación el riesgo se traduce en acciones erráticas o inseguras ante observaciones fuera de distribución.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías; conviene verificar la licencia del modelo base y del paper asociado antes de un despliegue comercial.
+- Fecha de creación futura en los metadatos (2026): conviene tratar las marcas temporales con cautela y verificar la procedencia del checkpoint.
 
 ## Enlaces
 
@@ -102,10 +93,10 @@ No se dispone de datos de rendimiento comparativo para este checkpoint. La compa
 - Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=SamShumChun/lerobot_sayhi_dataset_a_20261114_124837
 - Paper de SmolVLA: https://huggingface.co/papers/2506.01844
 - Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Guia de SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/main/en/smolvla
-- Documentacion de LeRobot: https://huggingface.co/docs/lerobot/index
-- Instalacion de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
-- Guia de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Grabacion de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentacion de inferencia: https://huggingface.co/docs/lerobot/main/en/inference
+- Guía de SmolVLA en LeRobot: https://huggingface.co/docs/lerobot/main/en/smolvla
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
+- Guía de instalación: https://huggingface.co/docs/lerobot/main/en/installation
+- Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
+- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia rápida de comandos: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia: https://huggingface.co/docs/lerobot/main/en/inference

@@ -2,92 +2,108 @@
 
 ## Resumen
 
-Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF es una cuantización GGUF publicada por tenet-lab sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales imagen-texto. El autor la presenta como una build "Terse-Unslop" calibrada por activaciones, empaquetada con un esquema de división GPU/CPU que distribuye los pesos MoE principales en VRAM y una tabla de embeddings por capa (PLE, *per-layer embeddings*) en RAM del host. Está pensada para su uso con llama.cpp, Ollama y otros runners compatibles con GGUF.
+Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF es una compilación cuantizada y ajustada del modelo base Qwen/Qwen4-35B-A3B, publicada por tenet-lab bajo licencia Apache-2.0. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 56.376.690.560 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (designación A3B), orientado a generación de texto, razonamiento, código y tareas de visión imagen-texto. La versión de tenet-lab aplica una receta de compactación denominada REAP junto con un ajuste fino denominado Terse-Unslop, orientado a reducir la verbosidad y calibrar los rechazos falsos en contextos de seguridad de aplicaciones.
 
-La relevancia de esta ficha es doble: por un lado documenta una receta de cuantización poco habitual (separación "GPU Backbone + CPU PLE/Engram Split") que permite ejecutar un MoE de gran tamaño con un presupuesto de VRAM contenido; por otro, los benchmarks declarados por el autor (GSM8K 0-shot al 100 % y HumanEval Pass@1 del 91,67 %) son extraordinariamente altos y no están verificados, por lo que deben interpretarse con cautela.
+La innovación principal de esta ficha es su empaquetado híbrido GPU/CPU: el shard 1 (20,60 GiB, cuantización Q4_K_M) contiene los 40 bloques MoE y el bloque MTP en VRAM, mientras que el shard 2 (10,73 GiB, IQ4_NL) aloja la tabla dispersa de embeddings por capa (PLE/Engram) en RAM del host. El total CKA-Q4_K_M asciende a 31,33 GiB, lo que permite ejecutar un MoE de 56.000 millones de parámetros en GPUs de consumo con RAM de sistema suficiente, algo inviable con un despliegue íntegramente en VRAM.
 
-El repositorio ocupa 62,9 GB y contiene los shards GGUF, el proyector multimodal (`mmproj`) y la tabla engram en IQ4_NL. La licencia declarada es Apache-2.0, heredada del modelo base.
+El modelo se distribuye exclusivamente en formato GGUF para llama.cpp, Ollama y LM Studio, e incluye un proyector multimodal (mmproj) para tareas de imagen-texto. Está pensado para desarrolladores que necesitan un MoE grande en entornos de borde o air-gapped con requisitos de seguridad (DevSecOps, AppSec) y bajo consumo de VRAM dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) multimodal imagen-texto, derivado de Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (dato real de safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | No disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmar en la informacion proporcionada) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de quickstart usa `-c 16384` |
-| Tipos de cuantizacion | Q4_K_M (shards principales), IQ4_NL (tabla engram/PLE), IQ3_M (CKA), Q8_0 (capa MTP `blk.40`) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos) con atencion completa; sharding GPU/CPU PLE/Engram |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | Aproximadamente 3.000 millones (designacion A3B) |
+| Longitud de contexto | 16.384 tokens (valor de `-c` en el quickstart; no se documenta el maximo nativo) |
+| Tipos de cuantizacion | Q4_K_M (shard GPU), IQ4_NL (shard host), CKA-IQ3_M, IQ4_NL para Engram |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), dividido en `00001-of-00002.gguf` y `00002-of-00002.gguf`, mas `mmproj` y fichero engram |
+| Formato de pesos | GGUF (llama.cpp); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con capacidades de vision (pipeline `image-text-to-text`), del que esta publicación es una cuantización, no un entrenamiento desde cero. La build de tenet-lab introduce una división explícita entre "GPU Backbone" y "CPU PLE/Engram Split": el shard 1 (20,60 GiB, Q4_K_M) contiene los 40 bloques MoE y la capa MTP `blk.40` en Q8_0 y va destinado a VRAM; el shard 2 (10,73 GiB, IQ4_NL) contiene la tabla dispersa de embeddings por capa y se ejecuta en RAM del host mediante `-ot per_layer_token_embd=CPU`. El total CKA-Q4_K_M es de 31,33 GiB e incluye además la variante CKA-IQ3_M y el proyector `mmproj`.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 56.376 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional por inferencia manteniendo una capacidad de representación propia de un modelo denso mucho mayor. La variante de tenet-lab aplica una compactación REAP (recorte de expertos con preservación de activaciones) y un ajuste fino Terse-Unslop cuyo objetivo declarado es reducir la verbosidad de las respuestas y recalibrar los rechazos falsos (false-refusal calibration) en dominios de seguridad de aplicaciones.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo base. La model card sí menciona una "calibración por activaciones" (CKA, *calibration by activations*) para las cuantizaciones, y remite a dos publicaciones en Zenodo (Tenet v4 Paper y Systems Report) para los detalles metodológicos. Tampoco se especifica qué modifica exactamente el ajuste "Terse-Unslop" más allá del nombre.
+La arquitectura de despliegue es la innovación técnica más destacable: los pesos MoE residen en GPU (shard Q4_K_M de 20,60 GiB) mientras que la tabla dispersa de embeddings por capa (PLE/Engram) se descarga a RAM del host en IQ4_NL (10,73 GiB), seleccionable mediante `-ot per_layer_token_embd=CPU`. El bloque MTP (multi-token prediction) se conserva en Q8_0 para decodificación especulativa. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el ajuste.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (tag `conversational`).
-- Razonamiento y matemáticas: los benchmarks declarados incluyen GSM8K 0-shot.
-- Generación de código: HumanEval Pass@1 declarado del 91,67 %.
-- Procesamiento de imagen y texto (`image-text-to-text`) mediante el proyector `mmproj` incluido.
-- Arquitectura MoE con capa MTP (multi-token prediction) en `blk.40`, lo que sugiere soporte de decodificación especulativa en llama.cpp.
-- Compatibilidad con endpoints (`endpoints_compatible`) y con el ecosistema llama.cpp/Ollama.
-- Capacidades de tool calling y de agente multi-paso: no confirmadas en la información disponible.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y matemáticas (GSM8K declarado al 100% en 0-shot).
+- Generación de código (HumanEval Pass@1 del 91,67%).
+- Visión imagen-texto mediante proyector multimodal (pipeline `image-text-to-text`).
+- Decodificación especulativa vía bloque MTP.
+- Calibración de rechazos falsos y baja sobre-negativa (low-overrefusal), orientada a entornos de seguridad.
+- Despliegue air-gapped y en borde (edge-ai) con separación GPU/CPU.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
 - Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Inferencia local de un MoE grande con VRAM contenida: gracias al split GPU/CPU (20,60 GiB en GPU + 10,73 GiB en RAM), se puede servir el modelo en una estación de trabajo con una GPU de 24 GB y suficiente RAM del sistema, usando `-ot per_layer_token_embd=CPU -ngl 99 -fa on`.
-- Asistente de código en local: el Pass@1 declarado en HumanEval y el soporte de llama.cpp permiten integrarlo en editores o pipelines de revisión sin depender de APIs externas.
-- Razonamiento matemático y resolución de problemas: el resultado declarado en GSM8K 0-shot lo hace candidato para tutoría o verificación de cálculos, siempre con validación humana.
-- Análisis de imágenes con descripción textual: el pipeline `image-text-to-text` y el `mmproj` permiten tareas de captioning, extracción de información de capturas o clasificación asistida.
-- Despliegue en Ollama para prototipado rápido: al ser GGUF con licencia Apache-2.0, se puede distribuir en flujos internos de evaluación sin fricción legal.
-- Evaluación comparativa de recetas de cuantización: útil para investigadores que quieran medir el impacto del split PLE/Engram frente a cuantizaciones GGUF convencionales.
-- Escenarios de seguridad de aplicaciones (tag `appsec`): el autor etiqueta la build con `appsec`, aunque la model card no detalla qué comportamiento específico aporta en ese dominio.
+- Asistente de código en pipelines de CI/CD: con HumanEval Pass@1 del 91,67%, el modelo puede integrarse en revisión automática de parches y generación de tests dentro de flujos DevSecOps, ejecutándose en una GPU de consumo más RAM del host.
+- Análisis de seguridad de aplicaciones (AppSec): el ajuste Terse-Unslop y la calibración de rechazos falsos permiten analizar código y configuraciones sin rechazos espurios, en despliegues air-gapped donde no se puede enviar código a la nube.
+- Procesamiento de documentos con imagen: gracias al pipeline imagen-texto y al proyector mmproj, puede extraer información de capturas, diagramas y documentos escaneados en local.
+- Atención al cliente multi-turno: la ventana de 16.384 tokens permite mantener conversaciones largas con historial extenso, con respuestas concisas gracias al ajuste Terse.
+- Razonamiento matemático y resolución de problemas: el resultado declarado del 100% en GSM8K 0-shot lo hace adecuado para tutores automáticos y verificación de cálculos en entornos educativos.
+- Despliegue en estaciones de trabajo con GPU de consumo: el split GPU/CPU (20,60 GiB en VRAM + 10,73 GiB en RAM) permite ejecutar un MoE de 56.000 millones de parámetros en equipos con 24 GB de VRAM y 32 GB de RAM, sin necesidad de servidores A100/H100.
+- Auditoría de repositorios en entornos aislados: la combinación de modelo local, licencia Apache-2.0 y formato GGUF facilita auditorías de código sin conexión externa.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados), medidos con `CKA-Q4_K_M` en `llama-server` con CUDA:
+Datos declarados por el autor (no verificados), medidos con CKA-Q4_K_M sobre llama-server con CUDA:
 
-| Benchmark | Metrica | Resultado | Verificado |
-|---|---|---|---|
-| GSM8K | Accuracy (0-shot) | 100,00 % | No |
-| HumanEval | Pass@1 | 91,67 % | No |
-| WikiText-2 | Perplejidad | 2,4406 | No |
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| GSM8K | Accuracy (0-shot) | 100,00% |
+| HumanEval | Pass@1 | 91,67% |
+| WikiText-2 | Perplejidad | 2,4406 |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos ni mediciones de latencia o throughput.
+No se han publicado en la información disponible resultados comparativos con otros modelos para estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 20,60 GiB para el shard 1 en Q4_K_M (GPU), más overhead de contexto y del proyector multimodal.
-- RAM del host: 10,73 GiB para el shard 2 (tabla PLE/Engram en IQ4_NL); se recomienda al menos 32 GB de RAM del sistema para operar con holgura.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para el shard GPU; en GPUs de 16 GB no cabe el shard 1 completo en Q4_K_M.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) o RTX 3090 (24 GB), siempre que se use el split con `-ot per_layer_token_embd=CPU`.
-- Opciones de despliegue: llama.cpp (versión >= #33626 según la model card), `llama-server`, Ollama; no se menciona soporte de vLLM ni TGI para este formato.
-- Latencia y throughput: no disponibles. El uso de PLE en CPU puede penalizar la velocidad de generación frente a una carga totalmente en GPU.
+- VRAM estimada: 20,60 GiB para el shard 1 (Q4_K_M) en GPU; 10,73 GiB adicionales en RAM del host para el shard 2 (IQ4_NL). Total CKA-Q4_K_M: 31,33 GiB.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40 GB, H100 80 GB. Cabe en GPU de consumo de 24 GB con el split GPU/CPU activado.
+- RAM del host: al menos 16 GB libres para el shard PLE/Engram y el proyector multimodal.
+- Opciones de despliegue: llama.cpp (versión >= #33626), llama-server, Ollama, LM Studio. El autor proporciona un notebook de Colab para T4 y la CLI `tenet-lab` (`tenet llama-args`, `tenet inspect`) para autoconfigurar el split.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (MoE multimodal de ~35B) ni resultados cruzados que permitan una comparación rigurosa.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Tenet-Qwen4-35B-A3B-Terse-Unslop-v4 | 56,38 B | ~3 B | 16.384 (config. quickstart) | Apache-2.0 | GGUF |
+| Qwen/Qwen4-35B-A3B (base) | 56,38 B | ~3 B | no disponible | Apache-2.0 | safetensors |
+| Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4 | no disponible | ~3 B | no disponible | Apache-2.0 | GGUF |
+| Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4 | no disponible | ~4 B | no disponible | Apache-2.0 | GGUF |
+
+Los modelos comparables de la misma familia (Tenet v4 Compact/Edge) están orientados a GPUs de 4-16 GB y se distribuyen en GGUFs de 9,7-10,1 GiB según la model card. No se dispone de datos de rendimiento comparativos entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks declarados (GSM8K 100 %, HumanEval 91,67 %) no están verificados y son atípicamente altos; conviene replicarlos antes de tomar decisiones de producción.
-- La model card no documenta sesgos, composición del dataset de entrenamiento ni procesos de alineación del modelo base.
-- Riesgo de alucinación no cuantificado; no hay evaluaciones de robustez ni de fidelidad factual.
-- Idiomas soportados no especificados; el comportamiento multilingüe es incierto.
-- La longitud de contexto real no se declara; el ejemplo usa 16 384 tokens, pero no se confirma el máximo del modelo base.
-- El split GPU/CPU añade complejidad operativa: requiere flags específicos (`-ot per_layer_token_embd=CPU`), una versión concreta de llama.cpp y suficiente RAM del host.
-- El ajuste "Terse-Unslop" no está descrito en detalle; podría alterar el estilo o el comportamiento respecto al modelo base de forma no documentada.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen4-35B-A3B y las publicaciones Zenodo asociadas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
+- Los benchmarks (GSM8K 100%, HumanEval 91,67%) están declarados por el autor y marcados como no verificados; deben tomarse con cautela.
+- El modelo está cuantizado a Q4_K_M/IQ4_NL, lo que introduce pérdida de precisión respecto al base en safetensors; el autor no publica una comparación de degradación.
+- La longitud de contexto máxima nativa no se documenta; el valor de 16.384 tokens corresponde solo a la configuración de ejemplo del quickstart.
+- No se documentan los idiomas soportados ni el comportamiento multilingüe.
+- El ajuste Terse-Unslop y la calibración de rechazos falsos pueden reducir la tasa de negativas de seguridad; en producción conviene validar el comportamiento frente a contenido sensible.
+- La ejecución requiere llama.cpp >= #33626 y la opción `-ot per_layer_token_embd=CPU`; versiones anteriores no soportan el split GPU/CPU.
+- El repositorio ocupa 62,9 GB, aunque la descarga efectiva para Q4_K_M es de 31,33 GiB más el proyector.
+- Riesgo de alucinación: no cuantificado en la información disponible.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y los pesos derivados deben conservar la atribución correspondiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tenet-lab/Tenet-Qwen4-35B-A3B-Terse-Unslop-v4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Tenet v4 Paper: https://doi.org/10.5281/zenodo.24945467
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Paper Tenet v4: https://doi.org/10.5281/zenodo.24945467
 - Systems Report: https://doi.org/10.5281/zenodo.24845085
+- Sitio web: https://tenet-lab.org
+- Colección HF Tenet v4: https://huggingface.co/collections/tenet-lab/tenet-v4-compact-moe-edge-cka-gguf-and-air-gapped-appsec-6b19215fdd229aa9a132f55c
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- PyPI: https://pypi.org/project/tenet-lab/
+- Variante Compact 16B-A3B: https://huggingface.co/tenet-lab/Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF
+- Variante Gemma-4-14B-A4B: https://huggingface.co/tenet-lab/Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF

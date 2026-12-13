@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - JaidedAI/EasyOCR: Ready-to-use OCR with 80+ supported ...",
-      "url": "https://github.com/JaidedAI/EasyOCR",
-      "snippet": "Ready-to-use OCR with 80+ supported languages and all popular writing scripts including Latin, Chinese, Arabic, Devanagari, Cyrillic and etc. - JaidedAI/EasyOCR"
-    },
-    {
-      "title": "EasyOCR Model Hub - jDai - Jaided",
-      "url": "https://www.jaided.ai/easyocr/modelhub/",
-      "snippet": "Download EasyOCR pretrained models — detection and recognition models for 80+ languages."
-    },
-    {
-      "title": "GitHub - calfa-co/hye-tesseract: Open OCR model for Armenian",
-      "url": "https://github.com/calfa-co/hye-tesseract",
-      "snippet": "This open OCR model is designed to recognize text in Classical, Western, and Eastern Armenian. It has been trained on a diverse range of documents, including noisy texts, historical fonts, and Armenian newspapers. The model is optimized for use with Tesseract-ocr (refer to the documentation for ..."
-    },
-    {
-      "title": "AMD-PAVS-AI/easyocr · Hugging Face",
-      "url": "https://huggingface.co/AMD-PAVS-AI/easyocr",
-      "snippet": "EasyOCR is a ready-to-use optical character recognition (OCR) pipeline combining a CRAFT text-detection model with a CRNN text-recognition model, supporting 80+ languages. This repository packages inference for OCR (text detection + recognition) using ONNX Runtime, exported and validated for AMD ROCm so it runs efficiently on AMD GPUs, CPUs, and NPUs."
-    },
-    {
-      "title": "Custom Models | JaidedAI/EasyOCR | DeepWiki",
-      "url": "https://deepwiki.com/JaidedAI/EasyOCR/8.1-custom-models",
-      "snippet": "This document describes how to create and use custom text recognition models with EasyOCR. While EasyOCR provides pre-trained models for many languages, custom models allow you to optimize recognition"
-    }
-  ]
+  "sources": []
 }

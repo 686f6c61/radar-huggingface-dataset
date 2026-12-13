@@ -2,89 +2,89 @@
 
 ## Resumen
 
-`yzzpz/Charged-checkpoints` no es un modelo de lenguaje, sino un repositorio de checkpoints (1,2 GB) entrenados para la previsión probabilística del volumen horario de recarga de vehículos eléctricos a nivel de estación. Lo publica el usuario `yzzpz` junto con el código de entrenamiento y evaluación (repositorio `Charged` en GitHub) y el conjunto de datos asociado alojado en Hugging Face, y cubre seis ciudades identificadas por códigos (`LOA`, `JHB`, `MEL`, `SPO`, `SZH`, `AMS`).
+Charged-checkpoints es un repositorio de pesos entrenados para la previsión probabilística del volumen horario de carga de vehículos eléctricos por estación. Lo publica el usuario yzzpz y acompaña al proyecto Charged, cuyo código y conjunto de datos están disponibles por separado en GitHub y Hugging Face. No es un modelo de lenguaje generalista, sino una colección de checkpoints de series temporales orientados a una tarea concreta de predicción energética.
 
-El backbone es `mldi-lab/Kairos_23m`, un modelo de aproximadamente 23 millones de parámetros que el código de entrenamiento descarga automáticamente. Sobre él se montan dos cabezas: una de predicción puntual (`plain_pre72_fold6.pth`) y otra de cuantiles por estación (`quant_pre72_fold6.pth`), que constituye el método principal del trabajo. La configuración es `seq_l=72` pasos de entrada con horizontes de predicción H=24/48/72, split limpio ("clean") y fold 6, y la métrica principal es la suma de CRPS (crpsΣ).
+El backbone principal es Kairos_23m, un modelo de series temporales de aproximadamente 23 millones de parámetros que el código de entrenamiento descarga automáticamente. Sobre él se montan distintas cabezas de predicción: una de predicción puntual, otra de cuantiles por estación (el método principal) y variantes generativas basadas en difusión (CSDI y difusión con estado absorbente). El repositorio incluye además checkpoints de referencia de 15 métodos base para comparación.
 
-Su relevancia es operativa: a medida que crece el parque de vehículos eléctricos, los gestores de puntos de recarga, los agregadores y los operadores de red necesitan bandas de incertidumbre por estación, no solo una predicción puntual, para comprar energía, dimensionar capacidad y gestionar congestión. El repositorio incluye además ablaciones backbone × cabeza (PatchTST) y alternativas generativas (CSDI en bloque y difusión con estado absorbente), lo que lo hace útil como banco de comparación reproducible.
+La relevancia actual reside en que la previsión probabilística de demanda de carga es un problema operativo real para gestores de red y operadores de puntos de recarga. El repositorio facilita la reproducibilidad de los resultados con un protocolo de evaluación definido (horizontes de 24, 48 y 72 horas, métrica principal crpsΣ) sobre seis ciudades, con particiones limpias y semillas múltiples.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible para el backbone `Kairos_23m`. Los checkpoints incluyen cabezas de predicción puntual y de cuantiles por estación, más variantes de referencia basadas en PatchTST, CSDI y TimeDiff |
-| Parámetros totales | 23 M en el backbone (según la nomenclatura `Kairos_23m`); total agregado del repositorio no disponible |
-| Longitud de contexto | `seq_l = 72` pasos temporales de entrada |
-| Horizontes de predicción | 24, 48 y 72 pasos (H=24/48/72) |
-| Tipos de cuantización | No disponible (checkpoints en coma flotante PyTorch, formato `.pth`) |
-| Idiomas soportados | No aplicable (modelo de series temporales, no lingüístico) |
+| Arquitectura | Backbone de series temporales Kairos_23m con cabezas de predicción puntual, cuantiles por estación y difusión (CSDI, difusión con estado absorbente); incluye PatchTST y TimeDiff como referencias |
+| Parámetros totales | Aproximadamente 23 millones (backbone Kairos_23m) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de entrada seq_l = 72 pasos horarios; horizontes de predicción H = 24, 48 y 72 |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No aplica (modelo de series temporales, no de lenguaje) |
 | Licencia | No disponible |
-| Formato de pesos | `.pth` (state dict de PyTorch) |
+| Formato de pesos | .pth (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del backbone `Kairos_23m` (no se indica si es un transformer, un modelo linear o un híbrido); solo se especifica que se descarga automáticamente desde `mldi-lab/Kairos_23m` al ejecutar el código de entrenamiento. Sobre ese backbone se añade una cabeza de predicción puntual y, en el método principal, una cabeza de cuantiles por estación que produce la distribución predictiva por punto de recarga. El protocolo utiliza el split "clean", `seq_l=72` y el fold 6, con horizontes de 24, 48 y 72 pasos horarios.
+El núcleo es Kairos_23m, un backbone de previsión de series temporales de unos 23 millones de parámetros. Sobre él se entrenan varias cabezas: una de predicción puntual (plain_pre72_fold6.pth), una cabeza de cuantiles por estación que constituye el método principal (quant_pre72_fold6.pth) y variantes generativas de difusión, concretamente CSDI por bloques y un esquema de difusión con estado absorbente. Como ablación de backbone y cabeza se incluyen checkpoints PatchTST con cabeza cuantílica, y como referencia TimeDiff sin mezcla futura.
 
-El repositorio incluye además tres familias de referencia usadas como ablación o comparación: `patchtst_quant_clean` (solo `MEL` y `SPO`), que sustituye el backbone manteniendo la cabeza de cuantiles; `csdi_clean` (5 ciudades), con una variante CSDI en bloque y una variante de difusión con estado absorbente (`zidiff`); y `timediff_nomix_clean` (solo `MEL` y `SPO`), una referencia TimeDiff sin future mixup. No se especifican en la información proporcionada el número de tokens, la composición del dataset de entrenamiento ni si hubo ajuste por RLHF/DPO (no aplicable en este dominio). Sí se documenta una innovación metodológica relevante: la versión con future mixup (`result/timediff_clean/`) se excluye deliberadamente porque su sampler colapsa (MPIW50 ≈ 0,02) y sus métricas se consideran inválidas.
+El entrenamiento se realiza sobre una partición limpia con ventana de entrada de 72 pasos horarios y evaluación en los horizontes 24, 48 y 72. Los datos provienen del conjunto Charged-data, con seis ciudades (LOA, JHB, MEL, SPO, SZH y AMS). Ámsterdam se reporta por separado porque alrededor del 95,9 % de sus estaciones permanecen congeladas durante el periodo de test, y se excluye de las medias entre ciudades. No se detalla en la información disponible el número de tokens ni la composición exacta del dataset, ni si hubo ajuste por RLHF o DPO (no aplicable en este dominio). Se advierte explícitamente que la variante TimeDiff con mezcla futura no se incluye porque su muestreador colapsa (MPIW50 ≈ 0,02) y sus métricas no son válidas.
 
 ## Capacidades
 
-- Predicción puntual del volumen horario de recarga por estación (`plain_pre72_fold6.pth`).
-- Predicción probabilística mediante cabeza de cuantiles por estación (`quant_pre72_fold6.pth`), el método principal del trabajo.
-- Cobertura multi-horizonte: 24, 48 y 72 pasos hacia delante.
-- Modelado multi-ciudad: `LOA`, `JHB`, `MEL`, `SPO`, `SZH` y `AMS`, con esta última reportada por separado.
-- Generación de escenarios mediante CSDI en bloque (5 ciudades) y difusión con estado absorbente (`zidiff`, 5 ciudades).
-- Ablación controlada backbone × cabeza mediante variantes PatchTST en `MEL` y `SPO`.
-- Referencia TimeDiff sin future mixup en `MEL` y `SPO`.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni capacidades multilingües: no es un modelo generativo de propósito general.
+- Previsión puntual del volumen horario de carga por estación a horizontes de 24, 48 y 72 horas.
+- Previsión probabilística mediante cabeza de cuantiles por estación, con métricas crpsΣ, PICP y MPIW.
+- Generación de escenarios mediante difusión (CSDI y difusión con estado absorbente) para modelar incertidumbre.
+- Evaluación comparativa frente a 15 métodos base, incluidos OpenCity-Plus y UniTS-FT.
+- Soporte de múltiples semillas por método y ciudad para análisis de robustez.
+- No dispone de tool calling, capacidades de agente, multilingüismo ni visión; su alcance es exclusivamente la previsión de series temporales energéticas.
 
 ## Casos de uso
 
-- Compra de energía por parte de agregadores y operadores de puntos de recarga: la cabeza de cuantiles permite construir bandas de demanda horaria por estación y negociar en mercados mayoristas con una estimación explícita del riesgo, en lugar de depender de una única predicción puntual.
-- Planificación de capacidad en baja tensión para distribuidores (DSO): los horizontes de 24 a 72 horas con intervalos por estación permiten identificar alimentadores con riesgo de sobrecarga en las horas punta y priorizar refuerzos de red.
-- Tarificación dinámica y gestión de congestión: un operador puede fijar precios por franja usando los cuantiles altos como umbral de activación de tarifas disuasorias, reduciendo la probabilidad de colas en hubs con alta ocupación.
-- Dimensionamiento de nueva infraestructura: las previsiones por estación y por ciudad sirven para estimar cuántos puntos de recarga adicionales requiere una ubicación antes de que la demanda supere la capacidad instalada.
-- Mantenimiento predictivo y detección de anomalías: comparar el volumen observado con la distribución prevista permite marcar estaciones cuyo comportamiento se sale de la banda esperada (averías, vandalismo, cambios de uso del suelo).
-- Gestión de flexibilidad y V2G: los escenarios generados por CSDI y por difusión con estado absorbente alimentan simulaciones de carga y descarga bidireccional, donde se necesita una distribución completa y no solo la media.
-- Evaluación comparativa de métodos de previsión: el repositorio funciona como banco de pruebas reproducible (Kairos con cabeza de cuantiles frente a PatchTST, CSDI y TimeDiff) para equipos de investigación que trabajan en series temporales con estructura de panel.
+- Planificación de capacidad de red: el modelo predice la carga horaria por estación a 24-72 horas, lo que permite a los operadores dimensionar refuerzos de red y detectar horas punta con antelación.
+- Gestión de precios dinámicos: la salida cuantílica (PICP, MPIW) permite fijar tarifas con intervalos de confianza calibrados según la incertidumbre prevista.
+- Programación de mantenimiento: la predicción puntual por estación ayuda a elegir franjas de baja demanda para intervenciones sin afectar al servicio.
+- Integración con agregadores de recarga: los escenarios generados por difusión alimentan simulaciones de balance energético y de compra de electricidad en mercados mayoristas.
+- Investigación en previsión probabilística: el repositorio sirve como banco de pruebas reproducible con métricas estandarizadas y comparación frente a 15 métodos base.
+- Despliegue en sistemas de gestión de flotas: la previsión a 72 horas permite planificar rutas de recarga y reservas de puntos con antelación.
+- Evaluación de políticas energéticas: el análisis multi-ciudad (LOA, JHB, MEL, SPO, SZH, AMS) permite comparar patrones de demanda entre contextos urbanos distintos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que la métrica principal es crpsΣ (suma de CRPS) y remite al README del repositorio de GitHub para el protocolo de evaluación y los valores por ciudad. El único dato numérico presente es MPIW50 ≈ 0,02, correspondiente al sampler colapsado de la variante TimeDiff con future mixup, cuyas métricas el autor declara inválidas y que no se incluye en el repositorio.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye ficheros de métricas (468 JSON de métricas probabilísticas y 487 de métricas puntuales agrupadas), pero sus valores concretos no se detallan en la model card. La métrica principal declarada es crpsΣ, complementada con PICP y MPIW, además de MAE, RMSE y R² para predicción puntual. Los resultados por ciudad y horizonte deben consultarse en el README del repositorio de GitHub y en docs/baselines_protocol.md.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: por debajo de 1 GB en fp32 para el backbone de 23 M de parámetros más las cabezas (estimación derivada del recuento de parámetros, no de mediciones publicadas). Cargar simultáneamente todos los checkpoints del repositorio puede situarse en el entorno de 2-4 GB.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, cualquier GPU con al menos 4 GB de memoria es suficiente; para entrenamiento o ajuste fino conviene una RTX 3090/4090 o una A100/H100 si se procesan todas las ciudades en paralelo.
-- Cabe en GPU de consumo: sí, previsiblemente en GTX 1650, RTX 3050/3060/4060 y superiores. La inferencia en CPU es viable para lotes pequeños dada la escala del modelo, aunque la latencia no está documentada.
-- Opciones de despliegue: carga directa de state dicts `.pth` con PyTorch. No hay integración publicada con vLLM, llama.cpp, Ollama ni TGI, y ninguna de ellas aplica a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible con precisión; con un backbone de unos 23 millones de parámetros, la inferencia cabe holgadamente en GPUs de consumo, aunque el tamaño exacto depende de la cabeza y del lote.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM es suficiente para el backbone; para entrenamiento y para las variantes de difusión se recomiendan GPUs de 16 GB o superiores (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 o superiores para inferencia.
+- Opciones de despliegue: PyTorch nativo (pesos .pth); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de entrada | Horizontes | Licencia | Disponibilidad en el repositorio |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kairos_23m + cabeza de cuantiles (método principal) | 23 M (backbone) | `seq_l = 72` | 24/48/72 | No disponible | `kairos_l1_clean/<CITY>/quant_pre72_fold6.pth`, 6 ciudades |
-| PatchTST + cabeza de cuantiles (ablación) | No disponible | `pre24` | No disponible | No disponible | `patchtst_quant_clean/<CITY>/patch_quant_pre24_fold6.pth`, solo `MEL` y `SPO` |
-| CSDI en bloque / difusión con estado absorbente | No disponible | No disponible | No disponible | No disponible | `csdi_clean/<CITY>_csdi.pth` y `_zidiff.pth`, 5 ciudades |
-| TimeDiff sin future mixup (referencia) | No disponible | No disponible | No disponible | No disponible | `timediff_nomix_clean/<CITY>_timediff.pth`, solo `MEL` y `SPO` |
+| Charged (Kairos_23m + cabeza cuantílica) | ~23 M | seq_l = 72, H = 24/48/72 | Previsión probabilística de carga de VE | No disponible | Hugging Face (yzzpz/Charged-checkpoints) |
+| PatchTST (ablación incluida) | No disponible | seq_l = 72, H = 24 | Previsión de series temporales | No disponible | Incluido en el repositorio |
+| TimeDiff (referencia incluida) | No disponible | seq_l = 72 | Previsión por difusión | No disponible | Incluido en el repositorio |
+| CSDI (referencia incluida) | No disponible | Ventanas de test por ciudad | Difusión para series temporales | No disponible | Incluido en el repositorio |
+
+La comparación se limita a los métodos incluidos en el propio repositorio; no se dispone de datos de rendimiento cruzado con modelos externos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo multimodal: no admite instrucciones en lenguaje natural, tool calling ni razonamiento de agentes.
-- La licencia no está declarada, lo que impide determinar si el uso comercial es admisible; es un bloqueo legal potencial para cualquier despliegue en producción.
-- La cobertura geográfica se limita a seis códigos de ciudad cuyo significado no se documenta en la información disponible; no hay garantía de transferencia a otras redes de recarga con patrones de uso distintos.
-- `AMS` se reporta por separado porque aproximadamente el 95,9 % de sus estaciones permanecen congeladas durante el periodo de test; no debe incluirse en promedios entre ciudades sin justificación explícita.
-- Solo se publica el fold 6 del split "clean". No hay validación cruzada documentada en la información disponible, por lo que la varianza entre folds es desconocida.
-- Los checkpoints de TimeDiff con future mixup (`result/timediff_clean/`) están deliberadamente ausentes porque su sampler colapsa (MPIW50 ≈ 0,02); reutilizarlos produciría métricas inválidas.
-- Dependencia de un backbone externo (`mldi-lab/Kairos_23m`) que se descarga en tiempo de entrenamiento; su disponibilidad futura y su licencia condicionan la reproducibilidad.
-- El repositorio registra 0 descargas y 0 likes, sin validación independiente por parte de la comunidad.
-- Riesgo de alucinación y sesgos lingüísticos: no aplicable. En su lugar, el riesgo relevante es la mala calibración de los intervalos predictivos ante regímenes no vistos (por ejemplo, cambios tarifarios, interrupciones de servicio o festivos locales).
-- No se han publicado métricas de calibración, cobertura empírica de los intervalos ni latencias en la información disponible, lo que dificulta una evaluación previa al despliegue.
+- Modelo de dominio específico: solo predice volumen de carga de VE por estación; no es un modelo de lenguaje ni sirve para tareas generales.
+- Cobertura geográfica limitada a seis ciudades (LOA, JHB, MEL, SPO, SZH, AMS); la generalización a otras redes no está validada.
+- Ámsterdam se excluye de las medias entre ciudades por tener aproximadamente el 95,9 % de estaciones congeladas en test; sus resultados no son comparables directamente.
+- La variante TimeDiff con mezcla futura no es válida (colapso del muestreador, MPIW50 ≈ 0,02) y no debe usarse.
+- Los subconjuntos de evaluación de algunos baselines usan 256 ventanas de test (128 en SZH para CSDI), lo que puede afectar a la comparabilidad.
+- OpenCity-Plus se adapta con cabeza de 99 cuantiles manteniendo el backbone congelado, por lo que no está completamente ajustado.
+- UniTS-FT es un baseline de apéndice con prompts por ciudad y pool residual, no el UniTS oficial basado en rejilla.
+- Licencia no especificada: no se puede confirmar el uso comercial sin consultar al autor.
+- Riesgo de deriva del modelo si cambian los patrones de uso de la red de recarga respecto al periodo de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yzzpz/Charged-checkpoints
-- Dataset asociado: https://huggingface.co/datasets/yzzpz/Charged-data
-- Código de entrenamiento y evaluación: https://github.com/yzzpz1015/Charged
-- Backbone (dependencia externa): https://huggingface.co/mldi-lab/Kairos_23m
+- Repositorio Hugging Face: https://huggingface.co/yzzpz/Charged-checkpoints
+- Código en GitHub: https://github.com/yzzpz1015/Charged
+- Conjunto de datos: https://huggingface.co/datasets/yzzpz/Charged-data
+- Backbone Kairos_23m: https://huggingface.co/mldi-lab/Kairos_23m
+- Protocolo de evaluación: docs/baselines_protocol.md en el repositorio de GitHub

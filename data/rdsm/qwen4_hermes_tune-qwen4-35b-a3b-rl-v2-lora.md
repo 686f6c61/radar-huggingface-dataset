@@ -2,104 +2,113 @@
 
 ## Resumen
 
-El adaptador LoRA `qwen4_hermes_tune-qwen4-35b-a3b-rl-v2-lora`, publicado por el usuario rdsm, es un ajuste fino por refuerzo (RL) sobre el modelo base Qwen4-35B-A3B-FP8 de Alibaba Qwen. No se trata de un modelo completo, sino de un adaptador PEFT de rango 32 (alpha 64) que anade 28,5 millones de parametros entrenables sobre las proyecciones BF16 no cuantizadas del modelo base, lo que representa un 0,050 % de los pesos almacenados. El objetivo declarado es mejorar el comportamiento agentico del modelo en tareas de terminal y razonamiento multi-paso dentro de entornos Docker aislados.
+El modelo `rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-v2-lora` es un adaptador LoRA de tipo PEFT publicado por el usuario rdsm sobre el modelo base Qwen/Qwen4-35B-A3B-FP8. No se trata de un modelo completo, sino de un ajuste fino de bajo rango orientado a reforzar el comportamiento de agente autónomo en entornos de terminal, mediante aprendizaje por refuerzo online (GSPO/GRPO) sin demostraciones humanas de SFT.
 
-La version 2 incorpora dos mecanismos del trabajo Terminal-RSI (arXiv:2610.22192): un descuento multiplicativo de longitud con zona libre y un remuestreo en linea basado en fallos y autoregulado. Ademas, combina los pesos de la v1 y la v2 mediante un "souping" SVD de Eckart-Young en float64 con truncamiento a rango 32, conservando el 99,998 % de la energia. La relevancia de esta ficha es doble: por un lado documenta una receta de RL puramente en linea sin datos SFT ni jueces LLM externos; por otro, ilustra una tecnica de fusion de adaptadores de bajo rango poco habitual en la practica.
+El adaptador se ha entrenado con una receta denominada Terminal-RSI, que combina un descuento multiplicativo de longitud en zona libre y un remuestreo adaptativo basado en fallos (FDR/SPR), sobre rollouts multi-turno en contenedores Docker aislados. El resultado se fusiona con la versión v1 del mismo autor mediante un "souping" SVD de Eckart-Young en float64, truncado de nuevo a rango 32.
 
-El modelo base sobre el que se aplica es un MoE hibrido de 35B parametros totales con 3,8B activos, que combina 30 capas de Gated DeltaNet con 10 capas de Qwen Sparse Attention, una tabla PLE de n-gramas de 20,5B y cabezas MTP de 0,86B, con una ventana de contexto de 1M tokens.
+Es relevante porque ejemplifica una línea de trabajo emergente: ajustes de agente puramente por RL, sin supervisión humana, sobre modelos MoE híbridos de contexto largo. El adaptador ocupa solo 54,41 MiB en BF16 y se puede servir junto al modelo base mediante multi-LoRA, lo que reduce el coste de despliegue frente a un modelo fusionado completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE hibrido con Gated DeltaNet y Qwen Sparse Attention |
-| Parametros totales | 28.508.160 entrenables en el adaptador (0,050 % de 56,82B pesos almacenados del base) |
-| Parametros activos | 3,8B en el modelo base (adaptador: 0,75 % de los activos) |
-| Longitud de contexto | 1M tokens (heredada del modelo base Qwen4-35B-A3B-FP8) |
-| Tipos de cuantizacion | BF16 para el adaptador; el base se distribuye en FP8 (existen variantes merged y oQ4e-mlx en la familia v1) |
+| Arquitectura | LoRA (PEFT) sobre base MoE híbrida Qwen4-35B-A3B-FP8: 40 capas (30 Gated DeltaNet + 10 Qwen Sparse Attention) |
+| Parametros totales | 35B en el modelo base; adaptador LoRA de 28,51M parametros entrenables |
+| Parametros activos | 3,8B en el modelo base MoE (mas 20,5B de tabla PLE n-gram y 0,86B de MTP) |
+| Longitud de contexto | 1M tokens (modelo base) |
+| Tipos de cuantizacion | LoRA en BF16; el base en FP8; variantes publicadas en GGUF Q4_K_M, Q6_K, Q8_0 y MLX oQ4e/oQ4h |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT, 54,41 MiB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); variantes GGUF y MLX en la familia de releases |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre 130 proyecciones BF16 no cuantizadas del modelo base: en las 30 capas de Gated DeltaNet ajusta `in_proj_qkv`, `in_proj_z` y `out_proj` (90 proyecciones); en las 10 capas de Qwen Sparse Attention ajusta `q_proj`, `k_proj`, `v_proj` y `o_proj` (40 proyecciones). Permanecen congelados los 256 expertos MoE enrutados en FP8, la tabla PLE de n-gramas de 20,5B, las cabezas MTP, el codificador de vision y el indexador QSA. El entrenamiento se realizo con GSPO (Group Sequence Policy Optimization) en linea durante 25 pasos, partiendo de un checkpoint previo limpio (`qwen4_r1_clean_gspo/checkpoint-30`), sobre una unica GPU A100-SXM4 de 80 GB con rollouts de vLLM colocados y ciclos de sueno/despertar. La configuracion usa `max_turns=14`, `max_tokens_per_turn=3072` y `max_seq_length=18432`.
+El adaptador se aplica sobre 130 proyecciones BF16 no cuantizadas del modelo base (`qwen4_core`), incluyendo las 30 capas Gated DeltaNet (`linear_attn`) con sus proyecciones `in_proj_qkv` y las 10 capas de Qwen Sparse Attention. La configuración LoRA es `r=32`, `alpha=64`, lo que supone 28,51M parámetros entrenables (0,050% de los pesos almacenados y 0,75% de los 3,8B activos), con un tamaño de 54,41 MiB en BF16.
 
-La innovacion principal es la receta de RL: no se usaron demostraciones SFT escritas por humanos ni jueces LLM externos. El descuento de longitud aplica penalizacion cero hasta 3.600 tokens de accion (1.200 en modo `effort=off`) y 5 turnos, con un techo de razonamiento de 12.000 caracteres por turno; mas alla se aplica un descuento multiplicativo suave de 1,0 a 0,55 hasta un tope de 10.000 tokens (3.200 en `effort=off`). El remuestreo FDR/SPR pondera cada tarea segun su tasa de exito empirica `p_hat`: peso maximo de 4,0x en `p_hat = 0,50`, 0,20x en `p_hat >= 0,85` y una rampa de enfriamiento de 3 pasos (0,15x a 0,85x) para tareas bloqueadas al 0 %. El "souping" final combina v1 y v2 con `ΔW = 0,5·B1A1 + 0,5·B2A2` en float64 y truncamiento SVD a rango 32.
+El entrenamiento se realizó con RL online multi-turno (GSPO/GRPO) sobre rollouts en Docker aislados, con `max_turns=14`, `max_tokens_per_turn=3072` y `max_seq_length=18432`, partiendo de un checkpoint limpio de la etapa 1 (`qwen4_r1_clean_gspo/checkpoint-30`) y ejecutando 25 pasos en una única A100-SXM4 de 80 GB con vLLM colocalizado en modo sleep/wake. La receta incorpora una zona libre de 3.600 tokens de acción (1.200 en `effort=off`) sin penalización de longitud, un descuento multiplicativo de 1,0 a 0,55 solo por encima de 10.000 tokens (3.200 en `effort=off`), y un remuestreo FDR/SPR que pondera tareas según su tasa de éxito empírica (peso 4,0× en `p_hat=0,50`, 0,20× en `p_hat>=0,85`, cooldown de 3 pasos en tareas al 0%). Posteriormente se aplica un souping SVD exacto en float64 entre los checkpoints 10 y 25 de v2, y un souping 50/50 con el campeón v1, truncado a rango 32 con retención de energía media de 0,999979 (mínima 0,999788).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso en tareas de terminal, con horizonte de hasta 14 turnos por rollout.
-- Ejecucion agentica en entornos Docker aislados (air-gapped), con shell y antipatrones de linea de comandos optimizados.
-- Modo de razonamiento con etiquetas think, con un modo `effort=off` (sin razonamiento explicito) reforzado especificamente en la v2.
-- Capacidad de diagnostico prolongado: la zona libre de 3.600 tokens evita truncar cadenas de diagnostico genuinas.
-- Herencia del modelo base: soporte de contexto de 1M tokens, vision (codificador congelado) y cabezas MTP para decodificacion especulativa.
-- Capacidades multilingues: no disponible (no se declaran idiomas en la model card).
-- No se documenta soporte explicito de tool calling o function calling mas alla del uso de shell en terminal.
+- Generación de texto y razonamiento multi-paso en entornos de terminal y línea de comandos.
+- Ejecución de tareas de agente autónomo con hasta 14 turnos de interacción.
+- Diagnóstico y resolución de fallos en shell, con reducción declarada del 40% en antipatrones de shell en el conjunto `apex_12`.
+- Modo `effort=off` (sin pensamiento extendido) con mejora declarada de 12,5 puntos porcentuales frente a v1.
+- Soporte de tool calling y function calling heredado del modelo base Qwen4.
+- Capacidades multimodales parciales: la familia de releases incluye un `mmproj-BF16` para GGUF, lo que sugiere soporte de visión en el base, aunque el adaptador en sí es de texto.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Etiquetas think para razonamiento extendido, gestionadas por el modelo base.
 
 ## Casos de uso
 
-- Agentes de operaciones en terminal: el adaptador esta entrenado sobre rollouts reales en Docker con hasta 14 turnos, por lo que encaja en pipelines de diagnostico y reparacion de sistemas donde el agente debe inspeccionar logs, ejecutar comandos y corregir errores de forma iterativa.
-- Automatizacion de tareas de ingenieria de larga duracion: la zona libre de 3.600 tokens y el techo de 12.000 caracteres por turno permiten cadenas de razonamiento extensas sin que el modelo colapse en bucles, util para refactorizaciones o migraciones guiadas.
-- Evaluacion de recetas de RL: sirve como referencia reproducible (receta completa, hiperparametros y linaje de checkpoints documentados) para equipos que investigan GSPO, GRPO o RLVR sin SFT.
-- Fusion de adaptadores: el "souping" SVD en float64 es un ejemplo practico para combinar adaptadores de bajo rango y recuperar capacidades complementarias (ejecucion precisa de v1 y profundidad de razonamiento de v2).
-- Modo de baja latencia: el modo `effort=off` esta reforzado en la v2, adecuado para agentes interactivos donde se prioriza la respuesta rapida sobre el razonamiento extendido.
-- Investigacion sobre antipatrones de shell: la reduccion declarada del 40 % en antipatrones sobre el conjunto `apex_12` lo hace util como punto de partida para estudiar calidad de comandos generados.
+- Automatización de operaciones en terminal: el adaptador está entrenado específicamente para resolver tareas de shell en contenedores Docker, por lo que encaja en pipelines de administración de sistemas donde el modelo debe inspeccionar estado, ejecutar comandos y corregir errores en varios turnos.
+- Agentes de CI/CD: con soporte de tool calling y hasta 14 turnos, puede integrarse como paso de diagnóstico automático de fallos de build, leyendo logs y proponiendo parches acotados.
+- Asistencia a desarrolladores en depuración: el modo `effort=off` permite respuestas rápidas en tareas cortas, mientras que el modo con razonamiento extendido sirve para diagnóstico de fallos complejos de infraestructura.
+- Servicio multi-LoRA: al ser un adaptador de 54,41 MiB, se puede cargar junto al base FP8 en vLLM con `enable_lora`, permitiendo alternar entre el comportamiento de agente y el base sin duplicar pesos.
+- Evaluación de recetas de RL: útil como referencia reproducible para investigadores que quieran replicar el pipeline Terminal-RSI con GSPO/GRPO sobre un MoE híbrido.
+- Despliegue en Apple Silicon: la familia incluye variantes MLX `oQ4e-mtp` y `oQ4h-mtp` de aproximadamente 32,8 GiB, adecuadas para estaciones de trabajo con memoria unificada amplia.
+- Investigación en agentes autónomos: el checkpoint y la receta documentada permiten estudiar el efecto del souping SVD y del remuestreo FDR/SPR en tareas de horizonte largo.
 
 ## Benchmarks y rendimiento
 
-Los resultados proceden de las evaluaciones internas del autor sobre tareas Docker propias; no son benchmarks publicos estandarizados.
+Los datos proceden de la model card del autor y se refieren a evaluaciones internas sobre tareas Docker, no a benchmarks académicos estándar.
 
-| Evaluacion | v2 hibrido (soup) | v1 Champion | Notas |
+| Evaluacion | v2 (hibrido) | v1 (campeon) | Notas |
 |---|---|---|---|
-| 106 tareas Docker | 89/106 (84,0 %) | 87/106 (82,1 %) | Mejora absoluta de 1,9 pp |
-| Modo `effort=off` (zero-thinking) | no disponible | no disponible | +12,5 pp frente a v1 |
-| `blind_30` (held-out) | 30/30 (100,0 %) | no disponible | Conjunto ciego de 30 tareas |
-| Barrido dual `val_high` + `val_off` | 80/80 (100,0 %) | no disponible | Durante el entrenamiento |
-| `apex_12` (antipatrones de shell) | no disponible | no disponible | -40 % de antipatrones frente a v1 |
-| Fase A (`v2-soup-10-25`) | 53/64 | 51/64 | Timeouts reducidos de 5 a 2 |
+| Conjunto Docker de 106 tareas | 89/106 (84,0%) | 87/106 (82,1%) | Comparacion directa |
+| `blind_30` (held-out) | 30/30 (100,0%) | no disponible | Conjunto ciego |
+| `val_high` + `val_off` | 80/80 (100,0%) | no disponible | Barrido dual |
+| Modo `effort=off` | +12,5 pp vs v1 | referencia | Sin pensamiento extendido |
+| Antipatrones de shell en `apex_12` | -40% vs v1 | referencia | Reduccion relativa |
+| Fase A (v2 soup 10-25) | 53/64 | 51/64 | Timeouts 5 → 2 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: 54,41 MiB en BF16, despreciable frente al modelo base.
-- El modelo base Qwen4-35B-A3B-FP8 requiere el grueso de la memoria: al ser MoE con 3,8B activos, la inferencia en FP8 necesita aproximadamente 35 GB de pesos mas overhead de KV cache para el contexto de 1M tokens.
-- GPU recomendadas: A100-SXM4 de 80 GB (usada en el entrenamiento), H100 de 80 GB, o multiples GPU consumer con suficiente VRAM agregada.
-- En GPU consumer: el modelo base en FP8 no cabe en una RTX 4090 de 24 GB; las variantes cuantizadas a 4 bits de la familia v1 (oQ4e-mlx) apuntan a hardware Apple Silicon.
-- Despliegue: PEFT sobre transformers, vLLM (usado en los rollouts de entrenamiento con ciclos de sueno/despertar), llama.cpp/Ollama para variantes GGUF del base, y MLX para las variantes oQ4e.
-- Latencia y throughput: no disponibles de forma agregada; el autor reporta mejoras de latencia en v1 por la compresion de CoT, pero no cifras absolutas.
+- El adaptador LoRA en BF16 ocupa 54,41 MiB; el modelo base FP8 requiere aproximadamente 35 GB de pesos más overhead de KV cache.
+- Entrenamiento realizado en una A100-SXM4 de 80 GB con vLLM colocalizado; el despliegue en inferencia requiere al menos una GPU de 80 GB para el base FP8 con contexto largo.
+- GPU recomendadas: A100 80 GB, H100 80 GB, H200; en consumer, no cabe el base FP8 completo en una RTX 4090 de 24 GB, pero las variantes GGUF Q4_K_M y Q6_K de la familia pueden caber en 24-48 GB según contexto.
+- En Apple Silicon, las variantes MLX `oQ4e-mtp` y `oQ4h-mtp` ocupan aproximadamente 32,8 GiB y requieren equipos con memoria unificada de 48 GB o superior.
+- Opciones de despliegue: vLLM con `enable_lora` (multi-LoRA), llama.cpp con los GGUF publicados, MLX en Apple Silicon, TGI con adaptadores PEFT.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador (v2 LoRA) | 28,5M entrenables sobre 35B MoE | 1M | RL agentico en terminal | apache-2.0 | Hugging Face |
-| v1 LoRA (`qwen4_hermes_tune-qwen4-35b-a3b-rl-lora`) | mismo esquema | 1M | RL con compresion agresiva de CoT | apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-FP8 (base) | 35B totales / 3,8B activos | 1M | Modelo generalista MoE hibrido | no disponible en la informacion | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Este adaptador (v2 LoRA) | 35B MoE / 3,8B activos + LoRA 28,51M | 1M | Apache 2.0 | Agente de terminal por RL puro |
+| v1 del mismo autor (`qwen4_hermes_tune-...-rl-lora`) | 35B MoE / 3,8B activos + LoRA | 1M | Apache 2.0 | Generacion previa, 87/106 en Docker |
+| Qwen/Qwen4-35B-A3B-FP8 (base) | 35B MoE / 3,8B activos | 1M | Apache 2.0 | Sin ajuste de agente |
+| Variante fusionada v2 (`-merged`) | 35B MoE / 3,8B activos | 1M | Apache 2.0 | Pesos completos en FP8, 60,2 GB |
 
-No se dispone de datos de rendimiento comparables con otros adaptadores de la misma categoria en la informacion proporcionada.
+No se dispone de comparaciones con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Publicacion de investigacion autonoma: el autor advierte explicitamente que el adaptador fue disenado, entrenado y evaluado de forma autonoma, sin demostraciones humanas ni jueces externos; recomienda evaluar en tareas propias antes de produccion.
-- Sesgos conocidos: no documentados en la model card.
-- Riesgo de alucinacion: no cuantificado; al ser un ajuste de RL sobre tareas de terminal, puede generalizar mal fuera de ese dominio.
-- Idiomas: no se declaran idiomas soportados; el comportamiento multilingue depende del modelo base.
-- Contexto: aunque el base soporta 1M tokens, el entrenamiento uso `max_seq_length=18432`, por lo que el rendimiento mas alla de esa longitud no esta validado para el adaptador.
-- Licencia: apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B-FP8, que no se detalla en la informacion disponible.
-- Dependencia del base: el adaptador solo funciona sobre la version FP8 del base y sobre las 130 proyecciones especificas; no es portable a otras variantes sin revalidacion.
-- Resultados: las cifras de benchmark son internas y sobre conjuntos propios (106 tareas Docker, `blind_30`, `apex_12`), no comparables con evaluaciones publicas estandarizadas.
+- El autor advierte explícitamente de que el adaptador fue diseñado, entrenado y evaluado de forma autónoma, sin demostraciones humanas de SFT ni jueces LLM externos; conviene evaluarlo en las tareas propias antes de usarlo en producción.
+- Los benchmarks reportados son internos (tareas Docker del propio autor) y no comparables con evaluaciones académicas estándar.
+- El adaptador está especializado en tareas de terminal y agente; su comportamiento fuera de ese dominio puede degradarse respecto al base.
+- Riesgo de alucinación en comandos de shell y diagnósticos: aunque se reporta una reducción del 40% en antipatrones, persiste el riesgo de comandos destructivos en entornos reales, por lo que se recomienda sandboxing.
+- El modo `effort=off` reduce la profundidad de razonamiento; no es adecuado para tareas de horizonte largo.
+- Idiomas soportados no disponibles; el comportamiento multilingüe depende del base y no está documentado para el adaptador.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 debe verificarse por separado (su licencia puede diferir).
+- El souping SVD introduce una aproximación de rango 32 con retención de energía de 0,999979; aunque la pérdida es mínima, no es una fusión exacta de los pesos.
+- El tamaño del repo (0,1 GB) y las 66 descargas indican un uso todavía muy limitado; no hay validación comunitaria independiente.
 
 ## Enlaces
 
 - Adaptador LoRA v2: https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-v2-lora
-- Pesos fusionados v2: https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-v2-merged
-- LoRA v1: https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-lora
-- Pesos fusionados v1: https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-merged
-- Variante oQ4e-mlx v1: https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-oQ4e-mlx
+- Variante fusionada v2: https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-v2-merged
+- GGUF de la familia: https://huggingface.co/rdsm/qwen4-35b-gguf-terminal-hermes
+- MLX oQ4e-mtp: https://huggingface.co/rdsm/qwen4-35b-mlx-oq4e-terminal-hermes
+- MLX oQ4h-mtp: https://huggingface.co/rdsm/qwen4-35b-mlx-oq4h-terminal-hermes
+- v1 LoRA: https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-lora
+- v1 fusionado: https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-merged
+- v1 MLX: https://huggingface.co/rdsm/qwen4_hermes_tune-qwen4-35b-a3b-rl-oQ4e-mlx
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Terminal-RSI (paper): arXiv:2610.22192
-- GSPO (paper): arXiv:2507.18071
-- GRPO (paper): arXiv:2402.03300
-- Otros papers citados en los tags: arXiv:2503.14476, arXiv:2503.20783, arXiv:2203.05482
+- Paper Terminal-RSI: arXiv:2610.22192
+- Paper GSPO/GRPO: arXiv:2402.03300
+- Paper adicional citado: arXiv:2503.14476
+- Paper adicional citado: arXiv:2503.20783
+- Paper adicional citado: arXiv:2507.18071
+- Paper adicional citado: arXiv:2203.05482

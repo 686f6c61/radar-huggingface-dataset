@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Crouton Alpha - API Pricing & Providers | OpenRouter",
-      "url": "https://openrouter.ai/stealth/crouton-alpha",
-      "snippet": "Crouton Alpha is a lightweight model built for scalable coding, agentic, and multimodal workflows. It's ideal for executing agentic sub-tasks, tool use, and document analysis in high-volume, repeated work. Developers can combine it with frontier reasoning models to execute the bounded steps that turn plans and information into action."
-    },
-    {
-      "title": "Crouton Alpha Tested: The Free Stealth Model Built for Subagents",
-      "url": "https://www.mindstudio.ai/blog/crouton-alpha-stealth-model-test",
-      "snippet": "What is Crouton Alpha? Crouton Alpha is a stealth AI model currently being tested for free on social media and developer channels. It is built for scalable coding, agentic workflows, and multimodal tasks, with a focus on subtasks, tool use, and document analysis rather than long freeform chat."
-    }
-  ]
+  "sources": []
 }

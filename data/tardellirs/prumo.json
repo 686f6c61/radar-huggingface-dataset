@@ -61,6 +61,12 @@
       "dataset": "Decision Index 0.3 (public suite)",
       "metric": "Public index (self-run with the official kit, 140,178 requests, complete)",
       "value": 20.14
+    },
+    {
+      "task": "Typed decisions (choice / noul)",
+      "dataset": "Decision Index 0.4",
+      "metric": "Full score, Decision Index 0.4 (maintainer-run private tests)",
+      "value": 12.21
     }
   ],
   "sources": []

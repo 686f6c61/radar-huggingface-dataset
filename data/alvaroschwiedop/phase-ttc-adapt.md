@@ -2,118 +2,112 @@
 
 ## Resumen
 
-PHASE-TTC-Adapt es un modelo de percepción para robótica que estima el tiempo hasta el contacto (time-to-contact, TTC) con signo a partir de observaciones de cámara de eventos y fotogramas RGB sincronizados. Lo desarrolla AlvaroSchwiedop y se publica bajo el identificador PHASE-TTC-Adapt-20261031. No es un modelo de lenguaje: es un grafo PyTorch personalizado, orientado a un pipeline de robótica, que combina mediciones de movimiento independientes por modalidad en una representación física de fase con una corrección anclada en RGB.
+PHASE-TTC-Adapt es un modelo de estimación de tiempo hasta el contacto (time-to-contact, TTC) firmado, orientado a robótica y percepción visual, desarrollado por Álvaro Schwiedop Souto (Kripta Studios). El modelo combina observaciones causales de cámara de eventos con fotogramas RGB para medir el movimiento aparente de un objeto y estimar cuánto falta para una colisión. No es un modelo de lenguaje: es un sistema de visión y fusión sensorial especializado en una tarea geométrica concreta.
 
-La relevancia de esta versión concreta reside en el adaptador que añade: un ensamblado de tres semillas de enrutadores de calidad de 688 parámetros que combina las estimaciones nativas de TTC con una expansión causal de cajas delimitadoras en coordenadas de TTC inverso. Sobre una evaluación local EvTTC de 434 consultas, el MAE agrupado baja de 0,82498 s (original) a 0,33590 s (adaptado), y el error absoluto relativo pasa de 49,894 % a 17,250 %. El modelo original alcanzó el puesto 1 en la clasificación oficial GarlTTC con 35,80145 Overall MiD, pero esa puntuación pertenece al modelo original, no a esta adaptación.
+Esta ficha corresponde a la adaptación EvTTC publicada como PHASE-TTC-Adapt-20261031. Contiene el modelo original congelado de nueve componentes más un ensamblado de tres semillas de enrutadores de calidad de 688 parámetros. El adaptador combina las estimaciones nativas de TTC con la expansión causal de cajas delimitadoras en coordenadas de TTC inverso, y vuelve a la estimación nativa cuando no hay historial geométrico suficiente.
 
-El repositorio ocupa 0,1 GB e incluye checkpoints exactos, normalizadores, sellos originales, dependencias de ejecución, comandos de inferencia y extracción, y artefactos de evaluación. La inferencia funciona en CPU por defecto y admite CUDA con PyTorch 2.10.0 / torchvision 0.25.0. El modelo no se carga con `transformers.AutoModel`; requiere el script `predict.py` incluido.
+La relevancia del modelo es metodológica más que de escala: con un adaptador de apenas 688 parámetros por semilla, reduce el error absoluto relativo de TTC del 49,894 % al 17,250 % en una evaluación local de 434 consultas, partiendo de un modelo base congelado. El repositorio ocupa 0,1 GB y se distribuye con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Grafo PyTorch personalizado con fusión causal multimodal (eventos + RGB) y representación física de fase; enrutadores de calidad de 688 parámetros en ensamblado de tres semillas |
-| Parametros totales | No disponible (modelo original de nueve componentes más adaptador de 688 parámetros por enrutador) |
+| Arquitectura | Modelo original de nueve componentes (eventos + RGB, fusión causal en representación de fase física) más ensamblado de tres enrutadores de calidad de 688 parámetros |
+| Parametros totales | No disponible (los enrutadores suman 688 parámetros por semilla; el modelo base no declara recuento) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de percepción por consulta, no secuencial de texto) |
+| Longitud de contexto | No disponible (ventana temporal de historial causal, no expresada en tokens) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | Inglés (metadatos; la tarea no es lingüística) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoints PyTorch personalizados con manifiesto SHA-256 y sellos; no safetensors ni GGUF |
-| Tarea | Estimación de time-to-contact con signo (pipeline: robotics) |
-| Entradas | Observaciones de cámara de eventos y fotogramas RGB sincronizados y calibrados, con regiones de objeto suministradas |
-| Salidas | TTC con signo en segundos y diagnósticos |
-| Entrenamiento del adaptador | 2.608 consultas de desarrollo (2.531 de carretera de 24 grabaciones y 77 Slider-500) |
-| Evaluación local | 434 consultas EvTTC: MAE 0,33590 s; error relativo absoluto 17,250 % |
-| Tamaño del repositorio | 0,1 GB |
-| Versión | PHASE-TTC-Adapt-20261031 (liberación congelada) |
+| Formato de pesos | Pesos PyTorch (librería pytorch; código personalizado, custom-code) |
 
 ## Arquitectura y entrenamiento
 
-PHASE-TTC mide el movimiento de forma independiente en cada modalidad (cámara de eventos y RGB), refina esas mediciones a lo largo del tiempo y las combina en una representación física de fase con una corrección anclada en RGB. La adaptación mantiene congelado el modelo original de nueve componentes y añade un ensamblado de tres semillas de enrutadores de calidad de 688 parámetros que combina las estimaciones nativas de TTC con una expansión causal de cajas delimitadoras en coordenadas de TTC inverso. Cuando no hay historial geométrico adecuado disponible, el adaptador vuelve a la estimación nativa.
+PHASE-TTC estima el TTC de forma causal a partir de observaciones de cámara de eventos y fotogramas RGB. Mide el movimiento de forma independiente en cada modalidad, refina esas mediciones a lo largo del tiempo y las combina en una representación de fase física con una corrección anclada en RGB. El adaptador añade una capa de enrutamiento de calidad que combina las estimaciones nativas con la expansión causal de cajas delimitadoras en coordenadas de TTC inverso, y recurre a la estimación nativa cuando falta historial geométrico adecuado.
 
-Los enrutadores se ajustaron sobre 2.608 consultas de desarrollo: 2.531 consultas de carretera procedentes de 24 grabaciones y 77 consultas Slider-500. Las diez grabaciones de evaluación quedaron excluidas del ajuste final, aunque el conjunto de datos y el desarrollo previo del modelo estuvieron expuestos. Reajustes posteriores fallaron sus controles y no sustituyen a esta liberación congelada. El repositorio conserva los bytes originales de identificadores y sellos históricos; `RELEASE.json`, la model card y `MANIFEST.json` describen el estado de esta versión. Los módulos auxiliares de investigación importados por el entorno de ejecución no alteran el modelo seleccionado.
+Los enrutadores de la adaptación se ajustaron sobre 2.608 consultas de desarrollo: 2.531 consultas de carretera procedentes de 24 grabaciones y 77 consultas Slider-500. Las diez grabaciones de evaluación quedaron excluidas del ajuste final, aunque el conjunto de datos y el desarrollo previo del modelo estuvieron expuestos. Reajustes posteriores no superaron sus controles y no sustituyen a esta versión congelada. El modelo base original se evaluó en el leaderboard oficial GarlTTC con 35,80145 Overall MiD (primero de tres entradas, registro del 28 de octubre de 2026), resultado que pertenece al modelo original y no a esta adaptación.
 
 ## Capacidades
 
-- Estimación de time-to-contact con signo en segundos a partir de observaciones causales de cámara de eventos y RGB.
-- Medición de movimiento independiente por modalidad y refinamiento temporal de esas mediciones.
-- Fusión causal multimodal en una representación física de fase con corrección anclada en RGB.
-- Combinación adaptativa de la estimación nativa con expansión causal de cajas delimitadoras en coordenadas de TTC inverso.
-- Retorno a la estimación nativa cuando no hay historial geométrico adecuado.
-- Emisión de diagnósticos junto al valor de TTC.
-- Ejecución en CPU por defecto y en CUDA con las ruedas adecuadas de PyTorch.
-- Verificación de integridad mediante manifiesto SHA-256 y fijación de revisiones del Hub para reproducibilidad experimental.
-- Extracción de consultas a partir del benchmark EvTTC con estructura de directorios y calibración conservadas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso textual ni generación de texto: no es un modelo de lenguaje.
+- Estimación de tiempo hasta el contacto (TTC) firmado a partir de secuencias causales de cámara de eventos y fotogramas RGB.
+- Medición de movimiento independiente por modalidad y fusión en representación de fase física.
+- Corrección de la estimación anclada en la rama RGB.
+- Expansión causal de cajas delimitadoras en coordenadas de TTC inverso mediante el adaptador.
+- Enrutamiento de calidad con retorno a la estimación nativa cuando no hay historial geométrico suficiente.
+- Procesamiento causal en línea (sin acceso a observaciones futuras durante la inferencia).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo de percepción especializado.
 
 ## Casos de uso
 
-- Evitación de colisiones en robótica móvil: el modelo estima el TTC con signo a partir de eventos y RGB sincronizados, lo que permite alimentar un bucle de control que frene o maniobre antes del contacto; la corrección por expansión de caja mejora la estimación en aproximaciones frontales.
-- Manipulación con agarre dinámico: en tareas de captura de objetos en movimiento, el TTC estimado por consulta sirve para disparar el cierre del efector final en el instante adecuado, aprovechando la medición independiente por modalidad.
-- Navegación con cámaras de eventos en condiciones de alta dinámica: al combinar eventos y RGB, el modelo mantiene estimaciones de aproximación cuando el sensor RGB convencional sufre desenfoque de movimiento.
-- Drones y plataformas de bajo consumo: la inferencia en CPU por defecto y las dependencias ligeras permiten desplegar el modelo en equipos sin GPU dedicada, aunque el presupuesto de latencia debe validarse por plataforma.
-- Investigación en percepción neuromórfica: el repositorio incluye proyecciones de evaluación guardadas, etiquetas, identidades de origen y un comando de recálculo de métricas, lo que facilita la reproducibilidad de experimentos sobre EvTTC.
-- Evaluación comparativa de fusión multimodal: el adaptador permite medir el efecto de la corrección geométrica frente a la estimación nativa sobre un cohorte fijo de consultas, con resultados documentados de MAE y error relativo.
-- Integración en pipelines de percepción existentes: `predict.py` acepta entradas `.npz` con píxeles, marcas de tiempo y regiones de objeto suministradas, y `extract_example.py` extrae consultas del benchmark EvTTC conservando calibración y nombres de secuencia.
+- Frenada de emergencia en robótica móvil: el modelo estima el TTC de obstáculos a partir de eventos y RGB para decidir cuándo iniciar una maniobra de frenado, aprovechando la baja latencia de la rama de eventos.
+- Evitación de colisiones en drones: la combinación de cámara de eventos (alta resolución temporal) y RGB permite estimar el tiempo hasta el impacto con obstáculos en escenarios de movimiento rápido.
+- Asistencia a la conducción: estimación del TTC de vehículos y peatones en secuencias de carretera, con el adaptador ajustado específicamente sobre 2.531 consultas de carretera de 24 grabaciones.
+- Manipulación robótica: estimación del instante de contacto entre efector y objeto para sincronizar agarres, usando la representación de fase física del modelo.
+- Percepción con sensores híbridos: despliegue en plataformas que ya incorporan cámara de eventos y RGB, donde el modelo aporta una estimación geométrica interpretable en lugar de una caja negra de detección.
+- Investigación en visión event-based: banco de pruebas reproducible para comparar estrategias de fusión causal evento-RGB en la tarea TTC, con código y bundle de reproducción publicados.
 
 ## Benchmarks y rendimiento
 
-Evaluación local EvTTC de 434 consultas, con interpolación offline de salidas negativas al estilo del organizador (el posprocesamiento puede usar salidas futuras y es independiente de la inferencia causal):
-
 | Metrica | Original | Adaptado |
 |---|---|---|
-| MAE agrupado (s) | 0,82498 | 0,33590 |
-| Error absoluto relativo (%) | 49,894 | 17,250 |
+| MAE agrupado (434 consultas EvTTC locales) | 0,82498 s | 0,33590 s |
+| Error absoluto relativo | 49,894 % | 17,250 % |
+| Overall MiD en leaderboard GarlTTC | 35,80145 (modelo original) | No disponible (sin puntuación oficial verificada) |
 
-Cohorte de transferencia EvTTC corregido: 460 consultas elegibles de 508 candidatas fijas en 32 secuencias con desarrollo expuesto. La fusión original mejora el MAE agrupado (0,8130 s frente a 0,8513 s de RGB) y el error p95, mientras que RGB obtiene mejor mediana y mejor error relativo. Los intervalos de confianza pareados a nivel de secuencia incluyen el cero.
+| Comparación interna (protocolo de cuenta) | Overall MiD |
+|---|---|
+| Comparador solo cajas (`1063261`) | 27,97563 |
+| RGB + geometría | 23,47238 |
+| Brecha | 4,50325 puntos |
 
-Clasificación oficial GarlTTC: puesto 1 con 35,80145 Overall MiD en el registro del 28 de octubre de 2026. Este resultado pertenece al modelo original PHASE-TTC, no a la adaptación. Nueve puntuaciones de secuencia reconstruyen los resultados originales redondeados del organizador; Slider-750 sigue siendo discrepante. No hay puntuación verificada en la clasificación oficial para esta adaptación.
+| Latencia aislada p95 (600 consultas TRAIN40, historial cacheado) | Valor |
+|---|---|
+| Modelo oficial RGB + geometría en GPU | 36,22 ms |
+| Modelo solo cajas en CPU | 0,98 ms |
+| Geometría robusta + escala de contenido de eventos en CPU | 83,79 ms |
+
+En 597 consultas FCWD expuestas en desarrollo, la geometría robusta más escala de contenido de eventos registra un 16,1 % de error relativo de TTC frente al 26,8 % del modelo público Garl-TTC ejecutado localmente; los protocolos no están emparejados y no constituye generalización independiente. La proyección desde las anotaciones publicadas de TRAIN40 reprodujo 88.744/88.744 cajas enteras (IoU mediana previa al truncamiento 0,9878; error máximo de borde p95 de 0,987 px).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo ocupa 0,1 GB en repositorio y la inferencia por defecto es en CPU.
-- GPU recomendadas: no disponibles en la información proporcionada; se documenta soporte CUDA con PyTorch 2.10.0 y torchvision 0.25.0.
-- GPU de consumo: no se especifica compatibilidad con RTX 4090 u otras; el modo por defecto es CPU.
-- Despliegue: script `predict.py` propio del repositorio; no compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje y no se carga con `transformers.AutoModel`.
-- Dependencias: Python 3.12 en entorno limpio; para instalación solo CPU, PyTorch desde `https://download.pytorch.org/whl/cpu`; `requirements-cpu-tested.txt` recoge las versiones probadas en Windows con Python 3.12.
-- Latencia: la repetición cronometrada publicada midió 29,14 ms p95 sobre 250 actualizaciones, por encima de un presupuesto de 20 ms. Ese experimento no demuestra operación sostenida de sensor a salida a 50 Hz.
-- Throughput: no disponible.
+- VRAM estimada: no disponible; el repositorio ocupa 0,1 GB y los enrutadores son de 688 parámetros, por lo que el modelo base es el que determina el consumo.
+- GPU recomendadas: no disponibles en la información proporcionada; se documenta ejecución en GPU para el modelo oficial RGB + geometría (36,22 ms p95) y en CPU para los comparadores (0,98 ms y 83,79 ms p95).
+- Cabe en GPU de consumo: probablemente sí dado el tamaño del repositorio, pero no hay confirmación en la información disponible.
+- Opciones de despliegue: PyTorch con código personalizado (custom-code); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia: 36,22 ms p95 en GPU para el modelo oficial RGB + geometría; 0,98 ms en CPU para solo cajas; 83,79 ms en CPU para geometría robusta más eventos. Son medidas de cómputo aislado con historial cacheado, sin lectura, colas ni producción de entrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tarea | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| PHASE-TTC-Adapt | Fusión eventos + RGB para TTC | No disponible (adaptador de 688 parámetros) | No aplica | MAE 0,33590 s en 434 consultas EvTTC locales | MIT | Hugging Face |
-| PHASE-TTC (original) | Fusión eventos + RGB para TTC | No disponible | No aplica | MAE 0,82498 s en la misma evaluación local; puesto 1 GarlTTC con 35,80145 Overall MiD | MIT | Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de información sobre otros modelos comparables de estimación de TTC con fusión de cámara de eventos y RGB en la documentación proporcionada.
+| PHASE-TTC-Adapt | TTC evento + RGB | No disponible (adaptador 688 por semilla) | No disponible | 17,250 % error relativo (434 consultas) | MIT | Hugging Face |
+| PHASE-TTC (original) | TTC evento + RGB | No disponible | No disponible | 49,894 % error relativo; 35,80145 Overall MiD | MIT | Hugging Face |
+| PHASE-TTC-Geo | TTC solo geometría | No disponible | No disponible | 23,47 Overall MiD | MIT | Hugging Face |
+| Garl-TTC (modelo público de eventos) | TTC con eventos | No disponible | No disponible | 26,8 % error relativo en 597 consultas FCWD | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo exige observaciones de eventos y RGB sincronizadas y calibradas, además de regiones de objeto suministradas; un detector autónomo es un componente separado que no se incluye.
-- Expone TTC con signo y diagnósticos, pero no proporciona probabilidades de colisión calibradas ni intervalos de incertidumbre.
-- La repetición cronometrada publicada midió 29,14 ms p95 sobre 250 actualizaciones, por encima de un presupuesto de 20 ms; no se demuestra operación sostenida de sensor a salida a 50 Hz.
-- No hay puntuación verificada en la clasificación oficial para esta adaptación; el resultado de GarlTTC corresponde al modelo original y se ofrece como procedencia.
-- El cohorte de transferencia EvTTC corregido tiene intervalos de confianza pareados a nivel de secuencia que incluyen el cero, lo que limita la solidez de la mejora reportada.
-- El ajuste final de los enrutadores excluyó las diez grabaciones de evaluación, pero el conjunto de datos y el desarrollo previo del modelo estuvieron expuestos, lo que puede inflar las métricas locales.
-- El posprocesamiento de interpolación offline de salidas negativas puede usar salidas futuras y es independiente de la inferencia causal; las métricas deben interpretarse con esa distinción.
-- Slider-750 sigue siendo discrepante en la reconstrucción de puntuaciones de secuencia.
-- El modelo solo declara soporte de inglés; no se documentan capacidades multilingües.
-- No se documentan sesgos conocidos ni tasas de alucinación, aunque al ser un modelo de percepción la noción de alucinación no aplica directamente; sí existe riesgo de estimaciones erróneas de TTC en escenarios fuera de distribución.
-- La licencia MIT permite uso comercial, pero no se documentan garantías ni validación en producción.
-- Los módulos auxiliares de investigación importados por el entorno de ejecución no alteran el modelo seleccionado, pero conviene fijar la revisión del Hub con `--revision <commit>` para reproducibilidad.
+- No existe puntuación oficial verificada en el leaderboard para esta adaptación; el resultado de 35,80145 Overall MiD pertenece al modelo original y se aporta como procedencia.
+- El leaderboard mostraba, a 18 de noviembre de 2026, una variante de geometría sin entradas de eventos (PHASE-TTC-Geo, 23,47 Overall MiD) en lugar de este adaptador; son cabezas distintas.
+- El postprocesado de interpolación de salidas negativas estilo organizador puede usar salidas futuras y es independiente de la inferencia causal; los resultados deben interpretarse con esa salvedad.
+- Las diez grabaciones de evaluación se excluyeron del ajuste final, pero el conjunto de datos y el desarrollo previo estuvieron expuestos; no es una evaluación de generalización independiente.
+- La comparación con Garl-TTC usa protocolos no emparejados.
+- La comparación solo cajas frente a RGB + geometría es una comparación de protocolo dentro de la misma cuenta, no entre empresas ni entre sistemas de sensores emparejados de extremo a extremo.
+- La réplica de medios acotada cubre 12/5.805 consultas físicas y conserva el tensor de eventos público congelado; no alcanza paridad de extremo a extremo.
+- Slider-750 sigue siendo discrepante en la reconstrucción de puntuaciones.
+- Las latencias son de cómputo aislado y no deben presentarse como latencias de extremo a extremo.
+- El modelo solo declara inglés en metadatos y no tiene capacidades lingüísticas; no es apto para tareas de generación de texto, código o razonamiento.
+- No se documentan sesgos, tasas de alucinación ni riesgos de licencia comercial más allá de la licencia MIT.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AlvaroSchwiedop/PHASE-TTC-Adapt
 - Modelo original PHASE-TTC: https://huggingface.co/AlvaroSchwiedop/PHASE-TTC
-- Artículo y lector interactivo: https://schwiedop.com/papers/phase-ttc/
-- Proyecto: https://schwiedop.com/PHASE-TTC/
-- Código: https://github.com/Kripta-Studios/phase-ttc
-- Clasificación oficial GarlTTC: https://www.codabench.org/competitions/17289/#/results-tab
-- Ejemplos grabados (Space): https://huggingface.co/spaces/AlvaroSchwiedop/PHASE-TTC
-- Descarga del benchmark EvTTC: https://nail-hnu.github.io/EvTTC/download/download/
-- Documentación de formato de entrada: INPUT_FORMAT.md (incluido en el repositorio)
-- Límites de reproducción: REPRODUCTION.md (incluido en el repositorio)
+- Paper y lector interactivo: https://schwiedop.com/papers/phase-ttc/
+- Página del proyecto: https://schwiedop.com/PHASE-TTC/
+- Código en GitHub: https://github.com/Kripta-Studios/phase-ttc
+- Leaderboard oficial (Codabench): https://www.codabench.org/competitions/17289/#/results-tab
+- Demo con ejemplos grabados: https://huggingface.co/spaces/AlvaroSchwiedop/PHASE-TTC
+- Evidencia archivada (commit `90040a1b`): https://github.com/Kripta-Studios/phase-ttc/tree/90040a1b1de5f76d26bdc2c2491ff013d4a2ea1c/docs/sota_20261118
+- Linaje y bundle de reproducción (commit `8fa8dda6`): https://github.com/Kripta-Studios/phase-ttc/tree/8fa8dda64bcdf846331191eb4ad4c8171b979699/docs/sota_20261121
+- LinkedIn del autor: https://www.linkedin.com/in/%C3%A1lvaro-schwiedop-souto-92718b339/

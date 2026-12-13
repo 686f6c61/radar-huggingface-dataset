@@ -2,83 +2,91 @@
 
 ## Resumen
 
-El modelo `AlinaGonch/llama32-3b-squad-ratio-0.90-seed-42` es un fine-tuning del modelo base Llama 3.2 3B de Meta, realizado sobre el dataset SQuAD 2.0. Forma parte de una serie de experimentos creados por AlinaGonch para estudiar el impacto de la proporción de muestras sin respuesta (unanswerable) en el entrenamiento de modelos de comprensión lectora. El nombre indica que se utilizó un ratio de 0.90 (es decir, un 90% de preguntas sin respuesta) y una semilla de 42 para la reproducibilidad.
+El modelo `AlinaGonch/llama32-3b-squad-ratio-0.90-seed-42` es un checkpoint publicado en Hugging Face por el usuario AlinaGonch, derivado presumiblemente de Llama 3.2 de 3 mil millones de parametros. El nombre del repositorio sugiere un ajuste fino (fine-tuning) sobre el conjunto de datos SQuAD (Stanford Question Answering Dataset) con una proporcion de datos del 90 % y una semilla fija de 42, lo que apunta a un experimento de investigacion controlado mas que a un modelo de proposito general listo para produccion.
 
-El modelo está publicado en Hugging Face con la librería transformers, en formato safetensors, y el repositorio tiene un tamaño de 0.1 GB. La model card es una plantilla automática sin información técnica detallada, por lo que la mayoría de especificaciones no están disponibles públicamente. A pesar de su escasa documentación, el interés del modelo reside en su uso como objeto de estudio para determinar la proporción óptima de preguntas sin respuesta en tareas de question answering extractivo.
+La model card asociada es la plantilla autogenerada por Hugging Face y no contiene informacion sustantiva: no se documentan el autor real, el tipo de modelo, los idiomas, la licencia, los datos de entrenamiento ni los resultados de evaluacion. El repositorio ocupa 0,2 GB, un tamano coherente con pesos en safetensors de un modelo de 3B en precision reducida o con un subconjunto de los mismos, aunque no se especifica la cuantizacion.
+
+Su relevancia actual es limitada y de caracter experimental. Resulta util como artefacto reproducible para estudiar el efecto de la proporcion de datos y la semilla en el ajuste fino sobre SQuAD de un modelo Llama 3.2 3B, pero no dispone de documentacion que permita evaluar su calidad, sus sesgos o su idoneidad para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Llama 3.2 3B) |
-| Parametros totales | no disponible (modelo base: 3B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3.2 3B soporta 128k tokens) |
+| Arquitectura | no disponible (presumiblemente transformer decoder-only, familia Llama 3.2) |
+| Parametros totales | no disponible (el nombre indica 3B) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (probablemente ingles, dado el dataset SQuAD) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Libreria | transformers |
+| Tamano del repositorio | 0,2 GB |
+| Tags declarados | transformers, safetensors, arxiv:1910.09700, endpoints_compatible, region:us |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Llama 3.2 3B, un transformer decoder-only con 3 mil millones de parametros, publicado por Meta en septiembre de 2024. La arquitectura base incorpora attention con RoPE (Rotary Position Embedding), normalizacion RMSNorm y activacion SwiGLU. El fine-tuning se realizo sobre el dataset SQuAD 2.0, que combina preguntas con respuesta y preguntas sin respuesta (unanswerable) dentro de un contexto dado. El parametro `ratio-0.90` indica que el 90% de las muestras de entrenamiento corresponden a preguntas sin respuesta, mientras que `seed-42` fija la semilla aleatoria para la seleccion de datos y la inicializacion del entrenamiento.
+No se dispone de informacion sobre la arquitectura en la model card, que es la plantilla autogenerada y deja todos los campos como "[More Information Needed]". Por el identificador del repositorio se infiere que se trata de un derivado de Llama 3.2 3B, un transformer decoder-only con atencion por grupos (GQA) y RoPE, pero esta inferencia no esta confirmada por el autor.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, el regimen de precision (fp16, bf16, etc.), ni sobre el uso de tecnicas adicionales como RLHF o DPO. El experimento forma parte de una coleccion publica en Hugging Face que compara diferentes ratios (0.30, 0.90, etc.) para evaluar el efecto de la proporcion de muestras sin respuesta en el rendimiento final.
+Respecto al entrenamiento, el nombre `squad-ratio-0.90-seed-42` sugiere un ajuste fino supervisado sobre SQuAD con un 90 % de los datos y semilla 42, sin que se documenten hiperparametros, numero de tokens, regimen de precision (fp16, bf16, fp32), uso de RLHF o DPO, ni innovaciones tecnicas adicionales. El tag `arxiv:1910.09700` corresponde al articulo de Lacoste et al. sobre el calculo del impacto medioambiental del aprendizaje automatico, citado en la plantilla de la model card, y no a un paper del modelo.
 
 ## Capacidades
 
-- Comprension lectora extractiva: el modelo esta entrenado para responder preguntas basandose en un contexto dado, identificando el fragmento de texto relevante.
-- Manejo de preguntas sin respuesta: gracias al entrenamiento con un alto ratio de muestras unanswerable, el modelo deberia ser capaz de reconocer cuando una pregunta no tiene respuesta en el contexto y abstenerse de generar una respuesta incorrecta.
-- Generacion de texto en ingles: al ser un fine-tuning de Llama 3.2 3B, conserva las capacidades generativas del modelo base, aunque su especializacion en SQuAD puede reducir su rendimiento en tareas generales.
-- No se ha documentado soporte para tool calling, agentes, vision, audio ni modos de razonamiento especiales.
+- Generacion de texto autoregresiva, heredada del modelo base Llama 3.2 3B (no verificada en este checkpoint).
+- Respuesta a preguntas extractivas sobre el formato SQuAD, segun sugiere el nombre del repositorio.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; no se declaran idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluacion de sistemas de question answering: el modelo puede utilizarse como referencia en experimentos para medir el impacto del ratio de preguntas sin respuesta en la calidad de un sistema de QA extractivo.
-- Investigacion academica sobre datasets de entrenamiento: sirve para estudiar como la distribucion de ejemplos negativos afecta al comportamiento del modelo, especialmente en la deteccion de preguntas no respondibles.
-- Desarrollo de chatbots de soporte con contexto limitado: en escenarios donde el sistema debe indicar que no tiene informacion suficiente, un modelo entrenado con alto ratio de unanswerable puede ser util para evitar alucinaciones.
-- Benchmarking de tecnicas de fine-tuning: permite comparar diferentes estrategias de muestreo y proporciones de datos negativos en tareas de NLP.
-- Pruebas de robustez en comprension lectora: el modelo puede servir para probar la capacidad de un pipeline de QA de manejar preguntas sin respuesta en dominios especificos.
-- Educacion y divulgacion: como ejemplo de experimento controlado con semilla fija y ratio variable, es util para ensenar metodologia de investigacion en machine learning.
+- Experimentacion academica sobre ajuste fino: el checkpoint sirve como punto de partida reproducible (semilla 42, ratio 0,90) para estudiar el efecto de la proporcion de datos de SQuAD en el rendimiento de un modelo de 3B.
+- Evaluacion de question answering extractivo: puede emplearse para medir Exact Match y F1 sobre el subconjunto de validacion de SQuAD, comparando con el modelo base sin ajustar.
+- Reproducibilidad de experimentos: al fijar semilla y ratio, permite replicar resultados en estudios de sensibilidad al muestreo de datos.
+- Pruebas de pipelines de transformers: su integracion con la libreria `transformers` y el tag `endpoints_compatible` lo hacen util para validar flujos de despliegue en Inference Endpoints.
+- Analisis de olvido catastrofico: comparar sus respuestas abiertas frente al Llama 3.2 3B original permite medir la degradacion en capacidades generales tras el ajuste en una unica tarea.
+- Docencia y formacion: ejemplo practico de fine-tuning de un modelo pequeno sobre un dataset estandar, con pesos ligeros (0,2 GB) faciles de distribuir en entornos de laboratorio.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni aplicaciones comerciales sin una evaluacion previa, dada la ausencia total de documentacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como F1, EM (Exact Match) ni comparaciones con otros modelos. Dado que el modelo es parte de un experimento, es posible que los resultados se hayan reportado en la coleccion asociada, pero no se proporcionan en la ficha actual.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un modelo de 3B parametros, en precision fp16 ocupa aproximadamente 6 GB de memoria. Con cuantizacion de 8 bits (int8) se reduce a unos 3 GB, y con 4 bits a unos 2 GB. No se han publicado cuantizaciones oficiales para este fine-tuning.
-- GPU recomendadas: puede ejecutarse en GPUs consumer como RTX 3060 (12 GB), RTX 4070 (12 GB) o superiores. Tambien es compatible con GPUs profesionales como A10, A100 o H100.
-- Si cabe en consumer GPU: si, en la mayoria de GPUs con al menos 6 GB de VRAM se puede cargar en fp16.
-- Opciones de despliegue: al ser un modelo de transformers, se puede servir con vLLM, Text Generation Inference (TGI), llama.cpp (si se convierte a GGUF) u Ollama (si se empaqueta adecuadamente). Tambien se puede usar directamente con la libreria transformers de Python.
-- Latencia y throughput: no se han publicado mediciones especificas. Para un modelo de 3B en una GPU moderna, se puede esperar una latencia de decenas de milisegundos por token en fp16.
+- VRAM estimada para inferencia: no disponible con precision. Para un modelo de 3B en fp16 se requieren aproximadamente 6-7 GB de VRAM; en int8, unos 3,5 GB; en int4, unos 2 GB. Estas cifras son estimaciones genericas para la clase de tamano, no datos verificados del checkpoint.
+- GPU recomendadas: no disponibles. Por tamano, cabria esperar funcionamiento en RTX 3060 12 GB, RTX 4070, RTX 4090, A10G, L4, A100 y H100, pero no esta confirmado.
+- Cabe en GPU de consumo: probablemente si, en modelos con 8 GB o mas de VRAM en cuantizacion de 8 bits, aunque no hay confirmacion del autor.
+- Opciones de despliegue: `transformers` (libreria declarada) y, previsiblemente, vLLM, TGI, llama.cpp u Ollama si se generan pesos GGUF, que no se incluyen en el repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables especificos dentro del mismo experimento (otros ratios como 0.30, 0.50, etc.) ni de otros fine-tunings de Llama 3.2 3B sobre SQuAD. La comparacion mas directa seria con el modelo base Llama 3.2 3B, que tiene las mismas caracteristicas arquitectonicas pero sin el fine-tuning especifico. No se han publicado metricas comparativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Documentacion |
+|---|---|---|---|---|---|
+| AlinaGonch/llama32-3b-squad-ratio-0.90-seed-42 | 3B (segun nombre) | no disponible | no disponible | Hugging Face, 0 descargas, 0 likes | Plantilla autogenerada, sin datos |
+| meta-llama/Llama-3.2-3B | 3,21B | 128 000 tokens | Llama 3.2 Community License | Hugging Face, ampliamente distribuido | Model card completa y paper |
+| meta-llama/Llama-3.2-1B | 1,24B | 128 000 tokens | Llama 3.2 Community License | Hugging Face | Model card completa |
+| Qwen/Qwen2.5-3B | 3,09B | 32 768 tokens (128K en variantes) | Apache 2.0 | Hugging Face | Model card completa |
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia |
-|---|---|---|---|---|
-| AlinaGonch/llama32-3b-squad-ratio-0.90-seed-42 | 3B (base) | no disponible | QA extractivo (SQuAD 2.0) | no disponible |
-| meta-llama/Llama-3.2-3B | 3B | 128k | Generacion general | Llama 3.2 Community License |
-| Otros fine-tunings de SQuAD (ej. bert-large-uncased-whole-word-masking-finetuned-squad) | 336M | 512 | QA extractivo | Apache 2.0 |
+La comparativa se limita a datos publicos de los modelos de referencia; no se dispone de informacion sobre el rendimiento del checkpoint de AlinaGonch que permita una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla generica sin informacion sustancial: no se documentan los hiperparametros de entrenamiento, el conjunto de datos exacto, ni las metricas de evaluacion.
-- Al ser un fine-tuning sobre SQuAD 2.0, el modelo esta limitado al dominio de articulos de Wikipedia en ingles y puede no generalizar bien a otros dominios o idiomas.
-- El alto ratio de preguntas sin respuesta (90%) puede hacer que el modelo sea demasiado conservador y rechace responder incluso preguntas que si tienen respuesta en el contexto.
-- No se especifica la licencia, lo que impide conocer si su uso comercial esta permitido. Se recomienda contactar con el autor antes de utilizarlo en produccion.
-- El modelo tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- No se ha publicado informacion sobre sesgos o riesgos especificos. Como modelo derivado de Llama 3.2, puede heredar los sesgos del modelo base, que incluyen sesgos de genero, raza y religion, aunque el fine-tuning en SQuAD reduce su exposicion a estos temas.
-- Riesgo de alucinacion: aunque el entrenamiento con preguntas sin respuesta deberia mitigarlo, no hay garantias sin evaluacion exhaustiva.
+- Ausencia total de documentacion: la model card es la plantilla autogenerada, sin datos de autor, licencia, idiomas ni evaluacion.
+- Licencia no declarada: no puede asumirse uso comercial permitido; el modelo base Llama 3.2 tiene su propia licencia comunitaria que podria aplicar, pero no se confirma la procedencia exacta.
+- Riesgo de sobreajuste a SQuAD: un ajuste fino sobre una unica tarea con el 90 % de los datos puede degradar capacidades generales (olvido catastrofico) y limitar la utilidad fuera del question answering extractivo.
+- Riesgo de alucinacion: inherente a los modelos generativos de 3B y no evaluado en este checkpoint.
+- Sesgos conocidos: no documentados; los sesgos del modelo base Llama 3.2 no han sido analizados por el autor de este derivado.
+- Limitaciones de contexto e idioma: no disponibles; no se declaran idiomas soportados ni longitud de contexto.
+- Repositorio con 0 descargas y 0 likes: sin validacion por parte de la comunidad, lo que desaconseja su uso en produccion sin una evaluacion independiente.
+- Trazabilidad limitada: el tag `arxiv:1910.09700` no corresponde a un paper del modelo, sino a la cita de la plantilla sobre impacto medioambiental.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/AlinaGonch/llama32-3b-squad-ratio-0.90-seed-42)
-- [Coleccion de experimentos SQuAD ratio](https://huggingface.co/collections/AlinaGonch/squad-dataset-ratio-experiment-llama32-llama31)
-- [Modelo relacionado con ratio 0.30](https://huggingface.co/AlinaGonch/llama32-3b-squad-ratio-0.30-r4)
-- [Model card de Llama 3.2 (Meta)](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/MODEL_CARD.md)
-- [Documentacion de Llama 3.2 en developer.meta.com](https://developer.meta.com/ai/docs/model-cards-and-prompt-formats/llama3_2/)
-- [Pagina de Llama 3.2 3B en Ollama](https://ollama.com/library/llama3.2:3b)
-- [Paper de Lacoste et al. (2019) sobre emisiones de carbono (referencia del tag arxiv)](https://arxiv.org/abs/1910.09700)
+- Repositorio en Hugging Face: https://huggingface.co/AlinaGonch/llama32-3b-squad-ratio-0.90-seed-42
+- Paper citado en la plantilla (Lacoste et al., 2019, impacto medioambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto medioambiental ML: https://mlco2.github.io/impact
+- Modelo base presumible, Llama 3.2 3B: https://huggingface.co/meta-llama/Llama-3.2-3B
+- Dataset SQuAD (referencia): https://huggingface.co/datasets/rajpurkar/squad

@@ -2,58 +2,57 @@
 
 ## Resumen
 
-Qwen3-4B-Qwen3-8B-OPD-Distill-TeacherSFT es un modelo de lenguaje de 4.022 millones de parámetros derivado de Qwen3-4B-Base mediante un proceso de destilación on-policy desde Qwen3-8B en modo thinking. Lo desarrolla el autor 96kevinli29 junto con la comunidad Sea-Fill, y el objetivo es trasladar la capacidad de razonamiento matemático de un modelo de 8B a una arquitectura de 4B con un coste de inferencia notablemente menor.
+Qwen3-4B-Qwen3-8B-OPD-Distill-TeacherSFT es un modelo de lenguaje de 4.022 millones de parametros derivado de Qwen3-4B-Base mediante un proceso en dos fases: primero un ajuste supervisado (SFT) sobre soluciones generadas por Qwen3-8B y despues una destilacion on-policy desde ese mismo profesor de 8B. Lo publica el autor 96kevinli29 junto con la Sea-Fill Community, y su proposito es concentrar en un modelo pequeno la capacidad de razonamiento matematico de un profesor mas grande, manteniendo un coste de inferencia bajo.
 
-El entrenamiento parte de un ajuste fino supervisado (SFT) sobre las propias soluciones de Qwen3-8B, seguido de una fase de destilación on-policy en la que el estudiante genera sus propias respuestas y cada token se optimiza hacia la distribución del profesor mediante KL inversa por token. La relevancia del modelo reside en que demuestra que la destilación on-policy a pequeña escala mejora sustancialmente el pass@1 en tareas de matemáticas (por ejemplo, 72,0 % en AMC23 frente al 51,5 % del checkpoint SFT previo) sin elevar de forma clara el techo de pass@120.
+El modelo esta especializado en matematicas y razonamiento de cadena larga (long chain-of-thought). Genera su razonamiento dentro de un bloque de etiquetas think y emite la respuesta final dentro de `\boxed{}`. El paper asociado, "Solving Without Stopping: On-Policy Distillation at Small Scale" (arXiv:2609.37326), estudia si la destilacion on-policy mejora la fiabilidad de intentos individuales frente al SFT puro, y concluye que si mejora el pass@1 pero no eleva de forma clara el techo de pass@120.
 
-Se distribuye con licencia Apache 2.0, en formato safetensors, con plantilla de chat de Qwen y salida de respuesta final dentro de un bloque `\boxed{}`. El modelo está pensado exclusivamente para razonamiento matemático en inglés y no incorpora ajustes de seguridad conversacional ni soporte de herramientas.
+Es relevante ahora porque demuestra que tecnicas de destilacion on-policy a escala pequena (4B) pueden acercar el rendimiento en benchmarks de matemáticas competitivas a modelos notablemente mayores, con licencia Apache 2.0 y pesos en safetensors listos para transformers y vLLM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) |
-| Parámetros totales | 4.022.468.096 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (configuración de referencia en vLLM); ventana nativa de Qwen3-4B no indicada en la información disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Transformer decoder-only (familia Qwen3), no MoE |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de vLLM con max_model_len=32768); entrenado con respuestas de hasta 7.168 tokens |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors sin cuantizar) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen3 con 4.022 millones de parámetros, inicializado desde Qwen3-4B-Base. El pipeline de post-entrenamiento consta de dos fases. Primero, un SFT sobre soluciones generadas por Qwen3-8B, que produce el checkpoint intermedio Qwen3-4B-Qwen3-8B-SFT. Después, una destilación on-policy en la que el estudiante muestrea sus propias respuestas y cada token se entrena hacia el profesor mediante KL inversa por token, usando las top-64 log-probabilidades del profesor. Todo el post-entrenamiento proviene de un único profesor (Qwen3-8B en modo thinking).
+La arquitectura es la de Qwen3-4B-Base, un transformer decoder-only denso de 4.022 millones de parametros. El post-entrenamiento consta de dos etapas encadenadas. En la primera, Qwen3-4B-Base se ajusta por SFT sobre soluciones producidas por Qwen3-8B, dando lugar al checkpoint intermedio Qwen3-4B-Qwen3-8B-SFT. En la segunda, se aplica destilacion on-policy: el estudiante muestrea sus propias respuestas y cada token se entrena hacia el profesor mediante KL inversa por token, usando los log-probabilidades top-64 del profesor. Todo el post-entrenamiento procede de un unico profesor (Qwen3-8B en modo thinking).
 
-La fase de destilación se ejecutó durante 142 pasos sobre 13.597 problemas del dataset DAPO-Math-17k, en modo thinking, con respuestas limitadas a 7.168 tokens durante el entrenamiento, usando el framework verl y semilla 1. El formato de chat sigue la plantilla de Qwen: el turno del asistente contiene un bloque de razonamiento delimitado por etiquetas think seguido de la solución final, y se añade al prompt el sufijo "Please reason step by step, and put your final answer within \boxed{}.". El token de fin de secuencia se fija a `<|im_end|>`.
+El entrenamiento de destilacion se realizo con el framework verl, semilla 1, durante 142 pasos sobre 13.597 problemas del dataset DAPO-Math-17k, en modo thinking y con respuestas limitadas a 7.168 tokens. El formato usa la plantilla de chat de Qwen, con el turno del asistente compuesto por el bloque de etiquetas think seguido de la solucion final, y un sufijo de prompt que pide razonar paso a paso y colocar la respuesta en `\boxed{}`. El token de fin de secuencia se fija a `<|im_end|>`. La innovacion tecnica principal es precisamente el esquema de destilacion on-policy a escala pequena, que entrena al estudiante sobre su propia distribucion de salida en lugar de sobre trayectorias fijas del profesor.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático paso a paso en modo thinking, con la cadena de razonamiento encapsulada en etiquetas think.
-- Resolución de problemas de matemáticas competitivas (AMC, AIME, GSM8K) con respuesta final formateada en `\boxed{}`.
-- Razonamiento de cadena larga (long-CoT): presupuestos de hasta 30.720 tokens de respuesta en la evaluación reportada.
-- Razonamiento simbólico y de conteo evaluado en BBH (counting objects, word sorting, Dyck languages).
-- Conversación multi-turno mediante la plantilla de chat de Qwen.
-- Soporte de tool calling / function calling: no disponible; el autor indica explícitamente que el modelo no está ajustado para uso de herramientas.
-- Capacidades de agente y multi-step reasoning más allá de la cadena de pensamiento matemático: no documentadas.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales: modo thinking con etiquetas think; sin visión ni audio.
+- Generacion de texto y razonamiento matematico de cadena larga en modo thinking (bloque de etiquetas think).
+- Resolucion de problemas de matematicas competitivas (aritmetica modular, algebra, problemas tipo AMC/AIME).
+- Razonamiento multi-paso con presupuestos de respuesta largos (hasta 30.720 tokens en evaluacion).
+- Salida estructurada de respuesta final mediante `\boxed{}`.
+- Conversacion multi-turno mediante la plantilla de chat de Qwen.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Tool calling / function calling: no entrenado para ello (la model card indica explicitamente que no esta ajustado para uso de herramientas).
+- Capacidades de agente: no disponibles de forma nativa; el modelo no fue entrenado para ello.
+- Vision y audio: no soportados.
 
 ## Casos de uso
 
-- Resolución automática de problemas matemáticos de competición: el modelo genera cadenas de razonamiento largas y devuelve la respuesta en `\boxed{}`, lo que permite extraerla de forma programática en pipelines de corrección automática. Es adecuado por su pass@1 de 72,0 % en AMC23 y 29,6 % en AIME 2026.
-- Tutoría matemática paso a paso: al exponer el razonamiento completo dentro de las etiquetas think, se puede mostrar al estudiante la derivación intermedia y no solo el resultado, con un coste de inferencia de un modelo de 4B.
-- Generación de datos sintéticos de razonamiento: sus cadenas largas y verificables (respuesta final en `\boxed{}`) sirven para producir datasets de entrenamiento o para ampliar corpus de matemáticas con filtrado automático por corrección.
-- Verificación y reranking de soluciones: dada una ventana de contexto de 32.768 tokens, puede evaluar soluciones candidatas y seleccionar la correcta, útil en sistemas de ensemble o en pipelines de auto-consistencia.
-- Evaluación de modelos en entornos de investigación: al ser un checkpoint de destilación on-policy reproducible (semilla 1, 142 pasos, DAPO-Math-17k), sirve como referencia para estudiar el efecto de la destilación en el pass@1 frente al techo pass@120.
-- Despliegue en hardware modesto para tareas de razonamiento: con 4.022 millones de parámetros cabe en GPUs de consumo con cuantización adecuada y permite servir razonamiento matemático sin depender de un modelo de 8B o superior.
-- Integración en pipelines educativos o de análisis: al usar la plantilla de chat de Qwen y `<|im_end|>` como EOS, se integra con servidores compatibles con la API de OpenAI y con text-generation-inference.
+- Generacion de soluciones matematicas paso a paso: el modelo produce cadenas de razonamiento largas y verificables, adecuado para herramientas educativas que necesitan mostrar el desarrollo completo y no solo la respuesta final.
+- Evaluacion automatizada de problemas de competicion: con pass@1 del 72,0 % en AMC23 y 29,6 % en AIME 2026, sirve como generador de candidatos de solucion en pipelines de benchmark o de sintesis de datos matematicos.
+- Generacion de datos de entrenamiento para modelos menores: sus soluciones con formato `\boxed{}` y razonamiento explicito son directamente reutilizables como corpus de destilacion o SFT.
+- Asistente de resolucion de problemas en entornos de investigacion: al ejecutarse en una sola GPU consumer con contexto de 32k, permite iteracion rapida en laboratorios con recursos limitados.
+- Verificacion de razonamiento matematico en produccion de bajo coste: su tamano de 4B permite desplegarlo con vLLM en infraestructura modesta para tareas de comprobacion de pasos intermedios.
+- Prototipado de tecnicas de destilacion: el checkpoint y su predecesor SFT permiten reproducir y comparar el efecto de la destilacion on-policy frente al SFT puro en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-Evaluación en modo thinking, temperatura 0,6, puntuación estricta (la respuesta debe finalizar, cerrar el bloque de razonamiento y dar la respuesta correcta). Presupuesto de respuesta de 30.720 tokens para AMC23 y AIME 2026, y de 8.192 para GSM8K (200 problemas) y BBH (750 problemas, 8 muestras). Celdas en pass@1 / pass@120 en %, estimador insesgado.
+Evaluacion en modo thinking, temperatura 0,6, puntuacion estricta (la respuesta debe terminar, cerrar el bloque think y dar la respuesta correcta). Presupuesto de 30.720 tokens para AMC23 y AIME 2026, y 8.192 para GSM8K (200 problemas) y BBH (750 problemas, 8 muestras cada uno). Celdas en pass@1 / pass@120 en % (BBH en pass@1 / pass@8).
 
-| Modelo | GSM8K | AMC23 | AIME 2026 | BBH (pass@1 / pass@8) |
+| Modelo | GSM8K | AMC23 | AIME 2026 | BBH |
 |---|---|---|---|---|
 | Qwen3-4B-Base | 76,0 / 99,0 | 43,5 / 92,5 | 8,2 / 40,9 | 22,4 / 53,2 |
 | Qwen3-4B-Qwen3-8B-SFT | 81,4 / 98,0 | 51,5 / 92,5 | 16,0 / 60,0 | 42,4 / 59,7 |
@@ -61,38 +60,39 @@ Evaluación en modo thinking, temperatura 0,6, puntuación estricta (la respuest
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en safetensors ocupan aproximadamente 8,1 GB en el repositorio; en fp16 se requiere alrededor de 8 GB solo para pesos, más KV cache para contextos de hasta 32.768 tokens.
-- En cuantización de 8 bits se puede estimar un uso de pesos de unos 4 GB; en 4 bits, alrededor de 2-2,5 GB, aunque el autor no publica variantes cuantizadas.
-- GPU recomendadas: A100 (40/80 GB) o H100 para servir contexto completo de 32.768 tokens con concurrencia; RTX 4090 (24 GB) para fp16 con contextos moderados; GPUs de consumo con 12-16 GB si se cuantiza.
-- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más en fp16 para contextos cortos, y en 8-12 GB con cuantización.
-- Opciones de despliegue: vLLM (ejemplo oficial en la model card con `max_model_len=32768`), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), transformers. No se documentan integraciones con llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles; dependen del presupuesto de tokens de razonamiento, que en evaluación llega a 30.720 tokens por respuesta.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 8 GB solo para pesos, mas KV cache; con contexto de 32.768 tokens el consumo crece de forma significativa.
+- VRAM estimada con cuantizacion de 8 bits: alrededor de 4-5 GB para pesos; con 4 bits: alrededor de 2,5-3 GB para pesos (estimaciones a partir del numero de parametros; no confirmadas en la model card).
+- GPU recomendadas: A100 40/80 GB o H100 para maximizar contexto y throughput; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para inferencia en bf16 con contexto moderado.
+- Cabe en GPU consumer: si, en tarjetas con 16-24 GB de VRAM en bf16, y en tarjetas de 8-12 GB con cuantizacion.
+- Opciones de despliegue: vLLM (ejemplo oficial en la model card), transformers, text-generation-inference (etiqueta endpoints_compatible). llama.cpp y Ollama no estan confirmados en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GSM8K (pass@1) | AMC23 (pass@1) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GSM8K (pass@1) | AMC23 (pass@1) | AIME 2026 (pass@1) | Licencia |
 |---|---|---|---|---|---|---|
-| Qwen3-4B-Qwen3-8B-OPD-Distill-TeacherSFT | 4.022 M | 32.768 (config. vLLM) | 90,5 | 72,0 | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Qwen3-8B-SFT | 4.022 M (misma base) | no disponible | 81,4 | 51,5 | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Base | 4.022 M (aprox.) | no disponible | 76,0 | 43,5 | Apache 2.0 | Hugging Face |
+| Este modelo (OPD-Distill) | 4,02B | 32.768 | 90,5 | 72,0 | 29,6 | Apache 2.0 |
+| Qwen3-4B-Qwen3-8B-SFT | 4,02B | 32.768 | 81,4 | 51,5 | 16,0 | Apache 2.0 |
+| Qwen3-4B-Base | 4,02B | 32.768 | 76,0 | 43,5 | 8,2 | Apache 2.0 |
+| Qwen3-8B (profesor) | 8,2B aprox. | no disponible en esta ficha | no disponible | no disponible | no disponible | Apache 2.0 |
 
-La comparación directa con Qwen3-8B (el profesor) no está publicada en la información disponible; el autor solo reporta los tres checkpoints de la tabla de evaluación.
+Los dos primeros son los checkpoints previos del mismo linaje; el profesor Qwen3-8B no tiene resultados reproducidos en la informacion proporcionada para esta evaluacion concreta.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento exclusivamente matemático: no está ajustado para seguridad conversacional ni para uso de herramientas, por lo que no debe emplearse como asistente general sin ajuste adicional.
-- Riesgo de alucinación en problemas fuera del dominio matemático y en preguntas que requieran conocimiento factual actualizado.
-- Modelos pequeños con salidas largas: algunas respuestas a problemas difíciles agotan el presupuesto de tokens antes de dar la respuesta, lo que en la evaluación estricta cuenta como fallo.
-- La destilación on-policy mejora el pass@1 pero no eleva de forma clara el techo pass@120, según el propio autor; el modelo es más fiable en un intento, no necesariamente más capaz en el límite.
-- Idiomas: solo inglés; el rendimiento en castellano no está evaluado ni garantizado.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías y el modelo hereda las limitaciones de Qwen3-4B-Base y de los datos de destilación (DAPO-Math-17k).
-- Formato de salida rígido: espera la plantilla de chat de Qwen y el sufijo de prompt con `\boxed{}`; usarlo fuera de ese formato puede degradar la calidad de las respuestas.
-- Contexto: la ventana de 32.768 tokens es la configuración de referencia en vLLM; no se documenta la ventana nativa ni el comportamiento más allá de ese límite.
+- Entrenado exclusivamente en matematicas: no esta ajustado para seguridad conversacional ni para uso de herramientas, por lo que no debe emplearse como asistente general.
+- Riesgo de alucinacion en problemas fuera de su dominio o en razonamientos muy largos donde el modelo puede llegar a una respuesta incorrecta con aparente seguridad.
+- Con presupuestos de respuesta largos, algunas respuestas a problemas dificiles agotan el limite de tokens antes de cerrar el bloque think y dar la respuesta, lo que se contabiliza como fallo en la evaluacion estricta.
+- Idiomas: solo ingles; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
+- La destilacion on-policy mejora el pass@1 pero no eleva de forma clara el techo de pass@120, segun el propio paper; conviene no esperar mejoras en la resolucion de problemas extremadamente dificiles.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo hereda las limitaciones de Qwen3-4B-Base y no incluye garantias de seguridad.
+- Modelo con pocas descargas (141) y sin likes en el momento de la consulta: ecosistema de soporte limitado y validacion externa escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/96kevinli29/Qwen3-4B-Qwen3-8B-OPD-Distill-TeacherSFT
 - Checkpoint SFT previo: https://huggingface.co/96kevinli29/Qwen3-4B-Qwen3-8B-SFT
+- Paper: https://arxiv.org/abs/2609.37326
 - Dataset DAPO-Math-17k: https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k
-- Comunidad Sea-Fill: https://huggingface.co/SeaFill2025
-- Organización Qwen: https://huggingface.co/Qwen
+- Organizacion Qwen: https://huggingface.co/Qwen
+- Sea-Fill Community: https://huggingface.co/SeaFill2025

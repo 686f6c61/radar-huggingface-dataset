@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Verdin-4B v1.2 es un modelo de decisión tipada desarrollado por el usuario victorbennett y publicado en Hugging Face. No es un modelo generativo de texto al uso: recibe un estado y una pregunta con opciones nombradas y devuelve una probabilidad para cada opción, además de una cabeza adicional para el caso "desconocido". Su función es, por tanto, clasificar y puntuar alternativas dentro de lo que el autor denomina Decision Index (DI), en lugar de redactar respuestas.
+Verdin-4B v1.2 es un modelo de decisión tipada ("typed-decision model") desarrollado por el usuario victorbennett y publicado en Hugging Face. No es un modelo generativo de texto: recibe un estado junto con una pregunta que incluye opciones con nombre y devuelve una probabilidad para cada opción, además de una cabeza adicional para "desconocido". Está pensado para integrarse en el llamado Decision Index, un marco de evaluación de decisiones.
 
-El modelo se construye a partir de Qwen/Qwen3.5-4B mediante un ajuste LoRA de rango 16 (learning rate 5e-5, una época, semilla 0) sobre 256.153 filas públicas renderizadas en formato DI. Tras el entrenamiento, el adaptador LoRA se fusiona con la base y se convierte al runtime propietario `verdin` en bf16. El repositorio ocupa 8,5 GB e incluye pesos, código de servicio y resultados de evaluación.
+El modelo parte de Qwen/Qwen3.5-4B y se ajusta mediante LoRA (rango 16, learning rate 5e-5, una época) sobre 256.153 filas públicas renderizadas del Decision Index, con dos semillas que después se combinan en un "LoRA soup". Los pesos se fusionan y se convierten al runtime propio `verdin` en bf16.
 
-Su relevancia actual reside en el enfoque: frente a la tendencia general de usar LLM generativos para tareas de decisión, Verdin-4B plantea una arquitectura de salida estructurada con calibración explícita y una suite pública de evaluación (0.3) con 140.178 peticiones, lo que permite reproducir y auditar el rendimiento declarado (índice 61,40 / raw 70,85).
+Su relevancia es acotada pero específica: cubre la categoría de "system-one" o decisión rápida y determinista, donde no se necesita generar una respuesta en lenguaje natural sino puntuar alternativas de forma calibrada. La licencia Apache 2.0 y la compatibilidad declarada con endpoints facilitan su integración, aunque el ecosistema en torno al modelo es muy reciente y con escasa tracción (0 descargas en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B) con cabezas de decisión tipada y runtime propio `verdin` |
-| Parametros totales | 4B (heredados de la base Qwen3.5-4B; no se detalla el recuento exacto) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | max_state 262.144; max_branch 263.168; max_packed 524.288 (capacidad declarada, sin truncamiento) |
-| Tipos de cuantizacion | bf16 (pesos publicados); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (directorio `verdin-c1s-262k/` con pesos y config); runtime `verdin` en bf16 |
+| Arquitectura | Transformer derivado de Qwen/Qwen3.5-4B, ajustado con LoRA y fusionado; runtime propio `verdin` con atención por chunks y estado bidireccional |
+| Parametros totales | 4B (heredados del modelo base; no se detalla recuento exacto tras la fusión) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Capacidad declarada: max_state 262.144, max_branch 263.168, max_packed 524.288 tokens |
+| Tipos de cuantizacion | Pesos publicados en bf16; no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (carpeta `verdin-c1s-soup-262k/`), más snapshot del código de serving en `verdin/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B (commit `851bf6e8`) y se ajusta con LoRA de rango 16, learning rate 5e-5 y una sola época sobre 256.153 filas públicas renderizadas en el formato del Decision Index. El adaptador se fusiona en los pesos base y el conjunto se convierte al runtime `verdin`, que expone la lógica de decisión tipada. La innovación principal no está en la arquitectura del transformer subyacente, sino en la interfaz de salida: en lugar de generar tokens, el modelo produce un logit por cada opción nombrada en la pregunta, más una cabeza "unknown".
+El modelo se construye sobre Qwen/Qwen3.5-4B (commit `851bf6e8`) mediante un ajuste LoRA de rango 16 con learning rate 5e-5 durante una época, sobre 256.153 filas públicas renderizadas del Decision Index. Se ejecutaron dos semillas (0 y 1) con la misma receta y un parámetro `KEV_UNKNOWN=1` por semilla; los dos adaptadores se combinan en un LoRA soup, se fusionan con los pesos base y se convierten al runtime `verdin` en bf16.
 
-El despliegue se realiza mediante `verdin.server` en el endpoint `/v1/systemone`, con parámetros `--attn-chunk-mb 1024 --max-batch-tokens 16384 --prefix-cache 0` y `KEV_STATE_BIDIR=8192`. La calibración aplica un único prior sobre nombres de opción: las opciones cuya clave es exactamente `NONE` reciben un desplazamiento de logit δ = T·ln(0,0067) con temperatura de cabeza T = 1,7411 (`KEV_NONE_MULT_EFF=0.0067`, compensada por temperatura). No se eliminan opciones ni se truncan prompts, y las probabilidades permanecen normalizadas. No se documentan detalles sobre composición del dataset, uso de RLHF/DPO ni innovaciones como decodificación especulativa o atención lineal.
+El runtime de serving (`verdin.server`, endpoint `/v1/systemone`) usa atención por chunks de 1024 MB, un máximo de 16.384 tokens por lote y caché de prefijo desactivada, con estado bidireccional de 8.192 tokens (`KEV_STATE_BIDIR=8192`). La calibración aplica un único prior sobre nombres de opción: las opciones cuya clave es exactamente `NONE` reciben un desplazamiento de logit δ = T·ln(0,0067) compensado por la temperatura de la cabeza (`KEV_NONE_MULT_EFF=0.0067`), sin eliminar opciones ni truncar prompts, manteniendo las probabilidades normalizadas.
 
 ## Capacidades
 
-- Decisión tipada: asigna una probabilidad a cada opción nombrada de una pregunta dado un estado de entrada.
-- Cabeza "unknown": detecta y puntúa casos en los que ninguna opción es adecuada.
-- Manejo de estados largos: capacidad declarada de hasta 262.144 tokens de estado y 524.288 tokens empaquetados.
-- Salida estructurada y calibrada: probabilidades normalizadas con prior explícito sobre la opción `NONE`.
-- Procesamiento por lotes: soporte de batching hasta 16.384 tokens por lote.
-- No genera texto libre: no es un modelo de chat ni de completado de texto.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (visión, audio, thinking mode): no disponible.
+- Puntuación de decisiones tipadas: dada una pregunta con opciones nombradas, devuelve una probabilidad por opción.
+- Cabeza de "desconocido": modela explícitamente la posibilidad de que ninguna opción sea correcta.
+- Calibración de probabilidades: salida normalizada con ajuste específico para la opción `NONE`.
+- Manejo de estados y ramas largas: capacidad declarada de hasta 262.144 tokens de estado y 524.288 empaquetados, sin truncamiento.
+- Serving compatible con endpoints (`endpoints_compatible` según los tags del repositorio).
+- No genera texto: no es un modelo de chat, razonamiento en lenguaje natural ni generación de código.
+- Capacidades multilingües: no disponibles en la documentación.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en sistemas de soporte: dado un estado con el histórico de conversación y una pregunta con opciones de departamento (facturación, técnico, comercial), el modelo devuelve la probabilidad de cada ruta y permite umbralizar o derivar a la opción `unknown` cuando ninguna encaja.
-- Clasificación de intenciones con opciones abiertas: en un asistente conversacional, se define un conjunto de intenciones con nombre y el modelo puntúa cada una sobre el estado acumulado, aprovechando su capacidad de manejar estados de hasta 262.144 tokens.
-- Triaje de incidencias: en un pipeline de monitorización, el estado contiene logs y metadatos y las opciones son categorías de severidad o equipo responsable; la salida probabilística permite priorizar con umbrales configurables.
-- Selección de herramienta en un pipeline de agentes: aunque no hace tool calling directo, puede usarse como clasificador previo que decide qué herramienta o flujo invocar, con la cabeza `unknown` como salvaguarda ante casos no cubiertos.
-- Moderación y etiquetado con opciones nombradas: clasificar contenido en categorías predefinidas con probabilidad por categoría, útil cuando se requiere una distribución calibrada en lugar de una etiqueta única.
-- Evaluación de políticas de decisión: al devolver probabilidades normalizadas y disponer de una suite pública de 140.178 peticiones, sirve para comparar y calibrar políticas de decisión en entornos controlados antes de desplegar reglas en producción.
+- Clasificación de intenciones en asistentes conversacionales: dado el estado de la conversación y un conjunto cerrado de intenciones, el modelo devuelve la probabilidad de cada una, lo que permite umbrales de confianza y derivación a humano cuando la masa de probabilidad se concentra en "desconocido".
+- Enrutamiento de tickets de soporte: se presenta el texto del ticket como estado y las categorías de cola como opciones; la distribución resultante permite priorizar y asignar sin generar texto.
+- Selección de herramienta en pipelines de agentes: con las herramientas disponibles como opciones nombradas, el modelo puntúa cuál invocar, integrándose en un orquestador que decide antes de ejecutar.
+- Moderación o triaje de contenido: opciones como permitir, revisar o bloquear con probabilidades calibradas, útil para definir políticas por umbral.
+- Evaluación de decisiones en investigación: el Decision Index y el conjunto de resultados públicos (`verdin-v1.2-results`) permiten reproducir puntuaciones y comparar variantes del modelo.
+- Decisión sobre ramas largas de contexto: con capacidad declarada de hasta 262.144 tokens de estado, adecuado para puntuar opciones a partir de documentos extensos sin truncar.
+- Sistemas "system-one" de baja latencia: al no generar texto y usar atención por chunks con batching, encaja en rutas de decisión rápida donde la latencia de decodificación autoregresiva sería un coste innecesario.
 
 ## Benchmarks y rendimiento
 
-| Suite | Peticiones | Cobertura | Indice | Raw |
-|---|---|---|---|---|
-| Public 0.3 | 140.178 | 1,0 | 61,40 | 70,85 |
+Los únicos datos publicados corresponden a la suite pública 0.3 del Decision Index.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los resultados completos están en el directorio de ejecución `runs/di-c1s-eff/scores.json` del dataset `victorbennett/verdin-v1.2-results`.
+| Suite | Filas totales | Puntuables | Exclusiones oficiales | Cobertura | Índice | Raw |
+|---|---|---|---|---|---|---|
+| Public 0.3 | 140.620 | 140.178 | 442 | 1,0 | 61,84 | 71,16 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; con pesos en bf16 y base de 4B, el modelo requiere del orden de 8-9 GB solo para pesos, más memoria para el estado (hasta 262.144 tokens) y el batching (16.384 tokens por lote), lo que puede elevar el consumo sustancialmente.
-- GPU recomendadas: no disponible en la documentación; por tamaño, una GPU con 24 GB o más (RTX 4090, A100 40/80 GB, H100) sería el rango razonable para estados largos.
-- Cabe en GPU de consumo: probablemente en RTX 3090/4090 (24 GB) para estados cortos; no confirmado por el autor.
-- Opciones de despliegue: runtime propietario `verdin` mediante `verdin.server` (endpoint `/v1/systemone`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: con 4B parámetros en bf16, en torno a 8-9 GB solo para pesos; el runtime reserva además atención por chunks de hasta 1024 MB y estado bidireccional de 8.192 tokens, por lo que conviene prever margen adicional.
+- GPU recomendadas: no especificadas por el autor; por tamaño, una RTX 4090 (24 GB) o A100/H100 son opciones razonables, aunque no hay validación publicada.
+- GPU de consumo: probablemente cabe en GPUs de 16-24 GB en bf16, sujeto a la memoria de activaciones del runtime `verdin`; no confirmado.
+- Opciones de despliegue: el autor proporciona `verdin.server` con endpoint `/v1/systemone` y flags `--attn-chunk-mb`, `--max-batch-tokens` y `--prefix-cache`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de salida | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Verdin-4B v1.2 | 4B | 262.144 (estado) | Probabilidades por opción + unknown | no disponible | Hugging Face (repo público) |
-| Qwen3.5-4B (base) | 4B | no disponible | Texto generativo | no disponible | Hugging Face |
-| Clasificadores BERT de decisión | 0,1-0,3B típico | 512-8.192 | Etiqueta única / logits | variable | Hugging Face |
+| Verdin-4B v1.2 | 4B | 262.144 (estado) | Decisión tipada con probabilidades | Apache 2.0 | Hugging Face, runtime propio |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible en la información | Generación de texto general | No disponible en la información | Hugging Face |
+| Alternativas de clasificación/reranking | No disponible | No disponible | Puntuación de opciones | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparables de alternativas en la información proporcionada; la comparativa se limita a parámetros, contexto y tipo de salida.
+No se dispone de información sobre modelos comparables específicos de decisión tipada en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede responder preguntas en texto libre ni mantener conversaciones; su uso está restringido a decisiones con opciones nombradas.
-- Licencia no especificada: no se puede confirmar el uso comercial; es imprescindible contactar con el autor antes de integrarlo en producción.
-- Idiomas no declarados: se desconoce si el modelo funciona correctamente en castellano u otros idiomas distintos del inglés de entrenamiento.
-- Riesgo de alucinación estructural: al asignar probabilidades a opciones, puede favorecer opciones plausibles pero incorrectas; la cabeza `unknown` mitiga parcialmente este riesgo, pero no lo elimina.
-- Calibración dependiente del prior `NONE`: el desplazamiento de logit sobre la opción `NONE` está ajustado con una temperatura concreta (T = 1,7411); cambios en el runtime o en la temperatura alteran las probabilidades.
-- Runtime propietario: el despliegue requiere el código `verdin` incluido en el repo; no hay soporte estándar de ecosistemas como vLLM o llama.cpp, lo que limita la portabilidad.
-- Estado largo con coste de memoria: aunque se declaran 262.144 tokens de estado, el consumo de VRAM y la latencia en ese régimen no están documentados.
-- Sin benchmarks estándar: los únicos resultados publicados son de la suite propia del autor, lo que dificulta la comparación independiente.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo, sin validación externa conocida.
+- No es un modelo generativo: no responde preguntas en lenguaje natural; solo puntúa opciones predefinidas.
+- Idiomas soportados no documentados; el rendimiento fuera del inglés (idioma probable del dataset de entrenamiento) es incierto.
+- El ajuste se basa en un único dataset (Decision Index) y una sola época; el riesgo de sobreajuste al formato de renderizado del índice es alto.
+- La calibración depende de un prior específico sobre la clave `NONE`; cambiar los nombres de las opciones puede alterar la distribución de probabilidades.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración incorrecta: probabilidades altas en opciones erróneas si el estado se sale de la distribución de entrenamiento.
+- Tracción mínima (0 descargas, 1 like en la consulta) y autor individual: sin validación independiente ni soporte de comunidad.
+- El despliegue requiere el runtime `verdin` propietario; no hay garantía de compatibilidad con stacks estándar como transformers pese a la etiqueta `transformers`.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las obligaciones heredadas del modelo base Qwen/Qwen3.5-4B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/victorbennett/Verdin-4B-v1.2
-- Dataset de resultados: https://huggingface.co/datasets/victorbennett/verdin-v1.2-results
-- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper, blog, repositorio o demo adicionales: no disponible
+- Resultados de la suite pública: https://huggingface.co/datasets/victorbennett/verdin-v1.2-results
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

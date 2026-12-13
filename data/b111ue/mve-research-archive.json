@@ -37,11 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "New Project Megathread - Week of 23 Jul 2026 : r/selfhosted - Reddit",
-      "url": "https://www.reddit.com/r/selfhosted/comments/1v4s7ok/new_project_megathread_week_of_23_jul_2026/",
-      "snippet": "23.07.2026 ... 1 (one docker command and you're ready to go!) AI Involvement: Self-hosted AI models for \"stackoverflow-like\" problems, not critical features."
-    }
-  ]
+  "sources": []
 }

@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Irodori-TTS-v4.1-Small-SUN es un checkpoint derivado del modelo de síntesis de voz japonesa Aratako/Irodori-TTS-v4.1-Small, publicado por el usuario summerAIO. No se trata de un modelo entrenado desde cero: es una modificación en espacio de pesos (weight-space) que combina el checkpoint base con la task vector del modelo Yomi (takuma104/Irodori-TTS-v4.1-Small-Yomi), aplicando además un parche de velocidad conservador y un muestreador de flujo rectificado de 24 pasos en lugar de los 40 originales. El objetivo es doble: mejorar ligeramente la calidad de clonación de voz y reducir el coste computacional en CPU sin reentrenar.
+Irodori-TTS-v4.1-Small-SUN es un checkpoint de síntesis de voz (text-to-speech) en japonés derivado de Aratako/Irodori-TTS-v4.1-Small, publicado por el usuario summerAIO. No se trata de un modelo entrenado desde cero ni de un fine-tuning con descenso de gradiente: es una modificación en el espacio de pesos (weight-space) construida por combinación lineal de checkpoints públicos existentes, concretamente la task vector del modelo Yomi (takuma104/Irodori-TTS-v4.1-Small-Yomi) aplicada sobre la base v4.1-Small.
 
-El modelo tiene 766 millones de parámetros y está especializado exclusivamente en japonés (ja). Su relevancia radica en que demuestra una técnica de optimización práctica —fusión de operadores, folding de weight-norm, RoPE en aritmética real y paso del DiT a bf16— que permite casi triplicar la velocidad de inferencia en entornos sin GPU manteniendo la inteligibilidad. Todo el trabajo de modificación y evaluación se realizó en una VM CPU-only de 8 núcleos.
+El modelo resuelve el problema de la inferencia lenta en CPU de los sistemas TTS basados en flow matching: aplica un parche de velocidad en tiempo de carga (fusión de proyecciones QKV y gate, concatenación SwiGLU, plegado de weight-norm, RoPE en aritmética real, DiT en bf16 con códec en fp32) y reduce el sampler de rectified flow de 40 a 24 pasos. Según la model card, esto baja el RTF total de 2,959 a 1,110 en una VM de 8 núcleos sin GPU, manteniendo la inteligibilidad.
 
-La licencia es MIT, heredada de los modelos base, lo que facilita su uso comercial. El repositorio ocupa 9,3 GB e incluye los pesos en safetensors, el script de parcheo en tiempo de carga, un parche de código para habilitar bf16 en CPU y un script de síntesis de ejemplo.
+Con 766 millones de parámetros y un repositorio de 9,3 GB, es un modelo pequeño orientado a despliegue en entornos sin acelerador dedicado. Su relevancia actual radica en que demuestra que es posible acelerar sustancialmente un TTS japonés de calidad razonable sin reentrenar, únicamente mediante transformaciones algebraicas de pesos y ajustes de sampler, con licencia MIT heredada de los modelos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer DiT (diffusion transformer) con flujo rectificado y codec DACVAE semántico |
+| Arquitectura | TTS con backbone tipo DiT (diffusion transformer) y sampler de rectified flow; códec de audio DACVAE |
 | Parametros totales | 766.052.385 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (DiT) y fp32 (codec); no se documentan otras cuantizaciones |
+| Tipos de cuantizacion | no disponible (pesos en bf16 para el DiT y fp32 para el códec; no se documentan GGUF ni otras cuantizaciones) |
 | Idiomas soportados | japonés (ja) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (model.safetensors, codec_folded_fp32.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de Irodori-TTS: un diffusion transformer (DiT) que opera con flujo rectificado (rectified flow) sobre representaciones de un codec de audio semántico, en este caso DACVAE japonés de 32 dimensiones (Aratako/Semantic-DACVAE-Japanese-32dim). La síntesis se realiza mediante integración ODE con classifier-free guidance. No se ha realizado ningún entrenamiento nuevo: los pesos resultan de la combinación lineal W = v4.1 + 1.0 · (Yomi − v4.1), idéntica al checkpoint Yomi de takuma104, elegido porque en un conjunto de cribado mejoró UTMOS frente al base (3,543 frente a 3,328) y redujo el CER de clonación (4,4 % frente a 6,2 %).
+El modelo hereda la arquitectura de Irodori-TTS v4.1-Small: un transformer de difusión (DiT) que genera latentes de audio mediante rectified flow, acoplado a un códec neural DACVAE que reconstruye la forma de onda. La inferencia combina el sampler ODE con classifier-free guidance (CFG). El checkpoint SUN no introduce cambios estructurales en la red; modifica los pesos y el procedimiento de carga.
 
-Las innovaciones técnicas son de optimización en tiempo de carga, aplicadas por `speed_patch.py`: folding exacto de `weight_norm` del DACVAE en convoluciones ordinarias; fusión de `wq|wk|wv|gate` en JointAttention y de `w1|w3` en SwiGLU; sustitución de RoPE complejo por aritmética real; activación Snake in-place en el codec; y conversión del DiT a bf16 manteniendo el codec en fp32. Además se reduce el muestreador de 40 a 24 pasos de flujo rectificado. Requiere aplicar `code_patches/cpu_bf16_ode_fp32.patch` al paquete oficial `irodori_tts` para permitir bf16 en CPU y mantener el estado ODE y CFG en fp32; sin él, la inferencia en CPU bf16 falla o deriva numéricamente.
+El entrenamiento es nulo en el sentido estricto: no se ejecutaron actualizaciones de gradiente. Los pesos resultan de la combinación W = v4.1 + 1,0 · (Yomi − v4.1), algebraicamente idéntica al checkpoint Yomi, elegido porque en un conjunto de cribado mejoraba UTMOS frente a la base (3,543 frente a 3,328) y reducía el CER de clonación de voz (4,4 % frente a 6,2 %). Sobre esa base se aplica un parche de velocidad en tiempo de carga: plegado exacto de weight-norm del DACVAE en convoluciones ordinarias, fusión de wq|wk|wv|gate en JointAttention y de w1|w3 en SwiGLU, sustitución de RoPE complejo por aritmética real, activación Snake in-place en el códec y conversión del DiT a bf16. Además se reduce el sampler a 24 pasos de rectified flow en lugar de los 40 oficiales. Requiere un parche de código (code_patches/cpu_bf16_ode_fp32.patch) para permitir bf16 en CPU y mantener el estado ODE y la combinación CFG en fp32.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en japonés a partir de texto.
-- Clonación de voz zero-shot mediante audio de referencia (`--ref`).
-- Generación con muestreador de flujo rectificado configurable (24 pasos por defecto en este checkpoint).
-- Ejecución en CPU con bf16 en el DiT y fp32 en el codec, con parche de estabilidad numérica.
-- Inferencia multihilo (parámetro `--threads`, probado con 4 hilos).
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada distinto a la referencia de voz ni razonamiento multi-paso.
+- Síntesis de voz en japonés a partir de texto plano, sin referencia de hablante.
+- Clonación de voz zero-shot mediante fichero de referencia de audio (parámetro --ref).
+- Generación de habla con sampler de rectified flow configurable (24 pasos en esta variante).
+- Ejecución en CPU sin GPU, con parche de código para bf16 y ODE en fp32.
+- Aceleración por fusión de operadores y plegado de pesos aplicada en tiempo de carga.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada distinto de la referencia de voz, ni multilingüismo más allá del japonés.
 
 ## Casos de uso
 
-- Síntesis de voz para aplicaciones japonesas en servidores sin GPU: el modelo está optimizado para CPU-only y alcanza RTF total de 1,110 con 4 hilos, lo que permite generar audio en tiempo cercano al real en hardware modesto.
-- Clonación de voz para doblaje o audiolibros: con `--ref` se puede replicar un timbre concreto; el CER de clonación medido es del 4,9 %, inferior al 6,2 % del modelo original.
-- Generación de avisos y locuciones automatizadas: al tener CER del 1,7 % en texto plano, es adecuado para contenidos donde la inteligibilidad es crítica (noticias, anuncios, interfaces de voz).
-- Prototipado de asistentes conversacionales en japonés: la licencia MIT y el bajo coste de inferencia en CPU facilitan iterar en entornos de desarrollo sin infraestructura GPU.
-- Investigación en modificación de pesos: el repositorio sirve como referencia reproducible de task arithmetic, folding de weight-norm y fusión de operadores aplicados a un TTS.
-- Despliegue en dispositivos edge o contenedores limitados: al no requerir GPU y admitir bf16 en CPU, puede integrarse en pipelines de generación de audio por lotes en máquinas de 8 núcleos.
-- Evaluación comparativa de muestreadores: permite estudiar el compromiso entre pasos de flujo rectificado (24 frente a 40) y calidad, con métricas CER y UTMOS documentadas.
+- Síntesis de locución japonesa en servidores sin GPU: el modelo corre en una VM de 8 núcleos con 4 hilos y RTF de 1,110, lo que permite generar audio en tiempo cercano al real para prototipos y demos.
+- Clonación de voz para audiolibros o contenido narrado: con --ref se obtiene un hablante de referencia y el CER de clonación medido es del 4,9 %, adecuado para narración no crítica.
+- Generación de avisos y mensajes pregrabados en aplicaciones japonesas: la ventana de texto plano y la latencia controlada permiten sintetizar frases cortas bajo demanda.
+- Pruebas de integración en pipelines de TTS: al ser un checkpoint safetensors con claves oficiales sin fusionar, sirve para validar el runtime de Irodori-TTS antes de desplegar la variante turbo LUNA.
+- Investigación en modificación de pesos: el repositorio documenta la task vector, el parche de velocidad y el script synthesize.py, lo que lo convierte en material de referencia para experimentos de weight-space editing.
+- Evaluación comparativa de calidad TTS en japonés: las métricas CER, kana CER, UTMOS y similitud de hablante publicadas permiten usarlo como línea base reproducible en CPU.
 
 ## Benchmarks y rendimiento
 
-Condiciones: VM CPU-only de 8 núcleos, 4 hilos, 40 enunciados planos y 10 de clonación, watermarking desactivado. El original usa los valores por defecto oficiales (40 pasos RF, fp32, sin parche de velocidad).
+Condiciones: VM Grok Bot solo CPU, 8 núcleos, 4 hilos, 40 enunciados planos y 10 de clonación, watermarking desactivado. El original usa los valores por defecto oficiales (40 pasos RF, fp32, sin parche de velocidad).
 
-| Modelo | RTF total | RTF modelo | CER | CER kana | MOS | CER clon | CER kana clon | MOS clon | Similitud de hablante |
+| Modelo | RTF total | RTF modelo | CER | CER kana | MOS | CER clonación | CER kana clonación | MOS clonación | Similitud hablante |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Original (v4.1-Small) | 2,959 | 2,170 | 1,5 % | 0,8 % | 3,431 | 6,2 % | 5,0 % | 2,956 | 0,937 |
 | SUN / Final A (Quality-safe) | 1,110 | 0,550 | 1,7 % | 1,0 % | 3,452 | 4,9 % | 4,4 % | 2,891 | 0,934 |
 
-Velocidad relativa (RTF total frente al original): Original 1,00×; SUN 2,67×.
-
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el escenario documentado (inferencia en CPU); en GPU no se proporcionan cifras.
-- GPU recomendadas: no disponible; el autor no documenta despliegue en GPU.
-- Cabe en consumer GPU: no disponible; los pesos suman 766 M de parámetros, pero no se han publicado requisitos de VRAM.
-- Opciones de despliegue: paquete oficial `irodori-tts` con el parche `cpu_bf16_ode_fp32.patch`, script `synthesize.py` incluido y `speed_patch.py` para folding/fusión en tiempo de carga. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF total de 1,110 y RTF de modelo de 0,550 con 4 hilos en CPU de 8 núcleos; el original marca 2,959 y 2,170 respectivamente.
+- Inferencia posible en CPU exclusivamente: la model card reporta ejecución en VM de 8 núcleos con 4 hilos.
+- VRAM estimada: no disponible; el modelo está pensado para CPU y no se documentan requisitos de GPU.
+- GPU recomendadas: no disponible; no se han publicado pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo por tamaño (766 M de parámetros), pero no hay datos publicados de rendimiento en ellas.
+- Despliegue: paquete oficial irodori-tts de Python con el parche cpu_bf16_ode_fp32.patch, más speed_patch.py y synthesize.py del repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF total 1,110 y RTF de modelo 0,550 en las condiciones indicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER (plano) | CER (clon) | MOS | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Irodori-TTS-v4.1-Small-SUN | 766 M | no disponible | 1,7 % | 4,9 % | 3,452 | MIT | Hugging Face |
-| Irodori-TTS-v4.1-Small (original) | 766 M | no disponible | 1,5 % | 6,2 % | 3,431 | MIT | Hugging Face |
-| Irodori-TTS-v4.1-Small-Yomi | no disponible | no disponible | no disponible | no disponible | no disponible | MIT | Hugging Face |
-| Irodori-TTS-v4.1-Small-LUNA (turbo) | no disponible | no disponible | no disponible | no disponible | no disponible | MIT | Hugging Face |
+| Modelo | Parámetros | Contexto | RTF total (CPU) | CER | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Irodori-TTS-v4.1-Small-SUN | 766 M | no disponible | 1,110 | 1,7 % | MIT | Hugging Face |
+| Irodori-TTS-v4.1-Small (original) | no disponible | no disponible | 2,959 | 1,5 % | MIT (según base) | Hugging Face |
+| Irodori-TTS-v4.1-Small-Yomi | no disponible | no disponible | no disponible | no disponible | MIT (según base) | Hugging Face |
+| Irodori-TTS-v4.1-Small-LUNA | no disponible | no disponible | no disponible (4 NFE, turbo) | no disponible | MIT (según base) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo soporta japonés; no se documenta multilingüismo.
-- Requiere aplicar un parche al paquete oficial `irodori_tts`; sin él, la inferencia en CPU con bf16 falla o produce deriva numérica.
-- El CER en texto plano empeora ligeramente frente al original (1,7 % frente a 1,5 %) y el MOS de clonación baja (2,891 frente a 2,956), aunque la similitud de hablante es similar (0,934 frente a 0,937).
-- Los benchmarks se limitaron a 50 enunciados en una única VM CPU; no hay validación en GPU ni en otros entornos.
-- Riesgo de alucinación y artefactos propio de modelos TTS: no se documentan análisis de sesgos ni de robustez ante texto fuera de dominio.
-- La licencia MIT permite uso comercial, pero se recomienda verificar las condiciones de los modelos base y del codec DACVAE redistribuidos.
-- No se documentan capacidades de tool calling, agentes ni otras modalidades; el uso está acotado a TTS.
-- El repositorio contiene únicamente el checkpoint Final A; el modelo turbo (LUNA) se distribuye por separado.
+- Solo soporta japonés; no hay evidencia de calidad en otros idiomas.
+- El CER empeora ligeramente frente al original (1,7 % frente a 1,5 %) y el MOS de clonación baja (2,891 frente a 2,956), por lo que la aceleración tiene un coste medible en calidad.
+- Requiere aplicar un parche de código al paquete oficial; sin él, bf16 en CPU falla o deriva numéricamente.
+- El modelo se construyó y evaluó únicamente en una VM CPU de 8 núcleos; no hay datos de rendimiento en GPU ni en otros entornos.
+- Riesgo de alucinación y artefactos de pronunciación en textos largos o con kanji poco frecuentes; no se documentan límites de longitud de entrada.
+- La clonación de voz plantea riesgos de suplantación y uso indebido; la licencia MIT no impone restricciones éticas adicionales.
+- Licencia MIT permite uso comercial, pero conviene verificar las condiciones de los modelos base y del códec DACVAE.
+- El repositorio tiene 0 descargas y 6 likes en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/summerAIO/Irodori-TTS-v4.1-Small-SUN
+- Modelo en Hugging Face: https://huggingface.co/summerAIO/Irodori-TTS-v4.1-Small-SUN
 - Modelo base: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small
-- Fuente de calidad (Yomi): https://huggingface.co/takuma104/Irodori-TTS-v4.1-Small-Yomi
-- Codec de audio: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim
-- Modelo turbo hermano: https://huggingface.co/summerAIO/Irodori-TTS-v4.1-Small-LUNA
+- Modelo Yomi: https://huggingface.co/takuma104/Irodori-TTS-v4.1-Small-Yomi
+- Variante turbo LUNA: https://huggingface.co/summerAIO/Irodori-TTS-v4.1-Small-LUNA
+- Muestras de audio: https://huggingface.co/summerAIO/Irodori-TTS-v4.1-Small-SUN/resolve/main/samples/original.mp3 , https://huggingface.co/summerAIO/Irodori-TTS-v4.1-Small-SUN/resolve/main/samples/sun.mp3 , https://huggingface.co/summerAIO/Irodori-TTS-v4.1-Small-SUN/resolve/main/samples/luna.mp3

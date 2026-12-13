@@ -2,92 +2,99 @@
 
 ## Resumen
 
-Qwen3-ASR 1.7B Core ML es la conversión a Core ML del codificador de audio del modelo Qwen3-ASR-1.7B de Alibaba Qwen, publicada por el usuario voxor-ai. No se trata de un modelo completo de reconocimiento de voz, sino de un componente concreto: el encoder que transforma características log-mel en representaciones de audio (`audio_features`) que después consume el decodificador del modelo original. El artefacto se distribuye como un paquete compilado `AudioEncoder.mlmodelc` en fp16, orientado a su ejecución en el stack Core ML de Apple (iOS 17 / macOS 14 o superior).
+Qwen3-ASR 1.7B audio encoder, Core ML es una conversión del codificador de audio del modelo Qwen/Qwen3-ASR-1.7B de Alibaba Qwen a formato Core ML compilado (`AudioEncoder.mlmodelc`), publicada por el usuario voxor-ai. No se trata de un modelo de reconocimiento de voz completo, sino únicamente del componente encoder que transforma características log-mel en representaciones de audio (`audio_features`) que después consume el decodificador de texto del pipeline original. El paquete está pensado para ejecución en el ecosistema Apple (iOS 17 / macOS 14 o superior) con precisión fp16.
 
-El interés de esta conversión es práctico: permite ejecutar la parte más costosa del pipeline ASR de Qwen3-ASR en hardware Apple (SoC de iPhone, iPad o Mac) sin depender de PyTorch ni de un servidor remoto, manteniendo una fidelidad numérica muy alta respecto al encoder original en fp32 (similitud coseno media de 0,9993). El repositorio ocupa 0,6 GB y se publica bajo licencia Apache 2.0, heredada del modelo base.
+La relevancia de esta ficha es acotada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card no documenta el pipeline completo ni el decodificador. Es un artefacto de conversión de formato, no un modelo entrenado desde cero, y su utilidad depende de que el desarrollador reconstruya el resto del sistema ASR alrededor del encoder.
 
-La información pública disponible es escasa: la model card se limita a describir las firmas de entrada/salida, la precisión de la conversión y una evaluación de WER en FLEURS. No hay datos sobre el decodificador, el tokenizer, los idiomas soportados por el modelo completo ni benchmarks comparativos, por lo que esta ficha distingue explícitamente entre lo que documenta el autor y lo que no está disponible.
+El modelo base, Qwen3-ASR-1.7B, es un sistema de reconocimiento automático del habla de la familia Qwen3; los detalles de arquitectura, datos de entrenamiento e idiomas del modelo base no están disponibles en la información proporcionada, por lo que se marcan como no disponibles en las secciones correspondientes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder de audio de Qwen3-ASR-1.7B convertido a Core ML (transformer, segun el modelo base) |
-| Parametros totales | 1,7 B (modelo base Qwen3-ASR-1.7B); parametros del encoder aislado no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 30 s de audio por ventana (entrada `mel` [1, 128, 3000]); contexto textual del decodificador no disponible |
-| Tipos de cuantizacion | fp16 (unico formato publicado) |
-| Idiomas soportados | no disponible en la model card; la evaluacion cubre en, de, ar, hi |
+| Arquitectura | Encoder de audio de Qwen3-ASR convertido a Core ML (mlmodelc), precisión fp16 |
+| Parámetros totales | 1.7B en el modelo base (el encoder convertido es un subcomponente; desglose no disponible) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio de 30 s (entrada `mel` [1, 128, 3000]); contexto de texto no disponible |
+| Tipos de cuantización | fp16 (modelo compilado); pesos del repo comprimidos con zstd (`.zst`) para ficheros > 1 MB |
+| Idiomas soportados | No disponibles en la model card; la evaluación FLEURS cubre en, de, ar, hi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML compilado (`AudioEncoder.mlmodelc`), fp16 |
+| Formato de pesos | Core ML (`AudioEncoder.mlmodelc`), ficheros `.zst` |
+| Entradas | `mel` [1, 128, 3000] float32; `length` [1] int32 |
+| Salida | `audio_features` [1, 390, 2048] float32 |
+| Requisito de plataforma | iOS 17 / macOS 14 o superior |
+| Tamaño del repo | 1.1 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena nada: es una conversión del encoder de audio de Qwen/Qwen3-ASR-1.7B a Core ML. La arquitectura interna corresponde, por tanto, a la del modelo base de Qwen (un encoder de audio que proyecta características log-mel a un espacio de 2048 dimensiones), pero la model card no detalla capas, número de cabezas ni configuración del transformer. La interfaz documentada es explícita: entrada `mel` de forma [1, 128, 3000] en float32 (30 segundos de tramas log-mel) y `length` [1] int32 con el número de tokens de salida válidos; salida `audio_features` [1, 390, 2048] en float32.
+El artefacto publicado es una conversión de formato, no un entrenamiento nuevo. Se toma el codificador de audio del modelo Qwen/Qwen3-ASR-1.7B y se compila a Core ML en fp16 para su ejecución nativa en dispositivos Apple. La interfaz es explícita: recibe un tensor log-mel de 128 bandas y 3000 frames (equivalente a 30 segundos de audio) junto con un vector de longitudes, y devuelve 390 tokens de características de dimensión 2048. No hay información en la model card sobre la arquitectura interna del encoder (número de capas, tipo de atención, uso de convoluciones subsampling), ni sobre los datos de entrenamiento del modelo base, el número de tokens de audio vistos, ni si hubo etapas de RLHF o ajuste fino supervisado.
 
-La conversión se realizó a fp16 y se validó numéricamente contra el encoder PyTorch en fp32: similitud coseno media de 0,9993 y mínima de 0,9987 sobre ventanas de 250 tramas. Además, el autor evalúa el impacto aguas abajo en FLEURS con 240 clips en cuatro idiomas (inglés, alemán, árabe e hindi): 7,31 % WER/CER con el encoder convertido frente a 7,27 % con el encoder sin convertir en el mismo pipeline. No se documentan datos de entrenamiento, composición del dataset, ni etapas de RLHF/DPO, ya que corresponden al modelo base y no se reproducen en esta model card.
+La innovación técnica documentada es la fidelidad de la conversión: la similitud coseno de la salida frente al encoder original en PyTorch fp32 es de 0.9993 de media y 0.9987 en el peor caso sobre una ventana de 250 frames. En la evaluación con FLEURS (4 idiomas, 240 clips: inglés, alemán, árabe e hindi), las transcripciones generadas con este encoder obtienen un 7.31 % de WER/CER frente al 7.27 % del encoder sin convertir en el mismo pipeline, una degradación de 0.04 puntos porcentuales. No se documentan técnicas como decodificación especulativa ni atención lineal.
 
 ## Capacidades
 
-- Extracción de características de audio: convierte 30 s de log-mel (128 bandas) en 390 tokens de 2048 dimensiones para el decodificador de Qwen3-ASR.
-- Reconocimiento de voz en pipeline completo: al combinarse con el resto del modelo Qwen3-ASR-1.7B, produce transcripciones; la evaluación del autor cubre inglés, alemán, árabe e hindi.
-- Ejecución en dispositivo: al ser un `.mlmodelc`, se integra en apps iOS/iPadOS/macOS mediante Core ML, sin dependencia de PyTorch en tiempo de inferencia.
-- Procesamiento por ventanas: la forma fija de entrada admite ventanas de hasta 30 s, con `length` para indicar los tokens válidos.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio en streaming ni modo thinking.
+- Extracción de características de audio: convierte log-mel de 30 s en representaciones de 390×2048 para el decodificador de Qwen3-ASR.
+- Reconocimiento automático del habla (indirecto): habilita el pipeline ASR completo solo si se combina con el decodificador correspondiente del modelo base.
+- Procesamiento por lotes de clips de hasta 30 s mediante el tensor `length` para enmascarar frames válidos.
+- Ejecución en dispositivo Apple con Core ML (iOS 17 / macOS 14 o superior).
+- Idiomas: la model card solo aporta evidencias de evaluación en inglés, alemán, árabe e hindi; el conjunto completo de idiomas del modelo base no está disponible.
+- Tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de salida o modo thinking: no disponibles (el artefacto es solo un encoder de audio).
 
 ## Casos de uso
 
-- Transcripción local en apps iOS/macOS: integrar `AudioEncoder.mlmodelc` junto al decodificador de Qwen3-ASR para dictado o notas de voz sin enviar audio a la nube, aprovechando la aceleración de la Neural Engine.
-- Subtitulado de reuniones en Mac: procesar el audio en ventanas de 30 s con el encoder en Core ML y generar subtítulos con el decodificador, manteniendo los datos en el dispositivo.
-- Preprocesado de audio en pipelines híbridos: usar el encoder Core ML como extractor de features y ejecutar el decodificador en otro runtime (por ejemplo, un servidor con PyTorch), validado por el WER de 7,31 % en FLEURS reportado por el autor.
-- Aplicaciones de accesibilidad: transcripción en tiempo casi real de conversaciones para personas con discapacidad auditiva en iPhone/iPad, con el modelo residente en memoria (0,6 GB de repositorio).
-- Investigación en eficiencia en Apple Silicon: punto de partida para medir latencia y consumo del encoder en distintos chips (M-series, A-series) frente a la referencia PyTorch fp32.
-- Evaluación multilingüe en dispositivo: al cubrir la evaluación idiomas como árabe e hindi, sirve para prototipos de ASR multilingüe en mercados donde no se quiere depender de servicios externos.
-- Prototipado de asistentes de voz offline: combinar el encoder con un decodificador local para comandos de voz en aplicaciones sin conectividad.
+- Transcripción local en apps iOS: integrar `AudioEncoder.mlmodelc` con el decodificador de Qwen3-ASR para dictado o notas de voz sin enviar audio a la nube, aprovechando la ejecución nativa de Core ML en iOS 17.
+- Subtitulado de reuniones en macOS: procesar clips de hasta 30 s por ventana y encadenar ventanas para generar subtítulos en aplicaciones de escritorio, con la ventaja de que el encoder corre en el Neural Engine o la GPU del Mac.
+- Preprocesado de audio en pipelines híbridos: usar el encoder en el dispositivo para generar `audio_features` y enviar solo esas representaciones (390×2048 floats) a un servidor con el decodificador, reduciendo el ancho de banda frente a transmitir audio crudo.
+- Prototipado de ASR multilingüe: validar calidad en inglés, alemán, árabe e hindi con el WER/CER documentado (7.31 %) antes de comprometerse con el pipeline completo.
+- Investigación en eficiencia en el borde: comparar latencia y consumo del encoder Core ML fp16 frente a la versión PyTorch fp32, usando la similitud coseno (0.9993) como criterio de aceptación numérica.
+- Aplicaciones de accesibilidad: transcripción en tiempo casi real de voz a texto en dispositivos Apple sin conexión, útil para personas con problemas de audición en entornos sin red.
+- Evaluación de conversiones Core ML: servir como referencia de metodología (métricas de similitud coseno y WER/CER en FLEURS) para otros equipos que conviertan encoders de audio.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Similitud coseno vs. encoder PyTorch fp32 (media) | 0,9993 |
-| Similitud coseno vs. encoder PyTorch fp32 (mínima) | 0,9987 |
-| WER/CER en FLEURS con encoder convertido (240 clips; en, de, ar, hi) | 7,31 % |
-| WER/CER en FLEURS con encoder sin convertir (mismo pipeline) | 7,27 % |
+| Métrica | Este encoder (Core ML fp16) | Encoder original (PyTorch fp32) |
+|---|---|---|
+| Similitud coseno media vs. fp32 | 0.9993 | Referencia (1.0) |
+| Similitud coseno mínima vs. fp32 | 0.9987 | Referencia (1.0) |
+| WER/CER en FLEURS (4 idiomas, 240 clips) | 7.31 % | 7.27 % |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparativas con otros modelos ASR. Los únicos datos son los de fidelidad de la conversión y la evaluación FLEURS descrita.
+La evaluación FLEURS cubre inglés, alemán, árabe e hindi. No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni métricas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM/espacio: el repositorio ocupa 0,6 GB; el modelo compilado en fp16 requiere del orden de esa cifra en memoria unificada al cargarse.
-- Hardware objetivo: dispositivos Apple con Core ML, iOS 17 / macOS 14 o superior (iPhone, iPad y Mac con Apple Silicon).
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; el artefacto es específico de Core ML y no se distribuye en formatos para CUDA.
-- Cabe en hardware de consumo Apple: sí, en cualquier dispositivo compatible con iOS 17/macOS 14; no se documentan requisitos mínimos de chip.
-- Despliegue: Core ML (`.mlmodelc`); no se publican pesos en safetensors, GGUF ni versiones para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: no aplica en el sentido tradicional; el modelo está pensado para memoria unificada de dispositivos Apple. El repo ocupa 1.1 GB comprimido con zstd, por lo que el encoder fp16 descomprimido requiere del orden de 1-2 GB de memoria, aunque el dato exacto no está disponible.
+- GPU recomendadas: no disponibles; el artefacto está diseñado para el Neural Engine y la GPU integrada de chips Apple (series A y M) bajo Core ML.
+- Cabe en hardware de consumo: sí, en dispositivos Apple compatibles con iOS 17 / macOS 14 (iPhone, iPad y Mac con chip Apple Silicon o Intel compatible con Core ML).
+- Opciones de despliegue: Core ML (`.mlmodelc`) mediante Core ML Tools, Xcode y las APIs de Vision/Speech según la integración; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponibles en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Tipo | Parámetros | Contexto de audio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| voxor-ai/qwen3-asr-1.7b-coreml | 1,7 B (modelo base) | 30 s por ventana de audio | Core ML fp16 | Apache 2.0 | Solo encoder; evaluado en FLEURS (7,31 % WER/CER) |
-| Qwen/Qwen3-ASR-1.7B | 1,7 B | no disponible | PyTorch (safetensors) | Apache 2.0 (segun modelo base) | Modelo completo de referencia; sin conversión Core ML |
-| Whisper large-v3 | 1,55 B | 30 s por ventana | PyTorch, GGUF, Core ML (comunidad) | MIT (segun el modelo original) | Alternativa ASR ampliamente soportada; datos comparativos no disponibles en esta ficha |
+| voxor-ai/qwen3-asr-1.7b-coreml | Encoder ASR en Core ML | 1.7B (modelo base) | 30 s por ventana | Apache 2.0 | Hugging Face, 0 descargas |
+| Qwen/Qwen3-ASR-1.7B | ASR completo (encoder + decodificador) | 1.7B | No disponible | No disponible en la información | Hugging Face (modelo base) |
+| Whisper large-v3 (OpenAI) | ASR encoder-decoder | 1.55B | 30 s por ventana | MIT (según conocimiento general, no verificado aquí) | Hugging Face y múltiples runtimes |
+| Whisper small (OpenAI) | ASR encoder-decoder | 244M | 30 s por ventana | MIT (según conocimiento general, no verificado aquí) | Hugging Face y múltiples runtimes |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada; la comparación se limita a parámetros, formato y licencia.
+La comparación con Whisper se ofrece solo como referencia de categoría; los datos de parámetros y ventana de audio de Whisper no provienen de la información proporcionada y deberían verificarse antes de usarse en producción. No hay datos de benchmarks comparativos entre este encoder y alternativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: solo contiene el encoder de audio; requiere el decodificador y el tokenizer de Qwen3-ASR-1.7B para producir transcripciones.
-- Dependencia de plataforma: el `.mlmodelc` solo se ejecuta en el stack Core ML de Apple (iOS 17 / macOS 14 o superior); no es portable a Linux, Windows ni CUDA.
-- Entrada de forma fija: ventanas de 30 s (128 × 3000 log-mel); audios más largos requieren segmentación externa y gestión de solapamientos.
-- Idiomas: la model card no declara la lista completa de idiomas soportados; la evaluación solo cubre inglés, alemán, árabe e hindi, por lo que el rendimiento en otros idiomas es desconocido.
-- Precisión: la conversión a fp16 introduce una desviación mínima (coseno mínimo 0,9987) y un ligero empeoramiento en WER (7,31 % frente a 7,27 %), aceptable pero no idéntico al original.
-- Sesgos y alucinaciones: no documentados en la información disponible; al heredar el comportamiento del modelo base, aplican los sesgos de Qwen3-ASR, no evaluados aquí.
-- Licencia: Apache 2.0 permite uso comercial, pero deben conservarse `LICENSE` y `NOTICE`; conviene verificar las condiciones del modelo base Qwen3-ASR-1.7B.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta; sin garantías de mantenimiento por parte del autor.
+- No es un modelo ASR completo: sin el decodificador de Qwen3-ASR, el encoder por sí solo no produce transcripciones.
+- La model card no documenta los idiomas soportados por el modelo base; la única evidencia empírica es FLEURS en inglés, alemán, árabe e hindi.
+- Ventana fija de 30 s: audios más largos requieren segmentación y concatenación manual, con riesgo de errores en las fronteras.
+- Dependencia de plataforma: solo ejecutable en iOS 17 / macOS 14 o superior; no hay soporte documentado para Linux, Windows o Android.
+- Los ficheros de más de 1 MB están comprimidos con zstd y deben descomprimirse antes de cargar el modelo; un paso omitido provoca fallos de carga.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un encoder, el riesgo se traslada al decodificador del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero debe revisarse el `NOTICE` incluido por posibles atribuciones adicionales.
+- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni mantenimiento demostrado; la fecha de creación (2026-10-28) y actualización (2026-11-09) son recientes.
+- No se documentan métricas de latencia, consumo energético ni throughput en dispositivos reales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/voxor-ai/qwen3-asr-1.7b-coreml
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- No se han encontrado en la información disponible papers, blogs, repositorios ni demos adicionales.
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Core ML Tools (documentación de conversión): https://apple.github.io/coremltools/
+- Dataset FLEURS (referencia de evaluación): https://huggingface.co/datasets/google/fleurs

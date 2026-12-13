@@ -2,84 +2,95 @@
 
 ## Resumen
 
-El modelo `compose-keyboard-swipe-encoder` es un codificador convolucional temporal (TCN) de 634K parámetros diseñado para el reconocimiento de gestos de deslizamiento (swipe/glide typing) en teclados Android. Desarrollado por Parth Parekh, forma parte del teclado de código abierto Compose Keyboard, un IME para Android construido con Jetpack Compose. El modelo resuelve el problema de decodificar trayectorias de dedo sobre un teclado para predecir la palabra escrita, sustituyendo a los decodificadores geométricos tradicionales.
+Compose Keyboard Swipe Encoder es un codificador neuronal compacto diseñado específicamente para decodificar gestos de escritura por deslizamiento (swipe typing) en teclados Android. Lo desarrolla el autor independiente xxparthparekhxx como componente del proyecto Compose Keyboard, un IME de código abierto construido con Jetpack Compose. El modelo resuelve un problema clásico de los decodificadores geométricos: la imposibilidad de distinguir palabras que trazan la misma trayectoria sobre el teclado, como "put" frente a "putt" o "on" frente a "ion".
 
-La innovación principal es su agnosticismo respecto a la disposición del teclado: en lugar de aprender un parámetro por tecla, emite un patrón espacial 2D como 64 coeficientes coseno (DCT 8×8), de modo que los mismos pesos funcionan para cualquier diseño de teclado, tamaño de pantalla u orientación. Entrenado sobre ~896.000 trazas de gestos humanos reales del dataset FUTO Swipe, alcanza una precisión Top-1 del 92,09% en el lexicón extendido de FUTO, con un peso de solo 2,5 MB que se ejecuta íntegramente en el dispositivo en Kotlin puro, sin dependencias de inferencia externas.
+La arquitectura es una red convolucional temporal (TCN) de 633.697 parámetros que procesa una trayectoria de gesto de 64 puntos y emite 32 fotogramas de emisión CTC sobre 26 letras más el token blank. Su innovación principal es la agnosticidad de disposición: en lugar de aprender un parámetro por tecla, emite un patrón espacial bidimensional como 64 coeficientes coseno (DCT 8x8) que se muestrean en la posición (x, y) de cada tecla, de modo que los mismos pesos funcionan para cualquier disposición, tamaño de pantalla u orientación.
+
+El modelo es relevante por su extrema eficiencia: 2,5 MB en fp32 con BatchNorm plegada, inferencia en Kotlin puro sin dependencias (430 líneas de código) y entrenamiento sobre aproximadamente 896.000 trazas reales del conjunto FUTO Swipe. Está pensado para ejecución en dispositivo (on-device) en móviles, sin necesidad de GPU ni servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Temporal Convolutional Network (TCN) con bloques ConvNeXt-v2 |
-| Parametros totales | 634K |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa trayectorias de 64 puntos temporales) |
-| Tipos de cuantizacion | fp32 (2,5 MB, BatchNorm plegado en convoluciones) |
+| Arquitectura | Red convolucional temporal (TCN) con bloques ConvNeXt-v2 y cabecera CTC |
+| Parametros totales | 633.697 (634K) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada de 64 puntos de trayectoria, salida de 32 fotogramas CTC |
+| Tipos de cuantizacion | no disponible; pesos distribuidos en fp32 con BatchNorm plegada |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | binario plano personalizado (`swipe_encoder.bin`, formato "SWEN") |
+| Formato de pesos | binario plano personalizado (`swipe_encoder.bin`, magia "SWEN", float32 LE); lexico en texto TSV (`swipe_words.txt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal convolucional temporal (TCN) con una estructura de stem y 5 bloques ConvNeXt-B2 apilados. La entrada es una trayectoria de 64 puntos de gesto remuestreados uniformemente en el tiempo, de la que se extraen 8 canales de características mediante un filtro Savitzky-Golay de 7 taps: posicion suavizada (x, y), velocidad (vx, vy), aceleracion (ax, ay), velocidad absoluta (‖v‖) y curvatura (dθ/dt). Cada bloque TCN aplica convolucion depthwise, normalizacion por lotes, activacion GLU, normalizacion de respuesta global (GRN) y atencion por squeeze-and-excitation, con dilataciones progresivas de 1, 2, 3, 5 y 8 para capturar dependencias temporales multiescala.
+La red recibe una trayectoria de gesto de 64 puntos remuestreada uniformemente en el tiempo. Las características de entrada se extraen mediante un filtro Savitzky-Golay de ventana 7 y orden 2 que produce 8 canales. Sobre ellos se aplica un stem `Conv1d(8, 128, kernel=5)` seguido de cinco bloques TCN con dilataciones 1, 2, 3, 5 y 8, cada uno con expansión 4, kernel 7 y la secuencia depthwise, BatchNorm, GLU, GRN y atención squeeze-and-excitation. Un adaptador `Conv1d(128, 256, kernel=2, stride=2)` reduce la dimensión temporal de 64 a 32, y dos cabeceras lineales producen los 64 coeficientes DCT (8x8) y una compuerta de intención lambda.
 
-La salida consta de dos ramas: una que produce 64 coeficientes de DCT 8×8 que definen un patron espacial continuo sobre el teclado, y una compuerta de intencion λ que pondera la contribucion del gesto. El teclado se lee muestreando este patron en las coordenadas (x, y) de cada tecla, lo que hace que el modelo sea independiente del layout. Se entrena con CTC (Connectionist Temporal Classification) sobre 32 frames de emision para 26 letras mas el token blank, lo que permite distinguir palabras con la misma trayectoria geometrica pero duracion temporal distinta (ej. "putt" vs "put"). El entrenamiento usa co-aumentacion de trayectoria y layout conjuntamente (rotacion, volteo, escala, cizalla, traslacion y inversion temporal) sobre ~896.000 deslizamientos reales del dataset FUTO, con una epoca de entrenamiento.
+La decodificación se realiza con CTC, lo que permite modelar la duración del contacto del dedo sobre cada tecla y resolver ambigüedades geométricas que un decodificador por longitud de arco no puede distinguir. El entrenamiento emplea aproximadamente 896.000 gestos humanos reales del conjunto FUTO Swipe, complementados con co-aumentación de datos. La model card no especifica el uso de RLHF, DPO ni fases de ajuste posteriores. El modelo sigue la arquitectura descrita en el artículo de FUTO Swipe (Miller y Kostarevas, 2026), cuyo codificador tiene 635K parámetros.
 
 ## Capacidades
 
-- Decodificacion de gestos de deslizamiento para teclados táctiles, transformando trayectorias de 64 puntos en secuencias de palabras.
-- Agnóstico al layout del teclado: funciona con cualquier disposicion (QWERTY, Dvorak, Colemak, layouts personalizados), tamano de pantalla y orientacion sin reentrenamiento.
-- Distincion de palabras con la misma trayectoria geometrica mediante semantica CTC, resolviendo casos como "putt" vs "put" o "on" vs "ion".
-- Inferencia completamente en el dispositivo: se ejecuta en Kotlin puro sin librerias de inferencia externas, con solo 430 lineas de codigo.
-- Capacidad multilingue limitada al ingles (el lexico de 150.289 palabras esta en ingles y el modelo se entreno con datos de ese idioma).
-- Funciona como componente del teclado Compose Keyboard, con fallback a un decodificador geometrico (SHARK²) si no se cargan los pesos.
+- Reconocimiento de gestos de deslizamiento sobre teclado y decodificación de la palabra trazada.
+- Emisión de 32 fotogramas CTC sobre un alfabeto de 26 letras más blank.
+- Representación espacial agnóstica de la disposición mediante 64 coeficientes coseno (DCT 8x8), reutilizable en cualquier layout, tamaño de pantalla u orientación reconstruyendo la matriz de base.
+- Compuerta de intención (lambda) para discriminar gestos deliberados de trazos accidentales.
+- Distinción de palabras con la misma trayectoria geométrica gracias a la semántica del token blank de CTC (por ejemplo "put" frente a "putt").
+- Búsqueda léxica sobre un diccionario de 150.289 palabras con puntuaciones de frecuencia en escala logarítmica base 2.
+- Inferencia en Kotlin puro sin dependencias, orientada a ejecución en dispositivo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales; su alcance es exclusivamente el reconocimiento de gestos de teclado.
 
 ## Casos de uso
 
-- **Escritura por deslizamiento en teclados Android**: el caso principal. El modelo decodifica en tiempo real los gestos del usuario sobre el teclado Compose Keyboard, convirtiendo trayectorias en palabras con alta precision y latencia minima en el dispositivo.
-- **Teclados de codigo abierto**: cualquier proyecto de IME puede integrar este modelo como motor de decodificacion de gestos, sustituyendo heuristicas geometricas por un enfoque neuronal. El formato binario documentado y la licencia MIT facilitan su integracion.
-- **Sistemas de accesibilidad**: el reconocimiento de gestos puede adaptarse a usuarios con dificultades motoras que prefieren deslizar en lugar de pulsar teclas individuales, mejorando la velocidad de escritura.
-- **Investigacion en interaccion persona-ordenador**: el modelo sirve como punto de partida para estudiar el reconocimiento de gestos de entrada, ya que su arquitectura es compacta y reproducible, y el dataset FUTO esta disponible abiertamente.
-- **Prototipado de teclados con layouts experimentales**: gracias a su agnosticismo de layout, se puede probar rapidamente nuevas disposiciones de teclado sin necesidad de reentrenar el modelo, solo cambiando la matriz de base DCT.
-- **Aplicaciones de entrada de texto para dispositivos de bajo coste**: el modelo pesa 2.5 MB y se ejecuta en CPU, lo que lo hace adecuado para telefonos de gama baja o dispositivos embebidos sin GPU.
+- Teclados Android de código abierto: integración directa en Compose Keyboard como decodificador neuronal de deslizamiento, cargando los pesos desde el directorio de assets al arrancar la aplicación.
+- Sustitución de decodificadores geométricos: reemplaza la familia SHARK² en aplicaciones existentes, aportando mejoras en palabras con letras repetidas o intermedias alineadas, con retroceso automático al decodificador geométrico si faltan los pesos.
+- Teclados multidisposición: al reconstruir la matriz de base para cada layout (QWERTY, AZERTY, Dvorak), el mismo archivo de pesos sirve para todos los idiomas con alfabeto latino y todas las geometrías de pantalla.
+- Aplicaciones de accesibilidad: entrada por deslizamiento en pantallas pequeñas o con precisión reducida del usuario, donde la compuerta de intención filtra trazos involuntarios.
+- Investigación en interacción humano-máquina: base reproducible para experimentar con decodificación CTC frente a decodificación geométrica sobre el conjunto público FUTO Swipe.
+- Dispositivos con recursos limitados: despliegue en móviles de gama baja y entornos sin conectividad, dado que el modelo ocupa 2,5 MB y no requiere aceleración por hardware.
+- Prototipado de IME personalizados: el formato binario plano documentado y las 430 líneas de inferencia en Kotlin facilitan portar el codificador a otras plataformas o lenguajes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible mas alla de los declarados por el autor en la model card. Se presentan los datos oficiales del modelo sobre el dataset FUTO Swipe Gesture Dataset (split de test):
+Resultados declarados por el autor sobre el split de test del conjunto FUTO Swipe Gesture Dataset. Ninguno está verificado de forma independiente.
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Swipe Word Decoding | FUTO Swipe Gesture Dataset (test) | Top-1 Accuracy (lexicon extendido) | 92.09% |
-| Swipe Word Decoding | FUTO Swipe Gesture Dataset (test) | Top-3 Accuracy (lexicon extendido) | 97.69% |
-| Swipe Word Decoding | FUTO Swipe Gesture Dataset (test) | Top-1 Accuracy (solo lexicon de la app) | 85.78% |
-
-No se proporcionan resultados de comparacion con otros modelos de decodificacion de gestos en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Top-1 accuracy (diccionario enviado de 150K palabras) | 89,07 % |
+| Top-3 accuracy (diccionario enviado de 150K palabras) | 93,98 % |
+| Top-1 accuracy (diccionario mas palabras de test ausentes) | 92,00 % |
+| Top-3 accuracy (diccionario mas palabras de test ausentes) | 97,07 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere VRAM; se ejecuta en CPU en el dispositivo movil.
-- GPU recomendadas: ninguna, el modelo esta disenado para inferencia on-device en CPU de telefonos Android.
-- Cabe en cualquier GPU consumer, pero no es necesario; el archivo de pesos pesa 2.5 MB y el forward pass es extremadamente ligero.
-- Opciones de despliegue: integrado en el teclado Compose Keyboard via Kotlin puro; tambien se puede ejecutar en cualquier entorno que lea el formato binario personalizado (documentado en la model card). No se ha publicado soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no se proporcionan datos oficiales, pero al ser una TCN de 634K parametros con 32 frames de salida, la inferencia en CPU movil se estima en el rango de unos pocos milisegundos por gesto.
+- VRAM estimada para inferencia: no aplica en el escenario objetivo; el modelo está diseñado para ejecución en CPU de dispositivo móvil.
+- GPU recomendadas: no disponibles ni necesarias; no se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en cualquier GPU de consumo y en móviles actuales: 2,5 MB de pesos en fp32, sin capas de normalización en el pase forward tras plegar BatchNorm.
+- Opciones de despliegue: inferencia propia en Kotlin puro incluida en el repositorio del teclado; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion comparativa con otros modelos de decodificacion de gestos en la informacion proporcionada. El propio autor menciona que el modelo sustituye a los decodificadores geometricos tradicionales (familia SHARK²), que usan remuestreo por longitud de arco y no pueden distinguir palabras con la misma trayectoria geometrica. Como alternativa, se podria considerar el decodificador geometrico incluido en Compose Keyboard como fallback, pero no se aportan datos de rendimiento de ese sistema.
+| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Compose Keyboard Swipe Encoder | 633.697 | TCN con CTC y coeficientes DCT agnósticos de layout | MIT | Hugging Face |
+| Codificador de FUTO Swipe (Miller y Kostarevas, 2026) | 635K | Referencia del artículo; arquitectura equivalente | no disponible | no disponible |
+| Decodificadores geométricos tipo SHARK² | no aplica (basados en reglas) | Remuestreo por longitud de arco y comparación de plantillas | variable | implementaciones abiertas diversas |
+
+La comparación cuantitativa con alternativas neuronales de decodificación de deslizamiento no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente con datos en ingles y su lexico de 150.289 palabras es solo en ese idioma. No se ha probado con otros idiomas, por lo que su rendimiento fuera del ingles es desconocido.
-- El modelo solo procesa trayectorias de 64 puntos remuestreados uniformemente en tiempo; gestos muy rapidos o muy lentos pueden degradar la precision.
-- Riesgo de alucinacion de palabras: como todo modelo neuronal, puede predecir palabras que no corresponden al gesto, especialmente con entradas ruidosas o fuera de distribucion.
-- El formato binario es propietario (documentado pero no estandarizado), lo que limita su integracion con frameworks de inferencia convencionales.
-- La licencia MIT permite uso comercial, pero el dataset FUTO Swipe tiene su propia licencia que debe verificarse por separado.
-- El modelo es un componente del teclado Compose Keyboard: sin los pesos cargados, el teclado cae a un decodificador geometrico con peor rendimiento.
+- Solo soporta inglés: el léxico enviado y el alfabeto de 26 letras están restringidos a ese idioma; otros idiomas con alfabeto latino requerirían un diccionario propio y, potencialmente, reentrenamiento.
+- El alcance es exclusivamente el reconocimiento de gestos de teclado; no es un modelo de lenguaje y no genera texto libre, código ni razonamiento.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente; el repositorio registra cero descargas y cero likes en el momento de la consulta.
+- El formato de pesos es personalizado y no estándar, lo que limita su uso fuera del ecosistema Compose Keyboard sin escribir un cargador propio.
+- El rendimiento depende de la calidad del diccionario: la precisión Top-1 cae del 92,00 % al 89,07 % cuando faltan en el léxico palabras presentes en el test.
+- No se documentan análisis de sesgos, robustez ante trazos atípicos, usuarios con temblor o gestos incompletos.
+- La licencia MIT permite uso comercial, pero el modelo se distribuye sin garantías y sin soporte del autor.
+- El tamaño del repositorio aparece como 0.0 GB, lo que puede indicar que los archivos no están efectivamente alojados o que la medición no se ha actualizado.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/xxparthparekhxx/compose-keyboard-swipe-encoder)
-- [Repositorio del teclado Compose Keyboard](https://github.com/xxparthparekhxx/keyboard)
-- [Dataset FUTO Swipe Gesture Dataset](https://huggingface.co/datasets/futo-org/swipe.futo.org)
-- [Perfil de Hugging Face del autor](https://huggingface.co/xxparthparekhxx)
-- [Perfil de GitHub del autor](https://github.com/xxparthparekhxx/)
+- Modelo en Hugging Face: https://huggingface.co/xxparthparekhxx/compose-keyboard-swipe-encoder
+- Repositorio del teclado Compose Keyboard: https://github.com/xxparthparekhxx/keyboard
+- Conjunto de datos FUTO Swipe: https://huggingface.co/datasets/futo-org/swipe.futo.org
+- Artículo FUTO Swipe (Miller y Kostarevas, 2026): https://arxiv.org/abs/2606.25247

@@ -5,7 +5,7 @@
   "author": "AndrPixel",
   "url": "https://huggingface.co/AndrPixel/Ministral-3-8B-Instruct-2512-GGUF-mirror",
   "created_at": "2026-12-12T01:01:23.000Z",
-  "updated_at": "2026-12-12T01:02:28.000Z",
+  "updated_at": "2026-12-12T15:35:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 123,
   "trending_score": 0,
   "parameters": 8489553920,
   "parameters_human": "8.49B",

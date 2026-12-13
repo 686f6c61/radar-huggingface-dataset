@@ -2,100 +2,108 @@
 
 ## Resumen
 
-Ling-3.2-flash-EXL3-3.4bpw es una cuantizacion EXL3 del modelo de texto inclusionAI/Ling-3.2-flash, publicada por el usuario steppi. No es un modelo entrenado desde cero, sino un empaquetado de pesos cuantizados a una media de 3,36 bits por peso (objetivo 3,4 bpw) pensado especificamente para desplegarse en un cluster de tres NVIDIA DGX Spark (GB10) con paralelismo tensorial de 3. El modelo base es un transformer hibrido de tipo `bailing_hybrid` con 63 capas KDA (atención lineal) y 9 capas MLA, 512 expertos con top-8 en un esquema MoE y una capa MTP (multi-token prediction) para decodificacion especulativa.
+Ling-3.2-flash-EXL3-3.4bpw es una cuantización EXL3 del modelo de texto inclusionAI/Ling-3.2-flash, publicada por el usuario steppi. El modelo base es un transformer híbrido de tipo `BailingMoeV3ForCausalLM` (arquitectura `bailing_hybrid`) que combina 63 capas KDA (atención lineal) con 9 capas MLA (atención multi-cabeza latente), 512 expertos con top-8 en cada capa MoE y una capa MTP (multi-token prediction). Cuenta con 121.236.691.776 parámetros totales según los safetensors y una ventana de contexto nativa de 262.144 tokens, ampliable a 430.080 con YaRN.
 
-El pack completo ocupa 227 GB repartidos en 35 shards, lo que deja unos 76 GB de pesos por nodo y margen para contextos largos. La ventana nativa es de 262.144 tokens, ampliable hasta 430.080 con YaRN factor 4. La cuantizacion se genero con exllamav3 1.6.6 a partir del release oficial en FP8, con receta por tensor: expertos enrutados a 3 bits, proyecciones de atencion y down_proj a 4 bits, cabeza a 6 bits y capa MTP a 3 bits.
+La particularidad de esta ficha es que no se trata de un modelo nuevo, sino de un empaquetado de inferencia optimizado para un hardware muy concreto: tres NVIDIA DGX Spark (GB10, 128 GB de memoria unificada cada una) en paralelo de tensores 3, unidas por ConnectX-7. El pack pesa 227 GB (35 shards) a una media de 3,36 bits por peso, e incluye un kit de serving con TensorFold, una API compatible con OpenAI y decodificación especulativa mediante la capa MTP del propio modelo.
 
-Es relevante ahora porque demuestra que un MoE de 121.000 millones de parametros puede servirse en hardware de consumo profesional de gama alta (tres estaciones GB10 con memoria unificada de 128 GB cada una) con velocidades de decodificacion de 42 tok/s en un chat y 89 tok/s agregados en 8 conversaciones, gracias a la combinacion de cuantizacion agresiva, MTP exacto y un kit de servicio TensorFold incluido. La licencia MIT del modelo base facilita su uso comercial.
+Es relevante ahora porque demuestra que un MoE de 121.000 millones de parámetros puede servirse en hardware de escritorio de gama alta distribuido, con velocidades de decodificación de 42 tok/s en un chat y 71,4 tok/s agregados en cuatro chats, manteniendo contexto largo. La licencia del modelo base es MIT, lo que facilita su uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `BailingMoeV3ForCausalLM` / `bailing_hybrid`: 63 capas KDA (atención lineal) + 9 capas MLA, MoE con 512 expertos top-8, capa MTP |
-| Parametros totales | 121.236.691.776 (121,2 mil millones, segun safetensors) |
-| Parametros activos | no disponible (top-8 sobre 512 expertos, cifra exacta no publicada) |
-| Longitud de contexto | 262.144 nativo; hasta 430.080 con YaRN factor 4 |
-| Tipos de cuantizacion | EXL3 3,4 bpw (media real 3,36 bpw); expertos enrutados 3 bits, down_proj y proyecciones de atencion 4 bits, cabeza 6 bits, capa MTP 3 bits |
+| Arquitectura | `BailingMoeV3ForCausalLM` / `bailing_hybrid`: 63 capas KDA + 9 capas MLA, MoE con 512 expertos top-8, capa MTP |
+| Parámetros totales | 121.236.691.776 |
+| Parámetros activos | no disponible (top-8 sobre 512 expertos; el número exacto de parámetros activos no se detalla) |
+| Longitud de contexto | 262.144 nativos; hasta 430.080 con YaRN ×4 |
+| Tipos de cuantización | EXL3 a 3,36 bpw de media (objetivo 3,4), cabeza a 6 bits, capa MTP a 3 bits; capas densas y qkv_proj de KDA a 4 bits |
 | Idiomas soportados | en, it, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3, 35 shards, 227 GB) |
+| Formato de pesos | safetensors (EXL3, librería exllamav3 1.6.6) |
+| Tamaño del pack | 227 GB en 35 shards |
+| Matrices EXL3 | 106.497 (tronco + cabeza 104.953, MTP 1.544) |
+| Modelo base | inclusionAI/Ling-3.2-flash (release oficial FP8) |
+| Modalidad | solo texto (la torre de visión no está incluida) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ling-3.2-flash emplea una arquitectura hibrida denominada `bailing_hybrid`, que combina 63 capas de atencion lineal KDA con 9 capas de atencion MLA (multi-head latent attention). Sobre ese tronco se monta un MoE con 512 expertos y enrutamiento top-8, ademas de una capa MTP (multi-token prediction) que actua como cabecera de borrador para decodificacion especulativa. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+La arquitectura `bailing_hybrid` combina dos mecanismos de atención: 63 capas KDA, un esquema de atención lineal pensado para reducir el coste computacional en secuencias largas, y 9 capas MLA, que comprimen la representación de claves y valores en un espacio latente. El componente MoE utiliza 512 expertos con enrutamiento top-8, lo que permite un cómputo por token mucho menor que el de un modelo denso del mismo tamaño. Además, el modelo incorpora una capa MTP (multi-token prediction) en la posición 72, que en este pack se aprovecha como cabecera de borrador para decodificación especulativa.
 
-La innovacion principal de este pack es la cuantizacion EXL3 con receta por tensor: las capas densas (0-3) y las proyecciones de atencion (qkv_proj, f_proj, g_proj, o_proj) se mantienen a 4 bits, los expertos compartidos y la cabeza a 6 bits, mientras que los expertos enrutados bajan a 3 bits en gate/up y 4 bits en down_proj, donde el error de cuantizacion pesa mas. La capa MTP se cuantiza a 3 bits e incluye el borrador que permite acelerar la decodificacion sin alterar la salida: segun el autor, con temperatura 0 la salida con MTP activo es identica token a token a la de MTP desactivado en las 7 pruebas realizadas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. La cuantización se realizó con exllamav3 1.6.6 (commit `bd1f5191`) a partir del release oficial en FP8, con una receta por tensor basada en patrones fnmatch: 6 bits por defecto, 4 bits en las capas densas (0-3) y en las proyecciones qkv de KDA, y 3 bits en la capa MTP. La innovación técnica destacable del pack es el uso de decodificación especulativa exacta: a temperatura 0, la salida con MTP activado es idéntica token a token a la de MTP desactivado en las siete pruebas realizadas, porque los borradores los verifica siempre el tronco.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento en ingles, italiano y chino.
-- Codigo y matematicas: el modelo base es un LLM generalista, aunque no se publican benchmarks especificos en este pack.
-- Tool calling / function calling: el autor menciona una prueba de ida y vuelta de tool-call entre los prompts de validacion de MTP.
-- Razonamiento multi-paso y agentes: la ventana de contexto de hasta 430.080 tokens con YaRN permite mantener conversaciones o trazas de agente largas.
-- Decodificacion especulativa exacta mediante la capa MTP incluida en el pack (1 borrador por defecto).
-- Procesamiento de contextos muy largos: se verifico needle-in-the-haystack a 161K y 400.474 tokens.
-- Capacidad de vision: no incluida; el pack es solo texto y omite la torre de vision del modelo original.
-- Capacidades de audio: no disponibles.
+- Generación de texto conversacional multi-turno en inglés, italiano y chino.
+- Razonamiento y respuesta a instrucciones, con soporte de tool calling (se menciona una prueba de ida y vuelta de llamada a herramienta en la validación de MTP).
+- Razonamiento multi-paso y uso como agente, gracias a la ventana de contexto de hasta 430.080 tokens con YaRN.
+- Procesamiento de prompts muy largos: se ha verificado la recuperación de información (needle-in-a-haystack) a 161K y a 400.474 tokens.
+- Decodificación especulativa mediante la capa MTP integrada, con aceleración de aproximadamente un 55 % en un chat (27 a 42 tok/s).
+- Servicio concurrente: hasta 8 chats simultáneos con una configuración de contexto de 262.144 tokens.
+- API compatible con OpenAI para integración directa en aplicaciones existentes.
+- No incluye capacidades de visión en este pack.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 262.144 tokens nativos (hasta 430.080 con YaRN) y 4 slots de servicio recomendados, el modelo puede mantener conversaciones multi-turno con historial extenso sin re-prefill en cada turno gracias a la cache de prompt.
-- Asistente de codigo en produccion: el soporte de tool calling y la ventana larga permiten integrarlo en pipelines que necesitan leer repositorios o logs extensos; el throughput de 42 tok/s en un chat es suficiente para autocompletado interactivo.
-- Procesamiento de documentos largos: resumen y extraccion sobre contratos, informes o expedientes de decenas de miles de tokens, aprovechando la ventana de 430.080 tokens y la capacidad multilingue en en, it y zh.
-- Agentes multi-paso: la combinacion de tool calling, contexto largo y decodificacion MTP exacta permite orquestar tareas con muchas llamadas encadenadas sin degradar la salida.
-- Despliegue on-premise en pequenos clusters: tres DGX Spark con ConnectX-7 ofrecen una alternativa de bajo consumo frente a GPUs de centro de datos para servir un MoE de 121B a equipos de investigacion o empresas con requisitos de soberania de datos.
-- Servicio multiusuario ligero: con 8 slots a contexto 262.144 el sistema decodifica 89 tok/s agregados (~11 por chat), adecuado para equipos pequenos que comparten un unico endpoint OpenAI-compatible.
-- Traduccion y localizacion entre ingles, italiano y chino: el soporte nativo de esos tres idiomas cubre flujos de traduccion tecnica con contexto largo.
-- Analisis de trazas y logs: la ventana extendida permite ingerir volcados de logs de cientos de miles de tokens para diagnostico, aunque el prefill lento (28,6 minutos para 400K) limita la interactividad en ese extremo.
+- Asistente conversacional de contexto largo: con 262.144 tokens nativos y caché de prompt de aproximadamente 11 GiB, se pueden mantener conversaciones de decenas de miles de tokens sin rehacer el prefill en cada turno, lo que abarata el coste por turno en diálogos extensos.
+- Análisis de documentación técnica extensa: el modelo puede ingerir manuales, especificaciones o bases de código de más de 100K tokens en una sola pasada; conviene planificar el prefill (unos 7 minutos para 161K tokens) como operación por lotes.
+- Agente con tool calling en pipelines internos: la API compatible con OpenAI permite conectarlo a frameworks de agentes existentes y ejecutar ciclos de razonamiento y llamada a herramientas sobre tres nodos dedicados.
+- Servicio multiusuario de baja concurrencia: con `PARALLEL=4` y MTP activado se obtienen 71,4 tok/s agregados, adecuado para un equipo pequeño de desarrollo o investigación que comparta el clúster.
+- Evaluación y experimentación con modelos MoE de gran tamaño: al ser un pack reproducible con receta de cuantización documentada y scripts de medición, sirve para estudiar el comportamiento de arquitecturas híbridas KDA/MLA en hardware de sobremesa distribuido.
+- Generación de texto en italiano e inglés para contenidos y borradores: el modelo declara soporte nativo de ambos idiomas, útil para redacción asistida o traducción interna entre estos idiomas y el chino.
+- Recuperación aumentada sobre corpus largos: la ventana de 430.080 tokens permite inyectar grandes bloques de contexto recuperado sin trocear en exceso, aunque el coste de prefill debe tenerse en cuenta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor indica explicitamente que aun no hay comparacion de perplejidad ni divergencia KL frente al modelo original en FP8. Los unicos datos de rendimiento publicados son de velocidad en el hardware objetivo:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos numéricos son de rendimiento de inferencia, medidos en 3× DGX Spark (GB10, 128 GB) con ConnectX-7 en triángulo sin switch, TP=3:
 
-| Configuracion | 1 chat (tok/s) | 4 chats total (tok/s) | 4 chats a ~16K contexto (tok/s) |
+| Configuración | 1 chat (tok/s) | 4 chats total (tok/s) | 4 chats a ~16K contexto (tok/s) |
 |---|---:|---:|---:|
-| MTP off | 27,0 | 54,9 | 52,7 |
-| MTP on (1 borrador) | ~42,0 | 71,4 | 68,9 |
+| MTP desactivado | 27,0 | 54,9 | 52,7 |
+| MTP activado (1 borrador) | ~42 (41,8–42,1) | 71,4 | 68,9 |
 
-| Metrica adicional | Valor |
-|---|---|
-| 8 chats a contexto 262.144 (PARALLEL=8) | 89 tok/s totales (~11 por chat) |
-| Prefill en prompt de 35K tokens (MTP on) | ~600 tok/s (58 s) |
-| Prefill en prompt de 161K tokens | ~7 minutos |
-| Prefill en prompt de 400K tokens | 28,6 minutos (~234 tok/s) |
-| MTP con 2 borradores, 1 chat | 42,9 tok/s (mas lento con varios chats) |
+Otros datos medidos: 8 chats simultáneos a `CONTEXT=262144 PARALLEL=8` decodifican 89 tok/s en total (~11 por chat); el prefill ronda los 600 tok/s en un prompt de 35K tokens con MTP (58 s), baja a ~234 tok/s en 400K tokens (28,6 minutos); con 2 borradores MTP se obtienen 42,9 tok/s en un chat, pero empeora con varios chats.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 227 GB de pesos en total, unos 76 GB por nodo en un despliegue de 3 nodos; la cache latente MLA se replica en cada rank (4,37 GiB por slot de 430K en cada nodo).
-- GPU recomendadas: exactamente tres NVIDIA DGX Spark (GB10, 128 GB de memoria unificada cada una), arquitectura aarch64, enlazadas con ConnectX-7 (probado en triangulo sin switch).
-- GPU de consumo: no cabe en una sola GPU consumer; el diseno asume tres nodos GB10 y otros numeros de nodos no han sido probados.
-- Software: Docker con runtime NVIDIA e imagen `nvcr.io/nvidia/pytorch:26.07-py3`; kit de servicio TensorFold incluido en `serving/` con API compatible con OpenAI en el nodo 0.
-- Almacenamiento: 227 GB de disco por nodo (NVMe local para carga mas rapida).
-- Memoria libre: con 6-8 chats activos el minimo observado fue de 4-7 GiB por nodo; el autor recomienda no ejecutar otras cargas grandes y usar un guardia OOM como earlyoom.
-- Configuracion recomendada: `CONTEXT=430080`, `PARALLEL=4`, `MTP=1`, `MOE_EXTRA=11,25,32`, `RESERVE_GIB=4`, `PREFILL_SHARE=0.85`, `YARN=auto`.
+- Tres NVIDIA DGX Spark (GB10, 128 GB de memoria unificada cada una), arquitectura aarch64. El pack y el kit están construidos y medidos exactamente para tres nodos; otros números de nodo no se han probado.
+- Enlaces ConnectX-7 entre nodos (medido en triángulo sin switch; se indica que un switch debería funcionar con la lista de HCA adecuada).
+- Docker con runtime de NVIDIA e imagen `nvcr.io/nvidia/pytorch:26.07-py3`.
+- 227 GB de disco en cada nodo para los pesos (NVMe local carga más rápido).
+- Aproximadamente 76 GB de pesos por nodo, lo que deja margen para contexto largo y varias conversaciones; con 6-8 chats activos la memoria libre mínima observada fue de 4-7 GiB por nodo.
+- La caché latente MLA se replica en cada rango: 4,37 GiB por slot de 430K en cada nodo, lo que limita a 6 slots como máximo a esa longitud (4 recomendados).
+- No cabe en una GPU de consumo convencional; el despliegue está pensado para el clúster de tres DGX Spark.
+- Opciones de despliegue: TensorFold con el kit incluido en `serving/` (API compatible con OpenAI en el nodo 0); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI para este pack.
+- Configuración recomendada: `CONTEXT=430080`, `PARALLEL=4`, `MTP=1`, `MOE_EXTRA=11,25,32`, `RESERVE_GIB=4`, `PREFILL_SHARE=0.85`, `YARN=auto`.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de benchmarks ni comparaciones con otros modelos de la misma categoria, y no se dispone de cifras verificables para construir una tabla comparativa fiable.
+No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparativa de rendimiento fiable. A continuación se recoge una comparación estructural con el propio modelo base, que es la referencia directa:
+
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ling-3.2-flash-EXL3-3.4bpw (este pack) | 121,2B totales | 262.144 nativos / 430.080 con YaRN | EXL3 3,36 bpw, 227 GB | MIT | Hugging Face, requiere 3× DGX Spark |
+| inclusionAI/Ling-3.2-flash (base) | 121,2B totales | 262.144 nativos | FP8 (release oficial) | MIT | Hugging Face |
+| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Prefill lento en prompts largos: minutos para 100K+ tokens y 28,6 minutos para 400K; la cache de prompt evita repetir el coste en el siguiente turno de la misma conversacion.
-- Memoria ajustada: 8 slots a 430.080 tokens no caben en tres nodos; como maximo 6 slots a esa longitud (4 recomendados). La configuracion de 7 slots a 327.680 esta calculada pero no probada.
-- Calidad mas alla de 262.144 tokens verificada solo con needle-in-the-haystack (aguja encontrada a 161K y 400.474 tokens); no hay evaluacion amplia de contexto largo.
-- Sin comparacion formal de perplejidad o divergencia KL frente al FP8 original; la calidad se valido por uso y por las pruebas mencionadas.
-- Solo texto: la torre de vision del modelo original no esta incluida.
-- Idiomas limitados a ingles, italiano y chino; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion y sesgos del modelo base no cuantificados en la informacion disponible.
-- Licencia MIT, lo que permite uso comercial, pero el pack depende de software EXL3/TensorFold y de una topologia de tres nodos concreta; otros despliegues no estan soportados ni probados.
-- El modelo base es inclusionAI/Ling-3.2-flash; cualquier limitacion de ese modelo (sesgos, datos de entrenamiento) se hereda en esta cuantizacion.
+- El prefill es lento en prompts largos: minutos para más de 100K tokens y 28,6 minutos para 400K; la caché de prompt evita repetir el coste en el siguiente turno de la misma conversación.
+- Ocho slots de 430.080 tokens no caben en tres nodos por la replicación de la caché MLA; a esa longitud el máximo es de 6 slots (4 recomendados).
+- Más allá de 262.144 tokens (la ventana entrenada) la calidad solo se ha comprobado con pruebas needle-in-a-haystack; no se ha ejecutado una evaluación amplia de contexto largo.
+- No hay comparación de divergencia KL ni de perplejidad con el modelo original en FP8; la calidad se ha validado por uso y por las pruebas descritas.
+- La configuración de 7 slots a 327.680 tokens está calculada, no probada.
+- La memoria es ajustada: con 6-8 chats activos la memoria libre mínima observada fue de 4-7 GiB por nodo; se recomienda no ejecutar otras cargas grandes en las GPU y mantener una protección contra OOM como earlyoom.
+- Solo texto: la torre de visión del modelo base no está incluida en este pack.
+- Solo se declaran los idiomas inglés, italiano y chino; no hay evidencia de rendimiento en castellano.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni de fiabilidad factual en la información disponible.
+- Licencia MIT, que permite uso comercial, pero el pack depende de TensorFold, exllamav3 y la imagen NGC de NVIDIA, cuyas condiciones deben revisarse por separado.
+- El hardware objetivo es muy específico (3× DGX Spark, aarch64, ConnectX-7); el despliegue en otras configuraciones no está soportado ni probado.
 
 ## Enlaces
 
-- Hugging Face del pack: https://huggingface.co/steppi/Ling-3.2-flash-EXL3-3.4bpw
+- Modelo en Hugging Face: https://huggingface.co/steppi/Ling-3.2-flash-EXL3-3.4bpw
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash
-- Kit de servicio: carpeta `serving/` dentro del repositorio del pack (incluye `serving/README.md` y `serving/settings.env.example`)
-- TensorFold (runtime de servicio): repositorio `ajensenwaud/TensorFold`, commit `536eb68b` (referenciado en la model card)
-- exllamav3 1.6.6, commit `bd1f5191` (herramienta de cuantizacion)
+- Fork de TensorFold con los cambios del motor: https://github.com/steppige/TensorFold/tree/ling-3.2-flash-spark-tp3
+- Receta de despliegue: https://github.com/steppige/TensorFold/tree/ling-3.2-flash-spark-tp3/recipes/ling-3.2-flash-dgx-spark-tp3
+- Kit de serving: carpeta `serving/` dentro del repositorio del modelo (incluye `serving/README.md` y `serving/settings.env.example`)
+- TensorFold (proyecto original): https://github.com/ajensenwaud/TensorFold (referencia `ling-850-f @536eb68b`)

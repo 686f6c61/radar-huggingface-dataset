@@ -2,105 +2,98 @@
 
 ## Resumen
 
-`mvm-theta3b-v0.3` es un checkpoint del sistema Model Vending Machine (`mvm`), desarrollado por el usuario ninachaubal. No es un modelo de lenguaje al uso: es un generador de pesos neuronales en espacio latente que, dada una instruccion en lenguaje natural, sintetiza los pesos de una red neuronal funcional directamente dentro del espacio latente de 128 dimensiones del modelo base `weightspacelabs/theta-3B`. El checkpoint unifica lo que el autor denomina `LapeFlowTransformer` de doble variedad, con 40,2 millones de parametros en bfloat16, y es capaz de producir pesos para diez familias de modelos distintas sin ningun paso de gradiente sobre datos objetivo (zero-shot, K=0).
+`mvm-theta3b-v0.3` es un checkpoint del generador latente de **Model Vending Machine (mvm)**, un sistema que sintetiza pesos de redes neuronales directamente en el espacio latente de 128 dimensiones del modelo fundacional `weightspacelabs/theta-3B`. Lo desarrolla el usuario `ninachaubal` y se publica bajo licencia MIT. El problema que aborda es el de la generación de modelos sin entrenamiento específico: dado un prompt en lenguaje natural, el checkpoint produce pesos funcionales para arquitecturas predefinidas (blueprints) sin pasos de gradiente sobre datos objetivo (zero-shot, K=0).
 
-La relevancia del modelo radica en su propuesta de "vending machine" de modelos: el usuario describe con texto lo que necesita (por ejemplo, "clasificador de vision de 5 clases con 32x32 pixeles: cohete, tigre, girasol, ballena, rascacielos") y `mvm` genera un directorio con `model.safetensors` y `config.json` ejecutables, junto con un informe de verificacion de ida y vuelta contra Theta-3B. Las familias cubiertas incluyen clasificadores de vision, audio, texto, series temporales y tabulares, politicas de control por refuerzo, embeddings cross-modales MiniCLIP, generadores de difusion 32x32, micro-LLMs causales y adaptadores LoRA para Qwen3-1.7B.
+El checkpoint unifica 19 blueprints y 832 modelos en una arquitectura denominada Dual-Manifold `LapeFlowTransformer`, con un modelo de flujo rectificado (rectified flow / flow matching) que opera sobre tokens Theta. Cubre desde modelos conversacionales de 11,01M de parámetros hasta cartuchos LoRA PEFT para LLMs de 26,4B–35B, pasando por vision, audio, series temporales, tabulares, RL y difusión.
 
-El modelo se entrena sobre 570 modelos especialistas codificados en Theta-3B (entre 139 y 1.988 tokens Theta) durante 4.800 pasos, lo que segun el autor supone 363 segundos en una sola GPU. El checkpoint ocupa 174,9 MiB en safetensors sin pickle y se distribuye bajo licencia MIT. Es un proyecto de investigacion muy reciente (diciembre de 2026) y con cero descargas en el momento de redactar esta ficha.
+Es relevante porque propone un paradigma alternativo al fine-tuning clásico: en lugar de entrenar, "despacha" (vende) pesos ya sintetizados en un espacio latente compartido, con verificación de manifold mediante `ThetaVerifier`. La versión v0.3 es un snapshot histórico; la versión actual del autor es v0.4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `LapeFlowTransformer` de doble variedad: `SubspaceModeFlowNet` (R_b <= 48) + 6 capas `DiTFlowBlock`, con `d_model=384`; flow matching rectificado sobre el espacio latente de Theta-3B |
-| Parametros totales | 40,2 M (checkpoint `mvm`); el modelo base Theta-3B tiene 3.000 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como ventana de texto; las salidas se limitan a <= 2.048 tokens Theta por ventana |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16 y float32) |
-| Idiomas soportados | no disponible (los prompts de ejemplo estan en ingles) |
+| Arquitectura | Dual-Manifold `LapeFlowTransformer` (flow matching / rectified flow sobre espacio latente Theta de 128-d); genera pesos para blueprints de arquitecturas diversas (Llama causal, ViT, UNet, Conv1d, MLP, LoRA PEFT) |
+| Parametros totales | No disponible (el checkpoint es un generador; los modelos generados van de <1M a 35B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible para el generador; los modelos generados incluyen un LLM de 11,01M con contexto de 2.048 tokens (ByteLevel BPE) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (sin pickle): `flow-00001-of-00002`, `flow-00002-of-00002`, `prior_bank-00001-of-00003` a `00003` |
+| Formato de pesos | PyTorch (librería `model-vending-machine`); tamaño del repo 0,8 GB |
+| Modelo base | `weightspacelabs/theta-3B` |
+| Blueprints soportados | 19 en stock (27 registrados) en 11 slots y dos tiers (micro, mini) |
+| Entrenamiento | 9.600 pasos batch-64 (696 s en 1 GPU), flow loss final 0,172, sobre 832 modelos codificados en Theta |
+| Descargas / likes | 39 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint implementa un `LapeFlowTransformer` que combina una red de flujo por subespacios (`SubspaceModeFlowNet` con rango R_b <= 48) con seis bloques `DiTFlowBlock` sobre una dimension de modelo de 384. El entrenamiento emplea flow matching rectificado (`rectified-flow`) para aprender una transformacion desde el espacio de prompts (codificados con `BAAI/bge-small-en-v1.5`) hasta el espacio latente de 128 dimensiones de Theta-3B. El checkpoint incluye ademas un `prior_bank` con bases ortonormales SVD por blueprint (`basis_vh`), cuerpos medios, escalas de modo y priors por capa para los once blueprints disponibles.
+El núcleo es un `LapeFlowTransformer` que aprende una transformación de prompt en lenguaje natural a pesos sintéticos dentro del espacio latente Theta de 128 dimensiones del modelo `theta-3B`. Se entrena con flow matching (rectified flow) sobre 832 modelos especialistas codificados previamente en Theta: 570 del tier `micro`, 182 del tier `mini`, 60 LoRAs SVD-alineados de 26,4B–35B y 20 LLMs conversacionales de 11,01M. El entrenamiento se completó en 9.600 pasos con batch 64 durante 696 segundos en una sola GPU, con una pérdida de flujo final de 0,172.
 
-El entrenamiento se realizo durante 4.800 pasos sobre 570 modelos especialistas codificados en Theta-3B, con longitudes entre 139 y 1.988 tokens Theta. El autor reporta 363 segundos de entrenamiento en una sola GPU. La innovacion principal es la generacion zero-shot de pesos funcionales sin ningun paso de gradiente sobre datos objetivo (K=0), validada con un verificador de ida y vuelta (`ThetaVerifier`) que comprueba que los pesos sintetizados caen en la variedad latente correcta con un R² entre 0,917 y 0,990 en las 52 tareas retenidas.
+La innovación principal es la generación zero-shot (K=0 pasos de gradiente sobre datos objetivo) combinada con verificación de manifold mediante `ThetaVerifier`, que comprueba el round-trip de los pesos generados. Para el tier `mini` se aplica un escalado QK Log-N sin entrenamiento que estira las ventanas Theta hasta 21.980 tokens. Los LoRAs generados cubren arquitecturas específicas: Gated-DeltaNet + QSA + `shared_expert` para Qwen4-35B-A3B, atención deslizante + `attention_k_eq_v` global para Gemma-4-31B-it, y atención con puerta de 48 pasos en bucle para Inkling-2-Mini.
 
 ## Capacidades
 
-- Generacion zero-shot de pesos para clasificadores de vision (`vision_convnext_pico`, `vision_mini_vit`) con aridades de salida no vistas durante el entrenamiento (K=2..N).
-- Generacion de clasificadores de audio a 16 kHz (`audio_conv1d_ln`), texto sobre cadenas crudas (`text_conv1d_ln`), series temporales de 4 canales (`timeseries_conv1d_ln`) y datos tabulares estructurados (`tabular_mlp_ln`).
-- Generacion de politicas de control por refuerzo para LunarLander con empuje continuo (`rl_policy_mlp`).
-- Generacion de modelos de embedding cross-modal imagen+texto de 64 dimensiones tipo MiniCLIP (`embed_miniclip`) para recuperacion.
-- Generacion de generadores de difusion/flujo de imagen 32x32 RGB con UNet y autoatencion (`diffusion_unet_32`).
-- Generacion de micro-LLMs causales con pesos atados y tokenizador ASCII de caracteres (`tiny_chargpt_2l`).
-- Generacion de adaptadores LoRA PEFT completos de 28 capas (`q_proj + v_proj`, 401.408 parametros empaquetados en 1.568 tokens Theta) para `Qwen/Qwen3-1.7B` congelado (`lora_qwen3_1p7b`).
-- Cada salida incluye `model.safetensors`, `config.json`, un informe `verification.json` de ida y vuelta con Theta-3B sin datos y un mapa estatico de vecindad latente de 50.000 modelos (`theta_atlas.png`).
-- Interfaz CLI (`mvm`) que descarga y cachea automaticamente el checkpoint, Theta-3B y `bge-small-en-v1.5` en la primera ejecucion.
+- Generación de pesos de LLM causal conversacional de 11,01M de parámetros (4 capas, d=512, RoPE, RMSNorm sin estado, SwiGLU, arquitectura Llama) con BPE ByteLevel de 2.048 tokens.
+- Generación de cartuchos LoRA PEFT para LLMs de 26,4B–35B: Qwen4-35B-A3B, Gemma-4-31B-it e Inkling-2-Mini.
+- Generación de LoRA PEFT de módulo completo o de `q/v` para Qwen3-1.7B (28 capas).
+- Generación de modelos de visión: ViT de 6 capas d=256 con resolución dinámica, ConvNeXt pico y mini ViT.
+- Generación de modelos de difusión: UNet 64×64 RGB de 4 escalas y 8 cabezas, y UNet 32×32 RGB.
+- Generación de modelos de audio (Conv1d + LayerNorm a 16 kHz), texto raw-string, series temporales de 4 canales y tabulares MLP.
+- Generación de políticas RL para LunarLander en bucle cerrado y embeddings MiniCLIP de 64 dimensiones.
+- Fusión multimodal: composición de 2 a 5 torres de modalidad `micro` o `mini` (hasta 4,08M de parámetros / 16.317 tokens) con fusión log-prob de entropía inversa.
+- Generación de Character-GPT de 4 y 2 capas.
+- Interfaz CLI (`mvm`) con selección de tamaño `auto`, `micro` o `mini` y prompt en lenguaje natural.
 
 ## Casos de uso
 
-- Prototipado rapido de clasificadores de vision: dado un prompt con las clases deseadas, `mvm` genera en una sola pasada un `model.safetensors` ejecutable para ConvNeXt pico o mini ViT, util para validar una idea de producto antes de invertir en entrenamiento real.
-- Generacion de clasificadores de audio para pruebas de concepto: un prompt describe las clases de sonido y el modelo produce un `audio_conv1d_ln` funcional, adecuado para experimentar con deteccion de eventos acusticos sin datos etiquetados.
-- Creacion de adaptadores LoRA para Qwen3-1.7B: el prompt especifica el estilo o formato de salida (por ejemplo, JSON estricto con estilo pirata) y `mvm` sintetiza un adaptador PEFT completo de 28 capas que se puede cargar sobre el modelo congelado.
-- Generacion de micro-LLMs para entornos embebidos: `tiny_chargpt_2l` produce un modelo causal de caracteres de dos capas, util para demos educativas o pruebas de concepto de generacion de texto en hardware muy limitado.
-- Politicas de control por refuerzo para simulacion: `rl_policy_mlp` sintetiza politicas de aterrizaje en LunarLander, aprovechables como inicializacion o baseline en entornos de RL antes de un entrenamiento completo.
-- Generadores de difusion de baja resolucion: `diffusion_unet_32` produce un UNet 32x32 RGB para experimentar con flujo/difusion en entornos con recursos escasos, por ejemplo para docencia o pruebas de pipelines.
-- Embeddings cross-modales para recuperacion: `embed_miniclip` genera un modelo de embedding 64-d imagen+texto para prototipar sistemas de busqueda multimodal sin entrenamiento previo.
-- Clasificacion tabular rapida: `tabular_mlp_ln` sintetiza un MLP para datasets tabulares pequenos (el autor reporta 100% en UCI Wine), util para baselines en ciencia de datos aplicada.
+- Prototipado rápido de LLM conversacionales pequeños: con un prompt se obtiene un LLM causal de 11,01M de parámetros funcional, útil para demos, tests de pipeline o entornos con recursos mínimos, sin entrenar desde cero.
+- Generación de adaptadores LoRA para LLMs grandes: el modelo despacha cartuchos LoRA de 1–3M de parámetros para Qwen4-35B-A3B, Gemma-4-31B-it o Inkling-2-Mini, que se aplican sobre el modelo base congelado para imponer estilos o formatos concretos (JSON estricto, XML, líneas clave-valor).
+- Experimentación con formatos estructurados: los cartuchos LoRA generados están orientados a emitir formatos específicos (XML packet tags, objetos JSON, badges), lo que permite montar pipelines de extracción estructurada sin fine-tuning manual.
+- Generación de clasificadores de visión bajo demanda: un prompt como "distinguir zapatilla de vestido" produce un ViT de 6 capas operativo para 64×64, adecuado para pruebas de concepto de visión embebida.
+- Generación de modelos de difusión pequeños: UNet de 64×64 o 32×32 RGB para síntesis de imágenes de baja resolución en entornos de investigación o educativos.
+- Modelos de series temporales y tabulares: MLPs y Conv1d generados para tareas de clasificación/regresión sobre datos estructurados, útiles como baseline inmediato en experimentos.
+- Políticas RL para entornos de control: generación de una política MLP para LunarLander en bucle cerrado, útil para experimentos de RL con bajo coste de entrenamiento.
+- Fusión multimodal: composición de torres de modalidad para construir clasificadores multimodales ligeros (hasta 4,08M de parámetros) sin entrenamiento conjunto.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion zero-shot (K=0 pasos de gradiente) sobre 52 prompts retenidos, con las 52/52 salidas pasando las comprobaciones de ida y vuelta de `ThetaVerifier` (R² = 0,917-0,990):
+Los datos disponibles se refieren a la evaluación zero-shot de los cartuchos LoRA de 26,4B–35B sobre modelos base congelados. La model card solo incluye la primera fila de la tabla de forma completa; el resto de filas quedó truncado en la información proporcionada.
 
-| Familia | Blueprint (tokens Theta) | Metrica | Azar | Copia mas cercana | mvm zero-shot (K=0) | R² |
-|---|---|---|---:|---:|---:|---:|
-| Series temporales | `timeseries_conv1d_ln` (206) | Precision clasificacion 4 canales | 50,0% | 54,6% | 98,6% | 0,987 |
-| Tabular | `tabular_mlp_ln` (396) | UCI Wine / Digits / 6 factores | 50,0% | 83,1% | 94,1% (Wine 100%) | 0,987 |
-| Vision | `vision_convnext_pico` (1.388) + `vision_mini_vit` (1.454) | 120 conceptos CIFAR/Fashion (K=2..5) | 47,7% | 76,0% | 94,1% (K=5 92,2%, ViT 91,8%) | 0,983 |
-| Audio | `audio_conv1d_ln` (222) | Spoken Digits + ESC-50 (K=2..5) | 45,0% | 58,3% | 87,0% (Digits 95,0%) | 0,981 |
-| Texto / NLP | `text_conv1d_ln` (334) | AG News + Emotion sobre cadenas crudas (K=2..4) | 45,0% | 47,9% | 82,4% | 0,984 |
-| Control RL | `rl_policy_mlp` (139) | Aterrizajes seguros LunarLander | 0,0% | 71,5% | 74,5% (2/3 tareas 100%) | 0,957 |
-| Embedding cross-modal | `embed_miniclip` (1.153) | Recall@1 imagen-a-texto 20 vias | 5,0% | 43,1% | 42,4% (hasta 67,7%, 1-NN 70,2%) | 0,988 |
-| Difusion de imagen | `diffusion_unet_32` (1.988) | Acierto color / forma / conjunto 32x32 no visto | 16,7% / 12,5% / 2,1% | 1,0% conjunto | 71,4% color / 28,1% forma / 3,6% conjunto (hasta 20,3%) | 0,982 |
-| Micro-LLM | `tiny_chargpt_2l` (1.956) | Bits-per-character retenido (menor = mejor) | 6,59 BPC | 2,68 BPC | 2,87 BPC (SQL 2,36, JSON 2,60) | 0,977 |
-| LoRA Qwen3-1.7B | `lora_qwen3_1p7b` (1.568) | NLL objetivo sobre Qwen3-1.7B congelado (menor = mejor) | 5,91 NLL | 1,42 NLL | 3,36 NLL (hasta 2,01, 16,7% JSON estricto) | 0,921 |
+| Modelo base congelado | Blueprint | Params LoRA / tokens Theta | NLL base sin adaptar | NLL zero-shot (K=0) | Strict format hit (K=0) | Manifold R² |
+|---|---|---:|---:|---:|---:|---:|
+| `google/gemma-4-31B-it` (31B, 60L) | `lora_gemma4_31b` | 2,89M / 11.280 | no disponible (truncado) | no disponible (truncado) | no disponible (truncado) | no disponible (truncado) |
+| `Qwen/Qwen4-35B-A3B` | `lora_qwen4_35b_a3b` | 2,40M / 9.360 | no disponible | no disponible | no disponible | no disponible |
+| `thinkingmachines/Inkling-2-Mini` | `lora_inkling2_mini` | 1,09M / 4.272 | no disponible | no disponible | no disponible | no disponible |
+
+Datos agregados mencionados en la model card: 12/12 cartuchos LoRA held-out pasan las comprobaciones de round-trip de `ThetaVerifier` con R² = 0,905–0,949. El LLM de 11,01M alcanza 37/39 hits exactos en el almacén LAPE de Theta-3B con R² = 0,991. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- El checkpoint `mvm` ocupa 174,9 MiB (40,2 M parametros en bfloat16 y float32), por lo que cabe holgadamente en cualquier GPU consumer.
-- Ademas hay que cargar el modelo base `weightspacelabs/theta-3B` (3.000 M parametros) y el codificador `BAAI/bge-small-en-v1.5`, lo que eleva el requisito de VRAM de forma significativa; el autor no publica cifras exactas de VRAM.
-- El entrenamiento reportado se ejecuto en una sola GPU en 363 segundos para 4.800 pasos, lo que sugiere que la inferencia es ligera en GPU unica.
-- Opciones de despliegue: CLI `mvm` (PyTorch >= 2.2 con CUDA, ROCm o CPU); el autor no menciona integracion con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje clasico.
-- Latencia y throughput de inferencia no disponibles.
+- El checkpoint del generador ocupa 0,8 GB en disco; la inferencia del generador requiere PyTorch >= 2.2 (CUDA, ROCm o CPU).
+- El entrenamiento reportado se completó en 1 GPU durante 696 s, lo que sugiere que la generación puede ejecutarse en una GPU consumer moderna, aunque no se especifica el modelo exacto.
+- Para ejecutar los modelos generados: el LLM de 11,01M cabe en CPU; los LoRA de 26,4B–35B requieren cargar el modelo base completo (Qwen4-35B-A3B, Gemma-4-31B-it o Inkling-2-Mini), por lo que necesitan GPUs de 40–80 GB (A100, H100) o cuantización del base.
+- Los modelos `mini` y `micro` (ViT, UNet, Conv1d, MLP) caben holgadamente en cualquier GPU consumer (RTX 3060 en adelante) o incluso CPU.
+- Opciones de despliegue: CLI `mvm` (repositorio GitHub), PyTorch nativo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput de inferencia del generador: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la misma categoria (generadores de pesos en espacio latente zero-shot sobre un modelo fundacional de pesos). El autor no proporciona comparaciones con alternativas. Los unicos modelos relacionados que aparecen en la informacion son:
-
-| Modelo | Rol | Parametros | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `ninachaubal/mvm-theta3b-v0.3` | Generador de pesos zero-shot | 40,2 M (mvm) + 3.000 M (base) | MIT | Hugging Face, 0 descargas |
-| `weightspacelabs/theta-3B` | Modelo fundacional de espacio de pesos (base) | 3.000 M | no disponible | Hugging Face |
-| `Qwen/Qwen3-1.7B` | LLM objetivo de los adaptadores LoRA generados | 1.700 M | no disponible | Hugging Face |
+No hay modelos directamente comparables en la información disponible. El enfoque de generación de pesos en espacio latente (prompt-to-weights) no tiene equivalentes estándar entre los generadores de modelos publicados; los sistemas más cercanos serían hiperredes o meta-aprendizaje, pero no se aportan referencias. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Proyecto con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso independiente ni validacion externa de los resultados reportados.
-- Los benchmarks los publica el propio autor y no se han replicado de forma independiente.
-- El modelo genera pesos para familias muy concretas y con ventanas limitadas (<= 2.048 tokens Theta); no es un generador de modelos de proposito general.
-- Varias metricas son modestas en terminos absolutos: 3,6% de acierto conjunto en difusion 32x32, 42,4% de Recall@1 en MiniCLIP, 16,7% de JSON estricto en el LoRA de Qwen3.
-- No se especifican sesgos conocidos, idiomas soportados ni comportamiento multilingue; los prompts de ejemplo estan en ingles.
-- Riesgo de alucinacion en el sentido de generar pesos que pasan la verificacion de variedad pero no son funcionalmente utiles para la tarea descrita; el propio autor limita la validacion a comprobaciones de ida y vuelta.
-- La licencia MIT del checkpoint no cubre necesariamente los modelos base (`theta-3B`, `bge-small-en-v1.5`, `Qwen3-1.7B`), cuyas condiciones deben revisarse por separado antes de uso comercial.
-- Dependencia de la libreria `model-vending-machine` y del repositorio GitHub del autor; no hay pipeline declarado en Hugging Face ni integracion con frameworks de inferencia estandar.
-- Fecha de creacion muy reciente (diciembre de 2026) y sin actualizaciones posteriores registradas.
+- La versión v0.3 es un snapshot histórico; el autor mantiene v0.4.0 como versión actual, por lo que v0.3 puede no recibir mantenimiento.
+- El sistema es experimental: la generación zero-shot de pesos funcionales tiene verificación limitada a R² de manifold (0,905–0,949 en LoRA held-out), sin garantía de calidad downstream.
+- Los LoRA generados dependen de blueprints concretos y versiones específicas de modelos base (Qwen4, Gemma-4, Inkling-2); cambios en el base pueden invalidarlos.
+- El LLM de 11,01M es extremadamente pequeño y su calidad conversacional será limitada; los 2.048 tokens de contexto restringen su uso.
+- No se documentan sesgos, idiomas soportados ni evaluación de alucinación.
+- La licencia MIT permite uso comercial, pero los modelos base sobre los que se aplican los LoRA (Gemma, Qwen, Inkling) tienen sus propias licencias que deben respetarse.
+- El repositorio tiene 39 descargas y 0 likes, lo que indica adopción muy baja y escasa validación por la comunidad.
+- El pipeline de Hugging Face no está definido, lo que limita la integración automática con `transformers`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ninachaubal/mvm-theta3b-v0.3
-- Repositorio de codigo y CLI: https://github.com/ninachaubal/model-vending-machine
-- Modelo base de espacio de pesos: https://huggingface.co/weightspacelabs/theta-3B
-- Codificador de prompts: https://huggingface.co/BAAI/bge-small-en-v1.5
-- LLM objetivo de los adaptadores LoRA: https://huggingface.co/Qwen/Qwen3-1.7B
+- Repositorio de código y CLI: https://github.com/ninachaubal/model-vending-machine
+- Modelo fundacional Theta-3B: https://huggingface.co/weightspacelabs/theta-3B
+- Transcripción sintética de 11M: https://github.com/ninachaubal/model-vending-machine/blob/main/benchmarks/synthetic_11m_conversation.md

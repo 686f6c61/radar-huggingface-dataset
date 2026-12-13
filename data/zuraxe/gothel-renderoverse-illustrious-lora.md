@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Gothel — Renderoverse es un LoRA de personaje para modelos de difusion de la familia SDXL, concretamente disenado para checkpoints basados en Illustrious XL (el metadato embebido identifica AnyIllustrious XL v011 / SDXL como base). Lo desarrolla NSFWstudio y lo distribuye a traves de la plataforma Renderoverse; este repositorio de Hugging Face es un espejo de los pesos gratuitos de la version 1.0.0, sin modificacion del archivo original. El adaptador reproduce el personaje de Mother Gothel (Rapunzel) con un token de activacion dedicado y un token separado para el vestuario.
+Mother Gothel - Rapunzel es un adaptador LoRA de personaje para generacion de imagenes con modelos SDXL, publicado por el usuario zuraxe en Hugging Face como espejo de una version original distribuida a traves de la plataforma Renderoverse. El autor original del adaptador es NSFWstudio y la version preservada es la 1.0.0, sin modificaciones en el archivo de pesos. El modelo representa al personaje Mother Gothel de la franquicia Rapunzel y esta pensado para su uso con checkpoints base compatibles con SDXL, en concreto AnyIllustrious XL v011.
 
-No es un modelo autonomo: es un adaptador de bajo rango (LoRA) que se carga sobre un checkpoint SDXL/Illustrious y modifica el comportamiento del UNet y del text encoder para inducir la apariencia del personaje. Su relevancia es de nicho: sirve a quienes generan imagenes con pipelines SDXL y necesitan consistencia de personaje sin reentrenar un modelo completo, con un coste de almacenamiento de unos 185 MB y sin requisitos adicionales de VRAM mas alla del checkpoint base.
+El adaptador no es un modelo autonomo: es un fichero safetensors de 185.719.296 bytes (aproximadamente 177 MiB) que debe cargarse junto a un checkpoint base SDXL mediante un nodo Load LoRA en ComfyUI o el mecanismo equivalente del entorno de inferencia. Incorpora dos tokens de activacion documentados por el autor: `gothel_renderoverse` para el personaje y `Gotheloutfit` para el vestuario.
 
-El repositorio esta marcado como no apto para todas las audiencias porque los metadatos embebidos describen imagenes de entrenamiento con y sin ropa. La licencia declarada es MIT, aunque esa licencia no cubre derechos sobre el personaje ni marcas de terceros.
+La relevancia de esta ficha es limitada en terminos de investigacion: se trata de un LoRA de personaje de nicho, con cero descargas y cero likes en el momento de la consulta, sin evaluacion de calidad ni benchmarks publicados. Su interes practico reside en documentar el formato, los requisitos de uso y las advertencias de licencia y contenido asociadas a un adaptador de este tipo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre UNet y text encoder de SDXL / Illustrious XL |
-| Parametros totales | no disponible (adaptador; el checkpoint base SDXL no se incluye) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica a difusion text-to-image; la ventana practica la fija el limite de tokens del text encoder del checkpoint base) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; la cuantizacion aplica al checkpoint base, no al adaptador) |
-| Idiomas soportados | no disponible (los prompts dependen del text encoder del checkpoint base, tipicamente ingles) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre SDXL / AnyIllustrious XL v011 |
+| Parametros totales | no disponible (adaptador de 185.719.296 bytes en safetensors) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo text-to-image) |
+| Tipos de cuantizacion | no disponible; el adaptador se distribuye en safetensors, la cuantizacion depende del checkpoint base |
+| Idiomas soportados | no disponible (los prompts dependen del codificador de texto del checkpoint base) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (185.719.296 bytes; SHA-256 `ca682fca67c033be52accc91b990c7f58dc8bbcb791673e031613329ca980c79`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango que se suman a los pesos del checkpoint base. El metadato embebido identifica como base AnyIllustrious XL v011 sobre SDXL, por lo que el adaptador esta pensado para checkpoints derivados de Illustrious XL, una variante de SDXL orientada a ilustracion y estilizacion anime. El tamano del archivo (unos 185 MB) es coherente con un adaptador de rango moderado sobre un modelo SDXL, aunque el rango exacto, el alpha y los modulos objetivo no se detallan en la informacion disponible.
+El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del checkpoint base para modificar su comportamiento sin reentrenar los pesos completos. Los metadatos embebidos en el fichero identifican como base AnyIllustrious XL v011 sobre SDXL, una familia de modelos de difusion latente para text-to-image. El tamano del adaptador (unos 177 MiB) es coherente con un LoRA de rango moderado sobre un UNet SDXL.
 
-No se publican datos sobre el dataset de entrenamiento: ni numero de imagenes, ni composicion, ni resolucion, ni pasos de entrenamiento, ni si se aplicaron tecnicas como regularizacion por class tokens o captions automaticos. La unica indicacion es que el conjunto incluia imagenes vestidas y desnudas, lo que motivo la etiqueta de contenido no apto para todas las audiencias. Tampoco hay informacion sobre evaluacion de calidad, comparaciones con otros LoRA del mismo personaje ni metricas de fidelidad.
+No se dispone de informacion sobre el dataset de entrenamiento: numero de imagenes, composicion, resolucion, pasos de entrenamiento, learning rate ni si se aplicaron tecnicas de regularizacion. La model card indica unicamente que el conjunto de entrenamiento incluye imagenes vestidas y desnudas del personaje, lo que motiva la etiqueta not-for-all-audiences. No se documenta ninguna innovacion tecnica adicional ni proceso de evaluacion.
 
 ## Capacidades
 
-- Generacion text-to-image condicionada por personaje: reproduce la apariencia de Mother Gothel cuando se invoca el token `gothel_renderoverse` en el prompt.
-- Control de vestuario mediante un token independiente, `Gotheloutfit`, que permite cambiar la ropa del personaje sin alterar su identidad visual.
-- Integracion con checkpoints SDXL/Illustrious: funciona como capa adicional sobre el modelo base, combinable con otros LoRA (estilo, poses, iluminacion) sujeto a los limites de fuerza y compatibilidad.
-- Ajuste de intensidad: al ser un LoRA, la fuerza de aplicacion es configurable, lo que permite desde una influencia sutil hasta una dominante.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento: es exclusivamente un adaptador de generacion de imagen.
-- No tiene capacidades multilingues propias; la comprension del prompt depende del text encoder del checkpoint base.
+- Generacion de imagenes del personaje Mother Gothel mediante el token de activacion `gothel_renderoverse`.
+- Control del vestuario del personaje mediante el token `Gotheloutfit`.
+- Integracion como adaptador en pipelines SDXL, incluyendo ComfyUI mediante el nodo Load LoRA.
+- Ajuste de intensidad del efecto LoRA (strength) para modular la fidelidad al personaje frente al estilo del checkpoint base.
+- Compatibilidad declarada con checkpoints de la familia Illustrious XL / SDXL.
+- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural mas alla del prompt de texto del pipeline base.
+- No dispone de capacidades multilingues propias; dependen del codificador de texto del checkpoint base.
 
 ## Casos de uso
 
-- Ilustracion de personaje consistente en proyectos de fan art: cargar el LoRA en ComfyUI con un checkpoint Illustrious y usar `gothel_renderoverse` para mantener el rostro y el diseno del personaje a lo largo de una serie de imagenes.
-- Creacion de variaciones de vestuario: combinando `Gotheloutfit` con prompts descriptivos se pueden generar versiones alternativas del personaje sin perder identidad, util para hojas de personaje o concept art.
-- Storyboards y comics amateur: generar paneles con el mismo personaje en distintas poses y escenarios, apoyandose en la consistencia que aporta el token de activacion.
-- Prototipado rapido de assets para proyectos creativos: al ocupar unos 185 MB, el adaptador se puede versionar y distribuir junto al proyecto sin inflar el repositorio.
-- Experimentacion con pipelines SDXL en investigacion de personalizacion: sirve como ejemplo de adaptador de personaje para estudiar el efecto de la fuerza del LoRA y la interaccion con el checkpoint base.
-- Generacion de material para comunidades de fan art: el flujo tipico es descargar el safetensors, colocarlo en `ComfyUI/models/loras` y encadenar un nodo Load LoRA antes del sampler, ajustando la fuerza segun el checkpoint.
+- Ilustracion de fan art: el adaptador permite generar representaciones consistentes del personaje aplicando el token `gothel_renderoverse` sobre un checkpoint Illustrious XL, util para artistas que necesitan mantener la identidad visual del personaje en una serie de imagenes.
+- Creacion de variaciones de vestuario: combinando `Gotheloutfit` con descripciones textuales adicionales en el prompt, se pueden explorar distintas indumentarias manteniendo el rostro y la identidad del personaje.
+- Prototipado de personajes para proyectos creativos: estudios pequenos pueden usar el LoRA para generar bocetos de referencia antes de encargar ilustraciones definitivas, aprovechando la licencia MIT del adaptador.
+- Pruebas de pipelines de difusion: desarrolladores que evaluan flujos de trabajo en ComfyUI pueden emplear este LoRA como caso de prueba para validar la carga de adaptadores, la gestion de tokens de activacion y el ajuste de strength.
+- Generacion de contenido para comunidades de fan art: el adaptador sirve para producir material grafico destinado a comunidades que ya trabajan con la franquicia, siempre que se respeten los derechos de terceros sobre el personaje.
+- Investigacion sobre LoRA de personaje: el fichero, con hash SHA-256 documentado y metadatos embebidos, puede usarse como muestra reproducible en estudios sobre adaptadores de bajo rango y su efecto en la generacion condicionada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que este espejo no incluye evaluacion de calidad de imagen ni metricas de ningun tipo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se suministra ninguna evaluacion de calidad de imagen ni benchmark con este espejo.
 
 ## Requisitos de hardware
 
-- VRAM: el adaptador anade una sobrecarga minima; el requisito real lo marca el checkpoint SDXL/Illustrious base. En la practica, la generacion SDXL a 1024x1024 suele necesitar entre 8 y 12 GB de VRAM en funcion de la precision y de las optimizaciones del pipeline.
-- GPU recomendadas: cualquier GPU capaz de ejecutar SDXL, como RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100. El adaptador en si no impone requisitos adicionales.
-- GPU de consumo: si, cabe en GPUs de consumo que ya ejecuten SDXL; el LoRA no cambia esa ecuacion.
-- Despliegue: ComfyUI (ruta indicada por el autor: `ComfyUI/models/loras` con nodo Load LoRA), Automatic1111/Forge y otros frontends compatibles con LoRA SDXL. No aplica a vLLM, llama.cpp, Ollama ni TGI, que son entornos de modelos de lenguaje.
-- Latencia y throughput: no disponibles; dependen enteramente del checkpoint base, la GPU, la resolucion y el numero de pasos del sampler.
+- VRAM estimada: el adaptador anade un consumo marginal (menos de 1 GB) sobre el checkpoint base SDXL. La VRAM efectiva la determina el checkpoint base: en torno a 8-10 GB para SDXL en fp16 con optimizaciones, y 6-8 GB con cuantizacion o tecnicas de offloading.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090 para uso en consumer; A100 o H100 para despliegues por lotes de alta concurrencia.
+- Cabe en GPU consumer: si, siempre que el checkpoint base SDXL quepa; el LoRA en si no es el factor limitante.
+- Opciones de despliegue: ComfyUI (nodo Load LoRA, ruta `ComfyUI/models/loras`), Automatic1111 / Forge, Diffusers con `load_lora_weights`, y servidores de inferencia basados en Diffusers.
+- Latencia y throughput: no disponibles; dependen enteramente del checkpoint base, la GPU y la configuracion de muestreo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Tamano | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Gothel — Renderoverse (este) | LoRA de personaje | SDXL / Illustrious XL | ~185 MB | no aplica | MIT | Hugging Face (espejo) y Renderoverse |
-| LoRA de personaje SDXL generico | LoRA de personaje | SDXL | variable (tipicamente 50-200 MB) | no aplica | variable | Civitai, Hugging Face |
-| Checkpoint SDXL completo | Modelo base | SDXL | varios GB | no aplica | CreativeML OpenRAIL++-M (segun checkpoint) | Hugging Face, Stability AI |
+| Modelo | Tipo | Base | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gothel-renderoverse-illustrious-lora (este) | LoRA de personaje | AnyIllustrious XL v011 / SDXL | 185.719.296 bytes | MIT | Hugging Face (espejo), Renderoverse |
+| LoRA de personaje generico en Illustrious XL | LoRA de personaje | SDXL / Illustrious | variable, tipicamente 50-200 MB | variable segun autor | Civitai, Hugging Face |
+| Checkpoint SDXL completo | Modelo base | SDXL | varios GB | CreativeML Open RAIL++-M | Hugging Face, Stability AI |
 
-No se dispone de datos de rendimiento ni de evaluaciones comparativas frente a otros LoRA del mismo personaje, por lo que la comparacion se limita a categoria, formato y licencia.
+No se dispone de datos de rendimiento comparativo entre este adaptador y alternativas, ya que no se han publicado evaluaciones. La comparacion se limita a aspectos de formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Contenido no apto para todas las audiencias: los metadatos describen imagenes de entrenamiento con y sin ropa; el repositorio esta marcado en consecuencia.
-- Derechos de terceros: la licencia MIT no concede derechos sobre el personaje, su nombre ni marcas asociadas; no es un lanzamiento oficial de los titulares de esos derechos.
-- Dependencia del checkpoint base: los resultados varian segun el checkpoint, el prompt y los ajustes; el autor no garantiza calidad ni consistencia fuera de la base declarada.
-- Ausencia de evaluacion: no hay benchmarks, ni estudios de sesgo, ni analisis de fidelidad del personaje.
-- Riesgo de sobreajuste o artefactos: como cualquier LoRA, fuerzas altas pueden degradar la imagen o romper el estilo del checkpoint base.
-- Idiomas: no se declaran idiomas soportados; los prompts efectivos dependen del text encoder del checkpoint base, habitualmente entrenado en ingles.
-- Uso comercial: la licencia MIT del adaptador no resuelve la cuestion de derechos de imagen del personaje; conviene revisar la normativa aplicable antes de explotarlo comercialmente.
-- Repositorio con cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validacion por parte de la comunidad.
+- Contenido no apto para todas las audiencias: los metadatos embebidos describen imagenes de entrenamiento vestidas y desnudas, y el repositorio esta marcado como not-for-all-audiences.
+- Derechos de terceros: la licencia MIT cubre el adaptador, pero no concede derechos sobre el personaje, nombre o marcas asociadas a Mother Gothel ni sobre la franquicia Rapunzel. No es un lanzamiento oficial de los titulares de derechos.
+- Dependencia del checkpoint base: los resultados varian significativamente segun el checkpoint SDXL utilizado, el prompt y los parametros de muestreo; el autor no garantiza calidad consistente.
+- Sin evaluacion: no existe benchmark ni evaluacion de calidad de imagen publicada, por lo que la fidelidad al personaje no esta cuantificada.
+- Riesgo de sobreajuste o contaminacion de estilo: como todo LoRA de personaje, puede arrastrar sesgos estilisticos del dataset de entrenamiento y afectar a la generacion de otros elementos de la imagen.
+- Riesgo de alucinacion visual: el modelo puede generar atributos inconsistentes del personaje cuando el prompt se aleja de las condiciones de entrenamiento.
+- Adopcion nula: cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- Uso comercial: permitido por la licencia MIT del adaptador, pero sujeto a las restricciones de derechos de terceros sobre el personaje y a la licencia del checkpoint base empleado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zuraxe/gothel-renderoverse-illustrious-lora
+- Hugging Face: https://huggingface.co/zuraxe/gothel-renderoverse-illustrious-lora
 - Listado original en Renderoverse: https://renderoverse.com/model/mother-gothel-rapunzel
-- Plataforma Renderoverse: https://renderoverse.com/
-- Documentacion de ComfyUI (nodos LoRA): no disponible en la informacion proporcionada
-- Paper o blog tecnico del modelo: no disponible
+- Renderoverse (plataforma): https://renderoverse.com/

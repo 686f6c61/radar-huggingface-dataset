@@ -2,115 +2,100 @@
 
 ## Resumen
 
-Darwin-4B-Genesis es un modelo de lenguaje de 7.518.069.034 parámetros publicado por FINAL-Bench, presentado como la tercera generación de la familia Darwin y descrito por su autor como el primer modelo que cruza capas FFN entre arquitecturas distintas (Transformer de Gemma4 y Mamba/GatedDeltaNet de Qwen3.5) mediante optimización evolutiva. No se trata de un modelo entrenado desde cero, sino de un merge evolutivo sin entrenamiento adicional (training-free) cuyos pesos combinan dos modelos base: FINAL-Bench/Darwin-4B-David y Qwen/Qwen3.5-4B.
+Darwin-4B-Genesis es un modelo de lenguaje de 7.518 millones de parámetros (según los pesos en safetensors, aunque se comercializa como "4B") desarrollado por FINAL-Bench, un laboratorio centrado en técnicas de fusión evolutiva de modelos. Se trata de la tercera generación de la familia Darwin y, según sus autores, el primer modelo que cruza capas FFN entre arquitecturas distintas: Transformer (Gemma4) y Mamba (Qwen3.5 con GatedDeltaNet), mediante optimización evolutiva con CMA-ES sobre un genoma de 42 dimensiones.
 
-El modelo se distribuye con licencia Apache 2.0, soporta siete idiomas (coreano, inglés, chino, japonés, alemán, francés y español) y está etiquetado para generación de texto y razonamiento multilingüe. Su relevancia radica en la propuesta metodológica: un pipeline de búsqueda CMA-ES sobre un genoma de 42 dimensiones que decide, capa a capa, qué proporción de conocimiento FFN del modelo madre se trasplanta al modelo padre, preservando al 100 % las capas de atención del Transformer.
+El modelo se construye sin entrenamiento adicional (training-free), fusionando los pesos de Darwin-4B-David (generación 2, basada en Gemma4) y Qwen3.5-4B (basado en Mamba). Las capas de atención del "padre" Transformer se preservan al 100%, mientras que el conocimiento FFN de la "madre" Mamba se trasplanta con ratios óptimos por capa descubiertos automáticamente. El resultado declarado es un modelo que supera a ambos progenitores en razonamiento y comprensión cultural coreana.
 
-La model card declara resultados de 92 % en CLIcK (comprensión cultural coreana) y 70 % en MuSR (razonamiento multi-paso), y afirma que el modelo supera a ambos progenitores en todas las pruebas, fenómeno que el autor denomina Hybrid Vigor. Estas cifras son declaradas por el autor y no están verificadas de forma independiente.
+Es relevante porque demuestra que la fusión cross-architecture puede producir "vigor híbrido" sin coste de entrenamiento, con licencia Apache 2.0 y soporte para siete idiomas (coreano, inglés, chino, japonés, alemán, francés y español). El modelo está orientado a razonamiento multi-paso y comprensión cultural, con resultados declarados de 92% en CLIcK y 70% en MuSR.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida Transformer (Gemma4) + Mamba/GatedDeltaNet (Qwen3.5), con FFN cruzadas entre arquitecturas |
-| Parametros totales | 7.518.069.034 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible para este modelo (la familia publica variantes GGUF Q8 en otros tamaños) |
+| Arquitectura | Híbrida Transformer (Gemma4) + Mamba (Qwen3.5 GatedDeltaNet), fusión FFN cross-architecture |
+| Parámetros totales | 7.518.069.034 (según safetensors) |
+| Parámetros activos | No disponible (no es MoE según la información) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (repo en safetensors; no se listan GGUF oficiales para este modelo) |
 | Idiomas soportados | ko, en, zh, ja, de, fr, es |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-Darwin-4B-Genesis es el resultado de un merge evolutivo sin entrenamiento (training-free). Según la model card, las capas de atención del progenitor Transformer (Gemma4) se conservan al 100 %, mientras que el conocimiento FFN del progenitor Mamba (Qwen3.5 GatedDeltaNet) se trasplanta con ratios óptimos por capa, descubiertos automáticamente mediante CMA-ES sobre un genoma de 42 dimensiones. El autor describe el proceso con las etiquetas "model-mri", "ffn-crossbreed" y "cross-architecture", y lo enmarca en el paper "Darwin Family: MRI-Trust-Weighted Evolutionary Merging for Training-Free Scaling of Language-Model Reasoning" (arXiv:2605.14386).
+Darwin-4B-Genesis no se entrena desde cero: es el producto de una fusión evolutiva (evolutionary merge) entre Darwin-4B-David (generación 2, arquitectura Transformer basada en Gemma4) y Qwen3.5-4B (arquitectura Mamba con GatedDeltaNet). La innovación central es el cruce de capas FFN entre arquitecturas distintas: las capas de atención del progenitor Transformer se conservan íntegras, mientras que los FFN del progenitor Mamba se injertan con ratios por capa optimizados mediante CMA-ES (estrategia de evolución adaptativa de matriz de covarianza) sobre un genoma de 42 dimensiones. El proceso se describe como "MRI-Trust-Weighted Evolutionary Merging", una técnica de escalado de razonamiento sin entrenamiento (training-free).
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO, dado que el modelo no se entrena desde cero sino que se compone por fusión de pesos. Tampoco se detallan innovaciones de inferencia como decodificación especulativa o atención lineal más allá de la propia arquitectura híbrida subyacente.
+La model card menciona también "Hybrid Vigor demonstrated" y etiquetas como "model-mri", "ffn-crossbreed" y "hybrid-vigor", que describen el pipeline de selección de capas y pesos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF/DPO, ya que el modelo no se entrena sino que se fusiona. La arquitectura resultante es híbrida Transformer-Mamba, lo que combina atención completa con mecanismos de estado recurrente (GatedDeltaNet) para eficiencia en secuencias largas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso (evaluado en MuSR con 70 % de accuracy declarada).
-- Comprensión cultural y lingüística del coreano (CLIcK, 92 % declarado), con soporte multilingüe en en, zh, ja, de, fr y es.
-- Razonamiento de tipo GPQA mencionado en las etiquetas del modelo.
-- Herencia de las capacidades del progenitor Transformer en atención y del progenitor Mamba en FFN, según la metodología descrita.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso autónomo: no disponible más allá de la evaluación en MuSR.
-- Modo thinking explícito, visión o audio: no disponible.
+- Generación de texto conversacional y razonamiento multi-paso (resultado declarado de 70% en MuSR).
+- Comprensión cultural coreana (92% en CLIcK), con foco explícito en conocimiento cultural de Corea.
+- Soporte multilingüe en siete idiomas: coreano, inglés, chino, japonés, alemán, francés y español.
+- Razonamiento de tipo GPQA (etiqueta "gpqa" en la model card; no se aportan resultados numéricos en la información disponible).
+- Capacidades de fusión cross-architecture que, según el autor, permiten al modelo superar a ambos progenitores.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling, agentes, visión o audio, aunque la etiqueta "image-text-to-text" aparece en los tags de Hugging Face (posible herencia del pipeline; no confirmado en la model card).
 
 ## Casos de uso
 
-- Atención al cliente multilingüe: el modelo cubre siete idiomas, incluido el español, lo que permite desplegar un único modelo para conversaciones en mercados europeos y asiáticos sin pipelines separados por idioma.
-- Procesamiento de documentación técnica en coreano e inglés: su rendimiento declarado en CLIcK sugiere utilidad en tareas de comprensión cultural y lingüística coreana, como clasificación de textos o resumen de documentos localizados.
-- Razonamiento multi-paso en asistentes de análisis: los 70 puntos declarados en MuSR lo hacen candidato para tareas de deducción encadenada, como resolución de incidencias o análisis de causas raíz en soporte técnico.
-- Investigación en merging de modelos: sirve como caso de estudio reproducible para quienes investigan fusión evolutiva de pesos y arquitecturas híbridas, dado que el pipeline CMA-ES y los modelos base están documentados.
-- Prototipado rápido en entornos con recursos limitados: al ser un modelo de 7.500 millones de parámetros en safetensors, puede ejecutarse en una única GPU de gama alta para experimentación.
-- Generación de contenido multilingüe para blogs o documentación: su cobertura de de, fr, es, ja y zh permite redactar borradores en varios idiomas desde una sola instancia.
-- Evaluación comparativa de arquitecturas híbridas: útil en laboratorios que comparan Transformer puro frente a híbridos Transformer-Mamba en tareas de razonamiento.
+- Atención al cliente en coreano: el modelo declara un 92% en CLIcK, lo que lo hace adecuado para asistentes que deban manejar matices culturales coreanos (formas de cortesía, referencias culturales, contexto local) en conversaciones multi-turno.
+- Razonamiento multi-paso en entornos educativos: con un 70% en MuSR, puede emplearse en tutores automáticos que resuelvan problemas de lógica y comprensión lectora que requieran cadenas de inferencia.
+- Traducción y localización entre los siete idiomas soportados: útil para equipos que necesiten un modelo ligero (7.5B) que cubra coreano, chino, japonés y lenguas europeas en un solo checkpoint.
+- Investigación en fusión de modelos: sirve como referencia reproducible para estudiar técnicas de evolutionary merge y cross-architecture FFN breeding, dado que el paper está disponible en arXiv (2605.14386).
+- Prototipado de asistentes multilingües en producción con licencia Apache 2.0: al no tener restricciones comerciales, puede integrarse en productos SaaS sin negociación de licencia.
+- Análisis de documentos y resumen en coreano e inglés: aunque no se especifica la longitud de contexto, el modelo puede emplearse para tareas de extracción y síntesis en ambos idiomas.
+- Evaluación comparativa de arquitecturas híbridas: como caso de estudio de Transformer-Mamba, útil para equipos que evalúen si migrar a arquitecturas con estado recurrente.
 
 ## Benchmarks y rendimiento
 
 Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente):
 
-| Benchmark | Tarea | Metrica | Valor |
+| Benchmark | Tarea | Métrica | Valor |
 |---|---|---|---|
 | CLIcK | Comprensión cultural coreana | Accuracy | 92,0 |
 | MuSR | Razonamiento multi-paso | Accuracy | 70,0 |
 
-La model card afirma que el modelo supera a ambos progenitores en todas las pruebas, pero no se incluyen en la información disponible las cifras de los modelos base ni de alternativas para contrastar esa afirmación.
+La model card afirma que el modelo "supera a ambos progenitores" y que "un modelo de 4B supera a uno de 27B", pero no se aportan en la información disponible las tablas comparativas completas ni los resultados de los progenitores. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni GPQA numéricos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 15 GB solo para pesos (7.518 millones de parámetros), más overhead de activaciones y caché KV; el repositorio ocupa 15,1 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 8 GB; en 4 bits, en torno a 4-5 GB (estimaciones teóricas, no confirmadas por el autor para este modelo concreto).
-- GPU recomendadas: A100 40 GB, H100 80 GB o RTX 4090 24 GB para fp16 sin problemas; RTX 3090 24 GB también sería suficiente en fp16.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y, con cuantización agresiva, en GPUs de 8-12 GB.
-- Opciones de despliegue: transformers (librería declarada), vLLM y TGI como opciones habituales para safetensors; llama.cpp/Ollama requerirían conversión a GGUF, no publicada para este modelo en la información disponible.
+- VRAM estimada para inferencia en FP16: aproximadamente 15 GB (7.518M parámetros × 2 bytes), coherente con el tamaño del repo de 15,1 GB.
+- En cuantización de 8 bits: en torno a 7,5-8 GB de VRAM; en 4 bits: en torno a 4-5 GB (estimación, no confirmada por el autor).
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para FP16 sin offload; RTX 4090 (24 GB) para FP16 con margen; RTX 3090/4080 (16-24 GB) para 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 en FP16 y en GPUs de 8-12 GB con cuantización 4-8 bits (si se generan GGUF, no listados oficialmente para este modelo).
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI si soportan la arquitectura híbrida; llama.cpp/Ollama solo si se publican GGUF compatibles (no disponibles en la información).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Darwin-4B-Genesis | 7.518 M | no disponible | Apache 2.0 | Merge evolutivo Transformer+Mamba, 92 % CLIcK y 70 % MuSR declarados |
-| Qwen/Qwen3.5-4B | ~4.000 M | no disponible | no disponible en la información | Progenitor Mamba/GatedDeltaNet del merge |
-| FINAL-Bench/Darwin-4B-David | no disponible | no disponible | no disponible en la información | Progenitor Transformer (Gemma4) y generación anterior de la familia |
-| Darwin-9B-Opus | ~9.000 M | no disponible | no disponible en la información | Miembro de la misma familia, mayor tamaño |
+| Modelo | Parámetros | Contexto | Benchmarks declarados | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Darwin-4B-Genesis | 7,518B | No disponible | CLIcK 92,0; MuSR 70,0 | Apache 2.0 | Hugging Face (238 descargas, 70 likes) |
+| Qwen3.5-4B (progenitor) | ~4B | No disponible | No disponible en la información | No disponible | Hugging Face |
+| Darwin-4B-David (progenitor) | No disponible | No disponible | No disponible | Apache 2.0 (según familia) | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible contrastar rendimiento de forma cuantitativa.
+No se dispone en la información proporcionada de resultados numéricos de los progenitores ni de otros modelos de la misma categoría (p. ej. Gemma 3 4B, Qwen 3 4B, Llama 3.2 3B) para establecer una comparación cuantitativa rigurosa. La comparativa se limita a los datos declarados por el autor.
 
 ## Limitaciones y advertencias
 
-- Los resultados de CLIcK (92 %) y MuSR (70 %) están declarados por el autor y marcados como no verificados; deben tratarse con cautela hasta que exista replicación independiente.
-- La afirmación de "primer modelo del mundo" en cruce de FFN entre arquitecturas y el fenómeno de "Hybrid Vigor" son afirmaciones del autor no contrastadas por terceros.
-- No se especifica la longitud de contexto soportada, lo que impide planificar despliegues con documentos largos sin pruebas previas.
-- El modelo no se ha entrenado desde cero; su comportamiento depende enteramente de la calidad de los pesos fusionados y del pipeline CMA-ES, lo que puede introducir artefactos difíciles de diagnosticar.
-- Riesgo de alucinación no cuantificado: no hay datos publicados de tasas de alucinación ni evaluaciones de robustez.
-- Sesgos conocidos: no documentados en la información disponible; al heredar pesos de Gemma4 y Qwen3.5, podría arrastrar sesgos de ambos progenitores.
-- Cobertura idiomática declarada para siete idiomas, pero solo el coreano tiene benchmark publicado; el rendimiento real en español, francés o alemán no está medido.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los modelos base (Gemma4 y Qwen3.5) por si imponen condiciones adicionales no reflejadas en la ficha.
-- El número de parámetros (7.518 M) es notablemente superior al de los progenitores de 4B, lo que puede indicar duplicación de tensores en el merge y un mayor coste de inferencia del esperado para un "4B".
+- Los benchmarks (CLIcK 92%, MuSR 70%) están marcados como `verified: false` en el model-index; no han sido verificados de forma independiente.
+- La model card contiene afirmaciones de marketing ("world's first", "supera a un 27B") que no se acompañan de tablas comparativas completas en la información disponible.
+- El número de parámetros real (7.518B) contradice la denominación comercial "4B"; conviene verificar el tamaño efectivo antes de planificar el despliegue.
+- Al ser una fusión training-free, el modelo puede heredar sesgos y limitaciones de ambos progenitores (Gemma4 y Qwen3.5), no documentados en la información disponible.
+- Riesgo de alucinación no cuantificado; no se aportan tasas de error ni evaluaciones de factualidad.
+- Longitud de contexto no especificada, lo que impide garantizar conversaciones multi-turno largas o análisis de documentos extensos.
+- Soporte multilingüe declarado en siete idiomas, pero solo se aportan métricas para coreano (CLIcK); el rendimiento en español, francés, alemán, japonés y chino no está cuantificado.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), la arquitectura híbrida Transformer-Mamba puede no estar soportada por todos los runners (vLLM, TGI, llama.cpp) sin adaptaciones.
+- No hay GGUF oficiales listados para este modelo concreto en la información disponible, lo que limita el despliegue en CPU o GPUs de gama baja.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-4B-Genesis
-- Paper (arXiv:2605.14386): https://huggingface.co/papers/2605.14386
-- Modelo base Darwin-4B-David: https://huggingface.co/FINAL-Bench/Darwin-4B-David
+- Paper (arXiv 2605.14386): https://huggingface.co/papers/2605.14386
+- Progenitor Gen2 Darwin-4B-David: https://huggingface.co/FINAL-Bench/Darwin-4B-David
+- Progenitor Gen1 Darwin-4B-Opus: https://huggingface.co/FINAL-Bench/Darwin-4B-Opus
 - Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Generación anterior Darwin-4B-Opus: https://huggingface.co/FINAL-Bench/Darwin-4B-Opus
-- Modelo hermano Darwin-9B-Opus: https://huggingface.co/FINAL-Bench/Darwin-9B-Opus
-- Demo Darwin-9B-Opus: https://huggingface.co/spaces/FINAL-Bench/Darwin-9B-Opus
-- Modelo hermano Darwin-31B-Opus: https://huggingface.co/FINAL-Bench/Darwin-31B-Opus
-- Demo Darwin-31B-Opus: https://huggingface.co/spaces/FINAL-Bench/Darwin-31B-Opus
-- Modelo Darwin-35B-A3B-Opus: https://huggingface.co/FINAL-Bench/Darwin-35B-A3B-Opus
-- Demo Darwin-35B-A3B-Opus: https://huggingface.co/spaces/FINAL-Bench/Darwin-35B-A3B-Opus
-- GGUF oficial Q8 Darwin-35B-A3B-Opus: https://huggingface.co/FINAL-Bench/Darwin-35B-A3B-Opus-Q8-GGUF
-- GGUF de bartowski: https://huggingface.co/bartowski/FINAL-Bench_Darwin-35B-A3B-Opus-GGUF
-- Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
-- GGUF POCKET Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/POCKET-Darwin-35B-ZTC-ColdWeight-GGUF
-- Demo CPU POCKET 35B: https://huggingface.co/spaces/FINAL-Bench/POCKET-35B-CPU
-- Colección POCKET: https://huggingface.co/collections/FINAL-Bench/pocket-models-6a618ee5d23eafb7e185a5c6
-- POCKET-35B GGUF: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF
-- POCKET-KR MLX para iPhone: https://huggingface.co/FINAL-Bench/POCKET-KR-MLX
-- POCKET-EN GGUF: https://huggingface.co/FINAL-Bench/POCKET-EN-GGUF
 - Leaderboard FINAL Bench: https://huggingface.co/spaces/FINAL-Bench/Leaderboard
 - Leaderboard ALL Bench: https://huggingface.co/spaces/FINAL-Bench/all-bench-leaderboard
+- Demo CPU POCKET-35B (familia relacionada): https://huggingface.co/spaces/FINAL-Bench/POCKET-35B-CPU
+- Colección POCKET: https://huggingface.co/collections/FINAL-Bench/pocket-models-6a618ee5d23eafb7e185a5c6

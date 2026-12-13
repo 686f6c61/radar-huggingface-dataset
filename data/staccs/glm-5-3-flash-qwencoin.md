@@ -2,94 +2,89 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Qwencoin es una distribucion derivada del modelo multimodal `zai-org/GLM-5.3-Flash`, publicada por el usuario `staccs` bajo el paraguas de su flota "QwenCoin". No es un reentrenamiento ni un ajuste fino: se trata de una cuantizacion a FP8 (E4M3) de los pesos originales a la que se anade un shard adicional de circuitos de consenso (`model-qwencoin-circuits.safetensors`) con tensores de hash SHA-256, matrices QWork/1 en INT16 y metadatos de herramientas. El modelo base conserva sus 321.323 millones de parametros y su naturaleza image-text-to-text.
+GLM-5.3-Flash-Qwencoin es un checkpoint derivado del modelo multimodal zai-org/GLM-5.3-Flash, publicado por el usuario staccs en Hugging Face. Se trata de una cuantizacion en FP8 (formato E4M3) del modelo base, con pesos en safetensors y una arquitectura identificada como `glm5_next` (clase `Glm5NextForConditionalGeneration`), orientada a tareas de imagen-texto-a-texto. El repositorio ocupa 333,9 GB y contiene 321.323.031.390 parametros segun los metadatos de safetensors.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un ejemplo de empaquetado de pesos con indexado dual seguro para loaders estandar (vLLM, SGLang, Transformers) sin romper la carga del modelo base. Por otro, evidencia un patron problematico: el autor mezcla infraestructura de verificacion criptografica y "consenso" con afirmaciones no verificables, y la propia model card reconoce que no se ha generado ni un solo token desde los checkpoints de su motor TensorFold. La informacion sobre arquitectura interna del modelo base (hidden size, numero de capas, contexto) no esta disponible en el repositorio.
+El aspecto mas relevante de esta publicacion no es la cuantizacion en si, sino el estado declarado por el autor: la model card describe el repositorio como un "open bake" con estado abierto y una lista de trabajo pendiente, y retira explicitamente afirmaciones previas sobre circuitos criptograficos (SHA-256, QWork/1, Leanify/1) incrustados en los pesos. Segun la propia tarjeta, ninguna construccion de esta familia ha superado la puerta de validacion, no existe manifiesto `qwencoin-circuits.json` y la fila `forward-reads-circuit` figura como fallida.
 
-El modelo se distribuye unicamente en safetensors FP8 (305,8 GiB en 62 shards), sin versiones GGUF ni cuantizaciones de menor precision, lo que lo hace inaccesible para hardware de consumo. Los idiomas declarados son ingles y chino, y la licencia es MIT.
+Por tanto, debe tratarse como una cuantizacion FP8 del modelo base GLM-5.3-Flash de Zhipu AI (zai-org), sin garantias de que incorpore las capacidades adicionales que sugiere el nombre. La licencia declarada es MIT y los idiomas soportados son ingles y chino. La relevancia practica es limitada: es un artefacto de 305,8 GiB en FP8 que no cabe en GPU de consumo y cuya validacion funcional esta pendiente segun el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Glm5NextForConditionalGeneration` (`model_type: glm5_next`) |
-| Parametros totales | 321.323.031.390 (321,3 mil millones) |
+| Arquitectura | Transformer multimodal `glm5_next` (clase `Glm5NextForConditionalGeneration`) |
+| Parametros totales | 321.323.031.390 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card indica que no hay config de atencion utilizable en el repo ni en el base) |
-| Tipos de cuantizacion | FP8 (E4M3) unicamente; sin GGUF ni otras precisiones |
-| Idiomas soportados | ingles, chino |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 (E4M3) en safetensors; sin GGUF en el repositorio |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (62 shards, 305,8 GiB) + shard de circuitos `model-qwencoin-circuits.safetensors` (505,08 MiB) |
-| Tamano del repo | 333,9 GB |
-| Hidden size / capas / vocab | no disponible |
-| Tensor count | 76.360 tensores unificados (76.108 base + 252 circuitos) |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (fp8), 62 archivos, 305,8 GiB de pesos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `Glm5NextForConditionalGeneration`, una arquitectura multimodal de tipo image-text-to-text de la familia GLM. No se dispone de informacion sobre el numero de capas, dimension oculta, mecanismo de atencion ni estrategia de entrenamiento (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada. El repositorio no incluye `config.json` con esos campos rellenos: la propia model card los marca como `n/a`.
+El modelo base pertenece a la familia `glm5_next`, identificada en la model card como `Glm5NextForConditionalGeneration` con `model_type: glm5_next`. La model card menciona un host de mezcla de expertos (mixture-of-experts) al referirse a la ubicacion de los tensores de circuito, lo que sugiere una arquitectura MoE, pero no se detalla el numero de expertos, el enrutamiento ni los parametros activos por token. El pipeline declarado es `image-text-to-text`, de modo que el modelo es multimodal con entrada de imagen y texto.
 
-La intervencion de `staccs` consiste en cuantizar los pesos base a FP8 E4M3 sin modificar bits del modelo original ("0 bits modified" sobre los 76.108 tensores base) y anadir un shard de 252 tensores no cuantizados que implementan "circuitos de consenso": 164 tensores `sha256.*` en F32/I32, 72 tensores `qwork.v1.*` en INT16 y 16 tensores `qwencoin.aichat_fyi.*`. El empaquetado usa un indexado dual (`model.safetensors.index.json` para el base, `qwencoin-circuits.safetensors.index.json` para los circuitos) para que vLLM, SGLang y Transformers carguen el modelo base sin claves inesperadas. Se anade tambien una plantilla de chat "baked" (`qwen_hermes` / `qwen_hermes_json`) con 50 herramientas Qwencoin y aichat.fyi y sintaxis de tool calling tipo `<tool_call>`. No hay innovaciones de decodificacion, atencion lineal ni SSM documentadas.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineamiento. Esta publicacion concreta es una cuantizacion FP8 del checkpoint base, no un reentrenamiento: la model card indica que no se ha modificado el modelo base ("card revision (no weights changed)") y que no se ha ejecutado ninguna conversion de esta familia que supere la puerta de validacion. El autor declara que el commit upstream es `46a050bec13002ad29ee795c16e61cf4fa3c4a9c` y que no existe plantilla de chat upstream.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Procesamiento de imagen y texto (pipeline image-text-to-text).
-- Tool calling / function calling mediante plantilla de chat con sintaxis `<tool_call>{"name":...,"arguments":...}</tool_call>` y 50 herramientas predefinidas.
-- Razonamiento multi-paso y agentico segun el diseno del modelo base (no verificable con datos del repo).
-- Capacidades de "verificacion" criptografica de trazas de razonamiento mediante el shard de circuitos (SHA-256, QWork/1), de valor practico no demostrado.
-- No se documentan capacidades de audio ni modo thinking explicito.
+- Generacion de texto y respuesta conversacional multimodal (imagen y texto de entrada), segun el pipeline `image-text-to-text`.
+- Procesamiento de imagenes junto a texto, propio de la familia GLM multimodal.
+- Soporte de tool calling: la model card menciona un "tool slot" nativo de la familia y la sintaxis de herramientas `qwen_hermes`/`qwen_hermes_json` con formato `<tool_call>{"name":...,"arguments":...}</tool_call>`, aunque su cableado figura como tarea pendiente.
+- Capacidades multilingues limitadas a ingles y chino.
+- Razonamiento multi-paso y agentes: no confirmado en la informacion disponible.
+- Modo de pensamiento (thinking): no disponible.
+- Las supuestas capacidades de circuito criptografico (SHA-256, QWork/1, Leanify/1) estan explicitamente retiradas por el autor para este commit y no deben asumirse.
 
 ## Casos de uso
 
-- Investigacion sobre empaquetado de pesos: sirve como referencia tecnica de como separar pesos base y artefactos auxiliares con indexado dual para no romper loaders estandar como vLLM o SGLang.
-- Auditoria de integridad de modelos: el shard SHA-256 permite estudiar tecnicas de verificacion bit-exacta de tensores en pipelines de distribucion de modelos.
-- Despliegue multimodal en ingles y chino: el modelo base puede usarse para tareas de descripcion de imagenes y dialogo multimodal, siempre que se disponga de hardware con al menos 306 GiB de VRAM para FP8.
-- Tool calling en asistentes: la plantilla de chat con sintaxis de herramientas permite integrar el modelo en orquestadores de agentes que esperen formato Qwen/Hermes.
-- Evaluacion comparativa de cuantizaciones FP8: util para medir la perdida de calidad de FP8 E4M3 frente a BF16 en un modelo de 321 mil millones de parametros.
-- Estudio critico de model cards: caso de analisis de afirmaciones no verificables (consenso, circuitos, "warrant shards") en publicaciones de Hugging Face.
+- Evaluacion de cuantizaciones FP8: util para investigadores que quieran medir la degradacion de calidad de GLM-5.3-Flash al pasar a E4M3 en un entorno con vLLM o transformers, comparando salidas contra el checkpoint original.
+- Procesamiento documento-imagen en ingles o chino: extraccion de texto y descripcion de imagenes en pipelines de digitalizacion, aprovechando el pipeline image-text-to-text, siempre que se valide primero la carga completa del modelo.
+- Prototipado de asistentes conversacionales bilingues (en/zh): el modelo puede sostener dialogos multi-turno, aunque la ausencia de plantilla de chat upstream obliga a definir una manualmente.
+- Integracion en pipelines de tool calling: la familia declara un slot nativo de herramientas; un equipo podria experimentar con el formato `qwen_hermes_json`, asumiendo que el cableado esta pendiente segun el autor.
+- Investigacion sobre tecnicas de "baking" de circuitos en pesos: el repositorio documenta una metodologia de validacion (puerta con filas de conformidad) que puede servir como referencia para quien disene verificaciones de integridad de checkpoints.
+- Base para experimentos de despliegue a gran escala: con 305,8 GiB en FP8, sirve para probar infraestructura de inferencia multi-GPU (por ejemplo, nodos de 8xH100) antes de invertir en el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye un "Qualification Receipt" con veredicto `PASS` sobre los circuitos, pero no reporta metricas de calidad del modelo (MMLU, HumanEval, GSM8K ni similares).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye la etiqueta `eval-results`, pero no presenta cifras de MMLU, HumanEval, GSM8K ni de ninguna otra prueba, y el autor indica que no se ha generado ningun token desde ningun checkpoint de esta construccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 305,8 GiB solo para pesos en FP8; el KV cache no se pudo dimensionar por falta de config de atencion.
-- GPU recomendadas: no cabe en ninguna GPU consumer ni en una sola A100/H100 de 80 GB. Requiere multiples aceleradores (por ejemplo, 4x H100 80 GB o 8x A100 80 GB) en configuracion tensor-parallel.
-- Consumer GPU: no cabe en RTX 4090 (24 GB) ni en GPUs de 36 GB. Tampoco en un Strix Halo de 128 GB (pool HIP medido de 107,87 GiB).
-- Opciones de despliegue: Transformers y vLLM con safetensors FP8. No hay GGUF, por lo que llama.cpp y Ollama no son viables con este repo. SGLang es compatible con el layout de indexado dual.
-- TensorFold (ROCm, MLX, MPS): anunciado como "coming", con PRs abiertos (#4, #5, #6) y sin ningun token generado aun desde sus checkpoints.
+- VRAM estimada para inferencia: los pesos FP8 ocupan 305,8 GiB, por lo que se necesita al menos ese volumen mas el overhead de activaciones y cache KV; en la practica, un nodo multi-GPU.
+- GPU recomendadas: nodos con multiples A100 80 GB, H100 80 GB o H200; no cabe en una sola GPU de 80 GB.
+- GPU de consumo: no cabe en ninguna GPU de consumo. La propia tabla del autor marca "no" para 24 GB, 36 GB y 128 GB (Strix Halo).
+- Opciones de despliegue: transformers y vLLM con safetensors. No hay GGUF en el repositorio, por lo que llama.cpp y Ollama no son viables con estos pesos tal cual.
+- ROCm, MLX y MPS: anunciados como "coming" mediante TensorFold, con PR abiertos y sin tokens generados todavia.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-Qwencoin | 321,3 mil M | no disponible | MIT | safetensors FP8 | Derivado con shard de circuitos; sin benchmarks |
-| zai-org/GLM-5.3-Flash (base) | 321,3 mil M | no disponible | no disponible en esta ficha | safetensors | Modelo original de zai-org; misma arquitectura |
-| Alternativas de ~300B multimodales | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| GLM-5.3-Flash-Qwencoin (este) | 321,3 B | no disponible | MIT | safetensors FP8 | Hugging Face, validacion pendiente |
+| zai-org/GLM-5.3-Flash (base) | no disponible en la informacion | no disponible | no disponible | safetensors | Hugging Face (upstream) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria con datos contrastados.
+Solo se dispone de datos del modelo base, del que este checkpoint es una cuantizacion directa; no se han proporcionado especificaciones de modelos comparables de terceros.
 
 ## Limitaciones y advertencias
 
-- La model card reconoce que no se ha generado ningun token desde los checkpoints del motor TensorFold; las capacidades de "consenso" y "warrant shard" no estan demostradas.
-- El shard `model-qwencoin-circuits.safetensors` no esta cubierto por ningun manifiesto `qwencoin-circuits.json` (estado "pending bake").
-- No hay config de atencion utilizable, por lo que no se puede dimensionar el KV cache ni confirmar la longitud de contexto real.
-- Solo disponible en FP8: sin GGUF ni cuantizaciones de 4/8 bits, lo que excluye su uso en hardware de consumo.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente a un LLM de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
-- La licencia MIT se aplica al empaquetado, pero conviene verificar la licencia del modelo base `zai-org/GLM-5.3-Flash` antes de uso comercial.
-- El repositorio mezcla infraestructura criptografica y afirmaciones de "consenso" sin respaldo empirico; tratarlo con cautela en produccion.
-- Solo 152 descargas y 0 likes en el momento de la consulta: baja validacion comunitaria.
+- Validacion incompleta: la puerta del autor marca `forward-reads-circuit` como fallida y el resto de filas como pendientes; no consta que el checkpoint se haya cargado ni ejecutado con exito.
+- Nombre enganoso: el sufijo "Qwencoin" no implica que los circuitos criptograficos esten presentes; el autor retira esas afirmaciones para este commit.
+- Sin plantilla de chat upstream: requiere definir una plantilla propia para uso conversacional.
+- Idiomas limitados a ingles y chino; el castellano no esta declarado como soportado.
+- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
+- Sesgos: no documentados en la informacion disponible.
+- Restricciones de licencia: MIT permite uso comercial, pero el autor no ofrece garantias sobre el contenido ni la funcionalidad del artefacto.
+- Huella de hardware prohibitiva: 305,8 GiB en FP8 excluyen el despliegue en hardware de consumo.
+- Integridad del modelo base: el autor declara que no se ha comparado byte a byte con el checkpoint upstream (fila `base-identity` pendiente).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/staccs/GLM-5.3-Flash-Qwencoin
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Motor TensorFold: https://github.com/staccDOTsol/TensorFold
-- PRs de TensorFold: https://github.com/staccDOTsol/TensorFold/pull/4 , https://github.com/staccDOTsol/TensorFold/pull/5 , https://github.com/staccDOTsol/TensorFold/pull/6
-- Especificaciones Leanify: https://github.com/staccDOTsol/qwencoin/tree/main/leanify/spec
-- Trazas Leanify: https://huggingface.co/datasets/staccs/leanify-1-samples
-- Kernel y recibos: https://huggingface.co/staccs/Leanify-1-Kernel
+- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
+- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
+- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6

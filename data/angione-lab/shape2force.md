@@ -2,98 +2,89 @@
 
 ## Resumen
 
-Shape2Force (S2F) es un modelo de aprendizaje profundo desarrollado por Angione-Lab que predice mapas de fuerza de tracción celular directamente a partir de imágenes de microscopía de campo claro (bright-field), sin necesidad de marcaje fluorescente ni de microesferas reporteras. El sistema transforma una imagen de una célula única o de un esferoide en un mapa de calor de fuerzas, resolviendo el cuello de botella experimental de la microscopía de fuerza de tracción (TFM), que tradicionalmente exige adquisición de imágenes de fluorescencia y postprocesado intensivo.
+Shape2Force (S2F) es un modelo de aprendizaje profundo desarrollado por Angione-Lab que predice mapas de tension de traccion (traction-stress) a partir de imagenes de campo claro (bright-field) de celulas individuales y esferoides. El modelo resuelve un problema clasico en mecanobiologia: la medicion de fuerzas que las celulas ejercen sobre su sustrato requiere tecnicas costosas como microscopia de fuerzas de traccion (TFM) con microesferas fluorescentes; S2F elimina esa necesidad al inferir el mapa de fuerzas directamente desde una imagen de microscopia optica sin marcaje.
 
-El modelo se distribuye en dos variantes independientes: una para células individuales, con checkpoints específicos por sustrato (por ejemplo, `fibroblasts_PDMS`), y otra para esferoides multicelulares. Según las etiquetas del repositorio, la arquitectura se basa en pix2pix, un marco de GAN condicional orientado a traducción imagen-a-imagen, implementado en PyTorch. El repositorio ocupa 2,1 GB e incluye pesos, cuadernos de inferencia y evaluación, una aplicación Streamlit y código de entrenamiento.
+El modelo se distribuye como un conjunto de checkpoints en PyTorch (formato `.pth`) con una arquitectura basada en pix2pix/GAN, complementada por una U-Net con atencion supervisada de 11,8 M de parametros como baseline. El repositorio ocupa 3,1 GB e incluye una aplicacion Streamlit, notebooks de inferencia y evaluacion, y scripts de entrenamiento y fine-tuning. Esta orientado a laboratorios de biologia celular que necesiten estimar tensiones mecanicas sin infraestructura de TFM.
 
-Su relevancia actual es metodológica: permite obtener estimaciones de fuerza en experimentos de imagen live label-free, lo que abre la puerta a cribados de alto rendimiento en mecanobiología sin instrumental óptico especializado. El proyecto está asociado a la publicación "Shape-to-force (S2F): Predicting Cell Traction Forces from LabelFree Imaging" (2026) y se publica bajo licencia MIT, aunque con una adopción todavía muy incipiente (0 descargas y 1 like en el momento de la consulta).
+La relevancia actual del modelo reside en su caracter label-free: permite obtener mapas de tension a partir de imagenes de campo claro rutinarias, lo que reduce coste y complejidad experimental. La licencia MIT facilita su adopcion tanto en investigacion academica como en entornos comerciales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GAN condicional tipo pix2pix (traducción imagen a imagen) en PyTorch |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de imagen a imagen; no procesa texto) |
-| Tipos de cuantizacion | no disponible; se distribuyen checkpoints `.pth` y no se documentan versiones cuantizadas, GGUF ni ONNX |
-| Idiomas soportados | no aplica (entrada y salida son imágenes) |
+| Arquitectura | GAN tipo pix2pix (generador image-to-image); baseline: U-Net con atencion supervisada |
+| Parametros totales | no disponible para los checkpoints S2F; baseline U-Net: 11,8 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de imagen) |
 | Licencia | MIT |
-| Formato de pesos | `.pth` (checkpoints de PyTorch) |
-| Variantes | `single_cell` (con selección de sustrato) y `spheroid` |
-| Entrada | imagen de campo claro en formato `.tif` (una célula o un esferoide por imagen) |
-| Salida | mapa de fuerza / heatmap (en el dataset de entrenamiento se almacena como `*_gray.jpg`) |
-| Tamaño del repositorio | 2,1 GB (incluye pesos, cuadernos, app y código de entrenamiento) |
-| Descargas / likes | 0 / 1 |
-| Fecha de creación / actualización | 2026-02-22 / 2026-10-18 |
-| Pipeline declarado en Hugging Face | no disponible |
+| Formato de pesos | PyTorch `.pth` (checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que S2F se implementa como una GAN condicional de tipo pix2pix, el marco clásico de traducción imagen-a-imagen en el que un generador produce el mapa de fuerza a partir de la imagen de campo claro y un discriminador evalúa la plausibilidad del par entrada-salida durante el entrenamiento. El repositorio no detalla la configuración concreta del generador ni del discriminador (número de capas, canales, funciones de pérdida auxiliares ni resolución de trabajo), por lo que estos extremos deben considerarse no disponibles.
+S2F emplea una arquitectura de traduccion imagen-a-imagen basada en pix2pix, un marco GAN condicional en el que un generador transforma la imagen de campo claro en un mapa de tension de traccion y un discriminador evalua la plausibilidad del mapa generado durante el entrenamiento. Se publican cuatro checkpoints: dos para celula individual (uno que acepta imagen y ajuste de sustrato, y otro solo imagen) y dos para esferoides (uno S2F y otro correspondiente a una U-Net con atencion supervisada de 11,8 M de parametros). El modelo con sustrato permite condicionar la prediccion al valor de rigidez del sustrato (por defecto 6 kPa, con presets y valores manuales).
 
-En cuanto a los datos, el pipeline de entrenamiento espera una estructura de carpetas con subconjuntos `train/` y `test/`, donde cada muestra empareja una imagen de campo claro (`BF_001.tif`) con su mapa de fuerza de referencia (`*_gray.jpg`) y, opcionalmente, un fichero `.txt` con metadatos de área celular y fuerza total. No se especifican en la información proporcionada el volumen del dataset, el número de pares de entrenamiento, la procedencia de las verdades de referencia (presumiblemente TFM clásica) ni si se aplicaron etapas de refinamiento posteriores al entrenamiento adversario. El modelo se entrena por variante y, en el caso de célula única, condicionado al tipo de sustrato, lo que sugiere una especialización por condiciones de rigidez y química de superficie.
+El entrenamiento se realiza con pares de imagen de campo claro y mapa de fuerza (heatmap en escala de grises), organizados en carpetas `train/` y `test/`, con ficheros opcionales de metadatos (area celular y suma de fuerza). El repositorio incluye scripts de entrenamiento (`training.train`) con opciones de numero de epocas, tipo de modelo, sustrato y reanudacion desde checkpoint. No se especifican en la model card el numero de imagenes de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de aumento de datos o regularizacion concretas; esa informacion no esta disponible.
 
 ## Capacidades
 
-- Predicción de mapas de fuerza de tracción a partir de imágenes de campo claro de células individuales, con checkpoints específicos por sustrato.
-- Predicción de mapas de fuerza en esferoides multicelulares mediante una variante dedicada.
-- Inferencia sobre imágenes `.tif` individuales o sobre lotes de una carpeta completa mediante cuadernos de Jupyter.
-- Evaluación cuantitativa contra ground truth mediante cuadernos específicos que calculan métricas y generan gráficas comparativas.
-- Interfaz web local (Streamlit) y aplicación online alojada en Hugging Face Spaces para uso sin programación.
-- Entrenamiento y fine-tuning desde cero o reanudando desde checkpoint (`--resume`) con un comando único.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: no es un modelo de lenguaje.
-- No dispone de capacidades de visión general (VQA, OCR, detección abierta): el dominio está restringido a microscopía de células y esferoides.
+- Prediccion de mapas de tension de traccion a partir de imagenes de campo claro de celulas individuales.
+- Prediccion de mapas de tension para esferoides celulares.
+- Condicionamiento por rigidez del sustrato en la variante S2F + substrate (presets o valores manuales en kPa).
+- Inferencia por lotes sobre carpetas de imagenes mediante notebooks de Jupyter.
+- Evaluacion cuantitativa contra ground truth con calculo de metricas y visualizacion de predicciones.
+- Entrenamiento y fine-tuning desde checkpoint sobre datasets propios con el layout especificado.
+- Interfaz grafica local (Streamlit) y aplicacion online en Hugging Face Spaces (version 1.2.0).
+- No soporta tool calling, agentes, texto, vision general, audio ni capacidades multilingues: es un modelo especializado de vision cientifica.
 
 ## Casos de uso
 
-- Cribado de fármacos en mecanobiología: procesar placas completas de imágenes de campo claro tomadas en vivo y obtener mapas de fuerza por pocillo sin necesidad de adquirir fluorescencia, reduciendo el coste y el tiempo por experimento.
-- Monitorización longitudinal de la contractilidad celular: al no requerir marcaje, el modelo permite seguir la evolución de las fuerzas de una misma célula a lo largo de horas sin fototoxicidad asociada a los fluoróforos.
-- Estudios de invasión y metástasis en esferoides: la variante `spheroid` permite estimar la distribución espacial de fuerzas en modelos 3D, útil para caracterizar la rigidez diferencial entre núcleo y periferia del agregado.
-- Validación cruzada con TFM clásica: usar el modelo como estimador rápido y reservar la TFM con microesferas para un subconjunto de muestras, comparando ambas salidas en el cuaderno de evaluación.
-- Investigación en adhesión y migración celular: analizar cómo cambian los patrones de fuerza en fibroblastos sobre PDMS u otros sustratos ante perturbaciones genéticas o químicas.
-- Docencia y divulgación: la app Streamlit con imágenes de ejemplo en `samples/` permite ilustrar el concepto de fuerza de tracción sin montar un microscopio de fluorescencia ni un pipeline de TFM.
-- Integración en pipelines de análisis de imagen: los cuadernos de inferencia permiten procesar lotes de imágenes y guardar predicciones junto con métricas, lo que facilita su encadenamiento con herramientas de segmentación o análisis morfológico.
+- Estimacion de fuerzas celulares sin TFM: un laboratorio captura imagenes de campo claro de fibroblastos y obtiene mapas de tension sin necesidad de microesferas fluorescentes ni microscopia de fuerzas de traccion, reduciendo coste y tiempo experimental.
+- Cribado de mecanobiologia a gran escala: procesar por lotes cientos de imagenes de celulas individuales con el notebook de inferencia para identificar poblaciones con tension alterada tras un tratamiento farmacologico.
+- Estudio de esferoides tumorales: usar el checkpoint de esferoide para caracterizar la tension mecanica ejercida por esferoides 3D, relevante en modelos de invasion tumoral y respuesta a terapias.
+- Analisis de efecto de rigidez del sustrato: con la variante S2F + substrate, simular o comparar predicciones bajo distintos valores de rigidez (por ejemplo, 6 kPa por defecto frente a otros presets) para estudiar la mecanosensibilidad celular.
+- Docencia y formacion: la aplicacion Streamlit permite a estudiantes cargar imagenes de muestra y visualizar predicciones de fuerza sin escribir codigo, facilitando la ensenanza de mecanobiologia.
+- Validacion de pipelines experimentales: usar los notebooks de evaluacion con ground truth para comparar la prediccion del modelo con mediciones de TFM existentes y decidir si sustituye o complementa la tecnica clasica.
+- Fine-tuning sobre lineas celulares propias: reentrenar desde checkpoint con un dataset propio de pares campo claro/fuerza para adaptar el modelo a un tipo celular o sustrato no cubierto por los checkpoints publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye cuadernos de evaluación (`Singlecell_evaluation.ipynb` y `Spheroid_evaluation.ipynb`) que calculan métricas frente a ground truth, pero no se proporcionan cifras en la model card ni en los datos consultados, por lo que no es posible presentar una tabla comparativa sin inventar valores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la existencia de evaluaciones de los checkpoints, baselines y ablaciones en `experiments/README.md`, pero no incluye cifras concretas de metricas (MAE, correlacion, SSIM u otras) en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se publican el número de parámetros ni la resolución de entrada, que son los factores determinantes del consumo de memoria.
-- El repositorio completo ocupa 2,1 GB, incluyendo pesos de ambas variantes, cuadernos y aplicación; el peso de cada checkpoint individual no se detalla.
-- GPU recomendadas: no disponibles. Al tratarse de una GAN de traducción imagen a imagen, es razonable esperar que quepa en GPUs de consumo tipo NVIDIA RTX, pero no hay confirmación oficial ni cifras de VRAM.
-- Despliegue: PyTorch con checkpoints `.pth`, aplicación Streamlit local, Hugging Face Space online y cuadernos de Jupyter. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. No se documentan tiempos por imagen ni capacidad de procesamiento en lote más allá del procesado de carpetas desde los cuadernos.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los checkpoints y la arquitectura pix2pix/U-Net, es plausible que quepa en GPUs consumer, pero no se confirma en la informacion.
+- GPU recomendadas: no especificadas por el autor; una GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente para inferencia de un modelo image-to-image de este tipo, si bien este dato no esta confirmado.
+- Cabe en GPU consumer: probablemente si, sin confirmacion oficial.
+- Opciones de despliegue: PyTorch nativo, aplicacion Streamlit local (`S2FApp/`), notebooks de Jupyter y Hugging Face Spaces online.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Shape2Force (S2F) | GAN pix2pix, imagen a mapa de fuerza | no disponible | imagen de microscopía | MIT | Hugging Face + GitHub + Space |
-| TFM clásica (FTTC y variantes) | Método físico-matemático, no aprendido | no aplica | imágenes de microesferas fluorescentes | según implementación | software académico disperso |
-| Modelos de segmentación celular (p. ej. Cellpose) | Red de segmentación | no disponible en esta consulta | imagen de microscopía | varía | ampliamente disponible |
+| Shape2Force (S2F) | GAN pix2pix image-to-image | no disponible | no aplica | MIT | Hugging Face + GitHub |
+| Baseline U-Net con atencion (incluido en el repo) | U-Net con atencion supervisada | 11,8 M | no aplica | MIT | Incluido en el mismo repo |
+| Otros modelos de prediccion de traction force | no disponible | no disponible | no aplica | no disponible | no disponible |
 
-No se dispone de datos cuantitativos que permitan comparar rendimiento entre S2F y alternativas. La comparación relevante es metodológica: frente a la TFM clásica, S2F evita el marcaje con microesferas pero introduce dependencia de la distribución de entrenamiento y no sustituye a una medición física directa. Frente a herramientas de segmentación como Cellpose, la tarea es distinta (predicción de campos de fuerza frente a delimitación de regiones), por lo que no son intercambiables.
+No se dispone de informacion sobre modelos comparables de terceros en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los mapas de fuerza son predicciones estadísticas, no mediciones físicas: no deben presentarse como sustitutos validados de la TFM en contextos donde la magnitud absoluta de la fuerza sea crítica.
-- Dependencia fuerte de la distribución de entrenamiento: el modelo de célula única requiere seleccionar el sustrato correcto (`fibroblasts_PDMS` y otros), y se desconoce su comportamiento fuera de los tipos celulares, sustratos y condiciones de microscopía vistos en entrenamiento.
-- No se publican métricas de error (MAE, RMSE, correlación espacial) en la model card, lo que impide evaluar su precisión antes de desplegarlo.
-- Sensibilidad a la configuración óptica: cambios en objetivo, iluminación, contraste o formato de adquisición pueden degradar las predicciones; no se documenta ningún protocolo de normalización de imagen.
-- Dos checkpoints separados con dominios no intercambiables: célula única y esferoide no comparten pesos, y la selección incorrecta produce resultados sin significado.
-- Adopción prácticamente nula (0 descargas, 1 like) y proyecto reciente: no hay evidencia de uso independiente ni de replicación por terceros.
-- Licencia MIT, que permite uso comercial y modificación, pero sin garantías del autor; conviene citar la publicación asociada en cualquier uso derivado.
-- No dispone de funcionalidades de modelo de lenguaje: no hay soporte multilingüe, de tool calling, de agentes ni de razonamiento textual, por lo que no debe evaluarse con los criterios habituales de un LLM.
-- No se documentan sesgos del dataset ni su composición demográfica o biológica, lo que impide auditar posibles sesgos por tipo celular o morfología.
+- Modelo especializado exclusivamente en prediccion de tension de traccion desde imagenes de campo claro; no es un modelo de proposito general ni de lenguaje.
+- No se documentan en la model card los sesgos del dataset de entrenamiento ni su composicion, lo que impide evaluar su generalizacion a tipos celulares, microscopios o condiciones de cultivo distintos de los usados en el entrenamiento.
+- Riesgo de predicciones erroneas fuera de la distribucion de entrenamiento (por ejemplo, sustratos con rigideces no representadas o morfologias celulares atipicas); no se reportan metricas de incertidumbre.
+- La variante S2F + substrate requiere conocer o asumir la rigidez del sustrato; un valor incorrecto puede sesgar la prediccion.
+- El baseline U-Net de 11,8 M de parametros se ofrece como referencia, no como sustituto del modelo principal.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; no obstante, al ser un modelo cientifico, su uso en produccion clinica o diagnostica requeriria validacion independiente.
+- El repositorio es grande (3,1 GB) y los checkpoints se distribuyen en formato `.pth`, lo que exige PyTorch para su carga.
+- No hay informacion sobre cuantizacion, lo que limita el despliegue en entornos con restricciones de memoria sin trabajo adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Angione-Lab/Shape2Force
-- Aplicación online (Hugging Face Space): https://huggingface.co/spaces/Angione-Lab/Shape2force
+- Aplicacion online (Hugging Face Spaces): https://huggingface.co/spaces/Angione-Lab/Shape2Force
 - Repositorio GitHub: https://github.com/Angione-Lab/Shape2Force
-- DOI / publicación asociada: https://doi.org/10.5281/zenodo.20759318
-- Badge Zenodo del proyecto: https://zenodo.org/badge/1164156159.svg
-- Publicación citada: Baro, L., Shahhosseini, K., Andrés-Bordería, A., Angione, C., Juanes, M. A. "Shape-to-force (S2F): Predicting Cell Traction Forces from LabelFree Imaging", 2026 (sin URL directa en la información disponible).
+- DOI (Zenodo): https://doi.org/10.5281/zenodo.20759318
+- Badge Zenodo: https://zenodo.org/badge/1164156159.svg

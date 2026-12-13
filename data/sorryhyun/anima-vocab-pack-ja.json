@@ -48,31 +48,5 @@
   "renamed_to": "sorryhyun/anima-vocab-pack-cjk",
   "renamed_at": "2026-11-11T07:34:51.496Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sorryhyun (Ji Seunghyun) - Hugging Face",
-      "url": "https://huggingface.co/sorryhyun/models",
-      "snippet": "AI & ML interests ... Recent Activity ... Organizations sorryhyun &#x27;s models 11 Sort: Recently updated"
-    },
-    {
-      "title": "vocab.json · sorryhyun/anima-tagger at main - Hugging Face",
-      "url": "https://huggingface.co/sorryhyun/anima-tagger/blob/main/vocab.json",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "sorryhyun (Ji Seunghyun) - Hugging Face",
-      "url": "https://huggingface.co/sorryhyun/datasets",
-      "snippet": "random updated a model about 2 months ago published a model about 2 months ago"
-    },
-    {
-      "title": "sorryhyun (Seunghyun Ji) · GitHub",
-      "url": "https://github.com/sorryhyun",
-      "snippet": "August 2026 Created 458 commits in 6 repositories sorryhyun/yaar 292 commits sorryhyun/anima_lora 103 commits sorryhyun/claudeworld-public 53 commits sorryhyun/anime_tools 6 commits sorryhyun/ComfyUI-Spectrum-KSampler 3 commits"
-    },
-    {
-      "title": "sorryhyun/anima-tagger · Hugging Face",
-      "url": "https://huggingface.co/sorryhyun/anima-tagger",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

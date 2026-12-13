@@ -50,31 +50,5 @@
   "renamed_to": "slow-stack/laya-nli-conflict-v8",
   "renamed_at": "2026-11-12T03:29:51.577Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Modusnsus/laya-nli-memory-conflict · Hugging Face",
-      "url": "https://huggingface.co/Modusnsus/laya-nli-memory-conflict",
-      "snippet": "Instructions to use Modusnsus/laya-nli-memory-conflict with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use Modusnsus/laya-nli-memory-conflict with Transformers:"
-    },
-    {
-      "title": "Laya Nli Memory Conflict - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/modusnsus/laya-nli-memory-conflict",
-      "snippet": "Registry entry for model Laya Nli Memory Conflict; source metadata pending."
-    },
-    {
-      "title": "Modusnsus (Modusnsus) - Hugging Face",
-      "url": "https://huggingface.co/Modusnsus/activity/all",
-      "snippet": "Modusnsus/laya-nli-memory-conflict Text Classification • 0.3B•Updated about 4 hours ago published a modelabout 4 hours ago"
-    },
-    {
-      "title": "GitHub - wdobry/laya-playground: A website, two games, a benchmark and ...",
-      "url": "https://github.com/wdobry/laya-playground",
-      "snippet": "A website, two games, a benchmark and an agent skill for Laya, the open-source decision model. Runs on your machine. - wdobry/laya-playground"
-    },
-    {
-      "title": "Laya — 33ms Multilingual System 1 Decision Engine",
-      "url": "https://laya.convaiinnovations.com/",
-      "snippet": "I Built Non-Autoregressive Decision Models with RL a Year Ago. Then a Frontier Lab Called It a \"Breakthrough\". From our March 2025 arXiv paper on sequence conversion trajectories to Laya: a sub-35ms open-weight System 1 decision engine with RLCD, multilingual routing across 100+ languages, and state-of-the-art calibration."
-    }
-  ]
+  "sources": []
 }

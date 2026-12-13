@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Seigenki - Renderoverse LoRA es un adaptador de tipo LoRA para modelos de difusion text-to-image, desarrollado por NSFWstudio y distribuido en un espejo mantenido por el usuario zuraxe en Hugging Face. Su funcion es incorporar el personaje Seigenki, procedente de la franquicia *Urotsukidoji: Legend of the Overfiend*, al repertorio de un checkpoint base SDXL, concretamente AnyIllustrious XL v0.1.1 con prediccion epsilon. No es un modelo autonomo: requiere cargarse sobre un checkpoint SDXL/Illustrious compatible.
+Seigenki - Renderoverse es un adaptador LoRA de personaje para modelos de difusion SDXL, distribuido por el autor zuraxe como espejo del lanzamiento original de NSFWstudio publicado en Renderoverse. El adaptador reproduce al personaje Seigenki de la franquicia Urotsukidoji: Legend of the Overfiend y se entrena sobre la base AnyIllustrious XL v0.1.1, una variante de SDXL con parametrizacion epsilon. No es un checkpoint autonomo: requiere un modelo SDXL compatible para generar imagenes.
 
-El artefacto pesa 185.720.200 bytes (aproximadamente 0,2 GB) en formato safetensors y expone dos tokens de activacion en el prompt: `seigenki_renderoverse` para el personaje y `Seigenkioutfit` para el vestuario. Su relevancia es acotada: se trata de un adaptador de personaje para la comunidad de generacion de imagenes con ComfyUI y ecosistema SDXL, no de un modelo de proposito general. La licencia declarada es MIT, aunque esa licencia no cubre derechos sobre el personaje ni marcas de terceros.
+El modelo resuelve un problema acotado y muy especifico: la consistencia visual de un personaje concreto en pipelines de generacion texto-a-imagen. Frente a prompts descriptivos largos, un LoRA de personaje fija rasgos faciales, proporciones y vestuario con un token dedicado, lo que reduce la varianza entre generaciones y simplifica el encadenado de prompts. Su relevancia practica es limitada al nicho de ilustracion de personajes sobre SDXL y no cubre tareas de lenguaje, razonamiento ni codigo.
 
-No se dispone de informacion sobre volumen de entrenamiento, dataset, hiperparametros ni evaluaciones de calidad. El repositorio esta marcado como no apto para todas las audiencias debido a que el conjunto de imagenes de entrenamiento incluye material sin ropa.
+El repositorio pesa 0,2 GB y contiene un unico fichero safetensors de 185.720.200 bytes (unos 177 MB) con SHA-256 documentado. La licencia declarada es MIT, aunque el propio autor advierte que no otorga derechos sobre personajes, nombres o marcas de terceros. El repositorio esta marcado como no apto para todas las audiencias por el contenido de las imagenes de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre difusion SDXL / Illustrious |
-| Parametros totales | no disponible (adaptador de 185.720.200 bytes) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre SDXL / AnyIllustrious XL v0.1.1 |
+| Parametros totales | no disponible (adaptador; el fichero pesa 185.720.200 bytes) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image) |
-| Tipos de cuantizacion | no disponible; el peso se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | no disponible (los prompts dependen del text encoder del checkpoint base) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen); resolucion nativa SDXL de 1024x1024 |
+| Tipos de cuantizacion | no disponible; se distribuye en safetensors, sin variantes GGUF ni fp8 publicadas |
+| Idiomas soportados | no disponible (los prompts se procesan con el text encoder del checkpoint base) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El archivo es un adaptador LoRA que se inyecta en las capas de atencion y proyeccion de un UNet SDXL. La metadata embebida identifica como base AnyIllustrious XL v0.1.1 con parametrizacion epsilon, lo que lo hace compatible con la familia Illustrious XL y, en general, con checkpoints SDXL que compartan esa configuracion de prediccion. El tamano de 185,7 MB es coherente con un adaptador de rango bajo entrenado sobre un UNet SDXL, no con un fine-tuning completo.
+El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango inyectadas en las capas del UNet de un modelo de difusion SDXL. Los metadatos embebidos identifican la base de entrenamiento como AnyIllustrious XL v0.1.1 con prediccion epsilon, una familia derivada de SDXL orientada a ilustracion. El adaptador se activa con los tokens `seigenki_renderoverse` para el personaje y `Seigenkioutfit` para el vestuario, y se carga mediante un nodo Load LoRA en ComfyUI o el mecanismo equivalente de otras interfaces.
 
-No se ha publicado informacion sobre el numero de imagenes de entrenamiento, la resolucion de las mismas, el numero de pasos, el learning rate, el rango del LoRA ni si se aplicaron tecnicas de regularizacion o captioning por tags. La model card solo indica que el conjunto de entrenamiento combina imagenes vestidas y sin ropa del personaje. Tampoco hay datos sobre el proceso de curacion del dataset ni sobre evaluaciones comparativas frente a otros LoRA del mismo personaje.
+No se dispone de informacion sobre el numero de imagenes de entrenamiento, la composicion del dataset, el numero de pasos, la tasa de aprendizaje ni si se aplicaron tecnicas de regularizacion como captions por clase o balanceo de conceptos. La model card unicamente indica que el conjunto de entrenamiento incluye imagenes vestidas y desnudas, motivo por el que el repositorio se marca como no apto para todas las audiencias. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal u otras), algo coherente con la naturaleza de un adaptador de personaje.
 
 ## Capacidades
 
-- Generacion de imagenes del personaje Seigenki mediante el token `seigenki_renderoverse` en el prompt.
-- Control del vestuario del personaje mediante el token `Seigenkioutfit`.
-- Integracion como adaptador en pipelines SDXL/Illustrious con pesos ajustables de fuerza (strength).
-- Compatibilidad con ComfyUI mediante el nodo Load LoRA y con otras interfaces que acepten safetensors SDXL.
-- Capacidad de mezclarse con otros LoRA siempre que el checkpoint base y el orden de carga sean compatibles.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio: es exclusivamente text-to-image.
-- El multilingue depende del text encoder del checkpoint base, no del adaptador.
+- Generacion de imagenes de un personaje concreto (Seigenki) sobre checkpoints SDXL compatibles, con tokens dedicados para identidad y vestuario.
+- Control de consistencia de personaje entre generaciones mediante el token `seigenki_renderoverse`, y de indumentaria mediante `Seigenkioutfit`.
+- Composicion con otros LoRA y con el checkpoint base, ya que el adaptador se aplica como capa adicional y admite ajuste de fuerza (strength) por nodo.
+- Integracion en flujos de trabajo de ComfyUI mediante el nodo Load LoRA, y en otras interfaces que acepten safetensors de difusion.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de codigo.
+- No soporta texto, audio ni vision como tareas de entrada-salida; su unica modalidad es texto-a-imagen.
+- Capacidades multilingues: no disponibles de forma declarada; dependen del text encoder del checkpoint base.
 
 ## Casos de uso
 
-- Ilustracion de fan art: generar imagenes del personaje en distintas poses y escenas cargando el LoRA sobre AnyIllustrious XL v0.1.1 y usando el token `seigenki_renderoverse` junto con descriptores de escena.
-- Creacion de hojas de personaje: producir variaciones controladas del vestuario activando `Seigenkioutfit` con distintas fuerzas para explorar disenos alternativos.
-- Prototipado de narrativa visual: generar paneles secuenciales para storyboards no comerciales de proyectos derivados de la franquicia, ajustando la semilla para mantener consistencia.
-- Pruebas de pipelines de difusion: usar el adaptador como caso de prueba para validar la carga de LoRA externos, la gestion de metadata embebida y la compatibilidad con checkpoints epsilon en ComfyUI.
-- Experimentacion con merges de LoRA: combinar el adaptador con otros LoRA de estilo para evaluar como interactua el token de personaje con estilos globales, ajustando pesos por separado.
-- Investigacion sobre sesgos y contenido: analizar como un adaptador entrenado con imagenes parcialmente sin ropa afecta a la distribucion de salidas del checkpoint base en prompts neutros, con fines de auditoria.
+- Ilustracion de personaje en produccion editorial: el LoRA fija el diseno de Seigenki con un token corto, lo que permite generar variaciones de pose y encuadre manteniendo el reconocimiento del personaje en una serie de ilustraciones.
+- Creacion de hojas de personaje y referencias visuales: combinado con prompts de vista frontal, lateral y trasera, el adaptador ayuda a mantener proporciones y vestuario coherentes entre vistas.
+- Integracion en pipelines de ComfyUI para generacion por lotes: al ser un safetensors de 177 MB, se carga rapidamente y puede encadenarse con nodos de upscale, ControlNet o inpainting sobre la misma base SDXL.
+- Prototipado de fan art y contenido derivado: util para artistas que necesitan explorar variaciones de un personaje concreto sin reescribir descripciones largas en cada prompt.
+- Pruebas de compatibilidad de LoRA entre checkpoints: sirve como caso de estudio para medir como varia un adaptador de personaje al cambiar de checkpoint SDXL o de fuerza de aplicacion.
+- Experimentacion academica sobre sesgos y contenido: el repositorio documenta imagenes vestidas y desnudas, lo que lo convierte en un ejemplo util para estudiar el filtrado y las salvaguardas en pipelines de difusion.
+- Generacion de material para modding o juegos: el adaptador puede alimentar flujos de textura o retrato de personaje en proyectos no comerciales, siempre que se respete la licencia y los derechos de terceros.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible. La mo
 
 ## Requisitos de hardware
 
-- VRAM estimada: la del checkpoint base SDXL, tipicamente entre 6 y 10 GB en fp16 con optimizaciones, mas un incremento marginal por el adaptador (menos de 1 GB adicional).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para lotes grandes; cualquier GPU con 8 GB o mas puede ejecutar SDXL con atencion eficiente y offloading.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando fp16 y tecnicas de ahorro de memoria; en 6 GB requiere cuantizacion del base o descarga parcial a CPU.
-- Opciones de despliegue: ComfyUI (nodo Load LoRA), Automatic1111/Forge, Diffusers con `load_lora_weights`, InvokeAI y otros frontends compatibles con safetensors SDXL.
-- Latencia y throughput: no disponibles; dependen del checkpoint base, la GPU, la resolucion y el numero de pasos.
+- VRAM estimada para inferencia: el adaptador anade unos 177 MB a la huella del checkpoint base. Un SDXL en fp16 requiere del orden de 8-10 GB de VRAM para generar a 1024x1024, y en fp8 o con offloading puede bajar a 6-8 GB.
+- GPU recomendadas: NVIDIA RTX 4090, RTX 3090, A100 o H100 para generacion por lotes y resoluciones altas; RTX 3060 de 12 GB o superior para uso individual a 1024x1024.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas aplicando fp8, VAE tiling o atencion eficiente; con 6 GB es posible con offloading parcial y mayor latencia.
+- Opciones de despliegue: ComfyUI (nodo Load LoRA), Automatic1111/Forge, Diffusers con `load_lora_weights`, y servidores de inferencia basados en Diffusers. No hay soporte documentado para llama.cpp, Ollama, vLLM ni TGI, que no estan orientados a difusion.
+- Latencia y throughput estimados: no disponibles. Dependen del checkpoint base, la GPU, los pasos de muestreo y el sampler; no se han publicado mediciones para este adaptador.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Base | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| seigenki-renderoverse-illustrious-lora | LoRA de personaje | AnyIllustrious XL v0.1.1 / SDXL epsilon | no disponible (185,7 MB) | no aplica | MIT | Hugging Face (espejo) |
-| LoRA de personaje SDXL genericos | LoRA de personaje | SDXL 1.0 | variable, tipicamente 50-200 MB | no aplica | variable | Civitai, Hugging Face |
-| Checkpoint Illustrious XL | Modelo completo | SDXL | no disponible | no aplica | variable | Hugging Face, Civitai |
+| Seigenki - Renderoverse (este) | LoRA de personaje | AnyIllustrious XL v0.1.1 / SDXL | no disponible (177 MB) | no aplica | MIT | Hugging Face y Renderoverse |
+| LoRA de personaje SDXL generico | LoRA de personaje | SDXL | variable, tipicamente 50-200 MB | no aplica | variable | Civitai, Hugging Face |
+| Checkpoint SDXL completo | Modelo base texto-a-imagen | SDXL | ~2.600 M en UNet | no aplica (77 tokens de prompt) | CreativeML Open RAIL++-M | Hugging Face, Stability AI |
 
-No se dispone de datos de rendimiento ni de evaluaciones que permitan una comparacion cuantitativa con alternativas.
+La comparacion directa con otros LoRA de personaje no es posible con datos publicos: no se dispone de benchmarks ni de evaluaciones de similitud para este adaptador. Frente a un checkpoint SDXL completo, la diferencia practica es que el LoRA no genera por si solo y necesita un modelo base, pero ocupa dos ordenes de magnitud menos de almacenamiento y se combina con otros adaptadores.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin un checkpoint SDXL/Illustrious compatible no produce resultados utiles.
-- La calidad y el parecido del personaje dependen del checkpoint base, del prompt y del valor de strength; no hay evaluacion publicada.
-- El repositorio esta marcado como no apto para todas las audiencias por el contenido del dataset de entrenamiento.
-- La licencia MIT cubre el artefacto, pero no otorga derechos sobre el personaje Seigenki, *Urotsukidoji* ni marcas asociadas; el uso comercial del personaje requiere autorizacion de los titulares.
-- Riesgo de sobreajuste al estilo del dataset de entrenamiento y de reproduccion de sesgos presentes en el material original.
-- No se documentan limitaciones idiomaticas ni de longitud de prompt mas alla de las del text encoder del base.
-- El espejo no garantiza actualizaciones ni soporte del autor original; conviene verificar el SHA-256 al descargar.
-- Puede generar contenido no deseado en prompts ambiguos; se recomienda filtrado posterior en produccion.
+- No es un modelo autonomo: sin un checkpoint SDXL compatible no produce imagenes. La base declarada es AnyIllustrious XL v0.1.1; otros checkpoints pueden degradar la similitud del personaje.
+- Resultados dependientes del prompt, la fuerza del LoRA y el sampler; la model card no aporta ajustes recomendados ni ejemplos de generacion propios.
+- Contenido no apto para todas las audiencias: los metadatos describen imagenes de entrenamiento vestidas y desnudas, por lo que el adaptador puede reproducir contenido explicito.
+- Riesgo de sobreajuste al estilo y al vestuario del dataset original, con posible perdida de variedad en poses o expresiones no representadas.
+- La licencia MIT cubre el artefacto, pero no concede derechos sobre el personaje, el nombre ni las marcas de Urotsukidoji; el uso comercial del personaje requiere autorizacion de los titulares.
+- Ausencia de evaluacion de sesgos: no se documentan sesgos demograficos ni de representacion, algo habitual en LoRA de personaje de nicho.
+- Riesgo de alucinacion visual: el adaptador puede inventar detalles del diseno del personaje no presentes en el material de entrenamiento.
+- Sin garantias de mantenimiento: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el espejo no incluye soporte del autor original.
+- Idiomas no declarados: la calidad con prompts en castellano depende del text encoder del checkpoint base y no esta verificada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zuraxe/seigenki-renderoverse-illustrious-lora
 - Listado original en Renderoverse: https://renderoverse.com/model/seigenki-urotsukidoji-legend-of-the-overfiend
-- Renderoverse (sitio del distribuidor): https://renderoverse.com/
+- Sitio de Renderoverse: https://renderoverse.com/

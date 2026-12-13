@@ -2,123 +2,110 @@
 
 ## Resumen
 
-Thalovant-wakeword es un detector de palabra de activación (wake word) para el término "Thalovant", desarrollado por thalovant para el asistente de voz OpenVoiceOS y su satélite Thalovant. No es un modelo de lenguaje generativo, sino una cabeza de clasificación de audio de 0,9 MB en formato ONNX, entrenada con la herramienta wakeforge sobre las características de streaming del extractor TigreGotico/wakehubert-tiny en cuantización int8. Sustituye a openWakeWord en el ecosistema OVOS mediante el plugin ovos-ww-plugin-wakeforge.
+Thalovant-wakeword es un modelo de deteccion de palabra de activacion (wake word) para el termino "Thalovant", desarrollado por Thalovant para su satelite de voz, sus aplicaciones moviles y el ecosistema OpenVoiceOS. No es un modelo de lenguaje generativo: es un clasificador de audio que recibe flujos de caracteristicas acusticas y emite una puntuacion de deteccion. Su interes reside en que resuelve un problema practico de ingenieria: la deteccion fiable de una palabra clave en condiciones acusticas adversas (voz baja, lejania, ruido de fondo) con latencia muy reducida y una tasa de falsos positivos controlada.
 
-El modelo resuelve un problema muy concreto: la detección fiable y de baja latencia de una palabra clave en audio continuo, multilingüe y con múltiples acentos. Admite las pronunciaciones del término en francés, inglés, español, italiano, alemán, neerlandés, polaco, portugués y rumano, y se ha entrenado con voces sintéticas y conversiones de voz sobre hablantes reales.
+Tecnicamente, el paquete v7 consta de dos grafos ONNX. El primero, `thalovant.onnx` (2,2 MB), agrega cinco cabeceras GRU con estado que comparten la misma entrada de caracteristicas y promedian sus logits calibrados. El segundo, `wakehubert_int8_stream_gain.onnx` (1,4 MB), es una compilacion en int8 del grafo de streaming de TigreGotico/wakehubert-tiny con una etapa de ganancia de entrada que normaliza el volumen de las voces bajas sin alterar el audio ya suficientemente alto.
 
-Es relevante por su enfoque de ingeniería orientado a producción: umbral calibrado sobre horas de audio de desarrollo, evaluación con conjuntos retenidos por hablante o por voz, y métricas explícitas de falsos positivos por hora, recall y latencia. Todo el pipeline es ligero (5,1 ms de CPU por segundo de audio) y desplegable en dispositivos de bajos recursos.
+La relevancia de esta version (v7) frente a la anterior (v5) esta en la mejora del recall en audio debil: segun la model card, pasa del 63 % al 98 % en un hablante a -48 dBFS y del 31 % al 99,6 % en susurros sinteticos a -50 dBFS, manteniendo los falsos positivos en 0,10 por hora sobre 271 horas de audio negativo. La licencia es propietaria y restringe el uso comercial y la redistribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de clasificación de audio: dos cabezas GRU promediadas sobre características de wakehubert-tiny (int8) |
-| Parametros totales | no disponible (pesos ONNX de 0,9 MB) |
+| Arquitectura | Cinco cabeceras GRU con estado, promediadas en un unico grafo ONNX; featurizer derivado de wakehubert-tiny en int8 con ganancia de entrada |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación por ventanas de audio; puntuación cada 80 ms con debounce de 2 s) |
-| Tipos de cuantizacion | int8 (extractor de características); pesos del modelo en ONNX |
+| Longitud de contexto | no disponible (procesa bloques de caracteristicas de 80 ms en streaming) |
+| Tipos de cuantizacion | int8 en el featurizer (`wakehubert_int8_stream_gain.onnx`); el grafo de cabeceras se distribuye en ONNX sin cuantizacion declarada |
 | Idiomas soportados | fr, en, es, pt, it, de, nl, pl, ro |
-| Licencia | Apache 2.0 |
+| Licencia | Thalovant Wake Word Licence 1.0 (propietaria; solo uso personal no comercial, sin redistribucion) |
 | Formato de pesos | ONNX |
+| Tamano de los ficheros | 2,2 MB (`thalovant.onnx`) y 1,4 MB (`wakehubert_int8_stream_gain.onnx`) |
+| Umbral por defecto | 0,5 |
+| Latencia mediana (fin de palabra a deteccion) | 14 ms |
+| Tasa de falsos positivos (umbral 0,5) | 0,10 por hora sobre 271 h de audio negativo |
+| Modelo base | TigreGotico/wakehubert-tiny |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cabeza de clasificación binaria compuesta por dos cabezas GRU, entrenadas por separado (con y sin clips de conversión de voz) y posteriormente promediadas. La salida promediada se calibra para que la puntuación sea interpretable como probabilidad. Opera sobre las características de streaming extraídas por TigreGotico/wakehubert-tiny en int8, y los metadatos del propio modelo ONNX indican al plugin qué extractor de características debe descargar y con qué revisión fijada, además del umbral por defecto.
+El modelo es un detector de palabra clave basado en HuBERT. La cadena de procesamiento consta de un featurizer (la compilacion int8 de wakehubert-tiny, con licencia Apache-2.0 en su origen) que transforma el audio en flujos de caracteristicas, y de cinco cabeceras GRU con estado que consumen cada bloque de 80 ms una sola vez y mantienen su propia memoria del flujo. La puntuacion final es la media de los cinco logits calibrados. El caracter stateful permite que el satelite reinicie la memoria con dos segundos de silencio al arrancar y tras cada respuesta, de modo que la palabra se detecta de inmediato.
 
-El entrenamiento usó 10.152 clips positivos sintéticos de 2.813 voces que superaron un filtro fonético, procedentes de OmniVoice (incluidas voces infantiles), edge-tts, Piper, Kokoro/StyleTTS2, PocketTTS, Supertonic, Magpie y Google, además de conversiones de voz Chatterbox sobre hablantes de MLS y LibriSpeech. Los negativos incluyen habla de MLS y LibriSpeech (CC BY 4.0), AudioSet (CC BY 4.0) y respuestas de sala del MIT IR survey. Se añadieron negativos duros: truncamientos (Thalo, Talo, Lovant) y palabras y frases fóneticamente similares en siete idiomas. La época de cada cabeza se seleccionó sobre el conjunto de desarrollo. La versión v2 corrige el problema de v1, cuyos negativos duros incluían imitaciones inventadas de la palabra que provocaban el rechazo de acentos completos.
+La innovacion principal de v7 es la ganancia de entrada situada delante del featurizer. Esta etapa solo amplifica audio: una voz baja se acerca al nivel para el que se calibro el featurizer y el audio ya suficientemente alto pasa sin modificar, bit a bit. Segun la model card, el entrenamiento se realizo detras de esa ganancia, con palabras de activacion susurradas y palabras dichas en habitaciones silenciosas, lo que explica la mejora de recall en condiciones de baja relacion senal-ruido. No se especifican en la informacion disponible el numero de tokens de audio, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un clasificador de este tipo).
 
 ## Capacidades
 
-- Detección de la palabra de activación "Thalovant" en audio continuo, con puntuación cada 80 ms y debounce de 2 s.
-- Soporte de múltiples pronunciaciones por idioma: francés "ta-lo-VAN", español, italiano, alemán, neerlandés, polaco y portugués "ta-lo-VANT", inglés "THAL-o-vant" o "TAL-uh-vunt".
-- Clasificación de audio (pipeline audio-classification) con salida calibrada como probabilidad.
-- Integración nativa con OpenVoiceOS mediante ovos-ww-plugin-wakeforge (>= 0.18.0a1) y con el satélite thalovant-voice (>= 0.10.0).
-- Umbral configurable por el usuario para ajustar el compromiso entre falsos positivos y recall.
-- Inferencia de bajos requisitos: 5,1 ms de CPU por segundo de audio.
-- No soporta tool calling, agentes, generación de texto, visión ni razonamiento; es exclusivamente un detector de keyword spotting.
+- Deteccion de la palabra de activacion "Thalovant" en audio en streaming, con variantes de pronunciacion entrenadas por idioma: "ta-lo-VAN" en frances, "ta-lo-VANT" en espanol, italiano, aleman, neerlandes, polaco y portugues, y "THAL-o-vant" o "TAL-uh-vunt" en ingles.
+- Clasificacion de audio binaria (palabra detectada / no detectada) con umbral configurable, por defecto 0,5.
+- Procesamiento stateful por bloques de 80 ms, adecuado para flujos continuos de microfono.
+- Robustez frente a voz baja, lejania del microfono, ruido de fondo a 0 dB SNR y susurros.
+- Latencia mediana de 14 ms desde el final de la palabra hasta la deteccion.
+- Multilingue en nueve idiomas: frances, ingles, espanol, portugues, italiano, aleman, neerlandes, polaco y rumano.
+- Integracion con el satelite thalovant-voice (desde 0.12.53) y con el plugin ovos-ww-plugin-wakeforge de OpenVoiceOS (solo cabeceras de ventana hasta la version 0.18.0a1).
+- No soporta generacion de texto, razonamiento, codigo, vision, tool calling ni agentes; es exclusivamente un clasificador de audio.
 
 ## Casos de uso
 
-- Asistente de voz doméstico con OpenVoiceOS: el modelo se carga como hotword en mycroft.conf y sustituye a openWakeWord; su bajo coste de CPU (5,1 ms por segundo de audio) permite ejecutarlo de forma continua en una Raspberry Pi o un mini-PC sin afectar al resto del sistema.
-- Satélite de voz dedicado (Thalovant satellite): se configura la ruta al archivo ONNX en el bloque wake del YAML del satélite, con detección en el propio dispositivo antes de enviar audio a la nube.
-- Activación multilingüe en entornos mixtos: al aceptar las pronunciaciones en nueve idiomas, un mismo dispositivo puede usarse en hogares donde conviven francés, español, inglés o portugués sin reentrenar el detector.
-- Despliegue en hardware embebido: el tamaño de 0,9 MB y el formato ONNX permiten incluirlo en imágenes de firmware o contenedores mínimos, con descarga única a ~/.local/share/wakeforge/thalovant.onnx.
-- Sistemas de activación con requisitos estrictos de falsos positivos: el umbral por defecto de 0,704 ofrece 0,41 falsos despertares por hora sobre 70,4 h de habla continua de hablantes no vistos; umbrales más altos (0,830) reducen la tasa a 0,24/h a costa de recall.
-- Evaluación y ajuste por parte de integradores: los informes eval.json y plugin_validation.json permiten reproducir las métricas y recalibrar el umbral para un dominio acústico concreto (por ejemplo, una sala ruidosa o un micrófono de array).
-- Investigación en keyword spotting: sirve como referencia reproducible de un pipeline wakeforge completo (extractor HuBERT tiny int8 + cabezas GRU + calibración) para comparar con openWakeWord u otros detectores.
+- Activacion por voz de un asistente domotico: el modelo escucha el flujo del microfono y detecta "Thalovant" con 14 ms de latencia mediana, lo que permite que el asistente empiece a grabar la consulta casi sin pausa perceptible. Es adecuado por su bajo consumo (2,2 MB + 1,4 MB) y su tasa de falsos positivos de 0,10 por hora.
+- Satelites de voz en entornos con television o musica de fondo: con 0,10 falsos positivos por hora en 271 h de audio negativo y 0,14/h en las 73 h mas cercanas a un salon con television, el detector evita activaciones no deseadas en escenarios de ruido domestico.
+- Deteccion en habitaciones grandes o con el hablante lejos del microfono: el recall del 89 % en "el lado opuesto de una habitacion real" lo hace util para satelites montados en pared o techo, donde el usuario habla a varios metros.
+- Uso en dispositivos de bajo consumo: los dos grafos ONNX suman 3,6 MB y el featurizer esta cuantizado a int8, lo que permite ejecucion en movil y en hardware embebido sin GPU dedicada.
+- Aplicaciones moviles Android e iOS: las versiones 1.0.10 (Android) y 1.0.9 (iPhone) empaquetan ambos ficheros, de modo que el modelo puede integrarse en apps que necesiten activacion por voz en segundo plano.
+- Asistentes multilingues en Europa: al cubrir nueve idiomas con pronunciaciones entrenadas, un mismo binario sirve para satelites desplegados en Francia, Espana, Italia, Alemania, Paises Bajos, Polonia, Portugal y Rumania sin reentrenamiento por idioma.
+- Evaluacion y prototipado de sistemas de wake word en OpenVoiceOS: mediante `ovos-ww-plugin-wakeforge` y la configuracion de `mycroft.conf` documentada, se puede probar el detector en un asistente OVOS existente, aunque la version publicada del plugin solo carga cabeceras de ventana y requiere apuntar a v3.
 
 ## Benchmarks y rendimiento
 
-Todas las cifras proceden de audio no visto en entrenamiento, retenido por hablante o por voz, según la model card.
+La model card proporciona una comparacion directa entre v5 y v7 sobre el mismo audio reservado, cada version en su umbral por defecto:
 
-Falsos despertares a umbral por defecto (0,704) sobre 70,4 h de habla continua de hablantes no vistos (MLS, LibriSpeech) más AudioSet; puntuación cada 80 ms con debounce de 2 s:
-
-| Idioma | Horas | Falsos despertares/h |
+| Metrica | v5 | v7 |
 |---|---|---|
-| de | 14,3 | 0,28 |
-| en (limpio) | 5,4 | 0,19 |
-| en (otro) | 5,3 | 1,12 |
-| es | 10,0 | 0,30 |
-| fr | 10,1 | 0,20 |
-| it | 5,3 | 0,76 |
-| nl | 12,8 | 0,24 |
-| pl | 2,1 | 0,93 |
-| pt | 3,7 | 0,80 |
-| AudioSet | 1,4 | 0,73 |
-| **Global** | **70,4** | **0,41** |
+| Palabras encontradas, media de 18 condiciones | 81,4 % | 91,0 % |
+| Hablante a -48 dBFS | 63 % | 98 % |
+| Lado opuesto de una habitacion real | 71 % | 89 % |
+| Ruido a 0 dB SNR | 70 % | 81 % |
+| Palabra aislada a -50 dBFS | 71,6 % | 99,2 % |
+| Palabra aislada a -62 dBFS | 26,8 % | 97,7 % |
+| Susurros sinteticos a -50 dBFS | 31,0 % | 99,6 % |
+| Falsos positivos por hora (271 h) | 0,12 | 0,10 |
+| Latencia mediana fin de palabra a deteccion | 46 ms | 14 ms |
 
-Recall a umbral por defecto (clips reproducidos tras 3 s de silencio o tras 3 s de habla de otras personas; solo se cuentan clips confirmados por un modelo de fonemas):
-
-| Conjunto de prueba | Tras silencio | Tras habla |
-|---|---|---|
-| 15 voces edge-tts excluidas del entrenamiento (fr-CA, fr-CH, en ×6, es-MX, es-AR, pt-BR, it, de ×2, nl) | 97 % | 86 % |
-| 324 clips OmniVoice de hablantes nunca entrenados | 98 % | 90 % |
-| 461 clips con conversión de voz sobre hablantes reales MLS/LibriSpeech no vistos | 95 % | 89 % |
-
-Otras métricas reportadas:
-
-- Falsos positivos en palabras similares: acepta el 3,3 % de 302 clips retenidos tras silencio y el 2,3 % tras habla; todos corresponden a "Gallivant", "Tell of a van", "Thalova" francés o "T'as la vente". Palabras comunes como Relevant, Tolerant, Elephant, Talent, Levante, "le vent" y "tal vez" nunca se aceptan.
-- Latencia: mediana de 10 ms antes del final del sonido final de la palabra, y 118 ms después en p90. A través del plugin con trozos de 2048 muestras de OVOS, la mediana es de 76 ms después del final.
-- Dentro de OVOS: con 30 minutos de habla, ruido y silencio mezclados, a trozos de 1280, 1600, 2048 y 4096 muestras, detectó 131-132 de 164 palabras de activación (colocadas sin pausa posterior), aceptó 2 de 79 casi-aciertos y no se activó con nada más.
-
-No se han publicado comparaciones directas con openWakeWord u otros detectores en la información disponible.
+Ademas, la model card indica que sin el featurizer con ganancia el modelo sigue superando a v5 pero pierde palabras bajas: 89,9 % en las 18 condiciones (frente a 91,0 %) y 83 % en hablante a -48 dBFS (frente a 98 %). No se han publicado resultados de benchmarks estandar de clasificacion de audio (por ejemplo, F1 sobre Speech Commands) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es una cabeza ONNX de 0,9 MB que se ejecuta en CPU. El extractor wakehubert-tiny int8 añade una huella mínima no cuantificada en la información disponible.
-- GPU: no es necesaria. Cualquier CPU moderna sirve; el coste medido es de 5,1 ms de CPU por segundo de audio.
-- Cabe en cualquier dispositivo consumer, incluidas Raspberry Pi y placas SBC de gama baja.
-- Despliegue: plugin ovos-ww-plugin-wakeforge (>= 0.18.0a1) en OpenVoiceOS, o carga directa del ONNX en el satélite thalovant-voice (>= 0.10.0). Descarga con hf download thalovant/thalovant-wakeword thalovant.onnx --revision v2 --local-dir ~/.local/share/wakeforge.
-- Latencia: mediana de 10 ms antes del final del sonido final de la palabra; 118 ms después en p90; 76 ms de mediana a través del plugin con trozos de 2048 muestras.
-- Throughput: no disponible de forma explícita; el coste de 5,1 ms de CPU por segundo de audio implica un factor de tiempo real superior a 190× en una sola CPU.
+- VRAM estimada: no aplica en el sentido habitual; los dos grafos ONNX suman 3,6 MB y pueden ejecutarse en CPU.
+- GPU recomendadas: no se especifican; por tamano y latencia (14 ms medianos), la inferencia en CPU es suficiente para un flujo de audio en tiempo real.
+- Cabe en cualquier GPU de consumo y en hardware embebido; el featurizer esta cuantizado a int8.
+- Opciones de despliegue: ONNX Runtime (formato nativo del modelo), integracion con thalovant-voice 0.12.53 o superior y con el plugin `ovos-ww-plugin-wakeforge` de OpenVoiceOS (solo cabeceras de ventana en la version publicada).
+- Latencia y throughput: latencia mediana de 14 ms desde el final de la palabra hasta la deteccion; no se publican cifras de throughput en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Idiomas | Licencia | Formato | Métricas publicadas |
-|---|---|---|---|---|---|---|
-| thalovant/thalovant-wakeword | Cabeza GRU sobre wakehubert-tiny int8 | 0,9 MB | 9 | Apache 2.0 | ONNX | 0,41 falsos/h; recall 86-98 % |
-| openWakeWord | Detector de wake word (referencia del ecosistema OVOS) | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
-| TigreGotico/wakehubert-tiny | Extractor de características base | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| thalovant/thalovant-wakeword (v7) | 3,6 MB en dos grafos ONNX | bloques de 80 ms en streaming | 91,0 % de recall medio en 18 condiciones; 0,10 falsos/h | Thalovant Wake Word Licence 1.0 (no comercial, sin redistribucion) | Hugging Face |
+| TigreGotico/wakehubert-tiny | no disponible (modelo base del featurizer) | no disponible | no disponible en la informacion proporcionada | Apache-2.0 | Hugging Face |
+| thalovant/thalovant-wakeword (v3) | no disponible | cabeceras de ventana | no disponible | Thalovant Wake Word Licence 1.0 | Hugging Face (tag `v3`) |
+| thalovant/thalovant-wakeword (v5) | no disponible | cabeceras de ventana | 81,4 % de recall medio; 0,12 falsos/h | Thalovant Wake Word Licence 1.0 | no disponible en `main` |
 
-La comparación con openWakeWord no puede cuantificarse porque la información disponible no incluye sus métricas ni especificaciones. La ventaja documentada de thalovant-wakeword frente a openWakeWord en OVOS es la integración mediante el plugin wakeforge y la calibración explícita del umbral con métricas publicadas.
+No se dispone de datos sobre otros detectores de wake word comparables (por ejemplo, Porcupine o Snowboy) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un detector de palabra clave, no un modelo de lenguaje: no genera texto, no razona y no admite tool calling ni agentes.
-- La tasa de falsos positivos varía mucho por idioma: 1,12/h en inglés no limpio, 0,93/h en polaco y 0,80/h en portugués, frente a 0,19/h en inglés limpio. En dominios con mucho ruido o acentos no cubiertos puede degradarse.
-- El recall tras habla de otras personas baja al 86 % en las voces edge-tts retenidas, frente al 97 % tras silencio; en entornos con conversación solapada la detección es menos fiable.
-- Acepta un 3,3 % de casi-aciertos tras silencio ("Gallivant", "Tell of a van", "Thalova", "T'as la vente"), lo que puede provocar activaciones no deseadas en conversaciones que contengan esas frases.
-- La versión v1 rechazaba acentos completos por negativos duros mal diseñados; debe usarse la etiqueta v2 (main) y no v1 en producción.
-- El umbral por defecto (0,704) está calibrado sobre 26,4 h de habla de desarrollo; para dominios acústicos distintos conviene recalibrarlo con audio propio.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda conservar los avisos de licencia y verificar las licencias de los datos de entrenamiento subyacentes (MLS, LibriSpeech y AudioSet son CC BY 4.0).
-- Depende de un extractor de características externo (wakehubert-tiny) que el plugin descarga en una revisión fijada; cambios en ese extractor podrían afectar al comportamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; no hay evidencia de adopción en producción más allá de las pruebas del autor.
+- Licencia propietaria: la Thalovant Wake Word Licence 1.0 permite descargar y ejecutar el modelo solo para uso personal y no comercial; prohibe expresamente el uso comercial y la redistribucion (re-subida, espejo, alojamiento o empaquetado en otro software o dispositivo) sin permiso escrito de Thalovant.
+- El modelo esta entrenado exclusivamente para la palabra "Thalovant"; no detecta otras palabras clave ni admite personalizacion sin reentrenamiento.
+- La deteccion depende del featurizer con ganancia para alcanzar su recall maximo; sin el, el recall en hablante a -48 dBFS cae del 98 % al 83 %.
+- La model card advierte de que los susurros de la evaluacion son sinteticos; el rendimiento con susurros reales puede diferir.
+- Riesgo de falsos positivos en entornos con television o peliculas: 0,14 por hora en las 73 h de audio mas cercanas a un salon con television, superior a la media global de 0,10.
+- Compatibilidad limitada: el plugin publicado de OpenVoiceOS solo carga cabeceras de ventana y requiere apuntar a v3; los satelites anteriores a 0.12.6 no pueden cargar cabeceras con estado.
+- No se documentan sesgos demograficos, de acento o de genero en la informacion disponible; el rendimiento por idioma se reporta de forma agregada.
+- El umbral por defecto (0,5) esta calibrado sobre el audio de evaluacion de la model card; en dominios acusticos muy distintos puede requerir ajuste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thalovant/thalovant-wakeword
-- Modelo base (extractor de características): https://huggingface.co/TigreGotico/wakehubert-tiny
-- Herramienta de entrenamiento wakeforge: https://github.com/TigreGotico/wakeforge
-- Plugin de OpenVoiceOS: https://pypi.org/project/ovos-ww-plugin-wakeforge/
-- Informe de evaluación: https://huggingface.co/thalovant/thalovant-wakeword/blob/main/eval.json
-- Validación del plugin: https://huggingface.co/thalovant/thalovant-wakeword/blob/main/plugin_validation.json
+- Licencia: https://huggingface.co/thalovant/thalovant-wakeword/blob/main/LICENSE.md
+- Aviso del featurizer: https://huggingface.co/thalovant/thalovant-wakeword/blob/main/FEATURIZER_NOTICE.md
+- Modelo base: https://huggingface.co/TigreGotico/wakehubert-tiny
+- Plugin OpenVoiceOS en PyPI: https://pypi.org/project/ovos-ww-plugin-wakeforge/
+- Sitio de Thalovant (licencias comerciales): https://thalovant.com

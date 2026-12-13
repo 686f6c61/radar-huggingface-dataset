@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 48,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",
@@ -80,9 +80,57 @@
       "value": 12.2
     },
     {
+      "task": "Sealed Cross-View Spatial Consistency",
+      "dataset": "Sealed YCB-V Real-Test (119 items, 12 scenes, 3 seeds)",
+      "metric": "T2/T3 Scene-Macro Accuracy (RTX 6000 PRO)",
+      "value": 62.81
+    },
+    {
+      "task": "Sealed Cross-View Spatial Consistency",
+      "dataset": "Sealed YCB-V Real-Test (119 items, 12 scenes, 3 seeds)",
+      "metric": "T2/T3 Scene-Macro Accuracy (Ampere A100-80GB)",
+      "value": 63.33
+    },
+    {
+      "task": "Sealed Cross-View Spatial Consistency",
+      "dataset": "Sealed YCB-V Real-Test (119 items, 12 scenes, 3 seeds)",
+      "metric": "Visible False Abstention Rate (F+, lower is better)",
+      "value": 1.68
+    },
+    {
+      "task": "Embodied Spatial Reasoning",
+      "dataset": "FlagEval/ERQA (400 items, native, 3 seeds)",
+      "metric": "Native Accuracy (RTX 6000 PRO)",
+      "value": 49
+    },
+    {
+      "task": "Embodied Spatial Reasoning",
+      "dataset": "FlagEval/ERQA (400 items, native, 3 seeds)",
+      "metric": "Native Accuracy (Ampere A100-80GB)",
+      "value": 48.5
+    },
+    {
+      "task": "Embodied Spatial Reasoning",
+      "dataset": "RoboSpatial-Home (228 items, native, 3 seeds)",
+      "metric": "Native Accuracy (RTX 6000 PRO)",
+      "value": 61.84
+    },
+    {
+      "task": "Embodied Spatial Reasoning",
+      "dataset": "RoboSpatial-Home (228 items, native, 3 seeds)",
+      "metric": "Native Accuracy (Ampere A100-80GB)",
+      "value": 61.4
+    },
+    {
+      "task": "Blinded Free-Form Real-Photo Spatial QA",
+      "dataset": "Sealed OCID Free-Form Panel (236 items, dual-blind kappa=0.988-1.000)",
+      "metric": "Dual-Blind Scene-Macro Semantic Accuracy",
+      "value": 77.71
+    },
+    {
       "task": "General Multimodal Retention",
-      "dataset": "General-Check-150 (5 axes)",
-      "metric": "5-Axis Mean Accuracy (149/150, 0.0 pp worst drop)",
+      "dataset": "Historical General-Check-150 (150 items, 5 axes, 3 seeds)",
+      "metric": "5-Axis Mean Accuracy (149/150, 0.0 pp worst axis drop)",
       "value": 99.33
     }
   ],

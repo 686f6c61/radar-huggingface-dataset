@@ -49,31 +49,5 @@
   "renamed_to": "FastVideo/FastVideo-FastH3-8-Step-V2-NVFP4",
   "renamed_at": "2026-11-11T07:33:21.219Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ecosia - the search engine that plants trees",
-      "url": "https://www.ecosia.org/",
-      "snippet": "Ecosia uses 100% of its profits for the planet and produces enough renewable energy to power all searches twice over."
-    },
-    {
-      "title": "Home - Switch to Ecosia",
-      "url": "https://change.ecosia.org/de/",
-      "snippet": "Kleine Schritte. Große Wirkung. Du suchst jeden Tag – Zeit, etwas daraus zu machen. Online-Suchen generieren über …"
-    },
-    {
-      "title": "Home - Switch to Ecosia",
-      "url": "https://change.ecosia.org/",
-      "snippet": "Small actions. Real change. You search everyday. Time to make it count. Online searches generate revenue through displayed ads. …"
-    },
-    {
-      "title": "The greenest browser on Earth - Ecosia",
-      "url": "https://www.ecosia.org/browser",
-      "snippet": "The Ecosia Browser has built-in green features that make it simple to be climate active every day. We produce 25Wh of renewable …"
-    },
-    {
-      "title": "Ecosia: die Suchmaschine, die 100% der Gewinne für den Planeten nutzt",
-      "url": "https://ecosia.co/200Mio",
-      "snippet": ""
-    }
-  ]
+  "sources": []
 }

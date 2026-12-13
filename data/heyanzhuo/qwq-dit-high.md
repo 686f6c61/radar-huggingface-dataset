@@ -2,109 +2,106 @@
 
 ## Resumen
 
-Legit-DiT es un modelo de generacion de imagenes por difusion desarrollado por el usuario heyanzhuo, publicado en Hugging Face bajo el identificador `heyanzhuo/qwq-dit-high`. Se trata de un sistema especializado en la sintesis de retratos de 192 × 288 pixeles condicionados por atributos de prendas de vestir, medias, calzado y pose, con la posibilidad adicional de guiar la pose mediante una silueta en escala de grises. No es un modelo de lenguaje: pese al prefijo "qwq" en el identificador y en el modulo de inferencia (`qwq_high.sample`), la arquitectura es un Diffusion Transformer (DiT) orientado a generacion de imagen.
+Legit-DiT es una familia de modelos de difusión para generación de imágenes desarrollada por el usuario heyanzhuo, publicada en Hugging Face bajo la variante qwq-dit-high. El modelo genera retratos de 192 × 288 píxeles condicionados por atributos de prendas de vestir, calcetería, calzado y pose, y permite guiar la postura mediante una silueta en escala de grises. Se distribuye como un conjunto de checkpoints con arquitectura DiT (Diffusion Transformer) y pesos en formato safetensors, integrable con la librería diffusers.
 
-El modelo se distribuye en cuatro variantes con distintas relaciones calidad/velocidad: Willow (126,7M parametros, 24 pasos), Oleander (182,1M parametros, 24 pasos, con bloques DiT a dos resoluciones latentes), Aspen (61,1M parametros, estudiante denso destilado a 8 y 4 pasos) y Vinca (76,8M parametros, estudiante denso de Oleander a 8 y 4 pasos). Las variantes "Aspen" y "Vinca" son estudiantes podados por importancia y destilados a partir de sus respectivos profesores, lo que permite reducir el numero de pasos de muestreo de 24 a 8 o 4 con una perdida de calidad medida en MSE latente de punto final.
+La familia incluye cuatro variantes principales: Willow (126,7 M de parámetros, 12,30 GMACs por forward), Oleander (182,1 M de parámetros, 20,41 GMACs), Aspen (61,1 M de parámetros, 6,45 GMACs) y Vinca (76,8 M de parámetros, 8,06 GMACs). Oleander y Willow actúan como profesores de 24 pasos, mientras que Aspen y Vinca son estudiantes densos destilados para 8 y 4 pasos. El modelo utiliza el VAE FLUX.2 Klein y bloques DiT a dos resoluciones latentes (18 × 12 y 9 × 6) en el caso de Oleander.
 
-La relevancia actual del modelo reside en su enfoque de destilacion de pasos y poda sobre un DiT pequeno, con metricas de evaluacion publicadas (MSE latente sobre 768 condiciones fijas) y pesos EMA incluidos en todos los ficheros. El repositorio ocupa 9,2 GB e incluye pesos en safetensors, configuraciones, caches de atributos y un entrypoint de inferencia. La licencia no esta declarada en la informacion disponible.
+Su relevancia radica en la destilación agresiva de pasos (de 24 a 4-8) manteniendo una calidad cercana a la referencia, lo que reduce drásticamente el coste de inferencia. Está pensado para aplicaciones de moda, comercio electrónico y previsualización de prendas, con un demo WebGPU en FP32 disponible públicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con VAE FLUX.2 Klein |
-| Parametros totales | Willow: 126,7M; Oleander: 182,1M; Aspen: 61,1M; Vinca: 76,8M |
-| Parametros activos | no aplica (modelos densos, no MoE) |
-| Longitud de contexto | no aplica (modelo de difusion para imagen) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; demo WebGPU en FP32) |
+| Arquitectura | DiT (Diffusion Transformer) con VAE FLUX.2 Klein; Oleander usa bloques DiT a 18 × 12 y 9 × 6 latentes |
+| Parametros totales | Willow: 126,7 M; Oleander: 182,1 M; Aspen: 61,1 M; Vinca: 76,8 M |
+| Parametros activos | no disponible (modelos densos, no MoE) |
+| Longitud de contexto | no disponible (modelo de difusión, no de texto) |
+| Tipos de cuantizacion | no disponible (demo WebGPU en FP32; pesos safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (EMA), con configuraciones JSON y caches de atributos |
-| Resolucion de salida | 192 × 288 pixeles |
-| Pasos de muestreo | 24 (profesores Willow/Oleander), 8 y 4 (estudiantes Aspen/Vinca) |
-| GMACs por forward (batch 1) | Willow 12,30; Oleander 20,41; Aspen 6,45; Vinca 8,06 |
+| Formato de pesos | safetensors (EMA inference weights) |
 
 ## Arquitectura y entrenamiento
 
-Legit-DiT emplea una arquitectura de Diffusion Transformer. Oleander incorpora bloques DiT a dos resoluciones latentes (18 × 12 y 9 × 6), mientras que el resto de variantes usan una unica resolucion. Todos los modelos comparten la misma geometria de imagen (192 × 288) y el VAE FLUX.2 Klein para codificar y decodificar latentes. Los profesores (Willow y Oleander) se entrenan con 24 pasos de muestreo Heun; los estudiantes (Aspen y Vinca) se obtienen por poda basada en importancia, recuperacion durante tres epocas completas con EMA y destilacion sobre 65.536 trayectorias del profesor correspondiente.
+Legit-DiT emplea una arquitectura de Diffusion Transformer (DiT) con un VAE FLUX.2 Klein compartido entre todas las variantes. Oleander incorpora bloques DiT a dos resoluciones latentes (18 × 12 y 9 × 6), lo que incrementa su coste computacional (20,41 GMACs por forward) frente a Willow (12,30 GMACs). Los modelos se entrenan sobre el dataset High (heyanzhuo/Legit-DiT-High), con 1.185.168 imágenes repartidas en ocho subconjuntos High.
 
-El entrenamiento se realizo sobre el dataset `heyanzhuo/Legit-DiT-High`, con 1.185.168 imagenes repartidas en ocho subconjuntos "High". Willow EMA corresponde a la actualizacion 87.853 tras diez pasadas adicionales sobre ese corpus; Oleander EMA, a la actualizacion 116.600. La condicion de entrada combina atributos estructurados (prenda, medias, calzado, pose) con una mascara de silueta con bordes suavizados. Vinca lleva incorporados en los pesos el CFG de atributos (3,0) y la guia de pose (1,5); Oleander acepta `--guidance` y `--pose-guidance` en inferencia. No se documenta en la informacion disponible el uso de RLHF ni de DPO, algo esperable en un modelo de difusion.
+El pipeline de entrenamiento combina un profesor de 24 pasos con destilación a estudiantes densos. Willow EMA corresponde a la actualización 87.853, tras diez pasadas adicionales sobre 1.185.168 imágenes. Aspen se obtiene por poda basada en importancia desde Willow, se recupera durante 3 épocas completas con EMA y se destila sobre 65.536 trayectorias de Willow. Oleander EMA es la actualización 116.600, y Vinca se poda desde este, se recupera 3 épocas con EMA y se destila sobre 65.536 trayectorias de Oleander, generando variantes de 8 y 4 pasos. Vinca incorpora CFG de atributos 3.0 y guía de pose 1.5 fijadas en los pesos; Oleander usa 24 pasos Heun por defecto y acepta `--guidance` y `--pose-guidance`.
 
 ## Capacidades
 
-- Generacion de retratos de 192 × 288 pixeles condicionados por atributos de prenda, medias, calzado y pose.
-- Guiado de pose mediante mascara de silueta en escala de grises, incluida una mascara dibujada a mano con bordes ligeramente difuminados (modo Mask Refine).
-- Generacion solo a partir de atributos, sin mascara de pose (documentada para Aspen 4).
-- Muestreo configurable en pasos: 24 (profesores), 8 y 4 (estudiantes), con distintos compromisos calidad/velocidad.
-- Control de guia de atributos (CFG) y de guia de pose en Oleander; en Vinca ambos valores estan fijados en los pesos.
-- Reproducibilidad mediante semilla (los ejemplos usan semilla 42).
-- Ejecucion en navegador mediante demo LiteRT WebGPU en FP32.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo de imagen, no de texto.
+- Generación de retratos de 192 × 288 píxeles condicionados por atributos de prendas, calcetería, calzado y pose.
+- Guía de pose mediante silueta en escala de grises (máscara con bordes ligeramente difuminados, incluso dibujada a mano).
+- Modos de muestreo con distintos números de pasos: 24 pasos (profesores Willow/Oleander), 8 y 4 pasos (estudiantes Aspen/Vinca).
+- Control de guía ajustable en Willow (guidance configurable) y en Oleander (`--guidance`, `--pose-guidance`).
+- Generación a partir únicamente de atributos, sin máscara de pose (muestra Aspen 4 desde atributos).
+- Inferencia en FP32 vía demo WebGPU LiteRT.
+- Integración con la librería diffusers y pesos en safetensors.
+- Punto de entrada `qwq_high.sample` que soporta ambas arquitecturas (Willow/Aspen y Oleander/Vinca) con config y caché de atributos correspondientes.
 
 ## Casos de uso
 
-- Generacion de catalogos de moda: dado un conjunto de atributos (tipo de prenda, medias, calzado) y una silueta de pose, el modelo produce un retrato coherente de 192 × 288, adecuado para previsualizaciones de producto antes de una sesion fotografica real.
-- Previsualizacion de estilismos: un disenador introduce atributos de prenda y calzado y obtiene variantes con la misma semilla para comparar combinaciones sin coste de render 3D.
-- Control de pose en ilustracion: la mascara de silueta permite fijar la postura del sujeto mientras el modelo rellena prendas y calzado, util para bocetos con pose definida a mano.
-- Prototipado rapido con Aspen 4: al requerir solo 4 pasos y 6,45 GMACs por forward, es viable en entornos con recursos limitados para generar borradores en lote.
-- Iteracion de alta calidad con Oleander: sus 24 pasos Heun y sus bloques a dos resoluciones latentes permiten obtener la referencia de maxima calidad para validar el resto de variantes frente a ella.
-- Evaluacion comparativa de destilacion: el repositorio incluye metricas MSE sobre 768 condiciones fijas, lo que permite reproducir la comparacion entre profesor y estudiantes en un pipeline de investigacion.
-- Demo web interactiva: la demo LiteRT WebGPU en FP32 permite probar el modelo en el navegador sin infraestructura de servidor, util para demostraciones a clientes.
+- Previsualización de moda: generar retratos con prendas, calcetería y calzado concretos a partir de atributos, útil para catálogos y fichas de producto antes de una sesión fotográfica real.
+- Prueba virtual de pose: usar una silueta en escala de grises para fijar la postura del retrato y evaluar cómo cae una prenda en distintas poses.
+- Comercio electrónico: generar variaciones de un mismo producto (distintos colores, tejidos o combinaciones) con el estudiante de 4 pasos para minimizar latencia en producción.
+- Prototipado rápido de diseño: iterar sobre atributos y pose con Aspen 4 u 8 pasos para explorar conceptos de vestuario con bajo coste computacional.
+- Edición guiada por máscara: partir de un boceto dibujado a mano con bordes difuminados (Mask Refine) para obtener un retrato coherente con la silueta.
+- Demos interactivas en navegador: desplegar el demo WebGPU LiteRT en FP32 para que usuarios finales generen retratos sin infraestructura de GPU dedicada.
+- Investigación en destilación de difusión: reutilizar los checkpoints profesor/estudiante y las métricas de MSE latente para estudiar técnicas de poda y destilación de pasos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son metricas de MSE latente de punto final sobre 768 condiciones fijas, medidas contra la referencia del profesor a 24 pasos (menor es mejor).
+Los datos publicados son de MSE latente en el endpoint sobre 768 condiciones fijas, no benchmarks estándar de generación de imágenes.
 
-| Modelo | Pasos | MSE latente de punto final | Referencia |
+| Modelo | Pasos | MSE latente endpoint | Referencia |
 |---|---|---|---|
-| Aspen | 8 | 0,09880 | Willow EMA (24 pasos) |
-| Aspen | 4 | 0,10380 | Willow EMA (24 pasos) |
-| Vinca | 8 (EMA actual) | 0,10468 | Oleander EMA (24 pasos) |
-| Vinca | 4 (EMA actual) | 0,10988 | Oleander EMA (24 pasos) |
-| Vinca | 8 (EMA anterior) | 0,19580 | Oleander EMA (24 pasos) |
-| Vinca | 4 (EMA anterior) | 0,19473 | Oleander EMA (24 pasos) |
+| Aspen | 8 | 0,09880 | Willow EMA 24 pasos |
+| Aspen | 4 | 0,10380 | Willow EMA 24 pasos |
+| Vinca | 8 | 0,10468 (EMA actual) / 0,19580 (EMA previa) | Oleander EMA 24 pasos |
+| Vinca | 4 | 0,10988 (EMA actual) / 0,19473 (EMA previa) | Oleander EMA 24 pasos |
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Modelo | Parámetros | GMACs teóricos por forward |
+|---|---|---|
+| Willow | 126,7 M | 12,30 |
+| Oleander | 182,1 M | 20,41 |
+| Aspen | 61,1 M | 6,45 |
+| Vinca | 76,8 M | 8,06 |
+
+No se han publicado resultados de benchmarks estándar (FID, CLIP score, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 61,1M a 182,1M parametros y pesos EMA en safetensors, el peso del modelo es de decenas a cientos de MB, y el consumo dominante sera el del VAE FLUX.2 Klein y los tensores de activacion.
-- GPU recomendadas: no especificadas. Cualquier GPU consumer moderna (RTX 3060 en adelante) deberia acomodar los modelos por tamano; la demo WebGPU en FP32 sugiere que el modelo corre incluso en navegador.
-- Cabe en GPU consumer: si, por el reducido numero de parametros (maximo 182,1M en Oleander).
-- Opciones de despliegue: entrypoint propio `python -m qwq_high.sample` con `--config`, `--checkpoint`, `--cache`, `--attributes`, `--pose-mask`, `--seed` y `--output`; demo LiteRT WebGPU. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de este tipo).
-- Latencia y throughput: no disponibles. El coste teorico por forward se publica en GMACs (Willow 12,30; Oleander 20,41; Aspen 6,45; Vinca 8,06 a batch 1), pero la latencia real depende del numero de pasos, la guia y el VAE.
+- VRAM estimada: no disponible de forma explícita; por el tamaño de los checkpoints (repo de 9,2 GB) y los parámetros (61-182 M), la inferencia cabe holgadamente en GPUs de consumo, aunque el VAE FLUX.2 Klein y los pesos en FP32 condicionan el consumo real.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, una RTX 4090 o superior es suficiente, y probablemente GPUs de gama media también.
+- Cabe en GPU de consumo: sí, por el rango de parámetros (decenas de millones), aunque no se especifican requisitos exactos.
+- Opciones de despliegue: script `python -m qwq_high.sample` con config, checkpoint y caché; integración con diffusers; demo WebGPU LiteRT en FP32.
+- Latencia y throughput: no disponibles de forma numérica; dependen del número de pasos (24, 8 o 4), de la guía y del VAE.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Pasos | MSE latente | Licencia | Disponibilidad |
+| Modelo | Parámetros | Pasos | MSE latente | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Willow | 126,7M | 24 | referencia | no disponible | Hugging Face |
-| Oleander | 182,1M | 24 | referencia | no disponible | Hugging Face |
-| Aspen | 61,1M | 8 / 4 | 0,09880 / 0,10380 | no disponible | Hugging Face |
-| Vinca | 76,8M | 8 / 4 | 0,10468 / 0,10988 | no disponible | Hugging Face |
+| Legit-DiT Willow | 126,7 M | 24 | referencia | no disponible | Hugging Face |
+| Legit-DiT Oleander | 182,1 M | 24 | referencia | no disponible | Hugging Face |
+| Legit-DiT Aspen | 61,1 M | 8 / 4 | 0,09880 / 0,10380 | no disponible | Hugging Face |
+| Legit-DiT Vinca | 76,8 M | 8 / 4 | 0,10468 / 0,10988 | no disponible | Hugging Face |
 
-No se dispone de informacion sobre modelos externos comparables (mismo tamano o misma tarea) en la documentacion proporcionada.
+No se dispone de información sobre modelos comparables de terceros en la documentación proporcionada; la comparativa se limita a las variantes internas de la propia familia.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo genera retratos de 192 × 288 pixeles condicionados por atributos de moda; no es un modelo de proposito general.
-- No es un modelo de lenguaje: pese al prefijo "qwq" del identificador y del modulo de inferencia, no realiza tareas de texto, razonamiento ni codigo.
-- Licencia no declarada: no se puede confirmar el uso comercial sin consultar al autor.
-- Idiomas no declarados: irrelevante para la tarea, pero la ficha no puede afirmar soporte multilingue.
-- Riesgo de artefactos en detalles finos: la propia model card indica que los checkpoints nuevos alteran detalles de calzado, bajos de prendas y contornos de calcetines, con efecto variable segun la condicion.
-- Dependencia de la mascara de pose: el modo Mask Refine esta disenado para siluetas aproximadas con bordes difuminados; mascaras muy precisas o muy ruidosas pueden degradar el resultado.
-- Los estudiantes de 4 pasos (Aspen 4, Vinca 4) presentan mayor MSE que sus equivalentes de 8 pasos, por lo que no son adecuados cuando se exige maxima fidelidad.
-- Vinca tiene los valores de guia fijados en los pesos (CFG 3,0 y pose 1,5), lo que limita el ajuste fino en inferencia frente a Oleander.
-- No se han publicado resultados de benchmarks estandar (FID, CLIP) ni evaluaciones de sesgo; no se puede evaluar el riesgo de sesgos demograficos con los datos disponibles.
-- El repositorio ocupa 9,2 GB e incluye pesos, caches y ejemplos; conviene descargar solo las variantes necesarias.
+- Modelo especializado en retratos de 192 × 288 píxeles con atributos de moda; no es un modelo de propósito general.
+- La licencia no está especificada, lo que impide confirmar el uso comercial sin consultar al autor.
+- No se documentan sesgos conocidos ni composición demográfica del dataset de entrenamiento (1.185.168 imágenes en ocho subconjuntos High).
+- Riesgo de alucinación visual: al ser un modelo de difusión, puede generar detalles inconsistentes en prendas, costuras o calzado, especialmente en los estudiantes de 4 pasos.
+- La calidad de Aspen y Vinca se mide contra sus profesores (MSE latente), pero no hay métricas perceptuales publicadas (FID, CLIP) que permitan evaluar fidelidad semántica.
+- Los estudiantes de 4 pasos tienen mayor error que los de 8 pasos; usar 4 pasos solo cuando la latencia sea crítica.
+- El condicionamiento por pose requiere máscaras con bordes difuminados; máscaras duras o mal alineadas pueden degradar el resultado.
+- No se especifican idiomas soportados ni capacidades de texto; el modelo no procesa lenguaje natural de forma nativa.
+- El repositorio pesa 9,2 GB, lo que puede complicar el despliegue en entornos con almacenamiento limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/heyanzhuo/qwq-dit-high
 - Dataset de entrenamiento: https://huggingface.co/datasets/heyanzhuo/Legit-DiT-High
-- Demo LiteRT WebGPU: https://legit-dit.vercel.app/
+- Demo WebGPU LiteRT: https://legit-dit-litert.f-heyan-zhuo.workers.dev/
 - Release anterior de Legit-DiT: https://huggingface.co/heyanzhuo/Legit-DiT/tree/801288cc14e089047d42eb5b723f692bf609b63b
-- Manifiesto de Mask Refine: `mask-refine/manifest.json` (dentro del repositorio)
-- Desglose de computo: `examples/oleander-vinca/compute.json` (dentro del repositorio)
-- Evaluacion emparejada: `examples/oleander-vinca/eval-10e.json` (dentro del repositorio)
-- Revision del codigo de inferencia: `inference-source.json` (dentro del repositorio)

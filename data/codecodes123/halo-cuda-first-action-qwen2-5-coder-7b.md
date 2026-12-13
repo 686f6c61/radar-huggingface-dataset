@@ -2,99 +2,112 @@
 
 ## Resumen
 
-Halo CUDA first-action es un adaptador PEFT (LoRA) de investigación construido sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct. Lo desarrolla el equipo liderado por Aseem Saxena (@aseembits93) en el marco de la competición White Circle Halo, en la pista `ft-hf`. El adaptador se entrena con una variante offline de GRPO (REINFORCE con penalización KL) para mejorar la selección de la primera acción en tareas de generación de código CUDA, concretamente transformaciones afines enteras y sumas de filas con salidas int64.
+Halo CUDA first-action es un adaptador PEFT (LoRA) publicado por el usuario codecodes123 sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct, en el marco de la competición White Circle Halo (pista ft-hf). No se trata de un modelo entrenado desde cero, sino de un ajuste fino ligero destinado a una tarea muy concreta: la generación de la primera acción en episodios de agente sobre problemas de transformaciones afines enteras y sumas de filas con salida int64, ejecutados mediante mini-swe-agent 2.4.6 sobre una GPU H200. El adaptador aplica LoRA de rango 8 sobre las proyecciones q_proj y v_proj con formulación REINFORCE (GRPO offline), coeficiente KL de 0,02 y tasa de aprendizaje de 1e-5.
 
-Se trata de un artefacto intermedio: el autor declara explícitamente que se completaron tres actualizaciones del optimizador sobre el corpus `scaffolded-v2` y que las puntuaciones en conjuntos de validación y la reproducción pública limpia están pendientes. No se ha establecido ninguna mejora de calidad del modelo. Por tanto, la ficha describe un adaptador de investigación acotado, no un modelo listo para producción.
+El interés técnico del artefacto no reside en su rendimiento —que es nulo— sino en su valor como registro reproducible de un experimento de RL: incluye corpus completo, manifiesto de componentes, hashes SHA-256 de los ficheros PEFT, receta de entrenamiento ejecutada y evaluación emparejada con intervalos bootstrap. La evaluación final de 12 ensayos emparejados (tres semillas por tarea en dos tareas) arroja una media de 0,0 tanto para la política base como para la entrenada, sin mejora medible.
 
-El modelo base Qwen2.5-Coder-7B-Instruct aporta la arquitectura transformer de 7 mil millones de parámetros y la ventana de contexto de 32 768 tokens; el adaptador añade únicamente un ajuste fino de bajo rango sobre las proyecciones `q_proj` y `v_proj`.
+Es relevante ahora como caso de estudio de fallo de señal en RL con recompensas escasas y como ejemplo de publicación transparente de resultados negativos, algo poco frecuente en el ecosistema de adaptadores en Hugging Face. No debe confundirse con un modelo listo para producción: es un artefacto de investigación con fecha de creación futura (diciembre de 2026) y cero validación de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA (PEFT) |
-| Parametros totales | 7 610 millones (modelo base); adaptador LoRA de rango 8 sobre q_proj y v_proj |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32 768 tokens (modelo base) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors BF16; el base admite cuantizaciones estándar de la familia Qwen2.5) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json) |
+| Parametros totales | 7B en el modelo base; adaptador LoRA de rango 8 sobre q_proj y v_proj (número exacto de parámetros del adaptador no disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-Coder-7B-Instruct soporta 32.768 tokens, aunque el entrenamiento usó 8.192 tokens de prompt y 4.096 de acción |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en BF16 safetensors; el base admite cuantización estándar de Qwen2.5) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json |
 | Libreria | peft |
-| Revision base | c03e6d358207e414f1eca0bb1891e29f1db0e242 |
+| Modelo base | Qwen/Qwen2.5-Coder-7B-Instruct (revisión inmutable c03e6d358207e414f1eca0bb1891e29f1db0e242) |
 | Dataset de entrenamiento | codecodes123/halo-cuda-first-action-rlvr |
+| Descargas | 29 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only con atención causal estándar y 7 610 millones de parámetros. El ajuste consiste en un LoRA de rango 8, alpha 16 y dropout cero, aplicado exclusivamente a las proyecciones `q_proj` y `v_proj`, en precisión BF16. No se modifica la arquitectura del modelo base ni se alteran el núcleo ni los entrenadores de Halo.
+El adaptador se construye sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7B parámetros. El ajuste es un LoRA de rango 8 (alpha 16, dropout 0) aplicado exclusivamente a q_proj y v_proj, entrenado en BF16 con la formulación REINFORCE de Halo offline GRPO. El entrenamiento completó tres actualizaciones de optimizador sobre el corpus scaffolded-v2, con acumulación de las 12 filas retenidas por actualización. Se registraron tres normas de gradiente finitas y no nulas, y 112 tensores del adaptador cambiaron entre los checkpoints 1 y 3; el checkpoint-3 fue predeclarado y seleccionado sin retroalimentación de evaluación.
 
-El entrenamiento utiliza una formulación offline de GRPO/REINFORCE que entrena únicamente la primera acción muestreada de cada episodio, etiquetada con la recompensa final del episodio completo. Se recopilaron 16 episodios de política base con mini-swe-agent 2.4.6 en una GPU H200, agrupados en cuatro grupos fijos. El preprocesamiento descartó un grupo cuyas cuatro recompensas eran todas 0.8, dejando 12 filas de optimización de tres grupos. Se realizaron tres actualizaciones del optimizador con coeficiente KL de 0.02 y tasa de aprendizaje de 1e-5, con acumulación sobre las 12 filas retenidas por actualización. El checkpoint final `checkpoint-3` se seleccionó sin retroalimentación de evaluación. Se registraron tres normas de gradiente finitas y no nulas, y 112 tensores del adaptador cambiaron entre los checkpoints 1 y 3.
-
-Las tareas de entrenamiento implementan transformaciones afines enteras (`3 * x - 7`) y sumas de filas con salidas int64. El prompt incluye el archivo `submission.py` sin terminar, con la construcción de la extensión, los bindings y el código de lanzamiento en el stream actual. Cada episodio permite seis acciones, 8 192 tokens de prompt, 4 096 tokens de acción y 600 segundos.
+La recolección de datos usó 16 episodios de la política base en cuatro grupos fijos, generados con mini-swe-agent 2.4.6 sobre una H200. Las tareas implementan transformaciones afines enteras (3*x - 7) y totales de filas con salida int64; cada episodio permite seis acciones, 8.192 tokens de prompt, 4.096 de acción y 600 segundos. El preprocesado estándar de Halo descartó un grupo cuyos cuatro rewards eran todos 0,8, dejando 12 filas de optimización de tres grupos. El GRPO offline entrena únicamente la primera acción muestreada, etiquetada con el reward final del episodio completo; los turnos posteriores influyen en el resultado pero no reciben pérdida directa, lo que constituye una limitación estructural del método aplicado.
 
 ## Capacidades
 
-- Generación de código en el dominio del modelo base Qwen2.5-Coder-7B-Instruct, incluyendo Python y código de extensión CUDA.
-- Selección de primera acción en tareas de programación CUDA con contratos de corrección definidos (transformaciones afines enteras, sumas de filas int64).
-- Razonamiento multi-paso dentro de un episodio de agente (hasta seis acciones por episodio).
-- Integración con el agente mini-swe-agent 2.4.6 para la recopilación de trayectorias.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado específicamente en el adaptador).
-- Capacidades multilingües del modelo base (no documentadas para el adaptador).
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
+- Generación de texto y código sobre el modelo base Qwen2.5-Coder-7B-Instruct, incluyendo código CUDA embebido en submission.py.
+- Generación de acciones de agente de un solo paso en entornos mini-swe-agent (formato de acción estructurado).
+- Razonamiento sobre transformaciones afines enteras y sumas de filas con salida int64 (dominio de entrenamiento).
+- Construcción de extensiones CUDA, bindings y lanzamiento en el stream actual (según el prompt de las tareas).
+- Tool calling y function calling: heredados del modelo base, no validados tras el ajuste.
+- Razonamiento multi-paso y agentes: el adaptador solo modela la primera acción; no se ha evaluado su comportamiento en cadenas largas.
+- Capacidades multilingües: no disponibles en la model card.
+- Modo thinking, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo para código: el adaptador sirve como artefacto reproducible para estudiar la formulación offline de GRPO sobre primeras acciones en tareas de código CUDA, con el corpus y los registros de ejecución publicados en el dataset companion.
-- Reproducción de experimentos de la competición White Circle Halo: permite replicar el pipeline de entrenamiento (LoRA rango 8, REINFORCE, KL 0.02) sobre el corpus `scaffolded-v2` con las semillas y presupuestos documentados.
-- Evaluación de generación de kernels CUDA acotados: el modelo puede generar código de extensión para transformaciones afines enteras y sumas de filas, útil como banco de pruebas para pipelines de verificación de corrección.
-- Estudio de la brecha entre recompensa de primera acción y recompensa de episodio: el adaptador y sus registros permiten analizar cómo las acciones estocásticas posteriores añaden ruido a la señal de entrenamiento de la primera acción.
-- Integración en pipelines de agente con mini-swe-agent: el adaptador se puede cargar como política en el agente para experimentar con la selección de acciones en entornos de ejecución CUDA con presupuesto de 600 segundos.
-- Docencia e investigación sobre PEFT y RLHF: sirve como ejemplo completo y auditable de un adaptador LoRA entrenado con GRPO offline, con manifiestos de componentes y hashes SHA-256 de los archivos publicados.
+- Estudio de reproducibilidad en RL: el artefacto incluye hashes SHA-256, manifiesto de componentes, receta de entrenamiento y registros de ejecución, lo que permite replicar exactamente el experimento y auditar cada decisión.
+- Análisis de fallo de señal en GRPO offline: sirve para investigar por qué una recompensa escasa (0,8 en 8 de 16 episodios, 0 en 7) y un preprocesado que descarta un grupo completo no producen mejora medible.
+- Referencia metodológica para evaluaciones emparejadas: el diseño de 12 ensayos con tres semillas por tarea, orden alternado base/entrenado y bootstrap de 10.000 extracciones es un patrón reutilizable en otros ajustes.
+- Docencia sobre publicación de resultados negativos: útil para mostrar cómo documentar un adaptador sin inflar métricas ni ocultar fallos.
+- Pruebas de infraestructura de evaluación CUDA: los informes de elegibilidad embedded-CUDA (11 starters sin modificar, 1 wrapper con .cu separado) documentan un modo de fallo concreto en pipelines de grading.
+- Integración controlada en pipelines de CI para validar que un adaptador cargado produce logits finitos: el reload de producción está verificado, aunque no la calidad.
+- No recomendado para generación de código en producción, atención al cliente ni tareas generales: la evaluación muestra 0,0 en ambas tareas y no hay validación fuera del dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que las puntuaciones en conjuntos de validación (tareas FP32 TopK y contornos OpenCV exactos, con 196 y 1 156 comprobaciones de corrección) están pendientes, así como las puntuaciones base, las del modelo entrenado y los intervalos emparejados con tres semillas. Los resultados de recopilación de la política base (ocho artefactos con 0.8, uno con recompensa intermedia y siete con cero) no son puntuaciones de evaluación post-entrenamiento.
+Los únicos datos publicados son la evaluación emparejada del adaptador frente a la política base, no benchmarks estándar (MMLU, HumanEval, GSM8K).
+
+| Tarea emparejada | Media base | Media entrenada | Entrenada − base | Intervalo pareado 95% |
+|---|---|---|---|---|
+| FP32 TopK | 0,0 | 0,0 | 0,0 | null |
+| Contornos OpenCV | 0,0 | 0,0 | 0,0 | null |
+| Agregado equiponderado | 0,0 | 0,0 | 0,0 | null |
+
+El intervalo es null porque las 10.000 extracciones bootstrap fueron todas cero. Tres pares por tarea no establecen equivalencia general entre políticas. Los 12 ensayos fallaron la elegibilidad embedded-CUDA: 11 starters quedaron sin modificar y el restante usó un wrapper Python con fichero .cu separado. No se evaluaron casos de corrección ni de tiempo. Las referencias de confianza pasaron 196/196 comprobaciones TopK y 1.156/1.156 de contornos. No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 7 610 millones de parámetros requiere aproximadamente 15-16 GB en BF16, unos 8-9 GB en cuantización de 8 bits y unos 4-5 GB en cuantización de 4 bits. El adaptador LoRA añade una sobrecarga mínima (rango 8 sobre dos proyecciones).
-- GPU recomendadas: H100, H200 (usada para la recopilación de episodios), A100 40/80 GB para entrenamiento e inferencia sin cuantizar.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 y en GPUs con 8-12 GB mediante cuantización de 8 o 4 bits del modelo base.
-- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama para el modelo base cuantizado; el adaptador se carga con la librería PEFT sobre el modelo base en BF16. Para el pipeline de agente se usa mini-swe-agent 2.4.6.
-- Latencia y throughput: no disponibles. La recopilación de episodios se realizó en una H200 con un presupuesto de 600 segundos por episodio.
+- VRAM estimada: el modelo base de 7B en BF16 requiere aproximadamente 14-16 GB; en cuantización de 4 bits, unos 4-5 GB. El adaptador LoRA añade una cantidad marginal (rango 8 sobre dos proyecciones).
+- GPU recomendadas: H200 (usada en la recolección), A100 40/80 GB, H100 para entrenamiento y evaluación a gran escala.
+- Consumer GPU: cabe en RTX 4090 (24 GB) en BF16 y en RTX 3090/4080 (16 GB) con cuantización de 8 bits; en 4 bits cabe en GPUs de 8 GB.
+- Despliegue: vLLM, TGI, llama.cpp y Ollama para el modelo base fusionado; el adaptador PEFT requiere cargarlo con la librería peft o fusionarlo previamente con merge_and_unload.
+- Latencia y throughput: no disponibles. El entrenamiento usó 8.192 tokens de prompt y 4.096 de acción por episodio con 600 segundos de límite, pero no se publican métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Halo CUDA first-action (este) | 7 610 M + LoRA rango 8 | 32 768 | Apache-2.0 | Hugging Face (adaptador PEFT) | Artefacto de investigación, sin evaluación publicada |
-| Qwen/Qwen2.5-Coder-7B-Instruct | 7 610 M | 32 768 | Apache-2.0 | Hugging Face | Modelo base; capacidades de código generales documentadas por el autor original |
-| Qwen/Qwen2.5-Coder-32B-Instruct | 32 500 M | 32 768 | Apache-2.0 | Hugging Face | Misma familia, mayor tamaño; requiere más VRAM |
-| Codestral-22B (Mistral AI) | 22 000 M | 32 000 | Licencia no comercial (MNPL) | Hugging Face | Alternativa de código de mayor tamaño con licencia restrictiva |
+| Halo CUDA first-action (este) | 7B + LoRA r8 | no disponible | 0,0 en ambas tareas | apache-2.0 | Hugging Face, 29 descargas |
+| Qwen2.5-Coder-7B-Instruct (base) | 7B | 32.768 tokens | 0,0 en ambas tareas (política base) | apache-2.0 | Hugging Face, ampliamente usado |
+| Adaptadores GRPO comparables en la competición | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación de rendimiento con alternativas no está disponible: el autor no publica métricas del adaptador frente al modelo base ni frente a otros modelos.
+No se dispone de datos de otros adaptadores de la competición White Circle Halo en la información proporcionada, por lo que la comparativa se limita al modelo base.
 
 ## Limitaciones y advertencias
 
-- No se ha establecido ninguna mejora de calidad: el autor declara explícitamente que las puntuaciones en validación y la reproducción pública limpia están pendientes.
-- Dieciséis episodios y tres actualizaciones del optimizador no permiten establecer capacidad general de programación CUDA.
-- Las acciones estocásticas posteriores añaden ruido a las recompensas de la primera acción, ya que solo la primera acción recibe pérdida directa.
-- Las regresiones de capacidad general no se han medido.
-- El entrenamiento usa kernels más pequeños con andamiaje en línea, mientras que la evaluación conserva los contratos originales más difíciles; existe una brecha entre distribución de entrenamiento y de evaluación.
-- El preprocesamiento descartó un grupo completo (cuatro recompensas de 0.8), reduciendo el corpus efectivo a 12 filas de tres grupos.
-- El adaptador está pensado para investigación acotada con la confinación de candidatos suministrada; no debe usarse como sustituto de un modelo de código en producción.
-- Riesgo de alucinación y sesgos: no documentados específicamente para el adaptador; hereda los del modelo base.
-- Restricciones de licencia: el adaptador sigue la licencia Apache-2.0 de Qwen; los activos separables de tareas, dataset y trayectorias usan Apache-2.0, mientras que Halo conserva su propia licencia y términos suplementarios. Los archivos LICENSE y NOTICE definen el alcance de la release.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB, lo que sugiere que los pesos pueden no estar completamente subidos o que el artefacto es de tamaño mínimo.
+- Rendimiento nulo medido: base y entrenada obtienen 0,0 en las dos tareas; no hay evidencia de mejora.
+- Todos los ensayos fallaron la elegibilidad embedded-CUDA, por lo que la evaluación no midió corrección ni tiempos reales.
+- El GRPO offline solo entrena la primera acción; los turnos posteriores no reciben pérdida directa, lo que limita el aprendizaje de cadenas largas.
+- El preprocesado descartó un grupo completo (cuatro rewards de 0,8), reduciendo el corpus a 12 filas de tres grupos.
+- Solo tres actualizaciones de optimizador: insuficiente para extraer conclusiones generales sobre el método.
+- Tres pares por tarea no establecen equivalencia entre políticas; los intervalos son null.
+- Sesgos conocidos: no documentados; hereda los del modelo base Qwen2.5-Coder-7B-Instruct.
+- Riesgo de alucinación: alto en código CUDA fuera del dominio entrenado, dado que no hay validación de calidad.
+- Idiomas soportados no documentados; no se garantiza comportamiento multilingüe.
+- Licencia apache-2.0 permite uso comercial del adaptador, pero el modelo base tiene sus propios términos que deben respetarse.
+- Fecha de creación futura (2026-12-09) y repo de 0,0 GB: verificar integridad antes de cualquier uso.
+- No usar en producción sin una evaluación propia sobre el dominio objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/codecodes123/halo-cuda-first-action-qwen2.5-coder-7b
-- Dataset companion: https://huggingface.co/datasets/codecodes123/halo-cuda-first-action-rlvr
-- Receta de entrenamiento ejecutada: https://huggingface.co/datasets/codecodes123/halo-cuda-first-action-rlvr/blob/main/reproduction/training.yaml
+- Dataset de entrenamiento y registros: https://huggingface.co/datasets/codecodes123/halo-cuda-first-action-rlvr
+- Receta de entrenamiento ejecutada: https://huggingface.co/datasets/codecodes123/halo-cuda-first-action-rlvr/blob/24cb5d55bf413e1109a68b35b1a8cfdca7c78559/reproduction/training.yaml
 - Registro de finalización del entrenamiento: https://huggingface.co/datasets/codecodes123/halo-cuda-first-action-rlvr/blob/main/training/scaffolded-v2/training/completed.json
 - Manifiesto de componentes: https://huggingface.co/datasets/codecodes123/halo-cuda-first-action-rlvr/blob/main/release-manifest.json
-- Espacio de writeup (pendiente de publicación): https://huggingface.co/spaces/codecodes123/halo-cuda-rlvr
+- Resumen de evaluación: https://huggingface.co/datasets/codecodes123/halo-cuda-first-action-rlvr/blob/main/evaluation/081bfb2889834d5aa77725b92852ca6b/eval-corrected/evaluation/summary.json
+- Recibo de fuente de evaluación: https://huggingface.co/datasets/codecodes123/halo-cuda-first-action-rlvr/blob/main/evaluation/081bfb2889834d5aa77725b92852ca6b/audit/source.json
+- Preflight de referencia TopK: https://huggingface.co/datasets/codecodes123/halo-cuda-first-action-rlvr/blob/main/evaluation/081bfb2889834d5aa77725b92852ca6b/eval-corrected/reference-preflight/topk-full.json
+- Writeup del proyecto: https://huggingface.co/spaces/codecodes123/halo-cuda-rlvr
 - Commit de lanzamiento en GitHub: https://github.com/aseembits93/halo/commit/457dc991819b938edd88d6eeb20d3a10ac6eac60
-- Procedimiento de puntuación público: https://github.com/aseembits93/halo/blob/457dc991819b938edd88d6eeb20d3a10ac6eac60/competition/rlvr/PUBLIC_SCORING.md
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct

@@ -2,82 +2,94 @@
 
 ## Resumen
 
-Frieren-H3-LoRA es un adaptador LoRA de rango 16 desarrollado por el usuario tazmannner para el modelo de generación de vídeo MiniMax H3. El LoRA aprende el estilo visual, el reparto de personajes y las voces del anime *Sousou no Frieren* a partir de 672 clips de diálogo de tres segundos y 721 imágenes fijas, entrenados conjuntamente en imagen, vídeo y audio desde el primer paso. Su propósito es permitir la generación de vídeo texto-a-vídeo e imagen-a-vídeo con la estética y los personajes de la serie dentro del ecosistema ComfyUI.
+Frieren H3 LoRA (FRIEREN_H3_V1) es un adaptador de bajo rango (LoRA) de rango 16 desarrollado por el usuario tazmannner para el modelo de generacion de video MiniMax H3. Su funcion es transferir el estilo visual, el reparto de personajes y las voces del anime *Sousou no Frieren* al modelo base, de modo que este pueda generar clips de video con audio coherentes con esa obra. El LoRA se entreno de forma conjunta sobre imagenes, video y audio desde el primer paso, lo que lo convierte en un adaptador multimodal dentro del ecosistema ComfyUI.
 
-El adaptador se distribuye como tres checkpoints en formato safetensors (pasos 3150, 3900 y 4200), con un tamaño de repositorio de 0,9 GB. Se entrenó sobre la base H3 FL2VA y también funciona sobre el modelo Ref2VA usando hojas de personaje como referencias de imagen. La model card incluye además una guía completa de construcción del dataset: detección de planos, corte de clips, captioning con Gemini, balanceo y entrenamiento.
+El adaptador parte de la base H3 FL2VA (texto a video e imagen a video) y es compatible tambien con el modelo Ref2VA usando hojas de personaje como referencia visual. Se distribuye en tres checkpoints intermedios (pasos 3150, 3900 y 4200) en formato safetensors, con un tamano de repositorio de 1,6 GB. La model card funciona ademas como guia completa de construccion del dataset: corte de clips, subtitulado, balanceo y validacion.
 
-La relevancia de esta ficha radica en que documenta un caso práctico de fine-tuning multimodal (vídeo más audio) sobre un modelo de generación de vídeo, con detalles operativos concretos sobre el pipeline de datos y el coste de entrenamiento (~14 horas en una RTX 5090). No obstante, se trata de un LoRA de nicho, sin descargas ni likes en el momento de la consulta, y con licencia no especificada.
+Su relevancia radica en que documenta un flujo de trabajo reproducible para entrenar LoRAs multimodales (video mas audio) sobre modelos de difusion de video, un area con escasa documentacion practica. El autor declara 36 likes y cero descargas en el momento de la consulta, lo que indica un proyecto reciente y de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base MiniMax H3; rango 16, alpha 16, objetivos `attention;mlp;audio` |
-| Parametros totales | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion de video MiniMax H3 |
+| Parametros totales | no disponible (rango 16, alpha 16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en safetensors; se carga en ComfyUI a fuerza 1.0) |
-| Idiomas soportados | no disponible (el modelo base H3 no especifica idiomas en la informacion proporcionada) |
+| Longitud de contexto | no disponible (clips de 73 fotogramas, ~3,04 s) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el dataset procede de un anime en japones; las voces aprendidas son del doblaje original) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`FRIEREN_H3_V1-step00004200.safetensors`, `-step00003900.safetensors`, `-step00003150.safetensors`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El LoRA se aplica sobre MiniMax H3, un modelo de generación de vídeo con capacidad de audio, y se entrena con un rango de 16 y alpha de 16, afectando a los módulos de atención, MLP y audio. El entrenamiento es multimodal conjunto desde el paso 0: imagen, vídeo y audio se procesan de forma simultánea, lo que permite al adaptador aprender tanto la estética visual como las voces de los personajes. Se ejecutaron 4.200 pasos (aproximadamente 5,5 épocas) durante unas 14 horas en una única RTX 5090, guardando checkpoints cada 150 pasos y validando cada 300.
+El LoRA tiene rango 16 y alpha 16, y ataca los modulos de atencion, MLP y audio (`attention;mlp;audio`) del modelo base MiniMax H3. Se entreno sobre la variante H3 FL2VA y se valido tambien sobre Ref2VA. El entrenamiento duro 4.200 pasos (unas 5,5 epocas) en una unica RTX 5090 durante aproximadamente 14 horas, con guardado cada 150 pasos y validacion cada 300.
 
-El dataset se construyó con 672 clips de exactamente 73 fotogramas (3,04 s a 23,976 fps, 1920×1080) con audio, más 721 imágenes fijas a 1920×1080 (299 extraídas de clips y 422 capturas seleccionadas a mano). Los clips se cortaron con detección de escenas sobre un proxy a 270p, verificación con tres detectores de PySceneDetect y codificación x264 CRF 14 con audio AAC 256 kbps. Las imágenes fijas se entrenan a 1376×768, resolución superior a la de los clips, para preservar el detalle de línea y ojos. El captioning se realizó con Gemini (tres líneas por clip) y se corrigió manualmente con tamaños de plano, movimientos de cámara medidos y etiquetas de personaje verificadas. Se reservaron 30 clips y 30 imágenes para validación.
+El dataset se compone de 672 clips de exactamente 73 fotogramas (3,04 s a 23,976 fps, 1920x1080, con audio AAC a 256 kbps) y 721 imagenes fijas a 1920x1080, de las cuales 299 se extrajeron de los clips (el fotograma mas nitido segun la varianza laplaciana) y 422 fueron capturas seleccionadas a mano. Las imagenes se entrenaron a 1376x768, resolucion superior a la de los clips (832x480), para preservar el detalle de linea y ojos. Se reservaron 30 clips y 30 imagenes para validacion. El subtitulado se genero con Gemini a partir de vision y audio, y despues se corrigio manualmente: tamanos de plano etiquetados a mano, movimientos de camara medidos y etiquetas de personaje verificadas facialmente. El corte de clips siguio un pipeline estricto: proxy a 270p para deteccion de escenas con PySceneDetect, ventana centrada de 73 fotogramas con guardas de 3 fotogramas en cada extremo, rechazo de planos con picos de cambio entre fotogramas y verificacion con tres detectores independientes.
 
 ## Capacidades
 
-- Generación de vídeo texto-a-vídeo con estética anime 2D y el estilo visual de *Sousou no Frieren*.
-- Generación de vídeo imagen-a-vídeo usando hojas de personaje como referencia (compatible con el modelo Ref2VA).
-- Generación de audio y voz asociada a los personajes (el LoRA incluye objetivos de audio).
-- Reproducción de personajes concretos del reparto (Frieren, Fern, Stark, Himmel, Aura, Serie, Methode, entre otros).
-- Control de iluminación y composición mediante indicaciones textuales (el checkpoint 3150 sigue mejor las pautas de iluminación).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica (modelo generativo de vídeo).
-- Capacidades multilingües: no disponible.
+- Generacion de video texto a video con el estilo visual de *Sousou no Frieren* (linea 2D, paleta y composicion del anime).
+- Generacion de video imagen a video usando hojas de personaje como referencia (modelo Ref2VA).
+- Generacion de audio sincronizado: el LoRA aprende las voces de los personajes del doblaje original.
+- Reproduccion del reparto: Frieren, Fern, Stark, Himmel, Aura, Serie, Methode y otros, con etiquetas de personaje verificadas.
+- Generacion de imagenes fijas en el estilo del anime (renderizado de stills).
+- Control de tamano de plano y movimiento de camara mediante prompting (aprendido de las etiquetas manuales).
+- Seguimiento de indicaciones de iluminacion, especialmente en el checkpoint 3150.
+- Integracion nativa en ComfyUI como nodo LoRA sobre el modelo H3.
+- Soporte de la etiqueta de activacion `2d anime style, Frieren style,` al inicio del prompt.
 
 ## Casos de uso
 
-- Producción de fan films y cortos de anime: el LoRA permite generar planos de 3 segundos con los personajes de la serie manteniendo coherencia visual y de voz, adecuado para prototipado rápido de escenas.
-- Creación de contenido para redes sociales: generación de clips cortos con estética consistente de la serie, usando el checkpoint 4200 para maximizar el parecido facial.
-- Previsualización de animación: los checkpoints permiten iterar sobre composición e iluminación antes de producir animación final, con el 3150 como opción para pruebas de luz.
-- Doblaje y pruebas de voz: al incluir objetivos de audio, permite experimentar con voces de personajes en clips de diálogo de tres segundos.
-- Diseño de personajes y hojas de referencia: combinado con Ref2VA y hojas de personaje, sirve para generar variaciones consistentes de un mismo personaje en distintos planos.
-- Docencia e investigación en fine-tuning multimodal: la model card documenta el pipeline completo (detección de planos, captioning, balanceo, entrenamiento), útil como caso de estudio reproducible.
+- Prototipado de escenas de anime: generar clips de 3 segundos con dialogo y audio para previsualizar secuencias antes de producirlas en un estudio de animacion, aprovechando que el LoRA mantiene coherencia de personaje y estilo.
+- Creacion de contenido para fans: producir cortos o supercuts con los personajes de la serie usando texto a video, sin necesidad de material de referencia, como demuestra el supercut del checkpoint 4200.
+- Animacion de ilustraciones existentes: usar el modo imagen a video con una hoja de personaje o un still como referencia para animar un dibujo propio manteniendo el estilo del anime.
+- Doblaje y prueba de voces: generar clips con las voces aprendidas para comparar tonos o probar guiones antes de grabar doblajes reales.
+- Generacion de stills para guiones graficos: producir imagenes fijas en el estilo de la serie para storyboards o presentaciones, con el checkpoint 3150 como opcion para planos estaticos.
+- Investigacion sobre LoRAs multimodales: reutilizar la guia de construccion del dataset (corte frame-exact, subtitulado con vision-language models, balanceo) como referencia metodologica para entrenar adaptadores similares sobre otros modelos de video.
+- Educacion y divulgacion: ilustrar articulos o clases sobre anime y generacion de video con ejemplos generados por el propio modelo, respetando el aviso del autor sobre derechos de la obra original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta únicamente pérdida de validación cualitativa (el checkpoint 4200 presenta la menor pérdida de validación y el 3900 la mejor puntuación de detalle fino), sin cifras numéricas comparables.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta perdida de validacion comparativa entre checkpoints (el paso 4200 presenta la menor), pero no ofrece cifras numericas ni comparaciones cuantitativas con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; depende del modelo base MiniMax H3 y de la resolución de generación (clips a 1920×1080, imágenes a 1376×768).
-- GPU recomendadas: el entrenamiento se realizó en una RTX 5090; para inferencia se requiere una GPU capaz de ejecutar MiniMax H3 en ComfyUI (no se especifican modelos concretos).
-- Cabe en GPU de consumo: el entrenamiento cupo en una RTX 5090, lo que sugiere que la inferencia es viable en GPU de gama alta de consumo, aunque no se detalla.
-- Opciones de despliegue: ComfyUI (librería declarada), cargando los safetensors en `ComfyUI/models/loras/` a fuerza 1.0.
-- Latencia y throughput: no disponible.
+- El LoRA en si ocupa 1,6 GB en el repositorio; el requisito real de VRAM lo determina el modelo base MiniMax H3, cuyo tamano no esta disponible en la informacion proporcionada.
+- GPU de entrenamiento documentada: una RTX 5090, con 14 horas para 4.200 pasos sobre el dataset completo.
+- GPU recomendadas para inferencia: no disponible; depende del modelo H3 subyacente.
+- Compatibilidad con GPU de consumo: el entrenamiento se realizo en una RTX 5090, lo que sugiere que la inferencia es viable en GPU de gama alta de consumo, aunque no se detalla la VRAM necesaria.
+- Despliegue: ComfyUI (libreria declarada), colocando los safetensors en `ComfyUI/models/loras/` y cargandolos sobre el modelo H3 a fuerza 1.0.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de otros LoRA o adaptadores comparables para MiniMax H3 ni métricas que permitan una comparación cuantitativa.
+| Modelo | Tipo | Base | Contexto / duracion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Frieren H3 LoRA | LoRA de video y audio | MiniMax H3 (FL2VA / Ref2VA) | clips de 73 fotogramas (~3,04 s) | no disponible | Hugging Face, 0 descargas |
+| Frieren Krea2 LoRA | LoRA de imagen | Krea2 | no aplica (imagen fija) | no disponible | Hugging Face (mismo autor) |
+| Modelo base MiniMax H3 | Difusion de video | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se aclaran las condiciones de uso comercial ni la redistribución; el autor declara no poseer los derechos de la obra original, lo que añade riesgo legal en uso comercial.
-- Riesgo de alucinación visual: al ser un LoRA de estilo, puede generar personajes fuera de modelo o inconsistencias faciales, especialmente en checkpoints distintos del 4200.
-- Dependencia del modelo base: requiere MiniMax H3 (FL2VA o Ref2VA) y ComfyUI; no es un modelo autónomo.
-- Sesgos: no documentados en la información proporcionada; al entrenarse sobre un reparto mayoritariamente femenino y con balanceo manual hacia Stark y otras mujeres, el dataset puede estar sesgado hacia ciertos personajes.
-- Limitaciones de contexto e idioma: no disponibles; el captioning se hizo en el formato de tres líneas de H3 y las indicaciones deben comenzar con el trigger `2d anime style, Frieren style,`.
-- Advertencia de producción: repositorio sin descargas ni validación comunitaria (0 descargas, 0 likes en la fecha de consulta); usar con cautela en entornos productivos.
-- Los clips de entrenamiento son de 3 segundos, por lo que la coherencia en secuencias más largas no está garantizada.
+- Licencia no especificada: no se puede confirmar el uso comercial del adaptador ni del modelo base; conviene verificar ambas licencias antes de produccion.
+- Derechos de la obra original: el autor declara explicitamente que no posee los derechos de *Sousou no Frieren*; el uso esta orientado a fines educativos e informativos.
+- Dataset de nicho: el LoRA esta especializado en un unico anime, por lo que su capacidad de generalizacion a otros estilos es muy limitada.
+- Duracion de clips corta: el entrenamiento se realizo con ventanas de 73 fotogramas, lo que puede degradar la coherencia en generaciones mas largas.
+- Riesgo de sobreajuste a personajes concretos: el balanceo manual del dataset (mas Stark y personajes femeninos) sugiere posibles sesgos de representacion hacia ciertos personajes.
+- Idiomas: no se documenta soporte multilingue; las voces aprendidas corresponden al audio original del anime.
+- Riesgo de alucinacion visual y de audio: como todo modelo generativo, puede producir caras, lineas o voces inconsistentes, especialmente en poses o angulos poco representados en el dataset.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente al modelo base mas alla de la perdida de validacion.
+- Proyecto con cero descargas: la validacion por parte de la comunidad es practicamente nula en el momento de la consulta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tazmannner/Frieren-H3-LoRA
-- Vídeo supercut (checkpoint 3150): https://huggingface.co/tazmannner/Frieren-H3-LoRA/resolve/main/media/supercut.mp4
+- Modelo en Hugging Face: https://huggingface.co/tazmannner/Frieren-H3-LoRA
+- LoRA hermana de imagen (Krea2): https://huggingface.co/tazmannner/Frieren-Krea2-LoRA
+- Supercut de ejemplo: https://huggingface.co/tazmannner/Frieren-H3-LoRA/resolve/main/media/supercut.mp4
 - Rejilla de clips generados: https://huggingface.co/tazmannner/Frieren-H3-LoRA/resolve/main/media/clips_grid.mp4
-- Rejilla de imágenes generadas: https://huggingface.co/tazmannner/Frieren-H3-LoRA/resolve/main/media/stills_grid.jpg
-- Tira de revisión de ventana de clip: https://huggingface.co/tazmannner/Frieren-H3-LoRA/resolve/main/media/window_strip.jpg
-- Selección de imagen fija: https://huggingface.co/tazmannner/Frieren-H3-LoRA/resolve/main/media/still_pick.jpg
+- Imagen de revision de ventana: https://huggingface.co/tazmannner/Frieren-H3-LoRA/resolve/main/media/window_strip.jpg
+- Rejilla de stills generados: https://huggingface.co/tazmannner/Frieren-H3-LoRA/resolve/main/media/stills_grid.jpg
+- Ejemplo de seleccion de still: https://huggingface.co/tazmannner/Frieren-H3-LoRA/resolve/main/media/still_pick.jpg

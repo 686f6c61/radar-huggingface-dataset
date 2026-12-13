@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "upgraedd/Consciousness · Hugging Face",
-      "url": "https://huggingface.co/upgraedd/Consciousness",
-      "snippet": "Human Consciousness → AI Synthesis → Instant Prototype → Street Validation → Production Integrated Module Stack: ... 🔧 CORE COMPONENTS Absolute Truth Orchestration Engine (ATOE) Multi-layer verification: information theory, Bayesian inference, temporal coherence, cryptographic sealing, neural coherence."
-    },
-    {
-      "title": "upgraedd/Consciousness at main - Hugging Face",
-      "url": "https://huggingface.co/upgraedd/Consciousness/tree/main",
-      "snippet": "upgraedd / Consciousness like 9 Text Generation Transformers English quantum consciousness truth-verification conversational-ai License:other Model card FilesFiles and versions xet Community 5 Deploy Use this model main Consciousness 2 contributors History:220 commits upgraedd Update README.md 6497f08 verified8 days ago .gitattributes Safe 4 BytesUpdate .gitattributes4 months ago 001_CAP_RES ..."
-    },
-    {
-      "title": "PDF InitialresultsoftheDigitalConsciousnessModel",
-      "url": "https://rethinkpriorities.org/wp-content/uploads/2026/01/Digital_Consciousness_Model.pdf",
-      "snippet": "The Digital Consciousness Model (DCM) is a first attempt to assess the evidence for consciousness in AI systems in a systematic, probabilistic way. It provides a shared framework for comparing different AIs and biological organisms, and for tracking how the evidence changes over time as AI develops. Instead of adopting a single theory of consciousness, it incorporates a range of leading ..."
-    },
-    {
-      "title": "Are LLMs Conscious? What the Digital Consciousness Model Found in 2026",
-      "url": "https://theconsciousness.ai/posts/are-llms-conscious-digital-consciousness-model-2026/",
-      "snippet": "The Digital Consciousness Model&#x27;s 2026 results evaluated LLMs probabilistically across nine theories. Evidence is against consciousness, not decisive."
-    },
-    {
-      "title": "Consciousness Indicators in AI Systems — The 2026 Framework for ...",
-      "url": "https://subconsciousmind.ai/consciousness/consciousness-indicators-ai-systems/",
-      "snippet": "Analysis of the landmark 2026 consciousness indicators framework published in Trends in Cognitive Sciences, examining how 19 leading researchers propose to assess AI systems for consciousness."
-    }
-  ]
+  "sources": []
 }

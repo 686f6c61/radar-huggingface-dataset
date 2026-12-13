@@ -2,99 +2,104 @@
 
 ## Resumen
 
-kai-decider-27b-qwen3.8 NVFP4 es una cuantización en NVFP4 del modelo de decisión kai-decider-27b-qwen3.8, publicada por el usuario rob-x-ai sobre el modelo base de kroonen-ai. No es un modelo generativo al uso: lee un estado (texto libre o JSON) junto con preguntas tipadas (`choice`, `noul`, `score`) y devuelve una probabilidad para cada opción, por lo que su pipeline declarado es `text-classification` y no `text-generation`. Está pensado para integrarse mediante endpoints dedicados (`POST /v1/systemone`) en vLLM 0.35.0 o SGLang 1.0.0.
+kai-decider-27b-qwen3.8 NVFP4 es la cuantizacion en NVFP4 del modelo de decision kai-decider-27b-qwen3.8, desarrollado por rob-x-ai sobre el modelo base de kroonen-ai. No es un modelo generativo al uso: lee un estado (texto libre o JSON estructurado) y un conjunto de preguntas tipadas (`choice`, `noul`, `score`) y devuelve una distribucion de probabilidad sobre cada opcion. Esta pensado para servir como capa de decision determinista dentro de pipelines de agentes y sistemas de enrutamiento.
 
-La cuantización emplea NVIDIA ModelOpt 0.48.0 con formato NVFP4: las capas lineales guardan pesos y activaciones en coma flotante de 4 bits con una escala FP8 por cada 16 valores, mientras que los embeddings, la cabeza de salida y el resto de módulos listados en `hf_quant_config.json` permanecen en bf16, igual que la caché KV. El resultado ocupa 19,7 GB, lo que permite servirlo en una única GPU Blackwell como la RTX PRO 6000. La calibración se hizo con 512 prompts del propio conjunto de entrenamiento del modelo base (kroonen-ai/kai-decider-data).
+La relevancia de esta version concreta es la eficiencia: cuantiza las capas lineales a 4 bits en formato NVFP4 (float de 4 bits con una escala FP8 por cada 16 valores), manteniendo embeddings, cabeza de salida y cache KV en bf16. El resultado ocupa 19,7 GB y esta optimizado para GPUs NVIDIA Blackwell, sirviendose mediante vLLM 0.35.0 o SGLang 1.0.0 a traves de un endpoint propio `POST /v1/systemone`.
 
-El interés actual del modelo es doble: por un lado, demuestra un flujo de cuantización NVFP4 para modelos de decisión servidos en producción con vLLM y SGLang; por otro, la model card documenta con detalle la degradación introducida por la cuantización frente a bf16, separando el efecto del motor de inferencia del efecto de la propia cuantización. El modelo base tiene 15.193.246.960 parámetros reales según los safetensors, a pesar del "27b" del nombre.
+El modelo base declara 27B en el nombre, pero los pesos safetensors reales suman 15.193.246.960 parametros (unos 15,2B), dato que conviene tener en cuenta frente a la nomenclatura comercial. La licencia es propietaria (muse-spark-open) y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia qwen3_5), modelo de decisión con cabecera de probabilidad por opción |
-| Parametros totales | 15.193.246.960 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | 32.768 tokens (configurado en los ejemplos de servicio) |
-| Tipos de cuantizacion | NVFP4 (pesos y activaciones de capas lineales en FP4 con escala FP8 por bloque de 16); embeddings, cabeza de salida y caché KV en bf16 |
-| Idiomas soportados | en |
-| Licencia | muse-spark-open (licencia "other", enlace en el repositorio) |
-| Formato de pesos | safetensors (19,8 GB de repositorio; 19,7 GB de pesos) |
+| Arquitectura | Transformer (familia qwen3_5), adaptado a modelo de decision con cabecera de probabilidad por opcion |
+| Parametros totales | 15.193.246.960 (segun safetensors; el nombre comercial indica 27B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (configurado en los ejemplos de despliegue con `--max-model-len 32768` y `--context-length 32768`) |
+| Tipos de cuantizacion | NVFP4 (4 bits en capas lineales, escala FP8 cada 16 valores); embeddings, cabeza de salida y cache KV en bf16; existe una version GGUF aparte |
+| Idiomas soportados | en (ingles) |
+| Licencia | muse-spark-open (licencia propietaria, enlazada en el repo) |
+| Formato de pesos | safetensors (repo de 19,8 GB); variante GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de la familia qwen3_5 con 15.193 millones de parámetros, adaptado como modelo de decisión: en lugar de generar texto libre, recibe un estado y un conjunto de preguntas tipadas y produce una distribución de probabilidad sobre las opciones de cada pregunta. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; indica únicamente que el conjunto de datos es kroonen-ai/kai-decider-data y que se aplicaron comprobaciones de contaminación contra los benchmarks públicos (descartando 45.385 filas por coincidencia exacta, MinHash con umbral 0,7 sobre 5-gramas de caracteres o cualquier secuencia compartida de 13 palabras).
+El modelo base es un transformer de la familia qwen3_5 reconvertido en modelo de decision: en lugar de generar texto, recibe un estado y preguntas tipadas y produce una probabilidad por opcion. Esta version NVFP4 se genero con NVIDIA ModelOpt 0.48.0 mediante post-training quantization (`hf_ptq.py --qformat nvfp4 --kv_cache_qformat none`), calibrada sobre 512 prompts del propio conjunto de entrenamiento del modelo (kroonen-ai/kai-decider-data). Solo se cuantizan las capas lineales; `hf_quant_config.json` lista los modulos que permanecen en bf16, incluida la cache KV.
 
-La innovación técnica de esta publicación es la cuantización NVFP4 realizada con NVIDIA ModelOpt 0.48.0 (`hf_ptq.py --qformat nvfp4 --kv_cache_qformat none`), calibrada con 512 prompts del conjunto de entrenamiento. La cuantización afecta solo a las capas lineales; embeddings, cabeza de salida y caché KV se mantienen en bf16. El autor documenta que los motores vLLM y SGLang construyen su propio prompt de decisión a partir de la plantilla de chat, en lugar de usar el `decision_template.jinja` del repositorio, lo que provoca divergencias de respuesta de aproximadamente una pregunta de cada diez en Typed Decisions, también con los pesos bf16.
+Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se detallan en la informacion disponible de esta ficha; la model card remite a la del modelo base. Si se documenta un control anti-contaminacion: antes del entrenamiento se comparo cada fila de entrenamiento contra todos los items de los benchmarks publicos (Typed Decisions, OpenDecisions, JevBench, DecisionPivot, BEV y el suite Decision Index 0.3) mediante hash exacto, MinHash de near-duplicates (5-gramas de caracteres, umbral 0,7) y coincidencia de secuencias de 13 palabras. Se descartaron 45.385 filas. Persiste solapamiento a nivel de fuente: el mix de entrenamiento incluye ejemplos de datasets publicos de los que derivan esos benchmarks (ARC, Aegis 2.0, Amazon ESCI, BANKING77, CLINC150, CUAD, Civil Comments, FOLIO, entre otros).
 
 ## Capacidades
 
-- Clasificación y decisión sobre estados: responde preguntas de tipo `choice` (elegir entre criterios), `noul` (sí/no) y `score` (puntuación), devolviendo una probabilidad por opción.
-- Enrutamiento de tickets y clasificación de intenciones: la propia model card muestra un ejemplo de ticket de atención al cliente con preguntas de reembolso y equipo responsable.
-- Evaluación de decisiones tipadas sobre estados en texto libre o JSON.
-- Servicio mediante endpoint dedicado `POST /v1/systemone` en vLLM 0.35.0 y SGLang 1.0.0.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada; el modelo está diseñado para responder preguntas de decisión, no para razonamiento generativo.
-- Capacidades multilingües: solo inglés (`language: en`).
-- Capacidades especiales: modo "thinking" desactivable mediante `enable_thinking: false` en la plantilla de chat (etiquetas think); decodificación con `raw_logprobs` en vLLM para obtener las probabilidades por opción.
+- Clasificacion y decision tipada: responde preguntas de tipo `choice` (seleccion entre criterios con descripcion), `noul` (si/no) y `score` (puntuacion), devolviendo probabilidad por opcion.
+- Entrada de estado estructurado o libre: acepta texto plano o JSON con campos de cadena.
+- Enrutamiento y triaje: asignacion de tickets, categorias o equipos a partir de la descripcion del caso.
+- Extraccion de decisiones binarias: deteccion de intenciones como solicitud de reembolso, escalado o moderacion.
+- Servicio via API dedicada: endpoint `POST /v1/systemone` en vLLM 0.35.0 y SGLang 1.0.0.
+- Compatibilidad con transformers, llama.cpp y Ollama (estos dos ultimos a traves del repo GGUF).
+- Modo thinking desactivable: los ejemplos de despliegue fijan `enable_thinking: false` en el chat template.
+- No se documentan capacidades de vision, audio, tool calling generativo ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: dado el texto de un ticket, el modelo devuelve la probabilidad de cada equipo o categoría mediante preguntas `choice`, lo que permite umbrales de confianza y derivación a revisión humana cuando la probabilidad máxima es baja.
-- Clasificación binaria de solicitudes (reembolsos, cancelaciones, escalados): las preguntas `noul` devuelven directamente la probabilidad de "sí", adecuada para automatizar decisiones simples con un punto de corte configurable.
-- Puntuación de riesgo o prioridad: las preguntas `score` permiten obtener una puntuación probabilística sobre estados estructurados en JSON, útil en triaje de incidencias o scoring de leads.
-- Moderación y etiquetado de contenido: el modelo base se entrenó con datasets como Civil Comments y GoEmotions según la model card, por lo que puede usarse para clasificar sentimiento, emoción o toxicidad en pipelines de moderación, siempre verificando el comportamiento en el dominio propio.
-- Validación de contratos y cláusulas: con estados en JSON y preguntas tipadas puede evaluar condiciones sobre documentos estructurados, un caso alineado con los benchmarks CUAD y ContractNLI que aparecen en la model card.
-- Despliegue de bajo coste en GPU Blackwell: al ocupar 19,7 GB en NVFP4, cabe en una RTX PRO 6000 y permite servir un modelo de 15.000 millones de parámetros con contexto de 32.768 tokens y hasta 256 secuencias concurrentes en vLLM o SGLang.
-- Evaluación comparativa de motores de inferencia: sirve como banco de pruebas para medir la concordancia entre transformers, vLLM y SGLang en tareas de decisión con logprobs.
+- Triaje de tickets de soporte: el modelo recibe el texto del ticket como estado y preguntas `choice` para asignar equipo (facturacion, envios, tecnico) y `noul` para decidir si procede reembolso, tal como muestra el ejemplo de la model card. Es adecuado porque devuelve probabilidades calibradas por opcion en lugar de texto libre.
+- Enrutamiento de intenciones en asistentes conversacionales: con preguntas `choice` sobre categorias predefinidas se obtiene una distribucion que permite umbrales de confianza y derivacion a humano cuando la probabilidad maxima es baja.
+- Moderacion de contenido: preguntas `noul` o `score` sobre textos de usuario para clasificar toxicidad o gravedad, apoyandose en el entrenamiento sobre datasets como Civil Comments.
+- Clasificacion documental y contractual: preguntas tipadas sobre clausulas o campos de contratos, con estados en JSON estructurado, aprovechando el contexto de 32.768 tokens para documentos largos.
+- Control de calidad de etiquetas: uso como segundo clasificador que puntua (`score`) la coherencia de etiquetas existentes en un dataset, detectando posibles errores de anotacion.
+- Decisiones binarias en pipelines de automocion: integrado como paso determinista dentro de un agente mayor, donde el LLM generativo redacta y este modelo decide la accion siguiente con una salida probabilistica consumible por codigo.
+- Evaluacion A/B de politicas de decision: al devolver probabilidades por opcion, permite comparar el comportamiento del modelo entre versiones o prompts sin depender de la generacion de texto.
 
 ## Benchmarks y rendimiento
 
-La model card compara la cuantización NVFP4 servida en vLLM 0.35.0 y SGLang 1.0.0 frente a los resultados de evaluación del modelo bf16 en transformers, sobre las mismas preguntas (40 de OpenDecisions, 40 de JevBench y 1.000 de Typed Decisions; la precisión del modelo en Typed Decisions es 0,718).
+La model card proporciona resultados de acuerdo con la evaluacion del modelo bf16 en transformers, sobre el mismo conjunto de preguntas (40 OpenDecisions, 40 JevBench, 1.000 Typed Decisions), servido en una RTX PRO 6000 (Blackwell):
 
-| Metrica | bf16 (transformers) | NVFP4 + vLLM 0.35.0 | NVFP4 + SGLang 1.0.0 |
+| Metrica | bf16 (referencia) | NVFP4 con vLLM 0.35.0 | NVFP4 con SGLang 1.0.0 |
 |---|---|---|---|
-| Concordancia opción top en OpenDecisions | referencia | 100% | 100% |
-| Concordancia opción top en JevBench | referencia | 97,5% | 97,5% |
-| Concordancia opción top en Typed Decisions | referencia | 88,4% | 87,6% |
-| Precisión en Typed Decisions | 0,718 | 0,714 | 0,699 |
+| Acuerdo de opcion top en OpenDecisions | 100% | 100% | 100% |
+| Acuerdo de opcion top en JevBench | 100% | 97,5% | 97,5% |
+| Acuerdo de opcion top en Typed Decisions | 100% | 88,4% | 87,6% |
+| Precision en Typed Decisions | 0,718 | 0,714 | 0,699 |
 
-El autor señala que los pesos bf16 servidos por los mismos motores concuerdan solo en el 89,9% (vLLM) y el 90,2% (SGLang) de las preguntas de Typed Decisions, de modo que la mayor parte de la brecha procede del prompt de decisión propio de los motores y no de la cuantización NVFP4. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generativos en la información disponible.
+Ademas, los pesos bf16 servidos por los mismos motores coinciden con la evaluacion propia en el 89,9% (vLLM) y el 90,2% (SGLang) de las preguntas de Typed Decisions, por lo que la mayor parte de la diferencia se atribuye al prompt de decision que generan los motores, no a la cuantizacion NVFP4.
+
+En el conjunto de test reservado, la puntuacion de decision del modelo bf16 es 84,68 frente a 76,69 de su modelo base. Los resultados por familia y los benchmarks publicos completos se remiten a la model card del modelo base. No se han publicado en la informacion disponible resultados de benchmarks generativos estandar (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 19,7 GB de pesos; con caché KV en bf16 y contexto de 32.768 tokens, el consumo total depende del número de secuencias concurrentes (los ejemplos usan `--max-num-seqs 256` y `--mem-fraction-static 0.85`).
-- GPU recomendadas: NVIDIA Blackwell, como la RTX PRO 6000 empleada en las pruebas; el formato NVFP4 requiere soporte de FP4 nativo, por lo que no es apto para GPUs anteriores sin emulación.
-- ¿Cabe en GPU de consumo? No consta en la información disponible; el requisito de arquitectura Blackwell limita los modelos compatibles.
-- Opciones de despliegue: vLLM 0.35.0 (con `--logprobs-mode raw_logprobs`) y SGLang 1.0.0 mediante `POST /v1/systemone`; para respuestas idénticas a la evaluación del modelo, transformers sobre el modelo bf16, o llama.cpp y Ollama sobre la versión GGUF (rob-x-ai/kai-decider-27b-qwen3.8-GGUF).
-- Latencia y throughput: no disponible en la información proporcionada; solo se documentan configuraciones de concurrencia (256 secuencias) y fracción de memoria estática (0,85 en SGLang).
+- VRAM estimada para inferencia: aproximadamente 20 GB para los pesos NVFP4 (repo de 19,8 GB); con cache KV en bf16 y contexto de 32.768 tokens, el consumo total sube en funcion del numero de secuencias concurrentes.
+- GPU recomendadas: NVIDIA Blackwell, ya que NVFP4 esta optimizado para esa generacion. La model card cita una RTX PRO 6000 como plataforma de validacion.
+- Cabe en GPU de consumo: si, en tarjetas Blackwell con 24 GB o mas (por ejemplo, RTX 5090), siempre que se ajusten el contexto y el numero de secuencias; en generaciones anteriores (Ada, Ampere) el soporte de NVFP4 es limitado y conviene usar la variante GGUF.
+- Opciones de despliegue: vLLM 0.35.0 (con `--logprobs-mode raw_logprobs` obligatorio para el endpoint de decision), SGLang 1.0.0, transformers sobre el modelo base bf16, y llama.cpp u Ollama sobre el repo GGUF.
+- Parametros de servicio sugeridos por el autor: `--max-num-seqs 256`, `--mem-fraction-static 0.85`, contexto de 32.768 tokens.
+- Latencia y throughput: no se han publicado cifras concretas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| rob-x-ai/kai-decider-27b-qwen3.8-NVFP4 | 15.193 M | 32.768 | NVFP4 (safetensors) | muse-spark-open | Hugging Face, vLLM, SGLang |
-| kroonen-ai/kai-decider-27b-qwen3.8 (bf16) | 15.193 M | 32.768 | bf16 (safetensors) | muse-spark-open | Hugging Face, transformers |
-| rob-x-ai/kai-decider-27b-qwen3.8-GGUF | 15.193 M | no disponible | GGUF (cuantizaciones GGUF) | muse-spark-open | Hugging Face, llama.cpp, Ollama |
+| kai-decider-27b-qwen3.8 NVFP4 (este) | 15,2B reales | 32.768 | safetensors NVFP4 | muse-spark-open (propietaria) | Decision tipada con probabilidades |
+| kai-decider-27b-qwen3.8 (bf16, base) | 15,2B reales | 32.768 | safetensors bf16 | muse-spark-open (propietaria) | Decision tipada, mayor fidelidad de evaluacion |
+| kai-decider-27b-qwen3.8 GGUF | 15,2B reales | no disponible | GGUF | muse-spark-open (propietaria) | Decision tipada en llama.cpp/Ollama |
+| Modelos de clasificacion tipo encoder (BERT, DeBERTa) | 0,1B-0,4B | 512-4.096 | safetensors | variable (MIT, Apache) | Clasificacion supervisada por etiquetas fijas |
 
-No se dispone de información sobre otros modelos de decisión comparables en la documentación proporcionada.
+No se dispone de datos de benchmarks comparativos directos con alternativas de la misma categoria en la informacion proporcionada. La comparacion con encoders clasicos es estructural: este modelo admite preguntas y opciones definidas en tiempo de inferencia, mientras que un encoder requiere reentrenamiento por cada conjunto de etiquetas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`language: en`); no se garantiza comportamiento en castellano ni en otros idiomas.
-- No es un modelo generativo: no produce texto libre ni razonamiento multi-paso; está limitado a preguntas tipadas con opciones predefinidas.
-- La cuantización NVFP4 reduce la concordancia con el modelo bf16 en Typed Decisions (88,4% en vLLM, 87,6% en SGLang) y la precisión baja de 0,718 a 0,714 y 0,699 respectivamente.
-- Los motores vLLM y SGLang generan su propio prompt de decisión, lo que provoca divergencias de aproximadamente una de cada diez preguntas de Typed Decisions incluso con pesos bf16; para reproducir la evaluación del autor hay que usar transformers sobre el modelo bf16.
-- Requiere GPUs NVIDIA Blackwell con soporte FP4; no es desplegable en arquitecturas anteriores con este formato.
-- La licencia muse-spark-open es de tipo "other"; hay que revisar el archivo LICENSE-MUSE-SPARK-OPEN.md antes de cualquier uso comercial.
-- Riesgo de alucinación y sesgos: no documentado en la información proporcionada; el modelo base se entrenó con datasets públicos que pueden introducir sesgos de dominio (soporte, moderación, contratos).
-- La model card advierte de solapamiento a nivel de fuente con datasets públicos usados por los benchmarks, aunque los ítems concretos de los benchmarks fueron eliminados del entrenamiento (45.385 filas descartadas).
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- Solo ingles declarado: el rendimiento en castellano u otros idiomas no esta validado.
+- Modelo de decision, no generativo: no produce texto libre; su salida es una distribucion de probabilidad sobre opciones predefinidas.
+- Discrepancia de prompt en los motores: vLLM y SGLang construyen el prompt de decision desde el chat template, no desde `decision_template.jinja`, por lo que en aproximadamente una de cada diez preguntas de Typed Decisions la respuesta top difiere de la evaluacion propia del modelo, tambien en bf16. Para reproducir exactamente la evaluacion hay que usar transformers sobre el modelo base o la variante GGUF.
+- Licencia propietaria muse-spark-open: es necesario revisar el texto de la licencia antes de cualquier uso comercial; no es una licencia open source estandar.
+- Dependencia de hardware Blackwell para NVFP4: en GPUs anteriores el formato no se aprovecha y conviene la variante GGUF.
+- Riesgo de alucinacion estructural: aunque la salida sea probabilistica, la interpretacion del estado y de las instrucciones puede ser erronea; conviene fijar umbrales de confianza y derivacion a revision humana.
+- Sesgos: no se documentan analisis de sesgo especificos en la informacion disponible; el entrenamiento sobre datasets publicos (Civil Comments, Amazon reviews, entre otros) puede arrastrar sesgos de esas fuentes.
+- Solapamiento a nivel de fuente con benchmarks: aunque se eliminaron las coincidencias exactas y near-duplicates, el mix de entrenamiento comparte datasets de origen con varios benchmarks publicos, lo que puede inflar ligeramente las metricas reportadas.
+- Fecha de creacion del repo (diciembre de 2026) y bajo numero de descargas (28): ecosistema de validacion todavia reducido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rob-x-ai/kai-decider-27b-qwen3.8-NVFP4
-- Modelo base: https://huggingface.co/kroonen-ai/kai-decider-27b-qwen3.8
-- Versión GGUF: https://huggingface.co/rob-x-ai/kai-decider-27b-qwen3.8-GGUF
-- Dataset de calibración y entrenamiento: https://huggingface.co/datasets/kroonen-ai/kai-decider-data
+- Modelo base (bf16): https://huggingface.co/kroonen-ai/kai-decider-27b-qwen3.8
+- Variante GGUF: https://huggingface.co/rob-x-ai/kai-decider-27b-qwen3.8-GGUF
+- Dataset de entrenamiento/calibracion: https://huggingface.co/datasets/kroonen-ai/kai-decider-data
 - Licencia muse-spark-open: https://huggingface.co/rob-x-ai/kai-decider-27b-qwen3.8-NVFP4/blob/main/LICENSE-MUSE-SPARK-OPEN.md
+- Resultados del modelo base: https://huggingface.co/kroonen-ai/kai-decider-27b-qwen3.8#results

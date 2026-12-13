@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Rekody/whisper-large-v3-turbo-kalenjin",
+  "slug": "rekody-whisper-large-v3-turbo-kalenjin",
+  "author": "Rekody",
+  "url": "https://huggingface.co/Rekody/whisper-large-v3-turbo-kalenjin",
+  "created_at": "2026-08-04T14:54:24.000Z",
+  "updated_at": "2026-12-13T00:18:01.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "kln"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "kalenjin",
+    "kenya",
+    "speech-recognition",
+    "kln",
+    "dataset:Anv-ke/Kalenjin",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": 808878080,
+  "parameters_human": "808.9M",
+  "storage_bytes": 1617824864,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "AfriVoices-KE Kalenjin (frozen 198-clip held-out set)",
+      "metric": "CER",
+      "value": 0.1959
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "AfriVoices-KE Kalenjin (frozen 198-clip held-out set)",
+      "metric": "CER (orthography-normalized)",
+      "value": 0.1629
+    }
+  ],
+  "sources": []
+}

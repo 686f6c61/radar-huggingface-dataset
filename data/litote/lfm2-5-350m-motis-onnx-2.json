@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "Litote/LFM2.5-350M-motis-ONNX",
+  "slug": "litote-lfm2-5-350m-motis-onnx-2",
+  "author": "Litote",
+  "url": "https://huggingface.co/Litote/LFM2.5-350M-motis-ONNX",
+  "created_at": "2026-12-11T08:08:29.000Z",
+  "updated_at": "2026-12-13T01:39:50.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers.js",
+  "languages": [],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "lfm2",
+    "text-generation",
+    "tool-calling",
+    "public-transport",
+    "conversational",
+    "base_model:LiquidAI/LFM2.5-350M",
+    "base_model:quantized:LiquidAI/LFM2.5-350M",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 67,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 765080107,
+  "storage_human": "765 MB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM2.5-350M",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Litote — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Litote",
+      "snippet": "litote = un connaisseur de la discipline comprendra, que lorsque l'on pratique ce sport, l'essentiel n'est pas uniquement d'y participer, …Read more"
+    },
+    {
+      "title": "Litote - Figure de style [définition et exemples]",
+      "url": "https://www.lalanguefrancaise.com/linguistique/litote-definition-exemples",
+      "snippet": "Jan 15, 2024 · Définition d’une litote On l’aura deviné, la litote est donc une figure de style qui réside sur un principe d’atténuation : …Read more"
+    },
+    {
+      "title": "Litote : définition, exemples et différence avec l'euphémisme",
+      "url": "https://www.figures-de-style.fr/litote-definition-exemples/",
+      "snippet": "Jul 2, 2026 · La litote est une figure de style qui consiste à dire moins pour suggérer plus, souvent en niant le contraire de ce que l’on …Read more"
+    },
+    {
+      "title": "Définition de LITOTE | Portail lexical",
+      "url": "https://www.cnrtl.fr/definition/litote/nom",
+      "snippet": "Définition de LITOTE : Figure de rhétorique consistant à dire moins pour laisser entendre beaucoup plus qu'il n'est dit."
+    },
+    {
+      "title": "Litote : définition & exemples (figure de style) - La culture générale",
+      "url": "https://www.laculturegenerale.com/litote-definition-exemples-2/",
+      "snippet": "Jun 5, 2017 · Pour parler de quelqu’un d’aveugle ou de presque aveugle, on dira par euphémisme que c’est un non-voyant, alors …Read more"
+    }
+  ]
+}

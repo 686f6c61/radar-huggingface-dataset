@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Omni-Agent-Qwen3.5-9B-Uncensored-GGUF es una cuantizacion estatica en formato GGUF del modelo Omni-Agent-Qwen3.5-9B-Uncensored, publicada por el usuario mradermacher. El repositorio contiene unicamente los pesos cuantizados en multiples precisiones (desde Q2_K hasta Q8_0, ademas de F16 e IQ4_XS), generados mediante un proceso automatizado de conversion desde el modelo original alojado en la cuenta master-is-six. No se trata, por tanto, de un modelo entrenado por el autor del repositorio, sino de una distribucion derivada pensada para inferencia local con llama.cpp y herramientas compatibles.
+Omni-Agent-Qwen3.5-9B-Uncensored es un modelo de lenguaje multimodal de aproximadamente 9.200 millones de parametros, derivado de la familia Qwen 3.5 y publicado por el usuario master-is-six. Se trata de una variante "abliterated" y "uncensored", es decir, con las capas de rechazo eliminadas mediante tecnicas de abliteracion, lo que da lugar a un comportamiento de "zero-refusal" (el modelo no se niega a responder). Esta ficha documenta la version cuantizada en GGUF publicada por mradermacher, que facilita su ejecucion en hardware de consumo mediante llama.cpp y derivados.
 
-La informacion publica disponible es muy limitada: la model card del repositorio solo documenta los parametros del proceso de cuantizacion (version 2, conversion desde formato HF, lista de quants generados) y no incluye descripcion del modelo base, datos de entrenamiento, licencia ni idiomas soportados. El nombre sugiere un modelo de aproximadamente 9.000 millones de parametros (prefijo "9B"), presumiblemente derivado de la familia Qwen3.5 y con un ajuste orientado a agentes y a eliminar restricciones de contenido ("uncensored"), pero ninguno de estos extremos puede confirmarse con la documentacion disponible.
+El modelo esta orientado a tareas de agente y uso de herramientas (tool-use), con soporte multimodal (vision-lenguaje) segun las etiquetas de la model card, y declara idiomas ingles y chino. Su relevancia actual radica en que combina un tamano contenido (9B) con capacidades de agente y vision, empaquetado en cuantizaciones que van desde 4,1 GB (Q2_K) hasta 18,5 GB (f16), lo que permite desplegarlo en GPUs de consumo.
 
-El dato de parametros reportado en safetensors (456.010.480, es decir, unos 456 millones) es incompatible con la denominacion "9B" del nombre del modelo, lo que sugiere que la cifra corresponde a un subconjunto de tensores o a un artefacto del proceso de conversion, no al total real del modelo. Esta discrepancia debe tenerse en cuenta antes de planificar el despliegue.
+No obstante, la informacion publicada es escasa: no se detallan la longitud de contexto, la composicion del dataset de entrenamiento ni resultados de benchmarks. La model card del repositorio GGUF es fundamentalmente una guia de cuantizaciones generada automaticamente por la herramienta de mradermacher, sin documentacion tecnica adicional del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer denso, sin confirmar) |
-| Parametros totales | no disponible (el nombre indica 9B; safetensors reporta 456.010.480, dato inconsistente) |
+| Arquitectura | Transformer multimodal (VLM), basada en Qwen 3.5; detalles no disponibles |
+| Parametros totales | 9.197.093.888 (~9,2B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion estatica, quantize_version 2, output_tensor_quantised 1) |
-| Tamano del repositorio | 1,5 GB |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 para el componente multimodal |
+| Idiomas soportados | en, zh (segun model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base. Por la nomenclatura ("Qwen3.5-9B") cabe inferir una arquitectura transformer de la familia Qwen con aproximadamente 9.000 millones de parametros, pero la model card del repositorio GGUF no confirma ni el tipo de atencion, ni el numero de capas, ni la dimension oculta, ni si emplea mecanismos como atencion lineal o decodificacion especulativa.
+La informacion disponible no detalla la arquitectura interna mas alla de su adscripcion a la familia Qwen 3.5 y su caracter multimodal (etiquetas "multimodal" y "vlm"). El modelo base fue sometido a un proceso de abliteracion (eliminacion de direcciones de rechazo en el espacio de activaciones) y a un post-entrenamiento orientado a agentes y uso de herramientas, segun las etiquetas "abliterated", "post-trained", "agent" y "tool-use". No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del corpus, fases de ajuste supervisado, RLHF o DPO. El sufijo "Uncensored" sugiere un ajuste fino orientado a reducir rechazos o filtros de contenido, pero se desconoce la metodologia empleada y el dataset utilizado. La unica informacion tecnica verificable es la relativa a la cuantizacion: conversion desde el checkpoint original en formato Hugging Face, cuantizacion estatica de version 2 con tensores de salida cuantizados, y generacion de doce variantes de precision.
+El repositorio documentado aqui es una cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf) realizada por mradermacher. Incluye ficheros mmproj separados para el proyector multimodal, lo que confirma que el modelo conserva capacidad de procesamiento de imagenes en formato GGUF. Existe tambien una variante con cuantizaciones ponderadas por imatrix publicada en un repositorio aparte.
 
 ## Capacidades
 
-- Generacion de texto: capacidad basica esperada de cualquier modelo de la familia, sin confirmacion documental.
-- Razonamiento y codigo: no disponible; el nombre "Omni-Agent" sugiere orientacion a tareas de agente, pero no hay evidencia en la model card.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: presumiblemente por el nombre del modelo, sin confirmar.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en ingles y chino.
+- Procesamiento multimodal de imagenes (vision-lenguaje) mediante el proyector mmproj incluido.
+- Uso de herramientas y function calling (etiqueta "tool-use").
+- Comportamiento orientado a agentes y razonamiento multi-paso (etiqueta "agent").
+- Modo "uncensored" con zero-refusal: el modelo no aplica rechazos ante peticiones que un modelo alineado convencional rechazaria.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- No se documentan capacidades de audio ni modo de razonamiento explicito (thinking mode) mas alla de lo implicito en Qwen 3.5.
 
 ## Casos de uso
 
-- Inferencia local en equipos de sobremesa: los ficheros GGUF de 4 a 6 bits permiten ejecutar el modelo con llama.cpp u Ollama en GPUs de consumo, util para prototipado sin conexion.
-- Evaluacion de modelos "uncensored" en entornos controlados: investigadores que estudian el comportamiento de modelos con filtros reducidos pueden comparar las distintas cuantizaciones (Q2_K frente a Q8_0) para medir el impacto de la precision en la calidad de respuesta.
-- Despliegue en CPU: las variantes Q4_K_M y Q5_K_M, con menor huella de memoria, permiten ejecucion en servidores sin GPU para tareas de generacion de texto por lotes.
-- Pruebas de pipelines de agentes: si el modelo base soporta tool calling, las cuantizaciones Q6_K y Q8_0 conservan mejor la fidelidad numerica para validar flujos multi-paso antes de pasar a produccion.
-- Benchmarking de cuantizacion: el repositorio ofrece doce variantes del mismo modelo, lo que facilita estudios comparativos de degradacion por precision en tareas de razonamiento y codigo.
-- Uso educativo: como ejemplo practico de conversion HF a GGUF y de distribucion de cuantizaciones estaticas en Hugging Face.
+- Agentes autonomas con tool calling: el modelo puede encadenar llamadas a funciones y APIs en flujos multi-paso, adecuado para orquestacion de tareas donde se requiere un modelo de 9B desplegable en local.
+- Procesamiento de documentos con imagenes: gracias al componente mmproj, puede extraer informacion de capturas, formularios o diagramas en pipelines de digitalizacion.
+- Asistentes de codigo en local: su tamano permite ejecutarlo en una GPU de consumo para autocompletado y generacion de codigo sin enviar datos a la nube.
+- Investigacion sobre alineacion y seguridad: al ser una variante abliterated, sirve como caso de estudio para analizar el comportamiento de modelos sin capas de rechazo y evaluar riesgos.
+- Generacion de contenido creativo sin restricciones editoriales: util en entornos controlados donde se necesita explorar tematicas que modelos alineados declinarian.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse via llama.cpp/Ollama en hardware propio, permite procesar datos sensibles sin salida a servicios externos.
+- Prototipado rapido de aplicaciones multimodales: las cuantizaciones Q4_K_M (5,9 GB) permiten iterar en portatiles con GPU modesta.
 
 ## Benchmarks y rendimiento
 
@@ -52,28 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision al no confirmarse el tamano real del modelo. Si se asume un modelo de 9B, las cuantizaciones Q4_K_M ocuparian del orden de 5-6 GB y Q8_0 alrededor de 9-10 GB; estas cifras son estimaciones teoricas, no datos del repositorio.
-- GPU recomendadas: no disponible. Para un modelo de 9B en Q4, una RTX 3060 de 12 GB o superior seria suficiente; en Q8, se requeriria una RTX 4090 (24 GB) o una A100/H100 para servicio concurrente.
-- Cabe en GPU de consumo: presumiblemente si, en las cuantizaciones bajas y medias (Q2 a Q6), sujeto a confirmacion del tamano real.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~4,1 GB; Q3_K_M ~4,9 GB; Q4_K_M ~5,9 GB; Q5_K_M ~6,8 GB; Q6_K ~7,7 GB; Q8_0 ~9,9 GB; f16 ~18,5 GB. Sumar ~0,7-1,0 GB adicionales si se usa el proyector multimodal.
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M/Q5_K_M; RTX 4090 24 GB para Q8_0 o f16; A100/H100 para despliegues de alta concurrencia con f16.
+- Cabe en GPU de consumo: si, desde una RTX 3060 12 GB (Q4_K_M) hasta tarjetas de 8 GB con cuantizaciones Q3 o Q2.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runners compatibles con GGUF. Para el modelo base en safetensors, transformers con vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de licencia, idiomas, contexto y benchmarks impide establecer una comparacion rigurosa con alternativas de la misma categoria. Como referencia cualitativa, cabria comparar con otras cuantizaciones GGUF de modelos de 8-9B (por ejemplo, de las familias Llama 3.1 8B o Qwen2.5 7B), pero no se dispone de datos del modelo base para sostener la comparacion.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Omni-Agent-Qwen3.5-9B-Uncensored (este) | ~9,2B | no disponible | apache-2.0 | Multimodal, abliterated, agent/tool-use |
+| Qwen 2.5 7B Instruct | ~7,6B | 128K (segun documentacion oficial de Qwen) | apache-2.0 (variantes) | Sin abliteracion, sin vision en la variante base |
+| Llama 3.1 8B Instruct | ~8B | 128K | licencia comunitaria Llama | Alineado, sin vision |
+| Gemma 2 9B | ~9B | 8K | licencia Gemma | Alineado, sin vision |
+
+La comparativa con alternativas concretas no puede completarse con datos de rendimiento porque no se han publicado benchmarks de este modelo; los datos de contexto de los competidores provienen de su documentacion oficial y no de la informacion proporcionada para este modelo.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse el repositorio original master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored antes de cualquier despliegue.
-- El sufijo "Uncensored" implica un ajuste que reduce filtros de seguridad; el modelo puede generar contenido inapropiado, ofensivo o danino sin rechazo, lo que exige moderacion externa en produccion.
-- Existe una discrepancia entre el nombre (9B) y el recuento de parametros reportado (456 millones); el tamano real del modelo no esta confirmado.
-- Riesgo elevado de alucinacion en las cuantizaciones bajas (Q2_K, Q3_K_S), que degradan la coherencia y la fidelidad factual.
-- No hay informacion sobre sesgos, idiomas soportados ni longitud de contexto, lo que impide garantizar un comportamiento adecuado en aplicaciones multilingues o con contextos largos.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- La fecha de creacion (diciembre de 2026) y la denominacion "Qwen3.5" deben verificarse contra el repositorio original, ya que no se confirman en la documentacion disponible.
+- Modelo abliterated y uncensored: no aplica rechazos, lo que implica riesgo elevado de generar contenido danino, ilegal o sesgado. No apto para despliegues publicos sin filtros externos.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks que permitan estimar su fiabilidad.
+- Idiomas limitados a ingles y chino segun la model card; el rendimiento en castellano no esta documentado.
+- Longitud de contexto desconocida: no se puede garantizar el manejo de conversaciones largas.
+- La licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre la legalidad del contenido generado.
+- La model card del repositorio GGUF no documenta el proceso de entrenamiento ni evaluaciones; la trazabilidad tecnica es limitada.
+- Las cuantizaciones Q2_K y Q3 degradan la calidad de forma notable; se recomienda Q4_K_M o superior para produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Omni-Agent-Qwen3.5-9B-Uncensored-GGUF
-- Modelo original: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/master-is-six/Omni-Agent-Qwen3.5-9B-Uncensored
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Omni-Agent-Qwen3.5-9B-Uncensored-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Omni-Agent-Qwen3.5-9B-Uncensored-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

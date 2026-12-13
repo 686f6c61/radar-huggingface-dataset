@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Telegram Privacy Policy",
-      "url": "https://telegram.org/privacy?setln=it",
-      "snippet": "Account Self-Destruction By default, if you stop using Telegram and do not come online for at least 18 months, your account will be …"
-    },
-    {
-      "title": "Telegram Messenger",
-      "url": "https://telegram.org/?setln=fr",
-      "snippet": "11 Juin Applications pour montres connectées, texte enrichi pour les bots, gardiens IA pour les groupes, et bien plus encore une …"
-    },
-    {
-      "title": "Telegram Desktop",
-      "url": "https://desktop.telegram.org/",
-      "snippet": "Experience Telegram on your computer in a swift and seamless way."
-    },
-    {
-      "title": "텔레그램 데스크톱 - Telegram Desktop",
-      "url": "https://desktop.telegram.org/?setln=ko",
-      "snippet": "이 소프트웨어는 GPL v3 라이센스를 적용하여 제공하고 있습니다. 소스코드는 GitHub 에서 제공하고 있습니다. 트위터에서 …"
-    },
-    {
-      "title": "Telegram A Desktop",
-      "url": "https://web.telegram.org/a/get/",
-      "snippet": "Access Telegram on your desktop, synced with your mobile, for seamless messaging and communication."
-    }
-  ]
+  "sources": []
 }

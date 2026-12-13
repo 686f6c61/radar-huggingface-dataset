@@ -2,96 +2,96 @@
 
 ## Resumen
 
-SimpleMind weights es un repositorio de pesos de modelos de segmentación de imagen médica publicados por el equipo sm-ai-team, asociados a los flujos de trabajo públicos basados en grafos de conocimiento del proyecto SimpleMind. No se trata de un modelo único, sino de una colección de artefactos (checkpoints en PyTorch y un workspace completo de nnU-Net) que el sistema descarga, verifica mediante sha256 y enlaza en su directorio `weights/` a través del comando `python -m simplemind.kg assets fetch <workflow>`.
+SimpleMind weights es un repositorio de pesos de modelos de segmentacion de imagenes medicas utilizados por los flujos de trabajo publicos de SimpleMind, un sistema basado en grafos de conocimiento orientado a imagen medica. No se trata de un unico modelo, sino de una coleccion de checkpoints independientes (redes U-Net con backbone EfficientNet-B0 y carpetas de inferencia de nnU-Net) que cubren dos dominios: radiografia de torax (pulmones y traquea) y tomografia computarizada de abdomen (rinon y lesiones renales).
 
-El repositorio cubre dos dominios clínicos: segmentación binaria de pulmón y tráquea en radiografías de tórax (ficheros `cxr/lungs.pth` y `cxr/trachea.pth`, licencia BSD-3-Clause) y segmentación de riñón y lesiones renales en TC abdominal (`nnunet/kidney_lesion_ct.zip`, licencia CC BY-NC-SA 4.0). Los pesos de tórax fueron entrenados por el propio equipo SimpleMind, mientras que el modelo renal se entrenó sobre los datos del reto KiTS23.
+El repositorio lo mantiene el equipo sm-ai-team y su funcion principal es servir de origen verificable de pesos: cada fichero se descarga mediante la herramienta `simplemind.kg assets fetch`, se comprueba contra un sha256 registrado en `plans_dir/kg/WEIGHTS.yaml` y se enlaza en un checkout local. El tamano total del repositorio es de 3,0 GB y el acceso es publico, sin necesidad de cuenta.
 
-Su relevancia actual es práctica: proporciona artefactos reproducibles con verificación de integridad criptográfica para pipelines de investigación en imagen médica, con licencias explícitas por fichero. El tamaño total del repositorio es de 2,5 GB y no requiere cuenta para la descarga. No es un modelo de lenguaje ni un modelo fundacional multimodal: es infraestructura de pesos para tareas concretas de segmentación.
+La relevancia actual del repositorio es doble. Por un lado, ofrece modelos de segmentacion listos para usar en pipelines de investigacion clinica con licencias diferenciadas por fichero; por otro, ejemplifica un patron de publicacion de pesos heterogeneos donde la licencia (BSD-3-Clause para torax, CC BY-NC-SA 4.0 para rinon) condiciona el uso comercial. No es un modelo generativo ni conversacional: no procesa texto ni mantiene contexto linguistico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible de forma explícita; los ficheros de tórax son checkpoints PyTorch (`.pth`) y el renal es un workspace de nnU-Net (U-Net con configuración automática de preprocesado y entrenamiento) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; se distribuyen pesos en precisión original (`.pth`, workspace nnU-Net) |
-| Idiomas soportados | No disponible (no es un modelo lingüístico) |
-| Licencia | Mixta por fichero: BSD-3-Clause para `cxr/lungs.pth` y `cxr/trachea.pth`; CC BY-NC-SA 4.0 para `nnunet/kidney_lesion_ct.zip` |
-| Formato de pesos | PyTorch `.pth` (tórax) y `.zip` con el workspace de nnU-Net (riñón) |
-| Tamano del repositorio | 2,5 GB |
-| Pipeline declarado | `image-segmentation` |
-| Verificación de integridad | sha256 por fichero (hash de directorio para el workspace nnU-Net), registrado en `plans_dir/kg/WEIGHTS.yaml` |
+| Arquitectura | U-Net con backbone EfficientNet-B0 (modelos de torax) y nnU-Net v2 en 2D con cinco folds (modelos de traquea y rinon) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en `.pth` y carpetas de inferencia nnU-Net en `.zip`) |
+| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Licencia | Mixta por fichero: BSD-3-Clause (torax) y CC BY-NC-SA 4.0 (rinon); el repositorio figura como "other" |
+| Formato de pesos | `.pth` (PyTorch) y `.zip` con la carpeta de inferencia nnU-Net (plans, dataset description y `checkpoint_best.pth` de los cinco folds) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura de los modelos de tórax más allá de que son checkpoints PyTorch (`.pth`) entrenados por el equipo SimpleMind para segmentación binaria de pulmón y tráquea en radiografía de tórax. La model card indica explícitamente que no lista los datos de entrenamiento y que no se distribuye ningún dato de entrenamiento en el repositorio.
+Los modelos de torax combinan dos enfoques. El modelo de pulmon (`cxr/lungs.pth`, reentrenado el 2026-11-18) es una U-Net con backbone EfficientNet-B0 a 512 px, entrenada sobre 650 radiografias frontales de torax (PA y AP) procedentes de NIH ChestX-ray14, con 100 imagenes adicionales para seleccionar el checkpoint. Las mascaras de referencia son las de CheXmask v1.0.0, que excluyen el pulmon situado detras del corazon, y el modelo reproduce esa convencion. El conjunto es reconstruible desde fuentes publicas con el script `data_manifests/examples/build_cxr_tutorial_sets.py` (manifiesto `cxr_lungs_nih_1000`). La traquea se obtiene combinando las mascaras de dos modelos: un nnU-Net v2 en 2D con cinco folds (solo ficheros de inferencia) y una U-Net EfficientNet-B0 afinada a partir de `cxr/trachea.pth`. Los datos de entrenamiento de los modelos de traquea no se detallan.
 
-El modelo renal es un workspace completo de nnU-Net (fichero `nnunet/kidney_lesion_ct.zip`), el framework de segmentación médica que autoconfigura preprocesado, arquitectura U-Net y esquema de entrenamiento a partir de las propiedades del dataset. Se entrenó sobre los datos del reto KiTS23 (Kidney and Kidney Tumor Segmentation Challenge, MICCAI 2023), cuyas imágenes y segmentaciones se publican bajo CC BY-NC-SA 4.0. No se documentan en la información proporcionada detalles sobre número de épocas, aumentos de datos, métricas de validación ni esquemas de regularización.
-
-La innovación técnica destacable no está en la arquitectura sino en el mecanismo de distribución: cada fichero se verifica contra su sha256 registrado junto con el commit de subida, y `kg assets fetch` rechaza cualquier fichero cuyo hash no coincida, lo que aporta reproducibilidad y trazabilidad a los flujos de trabajo del grafo de conocimiento.
+El modelo renal es una carpeta de inferencia nnU-Net entrenada con los datos del reto KiTS23. El repositorio incluye los ficheros necesarios para inferir (planes, descripcion del dataset y `checkpoint_best.pth` de los cinco folds), pero no los registros ni la configuracion de entrenamiento. No se documentan innovaciones como decodificacion especulativa, atencion lineal ni mecanismos de razonamiento, ya que no aplican a esta familia de modelos.
 
 ## Capacidades
 
-- Segmentación binaria de pulmón en radiografía de tórax (`cxr/lungs.pth`).
-- Segmentación binaria de tráquea en radiografía de tórax (`cxr/trachea.pth`).
-- Segmentación de riñón izquierdo y derecho en TC abdominal, incluyendo máscaras funcionales y mediciones de volumen renal funcional (workspace nnU-Net).
-- Segmentación de lesiones renales en TC abdominal (el nombre del fichero indica `kidney_lesion_ct`).
-- Integración con flujos de trabajo de grafo de conocimiento de SimpleMind: `xray_chest_binary_segmentation`, `ct_abdomen_left_right_kidney_masks`, `ct_abdomen_functional_kidney_masks` y `ct_abdomen_functional_kidney_volume_measurements`.
-- Descarga y verificación automática de integridad mediante `python -m simplemind.kg assets fetch <workflow>`.
-- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto, código, matemáticas, visión general, audio ni modo thinking: no es un modelo de lenguaje.
+- Segmentacion binaria de pulmones en radiografia de torax frontal (PA y AP) a 512 px.
+- Segmentacion de traquea en radiografia de torax mediante combinacion de dos modelos.
+- Segmentacion de rinon izquierdo y derecho en TC de abdomen.
+- Segmentacion de lesiones renales en TC de abdomen.
+- Calculo de mascaras funcionales de rinon y mediciones volumetricas funcionales a partir de las segmentaciones.
+- Calculo del score de nefrometria renal (RENAL nephrometry score) sobre TC de abdomen.
+- Localizacion del extremo del tubo endotraqueal (ETT) respecto a la carina en radiografia de torax (flujo `cxr_ett_tip_to_carina`).
+- Verificacion de integridad de pesos mediante sha256 antes de la carga.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues ni modo de pensamiento.
 
 ## Casos de uso
 
-- Segmentación de pulmones en radiografías de tórax para investigación: el checkpoint `cxr/lungs.pth` genera máscaras binarias de campo pulmonar que pueden alimentar estudios de área pulmonar, índices de consolidación o preprocesado de pipelines de visión artificial radiológica.
-- Delimitación de tráquea en radiografía lateral o frontal: `cxr/trachea.pth` permite aislar la vía aérea superior para análisis de posición, calibre o desplazamiento en estudios retrospectivos.
-- Segmentación renal izquierda/derecha en TC abdominal: el workspace nnU-Net produce máscaras separadas por riñón, útiles para volumetría y planificación quirúrgica en investigación.
-- Medición de volumen renal funcional: el flujo `ct_abdomen_functional_kidney_volume_measurements` emplea las máscaras funcionales para calcular volúmenes, adecuado en estudios de función renal y nefrectomía parcial.
-- Segmentación de lesiones renales en TC: el mismo workspace permite identificar lesiones tumorales renales para análisis de carga tumoral y seguimiento en cohortes de investigación.
-- Reproducibilidad de experimentos: el mecanismo de verificación sha256 y el registro en `WEIGHTS.yaml` permiten reconstruir exactamente el estado de pesos usado en un experimento, algo crítico en publicación de resultados de imagen médica.
-- Integración en pipelines de grafo de conocimiento: los flujos de SimpleMind enlazan estos pesos con pasos posteriores (mediciones, informes estructurados) dentro de un mismo grafo, lo que facilita la orquestación de estudios de imagen completos.
+- Segmentacion pulmonar en cohortes de radiografia de torax: el modelo `cxr/lungs.pth` genera mascaras de pulmon con Dice 0,953 frente a CheXmask en 200 peliculas reservadas de NIH, adecuado para preprocesar estudios de investigacion a gran escala.
+- Analisis de traquea y via aerea en radiografia: la combinacion de nnU-Net y U-Net EfficientNet-B0 permite obtener la mascara de traquea para estudios de posicionamiento o de via aerea superior.
+- Verificacion de posicion del tubo endotraqueal: el flujo `cxr_ett_tip_to_carina` usa los modelos de traquea para localizar la carina y comprobar la posicion del extremo del tubo en radiografias de pacientes intubados, en contexto de investigacion.
+- Segmentacion renal en TC abdominal: el nnU-Net de rinon genera mascaras izquierda y derecha para estudios de volumetria y morfometria renal.
+- Caracterizacion de lesiones renales: el mismo modelo segmenta lesiones, lo que permite medir volumen tumoral y comparar seguimientos en cohortes de investigacion.
+- Calculo del score de nefrometria renal: el flujo `ct_abdomen_renal_nephrometry_score` emplea las mascaras renales y de lesion para derivar el score RENAL, util en estudios de planificacion quirurgica retrospectiva.
+- Mediciones volumetricas funcionales: los flujos `..._functional_kidney_masks` y `..._functional_kidney_volume_measurements` calculan volumen funcional renal a partir de las segmentaciones, aplicable a estudios de funcion renal en imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Metrica | Valor | Conjunto de evaluacion |
+|---|---|---|---|
+| `cxr/lungs.pth` | Dice frente a mascaras CheXmask | 0,953 | 200 radiografias reservadas de NIH ChestX-ray14 |
+
+No se han publicado resultados de benchmarks para los modelos de traquea ni para el nnU-Net renal en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de la resolución de entrada y del tamaño de parche de cada checkpoint, no documentados.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del repositorio (2,5 GB) y la naturaleza de los modelos (segmentación 2D/3D), es razonable esperar que quepan en GPUs consumer, pero no se confirma en la model card.
-- ¿Cabe en GPU consumer?: no confirmado; el workspace nnU-Net puede requerir más memoria por el procesamiento 3D por parches.
-- Opciones de despliegue: el mecanismo oficial es `python -m simplemind.kg assets fetch <workflow>`; los checkpoints `.pth` son cargables con PyTorch y el workspace nnU-Net con el framework nnU-Net. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; una U-Net EfficientNet-B0 a 512 px y un nnU-Net 2D son modelos ligeros que caben holgadamente en GPU de consumo, pero no se aportan cifras.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por la naturaleza de los modelos (2D, resolucion moderada) no requieren GPU de datacenter.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano de los modelos, aunque no se confirma con datos.
+- Opciones de despliegue: la via documentada es la herramienta propia `python -m simplemind.kg assets fetch <workflow>`, que descarga y verifica los pesos; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de vision).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SimpleMind weights (este repositorio) | Checkpoints PyTorch + workspace nnU-Net | Radiografía de tórax y TC abdominal | Mixta por fichero (BSD-3-Clause / CC BY-NC-SA 4.0) | Hugging Face, descarga sin cuenta |
-| TotalSegmentator | Modelo de segmentación multiórgano | TC (y parcialmente RM) | Apache 2.0 (versión open) / licencia comercial separada | GitHub, Hugging Face |
-| nnU-Net (vanilla, KiTS23) | Framework U-Net configurable | TC abdominal (riñón) | Apache 2.0 (código); pesos dependen del dataset | GitHub |
-| MONAI Model Zoo | Colección de modelos médicos | Diversos | Variable por modelo | GitHub, Hugging Face |
+| Modelo | Tipo | Dominio | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SimpleMind weights | U-Net EfficientNet-B0 y nnU-Net 2D | Radiografia de torax y TC abdominal | no aplica | Mixta (BSD-3-Clause y CC BY-NC-SA 4.0) | Hugging Face, acceso libre |
+| CheXmask | Segmentacion anatomica de torax | Radiografia de torax | no aplica | CC BY 4.0 (dataset) | PhysioNet |
+| nnU-Net (referencia KiTS23) | nnU-Net | TC abdominal | no aplica | CC BY-NC-SA 4.0 (datos) | kits-challenge.org, GitHub |
 
-La comparación se limita a categoría y licencia: no se dispone de métricas de rendimiento publicadas en la información proporcionada para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; la comparativa se limita a tipo, dominio, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Los modelos son de uso exclusivamente en investigación; la model card indica explícitamente que no están aprobados para uso clínico.
-- El modelo renal (`nnunet/kidney_lesion_ct.zip`) está bajo CC BY-NC-SA 4.0: uso no comercial, con atribución y compartir igual. Para uso comercial es necesario contactar con los organizadores de KiTS.
-- La licencia de los pesos de tórax es BSD-3-Clause, pero la model card no documenta los datos de entrenamiento, lo que limita la evaluación de sesgos y generalización.
-- No se documentan métricas de validación, dominios de procedencia de las imágenes ni demografía de las cohortes de entrenamiento; el riesgo de sesgo por fabricante de escáner, protocolo o población no puede evaluarse.
-- El modelo renal se entrenó sobre KiTS23, un dataset de un único reto con características específicas de adquisición; su generalización a otros protocolos no está garantizada.
-- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de segmentaciones erróneas en imágenes fuera de distribución (patología atípica, artefactos, contraste).
-- El repositorio no incluye datos de entrenamiento ni código de inferencia más allá del comando de descarga; el usuario debe aportar el pipeline de SimpleMind o cargar los pesos manualmente.
-- La licencia "other" a nivel de repositorio refleja la mezcla por fichero; es responsabilidad del usuario verificar la licencia del fichero concreto que utilice.
-- La fecha de creación del repositorio (2026-11-03) es futura respecto a la fecha habitual de consulta; verificar la vigencia antes de usarlo en producción.
-- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling ni razonamiento multi-paso.
+- Uso exclusivo en investigacion: los modelos no estan aprobados para uso clinico, tal como declara el autor.
+- Licencia no comercial para el modelo renal: el nnU-Net de rinon se distribuye bajo CC BY-NC-SA 4.0, lo que impide uso comercial, exige atribucion y obliga a compartir-al-igual; para uso comercial hay que consultar a los organizadores de KiTS.
+- Licencia mixta por fichero: el repositorio figura como "other"; cada fichero tiene su propia licencia y es necesario revisarla individualmente antes de reutilizarlo.
+- Convencion de mascaras de pulmon: el modelo excluye el pulmon detras del corazon, igual que CheXmask; comparaciones con otros modelos que incluyan esa region daran valores de Dice distintos.
+- Datos de entrenamiento incompletos: no se detallan los datos de los modelos de traquea y no se distribuyen registros ni configuracion de entrenamiento del nnU-Net renal.
+- Riesgo de generalizacion limitada: el modelo de pulmon se entrena con 650 imagenes de NIH ChestX-ray14, lo que puede reducir su robustez ante equipos, protocolos o poblaciones distintas.
+- Modelos de tubo y carina no distribuidos: el flujo ETT depende de modelos que no se incluyen en este repositorio, por lo que no es reproducible de extremo a extremo solo con estos pesos.
+- Sin capacidades de lenguaje: no procesa texto, no responde preguntas y no admite instrucciones en lenguaje natural.
+- Integridad dependiente de la herramienta: la verificacion sha256 solo se aplica si se descarga mediante `kg assets fetch`; descargas manuales no se validan.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sm-ai-team/simplemind-weights
-- Reto KiTS23: https://kits-challenge.org
-- Repositorio KiTS23 en GitHub: https://github.com/neheller/kits23
-- DOI del reto KiTS23: https://doi.org/10.5281/zenodo.7840134
-- nnU-Net (framework del modelo renal): no se enlaza en la model card; referencia habitual en https://github.com/MIC-DKFZ/nnUNet
+- CheXmask Database (PhysioNet): https://doi.org/10.13026/3705-zg36
+- ChestX-ray8 (Wang et al., CVPR 2017): referencia bibliografica citada en la model card, sin URL directa en la informacion disponible
+- KiTS23 Challenge: doi:10.5281/zenodo.7840134, https://kits-challenge.org, https://github.com/neheller/kits23
+- Script de reconstruccion del conjunto de pulmon: `data_manifests/examples/build_cxr_tutorial_sets.py` (manifiesto `cxr_lungs_nih_1000`), dentro del proyecto SimpleMind; no se proporciona URL directa
+- Fichero de integridad de pesos: `plans_dir/kg/WEIGHTS.yaml`, dentro del proyecto SimpleMind; no se proporciona URL directa

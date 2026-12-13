@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    },
-    {
-      "title": "DeepL Translator | World's Most Accurate Translator",
-      "url": "https://www.deepl.com/en/translator",
-      "snippet": "Translate texts & full document files instantly. Accurate translations for individuals and Teams. Millions translate with DeepL every day."
-    },
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/",
-      "snippet": "Google Traduction offre un service gratuit pour traduire instantanément des mots, expressions et pages Web entre le français et plus …"
-    },
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/details",
-      "snippet": "Clear URL Enter a URL Input must be a non-empty, well-formed web URL Translate Translating Send feedback Image translation"
-    },
-    {
-      "title": "Le meilleur traducteur au monde - DeepL Translate",
-      "url": "https://www.deepl.com/fr/translator",
-      "snippet": "Traduisez des textes et des documents complets en un instant. Des traductions précises accessibles aux utilisateurs uniques et aux …"
-    }
-  ]
+  "sources": []
 }

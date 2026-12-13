@@ -2,102 +2,95 @@
 
 ## Resumen
 
-Raon-1 nano ROCmFPX es una cuantizacion en formato GGUF de 8 bits del modelo Raon-1 nano desarrollado por KRAFTON AI, un modelo pequeno y bilingue (coreano e ingles) orientado a conversacion, seguimiento de instrucciones y tool calling. El modelo base cuenta con 3.185.653.961 parametros totales, de los cuales aproximadamente 1.500 millones corresponden a una tabla de embeddings por capa, lo que deja un nucleo computacional efectivo bastante menor que el nominal.
+Raon-1 nano es un modelo de lenguaje de 3.185.653.961 parámetros desarrollado por KRAFTON AI, orientado a conversación, seguimiento de instrucciones y tool calling en coreano e inglés. La ficha que nos ocupa no es el modelo original, sino una cuantización GGUF de 8 bits publicada por el usuario Harsha001 bajo el nombre Raon-1-nano-ROCmFPX, que emplea el formato ROCmFPX (una variante de cuantización optimizada para hardware AMD y Vulkan, con foco en dispositivos tipo Strix Halo).
 
-Esta publicacion concreta, firmada por el usuario Harsha001, no es una version oficial de KRAFTON. Se trata de un experimento de cuantizacion que combina pesos en formato estandar Q8_0 con 23 pesos convertidos al tipo ROCmFPX de 8 bits, seleccionados uno a uno porque su error de cuantizacion resultaba inferior al del tipo estandar. El resultado es practicamente identico en calidad al Q8_0 oficial (KL de 0.000341 frente a 0.000344) y apenas 4 MB mas pequeno, por lo que su interes practico es limitado.
+El interés de esta publicación es doble: por un lado, ofrece una alternativa de 8 bits que, según las mediciones del autor, iguala la calidad del Q8_0 estándar de llama.cpp (KL de 0.000341 frente a 0.000344) con un tamaño ligeramente menor (3.45 GB); por otro, documenta con transparencia que en este modelo concreto las cuantizaciones ROCmFPX de 6 y 4 bits son peores que las estándar, por lo que solo se publica el archivo de 8 bits. El modelo base tiene 3.1B parámetros, de los cuales aproximadamente 1.5B corresponden a una tabla de embeddings por capa.
 
-La relevancia de esta ficha radica en dos aspectos: por un lado, documenta el modelo base Raon-1 nano de KRAFTON, util para despliegues ligeros en coreano e ingles; por otro, advierte de una dependencia critica, ya que el archivo requiere una rama especifica de ROCmFPX y no carga en llama.cpp estandar ni en la rama oficial de KRAFTON. El autor reconoce ademas que no lo ha probado en hardware AMD.
+Es relevante ahora porque demuestra un flujo de trabajo reproducible de cuantización híbrida (mezcla de pesos estándar y ROCmFPX según el error medido) y porque el autor ha anunciado que los archivos se eliminarán en las próximas semanas, lo que convierte esta ficha en un registro documental de una publicación efímera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles); incluye cabeza de prediccion multi-token (MTP) de una capa |
+| Arquitectura | Transformer (modelo base Raon-1 nano de KRAFTON AI); incluye cabeza de predicción multi-token (MTP) de una capa |
 | Parametros totales | 3.185.653.961 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32768 tokens (valor usado en el comando de ejemplo de la model card) |
-| Tipos de cuantizacion | GGUF Q8_0 hibrido con 23 pesos en ROCmFPX 8-bit; el autor publica ademas referencias de Q6_K y Q4_K_M estandar y ROCmFPX 4-bit y 6-bit (no publicados) |
-| Idiomas soportados | Coreano (ko), ingles (en) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 32.768 tokens (valor empleado en el comando de ejemplo con `-c 32768`) |
+| Tipos de cuantizacion | GGUF 8 bits (mezcla de Q8_0 estándar y ROCmFPX 8-bit en 23 pesos) |
+| Idiomas soportados | coreano (ko), inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (archivo `Raon-1-nano-Q8_0-ROCmFPX-mix.gguf`, 3.45 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. Se sabe que es un transformer de 3.185 millones de parametros, de los cuales unos 1.500 millones pertenecen a una tabla de embeddings por capa, un diseno poco habitual que reduce el coste computacional efectivo respecto a lo que sugiere el recuento nominal. El archivo GGUF incluye una cabeza de prediccion multi-token (MTP) de una sola capa, aunque el autor indica que no la ha probado.
+El modelo base es un transformer de 3.1B parámetros con una particularidad estructural destacable: alrededor de 1.5B de esos parámetros corresponden a una tabla de embeddings por capa, lo que reduce el coste computacional efectivo del resto de la red. Incorpora además una cabeza de predicción multi-token (MTP) de una sola capa, pensada para decodificación especulativa; en esta publicación dicha cabeza está presente en el archivo pero no fue probada. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-Tampoco se detallan en la informacion disponible los datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF o DPO) ni innovaciones tecnicas del modelo original. La model card de esta cuantizacion se centra exclusivamente en el proceso de cuantizacion: se parte de un Q8_0 estandar y se sustituye cada peso por su version ROCmFPX 8-bit cuando el error es menor, lo que ocurre en 23 pesos (la proyeccion de salida de atencion en 16 capas y la proyeccion down del feed-forward en 7 capas). La evaluacion se realizo con `llama-perplexity --kl-divergence` sobre 40 fragmentos de 512 tokens de wikitext-2 en ingles, comparando contra un GGUF F16 (perplejidad 19.20 frente a 19.22 del archivo publicado).
+El trabajo técnico de esta publicación se centra en la cuantización. El autor partió de un Q8_0 estándar y comparó cada peso con su versión ROCmFPX de 8 bits, conservando la variante ROCmFPX allí donde el error era menor: 23 pesos en total (la proyección de salida de atención en 16 capas y la proyección down del feed-forward en 7 capas). La medición se realizó con `llama-perplexity --kl-divergence` de llama.cpp contra un GGUF F16 convertido desde los pesos de KRAFTON, sobre 40 fragmentos de 512 tokens de wikitext-2 en inglés, tras expandir cada archivo a F16. La perplejidad resultante es 19.22 frente a 19.20 del F16. El autor advierte que el texto de evaluación es inglés, por lo que no dice nada directo sobre coreano ni sobre tool calling.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles.
+- Generación de texto conversacional en coreano e inglés.
 - Seguimiento de instrucciones (instruction following).
-- Tool calling / function calling, segun la model card del modelo base.
-- Razonamiento aritmetico basico: el autor verifico en CPU con decodificacion greedy que responde correctamente a 17 x 23 = 391.
-- Conocimiento factual simple: identifico Canberra como capital de Australia y respondio correctamente en coreano sobre la capital de Corea.
-- Generacion de codigo basica: escribio una funcion iterativa de Fibonacci correcta en Python.
-- Capacidad de prediccion multi-token (cabeza MTP incluida en el archivo, no probada).
-- No se documentan capacidades de vision, audio, agentes multi-paso ni modo de razonamiento explicito.
+- Tool calling / function calling, según la model card del modelo base.
+- Razonamiento aritmético y de sentido común básico: en pruebas cortas en CPU con decodificación greedy respondió correctamente a 17 x 23 = 391 y nombró Canberra como capital de Australia.
+- Generación de código: escribió una función iterativa de Fibonacci correcta en Python en las pruebas del autor.
+- Capacidad multilingüe limitada a coreano e inglés.
+- Cabeza MTP de una capa incluida en el archivo (no probada), potencialmente útil para decodificación especulativa.
 
 ## Casos de uso
 
-- Asistente conversacional bilingue coreano-ingles: el modelo puede mantener dialogos multi-turno con una ventana de hasta 32768 tokens, adecuado para aplicaciones de atencion al usuario en mercados coreano-parlantes donde se requiera un modelo ligero.
-- Despliegue en hardware con recursos limitados: con 3.45 GB en Q8_0, cabe en GPUs de consumo con 8 GB o mas de VRAM, lo que permite ejecutar el modelo en estaciones de trabajo modestas o en equipos con GPU integrada.
-- Pruebas de tool calling en pipelines de automatizacion: su soporte de function calling permite integrarlo en flujos donde el modelo decide que herramienta invocar, aunque conviene validar la calidad en produccion.
-- Prototipado rapido de aplicaciones de IA en coreano: al ser Apache-2.0 y de tamano reducido, sirve para validar ideas antes de escalar a modelos mayores.
-- Generacion de codigo asistida en entornos con restricciones de memoria: puede resolver tareas sencillas de programacion (como funciones de Fibonacci) en entornos donde no cabe un modelo mayor.
-- Evaluacion comparativa de tecnicas de cuantizacion: este archivo concreto es util como referencia para estudiar el impacto de mezclar tipos de cuantizacion (Q8_0 + ROCmFPX) sobre la fidelidad respecto a F16.
-- Educacion e investigacion sobre cuantizacion GGUF: el desglose de metricas KL y coincidencia de token top permite analizar el comportamiento de distintos esquemas de cuantizacion en modelos pequenos.
+- Asistente conversacional en coreano e inglés: el modelo puede mantener diálogos multi-turno con hasta 32.768 tokens de contexto, adecuado para atención al cliente o asistentes integrados en aplicaciones bilingües coreano-inglés.
+- Integración de tool calling en agentes ligeros: su tamaño de 3.1B permite ejecutarlo en hardware modesto mientras se delegan acciones a APIs externas mediante function calling.
+- Despliegue en equipos con GPU AMD o dispositivos tipo Strix Halo: es precisamente el escenario para el que se diseñó el formato ROCmFPX, con soporte Vulkan y aceleración por GPU en `llama-server`.
+- Prototipado rápido en local: al caber en 3.45 GB, se puede cargar en memorias unificadas o GPUs de gama media para pruebas de concepto sin infraestructura cloud.
+- Generación de código asistida en entornos con restricciones de privacidad: al ejecutarse localmente, permite autocompletar y explicar fragmentos de Python sin enviar código a servicios externos.
+- Evaluación de técnicas de cuantización: el repositorio sirve como caso de estudio reproducible de comparación KL entre formatos de cuantización sobre un modelo pequeño.
+- Investigación en decodificación especulativa: la presencia de la cabeza MTP permite experimentar con esta técnica, aunque el autor no la haya validado.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Si aporta metricas de fidelidad de cuantizacion medidas con divergencia KL respecto a F16 sobre wikitext-2 en ingles:
+| Metrica | Este archivo (ROCmFPX mix 8-bit) | Q8_0 estandar | ROCmFPX 8-bit completo | Q6_K estandar | ROCmFPX 6-bit | Q4_K_M estandar | ROCmFPX 4-bit (FP4) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Tamano | 3.45 GB | 3.45 GB | 3.42 GB | 2.70 GB | 2.70 GB | 2.13 GB | 2.14 GB |
+| KL a F16 | 0.000341 | 0.000344 | 0.000363 | 0.0034 | 0.0037 | 0.0197 | 0.0221 |
+| Mismo token top que F16 | 98.90% | 98.95% | 98.84% | 96.2% | 95.8% | 91.7% | 91.2% |
 
-| Variante | Tamano | KL a F16 | Mismo token top que F16 |
-|---|---:|---:|---:|
-| Este archivo (Q8_0 + ROCmFPX mix) | 3.45 GB | 0.000341 | 98.90% |
-| Q8_0 estandar | 3.45 GB | 0.000344 | 98.95% |
-| ROCmFPX 8-bit en todos los pesos principales | 3.42 GB | 0.000363 | 98.84% |
-| Q6_K estandar | 2.70 GB | 0.0034 | 96.2% |
-| ROCmFPX 6-bit | 2.70 GB | 0.0037 | 95.8% |
-| Q4_K_M estandar | 2.13 GB | 0.0197 | 91.7% |
-| ROCmFPX 4-bit (FP4) | 2.14 GB | 0.0221 | 91.2% |
-
-La diferencia entre este archivo y el Q8_0 estandar esta dentro del margen de error de la medicion (aproximadamente ±0.000004). No se han publicado resultados de benchmarks de capacidad (razonamiento, codigo, matematicas) en la informacion disponible.
+Perplejidad del archivo: 19.22 (F16 de referencia: 19.20). El margen de error de la medición de KL es de aproximadamente ±0.000004, por lo que la diferencia con el Q8_0 estándar no es significativa. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3.5-4 GB para el archivo Q8_0 en GPU, mas el espacio para el contexto (hasta 32768 tokens incrementa el consumo de memoria KV).
-- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU con 8 GB o mas de VRAM es suficiente (RTX 3060 Ti, RTX 4060, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM.
-- Opciones de despliegue: requiere compilar la rama `raon-1-nano` del repositorio HarshaVardhan3002/ROCmFPX; no funciona con llama.cpp estandar ni con la rama oficial de KRAFTON. El comando de ejemplo es `llama-server -m Raon-1-nano-Q8_0-ROCmFPX-mix.gguf -ngl 99 -c 32768 --jinja`.
-- Latencia y throughput: no disponibles; el autor indica explicitamente que no ha probado el modelo en hardware AMD y solicita a la comunidad que reporte velocidad y calidad.
+- VRAM estimada para inferencia: aproximadamente 3.5-4 GB para el archivo de 8 bits, más overhead del contexto (32.768 tokens incrementan el consumo de KV cache).
+- GPU recomendadas: el formato está pensado para hardware AMD (ROCm) y Vulkan; el autor indica que no se ha probado aún en hardware AMD y solicita reportes de velocidad y calidad.
+- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB o más de VRAM; también en sistemas con memoria unificada como Strix Halo.
+- Opciones de despliegue: requiere compilar la rama `raon-1-nano` del repositorio HarshaVardhan3002/ROCmFPX; llama.cpp estándar y la rama de llama.cpp de KRAFTON no cargan este archivo porque 23 pesos usan el tipo ROCmFPX 8-bit. Comando de ejemplo: `llama-server -m Raon-1-nano-Q8_0-ROCmFPX-mix.gguf -ngl 99 -c 32768 --jinja`.
+- Alternativa sin ROCmFPX: los GGUF oficiales de KRAFTON (Q8_0 con la misma calidad).
+- Latencia y throughput: no disponibles; el autor no ha publicado mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Raon-1 nano (KRAFTON, base) | 3.19B | No disponible | Apache-2.0 | Hugging Face, GGUFs oficiales |
-| Raon-1 nano ROCmFPX (este archivo) | 3.19B | 32768 (segun ejemplo) | Apache-2.0 | Hugging Face, requiere build ROCmFPX |
-| Q8_0 oficial de KRAFTON | 3.19B | No disponible | Apache-2.0 | Hugging Face (KRAFTON/Raon-1-nano-gguf) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---:|---|---|---|
+| Raon-1-nano-ROCmFPX (esta publicacion) | 3.19B | 32.768 | Apache-2.0 | Hugging Face, requiere ROCmFPX; archivos previstos para eliminacion | Cuantizacion 8-bit hibrida, calidad equivalente a Q8_0 |
+| Raon-1-nano (KRAFTON AI) | 3.1B | no disponible | Apache-2.0 | Hugging Face (oficial) | Modelo base; GGUFs oficiales incluyen Q8_0, Q6_K, Q4_K_M |
+| Raon-1-nano-gguf (KRAFTON AI) | 3.1B | no disponible | Apache-2.0 | Hugging Face (oficial) | Q8_0 estándar con KL 0.000344 y 98.95% de coincidencia de token top |
 
-No se dispone de datos de benchmarks de capacidad que permitan comparar el rendimiento con modelos de la misma categoria. La comparativa se limita a variantes del mismo modelo base; la diferencia practica entre este archivo y el Q8_0 oficial es negligible (KL practicamente identico, 4 MB menos de tamano).
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia critica de software: el archivo no carga en llama.cpp estandar ni en la rama oficial de KRAFTON; requiere la rama `raon-1-nano` de ROCmFPX. Esto limita su portabilidad y su uso en produccion.
-- No probado en hardware AMD: el autor no ha verificado velocidad ni calidad en las GPUs para las que teoricamente esta pensado el formato ROCmFPX.
-- Beneficio marginal: la mejora frente al Q8_0 oficial es de 4 MB y una diferencia de KL dentro del margen de error; no justifica la dependencia de una rama no oficial.
-- Cabeza MTP no probada: el archivo incluye una cabeza de prediccion multi-token de una capa cuyo comportamiento no ha sido validado.
-- Evaluacion limitada al ingles: las metricas KL se calcularon sobre wikitext-2 en ingles, por lo que no dicen nada sobre el rendimiento en coreano ni en tool calling.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no se han publicado evaluaciones de factualidad.
-- Sesgos: no documentados en la informacion disponible.
-- Cobertura linguistica reducida: solo coreano e ingles; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
-- Licencia Apache-2.0: permite uso comercial, pero al ser una cuantizacion no oficial conviene verificar la trazabilidad y los terminos del modelo base.
-- No es una release oficial: todos los creditos del modelo corresponden a KRAFTON AI.
+- Los archivos de este repositorio serán eliminados en una o dos semanas según el aviso del 13 de diciembre de 2026; el repositorio y el README se mantendrán como documentación.
+- El autor indica explícitamente que el modelo no ha sido probado en hardware AMD; la velocidad y la calidad en ese hardware están sin verificar.
+- No es una publicación oficial: todos los créditos del modelo corresponden a KRAFTON AI.
+- Requiere una rama específica de ROCmFPX; no funciona con llama.cpp estándar ni con la rama de llama.cpp de KRAFTON.
+- La evaluación de calidad se hizo únicamente con texto en inglés (wikitext-2), por lo que no hay evidencia directa sobre el rendimiento en coreano ni en tool calling.
+- La cabeza MTP incluida en el archivo no fue probada.
+- El modelo base solo soporta coreano e inglés; no hay capacidades multilingües más amplias documentadas.
+- No se han publicado datos sobre sesgos, tasas de alucinación o robustez en producción.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del formato ROCmFPX por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Harsha001/Raon-1-nano-ROCmFPX
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/Harsha001/Raon-1-nano-ROCmFPX
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
 - GGUFs oficiales de KRAFTON: https://huggingface.co/KRAFTON/Raon-1-nano-gguf
 - Repositorio ROCmFPX (rama raon-1-nano): https://github.com/HarshaVardhan3002/ROCmFPX/tree/raon-1-nano

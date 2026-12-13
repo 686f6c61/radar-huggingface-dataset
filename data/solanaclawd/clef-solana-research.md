@@ -2,110 +2,86 @@
 
 ## Resumen
 
-Solana Clawd Clef es una adaptacion (fine-tune) de dominio Solana sobre el modelo base Cloudflare/clef, un backbone multimodal de 27B con arquitectura tipo Qwen3.8. Lo desarrolla el usuario solanaclawd dentro del ecosistema "Solana Clawd" / "8 Bit Labs", y su objetivo es producir decisiones estructuradas sobre conceptos especificos de Solana: cuentas, PDAs, transacciones versionadas, address lookup tables, graduacion de Pump.fun y modos de fallo de RPC.
+`solanaclawd/clef-solana-research` es un ajuste fino (fine-tune) del modelo base `Cloudflare/clef` orientado al dominio de Solana: mecánica de cuentas, PDAs, transacciones versionadas, ALTs, graduación de Pump.fun y modos de fallo de RPC. Lo desarrolla el usuario `solanaclawd` dentro de la familia de modelos "Solana Clawd", una iniciativa que combina entrenamiento, evaluación y registro on-chain de modelos de IA. El modelo se plantea como un agente "soberano" que razona sobre el dominio pero delega la firma de transacciones en un proceso separado con autoridad explícita.
 
-La particularidad tecnica es que no genera texto libre: hereda la interfaz de decisiones tipadas de Clef (`encode_record`, `collate_records`, `systemone`), de modo que la salida es una distribucion de probabilidad sobre un conjunto de opciones permitidas. El entrenamiento es parameter-efficient: LoRA de rango 8 sobre las cuatro ultimas capas de texto (60-63) mas una cabeza de decision conjunta entrenable, con el resto de pesos, el codificador de vision y los embeddings de salida congelados.
+La model card describe una adaptación de dominio sobre un modelo de 27B parámetros (`Cloudflare/Clef`) con "decisiones probabilísticas tipadas nativas", es decir, salida estructurada y clasificación probabilística. El repositorio se publica con licencia Apache 2.0 y etiquetas que indican entrenamiento local en Apple Silicon (MPS) con LoRA, entrenamiento en la nube pendiente y pesos aún no publicados en la página.
 
-Es relevante ahora por dos motivos contrapuestos. Por un lado, es un ejemplo de fine-tuning de un backbone de 27B en hardware de consumo (Apple M4 Max, 48 GiB de memoria unificada, PyTorch Metal/MPS) con el backbone convertido a NF4. Por otro, el repositorio es una pagina de proyecto: no contiene checkpoint entrenado ni endpoint desplegado, y la fase activa es un piloto de 16 pasos con 7 pasos de optimizador completados.
+Es relevante ahora porque ejemplifica un patrón emergente: modelos verticales para cripto/blockchain con salida estructurada y trazabilidad de procedencia, aunque en el momento de redactar esta ficha el estado público es de "pilot completado, cualificación en la nube pendiente" y sin pesos ni inferencia alojada disponibles. El tamaño del repo es de 0.0 GB y las descargas son 0, lo que confirma que no hay artefactos publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone multimodal Qwen3.8-27B (Cloudflare/clef) con cabeza de decision conjunta de esquema separada |
-| Parametros totales | 27B (modelo base); el fine-tune no entrena un modelo nuevo desde cero |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Parametros entrenables | LoRA de rango 8 en capas de texto 60-63 mas la cabeza de decision conjunta; resto congelado |
-| Longitud de contexto | Backbone: no disponible. Filtro de preparacion de datos: se excluyen las secuencias de mas de 2.048 tokens |
-| Tipos de cuantizacion | NF4 (checkpoint base convertido a NF4 para compatibilidad con MPS); otros formatos no disponible |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer (derivada de Cloudflare/Clef); detalles no disponibles |
+| Parametros totales | 27B (según la model card, referido al base Cloudflare/Clef) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se menciona entrenamiento con LoRA, no cuantizaciones publicadas) |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el checkpoint base se divide en 9 shards; no se especifica el formato) |
-| Modelo base | Cloudflare/clef, revision fijada en 2f3de3dd85f379784083b0814d997ab627200f0c |
-| Dataset de entrenamiento | solanaclawd/solana-clawd-realtime-research-instruct, revision 58eea08df320b56c0cfcec84f9ae1be1eb8bb5c2 |
-| Estado del repositorio | Pagina de proyecto; sin checkpoint entrenado subido y sin endpoint de inferencia desplegado |
-| Interfaz de salida | Decisiones estructuradas (probabilidades sobre opciones permitidas); sin texto generado libre |
-| Libreria | transformers (custom-code) |
+| Formato de pesos | no disponible (repo de 0.0 GB; pesos no publicados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone multimodal de Cloudflare/clef (arquitectura descrita como Qwen3.8-27B) y de su cabeza de decision de esquema, separada del backbone. El fine-tune aplica LoRA de rango 8 unicamente sobre las cuatro ultimas capas de texto (60-63) y entrena la cabeza de decision conjunta; los pesos de texto restantes, el codificador de vision y los embeddings de salida permanecen congelados. No se anaden tokens al vocabulario ni se sustituye el tokenizer: se usa el tokenizer y el processor originales de Clef en la revision fijada. Las respuestas se supervisan como preguntas de eleccion multiple sobre un conjunto de opciones permitidas; la API base de Clef tambien admite preguntas tipadas de puntuacion y booleanas, pero esta ejecucion solo supervisa preguntas de eleccion. Cargar el backbone por si solo no carga la cabeza de decision entrenada por separado.
+La información pública indica un fine-tune con LoRA sobre `Cloudflare/clef` (27B), ejecutado inicialmente en Apple Silicon mediante MPS y con entrenamiento en la nube (CUDA) planificado. La model card menciona "native typed probabilistic decisions", lo que sugiere una cabeza o formato de salida estructurado orientado a clasificación y decisiones probabilísticas, además de etiquetas `structured-output` y `classification`. No se especifican capas, atención, número de tokens de entrenamiento ni composición exacta del dataset más allá de la referencia al dataset `solanaclawd/solana-clawd-realtime-research-instruct`.
 
-Los datos provienen del dataset solanaclawd/solana-clawd-realtime-research-instruct: 78.171 conversaciones publicadas en train (77.665 registros nativos de decision preparados), 2.595 en eval (2.577 preparados) y 2.896 en test (2.859 preparados), sobre un total de 83.662 conversaciones publicadas. La preparacion filtra literales de credenciales y de firma, elimina prompts duplicados y anade registros de eleccion capturados en vivo; las filas preparadas que superan los 2.048 tokens se excluyen completas, sin truncar. Catorce filas heredadas con arrays de bytes de firma o credenciales codificadas se excluyeron antes de construir candidatos. Las tareas de investigacion piden seleccionar una respuesta de referencia heredada entre cuatro candidatos; los distractores son respuestas de la misma particion emparejadas por longitud y no han sido verificadas de forma independiente como incorrectas.
-
-El estado de entrenamiento registrado el 2026-10-01T19:56:11Z indica una fase piloto de 16 pasos con 7 pasos de optimizador completados, perdida de entrenamiento mas reciente de 0,03822731, sin fallback a CPU, y 128 registros de entrenamiento completos mas 8 de eval y 8 de test seleccionados para el piloto (el input mas largo seleccionado tiene 2.044 tokens). El backbone base en NF4 se valido comprobando los hash de los nueve shards y los 3.664 tensores persistentes, con dos cargas independientes que produjeron salidas de sonda finitas identicas; esto acredita la integridad del checkpoint base, no la calidad del fine-tune ni la capacidad de entrenar con contexto completo. La fase completa arrancaria desde el adaptador del piloto con un optimizador nuevo, no como reanudacion exacta del estado del optimizador.
+El dataset asociado contiene 83.662 conversaciones de instrucciones en inglés sobre mecánica de Solana, recuperación de investigación, razonamiento de protocolo, herramientas de agente y análisis con conciencia de riesgo, con splits de 78.171 (train), 2.595 (eval) y 2.896 (test), e incluye identificadores de fuente, hashes y metadatos de procedencia. No se documentan fases de RLHF o DPO, ni innovaciones como decodificación especulativa o atención lineal. El pipeline declarado es "fine-tune → eval → attest on-chain".
 
 ## Capacidades
 
-- Emision de decisiones estructuradas: devuelve una distribucion de probabilidad sobre un conjunto de opciones permitidas, sin generar texto libre.
-- Preguntas de eleccion supervisadas en esta ejecucion; la API base de Clef soporta ademas preguntas tipadas de puntuacion y booleanas, no supervisadas aqui.
-- Razonamiento sobre conceptos de dominio Solana definidos en los datos: cuentas, PDAs, transacciones versionadas, address lookup tables, graduacion de Pump.fun y modos de fallo de RPC.
-- Seleccion de respuesta de referencia entre cuatro candidatos en tareas de investigacion (tarea heredada del dataset).
-- Captura de contexto en vivo de solo lectura desde el servicio clawd-ws.fly.dev durante el pipeline de entrenamiento.
-- Soporte de tool calling / function calling: no disponible (no se documenta en la informacion proporcionada).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles (idioma declarado: en).
-- Capacidades especiales (modo thinking, audio, generacion de imagen/video): no disponibles. Se conserva el codificador de vision del backbone, pero la propia model card advierte que retenerlo no demuestra una mejora en rendimiento de imagen o video.
+- Generación de texto y razonamiento sobre el dominio de Solana: cuentas, PDAs, transacciones versionadas, ALTs, graduación de Pump.fun y fallos de RPC.
+- Salida estructurada y clasificación con decisiones probabilísticas tipadas (según etiquetas y descripción del autor).
+- Recuperación de investigación (research retrieval) sobre el dataset de instrucciones asociado.
+- Razonamiento de protocolo y análisis con conciencia de riesgo.
+- Soporte de herramientas de agente (agent tools) según la descripción del dataset.
+- Capacidades multilingües: solo inglés declarado.
+- No se declaran capacidades de visión, audio ni modo "thinking" explícito.
 
 ## Casos de uso
 
-- Triaje de fallos de RPC en produccion: dado un estado observado y un conjunto de causas candidatas, el modelo devuelve una probabilidad por causa. Es adecuado porque la salida es discreta y acotada, lo que facilita integrarla en un pipeline de alertas sin post-procesar texto libre.
-- Clasificacion de transacciones versionadas y uso de address lookup tables: permitiria etiquetar una transaccion segun el patron de lookup que emplea, eligiendo entre categorias predefinidas.
-- Deteccion del estado de graduacion de tokens de Pump.fun: decision categorica sobre la fase del token a partir de observaciones de estado, util en paneles de seguimiento de lanzamientos.
-- Seleccion de referencia en herramientas de investigacion: escoger la respuesta correcta entre cuatro candidatos para una pregunta sobre repositorios o documentacion del ecosistema, replicando la tarea con la que se entreno.
-- Enrutado de politicas en agentes on-chain: responder preguntas booleanas o de puntuacion sobre si una accion cumple una politica antes de firmar o enviar una transaccion (la API base admite esos tipos de pregunta, aunque esta ejecucion solo supervisa eleccion).
-- Filtrado previo en ingestion de investigacion: descartar o priorizar fragmentos de repositorios y fuentes de recuperacion segun su relevancia, reduciendo el volumen antes de un paso de generacion.
-- Asistencia a desarrolladores en diagnostico de PDAs: clasificar el tipo de error de derivacion o de cuenta a partir del estado, para orientar la depuracion en entornos de test.
-- Advertencia comun a todos los casos: el repositorio no contiene checkpoint entrenado ni endpoint, de modo que ninguno de estos usos es ejecutable con lo publicado actualmente; requieren que se complete la fase de entrenamiento, se verifique y se publique el adaptador fusionado con la cabeza de decision.
+- Asistente de desarrollo en Solana: responder dudas sobre PDAs, cuentas y transacciones versionadas usando el conocimiento de dominio del fine-tune; adecuado por su especialización frente a modelos generalistas.
+- Análisis de riesgo previo a firma: el modelo razona sobre una transacción propuesta y emite una evaluación estructurada, mientras un proceso separado con autoridad explícita realiza la firma (las claves nunca deben estar en el contexto del modelo).
+- Clasificación de fallos de RPC: dado un error o traza, el modelo puede categorizar el modo de fallo y sugerir diagnóstico, apoyándose en la etiqueta `classification`.
+- Investigación y recuperación documental: responder consultas con citas y metadatos de procedencia, aprovechando el dataset con hashes e identificadores de fuente.
+- Soporte a agentes on-chain: integración como componente de razonamiento en pipelines de agentes que preparan transacciones y delegan la ejecución.
+- Evaluación y attestation de modelos: el pipeline descrito (fine-tune → eval → attest on-chain) permite usar el modelo como referencia en flujos de registro y auditoría de modelos.
+- Educación y onboarding: explicar mecánicas de Pump.fun o ALTs a nuevos desarrolladores con respuestas acotadas al dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica un pilot local completado y cualificación en la nube pendiente, sin métricas numéricas.
 
 ## Requisitos de hardware
 
-- Entrenamiento del piloto: Apple M4 Max con 48 GiB de memoria unificada y PyTorch Metal/MPS, con fallback a CPU deshabilitado; el backbone esta convertido a NF4 para que quepa en MPS.
-- VRAM estimada para inferencia (estimacion a partir de los 27B declarados, no dato oficial): en NF4, en torno a 14-16 GB solo para los pesos, mas overhead de activaciones y cache KV.
-- GPU recomendadas: para NF4, tarjetas con 24 GB o mas (RTX 3090, RTX 4090, L4, A10G). Para bf16/fp16 en el backbone completo, se necesitan tarjetas de 80 GB (A100 80GB, H100).
-- Cabe en GPU de consumo: si, en NF4 en RTX 3090/4090 (24 GB) y en equipos Apple Silicon con memoria unificada de 32 GB o mas; con margen limitado para contexto largo.
-- Opciones de despliegue: no confirmadas. Al tratarse de codigo personalizado con cabeza de decision separada, no es un LM estandar, por lo que vLLM, llama.cpp, Ollama o TGI no pueden darse por soportados sin verificacion. El repositorio no ha desplegado endpoint.
+- VRAM estimada: no disponible con precisión; para un modelo de 27B en FP16 se requerirían del orden de 54 GB solo de pesos, y en cuantización de 4 bits alrededor de 14-16 GB, pero el autor no publica pesos ni cuantizaciones.
+- GPU recomendadas: no especificadas por el autor; por tamaño, un 27B en precisión completa requeriría A100/H100 (80 GB) o múltiples GPU; en cuantización podría caber en RTX 4090 (24 GB) o similar.
+- Consumer GPU: plausible en cuantización de 4-8 bits, pero no confirmado al no haber pesos publicados.
+- Despliegue: el autor menciona entrenamiento en Apple Silicon (MPS) y planificación de CUDA en la nube; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de salida | Licencia | Estado |
-|---|---|---|---|---|---|
-| solanaclawd/clef-solana-research | 27B (base), LoRA r=8 en capas 60-63 | Filtro de datos a 2.048 tokens; contexto del backbone no disponible | Decisiones estructuradas sobre opciones | apache-2.0 | Sin checkpoint publicado; piloto en curso |
-| Cloudflare/clef (modelo base) | 27B, multimodal | no disponible | Decisiones tipadas (eleccion, puntuacion, booleano) | no disponible | Base publicada y fijada en la revision 2f3de3dd |
-| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento ni de especificaciones de contexto de alternativas comparables en la informacion proporcionada.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de dominio Solana ni métricas que permitan una comparación rigurosa. Como referencia estructural, el base `Cloudflare/clef` (27B) sería el punto de partida, pero no se aportan datos de rendimiento de ninguno de los dos.
 
 ## Limitaciones y advertencias
 
-- No hay checkpoint entrenado en el repositorio ni endpoint de inferencia desplegado: el material publicado es una pagina de proyecto con la model card, la licencia fuente y la model card del modelo base.
-- El entrenamiento es un piloto de 16 pasos con 7 pasos de optimizador completados. Una perdida de 0,03822731 en ese punto no es indicativa de calidad final, y la fase completa ni siquiera ha empezado.
-- Los distractores del dataset son respuestas de la misma particion emparejadas por longitud; no se ha verificado de forma independiente que sean incorrectas para cada prompt.
-- Las particiones train/eval/test conservan la pertenencia original y eliminan prompts duplicados, pero los documentos fuente pueden solaparse: no es un benchmark de documentos no vistos.
-- La validacion realizada (hash de shards, 3.664 tensores, dos cargas con salidas de sonda identicas) acredita la integridad del checkpoint base en NF4, no la capacidad de entrenar con contexto completo ni la calidad del fine-tune.
-- Cargar el backbone por separado no carga la cabeza de decision entrenada, lo que puede producir resultados silenciosamente incorrectos si se usa mal.
-- El modelo conserva el codificador de vision, pero no se ha demostrado mejora alguna en imagen o video.
-- Idioma: solo ingles. No hay soporte documentado de castellano ni de otros idiomas.
-- Al emitir una distribucion sobre opciones permitidas, el modelo no puede expresar incertidumbre fuera del conjunto ni abstenerse salvo que el esquema lo contemple; sigue existiendo riesgo de elegir una opcion incorrecta con alta confianza.
-- Sesgos potenciales derivados de la curacion de fuentes: el dataset combina material de investigacion, repositorios y observaciones en vivo de un servicio propio (clawd-ws.fly.dev), con sesgo hacia el ecosistema Solana y hacia las fuentes seleccionadas.
-- Licencia apache-2.0 para este repositorio, pero el modelo base, el dataset y las fuentes de recuperacion tienen sus propias condiciones de licencia que deben revisarse por separado antes de un uso comercial.
-- Los identificadores arXiv que aparecen en los tags (2605.12151 y 2606.08232) corresponden a los articulos citados como "Kamat papers" en el pipeline de datos; no se dispone de sus titulos ni de su contenido verificado en la informacion proporcionada.
+- Pesos no publicados: el repositorio tiene 0.0 GB y 0 descargas; no hay inferencia alojada ni artefactos descargables.
+- Entrenamiento incompleto: las etiquetas indican `training-in-progress` y `cloud-training-planned`; el pilot es local y la cualificación en la nube está pendiente.
+- Idioma: solo inglés declarado, lo que limita su uso en castellano sin un ajuste adicional.
+- Riesgo de alucinación: como modelo de dominio cripto, puede generar direcciones, hashes o pasos de transacción plausibles pero incorrectos; requiere verificación y nunca debe ejecutar firmas por sí mismo.
+- Seguridad: la propia model card advierte que las claves de firma nunca deben estar en el contexto del modelo; el diseño separa razonamiento y firma.
+- Licencia: Apache 2.0 para el modelo, pero el dataset asociado declara CC BY 4.0 con términos específicos por fuente; es necesario revisar los términos upstream y mantener atribución.
+- Contexto y cuantizaciones: no documentados, lo que impide planificar despliegues en producción con garantías.
+- Procedencia: la model card incluye enlaces promocionales a un token ($CLAWD) y a plataformas de trading; conviene separar el valor técnico del modelo de consideraciones financieras.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/solanaclawd/clef-solana-research
-- Modelo base Cloudflare/clef: https://huggingface.co/Cloudflare/clef
-- Dataset de entrenamiento: https://huggingface.co/datasets/solanaclawd/solana-clawd-realtime-research-instruct
-- Revision fijada del dataset: https://huggingface.co/datasets/solanaclawd/solana-clawd-realtime-research-instruct/tree/58eea08df320b56c0cfcec84f9ae1be1eb8bb5c2
+- Dataset asociado: https://huggingface.co/datasets/solanaclawd/solana-clawd-realtime-research-instruct
+- Card del dataset: https://huggingface.co/datasets/solanaclawd/solana-clawd-realtime-research-instruct/blob/main/README.md
+- Repositorio GitHub del pipeline: https://github.com/Solizardking/solana-clawd-ai-training
 - Perfil del autor en Hugging Face: https://huggingface.co/solanaclawd
-- Pagina de datasets del autor: https://huggingface.co/solanaclawd/datasets
-- Repositorio de investigacion: https://github.com/solana-clawd/ai-solana-research
-- Cliente de inferencia on-chain: https://github.com/solizardking/solana-clawd
-- Cuaderno publico del proyecto: https://8bitlabs.ai/
-- Servicio de observaciones en vivo: https://clawd-ws.fly.dev/
-- Identificadores arXiv citados en los tags del repositorio: arxiv:2605.12151 y arxiv:2606.08232
+- Catálogo Clawd AI: https://models.musebook.trade
+- Space Clawd AI: https://huggingface.co/spaces/solanaclawd/clawd-ai
+- Registro on-chain: https://onchain.x402.wtf
+- Modelo base: https://huggingface.co/Cloudflare/clef

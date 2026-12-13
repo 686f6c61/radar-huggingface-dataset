@@ -2,103 +2,99 @@
 
 ## Resumen
 
-kai-decider-26b-inkling2-mini es un modelo de decisión (decision model) desarrollado por rob-x-ai, una conversión a MLX del modelo base kroonen-ai/kai-decider-26b-inkling2-mini, cuantizada a 4 bits para su ejecución en Apple silicon. A diferencia de un modelo generativo convencional, el modelo recibe un estado (state) y un conjunto de preguntas tipadas (`choice`, `noul`, `score`) y devuelve, para cada pregunta, una distribución de probabilidad sobre las opciones disponibles, extraída de la distribución next-token sobre las etiquetas de las opciones.
+kai-decider-26b-inkling2-mini es un modelo de decisión de 26.388.559.360 parámetros (26,4 mil millones) desarrollado por kroonen-ai y distribuido en formato MLX 4-bit por rob-x-ai. No es un generador de texto al uso: lee un estado (por ejemplo, un JSON con datos de negocio) y un conjunto de preguntas tipadas (`choice`, `noul`, `score`), y devuelve una probabilidad calibrada para cada opción, leída directamente de la distribución del siguiente token sobre las etiquetas de las opciones. Está pensado para integrarse en sistemas de decisión automatizados, no para conversación abierta.
 
-El modelo cuenta con 26.388.559.360 parámetros totales (26,4 mil millones) y se distribuye en formato MLX safetensors con cuantización afín de 4 bits y tamaño de grupo 64, lo que resulta en un repositorio de 15,4 GB. La arquitectura subyacente es Inkling 2 (según la librería mlx-lm y el pull request #2086 que añade soporte), aunque la información disponible no detalla si se trata de un transformer denso, MoE o híbrido.
+El checkpoint aquí descrito es una conversión a MLX (Apple silicon) del modelo base bf16 `kroonen-ai/kai-decider-26b-inkling2-mini`, cuantizada a 4 bits afines con grupo de 64, lo que reduce el peso a 15,4 GB. La conversión se hizo con mlx-lm en el commit `de9a97b`, a partir de un pull request no fusionado (#2086) que añade soporte para la arquitectura Inkling 2. Requiere esa versión concreta de mlx-lm y transformers >= 5.26 con el módulo `transformers.decision`.
 
-Su relevancia radica en que aborda una tarea concreta y poco cubierta: la toma de decisiones estructurada con salidas probabilísticas calibradas, en lugar de generación de texto libre. La conversión a MLX 4 bits permite ejecutar un modelo de 26B en hardware de Apple, y el autor ha validado la fidelidad de la cuantización frente al modelo bf16 original en varios conjuntos de evaluación.
+Es relevante ahora porque propone un paradigma distinto al de los LLM generativos: en lugar de pedir al modelo que escriba una respuesta, se extraen probabilidades calibradas de opciones cerradas, lo que facilita la integración en pipelines deterministas y auditables. La licencia es `muse-spark-open` (no estándar, con posibles restricciones de uso comercial que deben revisarse).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Inkling 2 (familia `inkling2_loop`; no se especifica si es transformer denso, MoE o hibrido) |
-| Parametros totales | 26.388.559.360 (26,4 mil millones) |
-| Parametros activos | no disponible |
+| Arquitectura | Inkling 2 (arquitectura propietaria del modelo base; detalles no disponibles) |
+| Parámetros totales | 26.388.559.360 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afin, tamano de grupo 64 (esta version); existe version 8 bits MLX y GGUF |
-| Idiomas soportados | en (ingles) |
-| Licencia | muse-spark-open (licencia personalizada, ver LICENSE-MUSE-SPARK-OPEN.md) |
-| Formato de pesos | MLX safetensors (4-bit); tambien bf16 safetensors y GGUF en otros repos |
+| Tipos de cuantización | 4-bit afín, group size 64 (este repo); 8-bit MLX y GGUF en repos hermanos |
+| Idiomas soportados | en (inglés) |
+| Licencia | muse-spark-open (licencia "other", ver enlace) |
+| Formato de pesos | safetensors (MLX), 15,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta `inkling2_loop` y la referencia a Inkling 2 en el pull request de mlx-lm. No se especifica si se trata de un transformer denso, una mezcla de expertos (MoE), un modelo hibrido o una arquitectura con atencion lineal. Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es Inkling 2, una arquitectura propietaria sobre la que no se publican detalles en la información disponible (no se especifica si es transformer denso, MoE o híbrido). El checkpoint aquí descrito es una conversión de pesos bf16 a MLX 4-bit; los expertos del modelo base están en bf16, y la conversión requirió ajustar una línea del cargador del pull request #2086 (que asumía pesos NVFP4 empaquetados) para limitar la vista a tensores uint8.
 
-Lo que si se documenta es el proceso de cuantizacion: la conversion se realizo con `mlx_lm.convert --quantize --q-bits 4 --q-group-size 64` usando mlx-lm en el commit `de9a97b`, correspondiente al pull request #2086 (no fusionado). El autor modifico una linea del cargador de pesos de dicho pull request, que leia todos los pesos de expertos como bytes NVFP4 empaquetados (`.view(mx.uint32)`); dado que los expertos de este checkpoint estan en bf16, la vista se limito a tensores uint8. La carga de los pesos convertidos no requiere cambios adicionales.
-
-La validacion de la cuantizacion se realizo con mlx-lm sobre el backend CUDA de MLX (MLX 0.32.5, una RTX PRO 6000), no en Apple silicon, comparando contra los resultados de evaluacion del modelo bf16 en transformers con las mismas preguntas. En OpenDecisions (40 preguntas) y JevBench (40 preguntas) la opcion superior coincide en todas las preguntas (diferencia media de probabilidad 0,010 y 0,020 respectivamente). En 200 preguntas de Typed Decisions la coincidencia es del 85,0% (diferencia media 0,096, maxima 0,41), con una precision de 0,635 frente a 0,655 del bf16.
+Sobre el entrenamiento del modelo base no hay datos en la información proporcionada: no se indica número de tokens, composición del dataset, ni si hubo RLHF/DPO. La model card sí documenta un esfuerzo de descontaminación: antes del entrenamiento, cada fila se comparó contra todos los ítems de los benchmarks públicos reportados (Typed Decisions, OpenDecisions, JevBench, DecisionPivot, BEV y la suite Decision Index 0.3) mediante hash exacto, MinHash de 5-gramas con umbral 0,7 y coincidencia de runs de 13 palabras, eliminando 45.385 filas. La calibración de probabilidades se hace con temperaturas por tipo en `decision.json` (`choice` 0,979, `noul` 0,882, `score` 1,07).
 
 ## Capacidades
 
-- Clasificacion de decisiones estructurada: responde preguntas tipadas `choice` (seleccion entre criterios con probabilidad por opcion), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
-- Salidas probabilisticas calibradas: las probabilidades se calibran con temperaturas por tipo de pregunta definidas en `decision.json` (`choice` 0,979, `noul` 0,882, `score` 1,07).
-- Procesamiento de estados estructurados: acepta un objeto `state` (por ejemplo, JSON con campos de factura) del que extrae informacion para responder.
-- Razonamiento sobre criterios: cada pregunta `choice` puede incluir criterios con descripcion textual, y el modelo asigna probabilidad a cada uno.
-- Integracion con transformers: usa `DecisionConfig`, `label_token_ids` y `process_scores` del modulo `transformers.decision` para construir prompts y leer respuestas.
-- Soporte multi-pregunta: procesa varias preguntas en una sola peticion mediante `config.prepare_inputs`.
-- Capacidad multilingue: limitada al ingles (`language: en`).
-- No se documentan capacidades de generacion de texto libre, codigo, matematicas, vision, audio, tool calling ni agentes multi-paso.
+- Clasificación de decisión tipada: responde preguntas `choice` (probabilidad por criterio), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
+- Lectura de estado estructurado: procesa un estado (por ejemplo, JSON) junto con preguntas e instrucciones.
+- Salida probabilística calibrada, apta para umbrales y lógica de negocio.
+- Integración con el pipeline `decision` de transformers (`DecisionConfig`, `label_token_ids`, `process_scores`).
+- Ejecución en Apple silicon vía MLX (y verificada en backend CUDA de MLX).
+- No soporta generación de texto libre, tool calling, agentes ni multimodalidad según la información disponible.
+- Solo inglés.
 
 ## Casos de uso
 
-- Clasificacion de estado de facturas: dado un JSON con proveedor, importe, estado de pago y fecha de vencimiento, el modelo devuelve la probabilidad de cada estado (pagada, vencida, borrador) y una alerta booleana para finanzas. Es adecuado porque la tarea es exactamente una decision `choice` con criterios textuales.
-- Triaje de urgencia en soporte: con un estado que describa un ticket (prioridad, cliente, tiempo abierto), se pregunta por el nivel de urgencia mediante una pregunta `score` con niveles ("puede esperar", "esta semana", "hoy", "ahora") y se obtiene el valor esperado para priorizar la cola.
-- Enrutamiento de solicitudes: dada una solicitud con campos estructurados, decidir a que departamento asignarla usando una pregunta `choice` con un criterio por departamento; las probabilidades permiten umbrales de confianza y derivacion a revision humana.
-- Deteccion de riesgo en operaciones: evaluar si una transaccion debe marcarse para revision con una pregunta `noul` (probabilidad de verdadero) sobre el estado de la operacion, aprovechando la calibracion por temperatura del tipo `noul`.
-- Moderacion de contenido estructurado: clasificar publicaciones o comentarios descritos por metadatos en categorias de politica mediante preguntas `choice`, con la probabilidad por categoria como senal de confianza.
-- Validacion de formularios y datos: comprobar si un registro cumple condiciones (por ejemplo, "el campo X es coherente con Y") como pregunta `noul`, integrado en pipelines de calidad de datos.
-- Toma de decisiones en agentes: usar el modelo como componente de decision dentro de un agente, donde el estado es el contexto acumulado y las preguntas definen las acciones posibles, devolviendo probabilidades para la seleccion de accion.
+- Automatización de cuentas por pagar: dado un estado de factura (proveedor, importe, vencimiento, pagado), el modelo devuelve la probabilidad de que esté pagada, vencida o en borrador, y la urgencia esperada, como en el ejemplo de la model card.
+- Triaje de alertas financieras: usar la salida `noul` ("¿debe avisarse a finanzas?") con un umbral calibrado para enrutar casos a revisión humana.
+- Scoring de riesgo en flujos de aprobación: preguntas `score` con niveles ("puede esperar", "esta semana", "hoy", "ahora") y valor esperado para priorizar colas.
+- Moderación o clasificación de contenido con criterios cerrados: definir criterios como etiquetas `choice` y usar las probabilidades para decidir.
+- Enrutamiento de tickets de soporte: clasificar el estado de una incidencia y su urgencia a partir de un JSON de estado.
+- Evaluación de elegibilidad en procesos internos: preguntas booleanas (`noul`) sobre condiciones documentadas en un estado estructurado.
+- Prototipado local en Mac: al ser MLX 4-bit (15,4 GB), permite probar el modelo en hardware Apple sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de evaluacion disponibles comparan la version MLX 4 bits con el modelo bf16 original, no con modelos de referencia externos:
+Resultados reportados en la model card (comparación de la conversión MLX 4-bit contra el modelo bf16 en transformers, mismas preguntas):
 
-| Benchmark | Preguntas | Coincidencia en opcion superior | Diferencia media de probabilidad | Precision 4-bit vs bf16 |
-|---|---|---|---|---|
-| OpenDecisions | 40 | 100% | 0,010 | no disponible |
-| JevBench | 40 | 100% | 0,020 | no disponible |
-| Typed Decisions | 200 | 85,0% | 0,096 (maxima 0,41) | 0,635 vs 0,655 |
+| Benchmark | Preguntas | Coincidencia opción top | Brecha media de probabilidad |
+|---|---|---|---|
+| OpenDecisions | 40 | 100% | 0,010 |
+| JevBench | 40 | 100% | 0,020 |
+| Typed Decisions | 200 | 85,0% | 0,096 (máx. 0,41) |
 
-No se han publicado resultados de benchmarks frente a otros modelos en la informacion disponible.
+Precisión en Typed Decisions: 0,635 (MLX 4-bit) frente a 0,655 (bf16). Puntuación de decisión del modelo bf16 en el conjunto de test reservado: 81,79, frente a 73,56 de su modelo base. No se publican en esta información resultados de MMLU, HumanEval, GSM8K ni benchmarks generativos, lógicos para un modelo de clasificación de decisión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 15,4 GB para los pesos en 4 bits, mas overhead de activaciones y cache; el autor no proporciona cifras exactas de memoria total.
-- GPU recomendadas: el autor valido en una RTX PRO 6000 con el backend CUDA de MLX; para Apple silicon se requiere MLX 0.32.5 o superior y mlx-lm en el commit `de9a97b`.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 16-24 GB de VRAM (por ejemplo, RTX 4090, RTX 3090) o en Mac con memoria unificada de 24 GB o mas, aunque no se documentan pruebas en estas configuraciones.
-- Opciones de despliegue: mlx-lm (con el commit indicado) para MLX; el modelo base bf16 esta disponible para transformers; existe una conversion GGUF para Ollama y llama.cpp en `rob-x-ai/kai-decider-26b-inkling2-mini-GGUF` y una version MLX 8 bits.
-- Latencia y throughput: no disponibles. Nota: no existe un servidor MLX que responda peticiones de decision; el codigo de ejemplo ejecuta el forward pass en mlx-lm y delega la construccion de prompts y lectura de respuestas al codigo de decision de transformers.
+- VRAM/peso: 15,4 GB para el checkpoint 4-bit MLX; el bf16 original ocupa bastante más (no disponible el dato exacto).
+- Verificado en una RTX PRO 6000 con el backend CUDA de MLX 0.32.5; el destino principal es Apple silicon.
+- En Apple silicon, 16 GB de memoria unificada es el mínimo ajustado para el 4-bit; 24 GB o más recomendable.
+- Despliegue: mlx-lm en el commit `de9a97b` (pull request #2086, no fusionado) más transformers >= 5.26. No hay servidor MLX que atienda peticiones de decisión: hay que ejecutar el forward pass a mano como en el ejemplo de la model card.
+- Alternativas de despliegue: GGUF para Ollama/llama.cpp (`rob-x-ai/kai-decider-26b-inkling2-mini-GGUF`) y MLX 8-bit (`rob-x-ai/kai-decider-26b-inkling2-mini-MLX-8bit`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (modelos de decision con salidas probabilisticas) en la documentacion proporcionada. Como referencia de formatos alternativos del mismo modelo:
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| kai-decider-26b-inkling2-mini (bf16) | 26,4 B | no disponible | safetensors | muse-spark-open | Referencia de calidad; puntuación de decisión 81,79 |
+| kai-decider-26b-inkling2-mini MLX 8-bit | 26,4 B | no disponible | safetensors (MLX) | muse-spark-open | Más precisión, más memoria |
+| kai-decider-26b-inkling2-mini GGUF | 26,4 B | no disponible | GGUF | muse-spark-open | Para Ollama/llama.cpp |
+| Modelos de clasificación tipo BERT | 0,1-0,3 B | 512 tokens típicamente | safetensors | variable | No comparables en paradigma de decisión tipada |
 
-| Modelo | Parametros | Cuantizacion | Formato | Licencia |
-|---|---|---|---|---|
-| rob-x-ai/kai-decider-26b-inkling2-mini-MLX-4bit | 26,4B | 4 bits | MLX safetensors | muse-spark-open |
-| rob-x-ai/kai-decider-26b-inkling2-mini-MLX-8bit | 26,4B | 8 bits | MLX safetensors | muse-spark-open |
-| rob-x-ai/kai-decider-26b-inkling2-mini-GGUF | 26,4B | no disponible | GGUF | muse-spark-open |
-| kroonen-ai/kai-decider-26b-inkling2-mini | 26,4B | bf16 | safetensors | muse-spark-open |
+No se dispone de información sobre modelos de decisión comparables de otros autores.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: aunque el modelo no genera texto libre, las probabilidades pueden estar mal calibradas en dominios alejados de los datos de entrenamiento; la calibracion por temperatura se ajusto sobre los tipos de pregunta del modelo base.
-- Limitacion de idioma: solo soporta ingles (`language: en`); no se garantiza comportamiento en castellano ni otros idiomas.
-- Restriccion de licencia: la licencia `muse-spark-open` es personalizada; es necesario revisar `LICENSE-MUSE-SPARK-OPEN.md` antes de cualquier uso comercial. El modelo se creo para la competicion "White Circle Halo Competition".
-- Dependencia de codigo no fusionado: la carga requiere mlx-lm en el commit `de9a97b` (pull request #2086 no fusionado); futuras versiones de mlx-lm podrian romper la compatibilidad.
-- Sin servidor de inferencia: no existe un servidor MLX que responda peticiones de decision; es necesario ejecutar el forward pass manualmente y usar el codigo de decision de transformers (version >= 5.26).
-- Perdida de fidelidad por cuantizacion: en Typed Decisions la coincidencia con el bf16 es del 85,0% y la precision cae de 0,655 a 0,635; en tareas sensibles a la calibracion conviene validar contra el modelo bf16.
-- Solapamiento de fuentes en entrenamiento: el autor reconoce que, aunque ningun item de benchmark esta en los datos de entrenamiento (45.385 filas eliminadas por coincidencia exacta, MinHash y rachas de 13 palabras), el mix de entrenamiento contiene otros ejemplos de datasets publicos de los que se construyen esos benchmarks, por lo que persiste solapamiento a nivel de fuente.
-- Validacion solo en CUDA: la conversion se verifico en el backend CUDA de MLX, no en Apple silicon, pese a ser el objetivo declarado del formato MLX.
+- Solo inglés; no hay soporte multilingüe documentado.
+- No es un modelo generativo: no produce texto libre ni responde preguntas abiertas.
+- La conversión 4-bit degrada ligeramente la precisión (0,635 frente a 0,655 en Typed Decisions) y la coincidencia con bf16 cae al 85% en ese conjunto.
+- Requiere una versión no fusionada de mlx-lm (PR #2086) y transformers >= 5.26; la API puede cambiar.
+- No hay servidor MLX que atienda peticiones de decisión; la integración es manual.
+- Licencia `muse-spark-open`: revisar el texto completo antes de uso comercial; no es una licencia OSI estándar.
+- Riesgo de alucinación inherente a modelos de lenguaje, aunque mitigado por la salida restringida a opciones cerradas.
+- No se documentan sesgos específicos en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rob-x-ai/kai-decider-26b-inkling2-mini-MLX-4bit
-- Modelo base (bf16 safetensors): https://huggingface.co/kroonen-ai/kai-decider-26b-inkling2-mini
-- Conversion GGUF: https://huggingface.co/rob-x-ai/kai-decider-26b-inkling2-mini-GGUF
-- Conversion MLX 8 bits: https://huggingface.co/rob-x-ai/kai-decider-26b-inkling2-mini-MLX-8bit
+- Hugging Face (este checkpoint): https://huggingface.co/rob-x-ai/kai-decider-26b-inkling2-mini-MLX-4bit
+- Modelo base bf16: https://huggingface.co/kroonen-ai/kai-decider-26b-inkling2-mini
+- Versión GGUF: https://huggingface.co/rob-x-ai/kai-decider-26b-inkling2-mini-GGUF
+- Versión MLX 8-bit: https://huggingface.co/rob-x-ai/kai-decider-26b-inkling2-mini-MLX-8bit
 - Licencia: https://huggingface.co/rob-x-ai/kai-decider-26b-inkling2-mini-MLX-4bit/blob/main/LICENSE-MUSE-SPARK-OPEN.md
-- Pull request de mlx-lm que anade Inkling 2: https://github.com/ml-explore/mlx-lm/pull/2086
-- Commit de mlx-lm usado en la conversion: https://github.com/ml-explore/mlx-lm/commit/de9a97b3080b56a8f8de5846c0562c7a84ffba85
+- Pull request de mlx-lm con soporte Inkling 2: https://github.com/ml-explore/mlx-lm/pull/2086

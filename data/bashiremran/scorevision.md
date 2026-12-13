@@ -2,93 +2,100 @@
 
 ## Resumen
 
-ScoreVision es un detector de objetos de tipo YOLO publicado por BashirEmran en Hugging Face, orientado especificamente a la deteccion de bebidas en imagenes: vasos (cup), latas (can) y botellas (bottle). El modelo se distribuye como un unico fichero `weights.onnx` de aproximadamente 0,1 GB y se complementa con un script de inferencia (`miner.py`) que ejecuta el modelo en CPU mediante onnxruntime. Su proposito declarado es servir como componente de deteccion para el pipeline `manak0/Detect-beverage-detect`, no como un modelo de lenguaje generativo.
+ScoreVision es un modelo publicado en Hugging Face por el usuario BashirEmran bajo el identificador `BashirEmran/ScoreVision`. Se distribuye como un artefacto ONNX orientado a la detección de objetos en imágenes, concretamente a la localización y clasificación de recipientes de bebida (vasos, latas y botellas) en el contexto de un reto de visión por computador. El repositorio tiene un tamaño declarado de 0.0 GB, 381 descargas y ningún "like", lo que sugiere un artefacto de competición más que un modelo de propósito general.
 
-Tecnicamente se trata de un detector de una sola escala (stride 8) con entrada RGB de 864x864 pixeles y salida en forma de tensor `[1, 7, N]`: cuatro coordenadas de caja (cx, cy, w, h en pixeles de entrada) mas tres puntuaciones sigmoideas por clase (cup, can, bottle). El postprocesado incluye letterbox, NMS por clase y una compuerta (`gate`) que descarta imagenes sin bebidas cuando la mejor candidata no supera un umbral configurable.
+La model card describe un pipeline de dos ramas: una para imágenes de estilo antiguo con paleta de 224 colores y otra para imágenes a todo color. La primera rama reutiliza pesos previos (`weights.onnx`, versión v23) y la segunda emplea un detector YOLO26n propio, entrenado sobre 436 imágenes sintéticas a todo color anotadas con SAM3 y exportado como `weights_big.onnx` con entrada de 640 píxeles. La versión descrita en la model card se identifica como "v25b" y se presenta como candidata recomendada, aunque el autor indica explícitamente que no ha sido subida ni registrada.
 
-La relevancia de este modelo es acotada: no es un modelo fundacional ni compite en la categoria de LLM o VLM, sino que es una pieza de vision por computador especializada y ligera, pensada para ejecutarse en CPU con latencias del orden de decenas de milisegundos. La informacion disponible es escasa (sin licencia, sin idiomas, sin benchmarks publicados) y la model card es fundamentalmente una descripcion del formato de pesos y del script de inferencia.
+No se dispone de información sobre arquitectura completa, número de parámetros, longitud de contexto, idiomas ni licencia. El modelo no es un modelo de lenguaje: es un detector de objetos ONNX, por lo que varias de las filas de especificaciones técnicas no aplican y se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de objetos estilo YOLO, una sola escala (stride 8) |
+| Arquitectura | Detector de objetos YOLO26n (rama a todo color) + pesos ONNX previos para imágenes de paleta de 224 colores |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible; se distribuye en ONNX (probablemente FP32/FP16, sin confirmar) |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`weights.onnx`) |
-| Entrada | Imagen RGB 864x864 (letterbox) |
-| Salida | Tensor `[1, 7, N]`: cx, cy, w, h + 3 puntuaciones sigmoideas (cup, can, bottle) |
-| Clases | cup, can, bottle |
-| Tamano del repo | 0,1 GB |
-| Runtime de referencia | onnxruntime en CPU, 2 hilos intra-op |
+| Formato de pesos | ONNX (`weights.onnx`, `weights_big.onnx`) |
+| Resolucion de entrada | 640 px en la rama a todo color; no disponible para la rama de paleta |
+| Clases detectadas | cup / can / bottle |
+| Umbral de confianza | `BIG_CONF = 0.45` en la rama a todo color |
+| Tamano del artefacto | 16 MB (según la model card) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un detector de objetos de tipo YOLO con una unica escala de prediccion (stride 8), lo que implica que la rejilla de salida tiene una resolucion relativamente alta respecto a la entrada de 864x864. La cabeza produce, por cada ancla o punto de la rejilla, cuatro valores de caja en pixeles de entrada y tres puntuaciones independientes con activacion sigmoidea, una por clase (cup, can, bottle). No se trata de un transformer ni de un modelo multimodal: es un detector convolucional especializado.
+El modelo combina dos rutas de inferencia. Para imágenes con paleta de 224 colores (el formato "antiguo" del reto) se usan los pesos `weights.onnx`, idénticos a las versiones v23/v24 y con respuestas idénticas sobre 200 imágenes de prueba. Para imágenes a todo color (más de 300 colores en una rejilla gruesa, el formato introducido a partir del bloque 9.708.300) se emplea un YOLO26n propio denominado N001 "ds6s", exportado como `weights_big.onnx` con entrada de 640 píxeles y detección directa de las clases cup, can y bottle.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de imagenes, la composicion de clases, el esquema de aumentacion ni si se aplicaron tecnicas de destilacion o ajuste fino a partir de un checkpoint previo. La model card unicamente describe el formato de pesos y el pipeline de inferencia, por lo que cualquier detalle sobre el proceso de entrenamiento debe considerarse no disponible. Tampoco se documentan innovaciones tecnicas destacables mas alla del diseno de una sola escala y del mecanismo de compuerta (`gate`) para descartar imagenes sin bebidas.
+El entrenamiento de la rama a todo color se realizó sobre 436 imágenes sintéticas generadas con mezclas de entre 0 y más de 10 bebidas, anotadas mediante SAM3 siguiendo el criterio del validador del reto. No se especifican el número de épocas, la función de pérdida, el optimizador ni si hubo aumentos de datos adicionales. La model card menciona una prueba de paquete (`eval_pkg_t160.py`) con el código exacto enviado, pero no detalla hiperparámetros ni composición completa del dataset.
 
 ## Capacidades
 
-- Deteccion de tres clases de objetos relacionados con bebidas: vasos (cup), latas (can) y botellas (bottle).
-- Salida de cajas delimitadoras con coordenadas en pixeles de la imagen de entrada (tras letterbox).
-- Puntuaciones de confianza por clase mediante sigmoide, lo que permite umbralizar de forma independiente.
-- Postprocesado integrado en `miner.py`: letterbox al tamano de entrada del modelo, NMS por clase y seleccion del conjunto de cajas con mayor puntuacion esperada.
-- Mecanismo de compuerta (`gate`): si la mejor candidata no supera el umbral configurado, no se envia ninguna deteccion (util para imagenes sin bebidas).
-- Inferencia determinista en CPU con onnxruntime y numpy, sin dependencias de GPU.
-- Ejecucion por lotes (`predict_batch`) con latencias documentadas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
-- No dispone de modo thinking, vision general, audio ni otras capacidades multimodales mas alla de la deteccion de las tres clases citadas.
+- Detección de objetos en imágenes: localiza y clasifica recipientes de bebida en tres categorías (cup, can, bottle).
+- Manejo de dos dominios visuales distintos: imágenes con paleta de 224 colores e imágenes a todo color.
+- Detección en escenas con múltiples instancias: entrenado con mezclas de 0 a más de 10 bebidas por imagen.
+- Inferencia en CPU/GPU vía ONNX Runtime (formato ONNX estándar).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No es un modelo generativo: no produce texto, código, matemáticas ni visión descriptiva.
 
 ## Casos de uso
 
-- Inventario automatico en hosteleria: procesar fotos de barras o estanterias para contar vasos, latas y botellas presentes, usando `predict_batch` sobre lotes de imagenes y la compuerta para descartar tomas sin bebidas.
-- Control de stock en almacenes de bebidas: integracion del detector en un pipeline de vision industrial que analice imagenes de palets o lineas de envasado y reporte recuentos por clase.
-- Verificacion de pedidos en reparto: dado que el modelo distingue cup, can y bottle, puede usarse para comprobar de forma aproximada que un pedido contiene los tipos de envase esperados a partir de una foto.
-- Moderacion o clasificacion de contenido en plataformas: filtrar imagenes que contienen bebidas (por ejemplo, para cumplir politicas de publicidad de alcohol) apoyandose en la compuerta para no marcar imagenes irrelevantes.
-- Analisis de aforo y consumo en eventos: procesar imagenes de mesas o zonas comunes para estimar la presencia de envases y apoyar tareas de limpieza o logistica.
-- Preprocesado para pipelines mayores: usar ScoreVision como etapa de deteccion que recorta regiones de interes (vasos, latas, botellas) antes de pasarlas a un clasificador o a un VLM, aprovechando su bajo coste en CPU (61 ms por imagen de 1024x1024 en 2 nucleos EPYC 7542).
-- Prototipado en entornos sin GPU: al ejecutarse con onnxruntime en CPU con 2 hilos, es adecuado para pruebas en portatiles, contenedores ligeros o dispositivos edge donde no hay acelerador disponible.
+- Detección de recipientes en imágenes de retos de visión por computador: el modelo está diseñado específicamente para este escenario, con dos ramas que cubren los formatos de imagen antiguo y nuevo del reto.
+- Automatización de pipelines de evaluación en competiciones: puede integrarse como paso de inferencia en scripts de validación que procesen lotes de imágenes y comparen resultados contra respuestas conocidas.
+- Procesamiento de imágenes sintéticas generadas: útil para validar generadores de escenas con múltiples bebidas, ya que fue entrenado sobre 436 imágenes sintéticas con mezclas de 0 a más de 10 objetos.
+- Despliegue en entornos con recursos limitados: el artefacto de 16 MB y la latencia de 35 ms p80 en 2 hilos de GPU permiten ejecución en servidores modestos o en el propio checker del reto (límite de 110 ms).
+- Clasificación y conteo de bebidas en imágenes de inventario o lineales: con las tres clases disponibles (cup, can, bottle) puede servir para conteo aproximado en fotografías de estanterías o mesas.
+- Integración en pipelines ONNX Runtime: al ser un artefacto ONNX estándar, puede incorporarse en servicios de inferencia basados en ONNX Runtime, Triton o similares sin conversión adicional.
+- Prototipado rápido de detección de objetos en dominios acotados: sirve como referencia para entrenar detectores YOLO26n con anotaciones automáticas vía SAM3.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos de rendimiento disponibles provienen de la model card y corresponden a pruebas internas del autor sobre el reto:
 
-El unico dato de rendimiento documentado es la latencia de `predict_batch` en 2 nucleos de CPU fijados (AMD EPYC 7542): 61 ms por imagen de 1024x1024 de media, 72 ms incluyendo decodificacion PNG, con p95 de 75 ms. No se proporcionan metricas de precision (mAP, recall, precision) sobre ningun conjunto de validacion.
+| Prueba | v25b | v24 | v25 (modelo de 840 imágenes) |
+|---|---|---|---|
+| 6 retos reales a todo color con respuestas conocidas | 0.564 | 0.443 | 0.508 |
+| 160 imágenes sintéticas a todo color no vistas en entrenamiento | 0.587 | 0.272 | no disponible |
+| 200 imágenes antiguas con mucha densidad | 0.5876 | 0.5876 | no disponible |
+| Tiempo de inferencia a todo color (p80, 2 hilos GPU) | 35 ms | no disponible | no disponible |
+| Tiempo estimado en el checker | ~92 ms (límite 110 ms) | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks estándar (COCO, MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el modo de referencia, que es CPU-only con onnxruntime; en GPU el consumo seria minimo por el tamano del modelo (repo de 0,1 GB), pero no se documenta.
-- GPU recomendadas: no disponible; el autor no publica configuracion GPU.
-- Compatibilidad con GPU de consumo: previsiblemente cualquier GPU moderna podria ejecutar el ONNX, pero no hay datos publicados que lo confirmen.
-- CPU de referencia: AMD EPYC 7542 con 2 nucleos fijados y 2 hilos intra-op en onnxruntime.
-- Opciones de despliegue: onnxruntime en CPU (documentado); el formato ONNX permite en teoria otros runtimes (TensorRT, OpenVINO, DirectML), aunque no se documentan.
-- Latencia: 61 ms por imagen de 1024x1024 en el hardware de referencia; 72 ms con decodificacion PNG; p95 de 75 ms.
-- Throughput: no disponible de forma explicita, aunque a partir de la latencia media se puede estimar en torno a 16 imagenes por segundo por instancia con 2 nucleos, sin contar el coste de decodificacion.
+- VRAM estimada: no disponible con precisión; el artefacto ocupa 16 MB, por lo que la huella de memoria es muy reducida y cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime (RTX 4090, A100, H100, etc.); el autor reporta 35 ms p80 usando 2 hilos de una GPU servidor no especificada.
+- Cabe en GPU consumer: sí, con margen amplio, dado el tamaño del modelo y la resolución de entrada de 640 px.
+- Opciones de despliegue: ONNX Runtime (principal), potencialmente TensorRT o OpenVINO previa conversión; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: 35 ms p80 en 2 hilos de GPU servidor; ~92 ms estimados en el checker del reto (límite 110 ms). No se reporta throughput en imágenes por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros detectores (por ejemplo, variantes de YOLO de tamano similar) ni datos de rendimiento que permitan establecer una comparativa rigurosa. Tampoco se identifican en la model card modelos alternativos de la misma categoria o del mismo autor.
+| Modelo | Tipo | Clases | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ScoreVision (v25b) | YOLO26n + ONNX previo | cup, can, bottle | 640 px | no disponible | Hugging Face (381 descargas) |
+| YOLOv8n | Detector de objetos genérico | 80 clases COCO | 640 px | AGPL-3.0 (Ultralytics) | Público, ampliamente disponible |
+| YOLO26n (base) | Detector de objetos genérico | 80 clases COCO | 640 px | no disponible | Público |
+
+La comparativa es limitada porque ScoreVision es un artefacto de competición con clases específicas y sin licencia declarada. No se dispone de datos de rendimiento comparables con YOLOv8n o YOLO26n base en el mismo conjunto de prueba.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada, lo que impide confirmar si el uso comercial esta permitido; es un riesgo relevante para produccion.
-- No se documentan sesgos conocidos, pero al ser un detector entrenado sobre un dataset no descrito, puede presentar sesgos de dominio (iluminacion, angulos, tipos de envase, geografia) imposibles de evaluar.
-- Riesgo de falsos positivos y falsos negativos en imagenes con oclusiones, envases parcialmente visibles o clases visualmente similares (por ejemplo, un vaso transparente frente a una botella).
-- La compuerta (`gate`) mitiga los envios en imagenes sin bebidas, pero su calibracion no se documenta y podria descartar detecciones validas si el umbral es demasiado alto.
-- El modelo solo detecta tres clases; no reconoce otras categorias ni proporciona atributos adicionales (marca, color, tamano).
-- La resolucion de entrada esta fijada en 864x864 con letterbox, lo que puede degradar la deteccion de objetos muy pequenos.
-- No hay informacion sobre el dataset de entrenamiento, por lo que no se puede evaluar la cobertura ni la calidad de las anotaciones.
-- No se publican metricas de precision; no se recomienda su uso en produccion sin una validacion propia sobre el dominio objetivo.
-- El pipeline de referencia usa versiones de paquetes concretas (`chute_config.yml`); cambios de version en onnxruntime podrian alterar el comportamiento numerico.
-- El modelo esta pensado como componente de `manak0/Detect-beverage-detect`; su uso aislado fuera de ese contexto no esta documentado por el autor.
+- Licencia no declarada: no se especifica si permite uso comercial; debe contactarse con el autor antes de cualquier uso en producción.
+- Modelo de competición: diseñado para un reto concreto con dos formatos de imagen específicos; su generalización a otros dominios no está demostrada.
+- Sin información sobre sesgos: no se reportan análisis de sesgo ni evaluación sobre datos reales diversos.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos en detección, especialmente en escenas densas o con oclusiones.
+- Idiomas: no aplica; el modelo no procesa texto.
+- Contexto: no aplica; no es un modelo de lenguaje.
+- La model card indica que la versión v25b "no ha sido subida ni registrada", lo que genera ambigüedad sobre qué artefacto contiene realmente el repositorio.
+- El repositorio tiene 0.0 GB declarados, lo que puede indicar que los pesos no están efectivamente alojados o que el tamaño no se ha actualizado.
+- Dependencia de anotaciones automáticas (SAM3) para el entrenamiento: puede introducir ruido en las etiquetas y limitar la precisión en casos límite.
+- Sin pipeline declarado en Hugging Face: la integración con `transformers` o `pipeline` no está soportada de forma nativa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BashirEmran/ScoreVision
-- Pipeline de referencia mencionado en la model card: `manak0/Detect-beverage-detect` (no se proporciona URL directa en la informacion disponible)
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios adicionales ni demos.
+- Hugging Face: https://huggingface.co/BashirEmran/ScoreVision
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

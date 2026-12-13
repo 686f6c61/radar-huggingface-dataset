@@ -5,15 +5,15 @@
   "author": "Maverick21125",
   "url": "https://huggingface.co/Maverick21125/BabilGemV5Lite-Models",
   "created_at": "2026-11-06T05:38:29.000Z",
-  "updated_at": "2026-11-27T04:41:01.000Z",
-  "license": "apache-2.0",
+  "updated_at": "2026-12-10T21:50:51.000Z",
+  "license": "mixed-open-source",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
     "onnx",
-    "license:apache-2.0",
+    "license:other",
     "region:us"
   ],
   "likes": 0,

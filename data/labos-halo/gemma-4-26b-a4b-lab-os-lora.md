@@ -2,103 +2,111 @@
 
 ## Resumen
 
-Lab OS Gemma (f3w2rftr6 u50) es un adaptador LoRA publicado por labos-halo sobre el modelo base google/gemma-4-26B-A4B-it, la variante instruction-tuned de la familia Gemma 4 de Google. El adaptador está entrenado para operar un laboratorio simulado: leer el estado de los instrumentos, comprobar límites, ejecutar acciones mediante llamadas a herramientas y verificar las lecturas de retorno. Se desarrolló con el framework Halo para la competición White Circle Halo, en la categoría ft-gemma.
+El modelo `labos-halo/gemma-4-26b-a4b-lab-os-lora` es un adaptador LoRA de tipo supervisado (SFT) construido sobre el modelo base `google/gemma-4-26B-A4B-it`. Lo desarrolla el equipo `labos-halo` en el contexto de la competición White Circle Halo (pista Lab OS, track `ft-gemma`). Su propósito es especializar el modelo base en tareas de control de instrumentación científica simulada y uso de herramientas (tool use) dentro de un entorno de laboratorio automatizado.
 
-El modelo base es un transformer de tipo Mixture of Experts (MoE) con 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token, según la nomenclatura A4B del identificador. El adaptador hereda la ventana de contexto y las capacidades del modelo base, aunque la model card no detalla estos valores de forma explícita. El repositorio contiene únicamente los pesos LoRA en safetensors (aproximadamente 1 GB); el checkpoint fusionado en BF16 se publica por separado.
+El adaptador se entrena sobre la revisión fija `4d7ae4984b7db7de8f8457170b3f1a419ee76d52` del modelo base y se publica junto a un checkpoint fusionado en BF16 en el repositorio `labos-halo/gemma-4-26b-a4b-lab-os-merged`. La arquitectura subyacente es la del modelo Gemma 4, un transformer de tipo Mixture of Experts (MoE) con 26B parámetros totales y 4B activos por token (según la nomenclatura A4B del identificador), aunque la model card no detalla la arquitectura interna.
 
-Su relevancia es acotada y muy específica: demuestra que un ajuste fino LoRA ligero puede transformar un modelo generalista en un agente de control de instrumentación dentro de un entorno simulado. La mejora reportada frente al modelo base es sustancial en ese dominio concreto (media de 0,0147 a 0,6559 en seis suites simuladas), pero no hay evidencia de que se transfiera a hardware físico ni a tareas fuera de la simulación. Es un modelo de investigación, no un producto listo para producción.
+La relevancia de este adaptador es acotada: se trata de un artefacto de competición, con resultados simulados y no verificados por un juez oficial, orientado a tareas muy específicas de control de instrumentos (HPLC, PPMS, potenciostato, CSTR, entre otros). No es un modelo de propósito general y su utilidad fuera del entorno de simulación Lab OS es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Gemma 4 26B-A4B); el adaptador es LoRA sobre atención y proyecciones del base |
-| Parametros totales | 26.000 millones (modelo base); adaptador LoRA de aproximadamente 974,7 MB |
-| Parametros activos | Aproximadamente 4.000 millones por token (MoE, según nomenclatura A4B; no confirmado en la model card) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el fusionado en BF16) |
-| Idiomas soportados | Inglés (etiqueta `en`; el modelo base puede soportar más idiomas, no detallado) |
-| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); checkpoint fusionado BF16 en repositorio separado |
+| Arquitectura | LoRA sobre transformer MoE (modelo base Gemma 4, 26B totales / 4B activos) |
+| Parametros totales | 26B (modelo base); adaptador LoRA de 974.643.200 bytes |
+| Parametros activos | 4B (según nomenclatura A4B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el fusionado en BF16) |
+| Idiomas soportados | inglés (según metadatos de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA y checkpoint fusionado BF16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre google/gemma-4-26B-A4B-it en la revisión exacta `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`. El modelo base es un transformer con arquitectura Mixture of Experts de 26.000 millones de parámetros totales y unos 4.000 millones activos, en la línea de las variantes eficientes de la familia Gemma. El adaptador LoRA se carga con PEFT y modifica las proyecciones del modelo base; no se especifican en la model card los rangos, módulos objetivo ni hiperparámetros del LoRA.
+El adaptador se entrena mediante LoRA supervisado con enmascaramiento de completado (completion-only LoRA SFT) sobre el modelo base `google/gemma-4-26B-A4B-it`. La configuración concreta es la célula `unioni-lr4e6`, correspondiente a una tasa de aprendizaje de `4e-6`, con la particularidad de que el guardado `u10` se toma tras 10 de las 50 actualizaciones programadas. La inicialización parte del adaptador del nominado anterior `a3ba75011e82-u50` (SHA-256 del archivo `f237161cedf6c58b4aa3703479ce7306c0af0f343d3c054914f04c2aa97fc572`), por lo que se trata de un ajuste incremental sobre un adaptador ya entrenado.
 
-El entrenamiento es un ajuste fino por imitación sobre episodios de laboratorio simulados. La secuencia de linaje es W-PP-4000, R6d-B step 100, F3 u300, F3r u80, F3e u100, F3ePot u100 y finalmente f3w2rftr6 u50, con 50 actualizaciones adicionales sobre una mezcla de entrenamiento compartida de 400 filas (generación `1796789780203921`). El prefijo del checkpoint registra 124 exposiciones objetivo y 276 de replay. Los datos provienen íntegramente de un simulador, generados por profesores programados y por un adaptador anterior del modelo base; no se usó ningún dato de instrumentos reales. No se menciona RLHF ni DPO.
+La mezcla de entrenamiento consta de 602 filas distintas distribuidas en 700 ranuras: 345 filas nuevas (207 de Potenciostato y 138 de PPMS) generadas a partir de fragmentos de solver determinista, más 257 filas de replay procedentes del bundle anterior `full507`. Todos los datos, instrumentos y replays son simulados; no se utilizó hardware real. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación posteriores al SFT.
 
 ## Capacidades
 
-- Control de instrumentación simulada mediante llamadas a herramientas: lectura de estado, comprobación de límites, ejecución de acciones y verificación de lecturas de retorno.
-- Razonamiento multi-paso orientado a agentes: el modelo encadena observación, decisión y comprobación dentro de un episodio.
-- Soporte de tool calling / function calling, requisito implícito para operar el simulador.
-- Generación de texto en inglés.
-- Capacidad de operar seis suites simuladas distintas: HPLC, PPMS, potenciostato, CSTR, Manual2Driver y ScreenCheck.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking) en la información disponible.
-- Capacidad multilingüe: no documentada; la etiqueta de idioma es solo `en`.
+- Generación de texto orientada a tareas de laboratorio simulado y control de instrumentos.
+- Uso de herramientas (tool use) dentro del entorno Lab OS, con rutas de juez específicas para cada suite.
+- Control simulado de instrumentos: HPLC, PPMS, potenciostato, CSTR, Manual2Driver y ScreenCheck.
+- Razonamiento multi-paso para la ejecución de comandos de laboratorio.
+- Capacidades multilingües: solo inglés declarado en los metadatos.
+- No se declaran capacidades de visión, audio ni modo de pensamiento (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Automatización de experimentos en simulador: el modelo puede ejecutar ciclos completos de lectura de estado, ajuste de parámetros y verificación en entornos simulados de HPLC o potenciostato, lo que permite validar protocolos antes de tocar hardware real.
-- Generación de scripts de control de instrumentos: a partir de una descripción de protocolo, el adaptador produce secuencias de llamadas a herramientas coherentes con las APIs del simulador, útil como punto de partida para integraciones reales.
-- Formación y evaluación de agentes científicos: sirve como referencia de comportamiento en benchmarks de control de laboratorio, ya que la model card incluye un arnés de evaluación reproducible con semillas fijas.
-- Pruebas de pipelines de tool calling en CI: al ser un adaptador ligero sobre un base MoE, se puede integrar en un pipeline de pruebas que valide el formato de llamadas y la verificación de lecturas sin coste de hardware.
-- Investigación sobre ajuste fino por imitación: el linaje documentado y los hashes de los checkpoints permiten reproducir el entrenamiento y estudiar cómo evoluciona la capacidad de control a lo largo de las etapas.
-- Prototipado de asistentes de laboratorio en entornos educativos: el modelo puede guiar a un usuario simulado en la operación de equipos, siempre que se acepte que no controla instrumentos físicos.
-- Comparación de estrategias de post-entrenamiento: la diferencia medida frente al modelo base (0,0147 frente a 0,6559 de media) ofrece una referencia cuantitativa para evaluar otras técnicas de ajuste en dominios de control.
+- Automatización de rutas de HPLC simuladas: el adaptador ejecuta comandos de cromatografía líquida de alta resolución dentro del simulador Lab OS, con una puntuación media de 0.892113 en la suite HPLC, lo que lo hace adecuado para prototipar flujos analíticos antes de trasladarlos a hardware real.
+- Control de PPMS en simulación: permite generar secuencias de comandos para medidas de propiedades físicas (PPMS) con una puntuación media de 0.472384, útil para explorar configuraciones de medida en entornos de investigación que no disponen del equipo físico.
+- Operación de potenciostato simulado: con una puntuación de 0.668376, el modelo puede generar comandos de electroquímica para experimentos de voltametría o cronoamperometría en el simulador.
+- Gestión de reactores CSTR: la puntuación de 0.848092 en la suite CSTR lo hace apropiado para simular el control de reactores de tanque agitado continuo en procesos químicos.
+- Validación de pantallas de instrumentación (ScreenCheck): con 0.916667, el adaptador es fiable para tareas de verificación de estado y comprobación de pantallas de instrumentos simulados.
+- Traducción de instrucciones manuales a comandos de driver (Manual2Driver): aunque con la puntuación más baja (0.313611), permite experimentar con la conversión de procedimientos manuales de laboratorio en secuencias ejecutables por el driver simulado.
+- Investigación en agentes de laboratorio: sirve como punto de partida para estudiar cómo un modelo MoE de 26B se adapta mediante LoRA a dominios científicos acotados con pocos datos (602 filas).
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados son puntuaciones de tarea de 0 a 1 sobre seis suites de instrumentos simulados, media aritmética de las seis. La ejecución fresca con tres semillas emparejadas (`20261209T111352Z-42f36f3f`) compara el modelo base y el ajustado sobre los mismos casos.
+Los resultados publicados son de ejecuciones del equipo en entorno simulado, no puntuaciones oficiales de juez. La media de la ruta de juez es 0.685207 sobre dos ejecuciones (0.680897 y 0.689517), con tres semillas cada una. El modelo base sin ajustar obtiene una media emparejada de 0.016430, lo que supone una ganancia media de +0.668777.
 
-| Suite | Base (fresca) | f3w2rftr6 u50 (fresca) | Delta |
+| Suite | Base (media de 2) | Nominado run 1 | Nominado run 2 | Nominado (media) |
+|---|---:|---:|---:|---:|
+| HPLC | 0.098581 | 0.897179 | 0.887048 | 0.892113 |
+| PPMS | 0 | 0.483861 | 0.460906 | 0.472384 |
+| Potentiostat | 0 | 0.668120 | 0.668632 | 0.668376 |
+| CSTR | 0 | 0.847319 | 0.848865 | 0.848092 |
+| Manual2Driver | 0 | 0.272236 | 0.354987 | 0.313611 |
+| ScreenCheck | 0 | 0.916667 | 0.916667 | 0.916667 |
+| Media ponderada igual | 0.016430 | 0.680897 | 0.689517 | 0.685207 |
+
+| Ejecución | Base | Nominado | Diferencia |
 |---|---:|---:|---:|
-| HPLC | 0,0801 | 0,9484 | +0,8683 |
-| PPMS | 0,0080 | 0,5709 | +0,5629 |
-| Potenciostato | 0 | 0,6624 | +0,6624 |
-| CSTR | 0 | 0,8367 | +0,8367 |
-| Manual2Driver | 0 | 0 | 0,0000 |
-| ScreenCheck | 0 | 0,9167 | +0,9167 |
-| Media equiponderada | 0,014690 | 0,655857 | +0,641167 |
+| 1 | 0.019755 | 0.680897 | 0.661142 |
+| 2 (relanzamiento) | 0.013105 | 0.689517 | 0.676412 |
+| Media | 0.016430 | 0.685207 | 0.668777 |
 
-Medias por semilla en la ejecución fresca: semilla 1, 0,020044 frente a 0,670352; semilla 2, 0,010977 frente a 0,671465; semilla 3, 0,013050 frente a 0,625753. Una pantalla adicional del equipo (COMPASS, n=4) sobre casos de entrenamiento simulados arroja medias de 0,66422, 0,67721, 0,67544 y 0,67403. Manual2Driver es cero en todas las ejecuciones. Tiempos de pared: 677,0 s para el base y 485,2 s para el ajustado. Estas cifras son medidas del equipo, no una puntuación de juez, y no hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA pesa aproximadamente 974,7 MB y requiere cargar el modelo base completo de 26.000 millones de parámetros (unos 4.000 millones activos por token).
-- En BF16, el modelo base completo necesita del orden de 52 GB de VRAM solo para pesos, más memoria para caché KV y activaciones; se recomienda un mínimo de 80 GB.
-- GPUs recomendadas para el modelo fusionado en BF16: A100 80 GB, H100 80 GB o H200. Para cuantización en 8 bits o 4 bits, una RTX 4090 de 24 GB puede ser insuficiente para el modelo completo; conviene verificar la viabilidad con cuantización agresiva y offloading.
-- El adaptador por sí solo no reduce los requisitos del base: no cabe en GPUs de consumo sin cuantización del modelo base.
-- Despliegue: el arnés de evaluación de la model card usa vLLM con el checkpoint fusionado (`labos-halo/gemma-4-26b-a4b-lab-os-merged`), con ocho workers y decodificación greedy. Para el adaptador, la carga documentada es transformers más PEFT. No se documentan opciones con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras por token; solo tiempos de pared de la suite completa (485,2 s para el ajustado con ocho workers y cuatro casos por suite).
+- El adaptador LoRA ocupa 974.643.200 bytes (aproximadamente 0,97 GB) y requiere el modelo base Gemma 4 26B-A4B para su uso.
+- El checkpoint fusionado en BF16 requiere memoria equivalente a un modelo de 26B parámetros en BF16, del orden de 52 GB de VRAM solo para pesos, más overhead de activaciones y contexto.
+- GPU recomendadas para el modelo fusionado en BF16: A100 80GB, H100 80GB o configuraciones multi-GPU. No cabe en GPU de consumo en BF16.
+- El adaptador LoRA por sí solo (sin fusionar) puede cargarse sobre el base cuantizado, pero no se dispone de datos de cuantización publicados para este adaptador.
+- Opciones de despliegue: la librería declarada es `peft`, por lo que la carga del adaptador se realiza mediante PEFT sobre el modelo base. No se documentan opciones para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks estándar ni de comparaciones directas con otros adaptadores de control de instrumentos en la información proporcionada. La comparación más relevante es con su propio modelo base, que se incluye en la tabla de benchmarks. Frente a alternativas genéricas de la misma categoría (otros adaptadores LoRA sobre Gemma 4 o sobre modelos MoE de tamaño similar), no hay resultados publicados que permitan una comparación rigurosa.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `labos-halo/gemma-4-26b-a4b-lab-os-lora` | 26B (4B activos) | no disponible | Apache 2.0 | Hugging Face (19 descargas) | Adaptador LoRA de competición, simulado |
+| `labos-halo/gemma-4-26b-a4b-lab-os-merged` | 26B (4B activos) | no disponible | Apache 2.0 | Hugging Face | Checkpoint fusionado BF16 del mismo entrenamiento |
+| `google/gemma-4-26B-A4B-it` | 26B (4B activos) | no disponible | no disponible en la información | Hugging Face | Modelo base sin ajustar; media de juez 0.016430 en las mismas suites |
 
-| Modelo | Parametros | Contexto | Rendimiento en suites simuladas | Licencia |
-|---|---|---|---|---|
-| labos-halo/gemma-4-26b-a4b-lab-os-lora | 26B totales, ~4B activos (base) | No disponible | Media 0,6559 (fresca) | Apache 2.0 |
-| google/gemma-4-26B-A4B-it (base) | 26B totales, ~4B activos | No disponible | Media 0,0147 (fresca) | Licencia Gemma 4 |
-| Otros adaptadores de control de laboratorio | No disponible | No disponible | No disponible | No disponible |
+No se dispone de información sobre otros adaptadores comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todos los instrumentos, datos y repeticiones son simulados; ninguna puntuación indica comportamiento sobre hardware físico.
-- Manual2Driver obtiene 0 en todas las ejecuciones: el checkpoint no resuelve esa suite.
-- El adaptador debe usarse únicamente con la revisión exacta del modelo base `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`; otras revisiones pueden romper la compatibilidad.
-- Las puntuaciones son medidas del equipo con un arnés propio, no una puntuación de juez independiente; la pantalla COMPASS usa casos de entrenamiento y no es una comparación emparejada.
-- Persiste una advertencia de procedencia (WARN) heredada del checkpoint Pot c191, según la model card.
-- Riesgo de alucinación en la interpretación de estados de instrumentos y en la generación de llamadas a herramientas fuera de la distribución simulada.
-- Idiomas: solo se declara inglés; no hay evaluación multilingüe.
-- Licencia Apache 2.0 para el adaptador, pero el modelo base se rige por la licencia de Gemma 4 de Google, con posibles restricciones de uso comercial que deben revisarse antes de desplegar.
-- No apto para producción en control real de instrumentación sin validación exhaustiva y salvaguardas externas.
+- Todos los resultados son ejecuciones del equipo en entorno simulado; no constituyen una puntuación oficial de juez.
+- El adaptador se entrenó con solo 602 filas distintas (700 ranuras), lo que limita su generalización fuera de las suites Lab OS.
+- La puntuación en Manual2Driver (0.313611) es notablemente baja en comparación con el resto de suites, lo que indica debilidad en la conversión de instrucciones manuales a comandos de driver.
+- El proceso de selección del nominado es optimista: se eligió entre múltiples guardados puntuados sobre las mismas semillas, y las semillas 0 a 2 coinciden con las semillas del juez, por lo que parte de la selección se solapa con las semillas puntuadas. No se calculó error estándar.
+- La diferencia con el nominado anterior (0.682062 frente a 0.685207) es de aproximadamente 0.0031 y los rangos por ejecución se solapan, por lo que las ejecuciones del equipo no distinguen ambos nominados.
+- El adaptador debe usarse únicamente con la revisión fija del modelo base indicada; no se garantiza su funcionamiento con otras revisiones.
+- El modelo solo declara inglés como idioma soportado.
+- Riesgo de alucinación en la generación de comandos de instrumentos no visto durante el entrenamiento; no se documentan evaluaciones de seguridad ni de sesgos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 puede tener sus propias condiciones que deben verificarse por separado.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/labos-halo/gemma-4-26b-a4b-lab-os-lora
-- Checkpoint fusionado BF16: https://huggingface.co/labos-halo/gemma-4-26b-a4b-lab-os-merged
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Página del proyecto: https://labos-halo-lab-os.static.hf.space/
-- Framework Halo: https://github.com/whitecircle/halo
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Hugging Face del adaptador LoRA: https://huggingface.co/labos-halo/gemma-4-26b-a4b-lab-os-lora
+- Hugging Face del modelo fusionado BF16: https://huggingface.co/labos-halo/gemma-4-26b-a4b-lab-os-merged/tree/c49843852322be6d949a8776e828b69ac75f7274
+- Sitio Lab OS: https://labos-halo-lab-os.static.hf.space/
+- Resultados en vivo: https://labos-halo-lab-os.static.hf.space/live.html
+- Writeup: https://labos-halo-lab-os.static.hf.space/writeup.html
+- Dataset de entrenamiento: https://huggingface.co/datasets/labos-halo/lab-os-train
+- Dataset en vivo: https://huggingface.co/datasets/labos-halo/lab-os-live
+- Repositorio de envío: https://github.com/aktanazat/halo/tree/lab-os-ft-gemma
+- Resumen de la tercera repetición pública: https://github.com/aktanazat/halo/blob/lab-os-ft-gemma/competition/results/PUBLIC-TREE-RERUN-3.json

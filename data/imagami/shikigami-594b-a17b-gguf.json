@@ -42,7 +42,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-03T18:19:59.231Z",
-  "removal_pattern": "reupload",
+  "removal_pattern": "had_traction",
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],

@@ -33,7 +33,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ukraine opens access to battlefield data for AI model training",
-      "url": "https://thedefender.media/en/2026/03/ai-combat-training/",
-      "snippet": "Ukraine is granting access to battlefield data for the training of AI models, Defence Minister Mykhailo Fedorov announced today. A recently adopted government resolution allows partners to train artificial intelligence models for unmanned systems using authentic data gathered from active combat operations."
-    },
-    {
-      "title": "Smarter Tools, Smarter Force | National Guard Association of the United ...",
-      "url": "https://www.ngaus.org/magazine/smarter-tools-smarter-force",
-      "snippet": "As AI tools roll out military-wide, states are training Guardsmen how to employ the technology to everyday tasks."
-    }
-  ]
+  "sources": []
 }

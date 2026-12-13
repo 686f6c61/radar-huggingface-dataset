@@ -2,82 +2,101 @@
 
 ## Resumen
 
-VEXMLM-TiQuAD es un modelo de respuesta a preguntas extractiva (extractive question answering) para el tigriña, una lengua etíope de bajos recursos que utiliza el alfabeto Ge'ez. Ha sido desarrollado por Hailay Kidu Teklehaymanot y colaboradores, y se presenta como un checkpoint complementario del trabajo VEXMLM, cuyo objetivo es ampliar el vocabulario de XLM-R para lenguas africanas basadas en Ge'ez. El modelo se obtiene fine-tuneando VEXMLM, una versión de XLM-R con un vocabulario extendido de 280.002 subwords (30.000 tokens Ge'ez añadidos), sobre el dataset TiQuAD, específico para QA en tigriña.
+VEXMLM-TiQuAD es un modelo de respuesta extractiva a preguntas (extractive question answering) especializado en tigriña, una lengua semítica de escritura ge'ez hablada principalmente en Eritrea y el norte de Etiopía. Lo desarrolla Hailay Kidu Teklehaymanot (autor del repositorio `Hailay`) y se construye mediante fine-tuning del checkpoint `Hailay/VEXMLM`, un XLM-R con vocabulario ampliado para lenguas de escritura ge'ez. El modelo resuelve la tarea de localizar el fragmento exacto de un contexto que responde a una pregunta formulada en tigriña, un escenario prácticamente desatendido por los modelos multilingües generalistas.
 
-La arquitectura es un transformer encoder del tipo `XLMRobertaForQuestionAnswering`, con una ventana de contexto máxima de 256 tokens. El modelo se distribuye en cinco checkpoints independientes (semillas 42-46), cuyos resultados se promedian para obtener la métrica oficial. Su relevancia radica en ser uno de los pocos recursos públicos de QA extractiva para tigriña, con una evaluación rigurosa sobre 926 preguntas de test y una licencia Apache 2.0 que permite uso comercial y académico. Está pensado para investigadores y desarrolladores que trabajan en procesamiento de lenguaje natural para lenguas subrepresentadas.
+La relevancia del modelo es doble. Por un lado, aplica una estrategia de expansión de vocabulario (30.000 subtokens ge'ez fusionados en el SentencePiece original, hasta 280.002 entradas) que reduce la fragmentación de tokens en lenguas de bajos recursos. Por otro, publica cinco checkpoints independientes (semillas 42 a 46) con resultados reproducibles bit a bit, algo poco habitual en modelos de lenguas de bajos recursos y que permite medir la varianza del fine-tuning en lugar de reportar una única ejecución.
+
+El modelo se presenta como tarea suplementaria y diagnóstica dentro del artículo VEXMLM, aceptado en el taller LM4UC de IJCAI 2026. Su conjunto de evaluación, TiQuAD, contiene 926 preguntas de desarrollo, una cifra considerablemente más estable que las 67 preguntas de TIGQA. La arquitectura es `XLMRobertaForQuestionAnswering` con pesos en safetensors y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `XLMRobertaForQuestionAnswering` (transformer encoder) |
-| Parametros totales | No disponible (similar a XLM-R base, ~270M, no confirmado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (max sequence length de fine-tuning) |
-| Tipos de cuantizacion | No disponible (solo safetensors en precisión bf16) |
-| Idiomas soportados | Tigriña (el modelo base cubre también amárico, pero el fine-tuning es solo tigriña) |
+| Arquitectura | Transformer encoder (`XLMRobertaForQuestionAnswering`), base XLM-R con vocabulario ampliado |
+| Parametros totales | no disponible (derivados de `xlm-roberta-base`, aproximadamente 278 M, no confirmado en la informacion) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256 tokens (longitud maxima de secuencia en fine-tuning) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en bf16/fp32) |
+| Idiomas soportados | Tigriña (`ti`); el modelo base cubre ademas amharico |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Vocabulario | 280.002 subtokens |
+| Tarea | question-answering (extractiva) |
+| Dataset de fine-tuning | TiQuAD (926 preguntas de desarrollo) |
+| Checkpoints publicados | 5 (semillas 42, 43, 44, 45, 46) |
+| Tamano del repositorio | 6,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de VEXMLM, que a su vez es una extensión de XLM-R base. VEXMLM amplía el vocabulario original de XLM-R (un SentencePiece de ~250k subwords) fusionando 30.000 tokens adicionales específicos del alfabeto Ge'ez, alcanzando un total de 280.002 subwords. Este vocabulario extendido se obtiene tras un entrenamiento continuado de MLM (masked language modeling) sobre corpus en amárico y tigriña. Posteriormente, VEXMLM-TiQuAD se fine-tunea para la tarea de QA extractiva, donde el modelo recibe un par (pregunta, contexto) y predice el intervalo de tokens que contiene la respuesta.
+El modelo parte de `Hailay/VEXMLM`, un XLM-R cuyo tokenizador SentencePiece se ha extendido con 30.000 tokens específicos de escritura ge'ez, alcanzando un vocabulario de 280.002 subtokens, tras un preentrenamiento MLM continuado. Sobre esa base se aplica un fine-tuning completo (todos los parámetros entrenables) para la cabeza de question answering, que produce logits de inicio y fin sobre el contexto de entrada.
 
-El fine-tuning se realizó con una configuración fija: secuencias de hasta 256 tokens, batch size de 32, 4 épocas, learning rate de 2e-5 con decaimiento lineal y 10% de warmup, weight decay de 0.01, gradiente clipping a 1.0, optimizador AdamW y precisión bf16. Se entrenaron todos los parámetros del modelo. El proceso se repitió con cinco semillas distintas (42-46) para evaluar la estabilidad, y cada checkpoint se guarda en un subdirectorio separado. No se aplicaron técnicas de RLHF ni DPO; es un fine-tuning supervisado clásico. La reproducibilidad está garantizada mediante `enable_full_determinism` y otras configuraciones de entorno.
+La configuración de fine-tuning es única y fija: longitud máxima de 256 tokens, batch size 32, 4 épocas, learning rate 2e-5 con decaimiento lineal y 10 % de warmup, weight decay 0,01, gradient clipping 1,0, optimizador AdamW (β₁ 0,9, β₂ 0,999, ε 1e-8) y precisión bf16 sobre una única NVIDIA A100-PCIE-40GB. Las ejecuciones son reproducibles bit a bit mediante `enable_full_determinism`, `CUBLAS_WORKSPACE_CONFIG=:4096:8` y `dataloader_num_workers=0`. No se realizó búsqueda de hiperparámetros ni se aplicaron técnicas de RLHF o DPO; el entrenamiento es puramente supervisado sobre pares pregunta-contexto-respuesta.
 
 ## Capacidades
 
-- Respuesta a preguntas extractiva en tigriña: dado un contexto y una pregunta, devuelve el fragmento de texto que responde.
-- Soporte de contexto largo limitado: ventana máxima de 256 tokens, suficiente para párrafos cortos o secciones de documentos.
-- Procesamiento de texto en alfabeto Ge'ez, gracias a la extensión de vocabulario.
-- No soporta tool calling, ni generación de agentes, ni razonamiento multi-paso.
-- No tiene capacidades multimodales (solo texto).
-- Multilingüismo restringido: aunque el modelo base fue pre-entrenado en amárico y tigriña, este checkpoint solo ha sido evaluado en tigriña.
+- Respuesta extractiva a preguntas en tigriña: devuelve el span del contexto que responde a la pregunta, no texto generado libremente.
+- Manejo de contextos de hasta 256 tokens, suficiente para pasajes cortos y párrafos de documentación.
+- Robustez a escritura ge'ez gracias al vocabulario ampliado, con menor fragmentación de tokens que XLM-R estándar.
+- Reproducibilidad multi-semilla: cinco checkpoints independientes permiten estimar la varianza del modelo y hacer ensemble si se desea.
+- Integración directa con `transformers` mediante `AutoTokenizer` y `AutoModelForQuestionAnswering`, con carga por subcarpeta (`subfolder="seed-42"`).
+- Compatibilidad con endpoints de inferencia de Hugging Face (tag `endpoints_compatible`).
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento. No es un modelo generativo.
 
 ## Casos de uso
 
-- Extracción de información de documentos religiosos y noticias en tigriña: el modelo puede localizar respuestas concretas en textos largos, útil para investigación humanística o periodística.
-- Sistemas de atención al cliente en tigriña: integrado en un chatbot, puede responder preguntas frecuentes sobre productos o servicios a partir de una base de conocimiento en texto plano.
-- Búsqueda de respuestas en corpus académicos: investigadores que trabajan con literatura etíope pueden usarlo para localizar pasajes relevantes a partir de preguntas naturales.
-- Asistente para traductores y lingüistas: ayuda a verificar si una afirmación está respaldada por un texto fuente, extrayendo la evidencia textual.
-- Generación de conjuntos de datos de QA para tigriña: el modelo puede pre-anotar respuestas en corpus nuevos, acelerando la creación de datasets etiquetados.
-- Aplicaciones educativas: plataformas de aprendizaje de tigriña que permiten a los estudiantes hacer preguntas sobre lecturas y obtener respuestas exactas.
+- Búsqueda de respuestas en documentación oficial en tigriña: dado un fragmento de un manual administrativo o legal, el modelo localiza la frase exacta que responde a una consulta del usuario, lo que permite construir un sistema de FAQ extractivo sin generación.
+- Asistencia a la ciudadanía con corpus normativos: integrado en un pipeline de recuperación (retrieval) más QA extractivo, se usa para responder preguntas sobre formularios, requisitos o plazos a partir de textos oficiales en tigriña.
+- Anotación asistida de corpus: el modelo propone spans de respuesta sobre textos no anotados, que revisores humanos validan, acelerando la creación de nuevos conjuntos de evaluación para lenguas de bajos recursos.
+- Evaluación comparativa de tokenizadores: sirve como referencia para medir el impacto de la expansión de vocabulario ge'ez frente a XLM-R sin extender, en condiciones controladas y con cinco semillas.
+- Extracción de entidades y datos en textos periodísticos: localización de respuestas factuales (fechas, lugares, cargos) en noticias en tigriña para tareas de verificación o resumen estructurado.
+- Investigación en lingüística computacional semítica: banco de pruebas reproducible para estudiar la varianza del fine-tuning en lenguas de bajos recursos, con checkpoints por semilla y scripts de exportación de métricas.
+- Despliegue en entornos con recursos limitados: al ser un encoder de aproximadamente 278 M de parámetros y contexto de 256 tokens, puede servirse en CPU o en GPU de gama media para cargas de baja concurrencia.
 
 ## Benchmarks y rendimiento
 
-El modelo fue evaluado en el split de test del dataset TiQuAD, con 926 preguntas, usando cinco semillas independientes. Los resultados reportados son la media ± desviación estándar sobre esas cinco ejecuciones:
+Resultados sobre el split de desarrollo de TiQuAD, media ± desviación típica sobre cinco semillas (42 a 46), configuración con hash `ce27cc194946`:
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Exact Match (EM) | 50.24 ± 0.48 |
-| F1 | 58.90 ± 0.66 |
+| Exact Match | 50,24 ± 0,48 |
+| F1 | 58,90 ± 0,66 |
 
-No se han publicado comparaciones con otros modelos de QA en tigriña en la información disponible. El propio autor indica que este checkpoint es más robusto que TIGQA (otro dataset de QA tigriña con solo 67 preguntas de test), pero no se proporcionan cifras comparativas.
+No se han publicado en la información disponible resultados comparativos con otros modelos en la misma tabla, ni métricas de TIGQA para este checkpoint. El autor indica que las comparaciones del artículo son de una sola semilla y que TiQuAD es una tarea diagnóstica suplementaria, no un benchmark principal del paper.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 6.0 GB, que incluye cinco checkpoints completos (cada uno ~1.2 GB en bf16).
-- VRAM estimada para inferencia: al ser un modelo tipo XLM-R base (aproximadamente 270M parámetros, aunque no confirmado), se estima que requiere entre 2 y 4 GB de VRAM en precisión fp32, y menos de 2 GB en cuantización de 8 bits. No se han publicado mediciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (por ejemplo, NVIDIA GTX 1650, RTX 3060) puede ejecutar inferencia. Para fine-tuning se usó una NVIDIA A100-PCIE-40GB.
-- Opciones de despliegue: compatible con la librería `transformers` de Hugging Face; puede servirse con vLLM o TGI si se convierte a los formatos adecuados, aunque no se ha documentado explícitamente. También es posible usar llama.cpp si se convierte a GGUF, pero no hay soporte nativo.
-- Latencia y throughput: no disponibles; dependerán del hardware y del tamaño del lote.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB en fp16/bf16 para un checkpoint individual; en torno a 2,2 GB en fp32. El repositorio completo ocupa 6,0 GB porque contiene cinco checkpoints.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM. El fine-tuning se realizó en una A100-PCIE-40GB, pero la inferencia no requiere esa clase de hardware.
+- Cabe en GPU de consumo: sí, en GTX 1660, RTX 3060, RTX 4060, RTX 4090 y similares, con margen amplio.
+- Opciones de despliegue: `transformers` con PyTorch (ruta oficial), Hugging Face Inference Endpoints (tag `endpoints_compatible`), TorchServe o FastAPI con `pipeline("question-answering")`. Para CPU, `transformers` con cuantización dinámica de PyTorch; no se publican pesos GGUF para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada. Por tamaño y longitud de secuencia (256 tokens), se espera latencia de milisegundos en GPU moderna, pero no hay medición publicada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables directamente evaluados contra VEXMLM-TiQuAD. El propio autor menciona TIGQA como otro dataset de QA tigriña, pero no se ofrecen resultados comparativos. En el ámbito de lenguas de bajos recursos, alternativas como XLM-R original (sin extensión de vocabulario) podrían servir como referencia, pero no hay datos publicados para esta tarea específica. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Contexto | Idioma | EM / F1 en TiQuAD | Licencia |
+|---|---|---|---|---|---|
+| VEXMLM-TiQuAD | no disponible (~278 M) | 256 | Tigriña | 50,24 / 58,90 | Apache 2.0 |
+| XLM-R base sin extensión de vocabulario | ~278 M | 512 | Multilingüe | no disponible | MIT |
+| VEXMLM (base, sin fine-tuning QA) | no disponible | 512 | Amharico, tigriña | no disponible | Apache 2.0 |
+| mBERT | ~178 M | 512 | Multilingüe | no disponible | Apache 2.0 |
+
+No se han publicado en la información disponible resultados de estos modelos alternativos sobre TiQuAD, por lo que la comparación cuantitativa directa no es posible. La ventaja documentada de VEXMLM-TiQuAD frente a XLM-R estándar es la reducción de la fragmentación de tokens ge'ez, no una mejora medida en este conjunto.
 
 ## Limitaciones y advertencias
 
-- El modelo está fine-tuneado exclusivamente para tigriña y solo sobre el dataset TiQuAD; su rendimiento en otros idiomas, dominios o formatos de pregunta no ha sido caracterizado.
-- Los corpus de pre-entrenamiento de VEXMLM provienen mayoritariamente de dominios religiosos y de noticias, por lo que el modelo puede reflejar sesgos de esos ámbitos y tener un vocabulario limitado en otros temas.
-- La ventana de contexto de 256 tokens es corta; no es adecuado para documentos extensos sin segmentación previa.
-- No se realizó búsqueda de hiperparámetros; la configuración es fija y las comparaciones con otros modelos en el paper son de una sola semilla, lo que limita la generalización de las conclusiones.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo no ha sido auditado para sesgos ni para seguridad; se recomienda validación adicional antes de desplegarlo en producción.
-- La evaluación con cinco semillas muestra una desviación estándar baja (0.48 en EM, 0.66 en F1), lo que indica estabilidad, pero no garantiza el comportamiento en entradas arbitrarias.
+- El fine-tuning se realizó exclusivamente en tigriña sobre TiQuAD; el rendimiento en otros idiomas, dominios o esquemas de etiquetado no está caracterizado.
+- El modelo base cubre amhárico y tigriña; otras lenguas de escritura ge'ez (tigré, geez litúrgico) no formaron parte del preentrenamiento.
+- El texto de preentrenamiento es de origen no documentado y licencia desconocida; incluye traducciones religiosas junto a prosa web general, por lo que el modelo puede reflejar esas distribuciones y sus sesgos.
+- Estudio de configuración única: no hubo búsqueda de hiperparámetros y las comparaciones de línea base del artículo son de una sola semilla.
+- Riesgo de alucinación estructural: al ser extractivo, no inventa texto, pero puede devolver un span incorrecto o sin relación con la pregunta cuando la respuesta no está en el contexto o supera los 256 tokens.
+- Contexto limitado a 256 tokens: pasajes más largos requieren truncado o segmentación previa, con pérdida potencial de la respuesta.
+- Uso comercial permitido por la licencia Apache 2.0, pero la procedencia incierta de los datos de preentamiento introduce un riesgo legal no resuelto que conviene evaluar antes de un despliegue en producción.
+- No es un modelo conversacional ni generativo: no debe emplearse para diálogo abierto, resumen o traducción.
+- El repositorio contiene cinco checkpoints; cargar la carpeta raíz sin especificar `subfolder` no corresponde a un modelo único y puede fallar o dar resultados inesperados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: [Hailay/VEXMLM-TiQuAD](https://huggingface.co/Hailay/VEXMLM-TiQuAD)
-- Modelo base: [Hailay/VEXMLM](https://huggingface.co/Hailay/VEXMLM)
-- Repositorio oficial (código, scripts de fine-tuning y evaluación): [https://github.com/hailaykidu/VEXMLM](https://github.com/hailaykidu/VEXMLM)
-- Paper: Teklehaymanot, H. K., Yadeta, G., & Nejdl, W. (2026). "Expanding the Lexicon of Ge'ez Based African Languages: A Comparative Study of Amharic and Tigrinya". Proceedings of the Workshop on Language Models for Underserved Communities (LM4UC) at IJCAI 2026. (Enlace directo no disponible en la información proporcionada.)
+- Modelo en Hugging Face: https://huggingface.co/Hailay/VEXMLM-TiQuAD
+- Modelo base: https://huggingface.co/Hailay/VEXMLM
+- Repositorio oficial con código de fine-tuning y evaluación: https://github.com/hailaykidu/VEXMLM
+- Artículo citado: Teklehaymanot, Yadeta y Nejdl, "Vocabulary Expansion for Low-Resource African Languages: A Case Study in Amharic and Tigrinya", LM4UC Workshop, IJCAI 2026 (sin enlace directo disponible en la información proporcionada)

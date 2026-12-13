@@ -2,94 +2,87 @@
 
 ## Resumen
 
-`stefanocarrera/kic_M_Qwen3-4B_python_t0.5_g9_run0` es un ajuste fino (fine-tune) del modelo base Qwen3-4B, concretamente de la version cuantizada en 4 bits publicada por Unsloth (`unsloth/Qwen3-4B-Base-unsloth-bnb-4bit`). Lo publica el usuario stefanocarrera bajo licencia Apache 2.0 y esta etiquetado como modelo de generacion de texto para la libreria `transformers`, entrenado con las herramientas de Unsloth y TRL. El nombre del repositorio sugiere un experimento sobre codigo Python con temperatura 0,5 y una ejecucion identificada como `run0`, aunque la model card no documenta ni el dataset ni la receta de entrenamiento.
+kic_M_Qwen3-4B_python_t0.5_g9_run0 es un fine-tuning del modelo base Qwen3-4B-Base, publicado por el usuario stefanocarrera en Hugging Face. Se trata de un ajuste supervisado (SFT) realizado con la libreria Unsloth y TRL sobre la variante cuantizada en 4 bits del modelo base, lo que sugiere un entrenamiento orientado a tareas especificas de generacion de codigo Python, a juzgar por el sufijo "python" en el identificador del repositorio.
 
-Se trata de un modelo denso de aproximadamente 4.000 millones de parametros, heredero de la arquitectura decoder-only de la familia Qwen3. Su relevancia practica no esta en un rendimiento diferencial -no hay benchmarks publicados ni descargas registradas-, sino en que ejemplifica el flujo actual de ajuste fino barato: partir de un modelo de 4B cuantizado, entrenar con LoRA/QLoRA en una sola GPU de consumo y publicar el resultado en Hugging Face en pocos minutos.
+El modelo hereda la arquitectura transformer densa de Qwen3-4B, con aproximadamente 4.000 millones de parametros, y esta pensado para generacion de texto en ingles. El nombre del checkpoint incluye referencias a temperatura (t0.5) y a un identificador de ejecucion (g9_run0), lo que apunta a un experimento de entrenamiento concreto mas que a un modelo de proposito general listo para produccion.
 
-La ficha debe leerse con cautela: el repositorio tiene un tamano de 0,1 GB, compatible con pesos de adaptador y no con un modelo completo en precision nativa, y la documentacion se limita a la plantilla automatica de Unsloth. Cualquier uso en produccion exige validacion propia.
+Su relevancia es limitada: se trata de un artefacto de investigacion con cero descargas y cero likes en el momento de la consulta, sin model card detallada ni resultados de evaluacion publicados. Resulta util como ejemplo de fine-tuning ligero con Unsloth sobre Qwen3, pero no como modelo de referencia para despliegues reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Qwen3-4B-Base) |
-| Parametros totales | ~4.000 millones (modelo base Qwen3-4B); no confirmado en la model card |
-| Parametros activos | no aplica (modelo denso, sin mezcla de expertos) |
-| Longitud de contexto | no disponible en la model card; el base Qwen3-4B declara 32.768 tokens nativos, ampliables con YaRN |
-| Tipos de cuantizacion | el checkpoint de partida esta en bitsandbytes 4-bit (NF4); el repo no declara cuantizaciones propias, aunque al derivar de un transformer es convertible a GGUF, AWQ o GPTQ |
-| Idiomas soportados | ingles (unico idioma declarado en la model card); el base Qwen3 declara soporte multilingue amplio |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compatible con `transformers`); repositorio de ~0,1 GB |
-
-Nota: los valores marcados como procedentes del modelo base se han tomado de las especificaciones publicas de Qwen3-4B, no de esta model card, que no los detalla.
+| Arquitectura | Transformer denso (heredada de Qwen3-4B-Base) |
+| Parametros totales | ~4.000 millones (heredados del modelo base) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | base entrenado sobre bnb-4bit; el repo distribuye safetensors (el tamano de 0.3 GB sugiere pesos cuantizados o parciales) |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde integramente al modelo base Qwen3-4B: un transformer decoder-only denso con atencion por cabezas agrupadas (GQA), normalizacion RMSNorm y embeddings rotatorios (RoPE). El tag `qwen3` y el campo `base_model` confirman la procedencia, y la presencia de `unsloth` y `trl` indica que el ajuste se hizo con las implementaciones optimizadas de Unsloth sobre el entrenador de TRL, habitualmente mediante LoRA o QLoRA sobre el checkpoint ya cuantizado en 4 bits.
+El modelo parte de unsloth/Qwen3-4B-Base-unsloth-bnb-4bit, una version del Qwen3-4B-Base cuantizada en 4 bits con bitsandbytes y adaptada por Unsloth para acelerar el fine-tuning. Sobre esa base se aplico un ajuste supervisado con TRL, segun las etiquetas del repositorio. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF o DPO.
 
-No hay informacion publicada sobre el volumen de tokens de entrenamiento, la composicion del dataset, el rango y alpha de LoRA, la tasa de aprendizaje ni si hubo fases de RLHF o DPO. El identificador `python_t0.5_g9_run0` apunta a un dataset orientado a Python y a una decodificacion con temperatura 0,5 durante la generacion de datos o la evaluacion, pero es una inferencia a partir del nombre y no un dato documentado. Tampoco se especifica si el repositorio contiene el adaptador sin fusionar o los pesos ya combinados.
+La innovacion tecnica destacable es el uso del stack de Unsloth, que segun la model card permite entrenar "2x mas rapido" mediante kernels optimizados y gestion eficiente de memoria. El sufijo del identificador sugiere una configuracion de generacion con temperatura 0.5 y una ejecucion concreta (g9_run0), pero no se documenta el procedimiento completo ni los hiperparametros.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, condicionada por la arquitectura del modelo base.
-- Especializacion probable en codigo Python, a juzgar por el nombre del repositorio; sin evaluacion publica que lo confirme.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta modo de razonamiento explicito (thinking mode); las versiones base de Qwen3 no incorporan el formato de pensamiento de las variantes instruct.
-- No se documenta capacidad de agente ni razonamiento multi-paso entrenado.
-- Capacidad multilingue no verificada: la model card declara unicamente `en`.
-- Sin soporte declarado de vision, audio ni otras modalidades.
-- Compatible con el pipeline `text-generation` de `transformers` y con Text Generation Inference por los tags del repositorio.
+- Generacion de texto autoregresiva en ingles, heredada del modelo base Qwen3-4B.
+- Especializacion probable en generacion de codigo Python, segun el identificador del repositorio (no confirmado en la model card).
+- Razonamiento basico y respuesta a instrucciones, limitado por el hecho de partir de una variante Base y no de una variante Instruct.
+- Soporte de tool calling: no disponible de forma verificada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma verificada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Generacion asistida de codigo Python en IDE o CLI: un modelo de 4B con posible especializacion en Python cabe en GPUs de consumo y ofrece latencia baja para autocompletado y generacion de fragmentos cortos, siempre que se valide la calidad con un banco de pruebas propio.
-- Generacion de tests unitarios y docstrings: el ajuste sobre codigo permite producir esqueletos de pruebas para funciones existentes; conviene filtrar la salida con ejecucion real en CI antes de aceptarla.
-- Prototipado rapido de scripts de automatizacion: util para convertir descripciones en lenguaje natural en scripts de limpieza de datos o de llamadas a APIs internas, con revision humana obligatoria.
-- Base para un segundo ajuste fino de dominio: al ser Apache 2.0 y un modelo pequeno, sirve como punto de partida para LoRA sobre un corpus propio de codigo o documentacion tecnica sin coste de licencia.
-- Baseline en experimentos de investigacion: util para comparar recetas de fine-tuning (hiperparametros, temperatura de generacion de datos) frente al Qwen3-4B-Base original en tareas de codigo.
-- Extraccion de estructuras a partir de texto tecnico: generacion de expresiones regulares, esquemas JSON o consultas SQL en entornos donde no se puede enviar codigo a una API externa por motivos de confidencialidad.
-- Traduccion de codigo entre lenguajes en tareas acotadas: conversion de fragmentos Python a otro lenguaje con supervision y pruebas automatizadas posteriores.
+- Experimentacion academica con fine-tuning: sirve como referencia para reproducir un pipeline de SFT con Unsloth y TRL sobre Qwen3-4B en 4 bits, util en cursos y talleres.
+- Generacion de snippets de Python en entornos de prototipado: el modelo puede completar funciones y fragmentos de codigo simples, aunque sin garantias de correccion en produccion.
+- Autocompletado en editores de codigo de uso interno: adecuado para pruebas de concepto donde no se requiere alta fiabilidad.
+- Generacion de datos sinteticos para aumentar datasets de codigo: puede producir ejemplos adicionales que luego se filtran manualmente.
+- Evaluacion comparativa de fine-tunings: util como punto de partida en estudios sobre el impacto de la cuantizacion 4-bit en la calidad del ajuste.
+- Docencia sobre ciclo de vida de modelos: sirve para ilustrar el flujo completo desde un modelo base hasta un checkpoint publicado, incluyendo limitaciones de documentacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de tareas especificas de Python, y registra cero descargas y cero valoraciones, por lo que no existen metricas de la comunidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16/fp16 para los pesos del modelo base: en torno a 8 GB solo para pesos, mas cache KV; con overhead realista, 10-12 GB para secuencias moderadas.
-- VRAM estimada en 4 bits (NF4/GPTQ/AWQ): aproximadamente 2,5-3 GB de pesos, con 4-6 GB totales para contextos de unos pocos miles de tokens.
-- GPU de consumo: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti Super y RTX 4090 24 GB; en 4 bits es viable incluso en GPUs de 8 GB con contexto reducido.
-- GPU de datacenter: L4 24 GB, A10G 24 GB, A100 40/80 GB y H100 para despliegues con concurrencia alta; el modelo es demasiado pequeno para aprovechar H100 en una sola peticion.
-- Despliegue: vLLM y SGLang para serving con batching continuo, TGI (el repo lleva el tag `text-generation-inference`), y llama.cpp u Ollama previa conversion a GGUF, ya que el repositorio no incluye pesos GGUF.
-- Si el repositorio contiene unicamente un adaptador LoRA, es necesario cargar el modelo base y fusionar antes de servir; el tamano de 0,1 GB es compatible con esa hipotesis, no confirmada.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en FP16: en torno a 8 GB para los ~4.000 millones de parametros, mas overhead de activaciones y cache KV.
+- VRAM estimada en 4 bits: aproximadamente 2,5-3 GB de pesos, con margen adicional para contexto.
+- GPU recomendadas: NVIDIA A100 o H100 para despliegues concurrentes; RTX 4090, RTX 3090 o RTX A6000 para inferencia individual.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion 4 bits (RTX 3060 Ti, RTX 4060 Ti, RTX 3070 en adelante).
+- Opciones de despliegue: transformers, text-generation-inference (segun etiquetas), vLLM y llama.cpp/Ollama previa conversion a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Benchmarks publicos | Disponibilidad |
-|---|---|---|---|---|---|
-| Este fine-tune (kic_M_Qwen3-4B_python) | ~4B | no disponible en la model card | Apache 2.0 | no disponible | Hugging Face, 0 descargas |
-| Qwen3-4B-Base (modelo de partida) | ~4B | 32.768 tokens nativos | Apache 2.0 | publicados por el autor del base, no reproducidos aqui | Hugging Face, ampliamente utilizado |
-| Llama 3.2 3B | ~3,2B | 128.000 tokens | Licencia comunitaria Llama 3.2 | publicados por Meta | Hugging Face |
-| Gemma 3 4B | ~4B | 128.000 tokens | Licencia Gemma | publicados por Google | Hugging Face |
-| Phi-4-mini | ~3,8B | 128.000 tokens | MIT | publicados por Microsoft | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| kic_M_Qwen3-4B_python_t0.5_g9_run0 | ~4.000 M | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
+| Qwen3-4B-Base (oficial) | ~4.000 M | no disponible en esta ficha | Apache 2.0 | Hugging Face, ampliamente utilizado |
+| Qwen3-4B-Instruct | ~4.000 M | no disponible en esta ficha | Apache 2.0 | Hugging Face, con soporte de instrucciones |
+| Llama 3.2 3B | ~3.000 M | 128.000 tokens | Llama 3.2 Community License | Hugging Face, ecosistema amplio |
 
-La comparacion relevante es frente al Qwen3-4B-Base sin ajustar: sin evaluaciones no puede afirmarse que este fine-tune mejore al base en ninguna tarea, y su ventana de contexto declarada no consta.
+La comparativa se limita a parametros y licencia porque no hay datos de rendimiento publicados para este checkpoint. Frente a las variantes oficiales de Qwen3, este fine-tuning carece de evaluacion y de soporte de la comunidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, ni ejemplos de uso, ni descargas que permitan estimar la calidad real del ajuste.
-- Documentacion minima: la model card es la plantilla automatica de Unsloth y no describe dataset, hiperparametros ni metodo de fusion de pesos.
-- Riesgo de alucinacion: como cualquier modelo de 4B sin alineamiento documentado, puede generar APIs, funciones y librerias inexistentes, especialmente en codigo.
-- Sesgos: no se ha documentado ningun proceso de filtrado o mitigacion de sesgos; el comportamiento hereda el del corpus de Qwen3 y el del dataset de ajuste, desconocido.
-- Idioma: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
-- Licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar que el dataset de ajuste y el modelo base no impongan restricciones adicionales; el base Qwen3-4B es Apache 2.0, aunque la trazabilidad del dataset es desconocida.
-- Estado del repositorio: creado y actualizado con 12 segundos de diferencia, sin historial de versiones ni mantenimiento, lo que sugiere un artefacto experimental.
-- Produccion: no debe desplegarse sin una evaluacion propia en el dominio objetivo y sin pruebas de regresion frente al modelo base.
+- Model card practicamente vacia: no documenta dataset, hiperparametros ni evaluacion, lo que impide reproducir el entrenamiento.
+- Cero descargas y cero likes: sin validacion por parte de la comunidad.
+- Partir de una variante Base implica ausencia de alineamiento para instrucciones; el modelo puede no seguir formatos conversacionales.
+- Riesgo elevado de alucinacion en codigo y texto, comun en fine-tunings sin evaluacion.
+- Soporte unicamente en ingles segun la model card, con posible degradacion en otros idiomas.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo.
+- El tamano del repositorio (0.3 GB) sugiere pesos cuantizados o incompletos; conviene verificar la integridad antes de desplegar.
+- No apto para produccion sin una evaluacion propia exhaustiva.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stefanocarrera/kic_M_Qwen3-4B_python_t0.5_g9_run0
-- Modelo base utilizado: https://huggingface.co/unsloth/Qwen3-4B-Base-unsloth-bnb-4bit
-- Unsloth (repositorio y documentacion de entrenamiento): https://github.com/unslothai/unsloth
-- Familia Qwen3 (repositorio oficial): https://github.com/QwenLM/Qwen3
+- Repositorio en Hugging Face: https://huggingface.co/stefanocarrera/kic_M_Qwen3-4B_python_t0.5_g9_run0
+- Modelo base: https://huggingface.co/unsloth/Qwen3-4B-Base-unsloth-bnb-4bit
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth

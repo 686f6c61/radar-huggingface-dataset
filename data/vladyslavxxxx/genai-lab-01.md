@@ -2,88 +2,93 @@
 
 ## Resumen
 
-El repositorio `vladyslavxxxx/genai-lab-01` no contiene un modelo entrenado por su autor, sino un artefacto academico de caracter didactico. Segun la model card, se trata de un "repositorio educativo de artefactos" en el que "no se ha entrenado ningun modelo propio". El contenido documenta la practica numero 1 de la asignatura de generacion de IA, realizada por el alumno Polous Vladyslav (grupo A-56/KN), centrada en el despliegue de un entorno para IA generativa.
+`vladyslavxxxx/genai-lab-01` no es un modelo de lenguaje entrenado, sino un repositorio de entrega de una practica academica de la asignatura "Modelos y metodos de inteligencia artificial generativa". Lo publica el usuario vladyslavxxxx (Polous Vladyslav, grupo A-56/KN) y contiene los cuadernos y artefactos de la primera practica de laboratorio: despliegue de un entorno de IA generativa en Google Colab y Kaggle sobre GPU Tesla T4.
 
-El trabajo descrito consiste en la ejecucion de un cuaderno de Google Colab sobre una GPU Tesla T4, con Python 3.13.16, PyTorch 2.11.0+cu130, transformers 4.57.6 y diffusers 0.35.2. Los experimentos combinan un LLM de terceros (Qwen/Qwen2.5-0.5B-Instruct) con distintos parametros de muestreo (temperature/top_p de 0.7/0.9, 1.1/0.9 y 0.7/0.5, semilla 42) y un modelo de difusion (Stable Diffusion v1.5 y SD-Turbo) para generacion de imagenes de 512x512.
+El repositorio no incluye pesos de ningun modelo. El tamano del repo es de 0,0 GB y la model card solo documenta resultados de inferencia con modelos de terceros: seis generaciones de texto con Qwen2.5-0.5B-Instruct (en ucraniano e ingles, con distintas combinaciones de temperature y top_p) y generacion de imagenes 512x512 con Stable Diffusion v1.5 y SD-Turbo en estilos naive art y cinematic photo. Tambien se descargaron 1000 ejemplos del dataset SQuAD.
 
-Por tanto, el repositorio no aporta pesos, arquitectura ni datos de entrenamiento propios. Su relevancia es exclusivamente documental: registra mediciones de tiempo de inferencia en difusion (9,30 s para naive art a 30 pasos; 8,33 s para cinematic photo a 30 pasos; 3,29 s a 10 pasos; 0,76 s con SD-Turbo a 1 paso) y el estado de avance de la practica, con los experimentos de Colab completados y los de Kaggle y las conclusiones finales aun pendientes.
+Su relevancia es exclusivamente docente: sirve como ejemplo de comparacion de tiempos de inferencia entre entornos (Colab frente a Kaggle) y entre configuraciones de muestreo, no como artefacto reutilizable para produccion. Cualquier evaluacion tecnica del "modelo" debe remitirse a los modelos base que el autor uso, no a este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se entrena ningun modelo propio; se usan Qwen2.5-0.5B-Instruct y Stable Diffusion v1.5 / SD-Turbo) |
-| Parametros totales | no disponible (el LLM utilizado, Qwen2.5-0.5B-Instruct, tiene 0,5 mil millones, pero no es un modelo del repositorio) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (el repositorio no contiene pesos; los experimentos usan Qwen2.5-0.5B-Instruct, Stable Diffusion v1.5 y SD-Turbo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible como modelo propio; los prompts de prueba fueron en ucraniano e ingles |
+| Idiomas soportados | ucraniano (uk) e ingles (en), segun las etiquetas de la model card |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (tamano del repo: 0,0 GB, sin pesos publicados) |
+| Formato de pesos | no disponible (el repo contiene cuadernos, JSON y PNG; no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura ni entrenamiento propio. El repositorio es un artefacto de practica academica que documenta el uso de modelos de terceros: Qwen/Qwen2.5-0.5B-Instruct para generacion de texto y Stable Diffusion v1.5 junto con SD-Turbo para generacion de imagenes. No se especifican tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO, porque el autor no entrena ningun modelo.
+No hay arquitectura ni entrenamiento propios que describir. El repositorio es un contenedor de resultados: cuadernos de Colab y Kaggle, ficheros `environment.json`, `llm_results.json`, `diffusion_results.json`, un README y cuatro imagenes PNG en `assets/`. El trabajo realizado consiste en ejecutar modelos preentrenados de terceros en GPU Tesla T4 con CUDA disponible.
 
-La innovacion tecnica documentada se limita al entorno y a la metodologia experimental: ejecucion en Tesla T4 con CUDA, Python 3.13.16, PyTorch 2.11.0+cu130, transformers 4.57.6 y diffusers 0.35.2, con semilla fija (42) y barridos de temperature/top_p para el LLM. En difusion se comparan tiempos de inferencia entre Stable Diffusion v1.5 (30 y 10 pasos) y SD-Turbo (1 paso), con la observacion de que el cambio de modelo en Turbo no permite explicar la diferencia unicamente por el numero de pasos.
+Los experimentos documentados son: seis generaciones con Qwen2.5-0.5B-Instruct en ucraniano e ingles usando las parejas temperature/top_p de 0,7/0,9, 1,1/0,9 y 0,7/0,5; generacion de imagenes 512x512 con Stable Diffusion v1.5 a 30 y 10 pasos y con SD-Turbo a un paso, con semilla fija 42; y la descarga de 1000 ejemplos de SQuAD. No se menciona ningun ajuste fino, RLHF ni DPO.
 
 ## Capacidades
 
-- No se declara ninguna capacidad propia del repositorio, ya que no contiene un modelo entrenado.
-- Generacion de texto: realizada mediante Qwen2.5-0.5B-Instruct con prompts en ucraniano e ingles; no es una capacidad del artefacto.
-- Generacion de imagenes: realizada mediante Stable Diffusion v1.5 y SD-Turbo a 512x512; no es una capacidad del artefacto.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible como modelo propio; los experimentos usan ucraniano e ingles.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- El repositorio en si no expone ninguna capacidad de inferencia: no contiene pesos ni pipeline declarado.
+- Los cuadernos documentan generacion de texto multilingue (ucraniano e ingles) mediante Qwen2.5-0.5B-Instruct.
+- Los cuadernos documentan text-to-image con Stable Diffusion v1.5 y SD-Turbo, con control de pasos de muestreo y estilo.
+- Comparacion de latencias de generacion de imagen entre dos entornos de ejecucion (Colab y Kaggle) sobre la misma GPU.
+- No hay soporte de tool calling, agentes, vision, audio ni modo de razonamiento documentado en este repositorio.
 
 ## Casos de uso
 
-- Documentacion de practicas academicas: el repositorio sirve como registro reproducible de una practica de despliegue de entornos de IA generativa, con versiones de librerias, hardware y semillas documentadas.
-- Referencia de tiempos de inferencia en difusion: los datos de 9,30 s, 8,33 s, 3,29 s y 0,76 s permiten comparar el coste de pasos y el uso de SD-Turbo frente a SD v1.5 en una T4.
-- Plantilla de cuaderno Colab: el enlace al notebook con codigo y resultados puede reutilizarse como base para laboratorios similares con transformers y diffusers.
-- Estudio de barridos de muestreo: los valores de temperature/top_p (0,7/0,9; 1,1/0,9; 0,7/0,5) con semilla 42 sirven como ejemplo de experimentacion controlada con un LLM pequeno.
-- Formacion de estudiantes: el artefacto ilustra el flujo completo de montaje de entorno, ejecucion en GPU y registro de resultados en un contexto docente.
-- Evaluacion de infraestructura: las mediciones en Tesla T4 con CUDA y PyTorch 2.11.0+cu130 aportan una referencia practica para dimensionar experimentos de generacion de imagenes.
-- Base para extension a Kaggle: el estado "pendiente" de los experimentos de Kaggle indica una hoja de ruta documentada para replicar el trabajo en otra plataforma.
+- Docencia de IA generativa: el repositorio sirve como plantilla para que estudiantes reproduzcan un entorno de inferencia en Colab y Kaggle con GPU T4 y comparen resultados entre plataformas.
+- Comparacion de entornos de ejecucion: los datos de la tabla de tiempos permiten ilustrar como varia la latencia de difusion entre dos proveedores de GPU con el mismo hardware declarado.
+- Estudio del efecto del muestreo: las seis configuraciones de temperature y top_p sobre Qwen2.5-0.5B-Instruct permiten analizar la variabilidad de las respuestas en ucraniano frente a ingles.
+- Analisis de coste computacional en difusion: la comparacion entre 30 pasos, 10 pasos y un paso (SD-Turbo) cuantifica el ahorro de tiempo a costa de cambiar de modelo.
+- Evaluacion cualitativa de errores: las conclusiones del autor sobre deformaciones en personas y equipos en las imagenes generadas sirven como material de analisis de fallos de SD v1.5.
+- Reproducibilidad de experimentos: la semilla fija 42 y los ficheros JSON de resultados permiten verificar la repetibilidad de las ejecuciones documentadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos cuantitativos son tiempos de inferencia en difusion sobre Tesla T4, medidos sin contar la carga de modelos:
+La model card solo publica tiempos de generacion de imagen, no metricas de calidad. Se reproducen a continuacion tal cual, sin incluir el tiempo de carga de modelos:
 
-| Modelo | Prompt | Pasos | Tiempo |
-|---|---|---|---|
-| Stable Diffusion v1.5 | naive art | 30 | 9,30 s |
-| Stable Diffusion v1.5 | cinematic photo | 30 | 8,33 s |
-| Stable Diffusion v1.5 | cinematic photo | 10 | 3,29 s |
-| SD-Turbo | cinematic photo | 1 | 0,76 s |
+| Modelo y estilo | Pasos | Colab, s | Kaggle, s |
+|---|---:|---:|---:|
+| SD v1.5 / naive art | 30 | 9,30 | 7,24 |
+| SD v1.5 / cinematic photo | 30 | 8,33 | 6,41 |
+| SD v1.5 / cinematic photo | 10 | 3,29 | 2,46 |
+| SD-Turbo / cinematic photo | 1 | 0,76 | 0,46 |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, FID u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para un modelo propio, ya que no se publican pesos.
-- GPU utilizada en los experimentos: Tesla T4 con CUDA disponible.
-- GPU recomendadas: no disponible; el autor solo documenta la T4.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: Google Colab con Python 3.13.16, PyTorch 2.11.0+cu130, transformers 4.57.6 y diffusers 0.35.2; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se aportan los tiempos de difusion de la tabla anterior; no hay datos de throughput del LLM.
+- Hardware documentado en los experimentos: GPU Tesla T4 con CUDA disponible, tanto en Colab como en Kaggle.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible; el autor solo documenta T4.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: los cuadernos se ejecutan en Colab y Kaggle; no se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: unicamente los tiempos de generacion de imagen de la tabla anterior; no hay datos de throughput de texto.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo propio que pueda compararse con alternativas de la misma categoria; los modelos empleados (Qwen2.5-0.5B-Instruct, Stable Diffusion v1.5 y SD-Turbo) son de terceros y no forman parte del artefacto publicado.
+No procede una comparativa de modelos, ya que este repositorio no es un modelo. A modo de referencia, los modelos base efectivamente usados en los experimentos son:
+
+| Modelo | Tipo | Parametros | Contexto | Licencia | Uso en el repo |
+|---|---|---|---|---|---|
+| Qwen2.5-0.5B-Instruct | LLM decoder-only | 0,5 B | no disponible en la informacion | no disponible en la informacion | Generacion de texto uk/en |
+| Stable Diffusion v1.5 | Difusion text-to-image | no disponible | no aplica | no disponible en la informacion | Imagenes 512x512 a 30 y 10 pasos |
+| SD-Turbo | Difusion text-to-image destilada | no disponible | no aplica | no disponible en la informacion | Imagenes 512x512 a 1 paso |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene ningun modelo entrenado; no debe citarse como modelo de IA generativa.
-- El tamano del repositorio es de 0,0 GB, sin pesos, tokenizador ni configuracion publicados.
-- No se declara licencia, lo que impide determinar condiciones de uso comercial o redistribucion.
-- No se especifican idiomas soportados ni pipeline de Hugging Face.
-- Los resultados son de un unico entorno (Tesla T4, Colab) y no son extrapolables a otro hardware.
-- Los tiempos de difusion excluyen la carga de modelos, por lo que no reflejan la latencia extremo a extremo.
-- El trabajo esta incompleto: los experimentos de Kaggle y las conclusiones finales estan pendientes segun la propia model card.
-- Riesgo de confusion: el titulo y la estructura pueden llevar a interpretar erroneamente que se trata de un modelo desplegable.
-- No hay datos sobre sesgos, alucinacion o comportamiento en produccion porque no se evalua ningun modelo propio.
+- El repositorio no contiene pesos ni pipeline: no es desplegable ni reutilizable como modelo.
+- No se declara licencia, lo que impide determinar condiciones de uso comercial del contenido del repo.
+- Los resultados son de una unica practica academica, con una sola GPU (T4) y sin repeticiones estadisticas; no son extrapolables a produccion.
+- El propio autor senala errores linguisticos y de contenido en las respuestas en ucraniano de Qwen2.5-0.5B-Instruct, frente a respuestas mas concretas en ingles.
+- Se observan deformaciones de personas y equipos en las imagenes generadas con SD v1.5, segun las conclusiones de la model card.
+- La comparacion SD-Turbo frente a SD v1.5 mezcla modelos distintos, por lo que la diferencia de tiempo no aisla solo el efecto del numero de pasos.
+- Las fechas de creacion y actualizacion del repositorio (noviembre de 2026) son posteriores a la fecha actual, lo que conviene verificar antes de citarlo.
+- No hay informacion sobre sesgos, alucinacion o comportamiento en dominios sensibles mas alla de las observaciones cualitativas del autor.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/vladyslavxxxx/genai-lab-01
-- Cuaderno de Colab con codigo y resultados: https://colab.research.google.com/drive/1BABGqqLRmVIMhmEuydVLpnksuUAfic6P
+- Cuaderno de Colab: https://colab.research.google.com/drive/1BABGqqLRmVIMhmEuydVLpnksuUAfic6P
+- Cuaderno de Kaggle: https://www.kaggle.com/code/vladikxxxx/polous-genai-lab-01-final

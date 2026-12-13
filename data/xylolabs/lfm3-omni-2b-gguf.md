@@ -2,59 +2,60 @@
 
 ## Resumen
 
-LFM3-Omni-2B-GGUF es la cuantizacion en formato GGUF del modelo multimodal LFM3-Omni-2B desarrollado por Liquid AI. Este repositorio lo publica Xylolabs y ofrece pesos listos para su uso con llama.cpp, con soporte de entrada de texto, imagen, video y audio, generando salida de texto. El modelo base es un transformer de aproximadamente 1.728 millones de parametros (1,73 B), lo que lo situa en la gama ligera y permite ejecutarlo en GPUs de consumo.
+LFM3-Omni-2B-GGUF es la cuantizacion en formato GGUF del modelo multimodal LiquidAI/LFM3-Omni-2B, publicada por Xylolabs. Se trata de un modelo de aproximadamente 1.728 millones de parametros que acepta entrada de texto, imagen, video y audio, y genera salida de texto. Esta pensado para ejecutarse en llama.cpp, lo que permite desplegarlo en hardware de consumo sin necesidad de GPUs de datacenter.
 
-La relevancia de esta publicacion radica en que empaqueta un modelo omni-modal en cuantizaciones que van de 0,75 GB (MIX-Q2_K) a 1,846 GB (Q8_0), con un proyector multimodal (mmproj) separado de 0,95 GB en BF16 o 0,507 GB en Q8_0. Esto hace viable el procesamiento local de imagen, audio y video en hardware modesto, algo poco habitual en modelos con capacidades multimodales completas.
+La relevancia de esta publicacion radica en que lleva un modelo omni-modal (cuatro modalidades de entrada) a un tamano y formato que cabe en memoria de consumo: las cuantizaciones van desde 0,487 GB (IQ1_S) hasta 1,846 GB (Q8_0), mas un proyector multimodal separado de 0,507 o 0,950 GB. Esto lo convierte en una opcion practica para prototipos locales de vision, transcripcion y analisis de video.
 
-El contexto declarado es de 32K tokens segun la tabla de hardware del autor, y la licencia es la LFM Open License v1.0, que impone requisitos de atribucion. La cuantizacion emplea la tecnica imatrix, lo que se traduce en una perdida de fidelidad reducida respecto a los pesos BF16 originales, segun las metricas de divergencia KL publicadas.
+Xylolabs emplea una estrategia de cuantizacion mixta (MIX-Q2_K, MIX-Q3_K_M, MIX-IQ4_XS, MIX-Q4_K_M) que asigna tipos de tensor distintos segun su sensibilidad, ademas de las cuantizaciones estandar de llama.cpp. El modelo base esta bajo licencia LFM Open 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto, imagen, video, audio) |
-| Parametros totales | 1.728.801.600 (1,73 B) |
+| Arquitectura | no disponible (modelo base LiquidAI/LFM3-Omni-2B; familia LFM3) |
+| Parametros totales | 1.728.801.600 |
 | Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | 32K tokens |
-| Tipos de cuantizacion | MIX-Q2_K, MIX-Q3_K_M, MIX-IQ4_XS, Q4_K_S, MIX-Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyector en BF16 y Q8_0 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MIX-Q2_K, MIX-Q3_K_M, MIX-IQ4_XS, Q4_K_S, MIX-Q4_K_M, Q5_K_M, Q6_K, Q8_0, IQ4_NL, IQ3_M, IQ3_S, IQ3_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | GGUF (llama.cpp), con mmproj separado para modalidades no textuales |
+| Licencia | LFM Open 1.0 (other) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su caracter multimodal: acepta texto, imagen, video y audio como entrada y produce texto como salida. El repositorio GGUF separa el modelo principal del proyector multimodal (mmproj), un patron habitual en llama.cpp para modelos con vision y audio. El tamano de parametros (1,73 B) corresponde al modelo de lenguaje, mientras que el proyector anade 0,95 GB en BF16.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base LiquidAI/LFM3-Omni-2B en la informacion proporcionada: no consta si es un transformer denso, un modelo hibrido o una arquitectura SSM, ni el numero de tokens de entrenamiento, la composicion del dataset o si hubo fases de RLHF o DPO.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion se realizo con imatrix (matriz de importancia), y el autor publica metricas de divergencia KL frente a los pesos BF16 para cada nivel de cuantizacion, lo que permite evaluar la perdida de calidad de forma objetiva. Se referencia el paper arXiv:2612.00514 en las etiquetas del repositorio, pero su contenido no se incluye en la informacion proporcionada.
+Lo que si se documenta es la parte multimodal: el repositorio incluye un proyector multimodal (`mmproj`) en dos variantes, BF16 (0,950 GB) y Q8_0 (0,507 GB), que se carga junto al modelo principal en llama.cpp para procesar imagen, video y audio. La model card indica que esta release cubre la salida de texto desde entrada de texto, imagen, video y audio con llama.cpp. Las cuantizaciones MIX aplican una asignacion diferenciada de tipos de tensor para preservar la precision en las capas mas sensibles, y se generaron usando una matriz de importancia (`imatrix.gguf`, 3,66 MB).
 
 ## Capacidades
 
-- Generacion de texto a partir de entrada textual.
-- Comprension de imagenes: descripcion, respuesta a preguntas visuales y analisis de contenido grafico.
-- Procesamiento de audio: transcripcion y respuesta a instrucciones sobre el audio de entrada.
-- Procesamiento de video: analisis de contenido audiovisual (requiere llama.cpp b11960 o superior).
-- Conversacion multi-turno (etiqueta "conversational").
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Modo thinking explicito: no disponible en la informacion.
+- Generacion de texto a partir de entrada de texto.
+- Comprension de imagen: descripcion de imagenes, respuesta a preguntas visuales.
+- Comprension de video: analisis de contenido audiovisual (requiere llama.cpp b11960 o superior).
+- Comprension de audio: transcripcion y respuesta a preguntas sobre audio.
+- Salida exclusivamente de texto (el modelo no genera imagen, video ni audio).
+- Conversacion multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Tool calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking, vision o audio generativo adicional: no disponible.
 
 ## Casos de uso
 
-- Transcripcion y analisis de audio en local: con el proyector mmproj y llama-mtmd-cli, el modelo transcribe ficheros WAV y responde preguntas sobre su contenido, util para actas de reuniones o analisis de llamadas sin enviar datos a la nube.
-- Descripcion de imagenes para accesibilidad: integrado en una aplicacion de escritorio, genera descripciones textuales de fotografias para lectores de pantalla, aprovechando que el modelo completo en Q8_0 ocupa menos de 2 GB.
-- Analisis de video de vigilancia o contenido multimedia: el soporte de video permite resumir o clasificar clips, adecuado para prototipos en estaciones de trabajo con una RTX 4090.
-- Asistente conversacional multimodal en el borde: al caber en GPUs de consumo y en equipos con memoria unificada (Mac Studio, DGX Spark), puede desplegarse como chatbot que acepta texto, imagen y audio en entornos con requisitos de privacidad.
-- Procesamiento por lotes de documentos escaneados: combinando entrada de imagen y salida de texto, se puede extraer informacion de facturas o formularios en pipelines automatizados con llama.cpp.
-- Evaluacion e investigacion de cuantizaciones: las metricas KL y de acuerdo top-1 publicadas por el autor permiten estudiar el impacto de cada nivel de cuantizacion en tareas multimodales, util para investigadores que comparan tecnicas de compresion.
-- Prototipado rapido de aplicaciones omni-modales: al disponer de ficheros unicos de menos de 2 GB, es sencillo iterar en local antes de escalar a un despliegue mayor.
+- Descripcion de imagenes en local: cargando el modelo Q8_0 junto con el proyector BF16 en llama.cpp, se puede pasar una imagen y obtener una descripcion en texto. Adecuado para catalogacion de fotos o accesibilidad sin enviar datos a la nube.
+- Transcripcion de audio: con `llama-mtmd-cli` y el flag `--audio`, el modelo transcribe archivos WAV. Util para actas de reuniones o subtitulado en entornos con requisitos de privacidad.
+- Analisis de video: con llama.cpp b11960 o superior, el modelo puede procesar entrada de video y responder preguntas sobre su contenido, por ejemplo para revision de material grabado o moderacion.
+- Asistente conversacional local: el modelo mantiene conversaciones multi-turno y cabe en menos de 2 GB en Q8_0, lo que permite desplegarlo en portatiles sin GPU dedicada.
+- Prototipado rapido de pipelines multimodales: al estar en GGUF y ser compatible con endpoints, sirve para validar flujos de vision-lenguaje-audio antes de migrar a modelos mayores.
+- Inferencia en dispositivos con memoria limitada: las cuantizaciones IQ1_S (0,487 GB) e IQ2_XXS (0,572 GB) permiten ejecutar el modelo en equipos con muy poca RAM o VRAM, a costa de precision.
+- Educacion e investigacion: permite experimentar con un modelo omni-modal de 2B en un solo equipo, comparando el efecto de cada cuantizacion sobre la calidad.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad de cuantizacion (divergencia KL y acuerdo top-1) frente a los pesos BF16, sobre WikiText-2, un conjunto de chat y un conjunto reservado:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye unicamente metricas de fidelidad de cuantizacion frente a los pesos BF16 del modelo base, medidas sobre WikiText-2, un conjunto de chat y un conjunto de texto reservado:
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Reservado KL | Reservado top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | MIX-Q2_K | 0,750 GB | 0,416730 | 71,574% | 0,266619 | 79,157% | 0,348904 | 72,824% |
 | MIX-Q3_K_M | 0,873 GB | 0,151519 | 81,779% | 0,091064 | 86,951% | 0,130535 | 82,961% |
@@ -65,43 +66,41 @@ El autor publica metricas de fidelidad de cuantizacion (divergencia KL y acuerdo
 | Q6_K | 1,428 GB | 0,008062 | 95,863% | 0,005255 | 96,971% | 0,007575 | 95,941% |
 | Q8_0 | 1,846 GB | 0,002278 | 97,799% | 0,001543 | 98,431% | 0,002056 | 97,833% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
-
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1,7 GB (Q2_K mas proyector Q8_0) y 2,8 GB (Q8_0 mas proyector BF16) para los pesos; el contexto de 32K anade memoria para la cache KV.
-- GPUs recomendadas por el autor: RTX 4090, RTX 3090, RTX 5090, RTX 6000 Ada, H100, H200, B200, B300 y RTX PRO 6000 Blackwell, todas con contexto de 32K.
-- Cabe holgadamente en GPUs de consumo: cualquier tarjeta con 8 GB o mas puede ejecutar la configuracion Q8_0 con proyector BF16.
-- Memoria unificada: validado en DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (256 y 512 GB).
-- Despliegue: llama.cpp b11941 o superior para texto, imagen y audio; b11960 o superior para video. Se usan llama-cli y llama-mtmd-cli con el fichero mmproj.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: entre 0,487 GB (IQ1_S) y 1,846 GB (Q8_0) para el modelo, mas 0,507 GB (proyector Q8_0) o 0,950 GB (proyector BF16) si se usa entrada multimodal.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU con 2-4 GB de VRAM libre, e incluso en CPU.
+- GPU recomendadas: no se especifican en la informacion; por tamano, cualquier GPU moderna (RTX 3060 en adelante) es suficiente. No requiere A100 ni H100.
+- Opciones de despliegue: llama.cpp (requiere b11941 o superior para texto, imagen y audio; b11960 o superior para video) mediante `llama-cli` y `llama-mtmd-cli`. Otros motores (vLLM, TGI, Ollama) no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Formato |
-|---|---|---|---|---|---|
-| LFM3-Omni-2B (este) | 1,73 B | 32K | texto, imagen, video, audio | LFM Open 1.0 | GGUF |
-| Modelos comparables de 2B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el modelo base LiquidAI/LFM3-Omni-2B seria el punto de comparacion directo (mismos parametros, pesos safetensors, sin cuantizar), y esta publicacion GGUF se distingue por ofrecer cuantizaciones desde 0,487 GB hasta 1,846 GB y soporte de entrada multimodal en llama.cpp.
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos alternativos de la misma categoria que permitan una comparacion cuantitativa fiable.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Xylolabs/LFM3-Omni-2B-GGUF | 1.728.801.600 | no disponible | LFM Open 1.0 | GGUF |
+| LiquidAI/LFM3-Omni-2B | 1.728.801.600 | no disponible | LFM Open 1.0 | safetensors |
 
 ## Limitaciones y advertencias
 
-- La licencia LFM Open License v1.0 exige atribucion y notificacion de modificaciones; conviene revisar el fichero LICENSE y NOTICE antes de un uso comercial.
-- No se han publicado datos sobre sesgos del modelo base ni evaluaciones de seguridad.
-- Riesgo de alucinacion inherente a modelos de este tamano; las respuestas deben validarse en entornos de produccion.
-- Los idiomas soportados no estan documentados, por lo que el rendimiento en castellano no puede garantizarse.
-- Las cuantizaciones bajas (Q2_K, Q3_K_M) muestran una degradacion significativa: el acuerdo top-1 cae al 71,6% en Q2_K frente al 97,8% en Q8_0, segun las propias metricas del autor.
-- El soporte de video requiere una version especifica de llama.cpp (b11960 o posterior); versiones anteriores no lo procesaran.
-- No hay informacion sobre soporte de tool calling ni de razonamiento multi-paso, lo que limita su uso en pipelines de agentes sin validacion previa.
-- El repositorio no registra "likes" ni un pipeline declarado, lo que sugiere una adopcion aun limitada; conviene verificar la integridad de los ficheros antes de desplegarlos.
+- Solo genera texto: no produce imagen, video ni audio.
+- Las cuantizaciones por debajo de 4,5 bits por peso (IQ3_S, IQ3_XXS, IQ2_*, IQ1_*) estan marcadas como "pending" y pensadas para uso con memoria limitada, con perdida de precision considerable (por ejemplo, MIX-Q2_K baja el top-1 de WikiText-2 al 71,574%).
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico del modelo.
+- La licencia LFM Open 1.0 impone condiciones de uso comercial que deben revisarse en el archivo LICENSE antes de desplegar en produccion.
+- Requiere versiones concretas de llama.cpp (b11941 para texto, imagen y audio; b11960 para video); versiones anteriores no soportan todas las modalidades.
+- El contexto maximo no esta documentado en la informacion disponible, lo que impide planificar cargas de trabajo con ventanas largas.
+- El proyector multimodal debe cargarse por separado; olvidarlo desactiva las capacidades de vision y audio.
+- El modelo tiene 0 likes y una unica fuente de cuantizacion (Xylolabs), sin validacion independiente publicada en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/LFM3-Omni-2B-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Paper referenciado: https://arxiv.org/abs/2612.00514
-- llama.cpp (version b11941): https://github.com/ggml-org/llama.cpp/releases/tag/b11941
-- llama.cpp (version b11960, video): https://github.com/ggml-org/llama.cpp/releases/tag/b11960
+- Licencia: https://huggingface.co/Xylolabs/LFM3-Omni-2B-GGUF/blob/main/LICENSE
+- Benchmarks completos: https://huggingface.co/Xylolabs/LFM3-Omni-2B-GGUF/blob/main/BENCHMARKS.md
+- llama.cpp b11941: https://github.com/ggml-org/llama.cpp/releases/tag/b11941
+- llama.cpp b11960: https://github.com/ggml-org/llama.cpp/releases/tag/b11960
 - Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Comparativa completa de cuantizaciones: https://huggingface.co/Xylolabs/LFM3-Omni-2B-GGUF/blob/main/BENCHMARKS.md
+- Paper referenciado (arXiv 2612.00514): no disponible como enlace directo en la informacion proporcionada

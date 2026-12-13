@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "UmutiyaXP/novase",
+  "slug": "umutiyaxp-novase",
+  "author": "UmutiyaXP",
+  "url": "https://huggingface.co/UmutiyaXP/novase",
+  "created_at": "2026-12-12T23:02:06.000Z",
+  "updated_at": "2026-12-12T23:04:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "novase",
+    "causal-lm",
+    "transformer",
+    "tiny-llm",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4484352,
+  "parameters_human": "4.5M",
+  "storage_bytes": 17941016,
+  "storage_human": "18 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

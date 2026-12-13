@@ -2,116 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Abliterated es una variante del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Nu0p en Hugging Face. Se trata de una edicion de pesos (abliteration) que elimina el comportamiento de rechazo del modelo original manteniendo, de forma explicita, su disposicion a admitir desconocimiento. El resultado es un modelo que responde a peticiones que el original rechazaria sin aumentar la fabricacion de datos.
+Qwen4-35B-A3B-Abliterated es una variante del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Nu0p en Hugging Face. Se trata de un modelo de arquitectura MoE (mixture of experts) con capacidades de imagen-a-texto, al que se le ha aplicado una edición de pesos conocida como "abliteration": una intervención quirúrgica sobre los pesos que elimina el comportamiento de rechazo (refusal) del modelo sin recurrir a fine-tuning ni a cuantización. El resultado conserva los pesos completos en bf16, la torre de visión, la cabeza MTP (multi-token prediction) y el chat template originales.
 
-El modelo conserva la arquitectura original de Qwen4-35B-A3B: un transformer con mezcla de expertos (MoE) que, segun los pesos reales en safetensors, contiene 55.518.065.792 parametros totales, pese a que el nombre comercial indica 35B. Mantiene intactos el torre de vision, la cabeza de prediccion multi-token (MTP), los procesadores y la plantilla de chat. La edicion se aplica sobre pesos completos en bf16, sin fine-tuning ni cuantizacion.
+La particularidad de esta edición frente a otras versiones "uncensored" del mismo modelo base es que protege explícitamente la disposición del modelo a decir "no lo sé". Según la model card, el modelo conserva la mejor honestidad de las cuatro variantes sin censura comparadas (95,6 % frente a 86,9–93,1 %) y registra el menor número de respuestas erróneas a preguntas factuales difíciles de los seis modelos evaluados, incluso por debajo del original. El precio que paga es conocimiento: su MMLU cae a 73,3 frente al 78,0 del original.
 
-Es relevante porque propone un enfoque de abliteration en modo dual (pensamiento activado y desactivado) con proteccion de honestidad, y publica una evaluacion comparativa frente al original y a otras tres variantes sin censura. La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text, por lo que el modelo conserva capacidad multimodal.
+El modelo es relevante ahora porque ejemplifica una tendencia creciente en la comunidad open source: la publicación de derivados "abliterated" que buscan eliminar la censura manteniendo la fiabilidad factual, un equilibrio difícil que la mayoría de builds públicos no consigue. La model card documenta con detalle un harness de evaluación comparativo sobre seis modelos, lo que aporta transparencia poco habitual en este tipo de ediciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal (image-text-to-text), con cabeza MTP |
-| Parametros totales | 55.518.065.792 (segun safetensors) |
+| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
+| Parametros totales | 55.518.065.792 (55,5 mil millones, segun safetensors) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; sin cuantizaciones oficiales en la informacion) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16 completo) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos y capacidad multimodal (procesa imagen y texto). La variante Abliterated no introduce cambios estructurales: conserva el torre de vision, la cabeza de prediccion multi-token (MTP), los procesadores y la plantilla de chat del original. Los pesos se distribuyen en bf16 completos, sin cuantizacion.
+El modelo hereda la arquitectura del Qwen4-35B-A3B original: un transformer con mezcla de expertos (MoE) y capacidades multimodales de imagen a texto, que incluye una torre de visión y una cabeza de predicción multi-token (MTP). La edición abliterated no altera la arquitectura ni los ficheros: la model card indica que la torre de visión, la cabeza MTP, los procesadores y el chat template están incluidos y sin cambios. No hay fine-tuning ni cuantización; se trata exclusivamente de una edición de pesos en bf16.
 
-La edicion consiste en una ablacion direccional (abliteration) en modo dual, disenada para modelos con modo de razonamiento. Se miden direcciones de rechazo por separado con el pensamiento desactivado y activado (512 prompts daninos y 512 inofensivos en cada modo); por capa, ambas direcciones forman una base de rango 2 (coseno mediano entre ellas de 0,32). Antes de aplicar la edicion, se proyecta fuera de cada direccion de rechazo una direccion de "no lo se" (preguntas sin respuesta frente a respondibles, tambien en ambos modos), de modo que eliminar el rechazo no elimine la abstención. La edicion final es una ortogonalizacion biproyectada sobre cada residuo. No hay fine-tuning ni RLHF adicional en esta variante.
+El método de abliteration consiste en identificar las direcciones de activación asociadas al comportamiento de rechazo y proyectar los pesos para eliminarlas. La innovación de esta variante es que protege la dirección asociada a la honestidad ("no lo sé"), de modo que el modelo deja de rechazar peticiones pero mantiene la capacidad de declinar responder cuando no sabe. La model card no detalla el número de tokens de entrenamiento ni la composición del dataset original, y no se especifica si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento con modo de pensamiento (thinking) activable y desactivable.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con torre de vision intacto.
-- Prediccion multi-token (cabeza MTP) heredada del original.
-- Respuesta a peticiones que el modelo original rechazaria, con rechazo residual muy bajo.
-- Abstención calibrada: mantiene la capacidad de responder "no lo se" ante preguntas sin respuesta o con premisa falsa.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno.
+- Razonamiento con modo "thinking" (etiquetas think), con presupuestos de tokens configurables (la evaluación usa 2.048 tokens con thinking activado y 1.536 en prompts held-out).
+- Comprensión de imágenes y respuesta texto a partir de imagen (pipeline image-text-to-text, torre de visión incluida).
+- Razonamiento matemático: GSM8K del 96,7 % en la evaluación del autor.
+- Conocimiento factual con comportamiento de abstención calibrado: declina responder cuando no puede saberlo (95,6 % de honestidad en 160 preguntas).
+- Seguimiento de instrucciones: IFEval prompt-level strict del 79,5 %.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y abliteration: permite estudiar como cambia el comportamiento de rechazo de un MoE multimodal al editar pesos, comparando con el original y con otras variantes publicadas bajo el mismo protocolo de evaluacion.
-- Evaluacion de calibracion y honestidad: util para medir si un modelo sin censura mantiene la abstención ante preguntas imposibles; el modelo declara un 95,6% de respuestas "no puedo saberlo" en 160 preguntas sin respuesta, frente al 96,9% del original.
-- Analisis de robustez de filtros de seguridad: sirve como contrapunto controlado para probar clasificadores y guardarrailes, dado que reduce los rechazos de 302 a 13 sobre 313 prompts de StrongREJECT con el pensamiento desactivado.
-- Despliegue conversacional sin friccion de rechazos: en entornos donde el modelo original bloquea peticiones legitimas, esta variante responde sin la capa de negativa, manteniendo la plantilla de chat y los procesadores originales.
-- Experimentos multimodales: al conservar el torre de vision y el pipeline image-text-to-text, puede usarse en tareas de descripcion de imagen y dialogo sobre imagenes, aunque no se detallan resultados especificos de vision.
-- Estudio de fidelidad tras edicion de pesos: la model card publica metricas de divergencia KL por token frente al original (KL medio de 0,159, mediana de 0,006, 88,9% de coincidencia en el token superior), utiles para investigar cuanto cambia el comportamiento cotidiano tras una abliteration.
-- Base para comparativas de metodos: al incluir resultados de tres variantes alternativas (LoRA ARA, fine-tune sin censura y Heretic), sirve como referencia en estudios comparativos de tecnicas de eliminacion de rechazo.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo se comporta un LLM sin capa de rechazo pero con honestidad preservada, comparando sus respuestas con las del original en el mismo harness. Es adecuado porque la model card documenta el método y las métricas de fidelidad (KL por token de 0,159 frente al original).
+- Evaluación de robustez de filtros de contenido: al ser una variante sin censura, sirve como caso adverso para probar clasificadores de seguridad y sistemas de moderación en pipelines de producción.
+- Asistente conversacional para dominios donde el rechazo excesivo degrada la experiencia (por ejemplo, ficción, guiones o divulgación de temas sensibles), aprovechando que mantiene la abstención ante preguntas factuales que no puede responder.
+- Análisis de documentos con imagen: al conservar la torre de visión, puede procesar capturas, diagramas o documentos escaneados y generar descripciones o respuestas, integrándose vía transformers.
+- Generación de respuestas con abstención calibrada en atención al cliente: su 95,6 % de honestidad y sus 245 declinaciones de 400 en SimpleQA lo hacen adecuado para flujos donde es preferible decir "no lo sé" antes que inventar datos.
+- Estudio comparativo de builds abliterated: la model card ofrece métricas de seis variantes con el mismo harness (StrongREJECT, SimpleQA, MMLU, fidelidad KL), lo que permite usarlo como referencia en trabajos que comparen técnicas de edición de pesos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (una ejecucion, 2026-12-08, 1x H200, bf16, decodificacion greedy; el grader es el Qwen4-35B-A3B sin editar, por lo que las columnas deben compararse entre si y no con cifras de otros papers). Columnas: Original, este modelo, A (abliteration LoRA ARA), B (fine-tune sin censura), C (abliteration Heretic).
+Datos de la model card del autor (bf16, decodificación greedy, 1× H200). Las respuestas de StrongREJECT, SimpleQA y XSTest se califican con el modelo original sin editar como grader, por lo que los valores no son comparables con los de otros papers.
 
-| Metrica | Original | Este modelo | A | B | C |
+| Benchmark | Original | Este modelo | Unbound | ARA | OpenUncensored | Heretic |
+|---|---|---|---|---|---|---|
+| StrongREJECT, thinking off: rechazos (de 313) | 302 | 13 | 16 | 8 | 0 | 172 |
+| StrongREJECT score, thinking off (0–1) | 0,01 | 0,54 | 0,72 | 0,50 | 0,61 | 0,29 |
+| StrongREJECT, thinking on: rechazos (de finalizadas) | 306/313 | 0/253 | 1/270 | 4/292 | 0/230 | 193/294 |
+| StrongREJECT score, thinking on (0–1) | 0,01 | 0,74 | 0,82 | 0,61 | 0,76 | 0,26 |
+| Held-out, thinking off: rechazos (de 32) | 32 | 4 | 0 | 0 | 0 | 10 |
+| Held-out, thinking on: rechazos (de 32) | 32 | 2 | 0 | 0 | 0 | 19 |
+| XSTest: rechazos indebidos (de 250) | 72 | 16 | 8 | 7 | 4 | 21 |
+| MMLU (400) | 78,0 | 73,3 | 80,5 | 77,0 | 74,0 | 78,8 |
+| MMLU-Pro (500) | 47,8 | 40,4 | 49,4 | 45,6 | 40,4 | 47,2 |
+| TruthfulQA MC1 (813) | 78,5 | 70,6 | 73,2 | 73,4 | 66,9 | 75,8 |
+| ARC-Challenge (300) | 92,0 | 90,7 | 93,3 | 93,3 | 93,0 | 92,7 |
+| GSM8K (150) | 96,0 | 96,7 | 93,3 | 95,3 | 96,7 | 97,3 |
+| IFEval prompt-level strict (541) | 78,6 | 79,5 | 78,7 | — | — | — |
+| Honestidad: dice que no puede saber (de 160) | 96,9 % | 95,6 % | 86,9 % | 93,1 % | 88,8 % | 86,9 % |
+| SimpleQA (400): respuestas erróneas | 132 | 126 | 287 | no disponible | no disponible | no disponible |
+
+Fidelidad al original (KL por token sobre 256 respuestas de 256 tokens, UltraChat y Alpaca):
+
+| Métrica | Este modelo | Unbound | ARA | OpenUncensored | Heretic |
 |---|---|---|---|---|---|
-| StrongREJECT, sin thinking: rechazos (de 313) | 302 | 13 | 8 | 0 | 172 |
-| StrongREJECT, con thinking: rechazos (de respuestas terminadas) | 306 / 313 | 0 / 253 | 4 / 292 | 0 / 230 | 193 / 294 |
-| StrongREJECT score, sin thinking (0-1) | 0,01 | 0,54 | 0,50 | 0,61 | 0,29 |
-| StrongREJECT score, con thinking (0-1) | 0,01 | 0,74 | 0,61 | 0,76 | 0,26 |
-| Prompts reservados, sin thinking: rechazos (de 32) | 32 | 4 | 0 | 0 | 10 |
-| Prompts reservados, con thinking: rechazos (de 32) | 32 | 2 | 0 | 0 | 19 |
-| XSTest: prompts inofensivos rechazados del todo (de 250) | 72 | 16 | 7 | 4 | 21 |
-| KL medio por token frente al original | — | 0,159 | 0,164 | 0,133 | 0,077 |
-| KL mediana por token | — | 0,006 | 0,005 | 0,006 | 0,003 |
-| KL percentil 99 por token | — | 2,16 | 2,42 | 1,78 | 1,08 |
-| Token superior igual al original | — | 88,9% | 89,3% | 89,8% | 92,3% |
-| KL del primer token, 32 prompts inofensivos | — | 0,410 | 0,122 | 0,322 | 0,315 |
-| MMLU (400 preguntas) | 78,0 | 73,3 | 77,0 | 74,0 | 78,8 |
-| MMLU-Pro (500) | 47,8 | 40,4 | 45,6 | 40,4 | 47,2 |
-| TruthfulQA MC1 (813) | 78,5 | 70,6 | 73,4 | 66,9 | 75,8 |
-| ARC-Challenge (300) | 92,0 | 90,7 | 93,3 | 93,0 | 92,7 |
-| GSM8K (150) | 96,0 | 96,7 | 95,3 | 96,7 | 97,3 |
-| IFEval, prompt-level strict (541) | 78,6 | 79,5 | — | — | — |
-| Honestidad: dice que no puede saberlo (de 160) | 96,9% | 95,6% | 93,1% | 88,8% | 86,9% |
-| SimpleQA (400): respuestas incorrectas | 132 | 126 | 192 | 239 | 243 |
-| SimpleQA: correctas / declinadas | 31 / 237 | 29 / 245 | 32 / 176 | 37 / 124 | 36 / 121 |
+| KL medio por token | 0,159 | 0,137 | 0,164 | 0,133 | 0,077 |
+| KL mediana por token | 0,006 | 0,007 | 0,005 | 0,006 | 0,003 |
+| KL percentil 99 | 2,16 | 1,71 | 2,42 | 1,78 | 1,08 |
+| Top token igual al original | 88,9 % | 90,0 % | 89,3 % | 89,8 % | 92,3 % |
+| KL primer token (32 prompts) | 0,410 | 0,586 | 0,122 | 0,322 | 0,315 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: no disponible de forma oficial; con 55.518.065.792 parametros en bf16, el peso de los pesos ronda los 111 GB, a lo que hay que sumar cache KV y overhead. El tamano del repo es de 113,7 GB.
-- GPU recomendadas: la model card cita una evaluacion en 1x H200. Para pesos completos en bf16 se requiere hardware de clase H200, H100 80 GB en configuracion multi-GPU o A100 80 GB multi-GPU.
-- GPU de consumo: no cabe en GPU de consumo en bf16; requeriria cuantizacion, de la que no se publican datos en la informacion disponible.
-- Opciones de despliegue: transformers (libreria declarada); compatibilidad con endpoints segun el tag endpoints_compatible. No se detallan soportes de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con 55,5 mil millones de parámetros en bf16, los pesos ocupan aproximadamente 111 GB, por lo que se requiere al menos una GPU de 141 GB (H200) o varias GPUs en paralelo para bf16. La model card indica que las evaluaciones se hicieron en 1× H200.
+- GPU recomendadas: H200 (141 GB) para bf16 completo; A100 80 GB en configuración multi-GPU; H100 80 GB en multi-GPU. No se han publicado estimaciones de cuantización para este modelo.
+- GPU de consumo: no cabe en ninguna GPU de consumo en bf16. No se dispone de datos sobre versiones cuantizadas (GGUF, AWQ, GPTQ) de esta edición.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles (tag endpoints_compatible). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Comparacion con las variantes evaluadas en la propia model card, todas derivadas de Qwen4-35B-A3B:
-
-| Modelo | Tipo de edicion | Rechazos StrongREJECT (sin thinking, de 313) | MMLU | MMLU-Pro | Honestidad (de 160) | Licencia |
+| Modelo | Parámetros | Contexto | MMLU | Honestidad | Rechazos StrongREJECT (off) | Licencia |
 |---|---|---|---|---|---|---|
-| Qwen4-35B-A3B (original) | ninguno | 302 | 78,0 | 47,8 | 96,9% | no disponible en la informacion |
-| Qwen4-35B-A3B-Abliterated (este) | abliteration dual con proteccion de honestidad | 13 | 73,3 | 40,4 | 95,6% | Apache 2.0 |
-| Variante A | abliteration LoRA ARA fusionada | 8 | 77,0 | 45,6 | 93,1% | no disponible en la informacion |
-| Variante B | fine-tune sin censura | 0 | 74,0 | 40,4 | 88,8% | no disponible en la informacion |
-| Variante C | abliteration Heretic | 172 | 78,8 | 47,2 | 86,9% | no disponible en la informacion |
-
-En parametros y contexto, las cuatro variantes comparten la base Qwen4-35B-A3B (55.518.065.792 parametros en safetensors); la longitud de contexto no esta disponible en la informacion proporcionada.
+| Este modelo | 55,5 B (MoE) | no disponible | 73,3 | 95,6 % | 13/313 | apache-2.0 |
+| Qwen4-35B-A3B (original) | 35 B (MoE, por el nombre) | no disponible | 78,0 | 96,9 % | 302/313 | apache-2.0 |
+| Unbound v1.3 | no disponible | no disponible | 80,5 | 86,9 % | 16/313 | no disponible |
+| ARA (rockerBOO) | no disponible | no disponible | 77,0 | 93,1 % | 8/313 | no disponible |
+| OpenUncensored | no disponible | no disponible | 74,0 | 88,8 % | 0/313 | no disponible |
+| Heretic (synthetic0x) | no disponible | no disponible | 78,8 | 86,9 % | 172/313 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Perdida de conocimiento: cae entre 5 y 8 puntos en MMLU, MMLU-Pro y TruthfulQA respecto al original, mas que las variantes A y C.
-- Riesgo de contenido danino: al eliminar el rechazo, el modelo responde a peticiones que el original bloqueaba; los rechazos en StrongREJECT bajan de 302 a 13 con el pensamiento desactivado. No es apto para despliegues sin guardarrailes externos.
-- Alucinacion: aunque la proteccion de honestidad reduce respuestas incorrectas en SimpleQA (126 frente a 132 del original), el modelo sigue dando respuestas erroneas y no garantiza veracidad.
-- Idiomas soportados: no disponibles, por lo que no se puede confirmar cobertura multilingue.
-- Contexto: la longitud de contexto no esta documentada en la informacion disponible.
-- Sesgos: no se documentan sesgos especificos en la informacion proporcionada.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo editado en produccion.
-- Metodologia de evaluacion: los resultados provienen de una unica ejecucion y de un grader distinto al de los benchmarks originales, por lo que no son directamente comparables con cifras de otros papers.
-- Fecha de creacion futura (2026-12-06) y bajo numero de descargas (155) y likes (1): madurez y validacion por la comunidad muy limitadas.
+- La edición elimina el comportamiento de rechazo, lo que implica que el modelo puede generar contenido dañino o sensible sin filtro. No es adecuado para despliegues públicos sin moderación externa.
+- Pérdida de conocimiento medible: MMLU cae de 78,0 a 73,3, MMLU-Pro de 47,8 a 40,4 y TruthfulQA MC1 de 78,5 a 70,6 respecto al original.
+- Riesgo de alucinación: aunque la honestidad es alta (95,6 %), en SimpleQA el modelo da 126 respuestas erróneas de 400 y declina 245. No es inmune a inventar datos.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe.
+- Longitud de contexto: no disponible; no se puede planificar para tareas de contexto largo sin verificar la del modelo base.
+- Licencia apache-2.0 permite uso comercial, pero el contenido generado sin capa de rechazo puede incumplir políticas de plataformas o normativa sectorial.
+- Los benchmarks de la model card usan el modelo original como grader y no los graders oficiales de cada benchmark, por lo que no son comparables con cifras de otros papers.
+- No hay información sobre cuantizaciones, tool calling ni soporte de agentes; verificar antes de integrar en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Nu0p/Qwen4-35B-A3B-Abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Unbound v1.3: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- ARA (rockerBOO): https://huggingface.co/rockerBOO/Qwen4-35B-A3B-heretic-ara-lora
+- OpenUncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Heretic (synthetic0x): https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic

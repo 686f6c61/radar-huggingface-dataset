@@ -2,99 +2,100 @@
 
 ## Resumen
 
-BMG-2.0-Base-GGUF es un empaquetado para inferencia local con llama.cpp del checkpoint Baby-Mutant-Gorilla-2.0-Base, publicado por el usuario Samarth123456789 en Hugging Face. El modelo subyacente es el Qwen4-35B-A3B, una arquitectura Mixture-of-Experts con 56.376.690.560 parametros totales, sobre el que el autor ha aplicado un mapa de cuantizacion con proteccion de precision y una politica de runtime (muestreo, turnos de reparacion con verificador y muestreo en tiempo de test). No incluye adaptadores de la Stage 4A: segun la model card, los adaptadores DPO+OPSD de esa campana se midieron como una regresion y no se fusionaron.
+BMG-2.0-Base es un modelo de lenguaje de tipo Mixture of Experts (MoE) publicado por el usuario Samarth123456789, derivado del checkpoint base Qwen4-35B-A3B de Qwen (licencia Apache-2.0). No se trata de un modelo entrenado desde cero, sino de un empaquetado para inferencia local con llama.cpp que incorpora un mapa de cuantizacion con proteccion de precision sobre pesos seleccionados (gates de router en F32, atencion y expertos compartidos en Q8_0, cabeza MTP en Q8_0) y una politica de runtime para tareas de razonamiento y generacion de codigo.
 
-El artefacto es relevante para desarrolladores que necesitan ejecutar un modelo de gran tamano con capacidades agenticas y de vision en hardware de consumo o estaciones de trabajo con una sola GPU, sin depender de infraestructura en la nube. El repositorio ocupa 130,5 GB e incluye cuatro variantes de cuantizacion GGUF (IQ4_XS, Q3_K_M, Q4_K_XL) mas un proyector multimodal BF16 y una plantilla de chat para harnesses agenticos.
+El modelo cuenta con 56.376.690.560 parametros totales segun los safetensors del repo base, con 40 capas y una ventana de contexto nativa de 1.048.576 tokens. Incorpora una cabeza de prediccion multi-token (MTP) que permite decodificacion especulativa con aceleraciones medidas de 1,15x a 1,60x, y una tabla N-gram de aproximadamente 20,5B parametros que se mantiene en RAM del host mientras las capas del transformer residen en GPU.
 
-La propuesta tecnica se apoya en tres pilares: una tabla N-gram de aproximadamente 20.500 millones de parametros que permanece en RAM del host, cabezas de atencion y enrutadores fijados en precision alta (F32 y Q8_0) en todas las variantes, y una cabeza de decodificacion especulativa MTP (multi-token prediction) opcional que acelera la generacion aunque no es bit a bit lossless. La licencia declarada es Apache-2.0, heredada del modelo base.
+La relevancia actual del modelo radica en su enfoque de despliegue local de razonamiento sin limite de generacion: el autor insiste en no truncar las trazas de razonamiento por debajo de 16.384 tokens y ofrece un proxy con verificador (bmg_cascade.py) que implementa reintentos con reparacion basada en errores del verificador. Es un artefacto orientado a desarrolladores que quieren ejecutar un MoE de gran contexto en GPUs de 24 GB con cuantizaciones IQ4_XS o Q3_K_M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (base Qwen4-35B-A3B) con hyper-connections y cabeza MTP |
+| Arquitectura | Transformer MoE con cabeza MTP y tabla N-gram para decodificacion especulativa |
 | Parametros totales | 56.376.690.560 |
-| Parametros activos | no disponible (la nomenclatura A3B del base sugiere ~3B activos, no confirmado en la informacion) |
-| Longitud de contexto | no disponible (el ejemplo de serving usa `-c 16384`) |
-| Tipos de cuantizacion | IQ4_XS, Q3_K_M, Q4_K_XL (GGUF); PLE en IQ4_NL o F16 segun variante |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada de Qwen4-35B-A3B) |
-| Formato de pesos | GGUF (safetensors para el conteo de parametros) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens (nativa); presupuestos sugeridos de 32.768, 81.920 y 262.144 |
+| Tipos de cuantizacion | IQ4_XS, Q3_K_M, Q4_K_XL (GGUF); PLE en IQ4_NL o F16 segun tier |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Mixture-of-Experts con enrutamiento por expertos (82 puertas de enrutador segun la auditoria de cuantizacion) y una tabla de embeddings por capa (PLE, per-layer embeddings) de aproximadamente 20.500 millones de parametros que se mantiene en RAM del host. Incorpora ademas hyper-connections y una cabeza de prediccion multi-token (MTP) en el bloque `blk.40` que actua como borrador para decodificacion especulativa. El empaquetado GGUF fija en todas las variantes las 82 puertas de enrutador en F32, la atencion y los expertos compartidos en Q8_0, la cabeza MTP en Q8_0 con normas F32, las hyper-connections en Q8_0 y la capa de salida en Q8_0; los expertos enrutados llevan el tipo de la variante mas promociones automaticas Q5_K en down-projections sensibles.
+La arquitectura subyacente es la del Qwen4-35B-A3B, un transformer MoE de 40 capas con atencion multi-cabeza, expertos enrutados y expertos compartidos. Sobre esa base, BMG-2.0-Base anade tres componentes empaquetados: una cabeza de prediccion multi-token (MTP) en el bloque 40 con normas F32, una tabla N-gram de aproximadamente 20,5B parametros que actua como borrador para decodificacion especulativa, y un mapa de cuantizacion que fija tipos de precision por tensor (todos los 82 gates de router en F32, atencion y expertos compartidos en Q8_0, hiperconexiones Q8_0, salida Q8_0).
 
-Sobre el entrenamiento no se proporciona informacion sobre volumen de tokens, composicion del dataset ni proceso de alineacion para este checkpoint concreto. La model card menciona que existio una campana Stage 4A con adaptadores DPO+OPSD, pero que se descartaron por medirse como regresion y no se fusionaron en este artefacto. La innovacion tecnica destacable es la politica de runtime: muestreo fijado (temperatura 1.0, top_p 0.95, top_k 20), turnos de reparacion con verificador y best-of-K en tiempo de test, que el autor presenta como parte integral del rendimiento medido.
+No se incluye ningun adaptador de la campana Stage 4A: segun la model card, los adaptadores DPO+OPSD medidos resultaron en una regresion y no se fusionaron. El autor no documenta el numero de tokens de entrenamiento ni la composicion del dataset, ya que el modelo hereda los pesos del base Qwen4-35B-A3B. La innovacion tecnica destacable es la combinacion de decodificacion especulativa MTP con un proxy de cascada dinamica (Dynamic-K) que ejecuta hasta tres rollouts sin estado tras un turno de reparacion con el stderr exacto del verificador. El autor advierte que MTP no es bitwise lossless en esta compilacion: con decodificacion greedy, 2 de 5 prompts de prueba produjeron texto distinto con MTP tanto a n-max 1 como a n-max 2.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso, con modo de pensamiento mediante etiquetas think en la plantilla de chat.
-- Generacion de codigo, con resultados internos de 44/48 en la suite de coding hard120 bajo configuracion K=4 con reparacion.
-- Uso de herramientas (tool calling) y abstencion: la model card reporta 35/36 en la suite de tools y una prueba funcional de tool call con abstencion superada.
-- Capacidades de vision mediante el proyector `mmproj-BMG-2.0-Base-BF16.gguf`, que se anade a cualquier variante de cuantizacion.
-- Decodificacion especulativa opcional con la cabeza MTP, con aceptacion de borradores del 84-99 por ciento y una aceleracion aproximada de 1,5x.
-- Soporte de harnesses agenticos mediante `chat_template.jinja`.
-- Capacidades multilingues: no disponible.
+- Generacion de texto y razonamiento en modo thinking, con formato de razonamiento deepseek y sin limite de generacion recomendado.
+- Generacion de codigo, con resultados declarados de 95,4% en LiveCodeBench (uncapped) segun la model card.
+- Razonamiento matematico y cientifico de competicion (AIME, GPQA) segun los presupuestos de contexto sugeridos.
+- Soporte de vision mediante el adaptador mmproj-BMG-2.0-Base-BF16.gguf (0,9 GB), compatible con cualquier tier.
+- Tool calling y function calling a traves de la plantilla de chat chat_template.jinja y el formato OpenAI-compatible del proxy.
+- Razonamiento agéntico multi-paso con horizonte largo, con presupuesto de 262.144 tokens para trabajo agéntico.
+- Decodificacion especulativa con MTP y tabla N-gram para acelerar la generacion.
+- Verificacion estructural integrada de bloques Python-AST y JSON, ampliable con verificadores propios.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Asistente de codigo en local: con 44/48 en la suite interna de coding bajo K=4 y reparacion, el modelo puede integrarse en un IDE o pipeline de revision de parches ejecutandose en una GPU de 24 GB con la variante IQ4_XS, sin enviar codigo propietario a servicios externos.
-- Agente con tool calling: la puntuacion de 35/36 en tools y la plantilla de chat para harnesses agenticos permiten construir agentes que invocan APIs, consultan bases de datos o ejecutan comandos en un bucle multi-paso.
-- Procesamiento de documentos con vision: el proyector mmproj permite pasar imagenes junto al texto, util para extraccion de datos de facturas, capturas o diagramas en un flujo de back office.
-- Razonamiento STEM asistido: con 36/36 en la suite STEM interna bajo K=4, es adecuado para tutoria tecnica o verificacion de calculos donde se pueda aplicar best-of-4 con turno de reparacion.
-- Despliegue en estacion de trabajo con una sola GPU: la variante Q3_K_M de 30 GB esta pensada para GPUs de 16 GB manteniendo la tabla PLE en RAM del host, lo que permite prototipado local de agentes sin cluster.
-- Auditoria y evaluacion reproducible: la variante Q4_K_XL con PLE en F16 y la recomendacion de desactivar MTP para auditorias permiten ejecutar comparaciones deterministas token a token.
-- Servicio de inferencia autoalojado: con llama-server, flags de atencion flash y cache KV cuantizada q8_0, se puede montar un endpoint conversacional compatible con clientes OpenAI sobre hardware propio.
+- Generacion de codigo en produccion con verificacion: el proxy bmg_cascade.py ejecuta una etapa Stage 1 con K=1 y verificador, y si falla lanza un turno de reparacion con el stderr exacto y hasta tres rollouts adicionales; encaja en pipelines de CI/CD donde se necesita codigo que pase tests estructurales.
+- Razonamiento matematico de competicion: con presupuesto de 81.920 tokens y muestreo bloqueado (temperature 1.0, top_p 0.95, top_k 20), el modelo puede abordar problemas de AIME y GPQA sin truncar la traza de pensamiento.
+- Agentes de horizonte largo: la ventana nativa de 1.048.576 tokens y el presupuesto de 262.144 permiten mantener estado de multiples pasos, herramientas y resultados intermedios en una sola conversacion.
+- Asistente de codigo local en GPU de 24 GB: la cuantizacion IQ4_XS ocupa 21,2 GiB tras la carga y hasta 23,4 GB durante ejecuciones de 81.920 tokens, lo que permite desplegarlo en una RTX 4090 o A100-40GB sin servicios en la nube.
+- Auditoria de precision: el tier Q4_K_XL (61 GB, PLE en F16) esta pensado para auditorias donde se requiere maxima fidelidad de pesos, con 32-48 GB de VRAM y 48-64 GB de RAM del sistema.
+- Procesamiento de documentos extensos con vision: el adaptador mmproj permite incorporar imagenes junto a contextos de hasta 131.072 tokens en la misma sesion.
+- Servicio OpenAI-compatible: el proxy expone /v1/chat/completions con metadatos bmg_meta (passed, rollouts, stage), lo que facilita integrarlo en aplicaciones existentes que ya consumen la API de OpenAI.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de suites internas del autor, no de benchmarks publicos. Configuracion bloqueada: temperatura 1.0, top_p 0.95, top_k 20.
-
-| Suite | Configuracion | Resultado |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| hard120 (120 prompts) | K=4 best-of-4 + 1 turno de reparacion | 115/120 (coding 44/48, tools 35/36, STEM 36/36) |
-| hard120 | K=1 sin reparacion | 97/120 |
-| frontier60 (60 prompts) | K=4 | 52/60 global; 34/40 en coding+STEM |
-| frontier60 | K=1 | 26/40 en coding+STEM (ruido de ±4 entre ejecuciones) |
+| LiveCodeBench (uncapped) | 95,4% | Declarado en la model card |
+| Decodificacion sin MTP | 94,7 tok/s | A40, sin MTP |
+| Decodificacion con MTP n-max 2 | 128,9-130,7 tok/s (media) | A100-80GB, LCB/stock |
+| Aceptacion de borradores MTP | 76-100% | n-max 2 |
+| Aceleracion MTP | 1,15x-1,60x | n-max 2 |
+| Demo local | 124,9 tok/s | Intel Arc B60, 359 tokens |
 
-Rendimiento de inferencia medido en una A40: 94,7 tok/s sin MTP; con decodificacion especulativa rapida (`--spec-draft-n-max 2`) la aceptacion de borradores es del 84-99 por ciento y la aceleracion aproximada de 1,5x. GPQA-Diamond, LiveCodeBench, AIME25 y DeepSWE no se han medido para esta release, y la model card advierte explicitamente de no atribuir a este artefacto las puntuaciones del modelo base.
+Los conjuntos hard120 y frontier60 son suites internas de validacion del propio repo; la model card no publica sus resultados numericos completos en la informacion disponible. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 32 GB para IQ4_XS (pensada para GPUs de 24 GB), 30 GB para Q3_K_M (GPUs de 16 GB), 61 GB para Q4_K_XL (32-48 GB, uso de auditoria). A esto se suma el proyector de vision de 0,9 GB si se usa.
-- RAM del host: la tabla PLE de aproximadamente 20.500 millones de parametros debe residir en RAM del sistema mediante `-ot per_layer_token_embd=CPU`; conviene prever al menos 40-48 GB de RAM libre.
-- GPUs recomendadas: A40 (medicion de referencia), A100 y H100 para las variantes mayores; RTX 4090 (24 GB) para IQ4_XS; GPUs de 16 GB para Q3_K_M.
-- Cabe en GPU de consumo: si, en RTX 4090 con IQ4_XS y en GPUs de 16 GB con Q3_K_M, siempre que se disponga de RAM de sistema suficiente para la tabla PLE.
-- Opciones de despliegue: llama.cpp / llama-server con `-ngl 99 -fa on -ctk q8_0 -ctv q8_0 --jinja`; el tag `endpoints_compatible` sugiere compatibilidad con endpoints estilo OpenAI. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: 94,7 tok/s en A40 sin MTP; aproximadamente 1,5x con MTP a cambio de perder determinismo bit a bit.
+- VRAM estimada para IQ4_XS: 21,2 GiB tras la carga y hasta 23,4 GB durante ejecuciones de 81.920 tokens (medido en A100-80GB); recomendado para GPUs de 24 GB.
+- VRAM estimada para Q3_K_M: aproximadamente 1,9 GiB por debajo de IQ4 a igual contexto (calculado); 24 GB comodo, 16 GB con offload parcial de capas (mas lento, sin medir).
+- VRAM estimada para Q4_K_XL: 24-28 GiB (estimado); requiere 32 GB minimo y 48-64 GB de RAM del sistema por el PLE en F16.
+- RAM del sistema: al menos 16 GB para IQ4_XS y Q3_K_M (10,7 GiB de PLE mas sistema operativo), 32 GB recomendado; Q4_K_XL requiere al menos 48 GB.
+- Cache KV en q8_0: aproximadamente 43 KiB por token (40 capas x 2 cabezas KV x 512 dimensiones, calculado), unos 5,4 GiB si se toca el contexto completo de 131.072 tokens.
+- GPUs recomendadas: A100-80GB (medido), A40 (medido sin MTP), Intel Arc B60 (demo), RTX 4090 de 24 GB para IQ4_XS.
+- Despliegue: llama-server de llama.cpp con mmap, lazy-mode, -ngl 99, flash attention y plantilla jinja; el proxy bmg_cascade.py es compatible con la API de OpenAI.
+- Throughput medido: 128,9-130,7 tok/s en A100-80GB con MTP n-max 2; 94,7 tok/s en A40 sin MTP. No se recomienda offload a CPU mas alla del PLE porque las capas en GPU son el cuello de botella de la decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| BMG-2.0-Base-GGUF | 56,4B totales (MoE) | no disponible | Apache-2.0 | GGUF en HF | Cuantizacion con proteccion de precision, vision via mmproj, MTP opcional |
-| Qwen4-35B-A3B (base) | ~35B (MoE, ~3B activos segun nomenclatura) | no disponible | Apache-2.0 | safetensors en HF | Modelo original; BMG hereda arquitectura y pesos |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de comparacion en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| BMG-2.0-Base (este) | 56,4B totales (MoE) | 1.048.576 | apache-2.0 | GGUF en HF |
+| Qwen4-35B-A3B (base) | 35B (MoE, A3B) | 1.048.576 | apache-2.0 | safetensors en HF |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con otras familias MoE de tamano similar (Mixtral, DeepSeek, Qwen3-MoE) no puede sustentarse con datos de la informacion disponible; cualquier cifra seria especulativa.
+La informacion proporcionada solo permite comparar con el modelo base Qwen4-35B-A3B, del que BMG-2.0-Base hereda arquitectura y pesos. No se dispone de datos de otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks reportados son suites internas del autor (hard120, frontier60) y no equivalen a MMLU, HumanEval, GPQA-Diamond, LiveCodeBench, AIME25 ni DeepSWE; no deben citarse como resultados de benchmarks publicos.
-- MTP no es bit a bit lossless en esta build: con decodificacion greedy, 2 de 5 prompts de prueba produjeron texto distinto con MTP tanto a n-max 1 como a n-max 2. Para auditorias debe usarse sin MTP.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado en diciembre de 2026; no hay evidencia de uso en produccion ni validacion independiente.
-- No se especifican idiomas soportados; el rendimiento multilingue es desconocido.
-- La longitud de contexto no esta declarada; el ejemplo de serving usa 16384 tokens y no hay garantia de contexto nativo mayor.
-- La tabla PLE de ~20,5B parametros en RAM del host implica que el modelo no es completamente autonomo en GPU; un host con RAM insuficiente degradara el rendimiento o fallara.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; la model card incluye abstencion como capacidad verificada, pero no cuantifica tasas de alucinacion.
-- Sesgos conocidos: no disponible.
-- La licencia Apache-2.0 permite uso comercial, pero al derivar del Qwen4-35B-A3B conviene revisar los terminos del modelo base y la procedencia de los pesos antes de un despliegue comercial.
-- La variante Q4_K_XL de 61 GB puede no caber en GPUs de 32 GB si se suma el proyector de vision y la cache KV; verificar el presupuesto de VRAM antes de desplegar.
+- MTP no es bitwise lossless en esta compilacion: con decodificacion greedy, 2 de 5 prompts de prueba generaron texto distinto con MTP a n-max 1 y n-max 2. Para auditorias debe usarse la configuracion sin MTP.
+- El modelo solo declara soporte de ingles; no se documentan capacidades multilingues.
+- No se incluye el adaptador Stage 4A: los adaptadores DPO+OPSD se descartaron por regresion, por lo que el modelo es el checkpoint base pre-Stage-4A sin ajuste adicional de alineamiento.
+- Riesgo de alucinacion inherente a un modelo base sin post-entrenamiento especifico documentado; el proxy mitiga fallos estructurales de codigo, no errores factuales.
+- Truncar la generacion por debajo de 16.384 tokens en tareas de razonamiento se considera un fallo de muestra, no un aprobado; hay que verificar que finish_reason no sea "length".
+- El offload a CPU mas alla del PLE no esta recomendado y degrada el rendimiento de decodificacion.
+- La licencia apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen4-35B-A3B.
+- El repositorio tiene 1.470 descargas y 1 like, lo que sugiere una validacion comunitaria limitada; los benchmarks declarados provienen de suites internas del autor y no de evaluaciones independientes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Samarth123456789/BMG-2.0-Base-GGUF
-- Modelo base Qwen4-35B-A3B: no disponible en la informacion proporcionada
-- Paper, blog o repositorio del autor: no disponible en la informacion proporcionada
-- Demo o espacio de inferencia: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/Samarth123456789/BMG-2.0-Base-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Demo en Spaces: https://huggingface.co/spaces/Samarth123456789/BMG-2.0-Demo

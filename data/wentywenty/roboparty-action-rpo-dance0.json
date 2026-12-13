@@ -43,16 +43,5 @@
   "renamed_to": "wentywenty/robopoly-action-rpo-dance0",
   "renamed_at": "2026-11-11T08:04:09.375Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "wentywenty/roboparty-action-rpo-wave · Hugging Face",
-      "url": "https://huggingface.co/wentywenty/roboparty-action-rpo-wave",
-      "snippet": "Robotics model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "RoboParty | Open-source robotics",
-      "url": "https://roboparty.com/",
-      "snippet": "Fully open-source robotics for researchers and individual developers. Explore ROBOTO 01, ROBOTO ORIGIN, RP Hand and joint modules."
-    }
-  ]
+  "sources": []
 }

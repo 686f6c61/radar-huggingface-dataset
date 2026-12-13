@@ -2,102 +2,97 @@
 
 ## Resumen
 
-anekdot-gpt es un modelo de lenguaje de tipo GPT entrenado desde cero por el usuario sx58, sin fase de preentrenamiento sobre corpus generales, siguiendo la arquitectura didáctica de Karpathy (estilo nanoGPT y «Let's build GPT»). Su único dominio es la generación de chistes cortos en ruso: se ha entrenado sobre aproximadamente 109 000 anécdotas extraídas de anekdot.ru, con un tokenizador BPE byte-level propio de 4353 entradas y un marcador especial `<|anek|>` como separador de chistes.
+anekdot-gpt es un modelo de lenguaje de tipo GPT entrenado desde cero (sin preentrenamiento sobre corpus generales) por el usuario sx58, siguiendo el estilo nanoGPT de Andrej Karpathy. Su unico proposito es generar chistes rusos cortos (anekdoty) imitando el estilo del archivo publico anekdot.ru. Con 15,9 millones de parametros y una ventana de contexto de 256 tokens, es un experimento educativo y de investigacion, no un modelo de produccion.
 
-El modelo es deliberadamente pequeño: 15,9 millones de parámetros, 8 capas, dimensión de embedding 384, 6 cabezas de atención y una ventana de contexto de solo 256 tokens. No es un modelo de propósito general ni compite con LLM actuales; su interés es formativo y de investigación reproducible, ya que permite estudiar el comportamiento de un transformer entrenado de forma aislada sobre un corpus muy específico y con recursos mínimos.
+El modelo destaca por su enfoque minimalista: tokenizador BPE byte-level propio de 4353 entradas, arquitectura transformer decoder-only de 8 capas y 6 cabezas de atencion, y un entrenamiento sobre aproximadamente 109 000 chistes filtrados por calidad (al menos 30 votos y 75 % de aprobacion). Alcanza una perdida de validacion de 3,308 (perplejidad aproximada de 27) en el paso 38 750 de 40 000.
 
-Es relevante ahora como ejemplo de modelo de nicho entrenado de principio a fin, con métricas publicadas de forma transparente (val loss de 3,308 en cross-entropy de siguiente token, perplejidad aproximada de 27) y con limitaciones declaradas explícitamente por el autor. No es compatible con la librería `transformers` de forma directa y requiere cargar una clase propia incluida en el repositorio.
+Es relevante como referencia pedagogica para quienes quieren entender el ciclo completo de entrenamiento de un GPT desde cero: construccion de corpus, tokenizador, configuracion de arquitectura, entrenamiento y evaluacion. No es util para tareas generales de generacion de texto ni para uso comercial en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT (nanoGPT / Karpathy), 8 capas, 6 cabezas, n_embd 384, GELU, bias-free, weight tying, flash SDPA |
-| Parametros totales | 15,9 M |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 256 tokens (block_size) |
-| Tipos de cuantizacion | No disponible (solo pesos PyTorch en fp32 según el checkpoint publicado) |
-| Idiomas soportados | Ruso (ru) |
-| Licencia | Apache 2.0 (según model card; el autor indica que cubre el código, con datos provenientes del archivo público de anekdot.ru) |
-| Formato de pesos | Checkpoint PyTorch (`anekdot_v2.pt`), no safetensors ni GGUF; config embebida en `model_config` |
-| Vocabulario | 4353 tokens (BPE byte-level propio), `<|anek|>` = id 256 |
-| Dropout | 0,2 |
-| Tamano del repositorio | 0,1 GB |
+| Arquitectura | Transformer decoder-only (estilo nanoGPT / "Let's build GPT"), 8 capas, 6 cabezas, embedding 384, GELU, bias-free, weight tying, flash SDPA |
+| Parametros totales | 15,9 millones |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch en fp32; no se publican versiones GGUF ni cuantizadas) |
+| Idiomas soportados | ruso |
+| Licencia | Apache 2.0 (aplicada al codigo; los datos provienen del archivo publico anekdot.ru) |
+| Formato de pesos | PyTorch (.pt, checkpoint con `model_config` y `model_state`; `optimizer_state` eliminado, 191 a 64 MB); tambien se menciona ONNX en los tags |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only clásico de tipo GPT, con 8 bloques, 6 cabezas de atención, dimensión de embedding de 384 y normalización previa a la atención y al MLP. Incorpora atención con `scaled_dot_product_attention` (flash SDPA), activación GELU, capas sin bias, weight tying entre la embedding de entrada y la proyección de salida, e inicialización al estilo nanoGPT. El tokenizador es un BPE byte-level propio con 4353 entradas y un token especial `<|anek|>` que actúa como separador entre chistes y como token de parada en la generación.
+El modelo es un transformer decoder-only clasico con 8 capas, 6 cabezas de atencion, dimension de embedding 384, dropout de 0,2 y ventana de 256 tokens. Usa activacion GELU, atencion con flash SDPA, sin sesgos en las proyecciones y weight tying entre el embedding de entrada y la capa de salida. La inicializacion sigue el esquema de nanoGPT. El tokenizador es un BPE byte-level propio con vocabulario de 4353 entradas, donde el token especial `<|anek|>` ocupa el indice 256 y actua como separador y token de parada.
 
-El entrenamiento se realizó desde cero, sin preentrenamiento, sobre aproximadamente 109 000 anécdotas de anekdot.ru filtradas con criterios explícitos: al menos 30 votos, al menos 75 % de aprobación de los lectores, longitud entre 20 y 1500 caracteres, normalización y deduplicación, y partición 90/10 por chiste. El autor indica que el modelo vio unos 6 millones de tokens únicos y se entrenó durante 40 000 pasos, alcanzando la mejor pérdida de validación (3,308) en el paso 38 750. No se menciona RLHF, DPO ni ajuste por instrucciones; es un modelo puramente autorregresivo de siguiente token.
+El entrenamiento parte de cero, sin preentrenamiento, sobre un volcado de anekdot.ru filtrado: chistes con al menos 30 votos, al menos 75 % de aprobacion, longitud entre 20 y 1500 caracteres, con normalizacion y deduplicacion. El split es 90/10 por chiste completo. El corpus resultante ronda los 6 millones de tokens unicos. Se entrenaron 40 000 pasos; el mejor checkpoint se obtuvo en el paso 38 750 con una perdida de entropia cruzada de 3,308. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en ruso, especializada en chistes cortos con estructura de anécdota (planteamiento y remate).
-- Continuación de un prompt breve (por ejemplo, el inicio de un diálogo «— Доктор, …») con una longitud controlable mediante `max_new_tokens`.
-- Generación condicionada por temperatura y `top_k`; el autor recomienda temperatura ≤ 0,8 para mayor coherencia.
-- Uso del token `<|anek|>` como delimitador para generar varias anécdotas encadenadas y para detener la generación.
+- Generacion de texto corto en ruso con estructura de chiste (planteamiento y desenlace) a nivel local.
+- Continuacion de prompts tipo dialogo ("— Доктор, я жить буду?").
+- Generacion condicionada por temperatura y top-k; el autor recomienda temperatura igual o inferior a 0,8 y top-k de 40.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso, agentes ni modo «thinking».
-- No tiene capacidades multimodales (sin visión ni audio).
-- Multilingüismo: únicamente ruso; no se ha entrenado con otros idiomas.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No tiene modo thinking, vision ni audio.
+- Multilingue: solo ruso; no se ha entrenado con otros idiomas.
+- No es compatible con la libreria `transformers` de forma directa; requiere la clase `GPTLanguageModelV2` y el `Tokenizer` del repositorio.
 
 ## Casos de uso
 
-- Generación de chistes sintéticos para experimentación: el modelo produce anécdotas cortas en ruso a partir de un prompt mínimo, útil para estudiar la estructura del humor textual en un corpus controlado.
-- Docencia y reproducción de nanoGPT: sirve como ejemplo completo de pipeline (tokenizador, dataset, entrenamiento, checkpoint y script de inferencia) para cursos de introducción a transformers.
-- Investigación sobre modelos de dominio estrecho: permite analizar cómo se comporta un transformer pequeño cuando el corpus es homogéneo y de un solo género textual, con métricas de perplejidad publicadas.
-- Aumentación de datos para clasificadores de humor: las anécdotas generadas pueden usarse como ejemplos sintéticos etiquetados para entrenar o evaluar modelos de detección de chistes.
-- Pruebas de infraestructura de inferencia en CPU: con 15,9 M de parámetros y contexto de 256 tokens, el modelo se ejecuta en CPU sin GPU, lo que facilita pruebas de integración en entornos sin acelerador.
-- Generación de contenido de relleno para demos y prototipos de interfaces conversacionales en ruso, siempre que el texto se marque como sintético y no se publique como humor de calidad.
-- Estudio de sesgos y toxicidad en corpus de humor: el modelo reproduce el registro y los temas del archivo de anekdot.ru, lo que permite analizar qué tipo de chistes aprende y reproduce.
+- Docencia y talleres sobre entrenamiento de LLM: sirve como ejemplo completo y reproducible de un GPT desde cero, con configuracion, tokenizador y checkpoint incluidos, para explicar cada etapa del pipeline.
+- Investigacion sobre generacion de humor en ruso: permite estudiar como un modelo pequeno captura estructura narrativa de chistes y donde falla la coherencia global.
+- Experimentos de tokenizacion: el BPE propio de 4353 entradas y el token separador `<|anek|>` permiten analizar el efecto del vocabulario en corpus pequenos y especializados.
+- Pruebas de infraestructura de inferencia: al caber en CPU y en cualquier GPU consumer, sirve para validar pipelines de carga de checkpoints PyTorch personalizados sin depender de `transformers`.
+- Generacion de borradores de chistes para curación humana: el modelo produce material plausible a nivel local que un editor puede filtrar y reescribir, sin pretender calidad final.
+- Reproduccion de experimentos de scaling: comparar la perdida y la perplejidad obtenidas con otras configuraciones de capas, cabezas o contexto sobre el mismo corpus para estudiar leyes de escala en dominios muy acotados.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Val loss (cross-entropy de siguiente token) | 3,308 (mejor paso 38 750 de 40 000) |
-| Perplejidad | Aproximadamente 27 |
+| Perdida de validacion (CE next-token) | 3,308 (paso 38 750 de 40 000) |
+| Perplejidad | aproximadamente 27 |
 | Tamano del vocabulario | 4353 |
-| Contexto | 256 tokens |
+| Tokens unicos de entrenamiento | aproximadamente 6 millones |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las únicas métricas publicadas son la pérdida de validación y la perplejidad derivada.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (15,9 M de parámetros, unos 64 MB de pesos); cabe en cualquier GPU consumer, incluida una GTX 1050 o una iGPU con memoria compartida.
-- GPU recomendadas: no se requiere GPU; cualquier GPU con soporte CUDA es suficiente. Para entrenamiento desde cero, una GPU consumer moderna (RTX 3060 o superior) basta para este tamaño y contexto.
-- Cabe en GPU consumer: sí, en todas las gamas actuales y en muchas integradas.
-- Opciones de despliegue: no es compatible con vLLM, TGI, llama.cpp ni Ollama de forma nativa, porque usa una clase propia (`GPTLanguageModelV2`) y un tokenizador propio. El despliegue se realiza cargando el checkpoint con PyTorch y el código del repositorio (`model.py`, `tokenizer.py`).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo y el contexto de 256 tokens, se espera una latencia muy baja en CPU y GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (checkpoint de 64 MB); cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU sin problemas.
+- Cabe en GPU consumer: si, en cualquier modelo desde una GTX 1050 en adelante; el cuello de botella es la latencia, no la memoria.
+- Opciones de despliegue: carga directa con PyTorch mediante la clase `GPTLanguageModelV2`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI. Los tags mencionan ONNX, pero no se detalla el procedimiento.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, la generacion de 250 tokens deberia completarse en menos de un segundo en GPU moderna, pero no se confirma con datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| anekdot-gpt (sx58) | 15,9 M | 256 tokens | Ruso | Apache 2.0 | Checkpoint PyTorch propio | Entrenado desde cero solo con anécdotas; sin benchmarks estándar |
-| nanoGPT (Karpathy) | Configurable (por defecto ~124 M en el ejemplo Shakespeare) | Configurable (por defecto 1024) | Inglés en el ejemplo | MIT | Checkpoint PyTorch | Referencia arquitectónica; no es un modelo de chistes en ruso |
-| GPT-2 small | 124 M | 1024 tokens | Inglés | MIT | Safetensors / PyTorch | Modelo preentrenado generalista; no especializado en humor ruso |
-| rugpt3-small | 125 M | 1024 tokens | Ruso | Apache 2.0 (según repositorio) | Safetensors / PyTorch | Preentrenado en ruso general; mucho mayor y con contexto mayor |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| anekdot-gpt (sx58) | 15,9 M | 256 | ruso | Apache 2.0 | GPT desde cero sobre chistes rusos |
+| nanoGPT (Karpathy) | configurable (tipicamente 10-124 M) | configurable | ingles (Shakespeare) | MIT | Referencia pedagogica de GPT desde cero |
+| russian-hokku (mismo autor, referenciado) | no disponible | no disponible | ruso | no disponible | Otro modelo del mismo autor con clase y tokenizador compartidos |
 
-La comparación es únicamente estructural: anekdot-gpt es dos órdenes de magnitud menor que GPT-2 small o rugpt3-small y no se ha evaluado con benchmarks comparables, por lo que no es posible establecer una comparación de rendimiento con datos publicados.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo muy pequeño (15,9 M de parámetros) entrenado con unos 6 millones de tokens únicos: el autor reconoce que el texto es localmente coherente pero globalmente incoherente; es «verosimilitud de anécdota», no humor humano.
-- El muestreo con temperatura ≤ 0,8 produce resultados notablemente más coherentes; el muestreo codicioso tiende a entrar en bucles.
-- Puede generar lenguaje soez, contenido absurdo o chistes ofensivos, porque el corpus de origen los contiene.
-- Contexto limitado a 256 tokens, insuficiente para conversaciones multi-turno o documentos largos.
-- Solo ruso; no se ha entrenado en otros idiomas y no se espera transferencia.
-- No compatible con `transformers`, vLLM, TGI ni llama.cpp; requiere el código del repositorio y un tokenizador propio.
-- Riesgo de alucinación y de reproducción literal de fragmentos del corpus de entrenamiento; no debe usarse como fuente factual.
-- La licencia Apache 2.0 se declara sobre el código; los datos provienen de anekdot.ru y el autor no aclara los términos de uso comercial del contenido generado a partir de ellos.
-- No se han publicado evaluaciones de sesgos, toxicidad ni seguridad; el uso en producción requeriría filtros adicionales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación por terceros.
+- Coherencia limitada: el autor lo describe como "localmente coherente, globalmente balbuceante"; el texto es plausible a nivel de frase pero pierde el hilo a nivel de chiste completo.
+- El muestreo greedy se queda en bucle; es necesario usar temperatura y top-k.
+- Temperaturas superiores a 0,8 degradan notablemente la calidad.
+- Puede generar contenido grosero o absurdo, ya que el corpus de origen lo contiene.
+- Solo ruso; no funciona en castellano ni en otros idiomas.
+- Contexto muy corto (256 tokens), insuficiente para dialogos multi-turno o documentos largos.
+- No es compatible con `transformers`, vLLM ni ecosistemas estandar; requiere codigo propio del repositorio.
+- La licencia Apache 2.0 se aplica al codigo; los datos provienen del archivo publico anekdot.ru y su reutilizacion comercial debe evaluarse por separado.
+- No apto para produccion: es un modelo educativo con 0 descargas y 0 likes en el momento de la consulta.
+- Riesgo alto de alucinacion en cualquier tarea fuera de la generacion de chistes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sx58/anekdot-gpt
+- Hugging Face: https://huggingface.co/sx58/anekdot-gpt
 - Corpus de origen: https://www.anekdot.ru/
-- Referencia arquitectónica nanoGPT (Karpathy): https://github.com/karpathy/nanoGPT
-- Vídeo «Let's build GPT» (Karpathy): https://www.youtube.com/watch?v=kCc8FmEb1nY
-- Repositorio citado por el autor para las clases `model.py` y `tokenizer.py` (russian-hokku): no disponible como enlace directo en la información proporcionada
+- Referencia de arquitectura (nanoGPT, Karpathy): https://github.com/karpathy/nanoGPT
+- Referencia pedagogica ("Let's build GPT"): https://www.youtube.com/watch?v=kCc8FmEb1nY
+- Repositorio del autor con clase y tokenizador (russian-hokku): no disponible como enlace directo en la informacion proporcionada.

@@ -2,81 +2,95 @@
 
 ## Resumen
 
-Ghost-GK v1 es un modelo de estimación de densidad condicional desarrollado por el equipo de silly-kicks, una librería de análisis de fútbol de código abierto. Su función es predecir dónde se posicionaría un portero promedio de liga (el "portero fantasma") dado el estado actual del juego, a partir de datos de tracking. Resuelve un problema previo a las métricas tradicionales de porteros (xGOT, porcentaje de paradas, goles evitados), que solo miden lo que ocurre después del disparo: cuantifica la posición como elemento disuasorio antes de que se produzca el tiro.
+Ghost-GK v1 es un modelo de estimación de densidad condicional orientado a la posición de porteros en fútbol profesional. Lo desarrolla el autor `silly-kicks` como parte de la biblioteca de analítica deportiva del mismo nombre, dentro del programa de investigación GKDV (Goalkeeper Deterrent Value) y en la capa 2 de su arquitectura (TF-18). No es un modelo de lenguaje: es un artefacto de regresión tabular que predice dónde se situaría un portero medio de la liga dado el estado del juego en un fotograma concreto.
 
-El modelo implementa RFCDE (Random Forest Conditional Density Estimation) adaptado al posicionamiento de porteros, combinando asignaciones de hojas de un HistGradientBoostingRegressor con una estimación de densidad kernel 2D ponderada. En lugar de devolver un punto (x, y), genera una cuadrícula de probabilidad de 60×64 celdas (3.840 celdas a resolución de 0,5 m), lo que permite capturar distribuciones multimodales (por ejemplo, dividirse entre palo cercano y centro cuando el balón está en banda). Está disponible en dos variantes: `default` (~1,0 MB, submuestra de 36.000 frames) y `full` (~2,4 MB, corpus de 179 partidos), ambas distribuidas como artefactos de solo parámetros sin datos de entrenamiento por muestra.
+El problema que aborda es distinto al de las métricas clásicas de portero (xGOT, porcentaje de paradas, goles evitados), que miden lo que ocurre después del disparo. Ghost-GK ataca la pregunta previa: dado el estado actual, ¿dónde debería estar colocado el portero? Para ello aprende una densidad posicional media de la liga a partir de miles de fotogramas de datos de tracking y devuelve una distribución de probabilidad 2D completa sobre la región relativa a la portería, no solo una estimación puntual.
+
+Técnicamente implementa una adaptación de RFCDE (Random Forest Conditional Density Estimation) sobre asignaciones de hoja de un `HistGradientBoostingRegressor`, combinada con estimación de densidad por kernel gaussiano 2D ponderada. El modelo es muy ligero (entre 1,0 y 2,4 MB según variante) y está serializado sin pickle, en npz más JSON con sidecar de integridad SHA-256. Su relevancia actual reside en que permite construir métricas de colocación defensiva comparables entre porteros, algo que hasta ahora requería modelado ad hoc por club.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RFCDE (Random Forest Conditional Density Estimation) sobre HistGradientBoostingRegressor con KDE 2D ponderado |
-| Parametros totales | No disponible (artefacto de ~1,0 MB en variante `default` y ~2,4 MB en `full`; dos ensembles de 500 árboles con profundidad máxima 8) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | No aplica (no es un modelo de red neuronal con pesos cuantizables) |
-| Idiomas soportados | No aplica (modelo numerico; metadatos en ingles) |
+| Arquitectura | RFCDE adaptado: `HistGradientBoostingRegressor` (500 arboles, profundidad maxima 8) sobre asignaciones de hoja + KDE gaussiano 2D ponderado |
+| Parametros totales | no disponible (artefacto de arboles, tamano de fichero 1,0 MB variante `default` y 2,4 MB variante `full`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular por fotograma; 26 caracteristicas de entrada) |
+| Tipos de cuantizacion | no aplica (arboles de decision serializados en npz; no hay cuantizacion de pesos) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | npz (arrays NumPy) + JSON (metadatos) + sidecar SHA-256; sin pickle |
+| Formato de pesos | npz (arrays NumPy) + JSON (metadatos) + sidecar de integridad SHA-256; sin pickle |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa RFCDE según Pospisil y Lee (2018), adaptado al posicionamiento de porteros. El flujo es el siguiente: primero se extraen 26 características por frame relativas a la portería (estado del balón, geometría defensiva, geometría ofensiva y contexto de juego). La fase (`phase`) se entrena numéricamente, no como categoría, para que el recorrido de árboles sin pickle coincida exactamente con sklearn. Un `HistGradientBoostingRegressor` de 500 árboles con profundidad máxima 8 se entrena sobre la coordenada x del portero; las asignaciones de hojas resultantes particionan el espacio de características. Los frames de entrenamiento que comparten asignación de hoja con el frame de consulta reciben mayor peso (enfoque de "NFL Ghosts" de Dutta et al., 2024). Sobre las posiciones (x, y) ponderadas de esos frames se aplica un KDE gaussiano 2D para producir la superficie de densidad. Este paso requiere las posiciones de entrenamiento por muestra, por lo que solo está disponible en un modelo ajustado localmente; el artefacto distribuido es solo de parámetros. Para el punto estimado servido (`ghost_gk_x/y`), un segundo `HistGradientBoostingRegressor` se entrena sobre la coordenada y, y la media potenciada de ambos ensembles se reconstruye sin pickle como `baseline + Σ_trees leaf_value`, sin usar sklearn en inferencia.
+El modelo sigue la estela de RFCDE (Pospisil y Lee, 2018) adaptada al dominio del portero. El pipeline tiene cinco etapas: extraccion de 26 caracteristicas relativas a la porteria por fotograma (estado del balon, geometria defensiva, geometria atacante y contexto de juego); asignacion de hojas mediante un `HistGradientBoostingRegressor` de 500 arboles y profundidad 8 entrenado sobre la coordenada x del portero; ponderacion por co-ocurrencia de hojas siguiendo el enfoque de Dutta et al. 2024 (NFL Ghosts); KDE gaussiano 2D ponderado sobre las posiciones (x, y) de los fotogramas ponderados, que produce la superficie de densidad con `mode` y `mean`; y una estimacion puntual servida por un segundo `HistGradientBoostingRegressor` entrenado sobre la coordenada y, reconstruido sin sklearn en inferencia como `baseline + suma de leaf_value` de los arboles.
 
-El entrenamiento se realizó con datos de tracking licenciados de tres proveedores: Sportec (DFL) para la Bundesliga con identificación nativa de porteros, SkillCorner para múltiples ligas con identificación derivada (ADR-007), y Gradient Sports para la FIFA World Cup 2022 como fuente de nivel propietario. La variante `full` se entrenó con 179 partidos (~1,04 millones de frames) combinando los tres proveedores; la variante `default` usa una submuestra de 36.000 frames. Los datos brutos de tracking no se redistribuyen; solo se distribuyen los pesos del modelo entrenado.
+Una decision tecnica destacable es el tratamiento numerico (no categorico) de la variable `phase`, lo que permite que el recorrido de arboles sin pickle coincida exactamente con sklearn. La serializacion evita cualquier uso de pickle en carga y guardado, lo que reduce superficie de ataque en produccion. La inferencia esta vectorizada con operaciones de arrays NumPy: el recorrido de arboles no requiere sklearn en tiempo de ejecucion y el model card declara que la prediccion por lotes de 1.000 fotogramas se completa en menos de un segundo.
+
+El entrenamiento usa datos de tracking con licencia de partidos profesionales de multiples proveedores; el model card cita Sportec (DFL) y Bundesliga, aunque la tabla de proveedores aparece truncada en la informacion disponible. La variante `default` se entrena sobre una submuestra de 36.000 fotogramas y la variante `full` sobre 179 partidos, aproximadamente 1,04 millones de fotogramas. No se menciona RLHF, DPO ni ajuste por preferencias, algo esperable en un modelo de regresion tabular.
 
 ## Capacidades
 
-- Estimación de densidad condicional 2D: genera una cuadrícula de probabilidad de 60×64 celdas (resolución 0,5 m) sobre la región relativa a la portería, no un punto único.
-- Captura de posicionamiento multimodal: puede representar distribuciones con varios modos (por ejemplo, cerca del palo y central simultáneamente).
-- Inferencia vectorizada: el recorrido de árboles usa operaciones NumPy, sin sklearn en tiempo de inferencia; el procesamiento por lotes de 1.000 frames se completa en menos de 1 segundo.
-- Punto estimado servido: proporciona `ghost_gk_x/y` como la media potenciada exacta de dos ensembles de boosting, reconstruida sin pickle.
-- Dos variantes de artefacto: `default` incluida en el paquete pip de silly-kicks y `full` descargable desde Hugging Face bajo demanda.
-- Integración con métricas downstream: alimenta el GK Deterrent Value (GKDV), que compara la posición real del portero con la posición fantasma para cuantificar el efecto disuasorio.
-- Sin dependencia de pickle: serialización en npz + JSON con verificación de integridad SHA-256, lo que facilita auditorías y despliegue seguro.
+- Estimacion de densidad condicional 2D: devuelve una rejilla de probabilidad de 60x64 celdas (3.840 celdas a 0,5 m de resolucion) sobre la region x en [0, 30] m desde la linea de gol e y en [18, 50] m a lo ancho del campo.
+- Captura de multimodalidad posicional: al modelar la densidad completa, representa situaciones en las que la posicion optima se reparte entre primer palo y zona central cuando el balon esta abierto.
+- Estimacion puntual servida: `ghost_gk_x` y `ghost_gk_y` proporcionan la media potenciada exacta de ambos ensembles de arboles, reconstruida sin sklearn.
+- Extraccion de caracteristicas incorporada: 26 caracteristicas agrupadas en estado del balon, geometria defensiva, geometria atacante y contexto de juego.
+- Inferencia por lotes vectorizada: 1.000 fotogramas en menos de un segundo segun el model card.
+- Serializacion segura: npz mas JSON con sidecar SHA-256, sin pickle en la ruta de carga ni de guardado.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento; es un modelo tabular de regresion.
+- Capacidad multilingue: no aplica; el unico idioma declarado es en y las entradas son numericas.
 
 ## Casos de uso
 
-- Evaluación de porteros en análisis de rendimiento: un analista de un club puede comparar la posición real de su portero con la posición fantasma en cada frame para identificar desviaciones sistemáticas (por ejemplo, portero demasiado adelantado o pegado a la línea) y ajustar el entrenamiento posicional.
-- Scouting de porteros: los ojeadores pueden usar el GKDV derivado de Ghost-GK para valorar a porteros de otras ligas sin depender solo de métricas post-disparo, cuantificando su posicionamiento preventivo.
-- Análisis táctico de equipos rivales: un cuerpo técnico puede estudiar cómo se posiciona el portero rival ante diferentes estados de juego (balón en banda, presión alta, contraataque) y diseñar estrategias de tiro que exploten sus debilidades posicionales.
-- Investigación académica en ciencia del deporte: investigadores pueden utilizar el modelo como referencia de "portero promedio de liga" para estudiar la evolución del posicionamiento de porteros a lo largo de temporadas o comparar ligas.
-- Desarrollo de métricas avanzadas en librerías de análisis: integración en pipelines de silly-kicks o librerías similares para enriquecer modelos de valoración de acciones (VAEP, xT) con una componente posicional del portero.
-- Generación de informes automáticos para medios y broadcasters: productores de contenido pueden generar visualizaciones de "dónde debería estar el portero" en repeticiones de goles, añadiendo contexto analítico a las retransmisiones.
+- Evaluacion de porteros mediante GKDV: comparar la posicion real del portero con la posicion fantasma del modelo en cada fotograma permite cuantificar la colocacion como elemento disuasorio, agregando la diferencia a lo largo de una temporada para comparar porteros de la misma liga con un criterio comun.
+- Analisis de scouting y fichajes: generar un perfil de colocacion por portero (distribucion de desviaciones respecto al fantasma en distintos contextos) que complemente metricas clasicas como paradas o goles evitados, util para departamentos de reclutamiento.
+- Previsualizacion tactica de bloque bajo: dado un estado defensivo concreto (linea defensiva, compacidad, numero de atacantes en el area), consultar la densidad fantasma para discutir donde deberia situarse el portero y como varia al mover la linea.
+- Deteccion de anomalias en el tracking: fotogramas en los que la posicion real del portero cae en zonas de probabilidad muy baja del fantasma pueden senalar errores de etiquetado del proveedor de datos o situaciones tacticas atipicas que merecen revision manual.
+- Analisis post-partido automatizado: integrar el modelo en un pipeline que procese los fotogramas de un partido y genere un informe de colocacion del portero con mapas de calor de densidad y desviaciones por fase, sin coste de GPU.
+- Investigacion academica en analitica deportiva: el modelo es reproducible, ligero y de licencia MIT, lo que facilita replicar el enfoque RFCDE en otros dominios (posicionamiento de defensas, presion de bloque) o comparar variantes de caracteristicas.
+- Integracion en bibliotecas y notebooks: al distribuirse como paquete pip con variante `default` incluida en la wheel y variante `full` descargable del Hub, encaja en entornos docentes o de analisis exploratorio donde no se quiere gestionar infraestructura de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo no reporta métricas tipo MMLU, HumanEval o GSM8K, al tratarse de un modelo de regresión tabular especializado. La model card indica que la inferencia por lotes de 1.000 frames se completa en menos de 1 segundo, pero no se proporcionan comparativas cuantitativas con otros modelos de posicionamiento de porteros.
+No se han publicado resultados de benchmarks en la informacion disponible. El model card no incluye tablas comparativas con MMLU, HumanEval, GSM8K ni metricas equivalentes de regresion o densidad (log-likelihood, error medio de posicion, calibracion de la rejilla), por lo que no se pueden presentar cifras sin inventarlas.
 
 ## Requisitos de hardware
 
-- El modelo es extremadamente ligero: la variante `default` ocupa ~1,0 MB y la `full` ~2,4 MB en disco.
-- Inferencia en CPU sin GPU: el recorrido de árboles usa operaciones NumPy, por lo que cualquier CPU moderna es suficiente.
-- Memoria RAM: menos de 100 MB para cargar los artefactos y ejecutar inferencia por lotes.
-- No requiere GPU dedicada; puede ejecutarse en instancias cloud de bajo coste o en portátiles de analistas.
-- Opciones de despliegue: integración directa en Python con la librería silly-kicks (pip install silly-kicks[ghost-gk]); no requiere servidores de inferencia especializados como vLLM u Ollama.
-- Latencia: el procesamiento de 1.000 frames en menos de 1 segundo implica una latencia por frame inferior a 1 ms en hardware moderno.
+- VRAM estimada para inferencia: no aplica; el modelo corre en CPU. El artefacto ocupa 1,0 MB (`default`) o 2,4 MB (`full`) y la inferencia se ejecuta con NumPy, sin necesidad de GPU.
+- GPU recomendadas: ninguna. Cualquier CPU moderna sirve; la vectorizacion con NumPy permite procesar lotes de 1.000 fotogramas en menos de un segundo segun el model card.
+- Compatibilidad con GPU de consumo: irrelevante, no requiere acelerador grafico.
+- Opciones de despliegue: paquete Python `silly-kicks` (variante `default` incluida en la wheel; variante `full` mediante `pip install silly-kicks[ghost-gk]`). No se contemplan vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput estimados: menos de 1 segundo por lote de 1.000 fotogramas en la variante vectorizada; el resto de cifras de latencia no estan disponibles.
+- Almacenamiento: despreciable frente a cualquier modelo neuronal; el repositorio del Hub figura con 0,0 GB.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos públicos comparables que realicen estimación de densidad condicional para posicionamiento de porteros en fútbol. Las métricas tradicionales (xGOT, goles evitados) no son modelos de posicionamiento, sino evaluaciones post-disparo. El enfoque de "ghosting" se inspira en el trabajo de Dutta et al. (2024) para la NFL, pero no existe un equivalente directo en el ecosistema de fútbol de código abierto.
+| Modelo | Enfoque | Parametros | Contexto | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ghost-GK v1 (`default`) | RFCDE sobre HGB + KDE 2D | no disponible (1,0 MB) | no aplica (26 features) | Rejilla 60x64 + punto | MIT | pip, incluido en wheel |
+| Ghost-GK v1 (`full`) | RFCDE sobre HGB + KDE 2D | no disponible (2,4 MB) | no aplica (26 features) | Rejilla 60x64 + punto | MIT | Hub, `pip install silly-kicks[ghost-gk]` |
+| ghost-gk-sweeper-v1 | Rejilla extendida x_max = 52,5 m | no disponible | no aplica | Rejilla extendida | no disponible | Hub |
+| ghost-gk-sweeper-position-only-v1 | Variante sin velocidad, rejilla extendida | no disponible | no aplica | Rejilla extendida | no disponible | Hub |
+
+Las alternativas directas son las variantes del propio autor para el regimen de portero adelantado (hasta 30-45 m), que cubren un rango que la variante `default`/`full` no puede representar porque satura a 30 m. No se dispone de informacion sobre modelos de terceros comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo predice la posición de un portero promedio de liga, no la posición óptima; no tiene en cuenta las características individuales del portero (estatura, envergadura, estilo de juego).
-- La variante `default` se entrena con una submuestra de 36.000 frames, lo que puede limitar su representatividad frente a la variante `full` (179 partidos).
-- La salida de densidad (`predict_density`) solo está disponible en un modelo ajustado localmente; el artefacto distribuido no incluye las posiciones de entrenamiento necesarias para el KDE.
-- Los datos de entrenamiento provienen de ligas específicas (Bundesliga, múltiples ligas de SkillCorner, FIFA World Cup 2022); el modelo puede no generalizar bien a competiciones con estilos de juego muy diferentes.
-- No se redistribuyen los datos brutos de tracking; solo los pesos del modelo, lo que limita la reproducibilidad completa del entrenamiento.
-- El modelo no es un LLM ni un sistema de lenguaje; no procesa texto ni mantiene conversaciones.
-- Aunque la licencia es MIT, los datos de entrenamiento subyacentes tienen licencias de terceros (Sportec, SkillCorner, Gradient Sports) que pueden imponer restricciones de uso comercial sobre los resultados derivados.
+- Saturacion del rango: las variantes `default` y `full` se entrenan en una caja fija x en [0, 30] m relativa a la porteria y saturan a 30 m; no pueden colocar a un portero en posesion que haya subido a 30-45 m. Para ese regimen hay que usar `ghost-gk-sweeper-v1` o su variante sin velocidad.
+- La lectura de densidad KDE (`predict_density`) solo esta disponible en un modelo ajustado localmente; el artefacto distribuido es solo de parametros y no incluye las posiciones por muestra necesarias para el KDE. En produccion con el artefacto del Hub solo se obtiene la estimacion puntual.
+- Dependencia de la calidad del tracking: las 26 caracteristicas provienen de datos de tracking de proveedores concretos (Sportec/DFL, Bundesliga); diferencias de calibracion entre proveedores pueden degradar la estimacion sin aviso.
+- Sesgo de liga: el modelo aprende una densidad media de liga a partir de un corpus limitado de competiciones; extrapolar a otras ligas, categorias o futbol femenino no esta validado en la informacion disponible.
+- Riesgo de interpretacion: la posicion fantasma es una referencia estadistica, no una recomendacion tactica; desviaciones grandes pueden reflejar instrucciones del entrenador o contextos no capturados por las caracteristicas, no necesariamente errores del portero.
+- Cobertura de contexto: el modelo es por fotograma e ignora la historia de la jugada mas alla de las variables incluidas; no modela intencion, comunicacion con la defensa ni condiciones meteorologicas.
+- Restricciones de licencia: MIT permite uso comercial, pero los datos de entrenamiento subyacentes tienen licencia de los proveedores; el artefacto distribuido es solo de parametros y no redistribuye datos por muestra, lo que mitiga pero no elimina la necesidad de revisar los terminos de los proveedores si se reentrena.
+- Idioma: solo se declara `en`; la documentacion y los nombres de caracteristicas estan en ingles.
+- Madurez: el repositorio figura con 0 descargas y 0 likes en el momento de la consulta, y la version es v1; no hay evidencia publica de validacion externa ni de uso en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/silly-kicks/ghost-gk-v1
-- Organización silly-kicks en Hugging Face: https://huggingface.co/silly-kicks
-- Repositorio GitHub: https://github.com/karsten-s-nielsen/silly-kicks
-- Paquete en PyPI: https://pypi.org/project/silly-kicks/
-- Página del paquete en Libraries.io: https://libraries.io/pypi/silly-kicks
-- Referencia RFCDE (Pospisil y Lee 2018): arxiv:1804.05753
-- Referencia NFL Ghosts (Dutta et al. 2024): arxiv:2406.17220
+- Variante para portero adelantado: https://huggingface.co/silly-kicks/ghost-gk-sweeper-v1
+- Variante sin velocidad: https://huggingface.co/silly-kicks/ghost-gk-sweeper-position-only-v1
+- Repositorio de la biblioteca silly-kicks: https://github.com/karsten-s-nielsen/silly-kicks
+- Paper RFCDE (Pospisil y Lee, 2018): https://arxiv.org/abs/1804.05753
+- Paper de referencia NFL Ghosts (Dutta et al., 2024): https://arxiv.org/abs/2406.17220

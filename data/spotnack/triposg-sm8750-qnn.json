@@ -45,16 +45,5 @@
   "renamed_to": "spotnack/spotnackgen-sm8750-qnn",
   "renamed_at": "2026-12-10T13:49:36.938Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - VAST-AI-Research/TripoSG: TripoSG: High-Fidelity 3D Shape ...",
-      "url": "https://github.com/VAST-AI-Research/TripoSG",
-      "snippet": "TripoSG is an advanced high-fidelity, high-quality and high-generalizability image-to-3D generation foundation model. It leverages large-scale rectified flow transformers, hybrid supervised training, and a high-quality dataset to achieve state-of-the-art performance in 3D shape generation."
-    },
-    {
-      "title": "TripoSG - a Hugging Face Space by VAST-AI",
-      "url": "https://huggingface.co/spaces/VAST-AI/TripoSG",
-      "snippet": "This app lets you upload a clear picture of a single object. It removes the background, creates a 3D mesh of the object, and then adds realistic textures, giving you a ready‑to‑use GLB file. You re..."
-    }
-  ]
+  "sources": []
 }

@@ -2,91 +2,86 @@
 
 ## Resumen
 
-RLAD-SwinV2-Large (también conocido internamente como LUNetV2) es un modelo de segmentación semántica de vasos retinianos especializado en la separación de arterias y venas (AV segmentation) en imágenes de fondo de ojo. Lo desarrolla Jonathan Fhima y un equipo del AIM Lab, con colaboración de investigadores de KU Leuven y otros centros, y se apoya en el backbone SwinV2-Large de Microsoft preentrenado en ImageNet-22k.
+RLAD-SwinV2-Large (también conocido internamente como LUNetV2) es un modelo de segmentación semántica de vasos retinianos especializado en la separación de arterias y venas en imágenes de fondo de ojo. Lo desarrolla Jonathan Fhima y un equipo multidisciplinar de investigadores del Technion, la Universidad de Lovaina y otros centros, y se construye sobre el backbone SwinV2-Large de Microsoft preentrenado en ImageNet-22k. Resuelve un problema clásico en oftalmología computacional: la generalización pobre de los segmentadores de vasos cuando se aplican a dominios distintos del de entrenamiento.
 
-El modelo aborda un problema clásico en oftalmología computacional: la generalización de la segmentación arteria/vena a dominios distintos del de entrenamiento. Para ello se entrena con imágenes sintéticas generadas por RLAD (un modelo generativo condicionado por layout) y con el dataset REYIA, lo que permite mejorar el rendimiento en conjuntos locales, externos y fuera de distribución (OOD).
+La innovación principal no está en la arquitectura, sino en el pipeline de datos: el modelo se entrena con imágenes sintéticas generadas por RLAD (Retinal Layout-Aware Diffusion), un modelo generativo que preserva la estructura anatómica del árbol vascular mientras varía el estilo de imagen. Esto permite aumentar la diversidad de dominios sin necesidad de anotaciones manuales adicionales, y se complementa con el dataset REYIA, liberado por los mismos autores.
 
-Con 201,5 millones de parámetros, entrada nativa de alta resolución (hasta 2560×2560 píxeles) y pesos en safetensors/ONNX, es relevante ahora porque ofrece pesos abiertos (aunque con restricción no comercial) para una tarea donde la mayoría de los modelos comparables son propietarios o requieren reentrenamiento. El repositorio ocupa 0,9 GB y se integra en el ecosistema transformers mediante código remoto.
+El resultado es, según sus autores, el modelo de pesos abiertos más preciso para segmentación arteria/vena en fondo de ojo, evaluado sobre conjuntos locales, externos y fuera de distribución (UZLF, LES-AV, INSPIRE, FIVES, DRIVE, TREND, MBRSET, AV-WIDE). Con 201 millones de parámetros y un repositorio de 0,9 GB, es desplegable en una GPU de consumo, aunque su licencia restringe el uso comercial de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SwinV2-Large (transformer jerárquico con ventanas desplazadas) + cabecera de segmentación (swinv2_segmenter) |
+| Arquitectura | Swin Transformer V2 (swinv2_segmenter), backbone microsoft/swinv2-large-patch4-window12-192-22k con cabeza de segmentación densa |
 | Parametros totales | 201.498.484 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen hasta 2560×2560 px en ruta `pad`) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors y ONNX; el autor recomienda bfloat16) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | other: Apache 2.0 para el código, pesos solo para uso no comercial |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; entrada 1472×1472 px tras preprocesado) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; inferencia en bfloat16; exportación ONNX incluida) |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente textual) |
+| Licencia | apache-2.0-code-plus-noncommercial-weights (código Apache 2.0, pesos solo uso no comercial) |
 | Formato de pesos | safetensors, ONNX |
-| Modelo base | microsoft/swinv2-large-patch4-window12-192-22k |
-| Pipeline | image-segmentation |
-| Resolución de entrada | nativa con padding a múltiplo de 32, o resize a 1472×1472 |
-| Precisión recomendada | bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone SwinV2-Large de Microsoft, un transformer jerárquico con atención por ventanas desplazadas y normalización residual post-LN, preentrenado en ImageNet-22k. Sobre ese backbone se añade una cabecera de segmentación (`swinv2_segmenter`) que produce dos mapas de probabilidad: uno para arterias y otro para venas. La salida se posprocesa con sigmoide y umbral 0,5, y se remapea al tamaño original de la imagen mediante recorte o redimensionado según la ruta de preprocesado (`pad` o `resize`).
+El modelo es un segmentador denso construido sobre SwinV2-Large, un transformer jerárquico con atención por ventanas desplazadas y ventana de 12×12 sobre parches de 4×4, preentrenado en ImageNet-22k a resolución 192. La cabeza de segmentación produce dos canales (arteria y vena) que se umbralizan de forma independiente, con la vena excluyendo los píxeles ya asignados a arteria. La entrada se lleva a 1472×1472 mediante dos rutas de preprocesado: `pad` (resolución nativa con relleno negro hasta múltiplo de 32) y `resize` (relleno a cuadrado y redimensionado fijo). El entrenamiento usó siempre `pad`; la evaluación reportada usa `pad` si el lado mayor es ≥ 1444 px y `resize` en caso contrario.
 
-El entrenamiento combina el dataset REYIA con imágenes sintéticas generadas por RLAD, un modelo generativo condicionado por layout que produce fondos de ojo realistas con vasos etiquetados. Esta estrategia de aumento de datos busca mejorar la generalización a dominios no vistos (OOD). El preprocesado de entrenamiento usa siempre la ruta `pad` a resolución nativa. No se detalla en la información disponible el número exacto de tokens de entrenamiento, la composición completa del dataset ni si hubo etapas de RLHF/DPO (no aplicables a segmentación). La innovación principal es el uso de datos sintéticos condicionados por layout para reducir la brecha de dominio en segmentación AV.
+El entrenamiento combina datos reales anotados con imágenes sintéticas generadas por RLAD, un modelo generativo layout-aware que respeta la topología vascular. Los detalles exactos de número de tokens, composición del dataset y uso de RLHF/DPO no están disponibles en la información proporcionada. La evaluación se realiza con el scorer oficial del repositorio REYIA (`scripts/eval/dice_score.py`), y el modelo se distribuye con código personalizado (`trust_remote_code=True`) que incluye corrección de un bug de alineación de máscaras detectado y corregido el 9 de diciembre de 2026 (los pesos y los Dice reportados no cambian).
 
 ## Capacidades
 
-- Segmentación semántica de arterias y venas en imágenes de fondo de ojo (retinal fundus), con salida de dos canales de probabilidad.
-- Separación explícita arteria/vena: el posprocesado del autor asigna arterias a rojo y venas a azul, resolviendo solapamientos con una regla de prioridad.
-- Procesamiento a resolución nativa alta (hasta 2560×2560 px) mediante la ruta `pad`, o a resolución fija 1472×1472 mediante `resize`.
-- Generalización a múltiples dominios: los ejemplos del autor cubren UZLF, LES-AV, INSPIRE, FIVES, DRIVE, TREND, MBRSET y AV-WIDE.
-- Integración con el ecosistema transformers vía `AutoModel` y `AutoImageProcessor` con `trust_remote_code=True`.
-- Ejecución en bfloat16, la precisión de entrenamiento.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de segmentación.
+- Segmentación semántica densa de vasos retinianos en dos clases: arteria y vena.
+- Generación de máscaras binarias alineadas con la imagen original mediante post-procesado que revierte el padding o el resize.
+- Producción de imágenes de overlay mezcladas con la imagen de entrada a través del script `infer.py`.
+- Manejo de imágenes de muy alta resolución (hasta 2560×2560 en ruta `pad`) y de imágenes pequeñas no cuadradas sin distorsión (relleno a cuadrado previo).
+- Inferencia en bfloat16, la precisión de entrenamiento.
+- Exportación ONNX para despliegue en runtimes no-PyTorch.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de una sola tarea.
 
 ## Casos de uso
 
-- Cribado de retinopatía diabética y enfermedades vasculares: el modelo segmenta arterias y venas para calcular índices como el cociente arteria/vena (AVR), útil en la evaluación del riesgo cardiovascular a partir de fondos de ojo.
-- Análisis de biomarcadores vasculares (PVBM): el tutorial del autor combina RLAD con PVBM para extraer métricas de tortuosidad, calibre y densidad vascular, lo que permite estudios poblacionales automatizados.
-- Investigación clínica multicéntrica: gracias a su entrenamiento con datos sintéticos y a la evaluación en conjuntos OOD, es adecuado para cohortes con cámaras y protocolos distintos de los del entrenamiento.
-- Preprocesado en pipelines de imagen médica: la salida de máscaras arteria/vena puede alimentar modelos posteriores de clasificación de glaucoma o hipertensión.
-- Docencia y validación de anotaciones: el modelo genera máscaras superpuestas (`overlay.png`) que sirven como referencia para revisar segmentaciones manuales de oftalmólogos.
-- Despliegue en entornos de investigación con GPU consumer: al ocupar 0,9 GB el repositorio y 201 M de parámetros, cabe en tarjetas de gama media para inferencia por lotes en laboratorio.
-- Integración en herramientas de anotación asistida: la API de transformers con código remoto permite incorporarlo a plataformas de etiquetado para preanotar vasos y reducir el tiempo de revisión.
+- Cribado de retinopatía diabética en pipelines clínicos: el modelo genera mapas arteria/vena que alimentan cálculos de calibre vascular (CRAE/CRVE) y ratios arteriovenosos, indicadores de riesgo cardiovascular.
+- Análisis de biomarcadores vasculares (PVBM): el tutorial oficial RLAD + PVBM muestra cómo encadenar la segmentación con el cálculo de parámetros de bifurcación y tortuosidad para investigación en oftalmología.
+- Evaluación de nuevos datasets de fondo de ojo: sirve como referencia fuerte y de pesos abiertos para comparar contra él en lugar de reentrenar cada baseline, usando el scorer oficial de REYIA.
+- Preetiquetado para anotación humana: al ser un modelo de alto Dice, puede generar máscaras iniciales que los oftalmólogos revisan y corrigen, reduciendo el coste de anotación.
+- Investigación en generalización de dominio: el modelo y el dataset REYIA permiten estudiar cómo el aumento de datos generativos (RLAD) mejora la transferencia a dominios OOD como DRIVE, TREND o AV-WIDE.
+- Despliegue en entornos con GPU de consumo: con 201 M de parámetros y 0,9 GB de pesos, cabe en tarjetas de 8-12 GB para imágenes de tamaño moderado, facilitando prototipos en hospitales o laboratorios sin infraestructura de datacenter.
+- Integración en herramientas de análisis retinal existentes vía ONNX o el pipeline de transformers, por ejemplo dentro de un servicio de lectura automática de retinografías.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor se presentan como tablas de imágenes en la model card (Dice de arteria/vena promediado en conjuntos local, externo y OOD), no como cifras textuales. En la información disponible no se incluyen los valores numéricos extraíbles de esas tablas, por lo que no se reproducen aquí.
+La model card reporta una tabla comparativa de Dice arteria/vena promediado sobre conjuntos locales, externos y OOD (UZLF, LES-AV, INSPIRE, FIVES, DRIVE, TREND, MBRSET, AV-WIDE), con filas que muestran la mejora de RLAD sobre cada backbone (DinoV2, RETFound, SwinV2 en varios tamaños). Sin embargo, los valores numéricos concretos de esa tabla no están incluidos en la información proporcionada; solo se indica que esta release corresponde a la fila SwinV2-large y que las puntuaciones se obtuvieron con el scorer de REYIA. Por tanto:
 
-El autor indica que la puntuación de referencia debe hacerse con el scorer del repositorio REYIA (`scripts/eval/dice_score.py`) y que la fila correspondiente a esta release es la de SwinV2-large. No se han publicado resultados de benchmarks en formato numérico en la información disponible.
+No se han publicado resultados de benchmarks numéricos en la información disponible. Se recomienda consultar el paper (arXiv:2503.01190) y el repositorio REYIA para los valores exactos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con 201 M de parámetros en bfloat16 los pesos ocupan aproximadamente 0,4 GB, pero la memoria de activaciones depende de la resolución de entrada (una imagen de 2560×2560 en ruta `pad` consume bastante más que una de 1472×1472 en `resize`).
-- GPU recomendadas: no especificadas por el autor; por tamaño, una GPU con 8-16 GB (RTX 3060/4070, RTX 4090) debería bastar para inferencia en `resize`, y se recomienda A100/H100 para lotes grandes a resolución nativa.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas con 8 GB o más para la ruta `resize`; la ruta `pad` a resoluciones altas puede requerir más memoria.
-- Opciones de despliegue: transformers con `trust_remote_code=True`, script CLI `infer.py` incluido en el repo, y pesos ONNX para despliegue sin PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada: no disponible de forma oficial; con 201 M de parámetros en bfloat16 los pesos ocupan ~0,4 GB, pero la activación a 1472×1472 o 2560×2560 domina el consumo. Se requiere una GPU con al menos ~8-12 GB para resolución moderada y más para la ruta `pad` a resolución nativa alta.
+- GPU recomendadas: A100 o H100 para lotes grandes y alta resolución; RTX 4090, RTX 3090 o RTX A5000 para uso individual.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4070 o superiores para imágenes estándar; la ruta `resize` tiene coste fijo y es la más segura en VRAM limitada.
+- Opciones de despliegue: transformers con `trust_remote_code=True`, script CLI `infer.py`, exportación ONNX para ONNX Runtime, y contenedores propios. No se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RLAD-SwinV2-Large | 201,5 M | imagen hasta 2560×2560 px | Segmentación arteria/vena | Código Apache 2.0, pesos no comerciales | Hugging Face, ONNX |
-| DinoV2 (variantes evaluadas por el autor) | no disponible en la información | no disponible | Segmentación AV con RLAD | no disponible | no disponible |
-| RETFound (evaluado por el autor) | no disponible en la información | no disponible | Segmentación AV con RLAD | no disponible | no disponible |
-| SwinV2 de otros tamaños (tiny, etc.) | no disponible en la información | no disponible | Segmentación AV con RLAD | no disponible | no disponible |
+| RLAD-SwinV2-Large | 201 M | 1472×1472 (hasta 2560 en pad) | Segmentación arteria/vena | Código Apache 2.0, pesos no comerciales | Hugging Face, ONNX |
+| RETFound (referencia en la tabla) | no disponible | no disponible | Segmentación retinal / fundación | no disponible | Pesos abiertos |
+| DinoV2 (backbone comparado) | no disponible | no disponible | Visión general, adaptado a segmentación | Apache 2.0 (código) | Hugging Face |
+| SwinV2-Large base (microsoft) | ~197 M | 192×192 nativo | Clasificación ImageNet | MIT | Hugging Face |
 
-El autor compara RLAD integrado en DinoV2, RETFound y SwinV2 de varios tamaños en las tablas de resultados, pero los valores numéricos no están disponibles en formato textual en la información proporcionada. No se dispone de una comparativa detallada con modelos AV de terceros.
+La comparación cuantitativa de Dice entre estos modelos aparece en la tabla del paper, pero sus valores no están en la información disponible. Los tres backbones (DinoV2, RETFound, SwinV2) se evalúan con y sin datos RLAD, y esta release es la variante SwinV2-large con RLAD.
 
 ## Limitaciones y advertencias
 
-- Licencia de pesos no comercial: aunque el código es Apache 2.0, los pesos están restringidos a uso no comercial, lo que impide su despliegue en productos o servicios de pago sin autorización.
-- Modelo de dominio específico: solo procesa imágenes de fondo de ojo; no es un modelo de propósito general ni admite texto, audio o vídeo.
-- Riesgo de error en imágenes de baja calidad: fondos de ojo con mala iluminación, desenfoque o patología severa pueden degradar la segmentación; no se documentan métricas de robustez ante artefactos.
-- Dependencia de la ruta de preprocesado: los resultados reportados usan la regla `auto` (pad si el lado mayor es ≥ 1444 px, resize en caso contrario); usar otra ruta puede alterar las métricas.
-- Memoria en resoluciones altas: la ruta `pad` a resolución nativa puede agotar la VRAM en imágenes grandes, especialmente en GPU consumer.
-- Sesgos demográficos: no se documenta la composición demográfica de REYIA ni de los conjuntos de evaluación, por lo que se desconoce el sesgo por etnia, edad o tipo de cámara.
-- Alucinación en segmentación: como todo modelo de segmentación, puede generar vasos espurios o fusionar arterias y venas en zonas de cruce; requiere validación clínica antes de uso diagnóstico.
-- Código remoto: el uso de `trust_remote_code=True` implica ejecutar código del autor; conviene revisarlo en entornos de producción.
-- No es un dispositivo médico: no se indica certificación regulatoria ni validación clínica prospectiva.
+- Licencia de pesos no comercial: aunque el código es Apache 2.0, los pesos solo permiten uso no comercial; cualquier despliegue en producto o servicio de pago requiere licencia adicional del autor.
+- Modelo de una sola tarea y dominio: no es un modelo de propósito general; solo segmenta arterias y venas en fondo de ojo, y no acepta texto ni otras modalidades.
+- Riesgo de sesgo por dominio de entrenamiento: aunque RLAD busca mejorar la generalización OOD, el rendimiento puede degradarse en poblaciones, cámaras o protocolos de captura poco representados; conviene validar localmente antes de uso clínico.
+- No apto para diagnóstico autónomo: es una herramienta de investigación; no sustituye la lectura de un oftalmólogo ni está certificado como dispositivo médico.
+- Bug de inferencia corregido: versiones descargadas antes del 9 de diciembre de 2026 escalaban y desalineaban las máscaras; hay que recargar el repositorio o usar `force_download=True`.
+- Elección de ruta de preprocesado: usar `pad` con imágenes grandes dispara el consumo de VRAM; `resize` es más barato pero puede perder detalle fino en vasos pequeños.
+- Umbral fijo de 0,5 en el ejemplo: no se documenta calibración por dominio; en producción conviene ajustar el umbral sobre un conjunto de validación local.
+- Idiomas y contexto textual: no aplica; no hay información sobre sesgos demográficos más allá de los derivados de los datasets retinales usados.
 
 ## Enlaces
 

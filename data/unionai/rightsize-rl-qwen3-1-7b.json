@@ -100,28 +100,31 @@
       "dataset": "RightSize Bench",
       "metric": "mean regret, rl-pointer-argmax",
       "value": 50.94
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, rl-pointer|joint-emp",
+      "value": 10.76
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, rl-pointer|joint-emp",
+      "value": 12.25
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, rl-pointer|joint-emp",
+      "value": 32.4
+    },
+    {
+      "task": "Kubernetes resource request sizing",
+      "dataset": "RightSize Bench",
+      "metric": "mean regret, rl-pointer|joint-emp",
+      "value": 32.39
     }
   ],
-  "sources": [
-    {
-      "title": "UNIONAI",
-      "url": "https://www.unionai.ai/",
-      "snippet": "UnionAI is a company focused on physical AI infrastructure. Guided by the vision of “becoming a global leader in physical AI …"
-    },
-    {
-      "title": "Union AI — Site officiel en France 2026",
-      "url": "https://unionai-fr.com/",
-      "snippet": "Plateforme numérique en France avec technologies AI pour l’analyse de données, outils liés au crypto et fonctions de traitement des …"
-    },
-    {
-      "title": "Union AI - Investissement intelligent avec l'IA en France",
-      "url": "https://unionai-fr.org/",
-      "snippet": "Plateforme Union AI Qu'est-ce qui rend Union AI unique ? C'est votre chance d'investir plus intelligemment en France. Notre …"
-    },
-    {
-      "title": "union ai | AI Trading Platform | Official Website",
-      "url": "https://unionai-software.com/",
-      "snippet": "union ai delivers AI-enhanced automation for institutional trading desks, delivering bot workflows, precise execution controls, and risk …"
-    }
-  ]
+  "sources": []
 }

@@ -2,52 +2,58 @@
 
 ## Resumen
 
-pygmalion-2.7b (republicado por el usuario peijix) es un modelo de lenguaje conversacional en ingles construido sobre la arquitectura GPT-Neo de EleutherAI, con 2.651.307.520 parametros. Se trata de un reempaquetado del fine-tune original de PygmalionAI de 2023, orientado a roleplay y dialogo multi-turno con personajes. El autor no ha reentrenado nada: los pesos son identicos bit a bit al original, y los cambios se limitan a la infraestructura de carga (formato safetensors, configuracion corregida, plantilla de chat y ajustes de generacion).
+pygmalion-2.7b (repositorio `peijix/pygmalion-2.7b`) es un reempaquetado del modelo conversacional PygmalionAI/pygmalion-2.7b, un ajuste fino de diálogo de 2023 sobre EleutherAI/gpt-neo-2.7B. El autor original del ajuste es PygmalionAI; el repositorio aquí descrito lo publica el usuario peijix, que se limita a convertir pesos y corregir configuraciones sin reentrenar nada: los tensores son idénticos bit a bit al original.
 
-El modelo resuelve el problema de disponer de un checkpoint conversacional ligero y facil de cargar con la libreria transformers moderna, sin dependencias del formato pickle ni de configuraciones que degradaban el rendimiento (como `use_cache` desactivado o `task_specific_params` que forzaban salidas de 50 tokens). Es relevante para quienes quieran experimentar con personajes conversacionales en hardware modesto, ya que en fp16 ocupa unos 6 GB de VRAM.
+El modelo está pensado para generación de texto conversacional y roleplay en inglés, con un formato de prompt específico basado en persona de personaje, marcador `<START>` y turnos alternos `You:` / `[CHARACTER]:`. No es un modelo de propósito general moderno: es una pieza histórica del ecosistema de roleplay open source, útil para experimentación, reproducción de resultados y despliegue ligero en hardware modesto.
 
-La ventana de contexto es de 2048 tokens y solo soporta ingles. La licencia es CreativeML Open RAIL-M, con las restricciones de uso del parrafo 5 y el anexo A. El modelo incluye datos NSFW en su fine-tune original y no es apto para menores.
+Su relevancia actual es fundamentalmente práctica: el reempaquetado sustituye el `pytorch_model.bin` (pickle) por `model.safetensors`, reactiva `use_cache`, elimina los `task_specific_params` que forzaban salidas de 50 tokens en pipelines, normaliza los tokens de fin y relleno a `<|endoftext|>` y añade plantilla de chat y `generation_config.json`. Con 2.651.307.520 parámetros y unos 6 GB en fp16, cabe en GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-Neo (transformer decoder-only) |
+| Arquitectura | GPT-Neo (transformer decoder-only denso) |
 | Parametros totales | 2.651.307.520 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | fp16 (pesos originales); bf16 en CPU; el autor no publica variantes GGUF ni cuantizaciones de 4/8 bits |
-| Idiomas soportados | en (ingles) |
-| Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | fp16 (pesos originales), bf16 en CPU; no se documentan GGUF ni otras cuantizaciones en el repositorio |
+| Idiomas soportados | en (inglés) |
+| Licencia | creativeml-openrail-m (CreativeML Open RAIL-M) |
+| Formato de pesos | safetensors (`model.safetensors`); el original usaba `pytorch_model.bin` |
+| Capas | 32 |
+| Dimension oculta | 2560 |
+| Cabezas de atencion | 20 |
+| Tamano del repositorio | 5,3 GB |
+| Modelo base | PygmalionAI/pygmalion-2.7b (a su vez sobre EleutherAI/gpt-neo-2.7B) |
+| Biblioteca | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura GPT-Neo: 32 capas, tamano oculto de 2560 y 20 cabezas de atencion, con una ventana de contexto de 2048 tokens. Es un transformer decoder-only clasico, sin mecanismos de atencion lineal ni mezclas de expertos.
+La arquitectura es un transformer decoder-only clásico de la familia GPT-Neo: 32 capas, dimensión oculta 2560, 20 cabezas de atención y ventana de contexto de 2048 tokens. No incorpora mecanismos de atención lineal, SSM ni mezcla de expertos; es un denso convencional con atención completa y positional embeddings aprendidos, propio de la generación de modelos de 2021-2022.
 
-Segun la model card original, los pesos parten del modelo ConvoGPT `uft-2.7b` y se afinaron durante aproximadamente 48,5 millones de tokens (unas 5000 iteraciones) sobre 4 GPU A40 con DeepSpeed. El conjunto de datos consistia en 56 MB de dialogo, parte real y parte generado parcialmente por maquina. No se documentan fases de RLHF ni DPO. El reempaquetado de peijix no modifica los pesos: solo convierte el checkpoint a safetensors, reactiva `use_cache`, elimina `task_specific_params`, fija los tokens de fin y relleno a `<|endoftext|>`, anade una plantilla de chat y establece valores de muestreo por defecto.
+Según la model card original, los pesos parten del modelo ConvoGPT `uft-2.7b` y se ajustaron durante aproximadamente 48,5 millones de tokens (unas 5.000 pasos) sobre 4 GPU A40 con DeepSpeed. El dataset de ajuste consistía en unos 56 MB de diálogo, con una mezcla de conversaciones reales y parcialmente generadas por máquina. No se documenta en la información disponible un proceso explícito de RLHF o DPO; el ajuste parece ser supervisado sobre datos conversacionales. El reempaquetado de peijix no introduce ningún cambio en los pesos ni en el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con formato de personaje mediante la plantilla `[CHARACTER]'s Persona: ... <START> You: ... [CHARACTER]: ...`.
-- Roleplay e interpretacion de personajes con persona definida en el mensaje de sistema.
-- Plantilla de chat integrada (`apply_chat_template`) con parametro `char_name` para nombrar al personaje.
+- Generación de texto conversacional multi-turno en inglés, orientada a personajes con persona definida.
+- Roleplay y diálogo in-character siguiendo el formato `[CHARACTER]'s Persona: ... <START> You: ... [CHARACTER]: ...`.
+- Continuación de conversaciones con ejemplos few-shot insertados tras `<START>` para fijar el estilo del personaje.
+- Plantilla de chat integrada en el tokenizador (`apply_chat_template`) con parámetro `char_name` para nombrar al personaje.
 - Parada controlada mediante `stop_strings=["\nYou:"]` para evitar que el modelo escriba el turno del usuario.
-- Generacion de texto general en ingles (hereda las capacidades del GPT-Neo base y del fine-tune ConvoGPT).
-- No dispone de tool calling ni function calling.
-- No dispone de modo de razonamiento explicito ni etiquetas think.
-- No soporta vision, audio ni otras modalidades.
-- Capacidad multilingue limitada al ingles.
+- Generación con parámetros de muestreo configurables (temperatura, top_p, repetition_penalty, max_new_tokens).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe limitada al inglés; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Prototipado de chatbots de personaje: el modelo permite definir una persona en el mensaje de sistema y mantener una conversacion multi-turno dentro de los 2048 tokens de contexto, suficiente para sesiones de roleplay de extension moderada.
-- Experimentacion academica con modelos conversacionales pequenos: su tamano de 2,7 mil millones de parametros y su licencia abierta lo hacen util para estudiar el comportamiento de fine-tunes de dialogo en entornos con recursos limitados.
-- Generacion de dialogos para videojuegos o narrativa interactiva: la plantilla de chat y la parada en `\nYou:` facilitan la integracion en motores que alternan turnos entre jugador y personaje.
-- Pruebas de alineacion y seguridad: al incluir datos NSFW, sirve como caso de estudio para evaluar filtros de contenido y estrategias de mitigacion en pipelines de produccion.
-- Despliegue en hardware de consumo: con unos 6 GB de VRAM en fp16 cabe en GPU de gama media y permite ejecutar inferencia local sin infraestructura dedicada.
-- Evaluacion comparativa de tecnicas de empaquetado: al ser un reempaquetado con correcciones de configuracion, es util para medir el impacto de `use_cache`, la plantilla de chat y los valores de muestreo sobre la calidad percibida.
-- Educacion y divulgacion: sirve para demostrar el flujo completo de carga con transformers, aplicacion de plantilla de chat y generacion con parada por cadena en un modelo pequeno y facil de inspeccionar.
+- Roleplay conversacional con personajes: el modelo acepta una persona breve y mantiene el turno del personaje usando el formato `You:` / `[CHARACTER]:`, adecuado para prototipos de chatbots de ficción y demos interactivas.
+- Reproducción de experimentos históricos: investigadores que necesiten comparar el estado del arte de roleplay de 2023 con modelos actuales pueden desplegar este checkpoint con pesos idénticos al original y configuración corregida.
+- Despliegue ligero en hardware de consumo: con unos 6 GB en fp16 cabe en GPUs como RTX 3060 de 12 GB o RTX 4070, lo que permite montar un servicio de chat local sin infraestructura de datacenter.
+- Generación de diálogo sintético para aumento de datos: se puede usar para producir pares de conversación en inglés que sirvan como material de arranque en proyectos de fine-tuning conversacional.
+- Pruebas de pipelines de `transformers`: al tener `use_cache` activado, `generation_config.json` y tokens de fin normalizados, sirve como banco de pruebas para validar integraciones de generación con parada por cadena y plantilla de chat.
+- Educación y talleres: por su tamaño contenido y su formato de prompt explícito, es un modelo didáctico para explicar ajuste fino conversacional, tokenización y control de generación sin requerir clústeres.
+- Experimentos de seguridad y filtrado: al ser un modelo que puede producir contenido explícito, permite probar capas de moderación y filtros de salida en entornos controlados.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +61,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 6 GB en fp16 para inferencia.
-- En CPU: funciona con `dtype=torch.bfloat16` sin `device_map`, requiriendo unos 6 GB de RAM.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; el autor menciona A40 para el entrenamiento original (4 unidades), pero para inferencia basta una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o superiores.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM en fp16; en 6 GB justos puede requerir ajustes.
-- Opciones de despliegue: transformers con `AutoModelForCausalLM` y `device_map="auto"`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 6 GB en fp16 para inferencia; en CPU con `dtype=torch.bfloat16` y sin `device_map` requiere unos 6 GB de RAM.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM; RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 o H100 funcionan sin problema. En GPUs de 6-8 GB puede requerir cuidado con el tamaño de lote y `max_new_tokens`.
+- Cabe en GPU de consumo: sí, en modelos con al menos 8 GB de VRAM en fp16.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `device_map="auto"`; también es compatible con frameworks de inferencia que acepten safetensors y arquitectura GPT-Neo (por ejemplo, Text Generation Inference o vLLM, aunque no se documenta soporte explícito en la información disponible). No se proporcionan pesos GGUF para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada; el autor señala únicamente que reactivar `use_cache` acelera notablemente la generación frente al checkpoint original.
+- Valores por defecto de generación: temperatura 0,7, top_p 0,9, repetition_penalty 1,1, max_new_tokens 128.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| peijix/pygmalion-2.7b | 2.651.307.520 | 2048 | creativeml-openrail-m | en | safetensors |
-| PygmalionAI/pygmalion-2.7b (original) | 2.651.307.520 | 2048 | creativeml-openrail-m | en | pytorch_model.bin (pickle) |
-| peijix/pygmalion-1.3b | no disponible | no disponible | no disponible | en | no disponible |
-| peijix/pygmalion-350m | no disponible | no disponible | no disponible | en | no disponible |
+| peijix/pygmalion-2.7b | 2.651.307.520 | 2048 | Roleplay y diálogo en inglés | creativeml-openrail-m | Hugging Face, safetensors |
+| PygmalionAI/pygmalion-2.7b | 2.651.307.520 | 2048 | Roleplay y diálogo en inglés | creativeml-openrail-m | Hugging Face, `pytorch_model.bin` |
+| PygmalionAI/pygmalion-6b | no disponible en la información | no disponible | Roleplay y diálogo en inglés | no disponible | Hugging Face |
+| peijix/pygmalion-1.3b | no disponible en la información | no disponible | Roleplay y diálogo en inglés | no disponible | Hugging Face |
+| peijix/pygmalion-350m | no disponible en la información | no disponible | Roleplay y diálogo en inglés | no disponible | Hugging Face |
 
-El modelo original y este reempaquetado comparten pesos identicos; la diferencia esta en el formato (safetensors frente a pickle), la configuracion corregida y la plantilla de chat. Las variantes de 350M y 1.3B del mismo autor son alternativas de menor tamano, pero no se dispone de sus especificaciones completas en la informacion proporcionada.
+La comparación con modelos contemporáneos de mayor tamaño o con arquitecturas más recientes no está disponible en la información proporcionada. El propio autor advierte que, pese a ser claramente mejor que la variante de 350M, sigue siendo un modelo de 2023 con tendencia a repetirse y a salirse del personaje en conversaciones largas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al derivar de GPT-Neo y de un dataset de dialogo parcialmente generado por maquina, puede reproducir sesgos de genero, raciales y culturales presentes en los datos.
-- Riesgo de alucinacion: el modelo tiende a repetirse y a salirse del personaje en conversaciones largas, segun reconoce el propio autor.
-- Limitaciones de contexto: la ventana de 2048 tokens limita la duracion de las conversaciones y la cantidad de ejemplos few-shot que se pueden incluir.
-- Limitaciones de idioma: solo ingles; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Contenido NSFW: el fine-tune original incluyo datos explicitos y el modelo puede generar contenido para adultos en determinadas situaciones; no es apto para menores.
-- Restricciones de licencia: CreativeML Open RAIL-M impone las restricciones de uso del parrafo 5 y el anexo A; es responsabilidad del usuario revisarlas antes de un uso comercial.
-- Caveat de produccion: es un modelo de 2023 con 2,7 mil millones de parametros; su calidad conversacional esta por debajo de modelos actuales del mismo orden de magnitud, por lo que no se recomienda como base para productos en produccion sin una evaluacion exhaustiva.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validacion por parte de la comunidad.
+- Contenido NSFW: el ajuste original incluyó datos explícitos y el modelo puede generar material para adultos en determinadas situaciones. No es apto para menores.
+- Restricciones de licencia: CreativeML Open RAIL-M impone las restricciones de uso del párrafo 5 y el Anexo A; el uso comercial está sujeto a esas condiciones y requiere revisar el texto completo de la licencia.
+- Sesgos: al entrenarse sobre datos conversacionales de 2023 sin documentación de mitigación, es probable que reproduzca sesgos de género, culturales y de otro tipo presentes en el corpus; no se detallan análisis de sesgo en la información disponible.
+- Alucinación: es un modelo pequeño y antiguo, con tendencia a inventar detalles y a perder coherencia en diálogos largos.
+- Deriva de personaje: el autor advierte explícitamente de que se sale del papel en conversaciones extensas y de que se repite.
+- Contexto limitado: 2048 tokens, insuficiente para conversaciones muy largas o documentos extensos.
+- Idioma: solo inglés; no se garantiza un comportamiento razonable en castellano ni en otros idiomas.
+- Formato de prompt rígido: requiere respetar la estructura con `<START>`, `You:` y `[CHARACTER]:`; fuera de ese formato el rendimiento cae.
+- Fuga de turno: el modelo puede seguir escribiendo el turno del usuario si no se detiene la generación con `stop_strings=["\nYou:"]`.
+- Sin soporte documentado de tool calling, agentes o multimodalidad; no debe plantearse como sustituto de modelos actuales en pipelines de producción que requieran esas capacidades.
+- Repositorio con muy poca tracción (121 descargas, 0 likes en el momento de la consulta); no hay garantía de mantenimiento ni de soporte por parte del autor del reempaquetado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/peijix/pygmalion-2.7b
-- Modelo original: https://huggingface.co/PygmalionAI/pygmalion-2.7b
-- Modelo base GPT-Neo 2.7B: https://huggingface.co/EleutherAI/gpt-neo-2.7B
+- Repositorio en Hugging Face: https://huggingface.co/peijix/pygmalion-2.7b
+- Modelo base original: https://huggingface.co/PygmalionAI/pygmalion-2.7b
+- Modelo fundacional: https://huggingface.co/EleutherAI/gpt-neo-2.7B
 - Variante 350M del mismo autor: https://huggingface.co/peijix/pygmalion-350m
 - Variante 1.3B del mismo autor: https://huggingface.co/peijix/pygmalion-1.3b
-- Licencia CreativeML Open RAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license
+- Variante 6B del mismo autor: https://huggingface.co/peijix/pygmalion-6b
+- Licencia CreativeML Open RAIL-M (archivo LICENSE del repositorio): https://huggingface.co/peijix/pygmalion-2.7b/blob/main/LICENSE

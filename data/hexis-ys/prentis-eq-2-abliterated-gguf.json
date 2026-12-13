@@ -26,12 +26,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1090,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
-  "storage_bytes": 73040156448,
-  "storage_human": "73.0 GB",
+  "storage_bytes": 36352604576,
+  "storage_human": "36.4 GB",
   "context_length": 262144,
   "base_model": "HeXis-YS/Prentis-EQ-2-abliterated",
   "formats": [

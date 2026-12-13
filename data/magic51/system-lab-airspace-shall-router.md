@@ -2,109 +2,92 @@
 
 ## Resumen
 
-`Magic51/system-lab-airspace-shall-router` es un clasificador neuronal experimental publicado en Hugging Face que detecta la presencia literal de la palabra inglesa «shall» en pasajes de documentación regulatoria, con el único fin de enrutar esos pasajes a una cola de revisión humana. Lo desarrolla el usuario Magic51 dentro de un proyecto denominado System Lab. No es un modelo generativo: es una cabeza de clasificación binaria (384 → 32 → 2 con ReLU) montada sobre el codificador congelado `sentence-transformers/all-MiniLM-L6-v2`, con 12.386 parámetros entrenables. Su interés es tanto técnico como metodológico, porque la model card documenta con detalle inusual el proceso de anotación con un profesor (`google/flan-t5-base`), tres intentos fallidos anteriores y una evaluación en la que una línea base determinista supera al propio modelo neuronal.
+Magic51/system-lab-airspace-shall-router es un clasificador de texto experimental de muy pequeno tamano publicado en Hugging Face por el usuario Magic51. Se presenta como un "student" (modelo destilado) de enrutamiento linguistico literal: su unica tarea declarada es detectar la presencia literal de la palabra inglesa "shall" en un texto. La model card insiste explicitamente en que el modelo no determina si existe una obligacion legal, si se aplica o si se ha cumplido.
 
-El autor lo etiqueta explícitamente como «Experimental — Not promoted» y advierte de que sus etiquetas no afirman que exista una obligación legal ni que esta se aplique o se haya cumplido. Se entrenó con 82 pasajes aceptados del Reglamento (UE) 2019/947, se validó con 87 del 2019/945 y se evaluó con 77 del 2021/664, todos en inglés y extraídos de consolidaciones de referencia de EASA. El repositorio tiene 0 descargas y 0 «likes», por lo que carece de validación externa alguna.
+El modelo parte de sentence-transformers/all-MiniLM-L6-v2, un encoder transformer de tipo BERT de aproximadamente 22 millones de parametros, y se ha ajustado fino para una tarea de clasificacion binaria de presencia de termino. El repositorio tiene un tamano declarado de 0.0 GB, cero descargas y cero likes, y esta etiquetado como experimental y requires-review, lo que indica que no debe considerarse un artefacto listo para produccion.
 
-El modelo resuelve un problema muy acotado —triaje de marcadores explícitos para revisores— y lo hace peor que una búsqueda literal de la cadena «shall». Su valor práctico es, por tanto, el de una pieza de infraestructura de investigación reproducible, no el de un componente listo para producción.
+La model card es en gran medida ajena al propio clasificador: la mayor parte del texto describe la aplicacion "System Lab Airspace Operations" en su version 0.3.9-rc.1, con detalles de releases, hashes SHA-256, suites de tests y capturas de interfaz. Esa informacion contextualiza el proyecto del autor pero no aporta especificaciones tecnicas del clasificador. No se han publicado datos de entrenamiento, metricas ni resultados de evaluacion del modelo en si.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador transformer congelado (all-MiniLM-L6-v2, salida de 384 dimensiones) + MLP 384 → 32 → 2 con activación ReLU; clasificación binaria |
-| Parametros totales | 12.386 parámetros entrenables en la cabeza MLP; el codificador congelado se descarga por separado y su recuento no se indica en la model card |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible; la model card no la declara y la unidad de entrada es un pasaje individual codificado por el encoder |
-| Tipos de cuantizacion | No disponible; solo se publican pesos en precisión original, sin variantes GGUF, ONNX ni cuantizadas |
-| Idiomas soportados | Inglés únicamente (`en`) |
-| Licencia | Apache 2.0 (código y pesos del estudiante; las licencias de los modelos upstream son independientes) |
-| Formato de pesos | `safetensors` (`student.safetensors`); los pesos del codificador preentrenado se obtienen aparte mediante el instalador explícito |
+| Arquitectura | Transformer encoder (derivado de sentence-transformers/all-MiniLM-L6-v2, familia BERT) |
+| Parametros totales | no disponible (el modelo base MiniLM-L6 tiene aproximadamente 22,7 millones; el ajuste fino no altera el orden de magnitud) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base admite 256 tokens; no confirmado para este ajuste) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (libreria declarada: pytorch; el repositorio figura con 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es deliberadamente mínima: un encoder `all-MiniLM-L6-v2` congelado en la revisión `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` que produce un vector de 384 dimensiones, seguido de un perceptrón multicapa 384 → 32 → 2 con ReLU. Se probaron anchos ocultos de 16, 32 y 64, y se seleccionó 32 por pérdida de validación. El entrenamiento se hizo sobre un único NVIDIA GeForce RTX 2080 de 8 GB, con Python 3.13.1 y PyTorch 2.6.0+cu126; el experimento completo tardó 21,14 segundos (18,58 s de ejecución del profesor, 0,62 s de codificación de pasajes aceptados y 1,14 s de entrenamiento del candidato). No hay RLHF ni DPO: el aprendizaje es supervisado sobre etiquetas generadas por el profesor.
+El modelo es un ajuste fino de sentence-transformers/all-MiniLM-L6-v2, un encoder transformer de seis capas orientado a generar embeddings de frases. Sobre esa base se ha entrenado un cabezal de clasificacion de texto para la tarea concreta de detectar la presencia literal del token "shall" en ingles. La model card lo describe como un "experimental student", es decir, un modelo pequeno que aprende de un profesor o de un etiquetado previo, aunque no se detalla el procedimiento de destilacion.
 
-El etiquetado lo produjo `google/flan-t5-base` en la revisión `7bcac572ce56db69c1ea7c8af255c5d7c9672fc2` sobre 288 pasajes legales reales de la UE extraídos de consolidaciones de referencia de EASA. La validación de esquema y de extensión exacta puso en cuarentena 42 anotaciones, de modo que quedaron 246 etiquetas generadas automáticamente y sin revisar; ninguna se describe como verdad experta. La partición se hizo por familia documental (2019/947 para entrenamiento, 2019/945 para validación, 2021/664 para prueba), con eliminación de duplicados exactos entre particiones, pero sin retenciones temporales ni de versión de documento porque solo se recuperó una edición por familia. La selección de pasajes tiene sesgo hacia el marcador explícito, de forma que el texto sin marcar puede imponer obligaciones reales mediante listas, definiciones o condiciones.
-
-Un dato relevante de ingeniería: tres intentos previos de anotación semántica de obligaciones (runs 1 a 3) no superaron las puertas de fuente, esquema y diversidad y no produjeron modelo entrenado; los profesores FLAN pequeños y base no generaron etiquetas semánticas suficientemente validadas. Ese fallo medido motivó la reformulación hacia la tarea estrecha de lenguaje explícito.
+No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo anotacion humana, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal; en un clasificador de este tipo no serian esperables. La model card menciona que los artefactos del student experimental, el dataset, las anotaciones, los splits y el historial de entrenamiento permanecen sin cambios, pero no los publica ni los cuantifica.
 
 ## Capacidades
 
-- Clasificación binaria de presencia literal del token «shall» en un pasaje de texto en inglés, orientada al enrutado a revisión.
-- Salida de probabilidad por clase, advirtiendo el autor que no está calibrada y que no debe leerse como porcentaje de confianza legal.
-- Integración programática mediante el código de aplicación incluido (`airspace.neural.ExperimentalStudent` y `LocalEncoder`), no mediante widget de inferencia alojado.
-- Inferencia en CPU soportada y medida aparte en `release-evidence/neural-cpu-verification.json`; GPU opcional.
-- Trazabilidad de experimento: manifiesto de run con arquitectura completa, SHA-256, semilla, ajustes de optimización, historiales y revisiones upstream.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling, función de agente ni razonamiento multi-paso.
-- No es multilingüe: solo inglés, con sesgo de selección hacia marcadores explícitos.
+- Clasificacion de texto binaria: deteccion de la presencia literal de la palabra inglesa "shall" en un fragmento de texto.
+- Enrutamiento linguistico simple: puede usarse como senal para derivar textos que contienen el termino hacia otro componente del sistema.
+- Procesamiento de texto en ingles unicamente.
+- No realiza generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling ni function calling.
+- No esta disenado para razonamiento multi-paso ni para uso como agente.
+- No tiene modo thinking, vision ni audio.
+- No determina si existe una obligacion legal, si se aplica o si se ha cumplido; esa distincion se declara explicitamente fuera del alcance del modelo.
 
 ## Casos de uso
 
-- Triaje de consolidaciones regulatorias: dado un lote de pasajes de reglamentos EASA, marcar los que contienen la palabra «shall» para que un revisor humano los examine primero, reduciendo el volumen de la cola de revisión manual.
-- Pre-filtro en pipelines de extracción de obligaciones: colocar el clasificador delante de un extractor semántico más costoso para descartar texto sin marcador explícito, aceptando que el descarte es heurístico y debe auditarse.
-- Auditoría de corpus y control de calidad de anotaciones: comparar las predicciones del estudiante con las etiquetas del profesor para localizar pasajes donde la anotación automática y el marcador literal discrepan.
-- Etiquetado asistido para curación de datasets: usar el modelo como generador de candidatos en un bucle de revisión humana antes de incorporar etiquetas a un conjunto de entrenamiento mayor.
-- Seguimiento de versiones documentales: al reeditAR una consolidación, ejecutar el clasificador sobre el texto nuevo y comparar con la ejecución anterior para detectar altas y bajas de marcadores explícitos entre ediciones.
-- Verificación de líneas base en investigación: servir como referencia neuronal mínima frente a la que medir clasificadores léxicos o semánticos más complejos, dado que el autor reporta la comparación completa.
-- Enrutado interno con humano en el bucle: integrarlo en una herramienta de gestión documental donde la decisión final siempre la toma una persona y el modelo solo ordena la cola de trabajo.
+- Prefiltrado documental legal: usar el clasificador como primera etapa para separar pasajes que contienen "shall" de los que no, antes de aplicar analisis juridico mas costoso con un modelo mayor. Su tamano reducido permite procesar grandes volumenes con bajo coste.
+- Enrutamiento en pipelines de NLP: integrar la salida del clasificador como senal de enrutamiento para decidir que textos pasan a un modulo de analisis normativo y cuales se descartan, aprovechando su naturaleza de "router".
+- Etiquetado de corpus para investigacion: anotar automaticamente corpus de contratos o normativa en ingles con la presencia del termino, como paso previo a revision humana.
+- Deteccion de vocabulario obligacional en herramientas de revision de contratos: marcar fragmentos que usan "shall" para que un revisor humano los inspeccione, sin que el modelo emita juicio juridico.
+- Control de calidad de traducciones: comprobar si un texto fuente en ingles contiene "shall" para verificar que la traduccion refleja el registro obligacional, siempre con validacion posterior.
+- Filtrado previo en sistemas RAG: descartar o priorizar fragmentos recuperados segun contengan el termino, reduciendo el contexto enviado a un modelo generativo y el coste asociado.
+- Experimentacion academica: servir como ejemplo de ajuste fino de MiniLM para tareas de clasificacion lexica muy especificas con recursos minimos.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados son de concordancia con las etiquetas automáticas filtradas del profesor en la familia documental retenida (Reglamento 2021/664, 77 muestras). No son medidas de fiabilidad legal, de soporte de citas ni de aceptación operativa.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metodo | Concordancia en held-out | Muestras |
-|---|---:|---:|
-| Estudiante neuronal entrenado | 81,82% | 77 |
-| Línea base determinista de palabra literal | 100,00% | 77 |
-| Clasificador lineal léxico con hashing | 63,64% | 77 |
-| Clasificador de prototipos de etiqueta con encoder congelado | 58,44% | 77 |
-| Línea base de mayoría del conjunto de entrenamiento | 46,75% | 77 |
-
-El intervalo de Wilson al 95% para el estudiante en esta medida limitada de concordancia es 71,76–88,85%, y su Brier score binario es 0,153. El autor señala que los filtros de validación imponen soporte literal del marcador, por lo que el 100% de la línea base determinista se deriva del diseño de la tarea y del filtro, y que el candidato neuronal no demuestra beneficio en producción sobre esa línea base. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La model card no incluye metricas de precision, recall, F1 ni comparaciones con otros clasificadores. Los unicos datos numericos del documento corresponden a la aplicacion que rodea al modelo (tests, tiempos de carga de un controlador Qwen3-1.7B, hashes de artefactos) y no son resultados de evaluacion de este clasificador.
 
 ## Requisitos de hardware
 
-- VRAM: no se requiere GPU para inferencia; el modelo se ejecuta en CPU. El autor recomienda unos 2 GB de RAM para la inferencia de encoder/reranker, cifra descrita como asignación conservadora de instalación y no como mínimo certificado.
-- GPU recomendadas: ninguna en particular para servir el modelo. El entrenamiento del run documentado se hizo con una NVIDIA GeForce RTX 2080 de 8 GB.
-- Cabe en cualquier GPU consumer, y de hecho no necesita ninguna; una GPU solo acelera la codificación por lotes.
-- Para trabajo con el profesor local (`google/flan-t5-base`) el autor recomienda al menos 4 GB de memoria, además de los recursos de aplicación y base de datos.
-- Opciones de despliegue: el código de aplicación incluido (`airspace.neural`) con `LocalEncoder` y `ExperimentalStudent`, invocables desde Python. No se documenta soporte para vLLM, TGI, llama.cpp ni Ollama, ni existe widget de inferencia alojado.
-- Latencias del run publicado: 18,58 s de ejecución del profesor, 0,62 s de codificación de pasajes aceptados, 1,14 s de entrenamiento del candidato y 21,14 s de experimento completo. La latencia de inferencia en CPU se midió por separado en `release-evidence/neural-cpu-verification.json`, pero su valor no se reproduce en la model card. No hay datos de throughput.
+- VRAM estimada para inferencia: muy baja; un encoder MiniLM de aproximadamente 22 millones de parametros ocupa del orden de 90 MB en fp32 y menos de 50 MB en fp16. No se dispone de mediciones oficiales para este ajuste concreto.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; tambien es viable en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM libre, e incluso en CPU para lotes pequenos.
+- Opciones de despliegue: PyTorch nativo (libreria declarada), y en principio exportable a ONNX o integrable en pipelines de sentence-transformers, aunque no se documenta soporte explicito para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles. La model card no publica mediciones de inferencia para este clasificador.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la información disponible modelos publicados equivalentes de enrutado de marcadores regulatorios. La comparación pertinente es contra las líneas base evaluadas por el propio autor:
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Magic51/system-lab-airspace-shall-router | no disponible (base MiniLM-L6, ~22,7 M) | no disponible | Clasificacion de presencia de "shall" | apache-2.0 | Hugging Face, 0 descargas |
+| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 256 tokens | Embeddings de frases | apache-2.0 | Hugging Face, ampliamente usado |
+| Clasificadores legales especializados (p. ej. modelos de deteccion de clausulas) | variable | variable | Clasificacion de clausulas | variable | no disponible |
 
-| Alternativa | Enfoque | Parametros entrenables | Concordancia held-out | Licencia / disponibilidad |
-|---|---|---:|---:|---|
-| Este modelo | Encoder congelado + MLP 384→32→2 | 12.386 | 81,82% | Apache 2.0; pesos en el repo, encoder aparte |
-| Línea base literal | Búsqueda determinista de la cadena «shall» | 0 | 100,00% | Trivial de implementar, sin dependencias |
-| Clasificador lineal léxico | Hashing de tokens + regresión | No disponible | 63,64% | Interno del run, no publicado como modelo |
-| Prototipos de etiqueta | Encoder congelado + prototipos | 0 | 58,44% | Interno del run, no publicado como modelo |
-| Mayoría de entrenamiento | Predicción constante | 0 | 46,75% | Interno del run, no publicado como modelo |
-
-Frente a un LLM generativo usado como clasificador zero-shot no hay datos en la información proporcionada, por lo que la comparación no está disponible.
+No se dispone de datos de rendimiento del modelo para establecer una comparacion cuantitativa con alternativas. La comparacion se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Estado «Experimental — Not promoted»: el autor indica explícitamente que el modelo no debe promocionarse y que el razonamiento legal en producción y los modelos de predicción operativa siguen deshabilitados.
-- Rendimiento inferior a una línea base trivial: una búsqueda literal de «shall» obtiene 100% de concordancia frente al 81,82% del modelo, y el autor reconoce que no hay beneficio demostrado en producción.
-- Etiquetas de origen automático: las 246 etiquetas provienen de un profesor y no fueron revisadas por expertos; no se describen como verdad de referencia.
-- Sesgo de selección hacia el marcador explícito: el texto sin la palabra «shall» puede contener obligaciones reales expresadas mediante listas, definiciones o condiciones, y el modelo no las detecta.
-- Solo inglés: cualquier corpus en otra lengua queda fuera de alcance.
-- Validación incompleta: no se hicieron retenciones independientes de tiempo ni de versión de documento, y solo se recuperó una edición por familia normativa.
-- Probabilidades sin calibrar: el autor advierte que las salidas no son porcentajes de confianza legal; no se ha realizado calibración.
-- Sin cobertura documentada de tablas, entradas adversarias, disposiciones contradictorias o no soportadas.
-- Sin señal de la comunidad: 0 descargas y 0 «likes», sin revisión independiente conocida.
-- El repositorio no incluye los pesos del encoder preentrenado; hay que ejecutar el instalador explícito para obtener los modelos fijados por revisión.
-- Licencia Apache 2.0 para el código y los pesos del estudiante, pero las licencias y atribuciones de los modelos upstream (`all-MiniLM-L6-v2` y `flan-t5-base`) son independientes y deben respetarse por separado.
-- Requisitos de promoción pendientes según el autor: etiquetas revisadas por humanos cualificados, retenciones representativas, entradas adversarias, calibración y beneficio demostrado frente al enrutado determinista, con revisor responsable, puertas documentadas y decisión de rollback.
+- Modelo experimental y marcado como requires-review: no debe desplegarse en produccion sin una evaluacion propia.
+- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
+- Alcance extremadamente estrecho: solo detecta la presencia literal de "shall" en ingles; no interpreta obligaciones legales ni su cumplimiento.
+- Solo ingles: no soporta otros idiomas, lo que limita su uso en entornos multilingues.
+- Riesgo de falsos positivos y negativos: al ser un clasificador lexico, puede confundirse con usos no obligacionales de "shall" (por ejemplo, en preguntas en primera persona) o con variantes morfologicas.
+- Sin datos de entrenamiento ni evaluacion publicados: imposible estimar su precision real o su comportamiento fuera de la distribucion de entrenamiento.
+- La model card esta dominada por contenido de la aplicacion circundante (releases, tests, capturas), lo que dificulta la trazabilidad tecnica del modelo.
+- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si de clasificaciones erroneas sin calibracion documentada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Magic51/system-lab-airspace-shall-router
-- Modelo base (encoder): https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Profesor usado para el etiquetado: https://huggingface.co/google/flan-t5-base
-
-Nota: la búsqueda web realizada no devolvió resultados relevantes sobre este modelo (papers, blogs, repos o demos); los enlaces anteriores proceden de la información de Hugging Face y de las referencias citadas en la propia model card. No se dispone de URL de paper, blog o demo.
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Repositorio del proyecto (referenciado en la model card): https://github.com/michelegiletto-beep/airspace-operations
+- Release 0.3.9-rc.1: https://github.com/michelegiletto-beep/airspace-operations/releases/tag/v0.3.9-rc.1
+- Evidencia de UI y persistencia: https://github.com/michelegiletto-beep/airspace-operations/blob/77e96825075280e22e5bf5cd69f4082a0e165d69/release-evidence/v0.3.9-rc.1/cycle-20261211T200252Z-ui-verification.json

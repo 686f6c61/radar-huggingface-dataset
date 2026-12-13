@@ -2,102 +2,108 @@
 
 ## Resumen
 
-`elyza-thinking-1.0-llm-jp-4-33b-p300x2-fast` es un paquete de despliegue comunitario, no un modelo nuevo, publicado por el usuario tomo-o. Empaqueta los pesos de `elyza/ELYZA-Thinking-1.0-llm-jp-4-33b`, un modelo de razonamiento post-entrenado por ELYZA sobre la base `llm-jp/llm-jp-4-33b-base`, para ejecutarlo con vLLM y el plugin de Tenstorrent sobre hardware Blackhole (QuietBox 2, malla P300x2 con cuatro chips). Su tesis es la eficiencia: mismos pesos, mismas salidas a temperatura 0 y una decodificacion entre 1,4 y 1,8 veces mas rapida que el bundle anterior del mismo autor.
+ELYZA-Thinking-1.0-llm-jp-4-33b es un modelo de razonamiento de 33.000 millones de parámetros desarrollado por ELYZA mediante post-entrenamiento sobre la base llm-jp/llm-jp-4-33b-base. Se trata de un decoder-only denso de estilo Llama con 64 capas y un vocabulario de 196.608 tokens, orientado a chat y razonamiento en japonés e inglés. El repositorio descrito aquí no contiene los pesos originales, sino un bundle comunitario no oficial empaquetado por el usuario tomo-o para su despliegue sobre hardware Tenstorrent.
 
-El modelo subyacente es un decoder-only denso de 33 000 millones de parametros, estilo Llama, con 64 capas y un vocabulario de 196 608 tokens. Esta orientado a chat y razonamiento en japones e ingles, con un modo de pensamiento que el servidor separa del texto final: el razonamiento se devuelve en el campo `reasoning` y la respuesta en `content`. Ademas expone tool calling mediante el parser `llmjp_harmony`.
+La pieza publicada es una build optimizada de un bundle anterior del mismo autor, con los mismos pesos y salidas idénticas a temperatura 0, pero con mejoras de velocidad de decodificación de entre 1,6 y 2,2 veces para prompts de hasta 4.096 tokens y de hasta 8 veces con el muestreo recomendado. Está empaquetada con tt-model-manager 0.1.0 (esquema de manifiesto 5.1) y se sirve mediante vLLM y el plugin vLLM de Tenstorrent sobre un QuietBox 2 con dos placas p300c (cuatro chips Blackhole, malla P300x2).
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso real de despliegue de un LLM de 33B en aceleradores no-GPU (Tenstorrent) con la pila de vLLM, incluyendo rendimiento medido por usuario concurrente. Por otro, advierte de que se trata de un bring-up experimental no verificado por Tenstorrent ni afiliado a ELYZA, lo que condiciona su uso en produccion.
+Su relevancia es doble: por un lado, expone un modelo de razonamiento japonés de tamaño medio con separación entre traza de pensamiento y respuesta final, y soporte de tool calling; por otro, demuestra un flujo de despliegue reproducible sobre aceleradores Tenstorrent con API compatible con OpenAI, contexto de 65.536 tokens y hasta 32 secuencias concurrentes. Es un bring-up experimental, no verificado por Tenstorrent ni afiliado a ELYZA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only denso, estilo Llama, 64 capas |
-| Parametros totales | 33 000 millones (aproximado, segun nombre del modelo base) |
+| Parametros totales | 33B |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 65 536 tokens |
-| Tipos de cuantizacion | no disponible (el bundle se distribuye como imagen Docker con pesos en el cache de HF) |
-| Idiomas soportados | japones e ingles (segun uso previsto de la model card) |
+| Longitud de contexto | 65.536 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Japones e ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos del modelo base `elyza/ELYZA-Thinking-1.0-llm-jp-4-33b` en la revision `6ca556b2ddc4642580752b3a1ae2d7e7681106fc`; el paquete se distribuye como imagen de contenedor con manifiesto de tt-model-manager 0.1.0 (esquema 5.1) |
+| Formato de pesos | Pesos de elyza/ELYZA-Thinking-1.0-llm-jp-4-33b descargados aparte (repo del bundle: 3,9 GB, sin pesos incluidos en la imagen) |
+| Vocabulario | 196.608 tokens |
+| Hardware objetivo | p300x2 (QuietBox 2, dos placas p300c, cuatro chips Blackhole) |
+| Servidor de inferencia | vLLM 0.26.0 + plugin vLLM de Tenstorrent |
+| Concurrencia maxima | 32 secuencias |
+| Empaquetado | tt-model-manager 0.1.0, manifiesto schema 5.1 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base: un transformer decoder-only denso de 33B con 64 capas y vocabulario de 196 608 tokens. ELYZA realizo un post-entrenamiento orientado a razonamiento sobre `llm-jp/llm-jp-4-33b-base`, lo que da lugar a un modelo con modo de pensamiento explicito. No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+La arquitectura es un transformer decoder-only denso de 33.000 millones de parámetros con 64 capas y un vocabulario de 196.608 tokens, construido sobre llm-jp/llm-jp-4-33b-base. ELYZA realizó un post-entrenamiento orientado a razonamiento y chat, con separación explícita entre la traza de pensamiento y la respuesta final. La model card del bundle no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO; esos datos corresponden a la model card original de ELYZA, no incluida en la información disponible.
 
-La innovacion tecnica de este paquete no esta en los pesos, sino en el stack de servicio. Se ejecuta con vLLM 0.26.0 y el plugin de vLLM de Tenstorrent sobre una malla P300x2 (dos placas p300c, cuatro chips Blackhole). Incluye dos parsers propios del modelo: `llmjp4_reasoning_parser.py`, que separa el pensamiento del contenido final y al que tomo-o aplico dos cambios en la ruta de streaming, y `llmjp_harmony_tool_parser.py`, sin modificar, que emite las llamadas a herramientas como `tool_calls`. El muestreo se ejecuta en el dispositivo, lo que reduce el coste de la temperatura frente al bundle anterior.
+La innovación de este repositorio no está en el modelo, sino en el empaquetado y el runtime. Se sirve con vLLM y el plugin de Tenstorrent sobre malla P300x2, con dos parsers específicos: un reasoning parser (vllm_plugins/llmjp4_reasoning_parser.py, con dos modificaciones de tomo-o en la ruta de streaming) que devuelve la traza de pensamiento en el campo `reasoning`, y un tool parser (vllm_plugins/llmjp_harmony_tool_parser.py, sin modificar) que devuelve las llamadas como `tool_calls`. El muestreo se ejecuta en el dispositivo, lo que reduce drásticamente la penalización de velocidad frente a decodificación greedy. Respecto al bundle anterior, esta build mejora la decodificación entre 1,6 y 2,2 veces a temperatura 0 y entre 2,5 y 8,0 veces con el muestreo recomendado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en japones e ingles, con modo de pensamiento separado de la respuesta final.
-- Tool calling / function calling: una peticion con `tools` devuelve `tool_calls` y `finish_reason: tool_calls`.
-- Razonamiento multi-paso mediante el bloque de pensamiento expuesto en el campo `reasoning`.
-- Servicio concurrente de hasta 32 secuencias simultaneas con contexto de 65 536 tokens.
-- API compatible con OpenAI (chat completions, completions y `/v1/models`) en el puerto 20000.
-- No soporta llamadas a herramientas en paralelo ni entrada multimodal, segun la model card.
+- Generación de texto y razonamiento en japonés e inglés, con traza de pensamiento separada de la respuesta final.
+- Modo de razonamiento explícito: la salida de pensamiento se entrega en `choices[0].message.reasoning` y la respuesta en `content`.
+- Tool calling / function calling: las peticiones con `tools` devuelven `tool_calls` y `finish_reason: tool_calls`.
+- Razonamiento multi-paso orientado a agentes, con contexto de hasta 65.536 tokens.
+- Atención a conversaciones multi-turno con hasta 32 peticiones concurrentes.
+- Capacidad multilingüe limitada a japonés e inglés.
+- Sin soporte de visión ni de audio; el multimodal está explícitamente fuera de alcance.
+- Sin soporte de llamadas a herramientas en paralelo (fuera de alcance declarado).
 
 ## Casos de uso
 
-- Asistente de chat en japones para atencion al cliente: el modelo mantiene conversaciones multi-turno con hasta 65 536 tokens de contexto, lo que permite arrastrar historial largo o documentacion de referencia sin truncar.
-- Razonamiento asistido con traza auditable: al separar `reasoning` de `content`, un sistema puede registrar la cadena de pensamiento para auditoria o depuracion mientras muestra al usuario solo la respuesta final.
-- Integracion en pipelines con function calling: gracias al parser `llmjp_harmony`, un orquestador puede recibir `tool_calls` estructuradas y ejecutar busquedas, consultas a bases de datos o acciones sobre APIs internas.
-- Despliegue en infraestructura Tenstorrent: organizaciones con QuietBox 2 pueden servir un LLM de 33B en cuatro chips Blackhole sin depender de GPUs NVIDIA, usando el CLI `tt` o `tt-model`.
-- Generacion de codigo y tareas tecnicas en ingles: el modelo base llm-jp-4 esta orientado a texto general y codigo, y el modo de razonamiento ayuda en problemas de varios pasos.
-- Evaluacion comparativa de hardware: el paquete sirve como referencia reproducible para medir latencia y throughput de vLLM sobre Blackhole frente a alternativas en GPU, con cifras de decodificacion por numero de usuarios.
-- Procesamiento por lotes con prompts largos: con contexto de 64K y decodificacion 1,2-1,3 veces mas rapida en prompts de 16 384 a 64 000 tokens, es util para resumen o analisis de documentos extensos.
+- Asistencia conversacional en japonés: el modelo gestiona diálogos multi-turno con hasta 65.536 tokens de contexto, adecuado para atención al cliente o asistentes internos en empresas con operaciones en Japón.
+- Razonamiento con traza auditable: al separar `reasoning` y `content`, permite registrar y revisar el proceso de pensamiento en aplicaciones donde la explicabilidad es un requisito, como análisis de normativa o soporte técnico.
+- Agentes con tool calling: integrado en un servidor compatible con OpenAI, puede conectarse a funciones externas (consultas a bases de datos, APIs internas) y encadenar varios pasos de razonamiento antes de responder.
+- Procesamiento de documentos largos en japonés: con 65.536 tokens de contexto puede resumir o extraer información de contratos, informes o expedientes extensos sin troceado agresivo.
+- Evaluación de hardware alternativo: sirve como banco de pruebas para medir latencia y throughput de un modelo de 33B sobre aceleradores Tenstorrent Blackhole frente a GPUs convencionales.
+- Despliegue multiusuario en local: con hasta 32 secuencias concurrentes y una velocidad por usuario estable de 37,7 a 43,9 tokens/s (prompts de hasta 1.024 tokens, temperatura 0), es viable para equipos pequeños con requisitos de soberanía de datos.
+- Generación de código y matemáticas en contextos japoneses: aunque no se documentan benchmarks específicos, el modelo puede emplearse para asistencia de programación en entornos donde la documentación y los requisitos están en japonés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo aporta metricas de rendimiento de servicio del bundle:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card del bundle únicamente reporta métricas de rendimiento del runtime:
 
 | Metrica | Valor |
 |---|---|
-| Aceleracion de decodificacion a temperatura 0, prompts hasta 4 096 tokens | 1,4-1,8x frente al bundle anterior |
-| Aceleracion a temperatura 0, prompts hasta 1 024 tokens | 1,7-1,8x |
-| Aceleracion a temperatura 0, prompts de 16 384-64 000 tokens | 1,2-1,3x |
-| Aceleracion con el muestreo recomendado (temperatura 0,6) | 2,1-6,7x |
-| Decodificacion por usuario, 1 a 32 usuarios, prompts hasta 1 024 tokens, temperatura 0 | 32,1-36,4 tokens/s |
-| Decodificacion por usuario con muestreo recomendado, prompts de 128 tokens | 35,4-36,4 tokens/s |
-| Penalizacion de temperatura 0,6 frente a temperatura 0 (arranque en frio) | dentro del 3 % |
-| Secuencias concurrentes maximas | 32 |
+| Decodificacion a temperatura 0, prompts hasta 4.096 tokens | 1,6-2,2x mas rapida que el bundle anterior |
+| Decodificacion a temperatura 0, prompts hasta 1.024 tokens | 2,0-2,2x mas rapida |
+| Decodificacion a temperatura 0, prompts de 16.384-64.000 tokens | 1,3-1,4x mas rapida |
+| Decodificacion con muestreo recomendado | 2,5-8,0x mas rapida |
+| Velocidad por usuario, 1 a 32 usuarios, temp. 0, prompts hasta 1.024 tokens | 37,7-43,9 tokens/s |
+| Velocidad por usuario con muestreo recomendado (prompts de 128 tokens) | 42,4-44,0 tokens/s |
+| Penalizacion del muestreo frente a temp. 0 (esta build) | dentro del 0,2 % de 1 a 32 usuarios |
+| Penalizacion del muestreo frente a temp. 0 (bundle anterior) | 1,17 a 3,63 veces mas lento |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: QuietBox 2 con dos placas p300c (cuatro chips Blackhole, malla P300x2). No es un bundle para GPU convencional.
-- VRAM estimada: no disponible; el modelo se ejecuta en memoria de los chips Blackhole, no en VRAM de GPU.
-- GPUs recomendadas: no aplica a este paquete. Para los pesos originales de 33B en GPU haria falta hardware de gran capacidad, pero no se documenta en la informacion disponible.
-- Cabe en GPU de consumo: no disponible para este bundle; el paquete esta atado al hardware Tenstorrent.
-- Despliegue: vLLM 0.26.0 con el plugin de vLLM de Tenstorrent; CLI `tt` (`tt model pull`, `tt serve`) o `tt-model` (`tt-model pull --with-weights`, `tt-model serve`). Servidor compatible con OpenAI en el puerto 20000 o el siguiente libre.
-- Arranque: la primera ejecucion compila kernels para el dispositivo y tarda varios minutos; el servidor esta listo cuando registra `Application startup complete`.
-- Latencia y throughput: 32,1-36,4 tokens/s por usuario de 1 a 32 usuarios con prompts hasta 1 024 tokens a temperatura 0; 35,4-36,4 tokens/s con el muestreo recomendado.
+- Hardware objetivo: QuietBox 2 con malla P300x2 (dos placas p300c, cuatro chips Blackhole). No es un modelo desplegable en GPU convencional mediante este bundle.
+- VRAM estimada en GPU: no disponible; el bundle está empaquetado exclusivamente para Tenstorrent.
+- GPU recomendadas: no aplica para este bundle; para los pesos originales de 33B se requeriría hardware de alta gama (no especificado en la información disponible).
+- Cabe en GPU de consumo: no disponible para este bundle; un modelo denso de 33B en cuantización de 4 bits requeriría del orden de 17-20 GB, pero no se documenta soporte de cuantización.
+- Opciones de despliegue: `tt serve` o `tt-model serve` (servidor compatible con OpenAI en el puerto 20000), previa descarga con `tt model pull` o `tt-model pull --with-weights`. La primera ejecución compila kernels y tarda varios minutos.
+- Throughput: hasta 32 secuencias concurrentes con velocidad por usuario estable (37,7-43,9 tokens/s a temperatura 0).
+- Latencia: no se reportan valores de time-to-first-token en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Hardware | Notas |
 |---|---|---|---|---|---|
-| elyza-thinking-1.0-llm-jp-4-33b-p300x2-fast (este) | 33B denso | 65 536 | Blackhole P300x2 | Apache 2.0 | Bundle comunitario, decodificacion 1,4-1,8x mas rapida que el anterior |
-| tomo-o/elyza-thinking-1.0-llm-jp-4-33b-p300x2 | 33B denso | 65 536 | Blackhole P300x2 | Apache 2.0 | Bundle anterior del mismo autor y mismos pesos; mas lento |
-| elyza/ELYZA-Thinking-1.0-llm-jp-4-33b | 33B denso | no disponible | no disponible (pesos originales) | Apache 2.0 | Modelo base de ELYZA; resultados publicados por ELYZA, no comparables directamente con el bundle |
+| ELYZA-Thinking-1.0-llm-jp-4-33b (este bundle) | 33B denso | 65.536 | Apache 2.0 | Tenstorrent P300x2 | Razonamiento JP/EN, tool calling, traza separada |
+| tomo-o/elyza-thinking-1.0-llm-jp-4-33b-p300x2 (bundle anterior) | 33B denso | 65.536 | Apache 2.0 | Tenstorrent P300x2 | Mismos pesos; 1,6-8x mas lento segun configuracion |
+| elyza/ELYZA-Thinking-1.0-llm-jp-4-33b (pesos originales) | 33B denso | no disponible | Apache 2.0 | GPU convencional | Modelo base del bundle; sin empaquetado Tenstorrent |
 
-No se dispone de datos de benchmarks de calidad para establecer una comparacion de rendimiento frente a alternativas de otros fabricantes.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento cognitivo con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Bundle no oficial: no esta afiliado ni respaldado por ELYZA, Inc., y Tenstorrent no lo ha verificado; `tt serve` pide confirmacion explicita antes de servirlo.
-- Estado experimental de bring-up comunitario; no debe asumirse estabilidad para produccion sin validacion propia.
-- No soporta llamadas a herramientas en paralelo ni entrada multimodal.
-- Idiomas limitados a japones e ingles segun el uso previsto; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente a los LLM; no se documentan evaluaciones de fidelidad en la informacion disponible.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Reproducibilidad: para obtener la misma salida en dias distintos con muestreo hay que fijar `conversation_start_date` en `chat_template_kwargs`; a temperatura 0 la salida es estable.
-- El campo de razonamiento es `reasoning`, no `reasoning_content`; integraciones que esperen el segundo nombre de campo fallaran.
-- El identificador de modelo que debe pasarse en las peticiones es el de los pesos (`elyza/ELYZA-Thinking-1.0-llm-jp-4-33b`), no el nombre del paquete.
-- Dependencia fuerte de hardware propietario (Blackhole) y de una version concreta de vLLM (0.26.0); la portabilidad a otras pilas no esta documentada.
-- Licencia Apache 2.0 permite uso comercial, pero la condicion de bundle no verificado traslada al operador la responsabilidad de validacion.
+- Bundle comunitario no oficial: no está afiliado ni respaldado por ELYZA, Inc., y Tenstorrent no lo ha verificado; `tt serve` solicita confirmación explícita antes de servirlo.
+- Estado experimental: se trata de un bring-up comunitario, no de un producto listo para producción sin validación adicional.
+- Sin soporte de tool calling en paralelo ni de entrada multimodal.
+- Idiomas limitados a japonés e inglés; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación inherente a los modelos de razonamiento; la traza de pensamiento no garantiza la corrección de la respuesta final.
+- Reproducibilidad: para obtener la misma salida en días distintos es necesario fijar `conversation_start_date` en `chat_template_kwargs` además de usar temperatura 0.
+- Dependencia de hardware específico: requiere Tenstorrent Blackhole y el stack tt-model-manager; no es portable a GPU sin reempaquetado.
+- La primera puesta en marcha compila kernels y tarda varios minutos, lo que complica despliegues efímeros.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks publicados impide evaluar su idoneidad frente a alternativas sin pruebas propias.
 
 ## Enlaces
 
-- Hugging Face del bundle: https://huggingface.co/tomo-o/elyza-thinking-1.0-llm-jp-4-33b-p300x2-fast
+- Repositorio del bundle: https://huggingface.co/tomo-o/elyza-thinking-1.0-llm-jp-4-33b-p300x2-fast
 - Bundle anterior: https://huggingface.co/tomo-o/elyza-thinking-1.0-llm-jp-4-33b-p300x2
-- Modelo base en Hugging Face: https://huggingface.co/elyza/ELYZA-Thinking-1.0-llm-jp-4-33b
-- Herramienta de empaquetado tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Pesos originales de ELYZA: https://huggingface.co/elyza/ELYZA-Thinking-1.0-llm-jp-4-33b
+- Modelo base llm-jp: https://huggingface.co/llm-jp/llm-jp-4-33b-base
+- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager

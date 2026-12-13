@@ -2,83 +2,96 @@
 
 ## Resumen
 
-SeedVR2 es un modelo de restauración y superresolución de vídeo basado en difusión, desarrollado por ByteDance Seed. Su componente VAE de vídeo (`seedvr2_ema_vae_fp16`) gestiona el codificado y decodificado de latentes espacio-temporales, y constituye el principal cuello de botella computacional y de memoria en los flujos de trabajo de upscaling y restauración de vídeo. Este repositorio proporciona motores TensorRT precompilados (`.rtxplan`) de ese VAE, optimizados específicamente para la arquitectura NVIDIA Blackwell (sm_100/sm_120), es decir, las GPUs RTX 5090, 5080, 5070, 5060 y 5050.
+SeedVR2 VAE TensorRT Engine for Blackwell no es un modelo de lenguaje, sino un paquete de motores TensorRT precompilados (ficheros `.rtxplan`) para el VAE oficial de SeedVR2 (`seedvr2_ema_vae_fp16`). Lo publica el usuario ussoewwin como complemento de su nodo personalizado para ComfyUI, y su objetivo es acelerar la codificacion y decodificacion del VAE del pipeline de upscaling de video SeedVR2 sobre GPUs NVIDIA Blackwell.
 
-La relevancia de este paquete radica en que elimina la necesidad de compilar manualmente los motores TensorRT, un proceso que requiere tiempo y conocimientos específicos. Los planes de motor incluidos están optimizados para inferencia espaciotemporal por teselas (tiles) de 256x256 píxeles, con perfiles dedicados para distintos tamaños de lote temporal tanto en el codificador (53 a 105 fotogramas) como en el decodificador (21 a 61 fotogramas). El repositorio tiene un tamaño de 9,2 GB y se distribuye bajo licencia Apache-2.0.
+El repositorio contiene planes de ejecucion compilados especificamente para arquitecturas de Compute Capability `sm_100` y `sm_120`, lo que abarca las RTX 5090, 5080, 5070, 5060 y 5050, ademas de GPUs workstation y de centro de datos Blackwell. Al tratarse de binarios TensorRT y no de pesos en sentido estricto, el "modelo" herede la licencia Apache-2.0 del VAE original de Comfy-Org y de la base SeedVR de ByteDance.
+
+Su relevancia es practica: elimina la necesidad de compilar los motores TensorRT en local, un paso costoso y sensible a la version de TensorRT, CUDA y driver, y ofrece variantes por numero de frames (21, 45, 1) y tamano de tile (512, 1024) para ajustar el consumo de VRAM en el upscaling de video.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VAE espacio-temporal de SeedVR2 (ByteDance), compilado a TensorRT |
-| Parametros totales | No disponible (estimable en ~0,5B a partir del tamaño de los pesos fp16) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vídeo, no de texto) |
-| Tipos de cuantizacion | No aplica (motores TensorRT en FP16) |
-| Idiomas soportados | No aplica |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.rtxplan` (TensorRT engine plan) |
+| Arquitectura | VAE de SeedVR2 compilado como plan TensorRT (`.rtxplan`); red neuronal convolucional/transformer de autoencoder, no disponible el detalle exacto |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision/video, no de texto) |
+| Tipos de cuantizacion | no disponible; los motores se compilan a partir del checkpoint `seedvr2_ema_vae_fp16.safetensors` (FP16) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | Apache-2.0 (heredada de ByteDance-Seed/SeedVR y Comfy-Org/SeedVR2); el runtime TensorRT se rige por la NVIDIA TensorRT Software License Agreement |
+| Formato de pesos | `.rtxplan` (planes TensorRT precompilados); el checkpoint base es safetensors |
+| Tamano del repositorio | 27,6 GB |
+| Pipeline | video-to-video |
+| Hardware objetivo | NVIDIA Blackwell, Compute Capability `sm_100` / `sm_120` |
+| Variantes incluidas | encoder y decoder, con `engine_frames` 21 / 45 / 1 y `engine_tile` 512 / 1024 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es el VAE de SeedVR2, un componente de un modelo de difusión de un solo paso para restauración de vídeo (VR) desarrollado por ByteDance Seed. SeedVR2 realiza entrenamiento adversarial contra datos reales, lo que le permite restaurar y ampliar vídeos con alta fidelidad. El VAE codifica secuencias de fotogramas RGB en latentes espacio-temporales y los decodifica de vuelta a píxeles, operando sobre ventanas temporales completas.
+El repositorio no entrena ningun modelo: distribuye artefactos de compilacion TensorRT generados a partir del VAE oficial de SeedVR2 (`seedvr2_ema_vae_fp16`). La arquitectura subyacente es el VAE del sistema SeedVR2 de ByteDance Seed, un autoencoder orientado a restauracion y upscaling de video que opera sobre representaciones latentes por fotograma. Los planes `.rtxplan` contienen grafos optimizados y fusionados por TensorRT, con kernels seleccionados para la arquitectura Blackwell, de modo que la inferencia evita la sobrecarga de compilacion en tiempo de ejecucion.
 
-Este repositorio no contiene los pesos del VAE original, sino motores TensorRT precompilados a partir del checkpoint `seedvr2_ema_vae_fp16` de Comfy-Org. Los motores están configurados para teselado espacial determinista de 256x256 píxeles, lo que maximiza el uso de la caché L2, minimiza los picos de VRAM y evita errores de memoria insuficiente al procesar vídeo 4K u 8K. Se proporcionan perfiles separados para el codificador (lotes de 53 a 105 fotogramas) y el decodificador (lotes de 21 a 61 fotogramas), lo que permite ajustar el consumo de memoria según la duración del clip.
+La innovacion principal es la especializacion por hardware y por forma de entrada: existen motores separados para encoder y decoder, con dimensiones de lote temporal fijas (21 o 45 frames, o 1 frame para imagen) y tamanos de tile de 512 o 1024 pixeles. Esa especializacion permite que TensorRT aplique optimizaciones estaticas de memoria y planificacion de kernels que no serian posibles con formas dinamicas. No se documentan datos de entrenamiento, regimen de RLHF/DPO ni innovaciones de decodificacion, porque el autor no entrena el modelo.
 
 ## Capacidades
 
-- Codificado de secuencias de vídeo RGB a latentes espacio-temporales de SeedVR2 mediante TensorRT en GPUs Blackwell.
-- Decodificado de latentes espacio-temporales a secuencias de fotogramas RGB.
-- Restauración y superresolución de vídeo de alta resolución (hasta 4K/8K) mediante teselado espacial de 256x256.
-- Procesamiento por lotes temporales configurables: 21-61 fotogramas en decodificación y 53-105 en codificación.
-- Integración con ComfyUI a través de los nodos oficiales de SeedVR2.
-- Inferencia de baja latencia y alto rendimiento gracias a la compilación TensorRT específica para Blackwell.
+- Codificacion y decodificacion latente para upscaling de video con SeedVR2, aceleradas mediante TensorRT.
+- Upscaling de video a resoluciones superiores con procesamiento por tiles de 512 o 1024 pixeles.
+- Procesamiento por lotes temporales de 21 o 45 fotogramas, y modo de fotograma unico para imagen-a-imagen.
+- Integracion directa en ComfyUI mediante los nodos `SeedVR2 Load TensorRT VAE Encoder` y `SeedVR2 Load TensorRT VAE Decoder`.
+- Deteccion automatica de los ficheros `.rtxplan` presentes en las carpetas soportadas, que rellenan los desplegables de frames y tile.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues: es un componente de vision por computador.
 
 ## Casos de uso
 
-- Restauración de vídeos antiguos o degradados: el VAE puede codificar y decodificar secuencias completas de vídeo de baja calidad, preparándolas para su posterior restauración por el modelo de difusión SeedVR2.
-- Upscaling de vídeo a 4K/8K en producción: los motores precompilados permiten procesar vídeos de alta resolución sin agotar la VRAM, gracias al teselado espacial de 256x256 y a los perfiles temporales configurables.
-- Postproducción de vídeo en estudios: integración en pipelines de ComfyUI para mejorar la calidad de material filmado con cámaras de baja resolución o compresión elevada.
-- Archivado y preservación digital: restauración de material de archivo histórico para su conservación en alta resolución.
-- Generación de vídeo a partir de vídeo (video-to-video): el VAE actúa como paso intermedio en flujos de trabajo que transforman un vídeo de entrada en otro con mayor resolución o calidad.
-- Desarrollo de herramientas de edición de vídeo con IA: los motores pueden integrarse en aplicaciones propias mediante TensorRT para ofrecer funcionalidades de mejora de calidad en tiempo real o casi tiempo real.
+- Restauracion y upscaling de metraje de archivo: el motor decoder acelera la reconstruccion de detalle en videos de baja resolucion, y las variantes de tile permiten ajustar el uso de VRAM a la GPU disponible.
+- Postproduccion en ComfyUI: se conectan los nodos cargadores al nodo `SeedVR2 Video Upscaler` para sustituir el VAE estandar por la version TensorRT y reducir el tiempo por clip en flujos ya existentes.
+- Escalado de clips cortos en RTX 5090/5080: con `engine_frames` 45 y tile 1024 se aprovecha el mayor ancho de banda de memoria de Blackwell para lotes temporales largos.
+- Despliegue en GPUs de gama media Blackwell (5060/5050): las variantes de tile 512 y 21 frames reducen la huella de memoria y permiten ejecutar el upscaler en tarjetas con menos VRAM.
+- Procesamiento de imagenes sueltas: la variante de 1 frame sirve para upscaling imagen-a-imagen dentro del mismo pipeline.
+- Pipelines de restauracion automatizada por lotes: al evitar la compilacion de motores en cada arranque, el coste de inicializacion se reduce y el procesamiento por lotes resulta mas predecible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de rendimiento como latencia, throughput o comparativas con otros motores. Se desconocen los datos de VRAM consumida por cada perfil de motor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de PSNR, SSIM, LPIPS ni comparativas de velocidad (FPS) frente al VAE sin TensorRT.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell obligatoria: RTX 5090, RTX 5080, RTX 5070, RTX 5060 o RTX 5050 (Compute Capability sm_100/sm_120). También compatible con GPUs de estación de trabajo y centro de datos basadas en Blackwell.
-- VRAM estimada: no disponible. Los motores están diseñados para minimizar los picos de VRAM mediante teselado espacial, pero no se especifican cifras concretas por perfil.
-- El teselado de 256x256 y los lotes temporales configurables permiten ajustar el consumo de memoria a la GPU disponible.
-- Despliegue: los `.rtxplan` se cargan directamente en TensorRT, y son compatibles con ComfyUI mediante los nodos de SeedVR2.
-- No se dispone de datos de latencia ni throughput.
+- GPU exclusivamente NVIDIA Blackwell con Compute Capability `sm_100` o `sm_120`: RTX 5090, 5080, 5070, 5060, 5050 y equivalentes workstation o de centro de datos. Los planes no son portables a arquitecturas anteriores (Ada, Ampere, Hopper).
+- VRAM estimada: no disponible de forma explicita; depende de la combinacion de `engine_frames` (21/45) y `engine_tile` (512/1024). Las variantes de tile 512 y 21 frames son las de menor huella.
+- Tamano del repositorio de 27,6 GB, que incluye todas las variantes de encoder y decoder; conviene descargar solo los planes necesarios.
+- Despliegue: ComfyUI con el nodo `ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT`; los motores se colocan en `custom_nodes/.../tensorrt_backend/artifacts/` o en `ComfyUI/models/tensorrt/seedvr2/`.
+- Runtime: NVIDIA TensorRT, sujeto a su propia licencia de software; la version de TensorRT, CUDA y driver debe ser compatible con los planes precompilados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han encontrado repositorios equivalentes que ofrezcan motores TensorRT precompilados del VAE de SeedVR2 para Blackwell. Las alternativas serían:
-
-| Modelo | Formato | Arquitectura objetivo | Ventaja | Desventaja |
-|---|---|---|---|---|
-| Este repositorio | `.rtxplan` precompilado | Blackwell (sm_100/sm_120) | Sin compilación necesaria, perfiles optimizados | Solo Blackwell |
-| Comfy-Org/SeedVR2 | Pesos originales (fp16) | Cualquier GPU con soporte | Portabilidad | Requiere compilar TensorRT manualmente |
-| ByteDance-Seed/SeedVR | Pesos originales | Cualquier GPU | Código fuente completo | Requiere configuración y compilación |
+| Modelo | Tipo | Hardware objetivo | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SeedVR2 VAE TensorRT Engine for Blackwell (este) | Planes TensorRT del VAE de SeedVR2 | Blackwell `sm_100`/`sm_120` | `.rtxplan` | Apache-2.0 (runtime TensorRT aparte) | Hugging Face, 0 descargas |
+| Comfy-Org/SeedVR2 | Checkpoint VAE oficial en FP16 | Cualquier GPU compatible con PyTorch | safetensors | Apache-2.0 | Hugging Face |
+| ComfyUI-SeedVR2_VideoUpscaler (NumZ) | Implementacion ComfyUI sin TensorRT | GPUs NVIDIA generales | nodo + safetensors | no disponible en la informacion | GitHub |
+| VRGDG-SeedVR2-TensorRT-Studio | Inspiracion para la arquitectura TensorRT del VAE | no disponible | no disponible | no disponible | GitHub |
 
 ## Limitaciones y advertencias
 
-- Exclusivo para GPUs NVIDIA Blackwell: los motores no funcionarán en arquitecturas anteriores (Ampere, Ada Lovelace, etc.).
-- Los motores están compilados para un tamaño de tesela fijo de 256x256; no se ofrecen perfiles alternativos.
-- El repositorio no incluye documentación sobre el consumo de VRAM por perfil ni métricas de rendimiento.
-- No se proporciona el código fuente de los motores ni los scripts de compilación, solo los planes precompilados.
-- La licencia Apache-2.0 aplica a los motores, pero el modelo SeedVR2 subyacente puede tener términos adicionales; se recomienda revisar la licencia del checkpoint original.
-- El repositorio tiene cero descargas y cero likes, lo que sugiere que no ha sido validado por la comunidad.
-- No hay información sobre el proceso de validación de los motores ni sobre su equivalencia exacta con el VAE original.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling; cualquier evaluacion debe hacerse como componente de vision.
+- Dependencia estricta de hardware: los planes solo funcionan en GPUs Blackwell con `sm_100` o `sm_120`; en otras arquitecturas fallaran o no cargaran.
+- Dependencia de version: los `.rtxplan` estan ligados a versiones concretas de TensorRT, CUDA y driver; una actualizacion incompatible puede invalidar los motores.
+- Formas fijas: los motores estan compilados para combinaciones concretas de frames y tile, sin formas dinamicas; entradas fuera de esas dimensiones requieren otro plan.
+- El runtime TensorRT se rige por la NVIDIA TensorRT Software License Agreement, distinta de la Apache-2.0 del repositorio; conviene revisarla para uso comercial.
+- El autor publica un audit de backdoors con veredictos en su repositorio de cuantizacion; se recomienda consultarlo antes de usar los artefactos en produccion.
+- Repositorio con 0 descargas y 8 likes en el momento de la consulta: ecosistema pequeno y poca validacion externa.
+- Riesgo de alucinacion no aplica; el riesgo relevante es la generacion de detalle artificial en el upscaling, que puede introducir texturas inexistentes en el metraje original.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ussoewwin/SeedVR2-VAE-TenorRT-Engine-for-Blackwell
-- Checkpoint base (Comfy-Org): https://huggingface.co/Comfy-Org/SeedVR2
-- Repositorio oficial de SeedVR (ByteDance): https://github.com/ByteDance-Seed/SeedVR
-- Nodos de ComfyUI para SeedVR2: https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler
-- Tutorial de ComfyUI para SeedVR2: https://docs.comfy.org/tutorials/utility/seedvr2
+- Hugging Face: https://huggingface.co/ussoewwin/SeedVR2-VAE-TenorRT-Engine-for-Blackwell
+- Nodo ComfyUI con soporte TensorRT: https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT
+- Workflow de ejemplo: https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/blob/main/example_workflows/SeedVR2_tensorrt_decode.json
+- SeedVR / SeedVR2 (ByteDance Seed): https://github.com/ByteDance-Seed/SeedVR
+- Checkpoint VAE oficial: https://huggingface.co/Comfy-Org/SeedVR2
+- Implementacion ComfyUI de NumZ: https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler
+- Inspiracion TensorRT: https://github.com/vrgamegirl19/VRGDG-SeedVR2-TensorRT-Studio
+- NVIDIA TensorRT: https://developer.nvidia.com/tensorrt
+- Licencia TensorRT: https://docs.nvidia.com/deeplearning/tensorrt/sla/index.html
+- Audit de backdoors: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/md/backdoor/Backdoor_Audit_Verdicts.md
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

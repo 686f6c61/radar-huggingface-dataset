@@ -2,105 +2,92 @@
 
 ## Resumen
 
-t1-weapon-fp32 es un modelo de vision artificial publicado por ECE-Software en Hugging Face, orientado a la deteccion de armas en imagenes dentro de pipelines de moderacion de contenido. Se distribuye como un unico fichero ONNX en precision FP32 de 12,27 MB, lo que lo situa en la categoria de modelos muy ligeros pensados para ejecutarse en servidor sobre el 100 % de las subidas de una plataforma. La model card lo clasifica como "Tier T1" dentro de una jerarquia propia de moderacion.
+t1-weapon-fp32 es un modelo de deteccion de armas en imagenes publicado por ECE-Software dentro de la coleccion ECE Connect — T1 Models. Se distribuye exclusivamente en formato ONNX FP32, con un tamano de 12,27 MB, y esta pensado para ejecutarse en el servidor de ECE Connect al arrancar, procesando el 100 % de las subidas de imagenes como capa de moderacion automatica. Su funcion declarada es complementaria: segun la model card, captura el 100 % de los fallos de deteccion de armas del nivel T0 durante la verificacion.
 
-El modelo distingue cuatro clases: Gun, explosion, grenade y knife, y aplica un umbral de decision fijado en 0,35. Segun el autor, su funcion dentro del sistema es actuar como capa de verificacion que "captura el 100 % de los fallos de armas de T0", es decir, como segunda pasada sobre imagenes que un modelo de nivel inferior no ha marcado. No se proporcionan datos sobre arquitectura, dataset de entrenamiento ni metricas formales de evaluacion.
+El modelo clasifica cuatro clases de contenido potencialmente peligroso: arma de fuego (Gun), explosion, granada y cuchillo, con un umbral de decision fijado en 0,35. No se trata de un modelo generativo ni de un LLM, sino de un detector de imagenes orientado a produccion con requisitos de latencia baja y despliegue sencillo en CPU mediante ONNX Runtime.
 
-La relevancia practica del modelo radica en su coste de despliegue: al ser un ONNX FP32 de apenas 12 MB, puede ejecutarse en CPU con ONNX Runtime sin GPU dedicada, lo que facilita integrarlo como filtro previo en servicios de subida de contenido. Su licencia Apache 2.0 permite uso comercial sin restricciones conocidas, aunque la ausencia de documentacion tecnica y de evaluacion publicada limita su adopcion en entornos regulados.
+La relevancia de esta ficha es limitada en terminos de documentacion: el autor no publica arquitectura, datos de entrenamiento, benchmarks ni informacion sobre sesgos. La informacion disponible se reduce a metadatos del repositorio, la model card y el fragmento de codigo de uso. Cualquier dato no presente en esa informacion se marca explicitamente como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (estimacion: del orden de 3,07 M si todo el fichero FP32 fuese pesos, a partir de los 12,27 MB declarados) |
-| Longitud de contexto | no aplica (modelo de vision; la entrada es una imagen) |
-| Tipos de cuantizacion | FP32 en formato ONNX; no se documentan otras variantes |
-| Idiomas soportados | no disponible (no aplica a la tarea declarada) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (FP32), fichero `model.onnx` |
+| Parametros totales | no disponible (pesos ONNX de 12,27 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no texto) |
+| Tipos de cuantizacion | FP32 (unica variante publicada en este repo) |
+| Idiomas soportados | no aplica (entrada de imagen); no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (model.onnx) |
 | Modalidad | imagen |
-| Tarea declarada | deteccion de armas (weapon detection) |
+| Tarea | deteccion de armas |
 | Clases | Gun, explosion, grenade, knife |
 | Umbral de decision | 0,35 |
-| Nivel o tier | T1 (jerarquia del autor) |
-| Tamano del fichero | 12,27 MB |
-| Tamano del repositorio | 0,0 GB segun la API de Hugging Face |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
+| Tamano del repositorio | 0,0 GB (pesos de 12,27 MB) |
+| Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-10-03 |
+| Ultima actualizacion | 2026-10-08 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no indica si se trata de una CNN, un transformer de vision, un detector tipo YOLO ni ninguna otra familia concreta, ni especifica resolucion de entrada, normalizacion de pixeles, numero de capas o mecanismo de cabecera. Tampoco se detalla si la salida son logits por clase (clasificacion) o cajas delimitadoras (deteccion de objetos), a pesar de que la tarea se declare como "weapon detection".
+No se ha publicado informacion sobre la arquitectura interna del modelo. La model card no especifica si se trata de un detector de una etapa (familia YOLO u similar), de dos etapas, o de un clasificador de imagen completa; tampoco indica backbone, resolucion de entrada, numero de capas ni tecnica de deteccion (bounding boxes, clasificacion por imagen o segmentacion). El unico dato estructural es el formato de exportacion: un grafo ONNX en precision FP32 de 12,27 MB, compatible con ONNX Runtime y ejecutable con el proveedor de CPU.
 
-Respecto al entrenamiento, no hay datos disponibles sobre el numero de tokens o imagenes, la composicion del dataset, el origen de las anotaciones, ni si se aplicaron tecnicas de ajuste fino, aumento de datos o calibracion de umbrales. La unica afirmacion operativa de la model card es cualitativa: el modelo se ejecuta en servidor sobre el 100 % de las subidas y, en la verificacion del autor, captura el 100 % de los fallos de armas no detectados por el nivel T0. Se trata de una afirmacion del autor sin protocolo de evaluacion publicado, por lo que no debe interpretarse como una metrica reproducible.
+Tampoco hay informacion sobre el dataset de entrenamiento: no se indica numero de imagenes, composicion por clase, procedencia de los datos, tecnicas de aumento ni proceso de validacion. La model card menciona que el modelo captura el 100 % de los fallos de armas del nivel T0 en verificacion, lo que sugiere un pipeline interno de dos niveles (T0 y T1) en el que este modelo actua como segunda barrera, pero no se detalla como se midio esa cifra ni sobre que conjunto de evaluacion.
 
 ## Capacidades
 
-- Clasificacion o deteccion de imagenes en cuatro categorias: arma de fuego (Gun), explosion, granada (grenade) y cuchillo (knife).
-- Moderacion automatica de contenido visual subido por usuarios, con umbral de decision configurable en 0,35.
-- Ejecucion en servidor con ONNX Runtime, segun el ejemplo de uso de la model card, usando el proveedor de ejecucion de CPU (`CPUExecutionProvider`).
-- Inferencia sobre el 100 % de las subidas declaradas por el autor, lo que implica un coste por inferencia bajo y compatible con procesamiento en linea.
-- Uso como capa de verificacion secundaria (T1) sobre los resultados de un modelo de nivel inferior (T0) para reducir falsos negativos en armas.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, generacion de texto, vision multimodal, audio ni procesamiento de lenguaje natural, ya que la modalidad declarada es unicamente imagen.
-- No se documentan capacidades multilingues ni ninguna capacidad especial adicional (modo thinking, salida estructurada, etc.).
+- Deteccion de armas en imagenes con cuatro clases: arma de fuego, explosion, granada y cuchillo.
+- Clasificacion binaria implicita mediante umbral de confianza de 0,35 para decidir si una imagen se marca como peligrosa.
+- Ejecucion en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Integracion como capa de moderacion en servidor: segun la model card, se descarga al arrancar el servidor de ECE Connect y procesa el 100 % de las subidas.
+- Uso complementario a un filtro previo (T0): el autor declara que cubre los fallos de deteccion de armas de ese nivel.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No se declaran capacidades multilingues ni procesamiento de audio o video.
 
 ## Casos de uso
 
-- Moderacion de subidas en redes sociales y foros: el modelo puede insertarse en el pipeline de ingesta de imagenes y evaluar cada fichero antes de publicarlo, aprovechando su tamano de 12,27 MB para ejecutarse en CPU y evitar cuellos de botella en el servicio de subida.
-- Verificacion de falsos negativos de un filtro previo: al estar disenado como tier T1, encaja como segunda pasada sobre las imagenes que un modelo T0 ha dejado pasar, de modo que solo se ejecuta sobre el subconjunto dudoso y reduce el coste total del sistema.
-- Marketplace de articulos de segunda mano: filtrado de anuncios con fotografias de armas, explosivos o cuchillos que infrinjan las politicas de la plataforma, con el umbral 0,35 como punto de partida para derivar a revision humana.
-- Mensajeria y aplicaciones con contenido generado por el usuario: analisis de fotos de perfil, avatares, stickers o imagenes adjuntas antes de que se distribuyan a otros usuarios.
-- Cumplimiento normativo y trazabilidad: generacion de senales de moderacion que alimenten colas de revision humana y registros de auditoria exigidos por normativas de contenido digital, con la ventaja de la licencia Apache 2.0 para despliegues comerciales.
-- Triaje para equipos de confianza y seguridad: priorizacion automatica de la cola de revision, de forma que los casos marcados con mayor confianza se atiendan antes que el resto.
-- Analitica offline sobre repositorios de imagenes ya almacenadas: al ser un modelo pequeno y ejecutable en CPU, permite reescanear catalogos historicos sin aprovisionar GPU.
-- Despliegue en entornos de borde o con recursos limitados: su tamano permite integrarlo en contenedores ligeros o dispositivos con CPU modesta, siempre que se acepte la latencia no documentada.
+- Moderacion de subidas de imagenes en plataformas UGC: el modelo se ejecutaria en el servidor sobre cada imagen recibida, aplicando el umbral de 0,35 para bloquear o encolar para revision humana las que contengan armas, explosivos o cuchillos. Es adecuado por su tamano reducido y su ejecucion en CPU.
+- Segunda barrera tras un filtro rapido (T0): tal como lo describe el autor, se usaria como verificacion de las imagenes que el primer nivel deja pasar, reduciendo falsos negativos en la deteccion de armas.
+- Moderacion en foros y comunidades de compraventa: deteccion de imagenes de armas o explosivos en anuncios clasificados, con envio a revision manual cuando la confianza supere el umbral.
+- Filtrado previo en pipelines de vision por computador de terceros: al ser un grafo ONNX de 12 MB, puede insertarse como etapa de descarte antes de modelos mas costosos, reduciendo el volumen de imagenes que llegan a analisis posteriores.
+- Cumplimiento de politicas de contenido en aplicaciones moviles con backend propio: la inferencia se delega al servidor, de modo que el cliente solo sube la imagen y recibe la decision de moderacion.
+- Monitorizacion de contenido en entornos educativos o corporativos: deteccion de imagenes con armas blancas o de fuego en plataformas internas de intercambio de archivos, con registro de las decisiones para auditoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de precision, recall, F1, mAP ni comparaciones con otros modelos. La unica afirmacion de rendimiento es cualitativa y atribuida al autor: el modelo "captura el 100 % de los fallos de armas de T0 en la verificacion". No se especifica el conjunto de evaluacion, el numero de muestras, la definicion de fallo ni el procedimiento de medida, por lo que no es verificable de forma independiente.
-
-| Metrica | Valor |
-|---|---|
-| Precision / recall / F1 | no disponible |
-| mAP u otras metricas de deteccion | no disponible |
-| Conjunto de evaluacion | no disponible |
-| Afirmacion del autor | captura el 100 % de los fallos de armas de T0 en verificacion (sin protocolo publicado) |
-| Umbral usado | 0,35 |
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica declarada por el autor es cualitativa: el modelo captura el 100 % de los fallos de deteccion de armas del nivel T0 en verificacion, sin especificar el conjunto de evaluacion, el numero de muestras ni la metrica empleada (recall, precision, F1). No se dispone de latencia ni throughput medidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: minima. Los pesos ocupan 12,27 MB en FP32; el consumo real dependera del runtime y del tamano de la imagen de entrada, pero cabe holgadamente en cualquier GPU consumer e incluso en memoria de CPU.
-- GPU recomendadas: no se especifica ninguna. El ejemplo oficial usa `CPUExecutionProvider`, lo que sugiere que la GPU es innecesaria. Cualquier GPU con soporte de ONNX Runtime CUDA (RTX 3060, RTX 4090, A100, H100) puede ejecutarlo, aunque seria sobredimensionado para esta carga.
-- Compatibilidad con GPU consumer: si, y tambien ejecucion en CPU exclusivamente, que es el escenario declarado en la model card.
-- Opciones de despliegue: ONNX Runtime es el runtime documentado, con proveedores de CPU y, previsiblemente, CUDA. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, herramientas orientadas a modelos de lenguaje que no aplican a esta tarea.
-- Latencia y throughput: no disponibles. No se publican mediciones de milisegundos por imagen, imagenes por segundo ni comportamiento bajo carga concurrente.
+- VRAM estimada para inferencia: no aplica en CPU; en GPU, el grafo ONNX FP32 de 12,27 MB ocupa del orden de decenas de MB incluyendo buffers de activacion, aunque el autor no publica cifras.
+- GPU recomendadas: no disponible. El modelo esta disenado para CPUExecutionProvider segun el ejemplo de la model card.
+- Compatibilidad con GPU de consumo: previsiblemente cualquier GPU consumer puede ejecutarlo por su tamano, pero no hay datos publicados de rendimiento.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider documentado); otros runtimes compatibles con ONNX no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de modelos comparables en la informacion proporcionada, y la model card no incluye ninguna comparacion. Existen otras familias de detectores de armas y de moderacion visual de codigo abierto, pero no se han aportado sus parametros, contexto, rendimiento ni condiciones de licencia en esta busqueda, por lo que no se pueden tabular con rigor.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. No se conocen alternativas de deteccion de armas con las que contrastar parametros, contexto, rendimiento o licencia a partir de los datos disponibles.
 
-| Criterio | t1-weapon-fp32 | Alternativas comparables |
-|---|---|---|
-| Parametros | no disponible (estimacion ~3,07 M) | no disponible |
-| Formato | ONNX FP32 | no disponible |
-| Clases | 4 (gun, explosion, grenade, knife) | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Rendimiento publicado | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| t1-weapon-fp32 | no disponible (ONNX de 12,27 MB) | no aplica | apache-2.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion sobre arquitectura, datos de entrenamiento y procedimiento de evaluacion, lo que impide auditar el modelo o reproducir sus resultados.
-- No se han publicado metricas de precision, recall ni falsos positivos; la afirmacion de capturar el 100 % de los fallos de T0 no es verificable.
-- Riesgo de falsos positivos en objetos con forma similar a un arma (utensilios de cocina, herramientas, juguetes, kirpan o replicas), especialmente con un umbral relativamente bajo de 0,35 y sin datos de calibracion.
-- Riesgo de falsos negativos ante clases no cubiertas: el modelo solo contempla cuatro categorias y no detecta otras amenazas (armas blancas distintas del cuchillo, armas improvisadas, etc.).
-- La model card no especifica la resolucion de entrada, la normalizacion de pixeles ni el preprocesado requerido, lo que puede provocar degradacion silenciosa si se integra con supuestos distintos a los del entrenamiento.
-- No se documenta ninguna evaluacion de sesgos por demografia, contexto cultural o tipo de imagen, ni el origen del dataset de entrenamiento.
-- El repositorio registra 0 descargas y 0 likes, sin comunidad que haya validado el modelo, y el tamano reportado por la API (0,0 GB) no coincide con los 12,27 MB declarados en la model card.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el cumplimiento normativo y sobre las decisiones automatizadas tomadas a partir de las salidas del modelo.
-- Para produccion en moderacion de contenido se recomienda encarecidamente acompanarlo de revision humana, dado el impacto de los falsos positivos y negativos en este dominio.
+- Ausencia total de documentacion tecnica: no se publican arquitectura, dataset, metricas ni metodologia de evaluacion, lo que impide auditar el modelo o reproducir sus resultados.
+- La afirmacion de capturar el 100 % de los fallos de T0 no es verificable con la informacion disponible y no debe interpretarse como garantia de recall en produccion.
+- Riesgo de falsos positivos y falsos negativos desconocido: el umbral de 0,35 es fijo y no se documenta su calibracion ni el equilibrio precision/recall resultante.
+- Ambito limitado a cuatro clases (Gun, explosion, grenade, knife); no se cubren otras categorias de contenido peligroso ni armas fuera de esas etiquetas.
+- Sin informacion sobre sesgos: se desconoce el comportamiento del modelo ante distintas condiciones de iluminacion, resolucion, angulos, contextos culturales u objetos que puedan confundirse con armas.
+- Modelo especifico del ecosistema ECE Connect: la model card indica que lo descarga el servidor de ECE Connect al arrancar y que no lo usan el Worker, el Space ni la app movil, por lo que su uso esta pensado para ese despliegue concreto.
+- Licencia apache-2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; la responsabilidad del uso recae en el integrador.
+- Sin datos de latencia ni de comportamiento bajo carga, lo que dificulta planificar su uso en pipelines de alto volumen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ECE-Software/t1-weapon-fp32
-- Fichero de pesos: https://huggingface.co/ECE-Software/t1-weapon-fp32/blob/main/model.onnx
-- No se han encontrado en la busqueda web enlaces relevantes al modelo, al autor ni a documentacion tecnica asociada. Los resultados devueltos corresponden a la Ecole Centrale d'Electronique (ECE), una escuela de ingenieria francesa sin relacion con el modelo.
+- Coleccion ECE Connect — T1 Models: https://huggingface.co/collections/ECE-Software/ece-connect-t1-models-6ac7442819e5aa2b520b0003
+- Repositorio del autor: https://huggingface.co/ECE-Software

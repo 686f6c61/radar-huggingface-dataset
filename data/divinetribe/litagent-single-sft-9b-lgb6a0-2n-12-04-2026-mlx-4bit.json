@@ -50,5 +50,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Unable to resolve chat model with family selection: gpt-4.1",
+      "url": "https://github.com/microsoft/vscode/issues/287081",
+      "snippet": "Jan 12, 2026 · Unable to resolve chat model with family selection: gpt-4.1 #287081 Closed Hein Meling (meling) opened on Jan 12"
+    },
+    {
+      "title": "Cách thanh toán ChatGPT tại Việt Nam: Các phương thức và lưu ý",
+      "url": "https://cellphones.com.vn/sforum/cach-thanh-toan-chatgpt",
+      "snippet": "Nov 26, 2026 · Kiểm tra trạng thái thanh toán Chat GPT sau khi đăng ký Bước 2: Kiểm tra xem giao diện có xuất hiện logo …Read more"
+    }
+  ]
 }

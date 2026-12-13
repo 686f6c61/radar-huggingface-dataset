@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Artemis-Decision-9B-GGUF es la versión cuantizada en formato GGUF del modelo Artemis-Decision-9B, publicado por el usuario mradermacher en Hugging Face. Se trata de una conversión estática de los pesos originales del modelo de la organización turintech, orientada a su despliegue en entornos de inferencia local mediante llama.cpp y herramientas compatibles con GGUF. El modelo cuenta con 8.953.803.264 parámetros (aproximadamente 9B), lo que lo sitúa en la categoría de modelos de tamaño medio aptos para hardware de consumo con las cuantizaciones adecuadas.
+Artemis-Decision-9B es un modelo de lenguaje de aproximadamente 8.950 millones de parámetros (8,95 B) desarrollado por TurinTech y distribuido en formato GGUF por el usuario mradermacher. Se presenta como un modelo especializado en toma de decisiones (etiquetas decision-model, systemone y decision-index), orientado a tareas de razonamiento estructurado y selección entre alternativas, más que a la generación de texto generalista. El repositorio que nos ocupa es una conversión a GGUF del modelo original `turintech/Artemis-Decision-9B`, publicada el 9 de diciembre de 2026.
 
-La relevancia de esta ficha reside en que el repositorio es una conversión de pesos, no un modelo nuevo: reproduce el comportamiento del modelo base Artemis-Decision-9B en múltiples niveles de cuantización (desde Q2_K hasta F16), lo que permite elegir el equilibrio entre calidad y consumo de memoria según el hardware disponible. El repositorio ocupa 81,9 GB, coherente con la inclusión de todos los niveles de cuantización en un único repo.
+La relevancia de esta ficha reside en que permite ejecutar un modelo de casi 9 B en hardware de consumo mediante cuantización, algo imposible con los pesos originales en precisión completa. El autor de la cuantización ofrece un abanico amplio de tipos (desde Q2_K de 4,0 GB hasta f16 de 18,0 GB), lo que facilita el despliegue local con llama.cpp u Ollama. La licencia es CC-BY-NC-4.0, es decir, no permite uso comercial.
 
-No se dispone de información pública en la model card sobre arquitectura interna, datos de entrenamiento, licencia o idiomas soportados más allá de los metadatos de la conversión. La ficha refleja únicamente lo verificable a partir de los datos proporcionados.
+No se dispone de información publicada sobre arquitectura interna, longitud de contexto, datos de entrenamiento ni resultados de benchmarks en la documentación proporcionada; esta ficha lo indica explícitamente en cada apartado afectado en lugar de especular.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, sin confirmar) |
-| Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (modelo base tipo transformer, sin confirmar en la informacion) |
+| Parametros totales | 8.953.803.264 (8,95 B) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | GGUF (repositorio de cuantizaciones); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Artemis-Decision-9B en la documentación proporcionada. Los metadatos de la conversión indican `convert_type: hf`, `quantize_version: 2` y `output_tensor_quantised: 1`, lo que confirma que se partió de pesos en formato Hugging Face (safetensors) y se aplicó la herramienta estándar de cuantización a GGUF. No consta si el modelo base emplea atención estándar, atención lineal, mezcla de expertos u otra variante.
+No se ha publicado información sobre la arquitectura interna del modelo base `turintech/Artemis-Decision-9B` en la documentación disponible. Por el número de parámetros (8,95 B) y la librería declarada (`transformers`), se trata de un modelo denso de escala 9 B, pero no se confirma si emplea atención estándar, atención lineal, mezcla de expertos u otra variante. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de ajuste fino supervisado, RLHF o DPO.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. La etiqueta `conversational` en los metadatos sugiere un ajuste orientado a diálogo, pero no se puede confirmar el proceso de entrenamiento. La única innovación técnica documentada es la propia conversión a GGUF con soporte de múltiples niveles de cuantización, incluida IQ4_XS (importante para hardware con poca memoria).
+El elemento diferencial declarado es su orientación a la toma de decisiones (etiquetas `decision-model`, `systemone` y `decision-index`), lo que sugiere un entrenamiento o ajuste específico para evaluar opciones y emitir una decisión estructurada. No obstante, la model card del repositorio GGUF no aporta detalles técnicos sobre este proceso; la información procede únicamente de las etiquetas del modelo. El repositorio de cuantización emplea la versión 2 del proceso de cuantización de mradermacher y no incluye quants ponderados por imatrix, según indica el propio autor.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` indica que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede servirse a través de infraestructura de inferencia compatible con la API de Hugging Face.
-- Despliegue local: al estar en GGUF, es compatible con llama.cpp, Ollama y otros runners que consumen este formato.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional en inglés (etiqueta `conversational`).
+- Toma de decisiones y selección entre alternativas, según la orientación declarada del modelo (`decision-model`, `decision-index`).
+- Procesamiento de entrada exclusivamente textual (etiqueta `text-only`); no se declaran capacidades de visión ni audio.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que permite servirlo mediante APIs compatibles con el formato de Hugging Face.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo: con las cuantizaciones Q4_K_M o Q5_K_M, el modelo puede ejecutarse en una GPU de consumo con 8-12 GB de VRAM, lo que permite probar el modelo sin infraestructura en la nube.
-- Prototipado de asistentes conversacionales: la orientación `conversational` y el tamaño de ~9B lo hacen adecuado para construir prototipos de chatbot con llama.cpp u Ollama antes de escalar a un modelo mayor.
-- Evaluación comparativa de cuantizaciones: al incluir 12 niveles de cuantización en un mismo repo, permite medir la degradación de calidad entre Q2_K y F16 en una tarea concreta sin descargar modelos distintos.
-- Inferencia en CPU: las variantes Q4_K_S y Q3_K_M son viables en CPU con memoria RAM suficiente, útil para entornos sin GPU dedicada.
-- Integración en pipelines de CI: el tag `endpoints_compatible` facilita montar un endpoint de pruebas para validar flujos de aplicación que consumen un modelo conversacional.
-- Experimentación académica: sirve como modelo de referencia de ~9B para estudiar el efecto de la cuantización en tareas de generación, aunque sin datos de benchmarks publicados no se puede caracterizar su calidad frente a alternativas.
+- Enrutamiento y clasificación de decisiones en pipelines internos: el modelo puede recibir un conjunto de opciones y el contexto de una petición para emitir una selección razonada, aprovechando su ajuste específico a tareas de decisión.
+- Sistemas de soporte a la decisión en investigación: útil para prototipar asistentes que prioricen alternativas (por ejemplo, selección de hipótesis o de configuración experimental) en entornos de laboratorio, dado que la licencia no comercial encaja con uso académico.
+- Evaluación de políticas y reglas en entornos simulados: al ser un modelo de 9 B cuantizable, puede desplegarse en una estación de trabajo para iterar sobre lógicas de decisión sin depender de APIs externas.
+- Filtrado y triaje de tickets o incidencias: clasificación de casos en categorías de actuación mediante generación estructurada, con la ventaja de ejecución local y bajo coste por inferencia.
+- Despliegue en entornos con requisitos de privacidad: al poder ejecutarse íntegramente en local con llama.cpp u Ollama, los datos no salen de la infraestructura del usuario, algo relevante en sectores regulados.
+- Prototipado rápido de asistentes conversacionales en inglés: la variante Q4_K_M (5,8 GB) permite levantar un chatbot funcional en una GPU de consumo para pruebas de concepto.
+- Investigación sobre modelos especializados en decisión: sirve como referencia para comparar el comportamiento de un modelo ajustado a decisiones frente a modelos generalistas del mismo tamaño.
 
 ## Benchmarks y rendimiento
 
@@ -52,43 +54,44 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización, aproximada para ~9B):
-  - F16: ~18 GB
-  - Q8_0: ~9,5 GB
-  - Q6_K: ~7,5 GB
-  - Q5_K_M: ~6,5 GB
-  - Q4_K_M: ~5,5 GB
-  - Q4_K_S: ~5,2 GB
-  - IQ4_XS: ~4,8 GB
-  - Q3_K_M: ~4,5 GB
-  - Q2_K: ~3,5 GB
-- GPU recomendadas: RTX 4090 (24 GB) para F16 o Q8_0; RTX 3090/4080 (16-24 GB) para Q6_K y Q5_K_M; RTX 4060 Ti 16 GB o RTX 3060 12 GB para Q4_K_M y Q5_K_S.
-- Cabe en GPU de consumo: sí, desde Q5_K_M hacia abajo en tarjetas de 8-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF. El tag `endpoints_compatible` sugiere también despliegue vía endpoints de Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (pesos + overhead de contexto, aproximada):
+  - Q2_K (4,0 GB): ~5-6 GB de VRAM.
+  - Q4_K_M (5,8 GB): ~7-8 GB de VRAM.
+  - Q5_K_M (6,6 GB): ~8-9 GB de VRAM.
+  - Q6_K (7,5 GB): ~9-10 GB de VRAM.
+  - Q8_0 (9,6 GB): ~11-12 GB de VRAM.
+  - f16 (18,0 GB): ~20 GB de VRAM.
+- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para cuantizaciones Q4-Q5; RTX 4090 (24 GB) para Q8_0 y f16; A100 o H100 para despliegues concurrentes o contextos largos.
+- Cabe en GPU de consumo: sí, las variantes Q2_K a Q5_K_M en GPU con 8-12 GB de VRAM; Q6_K y Q8_0 en GPU de 16-24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base declara compatibilidad con `transformers` y con endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparación rigurosa. A modo de referencia de categoría (modelos de ~9B en GGUF), se indican alternativas genéricas sin datos de rendimiento verificados:
+No se dispone de datos de benchmarks ni de especificaciones de contexto que permitan una comparación rigurosa con alternativas. Como referencia de categoría (modelos densos de ~9 B en inglés, cuantizables a GGUF), podrían considerarse modelos como Gemma 2 9B o Mistral 7B, pero no se han encontrado en la información proporcionada datos que permitan comparar rendimiento, contexto o calidad con Artemis-Decision-9B.
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
 |---|---|---|---|---|
-| Artemis-Decision-9B-GGUF | ~9B | no disponible | no disponible | GGUF |
-| Modelos ~9B de la familia Llama/Mistral/Qwen | ~7-9B | variable | variable | GGUF/safetensors |
-
-No se puede establecer una comparación de rendimiento con alternativas concretas por falta de datos publicados.
+| Artemis-Decision-9B | 8,95 B | no disponible | cc-by-nc-4.0 | si |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo base (turintech/Artemis-Decision-9B) antes de usarlo en producción.
-- Sin benchmarks publicados: no hay evidencia de calidad frente a alternativas, por lo que no se recomienda su adopción en producción sin una evaluación propia.
-- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento, no se pueden anticipar sesgos.
-- Riesgo de alucinación: inherente a los modelos generativos; sin datos de alineación no se puede estimar su magnitud.
-- Limitaciones de contexto e idioma: no disponibles; se desconoce la ventana de contexto real y los idiomas cubiertos.
-- Degradación por cuantización: las variantes Q2_K y Q3_K pueden degradar notablemente la calidad; para uso serio se recomienda Q4_K_M o superior.
-- Repositorio de conversión: al ser una conversión de terceros (mradermacher), conviene validar que los pesos coinciden con el modelo base oficial.
+- Licencia CC-BY-NC-4.0: prohíbe el uso comercial; cualquier despliegue en producto o servicio de pago requiere autorización expresa del titular.
+- Idiomas: la model card declara únicamente inglés; el rendimiento en castellano no está garantizado ni documentado.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de calibración; en tareas de decisión, una salida errónea puede tener consecuencias operativas, por lo que se recomienda validación humana.
+- Sesgos: no se documentan análisis de sesgo; al ser un modelo entrenado principalmente en inglés, puede arrastrar sesgos culturales y lingüísticos de ese corpus.
+- Especialización: su orientación a decisiones puede hacerlo menos adecuado para generación creativa o tareas generalistas frente a modelos de propósito general del mismo tamaño.
+- Cuantizaciones de baja precisión: Q2_K y Q3_K_M degradan la calidad según advierte el propio autor (Q3_K_M marcado como "lower quality"); para producción se recomienda Q4_K_M o superior.
+- Sin quants ponderados por imatrix: el autor indica que no están disponibles, lo que puede afectar ligeramente a la calidad frente a cuantizaciones ponderadas.
+- Ausencia de datos técnicos: no se conocen contexto máximo, arquitectura ni datos de entrenamiento, lo que dificulta evaluar su idoneidad para contextos largos o dominios específicos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Artemis-Decision-9B-GGUF
 - Modelo base: https://huggingface.co/turintech/Artemis-Decision-9B
+- Página de descargas del autor: https://hf.tst.eu/model#Artemis-Decision-9B-GGUF
+- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests

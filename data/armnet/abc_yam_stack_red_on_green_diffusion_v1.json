@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "armnet/abc_yam_stack_red_on_green_diffusion_v1",
+  "slug": "armnet-abc_yam_stack_red_on_green_diffusion_v1",
+  "author": "armnet",
+  "url": "https://huggingface.co/armnet/abc_yam_stack_red_on_green_diffusion_v1",
+  "created_at": "2026-12-12T21:21:00.000Z",
+  "updated_at": "2026-12-12T21:21:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "mujoco",
+    "diffusion-policy",
+    "behavior-cloning",
+    "dsrl",
+    "simulation",
+    "robotics",
+    "dataset:armnet/abc_yam_stack_red_on_green_sim_scripted_v1",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 410925752,
+  "storage_human": "411 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Stable Diffusion V1 - Wolfram Neural Net Repository",
+      "url": "http://go/v1/AY-rblKv4qI4ax27NAHlur6Jzf1qRKx8YvTniL0WglmkKjSFCo5SrdvVOR7tKQvzLHVxmAinvlWu9qE0Ld7rlXo2MByoYZ3nBiGfZEkivUJeKeNh27AvHMg2-zHeJ8ZxUGTSKyAlJnxROR0SBswecguhY5X3JufnM-slcufs1dsqfAz54zTmCksSjN8yhZGFOCKT9RKpgt-FboW1-pX4wr6mXeyfIttrsT_0lqCHMsdlCKgupD5sdf4NJTBrD0g4i3IEnerfkgs",
+      "snippet": "The authors introduce a progressive training approach to generate high-quality and diverse images using latent diffusion models that gradually refining the images by iteratively optimizing…"
+    }
+  ]
+}

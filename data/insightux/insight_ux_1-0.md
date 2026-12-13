@@ -2,86 +2,93 @@
 
 ## Resumen
 
-InsightUX es un sistema de eye-tracking basado en webcam que convierte cualquier portátil con cámara en una herramienta de investigación de experiencia de usuario (UX). El modelo principal, `gaze_cnn_v4.onnx`, es una red neuronal convolucional binocular con backbone EfficientNet-B0 que estima la dirección de la mirada a partir de dos parches de ojos y la pose de la cabeza. El sistema completo incluye calibración por usuario, validación de precisión y un navegador de escritorio que genera mapas de calor, líneas de tiempo de atención y listas de elementos de página ordenadas por fijación visual.
+InsightUX 1.0 es un sistema de seguimiento ocular (eye-tracking) basado en webcam que convierte un portátil convencional en una herramienta de investigación UX. Lo desarrolla InsightUX y se distribuye como aplicación de escritorio local, no como demo alojada: requiere cámara física, ventana nativa y captura a pantalla completa, por lo que no puede ejecutarse como Hugging Face Space. El modelo publicado en el repositorio es la red neuronal de estimación de mirada que alimenta el sistema.
 
-Desarrollado por InsightUX, el proyecto se distribuye bajo licencia MIT y está diseñado para ejecutarse localmente en Windows, sin necesidad de hardware especializado. Su relevancia actual radica en democratizar la investigación de UX: permite a diseñadores y desarrolladores obtener datos de atención visual sobre sus interfaces con un coste prácticamente nulo, en lugar de depender de equipos de seguimiento ocular profesionales como Tobii. El repositorio incluye el modelo ONNX (0,1 GB), scripts de calibración de 16 puntos, validación de precisión en píxeles y un pipeline de inferencia con mapeo RBF para convertir las predicciones del modelo en coordenadas de pantalla.
+El componente principal es `models/gaze_cnn_v4.onnx`, una CNN binocular de estimación de mirada con backbone EfficientNet-B0 que combina parches de ambos ojos con la pose de la cabeza. Se exporta a ONNX para inferencia en local y se acompaña de un checkpoint PyTorch (`checkpoints/best_model_v4.pt`) para ajuste fino durante la calibración. El sistema completo añade un mapeo RBF de mirada a coordenadas de pantalla, captura de pantalla real del navegador y generación de informes con mapas de calor y líneas temporales de atención.
+
+La relevancia del proyecto está en que sustituye hardware especializado de eye-tracking por una webcam de consumo, con una calibración obligatoria por persona y por configuración (16 puntos, aproximadamente un minuto). El repositorio ocupa 0,5 GB y se publica bajo licencia MIT. La información disponible no detalla el número de parámetros, la longitud de contexto ni los idiomas soportados, ya que no es un modelo de lenguaje sino un clasificador de imagen orientado a una tarea concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN binocular con backbone EfficientNet-B0, entrada dual de parches de ojos + pose de cabeza |
+| Arquitectura | CNN binocular de estimacion de mirada con backbone EfficientNet-B0 (parches de ambos ojos + pose de cabeza) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no texto) |
-| Tipos de cuantizacion | no disponible (formato ONNX, posible FP32/FP16, no especificado) |
-| Idiomas soportados | no disponible (modelo de vision, no procesa lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (exportacion ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (interfaz en ingles; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (.onnx + .onnx.data), checkpoint PyTorch (.pt) |
+| Formato de pesos | ONNX (`gaze_cnn_v4.onnx` + `.onnx.data`) y checkpoint PyTorch (`best_model_v4.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo `gaze_cnn_v4` es una red convolucional binocular que procesa simultáneamente dos parches de ojo (izquierdo y derecho) junto con la pose de la cabeza estimada mediante `solvePnP`. El backbone es EfficientNet-B0, una arquitectura eficiente en cómputo que extrae características visuales de los parches oculares. La salida del modelo son dos ángulos de mirada (yaw y pitch), que posteriormente se mapean a coordenadas de pantalla mediante una función de calibración RBF (Radial Basis Function) personalizada por usuario.
+El modelo es una red convolucional binocular de estimacion de mirada. Usa EfficientNet-B0 como backbone y recibe como entrada parches normalizados de ambos ojos junto con la estimacion de pose de la cabeza; el pipeline de preprocesamiento (`preprocessing/preprocessing_pipeline.py`) se encarga de la normalizacion de parches, la estimacion de pose y la correccion de iluminacion. La salida del modelo se transforma en coordenadas de pantalla mediante un mapeo de calibracion RBF implementado en `core/inference_pipeline.py`.
 
-El entrenamiento se realizó con un dataset propio no especificado en la documentación. El repositorio incluye un script `calibrate.py` que realiza un ajuste fino (*fine-tuning*) del modelo para cada usuario y configuración, usando 16 puntos de calibración y rechazo automático de parpadeos y cambios de iluminación. Este ajuste es esencial porque la geometría ocular, las características de la cámara y el tamaño de pantalla varían entre personas y entornos. El sistema también detecta si la apertura del párpado (que se reduce al mirar hacia abajo) correlaciona mejor con la posición vertical que la salida cruda del modelo, y utiliza la señal más fuerte de las dos.
+No se documentan en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a esta tarea). El flujo de calibracion ajusta finamente el checkpoint PyTorch por persona y configuracion, y el script `calibration/calibrate.py` exporta el modelo resultante a ONNX. La calibracion imprime una lectura de calidad con correlaciones por eje (por ejemplo, `r = +0.995` en horizontal y `r = +0.883` en vertical en el ejemplo de la model card), lo que permite detectar si el modelo no esta viendo un eje concreto.
 
 ## Capacidades
 
-- Estimación de la dirección de la mirada (yaw y pitch) a partir de imágenes de webcam en tiempo real.
-- Mapeo de ángulos de mirada a coordenadas de pantalla mediante calibración RBF personalizada.
-- Generación de mapas de calor de atención visual sobre capturas reales de la página web.
-- Creación de líneas de tiempo de fijación y listas de elementos de página ordenadas por tiempo de atención.
-- Clasificación de regiones de interés (AOI) gruesas: barra de navegación, hero, pie de página, etc.
-- Detección automática de parpadeos y rechazo de muestras con iluminación deficiente durante la calibración.
-- Validación de precisión en píxeles tras la calibración mediante 9 puntos de prueba.
-- Funcionamiento sin hardware especializado: solo requiere una webcam estándar.
+- Estimacion de mirada en tiempo real a partir de imagen de webcam, con seguimiento binocular y correccion por pose de cabeza.
+- Calibracion por persona y por configuracion mediante 16 puntos, con validacion opcional de 9 puntos que reporta el error real en pixeles.
+- Generacion de mapas de calor de atencion superpuestos a capturas reales de la pagina.
+- Linea temporal de permanencia (dwell timeline) y lista ordenada de elementos de la pagina que retuvieron la mirada.
+- Navegador de investigacion integrado con busqueda en Google y carga de URL directa.
+- Integracion con Drishti AI para generacion de informes asistidos, usando la clave `GEMINI_API_KEY` del propio usuario.
+- Captura de pantalla mediante runtimes de Chrome/Microlink incluidos en `screenshots/`.
+- No soporta tool calling, agentes multi-paso ni procesamiento de lenguaje: es un modelo de vision para una tarea acotada.
 
 ## Casos de uso
 
-- **Investigación de UX en páginas web**: un diseñador puede estudiar qué elementos de una landing page captan realmente la atención del usuario, generando mapas de calor y listas de fijación tras una sesión de navegación. El sistema es adecuado porque la precisión del 5-10% del diagonal de pantalla permite distinguir regiones grandes como hero vs. barra lateral.
-- **Pruebas de usabilidad con usuarios reales**: en lugar de un laboratorio con eye-tracker profesional, un equipo de producto puede ejecutar sesiones en el portátil de cada participante, con calibración individual de un minuto, y obtener datos de atención comparables para identificar problemas de jerarquía visual.
-- **Evaluación de diseños alternativos (A/B testing visual)**: se pueden comparar dos versiones de una misma página midiendo qué versión mantiene la mirada del usuario durante más tiempo en los elementos clave, gracias a la línea de tiempo de atención generada automáticamente.
-- **Optimización de accesibilidad**: detectar si los usuarios con dificultades visuales (por ejemplo, baja visión) fijan la mirada en zonas donde el contraste es insuficiente, ayudando a ajustar colores y tamaños de fuente.
-- **Investigación académica en interacción persona-ordenador**: estudiantes e investigadores pueden recopilar datos de eye-tracking a escala sin presupuesto para hardware caro, usando el pipeline de calibración y validación incluido.
-- **Mejora de dashboards y herramientas de análisis**: los equipos de producto pueden integrar el modelo en sus propias aplicaciones de escritorio para monitorizar la atención del usuario durante el uso de software complejo, identificando funciones que pasan desapercibidas.
+- Investigacion UX en equipos pequenos: un disenador puede abrir una pagina en el navegador de InsightUX, calibrar y obtener un mapa de calor real de donde mira un usuario, sin contratar servicios de eye-tracking.
+- Test de usabilidad presencial: durante una sesion moderada, el investigador lanza la captura con la tecla S y obtiene al pulsar E un informe con mapa de calor, timeline y ranking de elementos, lo que reduce el trabajo de analisis posterior.
+- Evaluacion de jerarquia visual de landing pages: el ranking de elementos que retuvieron la mirada permite comprobar si el CTA principal o el titular captan atencion antes que el resto de bloques.
+- Comparativa A/B de disenos: al ejecutar sesiones separadas sobre dos variantes de una misma pagina y comparar mapas de calor y tiempos de permanencia, se obtiene evidencia cuantitativa de que version concentra mejor la atencion.
+- Docencia e investigacion academica: al ser local, con licencia MIT y sin hardware especializado, encaja en laboratorios con presupuesto limitado que necesiten recoger datos de atencion visual de forma reproducible.
+- Analisis de legibilidad y densidad de contenido: la timeline de permanencia ayuda a detectar zonas de la pagina donde la mirada se dispersa o se detiene demasiado, senal de confusion o de exceso de texto.
+- Prototipado interno de producto: equipos que iteran sobre wireframes o prototipos web pueden validar rapidamente si los elementos clave reciben atencion antes de pasar a pruebas con usuarios reales a mayor escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (como MMLU, HumanEval o ImageNet) porque se trata de un modelo de estimación de mirada, no de lenguaje o clasificación genérica. El autor proporciona datos de rendimiento cualitativos y cuantitativos en la documentación:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Valor |
-|---|---|
-| Correlacion horizontal (yaw vs screen-X) | r = +0.995 |
-| Correlacion vertical (pitch vs screen-Y) | r = +0.883 |
-| Error medio tras buena calibracion | 5-10% del diagonal de pantalla |
-| Precision vertical | Tipicamente peor que la horizontal (oclusion del iris por el parpado) |
-
-Estos valores son reportados por el autor en la model card y corresponden a una sesión de calibración típica, no a un benchmark controlado. No hay comparaciones con otros modelos de eye-tracking en la informacion disponible.
+La unica metrica de rendimiento documentada es la calidad de calibracion por eje que imprime `calibration/calibrate.py`, con valores de ejemplo (`r = +0.995` horizontal, `r = +0.883` vertical) que no constituyen un benchmark comparable entre modelos.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible, pero el modelo ONNX pesa 0,1 GB, por lo que es razonable asumir que cabe en cualquier GPU moderna (incluso integradas) o en CPU.
-- **GPU recomendada**: no especificada. Dado el tamaño del modelo, una GPU de gama media (GTX 1660 o superior) o incluso CPU deberian ser suficientes para inferencia en tiempo real.
-- **Compatibilidad con GPU de consumo**: sí, cualquier portatil con webcam y Windows deberia poder ejecutarlo. No se requieren GPU profesionales.
-- **Opciones de despliegue**: la aplicacion se ejecuta como app de escritorio local con pywebview (WebView2). El modelo ONNX puede integrarse en otros proyectos mediante el runtime ONNX, aunque el pipeline de calibracion y mapeo RBF es parte del repositorio.
-- **Latencia y throughput**: no se especifican. Se asume tiempo real (30 fps) dado el diseño para uso interactivo, pero no hay datos confirmados.
+- Entorno: Windows obligatorio (usa WebView2 mediante el backend WinForms de pywebview) y Python 3.11 exacto, porque la API legacy de face-mesh de mediapipe que usa el proyecto no existe en Python 3.12 o superior.
+- Webcam funcional y captura a pantalla completa; el sistema no funciona en servidores ni en entornos sin camara fisica.
+- VRAM estimada: no disponible. El backbone es EfficientNet-B0 y el repositorio completo ocupa 0,5 GB, por lo que la inferencia ONNX es ligera, pero no se publican cifras de VRAM ni de latencia.
+- GPU recomendadas: no disponible. No se documenta si la inferencia se ejecuta en CPU o GPU, ni que proveedor de ejecucion ONNX se usa en produccion.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del backbone, pero no se confirma en la informacion disponible.
+- Opciones de despliegue: aplicacion de escritorio local con ONNX Runtime; se incluye un instalador de Windows (`insightux-setup-2.0.0-updated.exe`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Dependencias criticas: `pywebview==4.4.1` y `pythonnet==3.0.3` fijadas deliberadamente; versiones mas nuevas congelan la ventana y llenan la consola con errores `AccessibilityObject.Bounds.Empty.Empty.Empty.Empty...`. El binario de Playwright se instala aparte con `python -m playwright install chromium`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Existen sistemas comerciales como Tobii Pro o soluciones academicas como GazeCapture, pero no hay datos publicos que permitan una comparacion directa con InsightUX en terminos de arquitectura, rendimiento o licencia. Por tanto, esta seccion se declara como no disponible.
+No disponible. La informacion proporcionada no incluye modelos comparables de estimacion de mirada por webcam, ni datos de rendimiento que permitan establecer una comparacion rigurosa con alternativas como las soluciones comerciales de eye-tracking o librerias genericas de face-mesh.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| InsightUX 1.0 | no disponible | no aplica | no disponible | MIT | Hugging Face + instalador Windows |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Solo Windows**: la aplicacion depende de pywebview con backend WinForms y WebView2; otras plataformas no estan probadas y probablemente no funcionen sin modificaciones.
-- **Python 3.11 obligatorio**: el proyecto usa la API legacy de face-mesh de mediapipe que no existe en Python 3.12 o superior. Es necesario crear un entorno virtual con esa version exacta.
-- **Precision limitada**: el error medio de 5-10% del diagonal de pantalla es suficiente para regiones grandes (AOI) pero no para analisis a nivel de palabra o linea de texto.
-- **Sensibilidad al movimiento de cabeza**: la calibracion asume una postura relativamente estable; movimientos bruscos durante la sesion degradan la precision.
-- **Sin correccion de distorsion de lente**: `solvePnP` asume cero distorsion, lo que introduce errores cerca de los bordes del frame.
-- **Calibracion por persona y por setup**: no se puede reutilizar la calibracion de otra persona ni tras cambios de iluminacion, posicion o camara.
-- **Riesgo de sesgos**: no se mencionan sesgos especificos, pero al ser un modelo de vision entrenado probablemente con datos de un grupo demografico limitado, podria tener menor precision con ciertos tipos de ojos, tonos de piel o condiciones de iluminacion no representadas en el entrenamiento.
-- **Licencia MIT**: permite uso comercial, pero el autor no ofrece garantias ni soporte. El usuario es responsable de verificar la idoneidad para su caso.
+- La calibracion es obligatoria, por persona y por configuracion: no se puede copiar de otro usuario, y hay que repetirla si cambian la iluminacion, la postura o la posicion de la camara.
+- Si la correlacion por eje es baja, la propia herramienta advierte de que el modelo no esta viendo ese eje y que recalibrar no lo soluciona; la precision vertical puede ser notablemente peor que la horizontal.
+- Dependencia fuerte de Windows y Python 3.11: no hay soporte documentado para macOS, Linux ni versiones recientes de Python.
+- Requiere webcam, ventana nativa y captura a pantalla completa; no es desplegable como servicio alojado ni como Hugging Face Space.
+- El proyecto depende de la API legacy de face-mesh de mediapipe, lo que limita su mantenimiento a largo plazo si esa API desaparece.
+- Drishti AI necesita una `GEMINI_API_KEY` propia del usuario; no se incluye ninguna clave con InsightUX.
+- La model card esta redactada en ingles y no documenta sesgos demograficos, robustez frente a gafas, tonos de piel o condiciones de iluminacion adversas.
+- No se documentan riesgos de alucinacion porque el modelo no genera lenguaje; los informes asistidos por IA dependen de un modelo externo (Gemini) y heredan sus limitaciones.
+- Licencia MIT: permite uso comercial, pero conviene revisar las licencias de las dependencias (mediapipe, pywebview, Playwright, OpenCV) antes de distribuirlo en producto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/InsightUX/Insight_UX_1.0
-- No se proporcionan otros enlaces (papers, blogs, repos externos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/InsightUX/Insight_UX_1.0
+- Instalador de Windows (InsightUX 2.0.0): https://huggingface.co/InsightUX/Insight_UX_1.0/resolve/main/packaging/dist_installer/insightux-setup-2.0.0-updated.exe
+- Repositorio para clonar (segun la model card): https://huggingface.co/<your-username>/insightux
+- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos publicas.

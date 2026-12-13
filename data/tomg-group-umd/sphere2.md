@@ -2,90 +2,79 @@
 
 ## Resumen
 
-Sphere2 es un checkpoint publicado en Hugging Face por tomg-group-umd, la organización del laboratorio de Tom Goldstein en la Universidad de Maryland (College Park). El repositorio se creó y actualizó el 4 de octubre de 2026, acumula 0 descargas y 0 likes, y su model card se limita a la declaración `license: mit`, sin descripción, ejemplos ni instrucciones de uso. En la fecha de esta ficha, la documentación publicada por el autor es prácticamente inexistente.
+Sphere Encoder 2 (Sphere2) es un autoencoder independiente para generación de imágenes desarrollado por el grupo TOMG de la Universidad de Maryland (tomg-group-umd). A diferencia de los modelos de difusión convencionales, genera imágenes decodificando puntos aleatorios muestreados de una esfera latente de alta dimensión, lo que elimina la necesidad de un proceso iterativo de eliminación de ruido y permite generación en pocos pasos.
 
-El nombre del repositorio coincide con el paper "Sphere Encoder 2" (arXiv:2610.02208v1), que describe checkpoints denominados "Sphere2-B" y evalúa la alineación de las estadísticas de características de las muestras generadas con las de imágenes reales mediante la métrica FDr, además de emplear una pérdida denominada `L_FD-lite`. Todo ello apunta a un modelo generativo de imágenes basado en un encoder sobre un espacio latente esférico, pero la información disponible no permite confirmar arquitectura, número de parámetros, datos de entrenamiento ni el resto de especificaciones habituales.
+El modelo se publica en dos escalas (Sphere2-B y Sphere2-L) y en cuatro variantes de resolución y dataset: Oxford Flowers e ImageNet, a 256 px y 512 px. Además de los checkpoints, el repositorio incluye las estadísticas de referencia FDr⁶ y los ficheros JSON de los datasets empleados por el código oficial, lo que facilita la reproducibilidad de la evaluación.
 
-La relevancia del modelo, en el momento de redactar esta ficha, es principalmente potencial: procede de un laboratorio con producción previa en modelos abiertos para estudios de leyes de escala (la familia Gemstone, con modelos de 50M a 2B parámetros) y se distribuye bajo licencia MIT, lo que elimina las restricciones de uso comercial típicas de los generadores de imágenes más conocidos. Sin model card ni resultados publicados, cualquier evaluación seria exige descargar los pesos y reproducir el benchmark FDr por cuenta propia.
+Su relevancia radica en que propone una alternativa arquitectónica a los modelos generativos dominantes: un autoencoder puro con decodificación de pocos pasos desde un espacio latente esférico. La licencia MIT y la disponibilidad de código y checkpoints lo hacen atractivo para investigación y experimentación, aunque el repositorio no documenta especificaciones técnicas detalladas en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paper asociado, "Sphere Encoder 2", sugiere un encoder generativo sobre espacio latente esferico; sin confirmar en la informacion proporcionada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible (el paper trabaja con generacion de imagenes, no con secuencias de texto) |
+| Arquitectura | Autoencoder con decodificacion desde esfera latente de alta dimension (sphere-encoder-2) |
+| Parametros totales | no disponible (dos escalas: Sphere2-B y Sphere2-L) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de generacion de imagenes) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (checkpoints en carpetas `experiments`, con `cfg.json` por modelo) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no permite describir la arquitectura con detalle. El unico material tecnico localizado es el paper "Sphere Encoder 2" (arXiv:2610.02208v1), que menciona checkpoints de la familia "Sphere2-B" y una perdida `L_FD-lite` cuyo efecto es alinear las estadisticas de caracteristicas de las muestras generadas con las de imagenes reales. El paper indica que se liberan checkpoints entrenados con y sin `L_FD-lite` para que terceros puedan medir FDr, y senala que las generaciones con y sin esa perdida son visualmente indistinguibles. No se especifican en la informacion proporcionada el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o similares.
+Sphere Encoder 2 se define como un autoencoder independiente que genera imágenes decodificando puntos aleatorios de una esfera latente de alta dimensión. La model card no detalla la arquitectura interna (número de capas, dimensión latente, tipo de bloques del encoder o del decoder), por lo que esa información no está disponible en la documentación proporcionada.
 
-Tampoco hay datos sobre innovaciones adicionales (decodificacion especulativa, atencion lineal, destilacion u otras). El contexto del laboratorio incluye investigacion en seguridad y privacidad de IA, sesgo algoritmico y fundamentos de machine learning, asi como la familia de modelos Gemstone para leyes de escala (50M a 2B parametros, 11 anchuras de 256 a 3072 y 18 profundidades de 3 a 80), pero no hay evidencia de que Sphere2 reutilice esa arquitectura.
+El entrenamiento se realizó sobre dos datasets: ILSVRC/imagenet-1k y Voxel51/OxfordFlowers102, en resoluciones de 256 px y 512 px. Existen variantes entrenadas con la pérdida FD-lite (sección B.1 del paper), identificadas con el superíndice †, disponibles solo para ImageNet a 256 px y 512 px. El repositorio incluye estadísticas de referencia FDr⁶ para ambos datasets y resoluciones, lo que sugiere que la evaluación se basa en métricas de distribución de características. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes: es la unica capacidad que la informacion disponible permite inferir, a partir de la referencia a FDr y a la comparacion con estadisticas de imagenes reales en el paper asociado.
-- Generacion de texto: no disponible, sin evidencia en la informacion proporcionada.
-- Razonamiento, codigo y matematicas: no disponible, sin evidencia en la informacion proporcionada.
-- Tool calling / function calling: no disponible, sin evidencia en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible, sin evidencia en la informacion proporcionada.
-- Capacidades multilingues: no disponible, sin evidencia en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponible. Existen checkpoints "Sphere2-B" entrenados con y sin la perdida `L_FD-lite`, segun el paper, lo que constituye una variante de entrenamiento, no una capacidad adicional confirmada.
+- Generación de imágenes incondicional a partir de ruido latente esférico, en resoluciones de 256 px y 512 px.
+- Generación en pocos pasos (few-step generation), según la etiqueta del modelo.
+- Entrenamiento y evaluación específicos para dos dominios: flores (Oxford Flowers) e imágenes naturales (ImageNet).
+- Dos escalas de modelo (B y L) que permiten ajustar el equilibrio entre calidad y coste computacional.
+- Variantes con pérdida FD-lite para ImageNet, orientadas a mejorar la fidelidad de la distribución generada.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, texto, visión descriptiva ni audio.
 
 ## Casos de uso
 
-Advertencia previa: al no existir model card ni benchmarks publicados, los casos de uso siguientes son hipotesis razonadas a partir de la naturaleza aparentemente generativa de imagenes del modelo. Deben validarse con la descarga y evaluacion de los pesos antes de llevarlos a produccion.
-
-- Generacion de imagenes sinteticas para aumento de datos: si el modelo produce muestras cuya estadistica de caracteristicas se alinea con la de imagenes reales, puede emplearse para ampliar datasets de entrenamiento en dominios con pocos ejemplos etiquetados, midiendo la ganancia con la metrica FDr del propio paper.
-- Investigacion en leyes de escala y dinamica de entrenamiento: el laboratorio publica checkpoints con y sin `L_FD-lite`, lo que permite aislar el efecto de esa perdida en un mismo punto de entrenamiento y estudiar su impacto en la distribucion de caracteristicas.
-- Edicion y sintesis de imagenes en entornos de investigacion academica: la licencia MIT facilita el uso en proyectos financiados con fondos publicos sin negociar licencias comerciales restrictivas, a diferencia de otros generadores de imagenes.
-- Prototipado de pipelines generativos con requisitos de licencia laxa: equipos que necesiten integrar un generador de imagenes en un producto y no puedan asumir licencias no comerciales pueden evaluar este checkpoint como candidato, siempre que la evaluacion de calidad sea satisfactoria.
-- Benchmarking de metricas de similitud distribucional: dado que el paper se apoya en FDr, el modelo sirve como sujeto de prueba para comparar metricas de distancia entre distribuciones de caracteristicas (FDr frente a FID y variantes).
-- Reproducibilidad de resultados academicos: permite a otros grupos replicar las comparaciones del paper "Sphere Encoder 2" con los mismos checkpoints liberados por los autores.
-- Analisis de sesgos y seguridad en modelos generativos: el laboratorio trabaja en sesgo algoritmico y seguridad, y los pesos abiertos permiten auditar sesgos de representacion en las muestras generadas.
+- Investigación en modelos generativos no basados en difusión: sirve como referencia reproducible para comparar autoencoders con espacio latente esférico frente a modelos de difusión y flow matching, usando los checkpoints y las estadísticas FDr⁶ incluidos.
+- Generación rápida de imágenes sintéticas: al decodificar directamente desde puntos aleatorios de la esfera latente, permite obtener muestras en pocos pasos, adecuado para prototipado visual y experimentos de generación masiva.
+- Aumento de datos para clasificación de flores: las variantes entrenadas en Oxford Flowers a 256 px y 512 px pueden generar imágenes sintéticas de flores para ampliar datasets de entrenamiento en tareas de clasificación fine-grained.
+- Evaluación de métricas de distribución: el repositorio incluye estadísticas FDr⁶ de referencia, lo que permite reproducir y auditar la evaluación de modelos generativos en ImageNet y Flowers sin recalcular las referencias.
+- Reproducción de experimentos académicos: los ficheros `train.json`, `val.json` y `folder_to_id_to_label.json` facilitan replicar los pipelines de entrenamiento y evaluación del paper.
+- Base para fine-tuning en dominios acotados: al ser un autoencoder con licencia MIT, puede adaptarse a otros datasets de imágenes de resolución media para experimentos de investigación aplicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El paper asociado menciona el uso de la metrica FDr y la comparacion visual entre generaciones con y sin `L_FD-lite` (descritas como visualmente indistinguibles), pero no se proporcionan valores numericos en la informacion disponible. No se dispone de datos de MMLU, HumanEval, GSM8K ni de metricas generativas estandar (FID, FDr, IS) con cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el numero de parametros ni el tipo de arquitectura no es posible estimar requisitos de memoria.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible. El laboratorio ha publicado previamente modelos de hasta 2B parametros (familia Gemstone), pero no hay evidencia de que Sphere2 pertenezca a esa familia ni de su tamano.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible. Estas herramientas estan orientadas a modelos de lenguaje; un generador de imagenes requeriria un runtime distinto, no especificado por el autor.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 35,8 GB e incluye todos los checkpoints, estadísticas y JSON de los datasets, no el peso de un único modelo.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; depende del tamaño de cada checkpoint (B o L) y de la resolución (256 px o 512 px), datos no desglosados en la model card.
+- Opciones de despliegue: el uso oficial se realiza mediante el repositorio de código (https://github.com/kaiyuyue/sphere2), descargando los checkpoints con `hf download` a `workspace/experiments` y ejecutando los scripts de muestreo (por ejemplo, `scripts/sample_imagenet.sh`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Evaluacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sphere2 (tomg-group-umd) | no disponible | no disponible | FDr (sin cifras publicadas en la informacion disponible) | MIT | Pesos en Hugging Face, sin model card |
-| Familia Gemstone (mismo laboratorio) | 50M a 2B | no disponible | Leyes de escala | no disponible en la informacion proporcionada | Hugging Face |
-| Generadores de imagenes con evaluacion FDr (p. ej. familia StyleGAN) | no disponible | no disponible | FDr / FID | habitualmente licencias no comerciales para pesos preentrenados | Publicos |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa fiable con alternativas concretas. La comparacion con la familia Gemstone solo es valida como referencia del mismo autor, no como equivalente funcional.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoría (autoencoders generativos con espacio latente esférico).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion de uso, limitaciones, datos de entrenamiento ni procedencia del dataset, lo que impide evaluar riesgos de sesgo y de memorizacion de datos de entrenamiento.
-- Sesgos conocidos: no disponible. Al desconocerse la composicion del dataset, no puede descartarse sesgo de representacion en las muestras generadas.
-- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje; en generacion de imagenes el riesgo equivalente es la produccion de contenido plausible pero falso o no fotorrealista, cuya tasa no esta documentada.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: la licencia MIT es permisiva y permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de copyright y la licencia. Es una ventaja frente a generadores con pesos bajo licencias no comerciales.
-- Caveat para produccion: el repositorio presenta 0 descargas y 0 likes y fue creado y actualizado el mismo dia, sin senales de validacion por parte de la comunidad. El paper asociado indica que las variantes con y sin `L_FD-lite` son visualmente indistinguibles, lo que cuestiona el beneficio practico de esa perdida en terminos de calidad percibida.
-- Trazabilidad: la informacion disponible no confirma que el checkpoint del repositorio corresponda exactamente a los modelos "Sphere2-B" descritos en el paper, ni que version o tamano se ha subido.
+- La model card no documenta sesgos conocidos; al entrenarse en ImageNet y Oxford Flowers, es previsible que herede los sesgos de esos datasets, aunque no se cuantifican en la información disponible.
+- Riesgo de alucinación no aplica en el sentido de texto, pero sí existe riesgo de generar imágenes poco fieles o artefactos, especialmente en dominios distintos a los de entrenamiento.
+- El modelo está entrenado únicamente en dos datasets y dos resoluciones (256 px y 512 px); no se documenta soporte para otros dominios, idiomas ni tareas multimodales.
+- No se detallan los parámetros totales ni los requisitos de memoria, lo que dificulta planificar el despliegue en producción.
+- La licencia MIT permite uso comercial, pero el usuario debe verificar las licencias de los datasets de entrenamiento (ImageNet y Oxford Flowers) si utiliza el modelo en contextos comerciales.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es todavía muy limitada.
+- No se documentan procesos de alineación, filtrado de seguridad ni moderación de contenido generado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tomg-group-umd/sphere2
-- Paper "Sphere Encoder 2": https://arxiv.org/html/2610.02208v1
-- Colecciones del autor en Hugging Face: https://huggingface.co/tomg-group-umd/collections
-- Publicaciones del autor en Hugging Face: https://huggingface.co/tomg-group-umd/papers
-- Organizacion en GitHub: https://github.com/tomg-group-umd
-- Pagina del grupo de investigacion: https://www.cs.umd.edu/~tomg/group/
+- Hugging Face: https://huggingface.co/tomg-group-umd/sphere2
+- Paper: https://arxiv.org/abs/2610.02208
+- Código: https://github.com/kaiyuyue/sphere2
+- Dataset ImageNet: https://huggingface.co/datasets/ILSVRC/imagenet-1k
+- Dataset Oxford Flowers: https://huggingface.co/datasets/Voxel51/OxfordFlowers102

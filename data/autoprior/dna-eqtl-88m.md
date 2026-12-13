@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Autoprior/dna-eqtl-88m es un conjunto controlado de modelos compactos de genómica reguladora de largo alcance desarrollado por la organización Autoprior. Los modelos, con paridad de parámetros en el tronco de entre 83M y 88M (aproximadamente 90,1M incluyendo la cabeza de predicción), se evalúan sobre el Long-Range Benchmark (LRB) en tres tareas: expresión de ARN bulk a 98kb, priorización causal de variantes eQTL a 32kb e inicio de transcripción CAGE a 98kb-131kb. La relevancia del trabajo radica en que demuestra que arquitecturas recurrentes compactas pueden superar a modelos mucho mayores como Nucleotide Transformer v2 (500M) en tareas reguladoras de largo alcance.
+Autoprior/dna-eqtl-88m es un modelo compacto de genómica reguladora de largo alcance desarrollado por la organización Autoprior, diseñado para tareas de predicción de expresión génica y priorización de variantes eQTL causales sobre secuencias de ADN. Forma parte de una suite controlada de modelos ("Long-Range Benchmark", LRB) con paridad de parámetros en el tronco de aproximadamente 83-88 millones, y se distribuye bajo licencia Apache 2.0 en formato safetensors con un tamaño de repositorio de 1,1 GB.
 
-El modelo se distribuye como una suite con tres variantes de tronco: Unshared-88M (control no recurrente estándar), Loop-88M (pasadas de refinamiento recurrentes con pesos compartidos, ajustables en tiempo de test entre K=1 y K=6 sin parámetros adicionales) y Draft-Verify-88M (codificador rápido con cabeza de verificación de refinamiento). Todas las variantes mantienen una cuarentena estricta de cromosomas (chr8, chr9, chr10 y chr11 excluidos de preentrenamiento, ajuste fino y selección de modelo), lo que refuerza la validez de las métricas reportadas.
+El modelo aborda un problema clásico de la genómica computacional: capturar dependencias reguladoras a larga distancia en el genoma sin incurrir en el coste computacional de modelos de mayor tamaño como Nucleotide Transformer v2 (500M). Según la model card, sus variantes alcanzan un R² ponderado por varianza de 0,5919 en expresión Bulk RNA a 98 kb (frente a 0,56-0,57 de NT-v2 500M) y un AUROC de 0,7369 en priorización de eQTL causales a 32 kb, con ventanas de contexto que van de 32 kb a 131 kb.
 
-La propuesta encaja en la línea de investigación de modelos de ADN de contexto largo, donde el coste computacional y la interpretabilidad son críticos. Frente a aproximaciones de mayor tamaño, el modelo apuesta por escalado en tiempo de test mediante pasadas recurrentes, logrando ganancias de hasta +9,67 pp en R² sin añadir pesos.
+La relevancia actual del modelo reside en su estrategia de escalado en tiempo de test sin parámetros adicionales (pasadas recurrentes K ajustables) y en su protocolo de cuarentena cromosómica estricta (chr8-chr11 excluidos de preentrenamiento, ajuste fino y selección), lo que refuerza la validez de sus métricas de generalización. No obstante, se trata de un modelo de nicho con escasa tracción en la comunidad (15 descargas, 0 likes en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de contexto largo con tronco recurrente opcional (variantes Loop y Draft-Verify); control no recurrente (Unshared) |
-| Parametros totales | ~83M-88M en el tronco; ~90,1M con cabeza de predicción |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32kb (eQTL), 98kb (ARN bulk y CAGE), 131kb (CAGE) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de secuencias genómicas, no de lenguaje natural) |
+| Arquitectura | Transformer de largo alcance con variantes recurrentes (Loop), draft-verify y difusión de bucle (Diff-Loop); tronco compartido con cabeza específica por tarea |
+| Parametros totales | ~88M en tronco (~90,1M con cabeza eQTL; 97,1M en la variante Diff-Loop-88M K=4) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32 kb (eQTL), 98 kb (Bulk RNA y CAGE), hasta 131 kb (CAGE) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo de secuencias de ADN, no de lenguaje natural) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La suite se basa en un tronco transformer de contexto largo con paridad de parámetros controlada (~88M en el tronco, ~90,1M con cabeza). La innovación principal es la incorporación de pasadas recurrentes de refinamiento con pesos compartidos (variante Loop), que pueden ajustarse en tiempo de test entre K=1 y K=6 sin añadir parámetros, y la variante Draft-Verify, que combina un codificador rápido con una cabeza de verificación de refinamiento. El control Unshared-88M es un tronco no recurrente estándar entrenado con los mismos presupuestos de tokens y tracks, lo que permite aislar el efecto de la recurrencia.
+El modelo se construye sobre un tronco transformer de largo alcance con paridad de parámetros controlada entre tres variantes: Unshared-88M (control no recurrente), Loop-88M (pasadas de refinamiento con pesos compartidos, K=1..6 ajustable en inferencia sin parámetros extra) y Draft-Verify-88M (codificador rápido emparejado con una cabeza de verificación de refinamiento). La variante Diff-Loop-88M añade un mecanismo de difusión de bucle. Todas las variantes comparten presupuestos de tokens y pistas (tracks) idénticos para permitir comparaciones limpias.
 
-El preentrenamiento se realizó de forma progresiva y sistemática: desde cero (0 preentrenamiento), pasando por 3B pares de bases de conservación evolutiva, 3B bp más 12 tracks de cromatina, 12B bp más 32 tracks de cromatina (v3), hasta 18B bp con phyloP. La cuarentena de cromosomas chr8-11 se mantiene estrictamente en todas las fases, incluyendo el ajuste fino y la selección de modelo. No se menciona en la información disponible el uso de RLHF, DPO ni decodificación especulativa.
+El preentrenamiento se escaló de forma sistemática en cuatro fases: desde cero (0 preentrenamiento), a 3B pares de bases con conservación evolutiva, a 3B pb más 12 pistas de cromatina, a 12B pb más 32 pistas de cromatina (v3) y finalmente a 18B pb con puntuaciones phyloP. La cuarentena cromosómica es estricta: chr8, chr9, chr10 y chr11 quedan excluidos de todas las fases (preentrenamiento, ajuste fino y selección de modelo), con tamaños de evaluación de n=990 para Bulk RNA 98 kb en chr8, chr9+chr10 para eQTL 32 kb y n=1.922 para CAGE 98 kb en chr8. No se especifica en la información disponible si se emplearon RLHF, DPO u otras técnicas de alineación.
 
 ## Capacidades
 
-- Predicción de expresión de ARN bulk a partir de contexto genómico de 98kb.
-- Priorización causal de variantes eQTL a 32kb (clasificación binaria mediante AUROC).
-- Predicción de inicio de transcripción CAGE a 98kb-131kb.
-- Escalado en tiempo de test mediante pasadas recurrentes (K ajustable) sin parámetros adicionales.
-- Refinamiento iterativo con pesos compartidos (Loop) y verificación draft-verify.
-- Integración de señales de conservación evolutiva (phyloP) y tracks de cromatina (12 y 32 tracks).
-- No se reporta soporte de tool calling, agentes, multilingüismo ni modos de razonamiento explícito.
+- Predicción de expresión génica Bulk RNA a partir de secuencias de ADN de 98 kb de contexto.
+- Priorización de variantes eQTL causales en ventanas de 32 kb (clasificación binaria con AUROC).
+- Predicción de iniciación de transcripción CAGE en contextos de 98 kb a 131 kb.
+- Modelado de dependencias reguladoras de largo alcance gracias a las ventanas de contexto extendidas.
+- Escalado en tiempo de test mediante pasadas recurrentes (K=1..6) sin pesos adicionales.
+- Integración de pistas de cromatina (12 o 32 tracks) y conservación evolutiva (phyloP) como señal auxiliar.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de secuencias biológicas, no de lenguaje.
 
 ## Casos de uso
 
-- Priorización de variantes reguladoras en estudios de asociación: el modelo clasifica variantes eQTL causales a 32kb con AUROC de 0,7298, adecuado para filtrar candidatos en pipelines de GWAS antes de validación experimental.
-- Predicción de expresión génica tejido-específica: con contexto de 98kb y 32 tracks de cromatina, permite estimar el efecto de variantes no codificantes sobre la expresión en distintos tejidos (R² ponderado por varianza de 0,5910).
-- Anotación de regiones de inicio de transcripción: la tarea CAGE a 98kb-131kb permite identificar sitios de inicio de transcripción alternativos en regiones reguladoras distales.
-- Análisis de impacto de variantes en regiones distales: la ventana de 98kb captura enhancers y promotores alejados del gen, útil en interpretación de variantes en regiones no codificantes.
-- Modelado de efectos de conservación evolutiva: la variante entrenada con 18B bp phyloP (R² de 0,6270-0,6376) sirve para evaluar cómo la conservación modula la regulación.
-- Investigación en arquitecturas eficientes: las variantes Loop y Draft-Verify permiten estudiar el escalado en tiempo de test como alternativa al escalado en parámetros, con ganancias medibles de +0,68 pp a +1,18 pp frente a controles emparejados.
-- Filtrado previo en estudios de regulación: el bajo coste computacional de un tronco de ~88M facilita el despliegue en entornos con recursos limitados para cribar grandes conjuntos de variantes.
+- Priorización de variantes en estudios de asociación (GWAS): el modelo clasifica variantes eQTL causales en ventanas de 32 kb con AUROC de 0,7369, útil para filtrar señales en regiones no codificantes donde los métodos estadísticos estándar pierden potencia.
+- Predicción de expresión génica en regiones distales: con contexto de 98 kb, permite estimar el efecto de elementos reguladores alejados del promotor sobre la expresión Bulk RNA en tejidos concretos.
+- Anotación funcional de regiones no codificantes: el modelo puede puntuar la relevancia reguladora de segmentos genómicos, ayudando a priorizar candidatos en proyectos de anotación del genoma.
+- Análisis de iniciación de transcripción: la variante CAGE (98-131 kb) permite predecir sitios de inicio de transcripción y comparar patrones entre condiciones, útil en estudios de regulación transcripcional.
+- Evaluación de arquitecturas en investigación metodológica: la suite controlada (Unshared, Loop, Draft-Verify, Diff-Loop) sirve como banco de pruebas reproducible para comparar estrategias recurrentes frente a no recurrentes con presupuestos idénticos.
+- Filtrado previo en pipelines de secuenciación: integrado como etapa de scoring, el modelo puede reducir el espacio de variantes candidatas antes de validaciones experimentales costosas (p. ej., ensayos MPRA).
+- Estudio de efectos de variantes en contextos largos: para variantes en desequilibrio de ligamiento con elementos distales, el contexto de 98 kb captura interacciones que modelos de ventana corta no resuelven.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Modelo | Params | Metrica | Resultado |
+Resultados reportados en la model card sobre el Long-Range Benchmark (LRB) con cuarentena cromosómica:
+
+| Tarea | Modelo | Params | Metrica | Valor |
 |---|---|---|---|---|
-| ARN bulk 98kb (chr8, n=990) | Loop-88M (K=2) | ~88M | var-w R² | 0,5910 |
-| ARN bulk 98kb | Draft-Verify-88M (K=3) | ~88M | var-w R² | 0,5887 |
-| ARN bulk 98kb | Unshared-88M (control) | ~88M | var-w R² | 0,5792 |
-| ARN bulk 98kb | NT-v2 | 500M | var-w R² | 0,56-0,57 |
-| ARN bulk 98kb (18B bp phyloP) | Loop-88M | ~88M | var-w R² | 0,6270-0,6376 |
-| eQTL causal 32kb (chr9+10) | Draft-Verify-88M | ~88M | AUROC | 0,7298 |
-| eQTL causal 32kb | Loop-88M (K=2) | ~88M | AUROC | 0,7273 |
-| eQTL causal 32kb | Unshared-88M (control) | ~88M | AUROC | 0,7254 |
-| eQTL causal 32kb | HyenaDNA | no disponible | AUROC | 0,72 |
-| eQTL causal 32kb | Caduceus-PS | no disponible | AUROC | 0,70-0,72 |
-| CAGE 98kb-131kb (chr8, n=1.922) | Loop-88M | ~88M | var-w | 0,2410 |
-| CAGE 98kb-131kb | HyenaDNA | no disponible | var-w | 0,22 |
-| ARN bulk 98kb (escalado test-time) | Loop K=1 | ~88M | var-w R² | 0,5303 |
-| ARN bulk 98kb (escalado test-time) | Loop K=3 | ~88M | var-w R² | 0,6270 |
+| Bulk RNA 98 kb (chr8, n=990) | Diff-Loop-88M (K=4) | 97,1M | var-w R² | 0,5919 |
+| Bulk RNA 98 kb | Loop-88M (K=2) | ~88M | var-w R² | 0,5910 |
+| Bulk RNA 98 kb | Draft-Verify-88M (K=3) | ~88M | var-w R² | 0,5887 |
+| Bulk RNA 98 kb | Unshared-88M (control) | ~88M | var-w R² | 0,5792 |
+| Bulk RNA 98 kb | NT-v2 500M (referencia) | 500M | var-w R² | 0,56-0,57 |
+| Bulk RNA 98 kb (18B pb phyloP) | Diff-Loop-88M | ~88M | var-w R² | 0,6270-0,6376 |
+| eQTL causal 32 kb | Draft-Verify-88M + Chromatin Delta | ~88M | AUROC | 0,7369 |
+| eQTL causal 32 kb | Draft-Verify-88M (vanilla) | ~88M | AUROC | 0,7298 |
+| eQTL causal 32 kb | Unshared-88M (control) | ~88M | AUROC | 0,7254 |
+| eQTL causal 32 kb | HyenaDNA (referencia) | no disponible | AUROC | 0,72 |
+| eQTL causal 32 kb | Caduceus-PS (referencia) | no disponible | AUROC | 0,70-0,72 |
+| CAGE 98 kb (chr8, n=1.922) | Diff-Loop-88M | ~88M | var-w R² | 0,2503 |
+| CAGE 98 kb | Diff-Loop-88M | ~88M | mean-track R² | 0,2309 |
+| CAGE 98 kb | Unshared-88M (control) | ~88M | var-w R² | 0,2360 |
+| CAGE 98 kb | HyenaDNA (referencia) | no disponible | var-w R² | 0,22 |
+| Bulk RNA 98 kb (escalado K) | Loop-88M K=1 -> K=3 | ~88M | var-w R² | 0,5303 -> 0,6270 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; para un tronco de ~88M en precisión FP16 se estima en torno a 0,2 GB de pesos, aunque no se confirma.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: previsiblemente sí por tamaño de parámetros, aunque no se confirma ni se especifican modelos concretos.
-- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con ~88-97M parámetros en precisión FP16, el modelo ocupa aproximadamente 180-200 MB de pesos; en FP32, en torno a 350-390 MB. La VRAM real depende del tamaño de lote y de la longitud de secuencia (contextos de 98-131 kb generan activaciones de atención considerables).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM puede alojar el modelo en FP16; para contextos de 98-131 kb con lotes grandes se recomienda A100 40/80 GB, H100 o RTX 4090 (24 GB).
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares, siempre que se ajuste el tamaño de lote a la longitud de contexto.
+- Opciones de despliegue: no se especifican en la model card; al ser safetensors, es compatible con PyTorch/Hugging Face Transformers y potencialmente con vLLM o TGI si se adapta la arquitectura, aunque no hay confirmación oficial. llama.cpp y Ollama no están documentados para este modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | ARN bulk 98kb (var-w R²) | eQTL 32kb (AUROC) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Bulk RNA 98 kb (var-w R²) | eQTL 32 kb (AUROC) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Autoprior Loop-88M | ~88M | 98kb | 0,5910 | 0,7273 | Apache 2.0 | Hugging Face |
-| Autoprior Draft-Verify-88M | ~88M | 98kb | 0,5887 | 0,7298 | Apache 2.0 | Hugging Face |
-| Nucleotide Transformer v2 | 500M | no disponible | 0,56-0,57 | no disponible | no disponible | no disponible |
-| HyenaDNA | no disponible | no disponible | no disponible | 0,72 | no disponible | no disponible |
-| Caduceus-PS | no disponible | no disponible | no disponible | 0,70-0,72 | no disponible | no disponible |
+| Autoprior/dna-eqtl-88m (Diff-Loop-88M K=4) | ~88-97M | 32-131 kb | 0,5919 (12B bp); 0,6270-0,6376 (18B pb phyloP) | 0,7369 | Apache 2.0 | Hugging Face |
+| Nucleotide Transformer v2 | 500M | no disponible | 0,56-0,57 | dentro de 0,31 pp del mejor | no disponible en la ficha | Hugging Face |
+| HyenaDNA | no disponible | no disponible | no disponible | 0,72 | no disponible en la ficha | Hugging Face |
+| Caduceus-PS | no disponible | no disponible | no disponible | 0,70-0,72 | no disponible en la ficha | Hugging Face |
+
+La comparación se basa exclusivamente en los valores citados en la model card de Autoprior; los datos de contexto, licencia y disponibilidad de los modelos de referencia no se detallan en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en genómica reguladora; no es un modelo de lenguaje natural y no soporta tareas de texto general.
-- Las métricas se reportan sobre cromosomas en cuarentena (chr8-11), pero la generalización a otros genomas o especies no se documenta.
-- No se especifican sesgos de composición del dataset de preentrenamiento ni posibles sesgos por especie o población.
-- Riesgo de alucinación no aplica en el sentido habitual, pero las predicciones son estimaciones estadísticas que requieren validación experimental.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre datos de entrenamiento.
-- No se proporcionan detalles sobre cuantización, formatos de pesos ni herramientas de despliegue, lo que dificulta la integración en producción.
-- El tamaño del repositorio es de 0,0 GB y no hay descargas ni likes, lo que sugiere que los pesos podrían no estar disponibles o ser de acceso reciente.
-- La fecha de creación (2026-12-09) es futura respecto a la información habitual, lo que debe verificarse.
+- Modelo de nicho con muy baja adopción: 15 descargas y 0 likes en el momento de la consulta, lo que limita la validación independiente de los resultados reportados.
+- Los benchmarks proceden de la propia model card del autor; no se han verificado de forma independiente en la información disponible.
+- Sesgos conocidos: no documentados en la información proporcionada; en genómica, los sesgos de representación de poblaciones en los datos de entrenamiento pueden afectar a la generalización entre ancestrías.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero existe riesgo de sobreajuste a las pistas de cromatina y conservación usadas en el preentrenamiento, lo que puede inflar métricas en dominios similares al entrenamiento.
+- Limitaciones de contexto: las ventanas máximas documentadas son 131 kb; secuencias más largas requieren truncamiento o segmentación, lo que puede perder interacciones reguladoras distales.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar las dependencias de datos (pistas de cromatina, phyloP) por posibles restricciones de sus fuentes originales.
+- Caveat para producción: no hay documentación sobre cuantización, latencia, throughput ni pipelines de despliegue; la integración en producción requeriría trabajo de ingeniería adicional y validación propia.
+- El modelo no procesa lenguaje natural ni soporta instrucciones, por lo que no debe confundirse con un LLM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Autoprior/dna-eqtl-88m
-- Organización Autoprior: https://huggingface.co/Autoprior
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Organización Autoprior en Hugging Face: https://huggingface.co/Autoprior
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios o demos adicionales.

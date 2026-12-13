@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "ThakiCloud/ThakiImage-Edit-FewStep-v0.1",
+  "slug": "thakicloud-thakiimage-edit-fewstep-v0-1",
+  "author": "ThakiCloud",
+  "url": "https://huggingface.co/ThakiCloud/ThakiImage-Edit-FewStep-v0.1",
+  "created_at": "2026-12-12T23:07:19.000Z",
+  "updated_at": "2026-12-12T23:07:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "lora",
+    "image-editing",
+    "image-to-image",
+    "research-preview",
+    "en",
+    "base_model:black-forest-labs/FLUX.2-klein-4B",
+    "base_model:adapter:black-forest-labs/FLUX.2-klein-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 64458060,
+  "storage_human": "64 MB",
+  "context_length": null,
+  "base_model": "black-forest-labs/FLUX.2-klein-4B",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipedia",
+      "url": "https://www.wikipedia.org/",
+      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
+    },
+    {
+      "title": "Wikipedia, the free encyclopedia",
+      "url": "https://en.wikipedia.org/wiki/Main_Page",
+      "snippet": "Wikipedia is written by volunteer editors and hosted by the Wikimedia Foundation, a non-profit organization that also hosts a range of …Read more"
+    }
+  ]
+}

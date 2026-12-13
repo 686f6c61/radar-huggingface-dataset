@@ -22,13 +22,13 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 2923,
+  "likes": 2,
+  "downloads_30d": 3788,
   "trending_score": 0,
   "parameters": 4169800704,
   "parameters_human": "4.17B",
-  "storage_bytes": 53637774017,
-  "storage_human": "53.6 GB",
+  "storage_bytes": 47216355713,
+  "storage_human": "47.2 GB",
   "context_length": 524288,
   "base_model": "Nanbeige/Nanbeige4.3-3B",
   "formats": [

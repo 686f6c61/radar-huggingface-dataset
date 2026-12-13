@@ -2,51 +2,53 @@
 
 ## Resumen
 
-pygmalion-1.3b (repo `peijix/pygmalion-1.3b`) es un reempaquetado del modelo conversacional Pygmalion 1.3B de PygmalionAI, que a su vez es un fine-tune de diálogo de EleutherAI/pythia-1.3b-deduped. El autor del reempaquetado, peijix, no modifica los pesos: `model.safetensors` es idéntico bit a bit al original (mismo sha256). Los cambios se limitan a los ficheros de configuración: se añade plantilla de chat, se crea `generation_config.json` con los parámetros de muestreo por defecto, se traslada la lista `bad_words_ids` desde `config.json` (donde transformers actual ya la ignora) a `generation_config.json`, se define un token de padding y se limpia la configuración del tokenizador, que apuntaba a una ruta local de la máquina de entrenamiento original.
+Pygmalion-1.3b es un fine-tune conversacional de EleutherAI/pythia-1.3b-deduped orientado a roleplay y diálogo, desarrollado originalmente por PygmalionAI. Esta ficha concreta, publicada por el usuario peijix, no reentrena el modelo: es un reempaquetado que mantiene los mismos pesos (mismo sha256 en `model.safetensors`) y solo corrige los ficheros de configuración para que el modelo funcione correctamente con versiones actuales de transformers.
 
-El modelo está pensado para roleplay y conversación de personajes: utiliza un formato de prompt con una línea de persona del personaje y turnos alternos `You:` / `[CHARACTER]:`, y se detiene al generar `"\nYou:"` para no escribir el turno del usuario. La arquitectura es GPT-NeoX con 24 capas, tamaño oculto 2048, 16 cabezas de atención y una ventana de contexto de 2048 tokens. El fine-tune original se realizó con ColossalAI sobre 56 MB de datos de diálogo (unos 11,4 millones de tokens, 5440 pasos en una única GPU de 24 GB en poco menos de 21 horas).
+El modelo resuelve el problema de generar respuestas de personaje coherentes en conversaciones multi-turno con un formato de prompt concreto basado en persona y turnos alternos. Con 1.515 millones de parámetros y una arquitectura GPT-NeoX de 24 capas, es un modelo pequeño pensado para experimentación local y despliegues con recursos limitados, no para tareas de razonamiento general.
 
-Es relevante ahora como ejemplo de mantenimiento de modelos antiguos: el reempaquetado arregla problemas reales de compatibilidad con versiones modernas de transformers (plantilla de chat, `bad_words_ids` ignorado, tokenizador roto) sin tocar los pesos, lo que facilita su uso reproducible. No obstante, es un modelo de 1.300 millones de parámetros de 2022-2023, con calidad conversacional limitada frente a modelos actuales, y con una licencia AGPL-3.0 que condiciona su uso comercial.
+Su relevancia actual es principalmente arqueológica y práctica: permite reproducir el comportamiento de la primera generación de modelos de roleplay open source en hardware modesto (unos 3 GB de VRAM en fp16), con una configuración saneada (chat template, `generation_config.json`, pad token y tokenizer corregidos) que el repositorio original no ofrecía.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | GPT-NeoX (transformer decoder-only) |
-| Parametros totales | 1.515.311.488 (1,3B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros totales | 1.515.311.488 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no especificados en la informacion; pesos en safetensors fp16 (compatible con cuantizacion a 8/4 bits mediante herramientas externas) |
+| Tipos de cuantizacion | no disponible (el autor solo documenta fp16 y bfloat16) |
 | Idiomas soportados | en (inglés) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (repo de 2,9 GB) |
-
-Detalles arquitectónicos adicionales: 24 capas, hidden size 2048, 16 cabezas de atención, contexto de 2048 tokens. Modelo base: PygmalionAI/pygmalion-1.3b, que a su vez deriva de EleutherAI/pythia-1.3b-deduped.
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con la arquitectura GPT-NeoX, heredada de Pythia 1.3B deduped de EleutherAI. El fine-tune de diálogo lo realizó PygmalionAI con ColossalAI sobre 56 MB de datos de diálogo, de los cuales parte son reales y parte generados total o parcialmente por máquina. El entrenamiento cubrió aproximadamente 11,4 millones de tokens en 5440 pasos, ejecutado en una sola GPU de 24 GB en poco menos de 21 horas. No se documentan fases de RLHF ni DPO en la información disponible.
+La arquitectura es un transformer decoder-only de tipo GPT-NeoX con 24 capas, tamaño oculto de 2048 y 16 cabezas de atención, sobre el checkpoint Pythia 1.3B deduped de EleutherAI. El fine-tune original se realizó con ColossalAI sobre 56 MB de datos de diálogo (parte reales, parte parcialmente generados por máquina), aproximadamente 11,4 millones de tokens durante 5440 pasos en una única GPU de 24 GB, en poco menos de 21 horas.
 
-La innovación de este repositorio concreto no está en los pesos, sino en el empaquetado: se añade una plantilla de chat que respeta el formato de prompt del modelo (usa una línea en blanco donde otros Pygmalion usan `<START>`), se crea `generation_config.json` con valores por defecto de muestreo (temperatura 0,7, top_p 0,9, repetition_penalty 1,1, max_new_tokens 128), se reactiva la lista `bad_words_ids` moviéndola a `generation_config.json` (bloquea `'s Persona: `, secuencias largas de `_` y `.`, y palabras como "blush" y "tomato" que el modelo sobreutilizaba), se define el token de padding `<|padding|>` y se corrige la configuración del tokenizador. No hay decodificación especulativa ni atención lineal.
+No se documenta en la información disponible el uso de RLHF, DPO ni ninguna técnica de alineación posterior. La innovación de este reempaquetado es puramente de ingeniería de configuración: se añade una chat template con el formato de prompt propio del modelo (línea en blanco en lugar de `<START>`), se traslada la lista `bad_words_ids` de `config.json` a `generation_config.json` para que vuelva a aplicarse, se define el pad token `<|padding|>`, se limpia la configuración del tokenizer (que apuntaba a una ruta de caché local de la máquina de entrenamiento) y se eliminan logs de tensorboard y ficheros `.bin` duplicados.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, orientada a roleplay e interpretación de personajes.
-- Seguimiento de una persona de personaje definida en el prompt (system prompt) con estilo y tono consistentes.
-- Formato de prompt específico con turnos `You:` / `[CHARACTER]:` y parada en `"\nYou:"` para evitar que el modelo escriba el turno del usuario.
-- Plantilla de chat integrada (`apply_chat_template`) con parámetro `char_name` para nombrar al personaje.
-- Uso de `bad_words_ids` para mitigar repeticiones y palabras sobreutilizadas.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think).
+- Generación de texto conversacional y de roleplay con formato de persona y turnos alternos.
+- Mantenimiento de personaje a lo largo de conversaciones multi-turno dentro de la ventana de 2048 tokens.
+- Generación de respuestas con estilo definido mediante descripción de persona en el prompt de sistema.
+- Finalización de texto genérica heredada del modelo base Pythia.
+- Soporte de chat template vía `apply_chat_template` con parámetro `char_name`.
+- Parada controlada de generación mediante `stop_strings=["\nYou:"]` para evitar que el modelo escriba el turno del usuario.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni modo de pensamiento (etiquetas think no presentes).
+- No tiene capacidades de visión, audio ni multimodalidad.
+- Multilingüismo limitado al inglés.
 
 ## Casos de uso
 
-- Prototipado de chatbots de personaje: el modelo permite definir una persona en el prompt y mantener conversaciones multi-turno con un formato claro de turnos, adecuado para validar ideas de producto antes de invertir en modelos mayores.
-- Roleplay y ficción interactiva: su fine-tune específico en diálogo y su formato de prompt con persona lo hacen utilizable en demos de narrativa conversacional y juegos de rol por texto.
-- Evaluación de pipelines de inferencia: al ser pequeño (unos 3 GB en fp16) y tener plantilla de chat y `generation_config` listos, sirve como banco de pruebas para integrar transformers, text-generation-inference o despliegues en CPU con bfloat16.
-- Generación de diálogos sintéticos para experimentos: puede producir respuestas de personaje para conjuntos de datos de prueba, siempre con revisión humana por el riesgo de contenido explícito y repeticiones.
-- Docencia y experimentación con fine-tuning: su base Pythia y su licencia AGPL lo convierten en un caso de estudio para analizar cómo el empaquetado de configuración afecta al comportamiento en producción (por ejemplo, el efecto de `bad_words_ids` y del token de padding).
-- Asistentes de entretenimiento en local: puede ejecutarse en hardware de consumo para demos offline de conversación con personajes, aceptando la limitación de calidad frente a modelos actuales.
+- Prototipado de personajes conversacionales en local: el modelo permite iterar sobre descripciones de persona y estilos de respuesta en una GPU de consumo, con un coste de VRAM de unos 3 GB en fp16, ideal para validar ideas antes de escalar a modelos mayores.
+- Investigación sobre formatos de prompt y chat templates: sirve como banco de pruebas para estudiar cómo afecta la estructura persona/turnos a la coherencia conversacional en modelos pequeños.
+- Generación de diálogos sintéticos para aumento de datos: puede producir intercambios estilo roleplay en inglés que luego se filtran y se usan para entrenar o evaluar otros sistemas conversacionales.
+- Aplicaciones de entretenimiento offline: al caber en GPUs de consumo y en CPU con bfloat16, es viable integrarlo en demos de escritorio o juegos narrativos sin conexión.
+- Reproducción de experimentos históricos: permite replicar los resultados de la primera generación de modelos Pygmalion con la configuración corregida, útil para trabajos de comparación académica.
+- Evaluación de riesgos de contenido: al estar entrenado con datos NSFW, sirve para estudiar comportamientos no deseados y diseñar filtros o clasificadores de seguridad en pipelines de moderación.
+- Fine-tuning posterior ligero: su tamaño y licencia permiten usarlo como base para ajustes específicos de dominio conversacional en inglés con recursos modestos.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3 GB en fp16 para inferencia, según la model card.
-- En CPU: usar `dtype=torch.bfloat16` y omitir `device_map`.
-- GPU recomendadas: cualquier GPU con al menos 3-4 GB de VRAM en fp16; cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores. Para mayor comodidad, una GPU de 8 GB o más permite lotes mayores y contexto completo.
-- Despliegue: transformers (librería indicada), text-generation-inference (tag presente en Hugging Face), y herramientas compatibles con safetensors como llama.cpp u Ollama previa conversión a GGUF (no documentada en la información disponible).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 3 GB en fp16 para inferencia.
+- En CPU se recomienda `dtype=torch.bfloat16` y omitir `device_map`.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin aprovechar su capacidad.
+- Cabe holgadamente en GPU de consumo, incluidas las de gama de entrada con 6-8 GB.
+- Opciones de despliegue: transformers (documentado por el autor), text-generation-inference (etiqueta presente en el repo), y en principio llama.cpp/Ollama si se generan pesos GGUF, aunque no se documenta en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
 |---|---|---|---|---|---|
-| peijix/pygmalion-1.3b | 1,3B | 2048 | Roleplay conversacional (reempaquetado) | AGPL-3.0 | Hugging Face |
-| PygmalionAI/pygmalion-1.3b | 1,3B | 2048 | Roleplay conversacional (original) | AGPL-3.0 | Hugging Face |
-| peijix/pygmalion-2.7b | no disponible en la informacion | no disponible | Roleplay conversacional (misma familia, mayor tamaño) | no disponible en la informacion | Hugging Face |
-| EleutherAI/pythia-1.3b-deduped | 1,3B | 2048 | Modelo base de lenguaje | Apache-2.0 (según el modelo base; no confirmado en la información) | Hugging Face |
-
-El original y el reempaquetado comparten pesos idénticos; la diferencia está en la configuración (plantilla de chat, `generation_config`, token de padding, tokenizador limpio). El 2.7B de la misma familia es la alternativa natural si se busca mejor calidad, a costa de más VRAM. Pythia 1.3B deduped es el base sin fine-tune conversacional. No se dispone de datos de benchmarks para comparar rendimiento.
+| peijix/pygmalion-1.3b | 1.515 M | 2048 | AGPL-3.0 | en | Reempaquetado con config corregida |
+| PygmalionAI/pygmalion-1.3b | 1.515 M | 2048 | AGPL-3.0 | en | Original, config sin corregir |
+| peijix/pygmalion-2.7b | no disponible | no disponible | no disponible | en | Hermano mayor del mismo set, menos divagante según el autor |
+| EleutherAI/pythia-1.3b-deduped | 1.3 B aprox. | 2048 | Apache-2.0 (modelo base) | en | Base sin fine-tune conversacional |
 
 ## Limitaciones y advertencias
 
-- Contenido NSFW: el fine-tune original incluyó datos explícitos y el modelo puede generar contenido sexual o inapropiado en determinadas situaciones. No apto para menores.
-- Repeticiones: la model card original advierte de que puede quedarse atascado repitiendo frases o frases completas; en pruebas del reempaquetador también divaga bastante en comparación con el 2.7B.
-- Idioma: solo inglés; el rendimiento en castellano no está soportado ni evaluado.
-- Contexto limitado a 2048 tokens, insuficiente para conversaciones muy largas o documentos extensos.
-- Riesgo de alucinación y de salida incoherente propio de un modelo de 1,3B entrenado con pocos datos (11,4 millones de tokens de diálogo).
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el código que interactúa con el modelo en servicios de red; revisar antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un reempaquetado reciente sin validación comunitaria amplia.
-- El formato de prompt es específico y sensible: si no se detiene en `"\nYou:"`, el modelo continúa escribiendo el turno del usuario.
-- El tag `inference: false` en la model card original indica que el autor no garantiza la inferencia en el Hub; conviene probar localmente.
+- El fine-tune original incluyó datos NSFW y el modelo genera contenido explícito en determinadas situaciones; no es apto para menores.
+- Tendencia documentada a quedarse atrapado repitiendo frases o frases completas.
+- El autor señala que divaga bastante más que la variante de 2.7b.
+- Ventana de contexto de solo 2048 tokens, insuficiente para conversaciones largas o documentos extensos.
+- Solo inglés; no hay soporte multilingüe.
+- Riesgo de alucinación alto por tamaño reducido y datos de entrenamiento limitados (11,4 millones de tokens).
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte para uso en red, lo que puede condicionar el uso comercial en servicios expuestos a usuarios.
+- Requiere parar la generación en `"\nYou:"`; de lo contrario el modelo escribe también el turno del usuario.
+- El repositorio tiene muy pocas descargas y likes, sin validación comunitaria amplia.
+- No dispone de benchmarks publicados que permitan comparar su calidad de forma objetiva.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/peijix/pygmalion-1.3b
-- Modelo original: https://huggingface.co/PygmalionAI/pygmalion-1.3b
-- Modelo base: https://huggingface.co/EleutherAI/pythia-1.3b-deduped
-- Variante 350M de la misma familia: https://huggingface.co/peijix/pygmalion-350m
-- Variante 2.7B de la misma familia: https://huggingface.co/peijix/pygmalion-2.7b
+- [Hugging Face: peijix/pygmalion-1.3b](https://huggingface.co/peijix/pygmalion-1.3b)
+- [Modelo original: PygmalionAI/pygmalion-1.3b](https://huggingface.co/PygmalionAI/pygmalion-1.3b)
+- [Modelo base: EleutherAI/pythia-1.3b-deduped](https://huggingface.co/EleutherAI/pythia-1.3b-deduped)
+- [Variante hermana: peijix/pygmalion-350m](https://huggingface.co/peijix/pygmalion-350m)
+- [Variante hermana: peijix/pygmalion-2.7b](https://huggingface.co/peijix/pygmalion-2.7b)
+- [Variante hermana: peijix/pygmalion-6b](https://huggingface.co/peijix/pygmalion-6b)

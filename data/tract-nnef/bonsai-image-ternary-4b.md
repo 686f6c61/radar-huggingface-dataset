@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Bonsai Image Ternary 4B es un modelo de generación de imágenes texto-a-imagen desarrollado por Prism ML, derivado de FLUX.2 Klein 4B y distribuido con pesos ternarios en el transformer de difusión. Esta ficha concreta, publicada por el usuario `tract-nnef`, no contiene el modelo original en formato PyTorch, sino una exportación experimental de sus componentes a NNEF (Neural Network Exchange Format) para su ejecución con el motor de inferencia tract de Sonos. Se trata, por tanto, de un artefacto de despliegue orientado a inferencia en CPU y potencialmente WebGPU, no de un checkpoint listo para usar con Diffusers.
+Bonsai Image Ternary 4B es un modelo de generación de imágenes texto-a-imagen desarrollado originalmente por Prism ML. La versión aquí descrita, publicada por tract-nnef, es una exportación directa de los pesos originales al formato NNEF (Neural Network Exchange Format) para su ejecución con el motor de inferencia tract, con pesos cuantizados y dimensiones de imagen simbólicas (dynamic shapes). El objetivo no es ofrecer un pipeline listo para producción, sino proporcionar componentes de modelo (transformer, codificador de texto y decodificador VAE) exportados y verificados numéricamente para su despliegue en entornos ligeros, incluido potencialmente el navegador mediante WebAssembly y wgpu.
 
-El repositorio incluye tres archivos independientes: el transformer de difusión (3,88B parámetros, con 100 tensores cuantizados en Q2_0_T y el resto en f32), el codificador de texto (3,11B parámetros, con 189 tensores Q4_0 y la tabla de embeddings en f32) y el decodificador VAE (49,6M parámetros en f32). Los tres comparten la misma arquitectura base que el modelo original: un transformer de difusión estilo FLUX con dimensiones latentes de 128 canales y un codificador de texto tipo T5 que concatena los estados ocultos de las capas 9, 18 y 27 para producir embeddings de 7680 dimensiones.
+El transformer, de 3.880 millones de parámetros, almacena 100 tensores en cuantización ternaria Q2_0_T y el resto en f32, con una precisión rotatoria calculada íntegramente en f32. El codificador de texto (3.110 millones de parámetros, primeras 27 capas sin cabeza de lenguaje) se ofrece en dos variantes: una con calibración original max/7 y otra calibrada con GPTQ mediante NeuroPress 0.2.0, que reduce el error relativo L2 de todos los tokens del 15,360% al 0,883%. El VAE contiene únicamente el decodificador, con 49,6 millones de parámetros en f32.
 
-La relevancia de esta publicación es fundamentalmente técnica: demuestra la viabilidad de exportar un modelo de difusión de 4B con pesos ternarios a un formato de grafo portable con formas dinámicas, lo que permite inferencia en resoluciones variables sin recompilar el grafo. No obstante, el propio autor advierte que es una exportación experimental sin validación de calidad de imagen ni de WebGPU, y que el codificador de texto falla la tolerancia por defecto en 3 de 491.520 valores de salida.
+La relevancia de esta ficha radica en su carácter experimental y en la transparencia de sus validaciones: se documentan los fallos de tolerancia en el codificador de texto original (3 de 491.520 valores de salida), la ausencia de validación de calidad de imagen generada y los problemas de memoria en navegador (los tres archivos suman unos 4,14 GiB, por encima del espacio de direcciones wasm de 4 GiB). Es, por tanto, un artefacto para investigadores que necesiten integrar Bonsai Image en tract o experimentar con cuantización ternaria, no un modelo de uso directo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (estilo FLUX.2 Klein) + codificador de texto + VAE decoder, exportados a NNEF |
-| Parametros totales | 3,88B (transformer) + 3,11B (text encoder) + 49,6M (VAE decoder) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 64 tokens de texto (fijo) |
-| Tipos de cuantizacion | Q2_0_T (ternario, 100 tensores del transformer), Q4_0 (189 tensores del text encoder), f32 (resto) |
+| Arquitectura | Transformer de difusión (Flux/Bonsai) exportado a NNEF; VAE decoder separado |
+| Parámetros totales | 3,88B (transformer) + 3,11B (text encoder) + 49,6M (VAE decoder) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; prompts de calibración limitados a 64 tokens) |
+| Tipos de cuantización | Q2_0_T (ternaria, 100 tensores del transformer), Q4_0 (189 tensores del text encoder, 4,5 bits por peso), f32, f16 (embeddings GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NNEF (archivos `.nnef.tar` con grafo y pesos empaquetados) |
+| Formato de pesos | NNEF (archivos `.nnef.tar` con grafo y pesos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es FLUX.2 Klein 4B, un transformer de difusión con atención conjunta sobre tokens de imagen y texto, que opera en un espacio latente de 128 canales. La variante ternaria sustituye la mayoría de los pesos del transformer por valores ternarios empaquetados (Q2_0_T), manteniendo en f32 un pequeño conjunto de capas sensibles a la precisión. El codificador de texto es un transformer de 27 capas (se omiten la norma final y la cabeza de lenguaje en la exportación) que produce embeddings de 7680 dimensiones concatenando los estados de las capas 9, 18 y 27. El VAE es únicamente el decodificador, con 49,6M parámetros en f32, e incluye la desnormalización por batch-norm latente y la desparcheificación 2×2.
+El modelo sigue la arquitectura de difusión de la familia Bonsai/Flux, dividida en tres componentes exportados de forma independiente: un transformer de 3,88B parámetros con 100 tensores cuantizados en formato ternario Q2_0_T y el resto en f32; un codificador de texto de 3,11B parámetros que conserva las primeras 27 capas y omite la normalización final y la cabeza de lenguaje; y un decodificador VAE de 49,6M parámetros en f32. La exportación emplea torch-to-nnef 0.25.0 y preserva un contrato de cinco entradas para el transformer: `hidden`, `enc`, `t`, `img_ids` y `txt_ids`. Las dimensiones de imagen son simbólicas, de modo que un único archivo del transformer y otro del VAE cubren todas las resoluciones, sin necesidad de concatenar archivos de pesos separados.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni sobre si se aplicaron técnicas de RLHF o DPO. La model card de esta exportación no documenta el proceso de entrenamiento del modelo original, solo el proceso de exportación. La innovación técnica destacable es la exportación directa de PyTorch a NNEF con soporte nativo de Q2_0_T (implementado en torch-to-nnef, PR #416) y formas simbólicas para las dimensiones de imagen, lo que permite un único archivo para todas las resoluciones. La inferencia es de forma dinámica con pesos cuantizados en tiempo de exportación, no cuantización de activaciones en tiempo de ejecución.
+La innovación técnica principal es la precisión rotatoria: el transformer calcula frecuencias, ángulos, seno y coseno en f32, incluyendo las rutas de position IDs de imagen y texto, sin operaciones f64 explícitas (el exportador rechaza grafos con f64). Frente a la implementación f64 de Diffusers en CPU, el transformer completo difiere como máximo en 2,25e-6 de L2 relativa en cuatro casos de prueba (32×48, 64×144, 512×512 y IDs espaciales desplazados). El codificador GPTQ se calibró con NeuroPress 0.2.0 sobre 256 prompts de entrenamiento del dataset Gustavosta/Stable-Diffusion-Prompts (revisión fijada, semilla 3309), filtrando prompts completos con plantilla Bonsai que cupieran en 64 tokens, y se evaluó sobre 32 prompts retenidos. No se documentan datos de entrenamiento originales (número de tokens, composición del dataset, RLHF/DPO) en la información disponible.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen mediante difusión con flow matching, en resoluciones arbitrarias expresadas como múltiplos de 16 píxeles (16×H, 16×W).
-- Acepta prompts de hasta 64 tokens de texto.
-- Inferencia con formas dinámicas: un solo grafo sirve para cualquier resolución, sin necesidad de archivos de pesos separados por resolución.
-- Ejecución en CPU mediante tract (validado en Linux x86-64) y potencialmente en WebGPU (no validado).
-- No incluye tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente generativo de imágenes.
-- No soporta visión, audio ni modo thinking.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de imágenes texto-a-imagen mediante difusión, con el transformer y el VAE decoder exportados.
+- Codificación de texto con dos variantes intercambiables (calibración original y GPTQ), mismo contrato de entrada/salida.
+- Inferencia con formas dinámicas: un solo archivo por componente cubre múltiples resoluciones de imagen.
+- Ejecución en CPU mediante tract (validada en PyTorch/tract para transformer y VAE).
+- Compatibilidad parcial con wgpu: el grafo aislado de rotación f32 pasa las comprobaciones nativas, pero un transformer aleatorio produce NaN en carga completa, por lo que la compatibilidad extremo a extremo no está establecida.
+- Soporte de cuantización ternaria (Q2_0_T) y Q4_0 con calibración GPTQ.
+- No se documentan capacidades de tool calling, agentes, multilingüismo, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Despliegue en navegador: la exportación a NNEF con tract permite ejecutar el modelo en WebGPU o WASM dentro del navegador, aunque el autor advierte que no se ha validado WebGPU. El caso de uso sería una demo interactiva de generación de imágenes sin servidor.
-- Inferencia en CPU sin GPU: los archivos NNEF están pensados para tract, que ejecuta en CPU x86-64. Un servicio de generación de imágenes de baja concurrencia podría usar esta exportación en servidores sin GPU dedicada.
-- Investigación en cuantización ternaria: el repositorio sirve como referencia reproducible para estudiar el impacto del empaquetado Q2_0_T en un transformer de difusión de 4B, comparando con la variante binaria de 1 bit del mismo modelo base.
-- Integración en pipelines embebidos: el tamaño del transformer (1,80 GiB) y del VAE (190 MiB) permite empaquetar los componentes en dispositivos con almacenamiento limitado, siempre que se disponga de un runtime tract compatible.
-- Validación de exportadores: el script `export/export_nnef.py` y los tests de `export/test_export_nnef.py` permiten a desarrolladores de tract o torch-to-nnef reproducir la exportación y verificar la paridad numérica de nuevas versiones del compilador.
-- Prototipado de schedulers de flow matching: dado que el scheduler no está incluido, el usuario debe aportar el suyo (por ejemplo, el de Diffusers para FLUX.2 Klein), lo que convierte el artefacto en un banco de pruebas para experimentar con distintos schedulers sobre el mismo grafo exportado.
+- Investigación en cuantización ternaria: el transformer con 100 tensores Q2_0_T permite estudiar el impacto de la cuantización ternaria en la calidad de generación frente a los pesos f32 originales, comparando salidas numéricas con la referencia.
+- Despliegue en tract para entornos embebidos: los archivos NNEF con formas dinámicas se integran en el motor tract para inferencia en CPU sin dependencia de PyTorch, adecuado para dispositivos con recursos limitados.
+- Evaluación de calibración GPTQ: el codificador `text_encoder_gptq.nnef.tar` permite comparar el error de reconstrucción (0,883% L2 en todos los tokens frente a 15,360% de la calibración original) en pipelines de investigación sobre cuantización post-entrenamiento.
+- Prototipado de pipelines de difusión modulares: al ser componentes separados (transformer, encoder, VAE), se pueden sustituir y recombinar en experimentos de investigación sin cargar un pipeline Diffusers completo.
+- Validación numérica de exportaciones torch-to-nnef: los manifiestos de comparación rotatoria y validación del transformer sirven como referencia para verificar otras exportaciones del mismo exportador.
+- Experimentación con WebAssembly/wgpu: a pesar de las limitaciones de memoria (4,14 GiB frente al límite wasm de 4 GiB), el modelo sirve para investigar estrategias de gestión de memoria y streaming de pesos en navegador.
+- Estudio de precisión rotatoria en modelos de difusión: la comparación f32 frente a f64 (2,25e-6 de L2 relativa) es un caso de referencia para analizar el impacto de la precisión en las tablas rotatorias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score, etc.) en la información disponible. La única validación numérica documentada es la paridad de exportación con tract:
+No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score, etc.) en la información disponible. Los únicos datos numéricos publicados son métricas de validación numérica y de error de cuantización:
 
-| Etapa | check_io | Resolución alternativa | Error relativo L2 | RMSE | Error absoluto máximo | Similitud coseno |
-|---|---|---|---|---|---|---|
-| Transformer | Pass | Pass | no disponible | no disponible | no disponible | no disponible |
-| Text encoder | Fail: 3 / 491.520 outliers | Longitud de texto fija | 4,5097e-6 | 1,1620e-4 | 0,0478515625 | 0,9999999999993426 |
-| VAE decoder | Pass | Pass | no disponible | no disponible | no disponible | no disponible |
-
-Las comprobaciones se realizaron en CPU Linux x86-64 con tolerancia `approximate`, 64 tokens de texto y formas de imagen 32×48 y 64×144. Estas formas pequeñas verifican la exportación y el manejo de formas simbólicas, pero no constituyen una evaluación de calidad de imagen en resoluciones de producción.
+| Métrica | Valor |
+|---|---|
+| Diferencia máxima transformer f32 vs Diffusers f64 (L2 relativa) | 2,25e-6 (4 casos: 32×48, 64×144, 512×512, IDs desplazados) |
+| Error L2 relativo text encoder original, todos los tokens | 15,360% |
+| Error L2 relativo text encoder original, tokens no padding | 15,296% |
+| Error L2 relativo text encoder GPTQ, todos los tokens | 0,883% |
+| Error L2 relativo text encoder GPTQ, tokens no padding | 0,528% |
+| Reducción de error GPTQ vs original (todos los tokens) | 94,3% |
+| Valores de salida del text encoder original fuera de tolerancia | 3 de 491.520 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Los tamaños de descarga son 1,80 GiB (transformer), 2,88 GiB (text encoder) y 190 MiB (VAE), lo que da un total de aproximadamente 4,87 GiB en disco. La VRAM necesaria para inferencia dependerá del runtime y de las activaciones, no documentadas.
-- GPU recomendadas: no disponibles. La validación se realizó únicamente en CPU Linux x86-64.
-- ¿Cabe en GPU consumer? No hay datos que lo confirmen. Por tamaño de pesos, un transformer de 1,80 GiB y un text encoder de 2,88 GiB podrían caber en GPUs con 8 GB o más, pero no se ha validado.
-- Opciones de despliegue: tract >= 0.23.11 con las features `transformers,pulse,extra` (compilado desde fuente con `cargo build --release -p tract-cli --no-default-features --features transformers,pulse,extra`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje ni usa GGUF.
+- VRAM estimada para inferencia: los tres archivos suman aproximadamente 4,14 GiB en disco (transformer 1,80 GiB, text encoder GPTQ 2,15 GiB, VAE 190 MiB); la memoria en ejecución requiere copias adicionales de pesos y almacenamiento de activaciones, no medida en la información disponible.
+- GPU recomendadas: no disponible; la validación documentada es en CPU (PyTorch/tract) y parcial en wgpu nativo.
+- Cabe en GPU de consumo: no confirmado; el tamaño de archivos (4,14 GiB) es compatible con GPUs de 8 GB o más, pero no se ha validado la ejecución completa.
+- Opciones de despliegue: tract (CPU, validado para transformer y VAE), wgpu (compatibilidad extremo a extremo no establecida), WebAssembly (limitado por el espacio de direcciones de 4 GiB).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto texto | Cuantización | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Bonsai Image Ternary 4B (esta exportación) | 3,88B transformer + 3,11B text encoder + 49,6M VAE | 64 tokens | Q2_0_T + Q4_0 + f32 | Apache 2.0 | NNEF | Hugging Face (tract-nnef) |
-| Bonsai Image Ternary 4B (original, Prism ML) | mismos componentes | 64 tokens | ternario (pesos del transformer) | Apache 2.0 | PyTorch (presumiblemente safetensors) | Hugging Face (prism-ml) |
-| Bonsai Image 1-bit Binary 4B | mismos componentes | 64 tokens | binario 1 bit | Apache 2.0 | no disponible | Hugging Face (prism-ml) |
-| FLUX.2 Klein 4B | 4B (transformer) | no disponible | f32/BF16 | no disponible | PyTorch | Hugging Face |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tract-nnef/bonsai-image-ternary-4B | 3,88B (transformer) + 3,11B (encoder) + 49,6M (VAE) | no disponible | NNEF | Apache 2.0 | Hugging Face |
+| prism-ml/bonsai-image-ternary-4B-unpacked | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Modelos Flux comparables | no disponible | no disponible | safetensors | no disponible | no disponible |
 
-La comparación más directa es con la variante binaria de 1 bit del mismo modelo, que según la documentación de Prism ML ofrece un tamaño menor a costa de peor calidad visual y fidelidad al prompt. La exportación NNEF aquí descrita no modifica la cuantización del modelo original, solo el formato del grafo y el empaquetado de pesos.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Exportación experimental: el autor indica explícitamente que no se ha realizado validación de calidad de imagen ni de WebGPU para estos artefactos.
-- El codificador de texto falla la tolerancia por defecto de `check_io` en 3 de 491.520 valores de salida (error absoluto máximo 0,0478515625). El comando de exportación del text encoder se espera que termine con código distinto de cero.
-- No es un pipeline Diffusers listo para usar: faltan el tokenizador, la plantilla de prompt y el scheduler de flow matching, que deben tomarse del modelo original.
-- Requiere tract >= 0.23.11 con extensiones de transformers; las versiones anteriores, incluida la build de validación `0.23.10-pre`, son rechazadas antes de cargar los pesos. En el momento de la exportación, la última release publicada de tract era v0.23.10, por lo que puede ser necesario compilar desde fuente.
-- La demo de navegador existente en tract PR #3306 no funciona directamente con estos archivos: requiere cambios en el loader y en el call-site para cargar los archivos únicos y proporcionar las dos entradas de position IDs del transformer.
-- Longitud de texto fija de 64 tokens: los prompts más largos deben truncarse.
-- Batch size fijo de 1.
-- No se documentan sesgos conocidos del modelo base en esta información; al ser un modelo de difusión entrenado con datos no especificados, es probable que herede sesgos de representación, pero no hay datos disponibles para confirmarlo.
-- Riesgo de alucinación visual: no cuantificado en esta información.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener restricciones adicionales no documentadas aquí.
+- Exportación experimental: no se ha validado la calidad de las imágenes generadas ni la compatibilidad en navegador.
+- El codificador de texto original falla la tolerancia por defecto de `check_io` en 3 de 491.520 valores de salida.
+- El transformer completo produce NaN en wgpu nativo con pesos aleatorios; la compatibilidad extremo a extremo con wgpu no está establecida.
+- Los tres archivos (4,14 GiB) superan el espacio de direcciones wasm de 4 GiB si se mantienen simultáneamente en memoria; se requiere gestión de ciclos de vida y streaming de pesos.
+- El tamaño de archivo no equivale a la memoria pico de ejecución; se necesitan copias adicionales durante carga, traducción y subida a GPU.
+- No es un pipeline Diffusers listo para usar: son componentes de modelo que requieren un cargador propio.
+- No se documentan sesgos conocidos, riesgo de alucinación, limitaciones de idioma ni restricciones de uso comercial más allá de la licencia Apache 2.0.
+- La cuantización ternaria Q2_0_T del transformer puede degradar la calidad de generación frente a los pesos f32, aunque no se han publicado métricas de calidad que lo cuantifiquen.
+- El codificador de texto omite la normalización final y la cabeza de lenguaje, por lo que no puede usarse como modelo de lenguaje.
+- El VAE contiene únicamente el decodificador, sin codificador.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta exportación: https://huggingface.co/tract-nnef/bonsai-image-ternary-4B
-- Modelo base (unpacked): https://huggingface.co/prism-ml/bonsai-image-ternary-4B-unpacked
-- Documentación de Bonsai Image 4B: https://docs.prismml.com/models/bonsai-image
-- Ficha de Ternary Bonsai Image 4B en There's An AI For That: https://theresanaiforthat.com/model/ternary-bonsai-image-4b/
-- PR de tract con la demo de navegador: https://github.com/sonos/tract/pull/3306
-- Commit de torch-to-nnef con soporte Q2_0_T: https://github.com/sonos/torch-to-nnef/commit/a29ff39c6de4c535fac5d4630664aa5f4e5dc3a4
+- Modelo en Hugging Face: https://huggingface.co/tract-nnef/bonsai-image-ternary-4B
+- Modelo base: https://huggingface.co/prism-ml/bonsai-image-ternary-4B-unpacked
+- Paper de referencia (arXiv:2210.17323): https://arxiv.org/abs/2210.17323
+- Dataset de calibración: https://huggingface.co/datasets/Gustavosta/Stable-Diffusion-Prompts
+- Comparación rotatoria: bonsai-rotary-comparison.json (incluido en el repositorio)
+- Validación del transformer: transformer-f32-validation.json (incluido en el repositorio)

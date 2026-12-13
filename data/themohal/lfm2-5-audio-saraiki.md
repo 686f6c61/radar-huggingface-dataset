@@ -2,99 +2,90 @@
 
 ## Resumen
 
-`themohal/lfm2.5-audio-saraiki` es un repositorio publicado en Hugging Face por el usuario `themohal` cuya model card practicamente no contiene informacion: unicamente declara licencia MIT. No se especifica pipeline, idiomas, arquitectura, numero de parametros ni datos de entrenamiento. A fecha de la consulta acumula 0 descargas y 0 likes, y fue creado y actualizado el 19 de septiembre de 2026, lo que indica una publicacion reciente y sin traccion conocida en la plataforma.
+LFM2.5-Audio-Saraiki es un ajuste fino (fine-tune) del modelo de audio LiquidAI/LFM2.5-Audio-1.5B, desarrollado por el usuario themohal, orientado a habilitar conversacion de voz a voz (speech-to-speech) en saraiki (skr), una lengua indoaria de bajos recursos hablada principalmente en el sur de la provincia de Punjab (Pakistan). El modelo parte de la arquitectura multimodal de audio de Liquid AI y se reentrena sobre el dataset themohal/saraiki-s2s-dataset para cubrir reconocimiento de voz (ASR), sintesis de voz (TTS) y dialogo oral extremo a extremo en ese idioma.
 
-El identificador del repositorio sugiere, sin que exista confirmacion documental en la informacion disponible, una relacion con la familia LFM2.5-Audio de Liquid AI (modelos multimodales de audio) y un posible ajuste orientado al idioma saraiki. Ambas afirmaciones son inferencias basadas exclusivamente en el nombre del repositorio y no deben tomarse como hechos verificados: la model card no las respalda ni las desmiente.
+La relevancia del modelo es doble: por un lado aborda un caso de lengua de bajos recursos donde practicamente no existen sistemas de voz comercialmente disponibles; por otro, demuestra que un modelo base compacto de 1.500 millones de parametros puede adaptarse a tareas de audio-to-audio con recursos limitados. El pipeline declarado en Hugging Face es audio-to-audio y la libreria de inferencia es liquid-audio.
 
-Por tanto, esta ficha se limita a consignar los metadatos verificables (autor, licencia, fechas, tags) y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Un desarrollador que necesite evaluar este modelo para produccion deberia contactar con el autor o inspeccionar los ficheros del repositorio antes de considerarlo utilizable.
+El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es CC-BY-NC-4.0, lo que limita el uso a fines no comerciales. El repositorio ocupa aproximadamente 227,1 GB, un tamano muy superior al esperado para un modelo de 1,5B, lo que sugiere la presencia de multiples checkpoints, estados de entrenamiento o artefactos auxiliares en el repo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (modelo base de audio Liquid AI; arquitectura exacta no detallada en la informacion proporcionada) |
+| Parametros totales | 1.500 millones (heredados del modelo base LFM2.5-Audio-1.5B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
-| Pipeline declarado en Hugging Face | no disponible |
-| Tags del repositorio | license:mit, region:us |
-| Autor | themohal |
-| Fecha de creacion | 2026-09-19 |
-| Ultima actualizacion | 2026-09-19 |
-| Descargas | 0 |
-| Likes | 0 |
+| Idiomas soportados | saraiki (skr); el resto no disponible |
+| Licencia | CC-BY-NC-4.0 (uso no comercial) |
+| Formato de pesos | no disponible (libreria liquid-audio; repo de 227,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no documenta la arquitectura (transformer, MoE, SSM, hibrida u otra), el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o decodificacion especulativa. Tampoco se indica el modelo base sobre el que, en su caso, se hubiera realizado un ajuste fino.
+El modelo es un fine-tune del checkpoint LiquidAI/LFM2.5-Audio-1.5B, un modelo multimodal de audio de Liquid AI disenado para tareas de reconocimiento de voz, sintesis de voz y dialogo de voz a voz. La informacion proporcionada no detalla la arquitectura interna (si es transformer puro, hibrida o basada en capas de estado recurrente propias de la familia LFM), ni el numero de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO.
 
-La unica hipotesis razonable a partir del nombre es que se trate de una variante o ajuste de la familia LFM2.5-Audio, pero se trata de una inferencia no confirmada por el autor. No se dispone de informacion sobre tokenizador, sistema de plantillas de chat, procesamiento de audio ni estrategia de atencion.
+El ajuste fino se realizo sobre el dataset themohal/saraiki-s2s-dataset, que presumiblemente contiene pares de audio y transcripciones en saraiki para tareas de ASR, TTS y speech-to-speech. No se especifican en la informacion disponible el volumen del dataset, la composicion exacta, el numero de horas de audio ni la metodologia de alineacion o filtrado. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) mas alla de las que ya incorpora el modelo base.
 
 ## Capacidades
 
-- No disponible. La informacion proporcionada no documenta ninguna capacidad concreta del modelo.
-- No hay confirmacion de generacion de texto, razonamiento, generacion de codigo, matematicas ni vision.
-- No hay confirmacion de soporte de tool calling ni function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay confirmacion de soporte multilingue ni de un idioma concreto (el sufijo "saraiki" del identificador es una posible indicacion, no un dato verificado).
-- No hay confirmacion de capacidades de audio (reconocimiento, comprension o generacion), pese a que el nombre del repositorio incluya "audio".
-- No hay confirmacion de modo "thinking" ni de ninguna capacidad especial.
+- Reconocimiento automatico de voz (ASR) en saraiki.
+- Sintesis de voz (TTS) en saraiki.
+- Dialogo de voz a voz (speech-to-speech) extremo a extremo.
+- Pipeline audio-to-audio declarado en Hugging Face.
+- Capacidades multilingues: limitadas al saraiki segun la informacion disponible; el modelo base podria conservar capacidades en otros idiomas, pero no se documenta.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo thinking, vision o audio adicional: no documentado.
 
 ## Casos de uso
 
-No disponible. No es posible proponer casos de uso concretos y realistas sin conocer las capacidades reales del modelo, y hacerlo supondria inventar informacion. Los siguientes escenarios son condicionales y solo tendrian sentido si el autor confirma que se cumplen las premisas indicadas:
-
-- Procesamiento de audio en saraiki: si el modelo fuera un ajuste de un modelo de audio y estuviera entrenado en saraiki, podria emplearse en transcripcion o comprension de habla en ese idioma. Premisa no verificada.
-- Atencion al cliente por voz: si soportara entrada de audio y conversacion multi-turno, podria integrarse en sistemas de atencion telefonica automatizada. Premisa no verificada.
-- Investigacion linguistica sobre saraiki: si el modelo estuviera realmente especializado en ese idioma, podria usarse para experimentos de PLN de bajos recursos. Premisa no verificada.
-- Prototipado academico: utilizable como punto de partida para experimentos si se publican pesos y documentacion. Actualmente no hay evidencia de ello.
-- Despliegue en produccion: no recomendable en el estado actual de informacion, al desconocerse licencia efectiva de los pesos base, arquitectura, requisitos y calidad.
-- Evaluacion comparativa de modelos: solo seria posible tras obtener los pesos y definir un conjunto de evaluacion, actualmente inexistentes en la informacion disponible.
+- Accesibilidad para hablantes de saraiki: el modelo permite construir interfaces de voz que reconocen y responden en saraiki, facilitando el acceso a servicios digitales a comunidades con baja alfabetizacion o sin herramientas de voz en su idioma.
+- Asistentes conversacionales locales: integracion en aplicaciones de asistencia por voz para tareas cotidianas (consultas de informacion, recordatorios) donde el usuario prefiere hablar en saraiki.
+- Transcripcion de audio en saraiki: uso del modo ASR para generar transcripciones de reuniones, entrevistas o material educativo oral, habilitando su indexacion y busqueda.
+- Preservacion linguistica: grabacion y sintesis de voz en saraiki para archivos sonoros, materiales didacticos o contenidos culturales, dado el escaso soporte comercial del idioma.
+- Investigacion en lenguas de bajos recursos: punto de partida para experimentos de adaptacion de modelos de audio a idiomas con pocos datos, comparando estrategias de fine-tune sobre un backbone de 1,5B.
+- Prototipos de telefonia o atencion automatizada en saraiki: sistemas de respuesta interactiva de voz (IVR) en entornos donde el saraiki es la lengua principal, siempre que el uso sea no comercial por la licencia.
+- Demos educativas de speech-to-speech: uso en docencia o talleres para ilustrar pipelines de audio a audio con modelos compactos y datasets especificos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, evaluaciones de audio (ASR, TTS, clasificacion de audio) ni de ningun otro conjunto de referencia. No se deben asumir cifras a partir de otros modelos de la familia LFM.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo (RTX 3060, RTX 4090, etc.): no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, Transformers): no disponible; no hay informacion sobre formatos de pesos compatibles.
-- Latencia y throughput estimados: no disponible.
-- Almacenamiento necesario: no disponible.
-- Requisitos de CPU y RAM: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 1,5B en precision FP16 se puede estimar en torno a 3-4 GB de pesos, mas overhead de audio y activaciones, aunque no se confirma en la informacion.
+- GPU recomendadas: no disponibles en la documentacion proporcionada; por tamano, una GPU consumer moderna (RTX 3060 12 GB, RTX 4090) o una A100/H100 deberian ser suficientes en teoria, pero no hay confirmacion oficial.
+- Viabilidad en GPU consumer: probable por el tamano del modelo base (1,5B), aunque no verificado.
+- Opciones de despliegue: la libreria declarada es liquid-audio; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa rigurosa sin conocer el tamano, la arquitectura y las capacidades del modelo. Como referencia contextual, el modelo base de la familia que sugiere el nombre seria el candidato natural a comparar, pero no se dispone de datos verificados de este repositorio ni se ha confirmado dicha relacion.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| themohal/lfm2.5-audio-saraiki | 1,5B | no disponible | saraiki | CC-BY-NC-4.0 | Gated en HF |
+| LiquidAI/LFM2.5-Audio-1.5B | 1,5B | no disponible | no disponible | no disponible en esta ficha | Publico en HF |
+| Otros fine-tunes de audio para lenguas de bajos recursos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| themohal/lfm2.5-audio-saraiki | no disponible | no disponible | MIT (segun model card) | Repositorio publico sin descargas |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+La comparativa con alternativas especificas para saraiki no esta disponible en la informacion proporcionada; no se conocen modelos publicos comparables en este idioma dentro de los datos consultados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la declaracion de licencia, sin descripcion tecnica.
-- Sesgos conocidos: no disponible, al no existir informacion sobre datos de entrenamiento.
-- Riesgo de alucinacion: no evaluable sin datos de entrenamiento ni evaluaciones publicadas.
-- Limitaciones de contexto e idioma: no disponible.
-- Licencia: la model card declara MIT, pero se desconoce la licencia de los pesos base sobre los que se hubiera derivado el modelo, lo que puede imponer restricciones adicionales no reflejadas en el repositorio.
-- Cero adopcion: 0 descargas y 0 likes implican ausencia de validacion por parte de la comunidad y de informes de errores.
-- Riesgo de seguridad: los repositorios sin documentacion pueden contener pesos no verificados o codigo de carga no auditado; se recomienda inspeccionar los ficheros antes de ejecutarlos.
-- No apto para produccion en su estado actual: sin benchmarks, sin especificaciones y sin mantenimiento documentado, no cumple los criterios minimos de evaluacion tecnica.
-- Fecha de publicacion futura respecto al momento habitual de consulta (2026-09-19): verificar que el repositorio no haya sido modificado o eliminado con posterioridad.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorizacion expresa del autor.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Idioma limitado: el ajuste esta orientado a saraiki; el rendimiento en otros idiomas no esta documentado y podria degradarse respecto al modelo base.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir transcripciones o respuestas incorrectas, especialmente con audio ruidoso o acentos no representados en el dataset.
+- Sesgos: no documentados, pero probables dado el caracter de bajos recursos del dataset y su posible desequilibrio de hablantes, genero o registro.
+- Datos de entrenamiento no publicos en detalle: se desconoce el volumen, la calidad y la cobertura del dataset saraiki-s2s-dataset.
+- Tamano del repositorio (227,1 GB): implica costes de almacenamiento y descarga elevados; conviene revisar que artefactos contiene antes de clonarlo.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente al modelo base ni frente a alternativas.
+- Uso en produccion: no recomendado sin evaluacion previa en el dominio objetivo, dada la ausencia de metricas y de documentacion sobre robustez.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/themohal/lfm2.5-audio-saraiki
-- Paper: no disponible
-- Blog o anuncio del autor: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-- Resultados de la busqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos corresponden a paginas corporativas de Microsoft sin relacion con el repositorio.
+- Modelo en Hugging Face: https://huggingface.co/themohal/lfm2.5-audio-saraiki
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-Audio-1.5B
+- Dataset de entrenamiento: https://huggingface.co/datasets/themohal/saraiki-s2s-dataset
+- Repositorio o paper de Liquid AI: no disponible en la informacion proporcionada.
+- Demos o blogs adicionales: no disponibles en la informacion proporcionada.

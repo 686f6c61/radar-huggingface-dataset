@@ -2,90 +2,96 @@
 
 ## Resumen
 
-MOSS-Image Realism by Stable Yogi — MLX INT4 es una conversión de formato, no un modelo nuevo: el equipo LocalMuseAI ha cuantizado a INT4 (affine, grupo 64) el checkpoint de difusión "Realism By Stable Yogi Moss V1.0" de Stable_Yogi, un fine-tune de realismo basado en MOSS-Image-SFT del OpenMOSS Team. El objetivo es permitir su ejecución local en Apple Silicon, concretamente en la app iOS LocalMuse (perfil `mossImage5B4Bit`), sin entrenamiento adicional ni merges: los pesos del DiT son del autor original, mientras que el codificador de texto (Qwen3.5), el decodificador VAE pequeño de FLUX.2 y el tokenizador se conservan sin cambios respecto a la versión oficial de MOSS-Image-SFT.
+mlx-moss-image-realism-stable-yogi-4bit es un paquete de conversion a formato MLX con cuantizacion INT4 del modelo de generacion de imagenes Realism By Stable Yogi Moss V1.5, un ajuste fino sobre MOSS-Image-SFT del equipo OpenMOSS. Lo publica LocalMuseAI como componente del perfil `mossImage5B4Bit` de su aplicacion iOS LocalMuse, orientada a ejecutar modelos generativos de forma local en hardware Apple Silicon. No se trata de un modelo nuevo: el autor declara explicitamente que no ha realizado entrenamiento adicional ni fusion de modelos, solo la conversion de pesos y la reempaquetacion para el runtime MLX.
 
-El problema que resuelve es doble: por un lado, llevar un generador de imágenes fotorrealistas de calidad a hardware de consumo de Apple con una huella de memoria reducida (7,6 GB en disco y unos 3,57 GB de pico en MLX durante la inferencia); por otro, mantener la destilación de pocos pasos del checkpoint original, de modo que genera imágenes limpias en 8 pasos sin necesidad de adaptadores turbo. Es relevante porque demuestra un pipeline completo de conversión (dequantización FP8 a BF16, fusión y división de bloques QKV, cuantización INT4) validado con mediciones reales en un M1 Pro de 16 GiB.
+El modelo subyacente es un transformer de difusion (DiT) para text-to-image que combina un codificador de texto Qwen3.5 de Alibaba Cloud, un decodificador VAE FLUX.2 small de Black Forest Labs y el DiT ajustado por Stable_Yogi. El checkpoint incorpora destilacion de pocos pasos en sus propios pesos, de modo que el paquete no necesita adaptador turbo y puede generar imagenes en 8 pasos con CFG 1.
+
+Su relevancia es practica: demuestra un pipeline completo de inferencia de difusion cuantizada a INT4 sobre Metal en un Apple M1 Pro de 16 GiB, con canvas de 896x1152 y 1024x1024, a un coste de unos 214 segundos por imagen. Es, por tanto, una referencia util para quien quiera portar modelos de difusion de gran tamano a entornos consumer de Apple, aunque su licencia y su naturaleza de derivado restringen su reutilizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT de difusion text-to-image (MOSS-Image), con codificador de texto Qwen3.5 y decodificador VAE pequeño de FLUX.2 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | presupuesto validado de 4096 tokens (limita resolucion maxima a 1024x1024 o 896x1152) |
-| Tipos de cuantizacion | INT4 affine (grupo 64) en transformer y codificador de texto; BF16 en embedders, time embedding, modulacion, normas y proyeccion de salida; FP32 en VAE |
-| Idiomas soportados | no disponibles |
-| Licencia | stable-yogi-model-terms (otra, con atribucion obligatoria; componentes base Apache 2.0) |
-| Formato de pesos | safetensors (formato MLX, int4) |
+| Arquitectura | Transformer de difusion (DiT) para text-to-image, con codificador de texto Qwen3.5 y decodificador VAE FLUX.2 small |
+| Parametros totales | no disponible (repo de 10,6 GB en INT4; el perfil se denomina `mossImage5B4Bit`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; el autor limita el canvas a un presupuesto validado de 4096 tokens |
+| Tipos de cuantizacion | INT4 affine con grupo 64 en lineales de atencion/FFN del DiT y en el codificador de texto; BF16 en embedders, time embedding, modulacion, normas y proyeccion de salida; VAE en FP32 |
+| Idiomas soportados | no disponible (el prompt se procesa con el tokenizer de Qwen3.5) |
+| Licencia | stable-yogi-model-terms (otros terminos, con atribucion obligatoria y prohibicion de compartir merges); componentes base bajo Apache 2.0 |
+| Formato de pesos | safetensors (MLX), mas `runtime_config.json` y `manifest.json` con SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de tres bloques: un DiT (diffusion transformer) cuantizado, un codificador de texto basado en Qwen3.5 (Alibaba Cloud / Qwen Team) y un decodificador VAE pequeño de FLUX.2 (Black Forest Labs). En la conversión se dequantizaron las proyecciones de bloques float8_e4m3fn del checkpoint original a BF16 usando sus escalas por tensor, se dividió el bloque QKV fusionado en matrices q, k y v separadas, y después se aplicó cuantización affine INT4 con grupo 64 sobre las capas de atención y FFN. El VAE se mantiene en FP32 junto con las estadísticas BatchNorm del espacio latente.
+El paquete contiene cuatro bloques: `transformer/model.safetensors` con el DiT del autor, cuyas proyecciones por bloque estaban en float8_e4m3fn y se desquantizaron a BF16 con su escala por tensor antes de aplicar INT4 affine grupo 64; `text_encoder/model.safetensors` con el modelo de texto Qwen3.5 de MOSS-Image-SFT, tambien en INT4 grupo 64; `vae.safetensors` con el decodificador FLUX.2 small y las estadisticas de BatchNorm latentes en FP32; y `tokenizer/` con el tokenizer de la release. En el DiT, el bloque `qkv` fusionado se separo en q, k y v durante la conversion.
 
-No hay entrenamiento propio en este repositorio: el checkpoint original de Stable_Yogi es un fine-tune de MOSS-Image-SFT (OpenMOSS Team, Apache 2.0) orientado a realismo fotográfico, y la destilación de pocos pasos ya está embebida en los propios pesos (`embeddedDistillation: true`), por lo que el paquete no incluye adaptador turbo. El muestreo se realiza con Euler sobre las sigmas beta de ComfyUI (alpha = beta = 0.6) en la rejilla de flujo shift-5; el sampler ER SDE estocástico del autor no se reproduce en esta conversión.
+No hubo entrenamiento ni merge por parte de LocalMuseAI: el ajuste fino procede de Stable_Yogi sobre MOSS-Image-SFT (revision `fc5de0d56fc910cbca6f6625a70f5f582b26deb1`). La innovacion tecnica relevante es la destilacion de pocos pasos embebida en los pesos del checkpoint, que elimina la necesidad de adaptador turbo (`"embeddedDistillation": true` con lista de adaptadores vacia en `runtime_config.json` version 2). El muestreo usa el solver ER-SDE-Solver-3 sobre sigmas beta de ComfyUI (alpha = beta = 0,6) en una rejilla de flujo con shift 5, con escalador de ruido estocastico por defecto, cuadratura de 200 puntos y offset de SNR inicial. El sampler dispone de su propio flujo de ruido MLX por peticion, por lo que una semilla es reproducible dentro de LocalMuse pero no coincide con la de PyTorch/ComfyUI.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image con enfoque en realismo fotografico (fine-tune de realismo sobre MOSS-Image-SFT)
-- Generacion en 8 pasos gracias a la destilacion de pocos pasos embebida en los pesos (CFG 1, sin negative prompt)
-- Resoluciones validadas de 896x1152 (por defecto) y 1024x1024
-- Ejecucion nativa en Apple Silicon mediante Swift MLX, integrada en la app LocalMuse para iOS
-- Soporte de Hires Fix y Face Detail como postproceso segun la configuracion del autor
-- Comparativa de schedules incluida (Euler vs Beta) para reproducibilidad con las mismas semillas
-
-No hay evidencia de capacidades de edicion image-to-image, inpainting, tool calling ni razonamiento: es un modelo de difusion especializado en text-to-image.
+- Generacion de imagenes text-to-image con prompts en lenguaje natural, en canvas de 896x1152 (por defecto) o 1024x1024.
+- Generacion en 8 pasos con CFG 1, gracias a la destilacion embebida en los pesos.
+- Estilo realista, segun el ajuste fino del autor (Realism By Stable Yogi Moss V1.5).
+- Inferencia local en Apple Silicon mediante MLX y Metal, sin dependencia de servicios en la nube.
+- Reproducibilidad de semilla dentro del runtime LocalMuse.
+- No soporta negative prompt, Hires Fix ni Face Detail en la configuracion validada.
+- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Generacion fotografica local en iPhone/iPad: la app LocalMuse ejecuta el modelo de forma nativa con Swift MLX, permitiendo crear imagenes realistas sin servidor ni envio de datos a la nube.
-- Prototipado en MacBook: en un M1 Pro de 16 GiB genera una imagen 1024x1024 en unos 209 segundos, suficiente para iterar prompts sin GPU dedicada.
-- Ilustracion de personajes y retratos realistas: el fine-tune de Stable_Yogi esta orientado a fotorrealismo, util para concept art de personajes con iluminacion natural.
-- Generacion con presupuesto de memoria ajustado: con ~3,57 GB de pico en MLX, cabe en equipos con 16 GiB de memoria unificada compartiendo memoria con otras aplicaciones.
-- Integracion en pipelines ComfyUI compatibles: las sigmas beta y la rejilla shift-5 siguen convenciones de ComfyUI, facilitando reproducir los ajustes del autor (8 pasos, CFG 1).
-- Verificacion de conversiones de cuantizacion: el repo incluye manifest con SHA-256 del archivo fuente y scripts de conversion, util como referencia para convertir otros checkpoints a MLX INT4.
+- Generacion de imagenes locales en iPhone y Mac: el paquete esta disenado para el perfil `mossImage5B4Bit` de la app LocalMuse, de modo que un usuario puede crear imagenes realistas sin enviar prompts a un servidor, con un coste medido de unos 214 segundos por imagen en un M1 Pro de 16 GiB.
+- Prototipado de interfaces de generacion de imagen en macOS: un desarrollador puede integrar el runtime MLX y el solver ER SDE con la configuracion exacta documentada (8 pasos, CFG 1, schedule beta) para validar experiencias de usuario antes de invertir en infraestructura GPU.
+- Evaluacion de cuantizacion INT4 en difusion: el paquete incluye `validation.json` y `er-sde-reference.json` con la comparacion entre el DiT original en fp8 escalado, INT4 calculado al vuelo y el paquete nativo, lo que sirve para estudiar la perdida de detalle, exposicion y color introducida por la cuantizacion.
+- Investigacion sobre destilacion de pocos pasos: al no requerir adaptador turbo, es un caso limpio para medir la calidad de un checkpoint destilado a 8 pasos frente a muestreos mas largos.
+- Generacion de material visual para documentos y presentaciones en entornos con requisitos de privacidad, donde el contenido no puede salir del dispositivo.
+- Base para conversiones a otros runtimes: el manifiesto SHA-256 y el script `Tools/MOSSImage/convert_moss_image.py` del repositorio LocalMuse documentan el procedimiento de conversion y permiten reproducirlo o adaptarlo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, etc.) en la informacion disponible. Los unicos datos de rendimiento son mediciones propias del autor de la conversion en Apple M1 Pro / 16 GiB (build de debug, no timings de iPhone):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente aporta mediciones de validacion en un Apple M1 Pro de 16 GiB:
 
 | Configuracion | Tiempo | Pico de memoria MLX |
 |---|---|---|
-| 1024x1024, 8 pasos, Beta | 209 s | 3.570.991.124 bytes (~3,57 GB) |
-| 896x1152, 8 pasos, Beta | 204 s | no disponible |
+| 896 x 1152, 8 pasos ER SDE / Beta | 214,06 s | 3.564.306.452 bytes (aprox. 3,3 GiB) |
+| 1024 x 1024, 8 pasos ER SDE / Beta | 215,07 s | 3.575.185.428 bytes (aprox. 3,3 GiB) |
+
+Ambas ejecuciones completaron los ocho pasos sin errores de Metal. Son mediciones en Mac en modo debug con Metal API Validation activada; la validacion en iPhone fisico esta pendiente.
 
 ## Requisitos de hardware
 
-- Memoria unificada: validado en Apple M1 Pro con 16 GiB; pico de ~3,57 GB en MLX, por lo que teoricamente cabe en equipos con 8 GiB, aunque no hay mediciones que lo confirmen
-- GPU recomendada: cualquier Apple Silicon con soporte MLX (M1 o superior); no requiere GPU NVIDIA
-- Consumer hardware: disenado precisamente para consumer Apple (MacBook, y via LocalMuse, iPhone, aunque sin timings publicados de iOS)
-- Despliegue: ejecucion nativa Swift MLX (app LocalMuse); el formato MLX no es directamente compatible con vLLM, llama.cpp, Ollama o TGI; para ComfyUI habria que usar el checkpoint original en FP8
-- Latencia: ~209 s por imagen a 1024x1024 con 8 pasos en M1 Pro (build debug); el rendimiento en builds optimizadas o chips mas recientes no esta documentado
+- Memoria: el pico medido en MLX es de aproximadamente 3,3 GiB durante la inferencia, aunque el repo completo ocupa 10,6 GB en disco.
+- Hardware validado: Apple M1 Pro con 16 GiB de memoria unificada.
+- Hardware objetivo: Apple Silicon en general (Mac y iPhone), dado que el formato es MLX con Metal; no se documentan requisitos minimos por dispositivo.
+- GPU NVIDIA: no aplicable a este paquete, que depende de MLX; para CUDA habria que usar los pesos originales en PyTorch/ComfyUI.
+- Despliegue: runtime MLX de LocalMuse con el solver ER-SDE-Solver-3 sobre sigmas beta; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un modelo de difusion de imagen.
+- Latencia: unos 214 segundos por imagen de 896x1152 u 1024x1024 en M1 Pro; no se proporciona throughput por lotes (batch uno en la configuracion validada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Cuantizacion | Destilacion pocos pasos | Licencia | Plataforma |
+| Modelo | Parametros | Contexto / canvas | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LocalMuseAI/mlx-moss-image-realism-stable-yogi-4bit | MOSS-Image-SFT (fine-tune Stable_Yogi) | INT4 affine (grupo 64) | Embebida (8 pasos) | stable-yogi-model-terms (atribucion obligatoria) | Apple Silicon (MLX) |
-| OpenMOSS-Team/MOSS-Image-SFT | Modelo base oficial | FP8 (checkpoint original) | Si (embebida) | Apache 2.0 | ComfyUI / CUDA / CPU |
-| FLUX.2 (componente VAE/decoder del paquete) | Black Forest Labs | no disponible | no disponible | Apache 2.0 (componente) | Multiplataforma |
+| mlx-moss-image-realism-stable-yogi-4bit | no disponible (repo 10,6 GB) | 896x1152 y 1024x1024, presupuesto de 4096 tokens | INT4 grupo 64 | stable-yogi-model-terms | Hugging Face, runtime LocalMuse |
+| OpenMOSS-Team/MOSS-Image-SFT | no disponible | no disponible | BF16/FP8 en origen | Apache 2.0 | Hugging Face |
+| Realism By Stable Yogi Moss V1.5 (original) | no disponible | 1024x1536 recomendado por el autor | FP8 escalado | terminos del autor en Civitai | Civitai |
 
-La alternativa directa para entornos no-Apple es el checkpoint original de Civitai en FP8 (archivo 3315401, ~3,3 GB de referencia SHA-256 en el README), que ofrece el mismo modelo sin perdida por cuantizacion INT4 pero sin soporte MLX nativo.
+No se dispone de datos de rendimiento comparables entre estas variantes en la informacion proporcionada, salvo la validacion cualitativa de que INT4 altera detalle, exposicion y color respecto al origen.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: los pesos del DiT pertenecen a Stable_Yogi y requieren atribucion; no se permiten merges compartidos. LocalMuse no otorga licencia sustitutoria y el paquete no se ofrece bajo Apache 2.0 incondicional. Lee la licencia del autor en Civitai antes de cualquier uso comercial.
-- Presupuesto de tokens: la resolucion 1024x1536 del autor excede el presupuesto validado de 4096 tokens; limitarse a 896x1152 o 1024x1024.
-- Sampler no reproducido: el sampler ER SDE estocastico del autor no esta implementado; se usa Euler con schedule Beta, lo que puede producir resultados ligeramente distintos.
-- Mediciones en build de debug: los tiempos de 204-209 s corresponden a un build de debug en M1 Pro; no hay timings de iPhone ni de builds optimizados.
-- Sin negative prompt y CFG 1: la destilacion embebida funciona sin negative prompt, lo que reduce el control sobre atributos indeseados.
-- Alucinaciones y sesgos: al ser un modelo de difusion generativo, puede producir artefactos de manos, texto ilegible en imagenes y sesgos demograficos heredados del dataset de MOSS-Image-SFT y del fine-tune; no se documentan evaluaciones de sesgo.
-- Descargas: 0 en el momento de la ficha, por lo que no hay historial de adopcion ni reportes comunitarios de problemas.
+- La cuantizacion INT4 no es una conversion sin perdida: cambia detalles, exposicion y color respecto al checkpoint original en fp8.
+- La licencia stable-yogi-model-terms exige atribucion y prohibe compartir merges; no se ofrece bajo Apache 2.0 de forma incondicional, aunque los componentes base (text encoder, VAE, tokenizer) si son Apache 2.0.
+- El paquete no esta afiliado ni respaldado por Stable_Yogi, OpenMOSS Team, Alibaba Cloud ni Black Forest Labs.
+- El canvas de 1024x1536 recomendado por el autor supera el presupuesto validado de 4096 tokens y no esta soportado.
+- No admite negative prompt, Hires Fix ni Face Detail en la configuracion validada.
+- La reproducibilidad de semilla solo se garantiza dentro de LocalMuse; PyTorch/ComfyUI usan un generador de numeros aleatorios distinto.
+- La validacion fisica en iPhone esta pendiente; las mediciones proceden de un M1 Pro en modo debug.
+- No se documentan sesgos, idiomas soportados ni tasas de alucinacion del modelo de imagen; al ser un modelo generativo, puede producir contenido inexacto o estereotipado segun el prompt.
+- El numero de descargas es cero y el modelo se publico en octubre de 2026, por lo que la comunidad de validacion es practicamente inexistente.
 
 ## Enlaces
 
-- Ficha del modelo: https://huggingface.co/LocalMuseAI/mlx-moss-image-realism-stable-yogi-4bit
+- Hugging Face: https://huggingface.co/LocalMuseAI/mlx-moss-image-realism-stable-yogi-4bit
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Version original en Civitai: https://civitai.com/models/3014108?modelVersionId=3421295
-- Licencia del autor: https://civitai.com/models/license/3421295
-- Autor original en Civitai: https://civitai.com/user/Stable_Yogi
+- Licencia del autor: https://civitai.com/models/license/3434060
+- Modelo original en Civitai: https://civitai.com/models/3014108?modelVersionId=3434060
+- Perfil del autor Stable_Yogi: https://civitai.com/user/Stable_Yogi

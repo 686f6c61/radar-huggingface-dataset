@@ -2,87 +2,100 @@
 
 ## Resumen
 
-`spotnack/triposg-sm8750-qnn` es una conversión del modelo generativo de imagen a 3D TripoSG, publicada por el usuario spotnack, orientada a su ejecución sobre el acelerador de IA del Qualcomm Snapdragon SM8750 (Snapdragon 8 Elite) mediante el formato QNN de Qualcomm. El repositorio no incluye model card descriptiva, pipeline declarado, idiomas ni resultados de evaluación; la única información fiable del propio repositorio es la licencia MIT y la región de publicación. El modelo original, TripoSG, lo desarrolla VAST-AI-Research y es un modelo fundacional de generación de mallas 3D a partir de una sola imagen, basado en transformers de flujo rectificado (rectified flow) entrenados a gran escala.
+SpotnackGen es la adaptación del modelo de generación de mallas 3D TripoSG (desarrollado por VAST-AI-Research) para ejecutarse íntegramente en el NPU Hexagon de los teléfonos con Snapdragon 8 Elite (SM8750). El autor, spotnack, ha convertido los pesos originales de TripoSG a ONNX y los ha compilado con Qualcomm AI Hub para producir binarios de contexto QNN que corren en el dispositivo sin conexión a un servidor. El objetivo es claro: convertir una fotografía en una malla 3D en unos 3 minutos, de forma totalmente offline, en un móvil.
 
-La relevancia de esta publicación concreta no está en el modelo en sí, sino en el empaquetado: traslada un modelo de generación 3D de investigación a un formato ejecutable en hardware móvil de Qualcomm (QNN), lo que abre la puerta a generación de mallas 3D en dispositivo. No obstante, la ausencia de documentación, de métricas y de instrucciones de uso limita seriamente su reproducibilidad: no se especifican la cuantización aplicada, la versión exacta del modelo base convertido ni el procedimiento de exportación.
+El modelo base, TripoSG, es un generador image-to-3D basado en un transformer de difusión (DiT) de 1.440 millones de parámetros que opera sobre representaciones latentes de superficies (SDF) y produce mallas de alta fidelidad. Esta versión on-device mantiene el transformer, el decodificador VAE y el codificador de imagen DINOv2 ViT-Large, y añade un eliminador de fondo BiRefNet para preprocesar la imagen de entrada. La innovación principal no está en la arquitectura, sino en la ingeniería de despliegue: cuantización FP16 en NPU, padding de tokens a múltiplos de 32 y fusión de 23 partes del transformer en una única sesión QNN.
 
-Dado que el repositorio no aporta especificaciones propias, esta ficha distingue explícitamente entre los datos verificables del repositorio (licencia, autor, formato de destino) y los datos del modelo original TripoSG, que se indican como procedentes de su proyecto upstream y no deben atribuirse a esta conversión concreta.
+Es relevante porque demuestra que la generación 3D de calidad investigación puede ejecutarse en hardware móvil de consumo con requisitos estrictos (16 GB de RAM, 5,2 GB de almacenamiento) y con una fidelidad geométrica que, según el autor, iguala al pipeline FP32 en GPU en 5 imágenes de prueba.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en el repositorio; el modelo base TripoSG emplea transformers de flujo rectificado (rectified flow) para generación de mallas 3D |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible (no consta que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible; el sufijo `qnn` indica exportación al formato Qualcomm QNN, pero no se detalla el esquema de cuantización |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer de difusión (DiT) sobre latentes SDF, con VAE decoder, codificador DINOv2 ViT-Large y eliminador de fondo BiRefNet |
+| Parametros totales | 1.440 millones (transformer); el conjunto incluye además VAE, DINOv2 y BiRefNet |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen a 3D, no de texto); tokens del transformer 2049-2080 tras padding, DINOv2 257-288 |
+| Tipos de cuantizacion | FP16 en NPU (compilado desde ONNX FP32); DINOv2 y BiRefNet en FP32 sobre CPU |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | No disponible con detalle; el destino es QNN (Qualcomm Neural Network) para el SoC SM8750 |
+| Formato de pesos | ONNX y binarios de contexto QNN (`.onnx`, `dit_chain.onnx`, `head/`, `blk00/`…`blk20/`, `tail/`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura, los datos de entrenamiento ni el proceso de conversión. Por el nombre y el ecosistema, se trata de una exportación del modelo TripoSG original a QNN, el formato de ejecución de Qualcomm para sus aceleradores NPU/Hexagon, dirigida específicamente al SoC SM8750 (Snapdragon 8 Elite). No se indica qué componente del pipeline de TripoSG se ha convertido (el transformer de flujo, el VAE, el decodificador de malla o el pipeline completo), ni si se ha aplicado cuantización de pesos a INT8/INT16, ni qué versión del modelo base se tomó como referencia.
+El modelo base TripoSG emplea un transformer de difusión que genera representaciones latentes de superficies (SDF) a partir de una imagen codificada por DINOv2 ViT-Large; un decodificador VAE convierte esos latentes en una malla 3D mediante consulta de puntos. Esta versión on-device conserva esa arquitectura pero redistribuye la carga: el transformer (23 partes fusionadas en una sola sesión) y el decodificador VAE corren en el NPU Hexagon V79 en FP16, mientras que DINOv2 y BiRefNet se ejecutan en CPU con ONNX FP32.
 
-Del proyecto upstream, TripoSG se describe como un modelo fundacional de imagen a 3D que combina transformers de flujo rectificado a gran escala, entrenamiento híbrido supervisado y un dataset de alta calidad, con el objetivo de lograr alta fidelidad y generalización en la generación de formas 3D. Cualquier detalle adicional sobre número de tokens de entrenamiento, composición del dataset o uso de RLHF/DPO no está disponible en la información proporcionada y no debe inferirse para esta conversión.
+La conversión aplica dos optimizaciones clave: el padding de tokens a múltiplos de 32 (de 2049 a 2080 en el transformer y de 257 a 288 en DINOv2) para evitar que el compilador duplique pesos, y la compilación desde ONNX FP32 a binarios QNN que el compilador traduce a FP16. El conjunto v3 ocupa 5,2 GB y requiere 5,3 GB de RAM bloqueada para el NPU. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o ajuste por preferencias, ya que la model card no lo detalla.
 
 ## Capacidades
 
-- Generación de mallas 3D a partir de una única imagen de entrada, según el pipeline del modelo base TripoSG.
-- Producción de geometría 3D de alta fidelidad, orientada a la creación de assets reutilizables.
-- Integración en el ecosistema Qualcomm QNN para ejecución sobre el SoC SM8750, lo que sugiere un objetivo de inferencia en dispositivo.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo, visión general, audio ni modos de razonamiento extendido.
-- No se documenta soporte de texturizado dentro de este repositorio; el espacio oficial de TripoSG en Hugging Face describe un pipeline que incluye eliminación de fondo, generación de malla y texturizado con salida GLB, pero no consta que esta conversión QNN cubra todas esas etapas.
+- Generación de mallas 3D a partir de una imagen (image-to-3D) con calidad geométrica alta.
+- Eliminación automática de fondo de la imagen de entrada mediante BiRefNet (o u2net en la versión v2).
+- Ejecución totalmente offline en el dispositivo, sin servidor ni conexión de red.
+- Control del número de pasos de muestreo (50 por defecto, 25 para mayor velocidad).
+- Control de guidance (7.0 en las pruebas reportadas).
+- Opción de textura desactivada en las mediciones de referencia.
+- No soporta tool calling, agentes ni generación de texto; es un modelo puramente visual-3D.
 
 ## Casos de uso
 
-- Generación de assets 3D en dispositivos móviles: la conversión a QNN para SM8750 permitiría, en principio, ejecutar la generación de mallas en un teléfono de gama alta sin depender de la nube, útil para aplicaciones de escaneo y modelado ligero.
-- Prototipado de contenido para realidad aumentada: a partir de una foto de un objeto, obtener una malla aproximada que sirva como base para su colocación en escenas AR, aprovechando la ejecución local.
-- Herramientas de diseño iterativo en campo: técnicos que necesiten una representación 3D rápida de un objeto físico podrían capturar una imagen y generar una malla preliminar sin conexión.
-- Investigación en despliegue de modelos generativos 3D en NPU: el repositorio sirve como referencia para estudiar la exportación de transformers de flujo a QNN y medir limitaciones de cuantización en hardware móvil.
-- Educación y demostraciones de IA generativa 3D: permite mostrar el pipeline imagen a 3D en un entorno controlado y portátil.
-- Integración en pipelines de contenido 3D con licencia permisiva: la licencia MIT facilita su incorporación en productos comerciales, siempre que se valide el comportamiento real de la conversión.
-
-En todos los casos debe tenerse en cuenta que el repositorio no aporta instrucciones, scripts de inferencia ni métricas, por lo que estos usos requieren trabajo previo de validación por parte del integrador.
+- Escaneo 3D desde el móvil: un usuario fotografía un objeto con fondo liso y obtiene una malla 3D en unos 3 minutos sin conexión, útil en entornos sin red o con requisitos de privacidad.
+- Prototipado rápido de assets 3D: diseñadores que necesitan una malla base a partir de una foto de referencia para retocar después en Blender o Maya.
+- Comercio electrónico: generación de modelos 3D de productos a partir de fotografías de catálogo para visualización en tiendas online.
+- Educación y museística: digitalización de piezas u objetos físicos en aulas o museos sin infraestructura de servidores.
+- Aplicaciones de realidad aumentada: creación de mallas para superponer en AR a partir de una sola foto, con procesamiento local que evita latencia de red.
+- Investigación en despliegue de modelos generativos 3D: banco de pruebas para estudiar cuantización FP16 en NPU y fidelidad geométrica frente a pipelines FP32 en GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de calidad de malla (Chamfer distance, F-score, CLIP similarity), latencia ni throughput en el SoC SM8750, ni comparaciones con el modelo TripoSG original.
+| Metrica | Resultado (Xiaomi 15 Ultra, 5 imagenes) |
+|---|---|
+| Chamfer / diagonal | 4,0–5,5e-3 (umbral ≤ 1e-2) |
+| F-score | 0,917–0,987 (umbral ≥ 0,90) |
+| IoU | 0,958–0,974 (umbral ≥ 0,95) |
+| Tiempo con 50 pasos | 170 s |
+| Tiempo con 25 pasos | 98 s |
+| Imagenes que pasan umbral con 25 pasos | 2 de 5 |
+| Imagenes que pasan umbral con 50 pasos | 5 de 5 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al no tratarse de un modelo de lenguaje. Los datos anteriores son métricas geométricas de fidelidad frente al pipeline oficial FP32 en GPU en la nube.
 
 ## Requisitos de hardware
 
-- Hardware objetivo declarado en el nombre del repositorio: SoC Qualcomm SM8750 (Snapdragon 8 Elite), con ejecución mediante QNN.
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no aplicable al formato QNN; el destino es la NPU/Hexagon del SM8750. Para ejecutar el modelo original TripoSG se requeriría hardware CUDA, pero no se dispone de cifras concretas en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: QNN de Qualcomm para el SoC objetivo; no se documentan vLLM, llama.cpp, Ollama ni TGI, que además no son adecuados para un modelo de generación 3D.
-- Latencia y throughput estimados: no disponibles.
+- Chip: Snapdragon 8 Elite (SM8750, Hexagon V79) exclusivamente; los binarios NPU no cargan en otros chips.
+- RAM: 16 GB; la conversión v3 bloquea unos 5,3 GB para el NPU (6,8 GB con v2). Los móviles de 12 GB no están probados.
+- Almacenamiento: 5,2 GB libres para los archivos del modelo (v3).
+- GPU dedicada: no aplica; el modelo está pensado para NPU móvil, no para GPU de escritorio.
+- Despliegue: binarios QNN de Qualcomm AI Hub más ONNX Runtime para las partes de CPU (DINOv2 y BiRefNet). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este modelo.
+- Latencia: 170 s con 50 pasos y 98 s con 25 pasos en un Xiaomi 15 Ultra, totalmente offline.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Despliegue | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| spotnack/triposg-sm8750-qnn | Conversión QNN de TripoSG para SM8750 | No disponible | No disponible | MIT | Hugging Face (0 descargas, 0 likes) |
-| TripoSG (VAST-AI-Research) | Imagen a 3D, rectified flow transformer | No disponible en la información | No disponible | No disponible en la información | GitHub y Hugging Face Space oficiales |
-| Otros modelos imagen a 3D | No disponible | No disponible | No disponible | No disponible | No disponible |
+| SpotnackGen (este) | 1,44 B (transformer) | Imagen única; tokens 2049-2080 | NPU Snapdragon 8 Elite, offline | MIT | Hugging Face (11,3 GB repo) |
+| TripoSG (base) | 1,44 B (transformer) | Imagen única | GPU en nube (FP32) | MIT | Hugging Face / GitHub |
+| Otros image-to-3D | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada; únicamente puede contrastarse esta conversión con el modelo upstream TripoSG, del que se diferencia por el formato de destino (QNN frente a pesos de investigación) y por la ausencia de documentación y métricas.
+La comparativa directa con alternativas de la misma categoría (por ejemplo, otros modelos image-to-3D de código abierto) no está disponible en la información proporcionada. La diferencia principal frente a TripoSG es el despliegue: mismo transformer, pero compilado para NPU móvil y con pérdida de fidelidad controlada (pasa umbrales en 5 de 5 imágenes con 50 pasos).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción de arquitectura, datos, cuantización ni instrucciones de uso, lo que impide reproducir la conversión.
-- No se especifica qué versión del modelo TripoSG se convirtió ni qué componentes del pipeline incluye.
-- No hay métricas de calidad ni de rendimiento; se desconoce la degradación introducida por la exportación a QNN.
-- Repositorio sin descargas ni likes y creado y actualizado en la misma fecha, lo que sugiere una publicación sin validación comunitaria.
-- El modelo base es de generación 3D, no de texto; no debe esperarse soporte de chat, razonamiento, código ni tool calling.
-- Riesgo de alucinación geométrica: como todo modelo generativo de mallas, puede producir geometrías plausibles pero incorrectas respecto al objeto real; no se dispone de evaluación al respecto en esta conversión.
-- Sesgos: no documentados; dependerán del dataset de entrenamiento del modelo original, no descrito en la información disponible.
-- Licencia MIT declarada, permisiva para uso comercial, pero conviene verificar las condiciones del modelo upstream TripoSG antes de su explotación comercial.
-- Ejecución restringida, en principio, al hardware Qualcomm SM8750; no se documenta portabilidad a otras plataformas.
+- Funciona mejor con un solo objeto, completamente en el encuadre y sobre fondo liso.
+- Exclusivo para Snapdragon 8 Elite (SM8750); no carga en otros chips.
+- Requiere 16 GB de RAM; los dispositivos de 12 GB no están probados.
+- Con 25 pasos la fidelidad cae: solo 2 de 5 imágenes pasan los umbrales de coincidencia.
+- El modelo se distribuye como conjunto de archivos ONNX/QNN, no como pesos safetensors estándar; requiere el manifiesto `models_manifest.json` y el flujo de descarga de la app Spotnack.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes.
+- Riesgo de alucinación geométrica: la forma generada puede desviarse de la referencia con pocos pasos de muestreo.
+- La licencia MIT cubre los pesos de TripoSG, BiRefNet (MIT) y u2net (Apache-2.0); los binarios QNN fueron compilados por Qualcomm AI Hub a partir del modelo MIT, pero conviene verificar los términos de uso de Qualcomm AI Hub para despliegues comerciales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/spotnack/triposg-sm8750-qnn
-- Repositorio GitHub de TripoSG (VAST-AI-Research): https://github.com/VAST-AI-Research/TripoSG
-- Espacio oficial de TripoSG en Hugging Face: https://huggingface.co/spaces/VAST-AI/TripoSG
+- Hugging Face: https://huggingface.co/spotnack/triposg-sm8750-qnn
+- Modelo base TripoSG: https://huggingface.co/VAST-AI/TripoSG
+- Repositorio TripoSG: https://github.com/VAST-AI-Research/TripoSG
+- Proyecto Spotnack: https://github.com/spotnack
+- BiRefNet (release v1): https://github.com/ZhengPeng7/BiRefNet/releases/tag/v1
+- rembg (u2net): https://github.com/danielgatis/rembg
+- Qualcomm AI Hub: no disponible en la información proporcionada.

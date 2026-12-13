@@ -2,61 +2,61 @@
 
 ## Resumen
 
-Jaaiva i1 es un modelo de lenguaje de 503.377.664 parámetros (~503M) construido y entrenado desde cero en PyTorch por el desarrollador identificado como jjge008, sin partir de ningún modelo preexistente. Se trata de un GPT de estilo clásico (pre-LN, QKV fusionada, MLP con GELU, embeddings atados y posiciones absolutas aprendidas al estilo GPT-2) con una ventana de contexto de 1024 tokens y un vocabulario de 8.192 tokens mediante BPE a nivel de byte. La versión publicada en este repositorio es la v2.0.0, distribuida exclusivamente como GGUF en f16 para llama.cpp.
+Jaaiva i1 es un modelo de lenguaje de 503 millones de parámetros entrenado desde cero (no es un fine-tune) por el desarrollador independiente jjge008 bajo el nombre Jaaiva. Se trata de un GPT clásico de estilo GPT-2 con atención pre-LN, QKV fusionada, MLP con GELU y embeddings atados, pensado como artefacto de investigación y no como producto. La versión publicada en este repositorio es la v2.0.0, distribuida únicamente como GGUF f16 para llama.cpp.
 
-El modelo acumula 700.022.784 tokens de preentrenamiento (7.121 pasos, 98.304 tokens por paso, AdamW con decaimiento coseno en bf16 sobre una AMD RX 9070 XT con ROCm) y cinco etapas posteriores de SFT, incluida una etapa dedicada a aritmética extremadamente simple. Su relevancia no es de producto: es un artefacto de investigación que documenta de forma transparente el proceso completo de entrenamiento desde cero en hardware de consumo, con pérdida de validación final de 1,4176 (perplejidad 4,13).
+El modelo resuelve un problema muy acotado: demostrar que es posible construir y alinear un chatbot pequeño desde inicialización aleatoria con recursos de consumo (una AMD RX 9070 XT con ROCm). La v2.0.0 incorpora una etapa SFT específica de aritmética extremadamente simple que eleva el resultado en su batería interna de matemáticas de 1/10 a 9/10, y el total de la batería de 52 preguntas de 17/52 a 28/52.
 
-El propio autor advierte explícitamente de que el modelo está inacabado e inestable, es más débil que prácticamente cualquier chatbot público, alucina y responde con seguridad a preguntas cuya respuesta desconoce. Su interés es educativo y experimental, no de producción.
+Es relevante ahora por su carácter didáctico y por su honestidad: el propio autor advierte que el modelo es inestable, alucina y es más débil que prácticamente cualquier chatbot público. Su interés es el de un caso de estudio reproducible de entrenamiento completo (pretraining, cinco etapas SFT, conversión GGUF) en hardware de gama alta de consumo, no el de una alternativa utilizable en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT (pre-LN, QKV fusionada, MLP GELU, embeddings atados, posiciones absolutas aprendidas) |
+| Arquitectura | Transformer decoder-only tipo GPT-2 (pre-LN, QKV fusionada, MLP GELU, embeddings atados, posiciones absolutas aprendidas) |
 | Parametros totales | 503.377.664 (~503M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | Solo f16 en el repositorio publicado (GGUF); no se listan otras cuantizaciones |
+| Tipos de cuantizacion | Solo f16 en el repositorio (GGUF); no se publican otras cuantizaciones |
 | Idiomas soportados | Inglés (en) |
 | Licencia | other (pesos y código liberados por jjge008; datos de entrenamiento con licencias propias) |
-| Formato de pesos | GGUF (llama.cpp), f16; repo de 1.0 GB con un único archivo `jaaiva-i1-503m-f16.gguf` de 0,94 GiB |
-| Capas / cabezas / anchura | 25 / 20 / 1280 |
+| Formato de pesos | GGUF f16 (0,94 GiB); no se publican safetensors en este repo |
+| Capas / cabezas / dimensión | 25 / 20 / 1280 |
 | Vocabulario | 8.192 tokens (BPE a nivel de byte) |
-| Precisión de entrenamiento | bf16 (ROCm, AMD RX 9070 XT) |
+| Precisión de entrenamiento | bf16 (ROCm) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso de 25 capas, 20 cabezas de atención y anchura 1280, con normalización pre-LN, proyección QKV fusionada, MLP con activación GELU, embeddings de entrada y salida atados y codificación posicional absoluta aprendida al estilo GPT-2. El vocabulario es deliberadamente pequeño (8.192 tokens, BPE a nivel de byte) y el contexto máximo es de 1024 tokens. El preentrenamiento consumió 700.022.784 tokens en 7.121 pasos de 98.304 tokens, con AdamW y decaimiento coseno, en bf16 sobre una GPU AMD RX 9070 XT usando ROCm. La pérdida de validación final fue 1,4176 (perplejidad 4,13).
+La arquitectura es un transformer decoder-only convencional de 25 capas, 20 cabezas de atención y anchura 1280, con normalización pre-LN, proyección QKV fusionada, MLP con activación GELU, embeddings de entrada y salida atados y codificación posicional absoluta aprendida al estilo GPT-2. El vocabulario es de 8.192 tokens con BPE a nivel de byte, deliberadamente pequeño para reducir el coste de entrenamiento. El contexto máximo es de 1024 tokens y no hay ranura de sistema en el formato de prompt: los tokens especiales son `<|pad|>` (0), `<|bos|>` (1), `<|eos|>` (2), `<|user|>` (3) y `<|assistant|>` (4).
 
-Sobre la base preentrenada se aplicaron cinco etapas de SFT con la pérdida enmascarada únicamente a los tokens del asistente: (1) identidad y multi-turno, 400 pasos; (2) instrucciones, 2.500 pasos sobre UltraChat y Dolly; (3) pulido de identidad, 300 pasos; (4) propósito general dirigido, 700 pasos sobre 2.643 pares; (5) aritmética simple y renombrado, 1.200 pasos sobre 4.525 pares de matemáticas generados localmente, mezclados con UltraChat, Dolly y repetición de identidad para evitar el colapso conversacional. No hay RLHF, DPO ni ajuste de seguridad. El formato de prompt usa tokens especiales `<|pad|>` (0), `<|bos|>` (1), `<|eos|>` (2), `<|user|>` (3) y `<|assistant|>` (4), sin ranura de sistema, y la generación se detiene en `<|eos|>`.
+El pretraining consumió 700.022.784 tokens en 7.121 pasos de 98.304 tokens por paso, con AdamW y decaimiento coseno, en bf16 sobre una AMD RX 9070 XT con ROCm. La pérdida de validación final fue 1,4176 (perplejidad 4,13). Sobre esa base se aplicaron cinco etapas de SFT con la pérdida enmascarada únicamente a los tokens del asistente: identidad y multiturno (400 pasos), instrucciones sobre UltraChat y Dolly (2.500 pasos), pulido de identidad (300 pasos), propósito general dirigido sobre 2.643 pares (700 pasos) y, finalmente, matemáticas simples más renombrado del creador (1.200 pasos sobre 4.525 pares generados, con repetición de identidad para evitar el colapso conversacional). No se aplicó RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, con formato de prompt basado en tokens especiales de usuario y asistente.
-- Aritmética extremadamente simple: sumas y restas de uno y dos dígitos, tablas de multiplicar, divisiones exactas, porcentajes sencillos, comparaciones, secuencias y conteo de letras, dentro de las plantillas vistas en el entrenamiento.
-- Respuestas de identidad: el modelo se identifica como "jaaiva i1" y atribuye su creación a "jjge008".
-- Seguimiento básico de instrucciones sencillas, entrenado sobre UltraChat y Dolly.
-- Comportamiento de honestidad limitado: en la batería de evaluación acierta 4 de 7 prompts de honestidad, lo que sugiere cierta capacidad de admitir desconocimiento en casos contemplados.
+- Generación de texto conversacional en inglés con formato de turnos usuario/asistente.
+- Aritmética extremadamente simple: sumas y restas de dos dígitos, tablas de multiplicar, divisiones exactas, porcentajes sencillos, conteo de letras, comparaciones y secuencias.
+- Respuestas de identidad consistentes: se identifica como "jaaiva i1" y atribuye su creación a "jjge008".
+- Conversación multiturno básica dentro de la ventana de 1024 tokens.
+- Instrucciones sencillas heredadas del SFT sobre UltraChat y Dolly.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso; la categoría de razonamiento de su batería arroja 1/6.
-- No dispone de modo thinking, visión, audio ni recuperación (retrieval).
-- Sin ranura de system prompt: no es posible inyectar instrucciones de sistema.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, visión, audio ni otras capacidades especiales.
+- Multilingüismo: únicamente inglés.
 
 ## Casos de uso
 
-- Investigación educativa sobre entrenamiento desde cero: el modelo sirve para estudiar el efecto de cada etapa de SFT (identidad, instrucciones, matemáticas) sobre un GPT pequeño, ya que el autor publica la curva de pérdida y la progresión de la batería entre v0.2.0 y v2.0.0.
-- Reproducción de pipelines de conversión a GGUF: el repositorio documenta el uso de `convert_gguf.py` y la carga en llama.cpp y Ollama, útil para validar herramientas de cuantización y despliegue con un checkpoint real de 503M.
-- Pruebas de integración de servidores compatibles con OpenAI: al poder lanzarse con `llama-server` y exponer `/v1/chat/completions`, sirve como objetivo de pruebas para clientes y middleware sin coste de API.
-- Demostraciones de aritmética de plantilla: útil para ilustrar los límites de la generalización en modelos pequeños, comparando los 9/10 de la batería de matemáticas con el fallo esperado ante problemas nuevos.
-- Benchmarking de infraestructura en hardware de consumo: con 0,94 GiB en f16, permite medir latencia y throughput de llama.cpp en GPUs modestas o incluso en CPU.
-- Docencia sobre formatos de prompt y tokens especiales: el esquema `<|bos|>`/`<|user|>`/`<|assistant|>` sin ranura de sistema es un ejemplo mínimo y legible de diseño de protocolo conversacional.
-- Estudio de sesgos y alucinación en modelos entrenados con datos públicos mezclados (UltraChat, Dolly, DailyDialog, PersonaChat, EmpatheticDialogues, BlendedSkillTalk, SODA, WikiText-103, TinyStories, Wikipedia y FineWeb-Edu).
+- Estudio didáctico de entrenamiento desde cero: reproducir el pipeline completo (pretraining, cinco etapas SFT, conversión GGUF) permite entender el coste y las decisiones de un LLM pequeño en hardware de consumo.
+- Demostración de despliegue en llama.cpp: servir el GGUF con `llama-server` en modo compatible con OpenAI para experimentar con la API de chat en local.
+- Pruebas de cuantización y tooling GGUF: al ser un modelo diminuto y de licencia abierta, sirve como banco de pruebas para validar conversores, cargadores y pipelines de inferencia.
+- Evaluación de metodologías de SFT: las cinco etapas documentadas y las baterías de evaluación permiten replicar experimentos sobre enmascarado de pérdida, repetición de identidad y prevención de colapso conversacional.
+- Docencia sobre limitaciones de los LLM: el modelo ilustra de forma controlada fenómenos como alucinación, sobreajuste a plantillas y confianza injustificada en respuestas erróneas.
+- Benchmark interno de referencia para modelos pequeños: la batería fija de 52 preguntas con decodificación greedy y coincidencia por palabras clave ofrece una línea base reproducible para comparar experimentos propios.
+- No se recomienda para atención al cliente, generación de código en producción, análisis documental ni ningún escenario con requisitos de fiabilidad, ya que el propio autor lo describe como inestable y propenso a errores.
 
 ## Benchmarks y rendimiento
 
-El autor publica una batería fija de 52 prompts (`eval_general.py`) con decodificación greedy y coincidencia por palabras clave. Los prompts se solapan deliberadamente con los datos de las etapas 4 y 5, por lo que miden capacidad y no pureza sobre datos no vistos.
+Resultados de la batería interna de 52 preguntas del autor (`eval_general.py`, decodificación greedy, coincidencia por palabras clave). Los prompts se solapan intencionadamente con los datos de las etapas 4 y 5, por lo que miden capacidad y no pureza sobre datos no vistos.
 
-| Categoría | v2.0.0 | v0.2.0 | Base preentrenada |
+| Categoría | v2.0.0 | v0.2.0 | Base de pretraining |
 |---|---|---|---|
 | Matemáticas | 9/10 | 1/10 | 1/10 |
 | Conocimiento | 8/16 | 7/16 | 2/16 |
@@ -66,42 +66,39 @@ El autor publica una batería fija de 52 prompts (`eval_general.py`) con decodif
 | Honestidad | 4/7 | 3/7 | 0/7 |
 | **Total** | **28/52 (54%)** | 17/52 (33%) | 5/52 (10%) |
 
-El autor reporta además un 0% de respuestas repetitivas (repetición de trigramas superior al 20%). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Respuestas repetitivas (repetición de trigramas superior al 20%): 0%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GiB en f16 (el archivo GGUF ocupa 0,94 GiB); el repositorio no ofrece otras cuantizaciones, por lo que no se dispone de cifras para Q8, Q4 u otras.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GiB de VRAM libre es suficiente; el modelo se entrenó en una AMD RX 9070 XT con ROCm, lo que confirma compatibilidad con GPU de consumo AMD.
-- Cabe en cualquier GPU de consumo actual (RTX 4090, RTX 3060, RX 6600, etc.) y previsiblemente en CPU, dado su tamaño; no se han publicado medidas de latencia ni throughput.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`) y Ollama, según indica el autor; no se mencionan vLLM ni TGI.
-- Contexto de servidor: el ejemplo del autor usa `-c 1024`, coherente con la ventana máxima del modelo.
-- No se dispone de datos de latencia o tokens por segundo en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1 GiB para el GGUF f16 de 0,94 GiB, más el espacio de contexto (1024 tokens) y el estado del servidor; en la práctica cabe holgadamente en cualquier GPU con 2 GiB o más.
+- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090, RX 9070 XT) o incluso CPU; el modelo es demasiado pequeño para aprovechar aceleradores de gama alta.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de tarjetas gráficas actuales e integradas con suficiente memoria compartida.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama y cualquier runtime compatible con GGUF. El autor lo ha ejercitado con llama.cpp y Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU y aceptable en CPU, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Jaaiva i1 v2.0.0 | ~503M | 1024 | en | other | GGUF f16 | Entrenado desde cero; batería propia 28/52; sin benchmarks estándar |
-| GPT-2 small (referencia arquitectónica) | 124M | 1024 | en | MIT (según versión) | safetensors, GGUF | No es un chatbot; el autor cita su estilo posicional |
-| Modelos pequeños ajustados tipo TinyLlama o Qwen2.5-0.5B | 0,5-1,1B | 2048-32k | multilingüe | Apache-2.0 / otras | safetensors, GGUF | Fine-tunes de bases preentrenadas con muchos más tokens; no comparables en benchmarks con los datos disponibles |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Jaaiva i1 v2.0.0 | 503M | 1024 | other | GGUF f16 | Desde cero, inglés, inestable, sin benchmarks estándar |
+| GPT-2 (OpenAI) | 124M–1.5B | 1024 | MIT (código) / uso de pesos | safetensors, GGUF | Referencia histórica de la misma familia arquitectónica; sin alineación conversacional |
+| TinyLlama 1.1B | 1.1B | 2048 | Apache 2.0 | safetensors, GGUF | Entrenado sobre 3T tokens, con benchmarks publicados y amplio ecosistema |
+| SmolLM-135M / 360M | 135M–360M | 2048 | Apache 2.0 | safetensors, GGUF | Modelos pequeños de Hugging Face con datos curados y evaluación pública |
 
-No se dispone de resultados de benchmarks comunes que permitan una comparación numérica directa con alternativas; la comparación anterior es meramente estructural.
+La comparación directa es limitada: Jaaiva i1 no publica resultados en benchmarks estándar, por lo que no es posible contrastar su rendimiento numérico con estas alternativas. Su ventaja es la transparencia total del proceso de entrenamiento; su desventaja, la ausencia de alineación, de soporte multilingüe y de datos de evaluación comparables.
 
 ## Limitaciones y advertencias
 
-- El autor declara el modelo inacabado e inestable, más débil que prácticamente cualquier chatbot público, propenso a alucinar y a responder con seguridad a preguntas cuya respuesta desconoce.
-- La aritmética más allá de las plantillas simples falla; los problemas de palabras largos o novedosos no se resuelven.
-- La etapa de matemáticas se generó por plantillas y se solapa con la batería de evaluación, por lo que las puntuaciones sobreestiman el rendimiento ante preguntas nuevas.
-- La inferencia en GGUF es greedy y en f16, de modo que una respuesta aritmética casi empatada puede diferir en una unidad respecto al checkpoint en PyTorch.
-- Sin system prompt, sin herramientas, sin retrieval, sin ajuste de seguridad y sin RLHF.
-- Solo inglés, contexto de 1024 tokens y vocabulario de 8.192 tokens, lo que limita la cobertura léxica y el manejo de documentos largos.
-- Licencia "other": los pesos y el código los libera jjge008, pero los datos de entrenamiento mezclan UltraChat, Databricks Dolly 15k, DailyDialog, PersonaChat, EmpatheticDialogues, BlendedSkillTalk, SODA, WikiText-103, TinyStories, Wikipedia (CC BY-SA) y FineWeb-Edu (ODC-By); es necesario revisar los términos de cada conjunto antes de un uso comercial.
-- El autor advierte de que la corrección no está garantizada; no debe usarse en producción ni en contextos donde la exactitud sea crítica.
+- Modelo declarado explícitamente como inacabado e inestable por su autor; alucina y responde con seguridad a preguntas cuya respuesta desconoce.
+- La aritmética más allá de las plantillas simples falla, y los problemas verbales nuevos o largos no se resuelven.
+- La etapa de matemáticas se generó por plantillas y se solapa con la batería de evaluación, por lo que las puntuaciones publicadas sobreestiman el rendimiento en preguntas nuevas.
+- La inferencia GGUF es greedy y en f16, de modo que una respuesta aritmética casi empatada puede diferir en una unidad respecto al checkpoint en PyTorch.
+- Sin prompt de sistema, sin herramientas, sin recuperación, sin ajuste de seguridad y sin RLHF.
+- Solo inglés, contexto de 1024 tokens y vocabulario de 8.192 tokens, lo que limita la calidad en textos largos o dominios especializados.
+- Licencia "other": los pesos y el código los libera jjge008, pero los datos de entrenamiento (UltraChat, Dolly 15k, DailyDialog, PersonaChat, EmpatheticDialogues, BlendedSkillTalk, SODA, WikiText-103, TinyStories, Wikipedia CC BY-SA y FineWeb-Edu ODC-By) tienen licencias propias que deben revisarse antes de cualquier uso comercial.
+- No apto para producción: no hay garantía de corrección ni de comportamiento seguro.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jaaiva/jaaiva-i1
-- Repositorio alternativo citado en la model card para descarga: `jjge007/jaaiva-i1` (referenciado en el comando `huggingface-cli download`)
-- Script de evaluación citado: `eval_general.py` (mencionado en la model card, sin URL)
-- Script de conversión citado: `convert_gguf.py` (mencionado en la model card, sin URL)
-- No se han encontrado en la información disponible enlaces a papers, blogs, repositorios de código o demos adicionales.
+- Mirror personal del autor: https://huggingface.co/jjge007/jaaiva-i1

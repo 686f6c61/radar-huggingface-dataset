@@ -1,113 +1,93 @@
 # Arko007/Zenyx-MCEN-Delta-Mamba
 
 ## Resumen
+Zenyx-MCEN-Delta-Mamba es un modelo de lenguaje de tipo base, desarrollado por el autor independiente Arko007, que experimenta con una arquitectura híbrida poco habitual: intercala mezcladores de secuencia Mamba-3 (MIMO) y Gated DeltaNet-2 (GDN-2) con dos etapas MCEN, un núcleo de "razonamiento" reversible de punto fijo con memoria de regla delta. Se entrenó desde cero sobre la mezcla de preentrenamiento Zenyx-V3 con el tokenizador de DeepSeek. El repositorio contiene checkpoints, registros y diagnósticos de una ejecución corta ya finalizada de 1.430 millones de tokens, y se presenta explícitamente como un artefacto de investigación, no como un lanzamiento listo para producción.
 
-Zenyx-MCEN-Delta-Mamba es un modelo de lenguaje de aproximadamente 565 millones de parametros desarrollado por el autor independiente Arko007, publicado bajo licencia Apache 2.0. Se trata de una arquitectura hibrida que intercala dos secuencias mixers modernos —Mamba-3 en configuracion MIMO y Gated DeltaNet-2 (GDN-2)— con dos etapas MCEN, un nucleo de "razonamiento" de punto fijo reversible dotado de una memoria con regla delta. El objetivo declarado es explorar una arquitectura propia (custom-architecture) que combine mecanismos de espacio de estados con memoria persistente, entrenada desde cero sobre la mezcla de preentrenamiento Zenyx-V3 y el tokenizador de DeepSeek de 129.280 tokens.
+El modelo original ronda los 565 millones de parámetros, pero la ejecución terminó sobre una variante convertida, `main565m-gqa`, de 619,2 millones de parámetros, en la que las dos etapas MCEN se sustituyeron por bloques de atención agrupada (GQA) con proyecciones de salida inicializadas a cero, copiando el resto de tensores y el estado del optimizador. Es relevante ahora como caso de estudio técnico: documenta con detalle la falta de efecto medible de las etapas MCEN, un fallo de desbordamiento en fp16 del solucionador y una conversión que acelera el entrenamiento 1,7 veces sin degradar la pérdida.
 
-El modelo es un base model, no un modelo instruido: completa texto y no sigue instrucciones. Ademas, el repositorio contiene checkpoints, registros y diagnosticos de un entrenamiento en curso, no una version final. La model card fija una instantanea en el paso 4.100 de 11.444 planificados, lo que equivale a 0,54.000 millones de tokens de los 1.500 millones previstos (un 36% del presupuesto). Los checkpoints posteriores en checkpoints/main565m/ son mas recientes que los numeros publicados.
-
-Su relevancia actual es principalmente de investigacion: documenta de forma transparente metricas de bits por byte (bits per byte) en The Pile frente a otros modelos del mismo autor, asi como la composicion exacta de 121 fuentes de datos. No obstante, su estado de desarrollo, su tamano moderado y su ventana de contexto de 4.096 tokens lo sitúan lejos de un uso en produccion.
+La calidad es limitada por un subentrenamiento severo: 1,43 mil millones de tokens para 619 millones de parámetros equivalen a unos 2,3 tokens por parámetro, muy por debajo de los 20 habituales. No se han ejecutado benchmarks sobre el checkpoint final, y el autor no prevé continuar el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 14 etapas que intercalan 6 × Mamba-3 (MIMO), 6 × Gated DeltaNet-2 y 2 × MCEN |
-| Parametros totales | ~565M (rango de preset 540-600M) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4.096 tokens (contexto de entrenamiento) |
-| Tipos de cuantizacion | no disponible en la informacion; pesos almacenados principalmente en fp16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Arquitectura | Híbrida: Mamba-3 (MIMO) + Gated DeltaNet-2 (GDN-2) + 2 etapas MCEN (variante final: 14 etapas con GQA en lugar de MCEN) |
+| Parametros totales | 565M (original con MCEN); 619,2M (variante `main565m-gqa`, incluye cabeza de predicción multi-token) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; entrenamiento en fp16) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
+La arquitectura combina mezcladores de secuencia de estado recurrente: Mamba-3 en su variante MIMO y Gated DeltaNet-2, intercalados con dos etapas MCEN. MCEN es un núcleo de punto fijo reversible con memoria de regla delta, concebido como un mecanismo de "razonamiento" interno. El entrenamiento partió de cero sobre la mezcla Zenyx-V3, compuesta por FineWeb-Edu, StarCoderData, FineMath y Nemotron-SFT-Math-v3, con el tokenizador de DeepSeek. La ejecución planificada era de 1,5B de tokens en 11.444 pasos, con un lote de 4 secuencias de 2.048 tokens y unos 52 segundos por paso en 2 × T4.
 
-La arquitectura sigue un plan de 14 etapas con la secuencia `M3 GDN2 M3 GDN2 M3 GDN2 MCEN M3 GDN2 M3 GDN2 M3 GDN2 MCEN`, donde `M3` es Mamba-3 y `GDN2` es Gated DeltaNet-2. El tamano oculto es 1.536 y la FFN 3.072, con vocabulario de 129.280 tokens (tokenizador de DeepSeek) y embedding de entrada/salida atado. Los bloques Mamba-3 usan d_state 64, dimension de cabeza 64, factor de expansion 2 y rango MIMO 2. Los bloques GDN-2 emplean 24 cabezas de dimension 64. Las dos etapas MCEN constituyen el nucleo propietario: d_reason 1.024, 16 cabezas de memoria de 64, FFN de 2.752, lectura persistente de rango 64, solver RevDEQ con beta = 0,25 y modo de memoria `delta`. El modelo incorpora ademas prediccion multi-token con profundidad 1, peso de perdida 0,1 y mixer `gdn2`.
-
-El entrenamiento parte de cero sobre la mezcla Zenyx-V3, con 131.072 tokens por paso de optimizador y un presupuesto planificado de 1.500 millones de tokens en 11.444 pasos. El optimizador combina Muon para los parametros matriciales (lr 0,02) y AdamW para el resto (lr 3e-4, weight decay 0,1), con decaimiento coseno hasta el 10%. La precision es fp16 en el backbone con escalado dinamico de perdida; el solver MCEN opera en fp16 con rescate fp32 a nivel de token en T4 y en fp32/TF32 en la prueba puntual sobre H200. El hardware empleado fueron sesiones de 2 × T4 en Kaggle y una extension en una unica H200 (Lightning), reanudando desde checkpoints entre sesiones. La mezcla de datos cubre 121 fuentes con hash de manifiesto `9454e840c2b9f032…`, dominada por bigcode/starcoderdata (26,16%), fineweb-edu (15,09%) y Nemotron-SFT-Math-v3 (10,06%), con presencia significativa de contenidos matematicos, cientificos y de razonamiento.
+El hallazgo técnico central es que las etapas MCEN no mostraron efecto medible. En el paso 10.247, la pérdida en datos reservados con MCEN activo fue 3,70871 y con la salida MCEN a cero, 3,70894 (una diferencia de 0,0002 nats); variar las iteraciones del solucionador entre 1 y 8 apenas movió la pérdida. Las etapas escribían una salida de rms 1,74 y 0,96 en un flujo residual de rms 1.330 y 5.329, dominado por tokens con activaciones enormes. Además, el solucionador desbordaba en fp16 en la mayoría de tokens y esos tokens no recibían gradiente; tras el arreglo numérico la ejecución fue un 30% más rápida y estable, pero MCEN siguió sin efecto. Por ello se convirtió el modelo a GQA, con pérdida idéntica (diferencia de 0,00000) y 1,7 veces más rápido. La pérdida de entrenamiento sobre el último lote de los ocho pasos finales quedó entre 2,03 y 2,46, sin rescates por desbordamiento ni pasos no finitos.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en ingles, propio de un base model sin ajuste de instrucciones.
-- Modelado de lenguaje con ventana de contexto de 4.096 tokens.
-- Prediccion multi-token (profundidad 1) como objetivo auxiliar de entrenamiento.
-- Fuerte presencia de datos de codigo (26,16% starcoderdata) y matematicas en el preentrenamiento, orientada a modelado de esos dominios.
-- Memoria persistente en las etapas MCEN mediante regla delta, disenada para retener informacion entre pasos.
-- No dispone de tool calling, function calling ni soporte de agentes documentado.
-- No dispone de modo de razonamiento explicito (thinking mode), vision ni audio documentados.
-- Capacidad multilingue limitada: solo se declara ingles.
-- No sigue instrucciones: requiere prompts de continuacion de texto, no de dialogo.
+- Generación de texto de tipo base: completa texto, no sigue instrucciones.
+- Razonamiento y conocimiento factual limitados, coherentes con el subentrenamiento.
+- Generación de código y matemáticas: los datos incluyen StarCoderData y FineMath, pero no hay evaluación publicada de estas capacidades.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo inglés.
+- Capacidades especiales: ninguna verificada; las etapas MCEN, que pretendían aportar un núcleo de razonamiento, no mostraron efecto medible.
+- Aritmética: 0,0% en todos los checkpoints evaluados, incluso con un prompt simple del tipo `X + Y =`.
 
 ## Casos de uso
-
-- Investigacion en arquitecturas hibridas SSM/attention: sirve como punto de partida reproducible para estudiar la interaccion entre Mamba-3, Gated DeltaNet-2 y un nucleo de memoria MCEN, dado que el autor publica registros y diagnosticos de entrenamiento.
-- Modelado de lenguaje para investigacion academica: la ventana de 4.096 tokens y el vocabulario de 129.280 entradas permiten experimentar con eficiencia de tokenizacion sobre corpus tecnicos.
-- Analisis de mezclas de datos de preentrenamiento: el manifiesto de 121 fuentes permite reproducir y estudiar el efecto de proporciones concretas (por ejemplo, 26,16% de codigo) sobre la perdida por dominio.
-- Generacion y autocompletado de codigo en entornos de investigacion: la proporcion de starcoderdata y la inclusion de dominios de codigo lo hacen util para experimentos de modelado de codigo, no para asistencia interactiva.
-- Modelado de textos cientificos y matematicos: la mezcla incluye finemath, arXiv y PubMed Central, adecuada para tareas de continuacion de texto especializado.
-- Estudio de decodificacion eficiente en hardware limitado: su tamano de 565M parametros permite ejecutar experimentos de inferencia en GPU de consumo y analizar el comportamiento de los mixers secuenciales.
-- Base para posteriores ajustes (fine-tuning): al ser un base model con licencia Apache 2.0, puede servir de punto de partida para experimentos de ajuste supervisado en ingles, siempre asumiendo su estado incompleto.
+- Investigación en arquitecturas híbridas de estado recurrente: sirve para estudiar el comportamiento de Mamba-3 y Gated DeltaNet-2 combinados, y para reproducir el análisis de por qué las etapas MCEN no aportan señal.
+- Estudio de estabilidad numérica en fp16: el registro del desbordamiento del solucionador y su corrección es un material útil para quien entrene arquitecturas con pasos de punto fijo.
+- Comparación de coste de entrenamiento: la conversión a GQA con pérdida idéntica y 1,7 veces más velocidad es un experimento reproducible sobre sustitución de módulos en mitad del entrenamiento.
+- Generación de texto exploratoria en inglés: puede completar fragmentos, aunque con calidad limitada y sin garantías de coherencia en secuencias largas.
+- Base para ajuste fino experimental: al ser un modelo base con licencia Apache 2.0, puede servir de punto de partida en entornos de investigación, asumiendo su baja calidad de partida.
+- Docencia y divulgación: ilustra de forma concreta los riesgos del subentrenamiento (2,3 tokens por parámetro) y la diferencia entre mejoras de pérdida y mejoras de capacidad.
 
 ## Benchmarks y rendimiento
+Los datos corresponden a los pasos 6.198 y 10.247; no hay benchmarks sobre el checkpoint final (paso 11.444).
 
-Los datos disponibles corresponden a la instantanea del paso 4.100, medidos en bits por byte (menor es mejor) sobre The Pile por dominio, con ventana deslizante de 1.024 tokens y paso 512. Las columnas de comparacion son otros modelos del mismo autor: Zenyx-v2-base (85M parametros unicos) y Zenyx-V3-Base (1.58B, MoE). Las cifras de MCEN y V3 se midieron en una T4 (fp16) y las de V2 en fp32.
+| Benchmark | Paso 10.247 | Paso 6.198 |
+|---|---|---|
+| Zenyx-Fact1000 (interno) | 51,7% (53,4% sin aritmética) | 47,6% (47,8%) |
+| SciQ (`acc` / `acc_norm`) | 70,1% / 62,7% | 64,5% / 56,9% |
+| ARC-Easy | 43,9% / 38,3% | 39,5% / 37,0% |
+| ARC-Challenge | 18,3% / 21,7% | 18,9% / 23,0% |
+| Aritmética (prompt `X + Y =`, 14.000 problemas) | 0,0% | 0,0% |
 
-| Dominio | MCEN @4.100 | V2 @96.000 | V3 @107.200 | MCEN − V2 | texto (MB) |
-| --- | :---: | :---: | :---: | :---: | ---: |
-| DM Mathematics | 1,8535 | 2,1898 | 1,3201 | -0,3363 | 0,81 |
-| ArXiv | 1,3221 | 1,5944 | 0,8565 | -0,2723 | 1,50 |
-| Books3 | 1,9334 | 2,1966 | 1,3300 | -0,2632 | 1,51 |
-| PubMed Central | 1,1163 | 1,3518 | 0,7426 | -0,2356 | 1,51 |
-| FreeLaw | 1,4213 | 1,6474 | 0,9632 | -0,2262 | 1,51 |
-| Wikipedia (en) | 1,3944 | 1,6001 | 0,9902 | -0,2057 | 1,50 |
-| USPTO Backgrounds | 1,0945 | no disponible | no disponible | no disponible | no disponible |
-
-El resto de la tabla de dominios esta truncada en la informacion proporcionada. No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
+La pérdida en datos reservados fue 3,138 en el paso 9.400 y 3,105 en el 10.200. El autor indica que el modelo sigue por detrás de Zenyx-100M y Zenyx-V3 con este número de tokens.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia, calculada a partir de los ~565M parametros: aproximadamente 1,13 GB de pesos en fp16, ~0,57 GB en int8 y ~0,28 GB en int4, mas el coste de activaciones y estado de los mixers.
-- Cabe con holgura en GPU de consumo: RTX 3060 (12 GB), RTX 4070, RTX 4090, etc., incluso en fp16.
-- El entrenamiento se realizo en 2 × T4 (Kaggle) y en una unica H200 (Lightning) para la prueba de mayor precision; esa combinacion es indicativa de los recursos reales empleados.
-- Opciones de despliegue: al estar en safetensors y PyTorch, requiere cargar los pesos con la implementacion acompasada del autor. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, dado que la arquitectura es personalizada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: los requisitos anteriores son estimaciones derivadas del numero de parametros, no cifras oficiales publicadas por el autor.
+- VRAM estimada para inferencia: no disponible con precisión; con 619,2M de parámetros, en fp16 rondaría los 1,3 GB de pesos y en cuantización de 8 bits unos 0,7 GB, más memoria para activaciones y contexto.
+- GPU recomendadas: el entrenamiento se hizo en 2 × T4; para inferencia cabe en GPU de consumo como RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 8 GB o más, aunque no hay mediciones publicadas.
+- Opciones de despliegue: no hay soporte confirmado para vLLM, llama.cpp, Ollama o TGI; la arquitectura es personalizada y requiere código propio del repositorio.
+- Latencia y throughput: no disponibles. Como referencia de entrenamiento, unos 52 segundos por paso en 2 × T4 con lotes de 4 × 2.048 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
-|---|---|---|---|---|---|
-| Zenyx-MCEN-Delta-Mamba | ~565M | 4.096 | safetensors (PyTorch) | Apache 2.0 | Entrenamiento en curso (36% del presupuesto) |
-| Zenyx-V3-Base | 1.58B (MoE) | no disponible | safetensors | Apache 2.0 | Preentrenamiento activo (~81B tokens) |
-| Zenyx-v2-base | 85M | no disponible | no disponible | Apache 2.0 | Base publicado |
-| Zenyx_Base_220M | ~220M | no disponible | safetensors (JAX/Flax) | Apache 2.0 | Base publicado (7 idiomas) |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Zenyx-MCEN-Delta-Mamba | 619,2M (565M con MCEN) | No disponible | Apache 2.0 | Subentrenado (2,3 tokens/parámetro); arquitectura híbrida experimental |
+| Zenyx-100M | No disponible | No disponible | No disponible | Mencionado por el autor como referencia superior con el mismo número de tokens |
+| Zenyx-V3 | No disponible | No disponible | No disponible | Mezcla de preentrenamiento del autor; referencia superior según la model card |
 
-La comparacion esta limitada al ecosistema del mismo autor, ya que la arquitectura MCEN/Mamba-3/GDN-2 no tiene equivalentes publicos directos en la informacion disponible. Los modelos comparados difieren mucho en tamano y en volumen de entrenamiento, por lo que las cifras no son equiparables.
+No se dispone de datos suficientes para comparar con alternativas de código abierto de tamaño similar (por ejemplo, modelos de 0,5B a 1B parámetros de familias consolidadas); esa comparación figura como no disponible.
 
 ## Limitaciones y advertencias
-
-- Modelo base sin ajuste de instrucciones: no responde a comandos ni mantiene dialogos.
-- Entrenamiento incompleto: la instantanea publicada representa el 36% del presupuesto previsto (0,54.000 millones de tokens de 1.500 millones), por lo que el rendimiento puede mejorar sustancialmente en checkpoints posteriores.
-- Ventana de contexto reducida (4.096 tokens), insuficiente para tareas de contexto largo.
-- Soporte unicamente en ingles.
-- Arquitectura personalizada: la carga de pesos exige la implementacion especifica del autor; no hay garantia de compatibilidad con herramientas estandar de inferencia.
-- Riesgo de alucinacion inherente a un modelo base no alineado; no se documentan mitigaciones.
-- El solver MCEN en fp16 requirio rescates en fp32 a nivel de token en T4, lo que sugiere sensibilidad numerica en ese componente y posibles diferencias de comportamiento segun hardware.
-- No se han publicado evaluaciones de sesgos, toxicidad o seguridad.
-- Licencia Apache 2.0, que permite uso comercial, pero el estado de desarrollo y la ausencia de benchmarks de tareas desaconsejan su uso en produccion.
-- Repositorio de 222,8 GB por acumulacion de checkpoints, mas propio de un espacio de trabajo que de un artefacto de despliegue.
-- No hay descargas ni valoraciones (0 descargas, 0 me gusta) en el momento de la ficha, lo que indica ausencia de validacion por parte de la comunidad.
+- Subentrenamiento severo: 1,43B de tokens para 619,2M de parámetros, unas diez veces por debajo de la proporción habitual; la calidad esperada es baja.
+- No es un modelo de instrucciones: solo completa texto y no debe usarse como asistente sin ajuste fino.
+- Aritmética nula: 0,0% en todos los checkpoints, porque los datos aritméticos aparecían en formato de chat en menos del 1% del corpus.
+- Solo inglés; no hay soporte multilingüe.
+- Riesgo elevado de alucinación y de texto incoherente en secuencias largas, dado el estado del entrenamiento.
+- Las etapas MCEN no aportan efecto medible, de modo que la innovación arquitectónica anunciada no se traduce en mejora observable.
+- La arquitectura personalizada limita la compatibilidad con herramientas estándar de despliegue; es necesario usar el código del repositorio.
+- Licencia Apache 2.0, que permite uso comercial, pero sin garantías de calidad ni de idoneidad para producción.
+- Artefacto de investigación: el autor no planea continuar el entrenamiento y no hay benchmarks del checkpoint final.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Arko007/Zenyx-MCEN-Delta-Mamba
-- Zenyx-V3-Base (modelo comparado): https://huggingface.co/Arko007/Zenyx-V3-Base
-- Zenyx_Base_220M (modelo del mismo autor): https://huggingface.co/Arko007/Zenyx_Base_220M/tree/main
-- Ficha de Zenyx-V3-Base en Essa Mamdani: https://essamamdani.com/ai-models/hf-arko007-zenyx-v3-base
-- Listado de modelos de Arko007 en Essa Mamdani: https://essamamdani.com/ai-models/company/arko007
-- Listado de modelos de Arko007 en SAVRN: https://savrn.com/model-publishers/arko007
-- Dataset HuggingFaceFW/fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset bigcode/starcoderdata: https://huggingface.co/datasets/bigcode/starcoderdata
-- Dataset HuggingFaceTB/finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Dataset nvidia/Nemotron-SFT-Math-v3: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Math-v3
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset StarCoderData: https://huggingface.co/datasets/bigcode/starcoderdata
+- Dataset FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
+- Dataset Nemotron-SFT-Math-v3: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Math-v3
+- Paper, blog o repositorio adicional: no disponible

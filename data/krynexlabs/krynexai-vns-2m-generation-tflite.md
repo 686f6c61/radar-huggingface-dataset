@@ -2,72 +2,84 @@
 
 ## Resumen
 
-KrynexAI es un modelo generativo ligero desarrollado por KrynexLabs, diseñado específicamente para la generación de imágenes en dispositivos móviles y sistemas de borde. El modelo cuenta con aproximadamente 1,5 millones de parámetros (etiquetado como 2M) y se distribuye en formato TFLite/LiteRT, lo que permite una inferencia rápida y eficiente sin depender de infraestructura en la nube. Su licencia MIT facilita su integración en proyectos comerciales y de investigación.
+KrynexAI-vNS-2M-Generation-TFLite es un modelo generativo de imagen extremadamente ligero desarrollado por KrynexLabs, diseñado para inferencia en dispositivo (on-device) en sistemas móviles y de borde mediante LiteRT (el runtime sucesor de TensorFlow Lite). Con aproximadamente 1,5 millones de parámetros, se posiciona en la categoría de modelos minúsculos orientados a velocidad y eficiencia energética, no a calidad de generación fotorrealista.
 
-La relevancia de este modelo radica en su enfoque en la eficiencia computacional: al estar optimizado para LiteRT (el sucesor de TensorFlow Lite), puede ejecutarse en hardware con recursos limitados, como smartphones o microcontroladores. Aunque la información pública es escasa, su pipeline de generación de imágenes y su soporte para ruso e inglés lo posicionan como una opción interesante para aplicaciones de creación de contenido visual en dispositivos de baja potencia.
+El modelo se publica bajo licencia MIT y declara soporte para ruso e inglés, con pipeline de image-to-image. Su relevancia radica en el nicho de despliegue embebido: permite incorporar transformaciones de imagen en aplicaciones Android, iOS o dispositivos con recursos muy limitados sin depender de servicios en la nube.
+
+La información pública disponible es escasa: la model card es muy breve y no documenta arquitectura interna, datos de entrenamiento, benchmarks ni detalles de preprocesado. Esta ficha refleja únicamente lo verificable en la información proporcionada y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo generativo de imagen; la model card no detalla la arquitectura) |
 | Parametros totales | 1.500.000 (etiquetado como 2M) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ruso, ingles |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible (formato TFLite/LiteRT; se desconoce si incluye variantes int8/float16) |
+| Idiomas soportados | ruso, inglés |
 | Licencia | MIT |
 | Formato de pesos | TFLite / LiteRT |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion detallada sobre la arquitectura interna del modelo (si es un transformer, una red convolucional, un modelo de difusion, etc.). Tampoco se dispone de datos sobre el proceso de entrenamiento, el volumen de datos utilizado, ni si se aplicaron tecnicas como RLHF o DPO. La unica informacion disponible es que el modelo esta optimizado para inferencia en dispositivos moviles mediante LiteRT, lo que sugiere un diseno orientado a la eficiencia computacional y al bajo consumo de memoria.
+La model card no especifica la arquitectura interna del modelo. No se indica si se trata de una red convolucional, un transformer de difusión compacto, un autoencoder o una arquitectura híbrida. Tampoco se documenta el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO (poco habituales en modelos de imagen de este tamaño).
+
+La única innovación declarada es el objetivo de optimización: inferencia rápida en dispositivo mediante LiteRT, con etiquetas que mencionan "optimized", "speed", "flash" y "eco". No hay información sobre mecanismos de atención, decodificación especulativa ni técnicas de compresión más allá del propio formato TFLite.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de entradas de texto o condiciones visuales (el pipeline declarado es `image-generation`).
-- Inferencia en dispositivos moviles y de borde gracias a su formato TFLite/LiteRT.
-- Soporte multilingue limitado a ruso e ingles.
-- Tamano reducido (1,5 millones de parametros) que permite ejecucion en hardware con poca memoria.
-- No se han documentado capacidades de tool calling, agentes, razonamiento multi-paso ni otras funcionalidades propias de modelos de lenguaje.
+- Generación de imagen a partir de imagen (pipeline image-to-image).
+- Procesamiento en dispositivo para entornos móviles y de borde.
+- Etiquetas del repositorio mencionan también "generation" y "llm", aunque el pipeline declarado es image-to-image y el tamaño (1,5M parámetros) es incompatible con capacidades de lenguaje reales.
+- Soporte declarado de ruso e inglés (relevante solo si el modelo procesa texto de condicionamiento; no confirmado).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Generacion de imagenes en aplicaciones moviles sin conexion: el modelo puede integrarse en apps de Android o iOS para crear ilustraciones o avatares personalizados directamente en el dispositivo, evitando latencia de red y problemas de privacidad.
-- Prototipado rapido de contenido visual en entornos de desarrollo: al ser un modelo pequeno y con licencia MIT, los desarrolladores pueden incorporarlo en herramientas de diseno o generacion de assets para videojuegos o aplicaciones web.
-- Filtros artisticos en tiempo real: su capacidad de generar imagenes en dispositivos de borde permite aplicaciones de camara que transformen fotografias con estilos generativos sin enviar datos a servidores externos.
-- Educacion y experimentacion: ideal para estudiantes o investigadores que quieran estudiar modelos generativos compactos o probar tecnicas de optimizacion para LiteRT.
-- Asistencia en accesibilidad: podria usarse para generar pictogramas o representaciones visuales de conceptos en aplicaciones de comunicacion aumentativa, dado su soporte para ruso e ingles.
-- Generacion de imagenes en dispositivos IoT: su bajo consumo de recursos lo hace apto para camaras inteligentes o dispositivos de domotica que necesiten crear contenido visual localmente.
+- Filtros y transformaciones de imagen en apps móviles: el tamaño de 1,5M parámetros y el formato TFLite permiten ejecutar el modelo en el propio teléfono sin conexión, reduciendo latencia y coste de servidor.
+- Edición rápida en dispositivos de borde: cámaras inteligentes o wearables con recursos limitados podrían aplicar estilizados o mejoras básicas en tiempo real.
+- Prototipado de pipelines image-to-image: útil como baseline ligero para validar una interfaz de usuario antes de migrar a un modelo mayor.
+- Aplicaciones con requisitos de privacidad: al no enviar imágenes a la nube, encaja en escenarios donde los datos no pueden salir del dispositivo.
+- Demos educativas de despliegue LiteRT: sirve para ilustrar el flujo de conversión y ejecución de modelos TFLite en Android/iOS.
+- Procesamiento por lotes en hardware embebido de bajo consumo: Raspberry Pi o microcontroladores con acelerador podrían ejecutar el modelo con presupuestos energéticos mínimos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos sobre metricas de calidad de imagen (FID, IS, etc.) ni comparaciones con otros modelos de generacion de imagenes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un modelo de 1,5 millones de parametros en formato TFLite, el consumo de memoria es muy bajo, probablemente inferior a 100 MB en cuantizacion FP32, y menor aun con cuantizacion INT8 (no confirmado).
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU de dispositivos moviles o en NPU/DSP integradas en SoCs modernos (Qualcomm, MediaTek, Apple).
-- Compatibilidad con consumer GPU: no aplica, ya que el formato TFLite esta pensado para inferencia en dispositivos, no para entrenamiento o servidores.
-- Opciones de despliegue: LiteRT (TensorFlow Lite) en Android, iOS, Linux embebido o microcontroladores. Tambien puede ejecutarse mediante el interprete de LiteRT en Python para pruebas en escritorio.
-- Latencia y throughput: no disponibles. Se espera una latencia de decenas de milisegundos en dispositivos moviles de gama media, pero no hay datos oficiales.
+- VRAM estimada: inferior a 1 GB; con 1,5M parámetros en float32 el peso ronda los 6 MB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en memoria compartida de móviles.
+- GPU recomendadas: no requiere GPU dedicada; el objetivo es CPU/NPU móvil mediante LiteRT. En escritorio funcionaría en cualquier GPU integrada.
+- Compatibilidad consumer: sí, en cualquier GPU consumer e incluso sin GPU.
+- Opciones de despliegue: LiteRT / TensorFlow Lite (principal), con posible conversión a otros runtimes. No se documenta soporte nativo de vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles; la model card solo afirma inferencia "rápida" sin cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha encontrado informacion sobre modelos comparables en la misma categoria (generacion de imagenes con menos de 2 millones de parametros en formato TFLite). La mayoria de modelos de generacion de imagenes (Stable Diffusion, FLUX, etc.) tienen cientos de millones o miles de millones de parametros, por lo que no son directamente comparables en terminos de tamano y requisitos.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KrynexAI-vNS-2M-Generation-TFLite | 1,5M | no aplica | image-to-image | MIT | Hugging Face |
+| Modelos de difusión móviles (p. ej. variantes destiladas de Stable Diffusion) | cientos de millones | no aplica | image-to-image | variable | Hugging Face |
+| Autoencoders ligeros para móvil | decenas de miles a millones | no aplica | reconstrucción/transformación | variable | variable |
+
+No se dispone de datos de rendimiento del modelo que permitan una comparación cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La informacion publica es muy limitada: no se detalla la arquitectura, el entrenamiento ni los benchmarks, lo que dificulta evaluar su calidad real de generacion.
-- El modelo solo soporta ruso e ingles; no hay garantia de buen rendimiento en otros idiomas.
-- Al ser un modelo de solo 1,5 millones de parametros, es probable que la calidad de las imagenes generadas sea significativamente inferior a la de modelos grandes como Stable Diffusion o DALL-E.
-- No se especifica si el modelo maneja resoluciones altas o si tiene limitaciones en el tamano de salida.
-- La fecha de creacion (2026) es inusual y podria indicar un error en los metadatos; se recomienda verificar la autenticidad del repositorio antes de usarlo en produccion.
-- No se han documentado sesgos especificos, pero al ser un modelo pequeno entrenado con datos desconocidos, podria presentar sesgos de generacion no detectados.
-- La licencia MIT permite uso comercial, pero al no haber informacion sobre los datos de entrenamiento, el usuario asume el riesgo de posibles problemas de derechos de autor o sesgos.
+- Model card extremadamente escasa: sin arquitectura, dataset ni evaluación, la reproducibilidad y la fiabilidad en producción no están garantizadas.
+- Con 1,5M parámetros, la calidad de generación de imagen será muy limitada; no es adecuado para resultados fotorrealistas.
+- Riesgo alto de artefactos y resultados impredecibles por falta de documentación sobre el entrenamiento.
+- Sesgos desconocidos: al no publicarse la composición del dataset, no se pueden evaluar sesgos demográficos, culturales o de estilo.
+- Idiomas declarados (ruso, inglés) sin evidencia de evaluación; el condicionamiento textual, si existe, no está documentado.
+- Licencia MIT permite uso comercial, pero la ausencia de garantías y de documentación traslada todo el riesgo al integrador.
+- Repositorio con 0 descargas y tamaño de 0.0 GB: posiblemente los pesos no estén subidos o el repositorio esté incompleto; conviene verificarlo antes de integrarlo.
+- No apto para tareas de texto, razonamiento o agentes pese a las etiquetas "llm" y "slm" del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KrynexLabs/KrynexAI-vNS-2M-Generation-TFLite
-- Perfil del autor en Hugging Face: https://huggingface.co/KrynexLabs
-- Modelo relacionado (KrynexAI-vNS-1P-Mobile-TFLite): https://huggingface.co/KrynexLabs/KrynexAI-vNS-1P-Mobile-TFLite
+- Hugging Face: https://huggingface.co/KrynexLabs/KrynexAI-vNS-2M-Generation-TFLite
+- LiteRT (documentación oficial): https://ai.google.dev/edge/litert
+- TensorFlow Lite: https://www.tensorflow.org/lite
+- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos del autor.

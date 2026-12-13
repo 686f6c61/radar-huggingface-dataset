@@ -2,49 +2,50 @@
 
 ## Resumen
 
-LAMP-Qwen-v0.1 es un ajuste fino (fine-tune) publicado por el usuario will-taggart sobre el modelo base Qwen/Qwen3.5-0.8B. Se distribuye en Hugging Face bajo licencia MIT y esta etiquetado con los tags "memory", "weight" y "programming", lo que sugiere un enfasis en tareas de gestion de memoria, manipulacion de pesos y programacion, aunque la model card no desarrolla ninguno de estos aspectos.
+LAMP-Qwen v0.1 es un prototipo de investigación desarrollado por William Taggart (Virginia Tech) que implementa Latent Associative Memory Programming (LAMP) sobre el modelo base Qwen3.5-0.8B. No se trata de un fine-tune ni de un adaptador LoRA/PEFT convencional: añade un mecanismo de memoria numérica editable e independiente que permite modificar las respuestas del modelo sin reentrenar sus pesos, que permanecen congelados. Un writer forward-only crea asociaciones entre preguntas y respuestas deseadas, y un runtime de inferencia personalizado las aplica durante la generación.
 
-La informacion publica disponible es minima: la model card se limita a un bloque de metadatos YAML sin descripcion textual, sin datos de entrenamiento, sin benchmarks y sin instrucciones de uso. No se especifican idiomas soportados, tipo de pipeline ni detalles sobre el proceso de ajuste. El repositorio registra cero descargas y cero likes en el momento de la consulta.
+El modelo mantiene la arquitectura transformer del Qwen3.5-0.8B original (ancho oculto de 1.024) e inserta tensores de memoria separados en el bloque decoder final, tras el residual de atención y antes de la normalización de la FFN, incluyendo su propia ruta residual. La capacidad de memoria es de 1.000 slots de reconocimiento. El proyecto se distribuye principalmente como una aplicación nativa SwiftUI para macOS en Apple Silicon (macOS 26 o superior), auto-contenida, firmada y notarizada por Apple, de aproximadamente 1,75 GB.
 
-Su relevancia es por tanto limitada y experimental: se trata de una variante de un modelo pequeno (0.8B parametros) que puede interesar a quien quiera explorar ajustes ligeros sobre la familia Qwen3.5, pero no dispone de documentacion que permita evaluar su calidad ni su idoneidad para produccion.
+Su relevancia es fundamentalmente investigadora y educativa: demuestra un enfoque de memoria asociativa editable sobre un modelo congelado, con una interfaz para comparar respuestas originales y alteradas, escribir memorias y editar directamente los valores numéricos. No es un checkpoint estándar de Hugging Face ni es compatible con el ecosistema habitual de despliegue (Ollama estándar no lo ejecuta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen/Qwen3.5-0.8B) |
-| Parametros totales | aproximadamente 0.8B (heredados del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (base Qwen3.5-0.8B) con extensión de memoria asociativa latente; pesos base congelados |
+| Parametros totales | 0,8B en el modelo base; parámetros adicionales de memoria no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (runtime en float32) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se detalla en la model card) |
+| Formato de pesos | Tensores de memoria separados; runtime propio (Transformers, PyTorch, float32, decodificación greedy); no compatible con safetensors/GGUF estándar |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo mas alla de que deriva de Qwen/Qwen3.5-0.8B, un modelo de aproximadamente 0.8 mil millones de parametros. La model card no describe si el ajuste se realizo mediante SFT, LoRA, QLoRA, DPO u otra tecnica, ni detalla el volumen o la composicion del dataset de entrenamiento.
+El modelo parte de Qwen3.5-0.8B (revisión `2fc06364715b967f1860aea9cf38778875588b17`) y añade tensores de memoria e hooks de inferencia sin modificar ningún parámetro del modelo base. La memoria se ubica en el bloque decoder final, después del residual de atención y antes de la normalización de la FFN, incluyendo su ruta residual. El ancho oculto es de 1.024 y la capacidad de memoria es de 1.000 slots de reconocimiento.
 
-Los unicos indicios sobre la orientacion del ajuste son los tags "memory", "weight" y "programming", que apuntan a un posible entrenamiento en tareas relacionadas con gestion de memoria, manipulacion de pesos (posiblemente en el contexto de frameworks de deep learning) y generacion de codigo. No hay informacion sobre innovaciones tecnicas, decodificacion especulativa, atencion lineal ni mecanismos similares.
+El writer por defecto aplica ajustes de secuencia por token validados. La inferencia se ejecuta con Transformers y PyTorch en float32 con decodificación greedy, y las preguntas se procesan de forma independiente. No se dispone de información sobre el volumen de datos de entrenamiento, composición del dataset ni uso de RLHF/DPO, ya que no se trata de un entrenamiento convencional sino de la programación de una memoria asociativa externa.
 
 ## Capacidades
 
-- Generacion de texto: capacidad heredada del modelo base Qwen3.5-0.8B, sin documentacion especifica del ajuste.
-- Programacion: el tag "programming" sugiere enfasis en tareas de codigo, pero no se detalla el alcance ni los lenguajes cubiertos.
-- Manipulacion de pesos y memoria: los tags "weight" y "memory" apuntan a posibles capacidades en estos dominios, sin especificacion adicional.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto condicionada por memoria asociativa editable: permite alterar respuestas escribiendo nuevas asociaciones pregunta-respuesta sin reentrenar.
+- Comparación entre respuesta original y respuesta con memoria activada.
+- Programación de memoria mediante un writer forward-only con control de modo, límite de tokens, slot, umbral y ganancia.
+- Catálogo de 1.000 preguntas de ejemplo para alimentar el writer.
+- Inspección, activación/desactivación, ajuste, borrado, importación y exportación de slots de memoria.
+- Edición directa de filas numéricas completas en las matrices de memoria.
+- Ejecución local y offline en macOS.
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Experimentacion con ajustes ligeros: el modelo puede servir como punto de partida para investigar como se comporta un fine-tune de 0.8B parametros sobre Qwen3.5 en tareas de codigo, dado su reducido tamano y licencia permisiva.
-- Prototipado de asistentes de programacion en local: por su tamano, puede desplegarse en hardware modesto para probar flujos de autocompletado o generacion de fragmentos de codigo, aunque sin garantias documentadas de calidad.
-- Pruebas de integracion en pipelines de CI/CD experimentales: al ser MIT, puede incorporarse en herramientas internas de analisis o generacion de codigo sin restricciones de licencia, siempre que se valide su comportamiento.
-- Investigacion sobre gestion de memoria en modelos pequenos: el tag "memory" sugiere que el autor lo orienta a este dominio, por lo que podria emplearse en experimentos academicos sobre representacion de contexto y memoria.
-- Educacion y demostraciones: util para mostrar el proceso de fine-tuning de un modelo base pequeno y comparar resultados antes y despues del ajuste.
-- Base para nuevos ajustes comunitarios: al estar bajo MIT y ser de tamano reducido, es un candidato para que otros desarrolladores lo reajusten o cuantizen para sus propias tareas.
+- Investigación en memorias editables: estudiar cómo se pueden modificar respuestas de un modelo congelado mediante escritura de asociaciones, sin tocar los pesos originales.
+- Educación y demostraciones: ilustrar en un aula el concepto de memoria asociativa latente y su diferencia con el fine-tuning, usando la comparación integrada entre respuesta base y alterada.
+- Experimentación con activation steering: analizar el efecto de ajustes por token en la ruta residual del bloque final.
+- Prototipado de asistentes con correcciones puntuales: programar respuestas deseadas para preguntas concretas y validarlas en la app de escritorio.
+- Auditoría de memorias: inspeccionar y editar directamente los valores numéricos de los slots para entender qué información se ha codificado.
+- Evaluación de robustez: comparar sistemáticamente las respuestas del modelo base frente a las respuestas con memoria sobre el catálogo de 1.000 preguntas.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +53,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de aproximadamente 0.8B parametros, las estimaciones habituales serian del orden de 1.6-2 GB en FP16 y menos de 1 GB en cuantizacion de 4 bits, aunque no hay confirmacion por parte del autor.
-- GPU recomendadas: no disponible; por tamano, cabria esperar funcionamiento en GPUs consumer de gama media o baja, sin datos oficiales.
-- Compatibilidad con GPU consumer: probable por el tamano del modelo base, pero no verificada en la informacion proporcionada.
-- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama, TGI ni similares).
-- Latencia y throughput: no disponible.
+- Hardware probado: M4 Mac mini con 16 GB de memoria unificada, usando Metal/MPS.
+- VRAM/memoria estimada: no disponible de forma oficial; el paquete macOS ocupa aproximadamente 1,75 GB y la app instalada unos 2,5 GiB.
+- GPU recomendadas: Apple Silicon (probado en M4); no se documenta soporte para A100, H100 ni RTX.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; no se confirma en GPUs NVIDIA de consumo.
+- Opciones de despliegue: aplicación macOS auto-contenida (SwiftUI) o runtime propio con Transformers/PyTorch en float32. No funciona con Ollama estándar ni con `from_pretrained` convencional.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Memoria editable | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| LAMP-Qwen-v0.1 | ~0.8B | no disponible | MIT | Minima (solo metadatos) | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-0.8B (base) | ~0.8B | no disponible en la informacion | no disponible en la informacion | Model card oficial del autor original | Hugging Face |
-| Otras variantes comunitarias de Qwen3.5-0.8B | ~0.8B | no disponible | variable | variable | Hugging Face |
+| LAMP-Qwen v0.1 | 0,8B base + memoria | No disponible | Sí (1.000 slots) | MIT | App macOS / runtime propio |
+| Qwen3.5-0.8B (base) | 0,8B | No disponible | No | No disponible | Estándar (Transformers, vLLM, etc.) |
+| Fine-tune/LoRA convencional sobre Qwen3.5-0.8B | 0,8B | No disponible | No (requiere reentrenar) | Según autor | Estándar |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+La comparación con alternativas de memoria editable o activation steering no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay descripcion de uso, datos de entrenamiento ni evaluacion, lo que impide validar su calidad.
-- Riesgo elevado de alucinacion y comportamiento impredecible: al no conocerse el dataset de ajuste, no puede descartarse sobreajuste o degradacion respecto al modelo base.
-- Sesgos desconocidos: no se documenta ninguna evaluacion de sesgos.
-- Idiomas no especificados: se desconoce si el ajuste conserva el soporte multilingue del modelo base.
-- Contexto no documentado: no puede planificarse su uso en tareas que requieran ventanas largas.
-- Uso comercial: la licencia MIT lo permite, pero la falta de garantias y de evaluacion hace recomendable una validacion exhaustiva antes de cualquier despliegue en produccion.
-- Repositorio sin traccion: cero descargas y cero likes, sin senales de mantenimiento o soporte por parte del autor.
+- Prototipo de investigación: no es un checkpoint de producción ni un adaptador PEFT; requiere el runtime incluido o la app de macOS.
+- `from_pretrained("will-taggart/LAMP-Qwen-v0.1")` no instala el mecanismo de memoria; Ollama estándar no lo ejecuta.
+- Solo soporta inglés según la model card.
+- Solo se ha probado en macOS 26 o superior sobre Apple Silicon; no se soportan Macs Intel ni versiones anteriores de macOS.
+- Inferencia en float32 con decodificación greedy; sin datos de latencia ni throughput.
+- Riesgo de alucinación inherente al modelo base de 0,8B, no evaluado en esta release.
+- Sesgos no documentados; al ser un prototipo con memoria programable, las asociaciones escritas pueden introducir respuestas incorrectas o sesgadas.
+- Licencia MIT permite uso comercial, pero la madurez del proyecto y su dependencia de un runtime propio limitan su uso en producción.
+- Longitud de contexto y tipos de cuantización no documentados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/will-taggart/LAMP-Qwen-v0.1
+- Hugging Face: https://huggingface.co/will-taggart/LAMP-Qwen-v0.1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Paper técnico (PDF): https://huggingface.co/will-taggart/LAMP-Qwen-v0.1/resolve/main/paper/LAMP-Qwen.pdf?download=true
+- Paper técnico (Markdown): https://huggingface.co/will-taggart/LAMP-Qwen-v0.1/blob/main/paper/TECHNICAL_PAPER.md
+- Paper técnico (LaTeX): https://huggingface.co/will-taggart/LAMP-Qwen-v0.1/blob/main/paper/main.tex
+- Paquete LaTeX completo: https://huggingface.co/will-taggart/LAMP-Qwen-v0.1/resolve/main/paper/LAMP-Qwen-source.zip?download=true
+- App macOS (DMG): https://huggingface.co/will-taggart/LAMP-Qwen-v0.1/resolve/main/downloads/LAMP-Qwen-macOS-AppleSilicon.dmg?download=true
+- Archivos del repositorio: https://huggingface.co/will-taggart/LAMP-Qwen-v0.1/tree/main
+- Checksums: https://huggingface.co/will-taggart/LAMP-Qwen-v0.1/blob/main/SHA256SUMS
+- Experimento web LAMP original: https://l1001.vt.domains/LAMP/
+- Código fuente LAMP original: https://github.com/FL2744/LAMP
+- Contacto del autor: wtaggart@vt.edu

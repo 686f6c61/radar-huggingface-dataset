@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Free Visual Search Tool | Bing Visual Search",
-      "url": "https://explore.microsoft.com/en-us/bing/visual-search",
-      "snippet": "Search by image with Bing Visual Search, a free reverse image search tool to find similar images, match products, and identify …"
-    },
-    {
-      "title": "Outil de recherche visuelle gratuit | Bing Visual Search",
-      "url": "https://explore.microsoft.com/fr-fr/bing/visual-search",
-      "snippet": "Recherchez par image avec Bing Visual Search, un outil gratuit de recherche d’images inversée pour trouver des images similaires, …"
-    },
-    {
-      "title": "Search Images - Bing",
-      "url": "https://www.bing.com/camera",
-      "snippet": "Intelligent search from Bing makes it easier to quickly find what you’re looking for and rewards you."
-    },
-    {
-      "title": "Using Bing Visual Search | Microsoft Support",
-      "url": "https://support.microsoft.com/en-us/bing/using-bing-visual-search",
-      "snippet": "Visual Search lets you search the web using an image instead of text. You can use Visual Search to find similar images, products, …"
-    },
-    {
-      "title": "Search - Microsoft Bing",
-      "url": "https://www2.bing.com/",
-      "snippet": "Search with Microsoft Bing and use the power of AI to find information, explore webpages, images, videos, maps, and more. A smart …"
-    }
-  ]
+  "sources": []
 }

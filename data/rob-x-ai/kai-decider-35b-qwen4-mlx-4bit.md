@@ -2,99 +2,102 @@
 
 ## Resumen
 
-kai-decider-35b-qwen4-MLX-4bit es una conversión a formato MLX con cuantización de 4 bits del modelo kroonen-ai/kai-decider-35b-qwen4, un modelo de decisión basado en la arquitectura Qwen4 MoE. Lo publica el usuario rob-x-ai y está pensado para ejecutarse en Apple silicon mediante mlx-lm. A diferencia de un modelo generativo al uso, no produce texto libre: dado un estado y un conjunto de preguntas tipadas (elección, booleano y puntuación), devuelve una probabilidad para cada opción leyendo la distribución del siguiente token sobre las etiquetas de cada opción.
+kai-decider-35b-qwen4-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo de decisión kai-decider-35b-qwen4, desarrollado por el autor rob-x-ai a partir del modelo base de kroonen-ai. No es un modelo generativo al uso: se trata de un modelo de clasificación de texto especializado en responder preguntas tipadas (`choice`, `noul`, `score`) sobre un estado estructurado, devolviendo probabilidades calibradas para cada opción a partir de la distribución del siguiente token sobre las etiquetas de las opciones. Está pensado para tomar decisiones auditables en flujos de negocio, no para conversar.
 
-El modelo resuelve el problema de tomar decisiones estructuradas y calibradas sobre datos de negocio (por ejemplo, clasificar una factura como pagada, vencida o borrador), devolviendo probabilidades en lugar de respuestas categóricas. Es relevante porque ofrece una interfaz tipada y calibrada para tareas de decisión, algo poco habitual en modelos de lenguaje, y porque su conversión a 4 bits permite desplegarlo en hardware de consumo con un peso de repositorio de 31,3 GB.
+La conversión se realizó con mlx-lm en el commit `7b35ab5`, correspondiente al pull request #2140, que añade soporte para la arquitectura Qwen4 MoE y que aún no está fusionado en la rama principal. Los pesos se cuantizaron de forma afina con tamaño de grupo 64, dando un repositorio de 31,3 GB. El dato de safetensors indica 55.518.000.128 parámetros totales, aunque la nomenclatura del modelo ("35b") y la arquitectura MoE sugieren que el número de parámetros activos por token es sustancialmente menor; el desglose de parámetros activos no está disponible en la información proporcionada.
 
-La arquitectura es Qwen4 MoE (mezcla de expertos) con 55.518.000.128 parámetros totales según los safetensors. La conversión se realizó con mlx-lm en un commit que añade soporte para Qwen4 MoE y que aún no está fusionado en la rama principal. La licencia es muse-spark-open, una licencia personalizada que no es de código abierto estándar.
+Su relevancia es doble: por un lado, demuestra el soporte de MLX para arquitecturas MoE recientes (Qwen4) en Apple Silicon, aunque la validación reportada se hizo en un backend CUDA de MLX con una RTX PRO 6000, no en hardware Apple; por otro, expone una pérdida de fidelidad medible frente al modelo bf16 en preguntas de tipo "typed decisions" (75,0 % de acuerdo en la opción superior, frente al 88,0 % de la conversión a 8 bits), lo que lo convierte en una opción de compromiso entre tamaño y precisión.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE (mezcla de expertos), transformer con expertos |
-| Parámetros totales | 55.518.000.128 |
-| Parámetros activos | no disponible |
+| Arquitectura | Qwen4 MoE (mezcla de expertos), conversión MLX |
+| Parametros totales | 55.518.000.128 (según safetensors) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4 bits afín, group size 64 (MLX); existe también conversión de 8 bits y GGUF |
-| Idiomas soportados | inglés (en) |
-| Licencia | muse-spark-open (licencia personalizada, no estándar) |
-| Formato de pesos | safetensors (MLX), 4 bits; también disponible bf16 y GGUF |
+| Tipos de cuantizacion | 4 bits afina, tamaño de grupo 64 |
+| Idiomas soportados | en (inglés) |
+| Licencia | muse-spark-open (licencia "other", enlace en el repositorio) |
+| Formato de pesos | safetensors (MLX), cuantización 4-bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura Qwen4 MoE, según la etiqueta `qwen4_moe` y el soporte añadido en el pull request #2140 de mlx-lm. La conversión a MLX se hizo con cuantización afín de 4 bits y group size 64, generando un repositorio de 31,3 GB. El modelo está diseñado como modelo de decisión: procesa un estado y preguntas tipadas (`choice`, `noul`, `score`) y extrae las probabilidades de cada opción a partir de los logits del token anterior a cada marca de etiqueta en la secuencia.
+El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de la familia Qwen4, según la etiqueta `qwen4_moe` y el soporte añadido en el pull request #2140 de mlx-lm. La conversión a MLX no reentrena ni modifica el comportamiento del modelo: únicamente cuantiza los pesos lineales a 4 bits con cuantización afina y grupo de 64, y adapta el grafo para ejecutarse con mlx-lm. El modelo resultante conserva la cabeza de decisión del original, que lee los logits de las etiquetas de opción en la posición del token anterior a cada marca (`marks`) y aplica temperaturas de calibración por tipo de pregunta definidas en `decision.json`: `choice` 0,973, `noul` 1,0 y `score` 0,91.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) se remiten en la model card al modelo base kroonen-ai/kai-decider-35b-qwen4, que no se detalla en la información disponible. La model card sí documenta un proceso riguroso de descontaminación: antes del entrenamiento se comprobó cada fila de entrenamiento contra todos los ítems de los benchmarks públicos (Typed Decisions, OpenDecisions, JevBench, DecisionPivot, BEV y la suite Decision Index 0.3) mediante hash exacto, MinHash de near-duplicates (5-gramas de caracteres, umbral 0,7) y coincidencia de secuencias de 13 palabras, descartando 45.385 filas. Persiste solapamiento a nivel de fuente con datasets públicos como ARC o Aegis 2.0. Las probabilidades se calibran con temperaturas por tipo en `decision.json` (choice 0,973; noul 1; score 0,91).
+Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada; la model card remite explícitamente a la ficha de kroonen-ai/kai-decider-35b-qwen4. Sí se documenta el proceso de descontaminación de benchmarks: antes del entrenamiento, cada fila de entrenamiento se comparó contra todos los ítems de los benchmarks públicos reportados (Typed Decisions, OpenDecisions, JevBench en sus niveles públicos, DecisionPivot, BEV y la suite Decision Index 0.3) mediante hash exacto, MinHash de 5-gramas de caracteres con umbral 0,7 y coincidencia de secuencias de 13 palabras; se descartaron 45.385 filas. Persiste solapamiento a nivel de fuente con otros conjuntos de datos públicos de los que se construyen esos benchmarks.
 
 ## Capacidades
 
-- Clasificación y decisión estructurada: devuelve probabilidad por opción para preguntas de tipo `choice`, `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
-- Salida calibrada con temperaturas específicas por tipo de pregunta.
-- Procesamiento de estados estructurados (por ejemplo, objetos JSON con campos de negocio).
-- Interfaz de pipeline `decision` compatible con transformers (>=5.26) y con mlx-lm.
-- Capacidad de evaluar múltiples preguntas sobre un mismo estado en una sola pasada.
-- Soporte multilingüe: limitado al inglés según la model card.
-- No es un modelo generativo de texto libre; su función es la clasificación y decisión.
+- Clasificación de decisiones tipadas: responde preguntas de tipo `choice` (probabilidad por criterio), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
+- Lectura de estado estructurado: acepta un estado en formato JSON (por ejemplo, datos de facturación) y formula las preguntas contra ese estado.
+- Salida probabilística calibrada: devuelve distribuciones de probabilidad, no texto libre, lo que permite umbrales y auditoría.
+- Razonamiento sobre criterios definidos por el usuario: los criterios de cada opción se pasan en la petición, de modo que el modelo no requiere reentrenamiento para nuevas taxonomías.
+- Procesamiento por lotes de preguntas: `prepare_inputs` genera varias preguntas por petición y el bucle de decisión las resuelve en una pasada.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del repositorio.
+- No se documentan tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Clasificación de facturas y cuentas por cobrar: dado un estado con proveedor, importe, estado de pago y fecha de vencimiento, el modelo devuelve la probabilidad de que la factura esté pagada, vencida o en borrador, y la urgencia de alertar a finanzas. Es adecuado por su interfaz tipada y sus probabilidades calibradas.
-- Triaje de alertas operativas: con un estado que describa un incidente, el modelo puntúa la urgencia en niveles (puede esperar, esta semana, hoy, ahora) y decide si escalar, apoyándose en la salida `score` con valor esperado.
-- Enrutamiento de tickets de soporte: usando preguntas `choice` sobre categorías de incidencia, se obtiene la distribución de probabilidad por categoría para asignar el ticket al equipo correcto con umbral de confianza.
-- Evaluación de riesgo en onboarding de clientes: con un estado con datos del cliente, el modelo responde preguntas booleanas (`noul`) sobre si requiere revisión manual o si cumple criterios de riesgo.
-- Control de calidad en pipelines de datos: clasificar registros como válidos, dudosos o inválidos y priorizar la revisión humana según la probabilidad de cada clase.
-- Decisión en agentes automatizados: integrar el modelo como módulo de decisión que, dado el estado del entorno, elija la siguiente acción entre un conjunto de opciones tipadas con probabilidades asociadas.
-- Moderación de contenido estructurada: preguntas `noul` sobre si un texto cumple políticas concretas, con probabilidad de verdadero como señal para revisión.
+- Clasificación de facturas y cuentas por cobrar: el modelo recibe un estado con proveedor, importe, estado de pago y fecha de vencimiento, y devuelve la probabilidad de que la factura esté pagada, vencida o en borrador, además de un nivel de urgencia esperado. Es el ejemplo canónico de la model card y encaja porque la decisión es estructurada y auditable.
+- Triaje de alertas financieras: con la pregunta `noul` "¿debería avisarse a finanzas?", el equipo puede fijar un umbral de probabilidad (por ejemplo, 0,8) para enrutar solo los casos de alta confianza a revisión humana, reduciendo falsos positivos.
+- Enrutamiento de tickets de soporte: definiendo criterios como "incidente crítico", "petición de funcionalidad" o "consulta de facturación", el modelo asigna probabilidad a cada categoría sin necesidad de un clasificador entrenado a medida.
+- Evaluación de riesgo en onboarding de clientes: a partir de un estado con datos KYC, el modelo puntúa niveles de riesgo (`score`) y permite priorizar expedientes según el valor esperado.
+- Control de calidad en pipelines de datos: verificar si un registro cumple criterios de validez definidos en la petición, usando la salida probabilística como señal para descartar o marcar filas.
+- Decisión sobre acciones de mantenimiento: con estado de sensores o partes de trabajo, decidir si una incidencia requiere intervención inmediata, esta semana o puede esperar, mediante la escala `score`.
+- Automatización de revisiones de cumplimiento: comprobar si un documento cumple una lista de criterios legales pasados como `choice`, con probabilidad por criterio para justificar la decisión.
 
 ## Benchmarks y rendimiento
 
-La model card reporta comparaciones de la conversión 4 bits frente a los resultados de evaluación del modelo bf16 en transformers, con las mismas preguntas:
+Los resultados publicados en la model card comparan esta conversión 4-bit con el modelo bf16 original, usando las mismas preguntas y evaluando el acuerdo en la opción superior y la precisión. La validación se ejecutó con mlx-lm sobre el backend CUDA de MLX (MLX 0.32.5, una RTX PRO 6000), no en Apple Silicon.
 
-| Benchmark | Preguntas | Coincidencia en opción top | Brecha media de probabilidad | Precisión 4 bits vs bf16 |
-|---|---|---|---|---|
-| OpenDecisions | 40 | 100% | 0,019 | no disponible |
-| JevBench | 40 | 100% | 0,025 | no disponible |
-| Typed Decisions | 200 | 75,0% | 0,190 (máx. 0,67) | 0,590 vs 0,665 |
+| Benchmark | Preguntas | Acuerdo con bf16 | Brecha media de probabilidad | Precisión 4-bit | Precisión bf16 |
+|---|---|---|---|---|---|
+| OpenDecisions | 40 | 100 % | 0,019 | no disponible | no disponible |
+| JevBench | 40 | 100 % | 0,025 | no disponible | no disponible |
+| Typed Decisions | 200 | 75,0 % | 0,190 (máx. 0,67) | 0,590 | 0,665 |
 
-La model card indica que la pérdida es la mayor entre las conversiones MLX de KAI Decider y recomienda la conversión de 8 bits para decisiones tipadas (coincidencia del 88,0%, precisión 0,620). No se han publicado resultados de benchmarks del modelo base en la información disponible más allá de estas comparaciones de fidelidad de la cuantización.
+El modelo base bf16 obtiene una puntuación de decisión de 82,09 en el conjunto de test reservado, frente a 75,19 de su modelo base. La model card indica que la conversión a 8 bits es preferible para preguntas de tipo typed decisions: 88,0 % de acuerdo y precisión 0,620. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, y no procede extrapolarlos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 31,3 GB en 4 bits; la inferencia requiere al menos esa cantidad de memoria unificada o VRAM, más overhead.
-- GPU recomendadas: la model card reporta pruebas en una RTX PRO 6000 con el backend CUDA de MLX (MLX 0.32.5), no en Apple silicon.
-- Cabe en GPU de consumo de gama alta con 32 GB o más de memoria (por ejemplo, RTX 5090) y en Apple silicon con memoria unificada de 32 GB o superior.
-- Opciones de despliegue: mlx-lm (commit específico 7b35ab5, no fusionado), con transformers >=5.26 para el código de decisión; también existen formatos GGUF para Ollama y llama.cpp y una conversión MLX de 8 bits.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 31,3 GB en pesos de 4 bits; se necesita al menos esa cantidad de memoria unificada o VRAM, más overhead de activaciones y caché KV. Con contexto largo, el requisito crece de forma proporcional al contexto.
+- GPU recomendadas: la validación se hizo con una RTX PRO 6000 (48 GB o más según variante), suficiente para los pesos completos. En Apple Silicon, se requiere un equipo con memoria unificada de 32 GB o superior; 64 GB o más es recomendable para contexto amplio.
+- ¿Cabe en GPU de consumo? En una RTX 4090 (24 GB) no caben los 31,3 GB de pesos sin descarga parcial a CPU o cuantización adicional; en una RTX 5090 (32 GB) el margen es muy ajustado. En Mac con 32 GB unificados es posible con contexto corto.
+- Opciones de despliegue: mlx-lm (requiere el commit `7b35ab5` del PR #2140, aún sin fusionar) para MLX; para el modelo base o la conversión GGUF, llama.cpp y Ollama (repositorio `rob-x-ai/kai-decider-35b-qwen4-GGUF`); el modelo bf16 original se ejecuta con transformers (>= 5.26) y su código de decisión. No se documenta soporte de vLLM ni TGI para esta conversión.
+- Latencia y throughput: no disponibles. La model card no reporta tiempos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kai-decider-35b-qwen4-MLX-4bit (este) | 55.518.000.128 | no disponible | MLX 4 bits | muse-spark-open | Hugging Face |
-| kai-decider-35b-qwen4-MLX-8bit | no disponible | no disponible | MLX 8 bits | muse-spark-open | Hugging Face |
-| kai-decider-35b-qwen4 (bf16) | no disponible | no disponible | safetensors bf16 | muse-spark-open | Hugging Face |
-| kai-decider-35b-qwen4-GGUF | no disponible | no disponible | GGUF | muse-spark-open | Hugging Face |
+| Modelo | Parámetros | Cuantización | Contexto | Precisión typed decisions | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| rob-x-ai/kai-decider-35b-qwen4-MLX-4bit | 55.518.000.128 totales (activos no disponibles) | 4 bits, grupo 64 | no disponible | 0,590 (75,0 % acuerdo con bf16) | muse-spark-open | MLX, 31,3 GB |
+| rob-x-ai/kai-decider-35b-qwen4-MLX-8bit | mismo modelo base | 8 bits | no disponible | 0,620 (88,0 % acuerdo con bf16) | muse-spark-open | MLX |
+| kroonen-ai/kai-decider-35b-qwen4 (bf16) | mismo modelo base | bf16 | no disponible | 0,665 | muse-spark-open | safetensors, transformers |
+| rob-x-ai/kai-decider-35b-qwen4-GGUF | mismo modelo base | GGUF (varias) | no disponible | no disponible | muse-spark-open | llama.cpp, Ollama |
 
-No se dispone de modelos comparables de otras familias en la información proporcionada; las alternativas listadas son variantes del mismo modelo base.
+La comparación con modelos de decisión de otros autores no está disponible en la información proporcionada. La alternativa más directa dentro del mismo ecosistema es la conversión a 8 bits, que sacrifica tamaño a cambio de mayor fidelidad.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits degrada la fidelidad en decisiones tipadas: 75,0% de coincidencia con bf16 y precisión de 0,590 frente a 0,665; se recomienda la versión de 8 bits para ese caso de uso.
-- El modelo solo soporta inglés según la model card.
-- Requiere un commit no fusionado de mlx-lm (pull request #2140) para cargar la arquitectura Qwen4 MoE; la estabilidad de esa dependencia no está garantizada.
-- No hay servidor MLX que responda a peticiones de decisión; es necesario ejecutar el forward pass manualmente y combinar con el código de decisión de transformers.
-- Licencia muse-spark-open personalizada: es necesario revisar los términos antes de cualquier uso comercial; no es una licencia de código abierto estándar.
-- Riesgo de alucinación y sesgos: no documentado en la información disponible, aunque al ser un modelo de clasificación el riesgo se manifiesta como probabilidades mal calibradas en dominios alejados del entrenamiento.
-- Solapamiento a nivel de fuente con datasets públicos de los benchmarks (ARC, Aegis 2.0, entre otros), lo que puede inflar ligeramente las métricas reportadas.
-- Longitud de contexto y parámetros activos no disponibles, lo que dificulta planificar despliegues con estados muy extensos.
-- El modelo está verificado en el backend CUDA de MLX, no en Apple silicon, pese a estar orientado a ese hardware.
+- Pérdida de fidelidad en typed decisions: con 4 bits el acuerdo con el modelo bf16 cae al 75,0 % y la precisión baja de 0,665 a 0,590; para este tipo de preguntas la model card recomienda la conversión a 8 bits.
+- Dependencia de código no fusionado: requiere el commit `7b35ab5` del PR #2140 de mlx-lm, que añade Qwen4 MoE y no está en la rama principal; esto implica riesgo de rotura en actualizaciones y dificulta el despliegue estándar.
+- Validación en hardware distinto al objetivo: las pruebas se hicieron en el backend CUDA de MLX con una RTX PRO 6000, no en Apple Silicon, por lo que el rendimiento en Mac no está verificado por el autor.
+- Idiomas: solo inglés; no hay soporte multilingüe documentado.
+- Es un modelo de decisión, no un chatbot: no genera texto libre ni mantiene conversaciones; su salida son probabilidades sobre etiquetas predefinidas.
+- Riesgo de calibración fuera de distribución: las temperaturas de calibración son fijas por tipo de pregunta; estados o criterios muy distintos a los de entrenamiento pueden degradar la calibración.
+- Solapamiento de fuentes en entrenamiento: aunque se eliminaron 45.385 filas duplicadas de benchmarks, el mix de entrenamiento contiene ejemplos de otros conjuntos públicos de los que se construyen esos benchmarks, lo que puede inflar ligeramente las métricas reportadas.
+- Licencia restrictiva: la licencia muse-spark-open es de tipo "other"; debe revisarse el archivo LICENSE-MUSE-SPARK-OPEN.md antes de cualquier uso comercial, y no se garantiza permiso de uso comercial en la información disponible.
+- Sesgos: no se documentan análisis de sesgo en la información proporcionada.
+- Contexto máximo: no disponible, lo que impide planificar despliegues con estados muy extensos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rob-x-ai/kai-decider-35b-qwen4-MLX-4bit
-- Modelo base: https://huggingface.co/kroonen-ai/kai-decider-35b-qwen4
+- Repositorio Hugging Face: https://huggingface.co/rob-x-ai/kai-decider-35b-qwen4-MLX-4bit
+- Modelo base bf16: https://huggingface.co/kroonen-ai/kai-decider-35b-qwen4
+- Resultados del modelo base: https://huggingface.co/kroonen-ai/kai-decider-35b-qwen4#results
 - Conversión GGUF: https://huggingface.co/rob-x-ai/kai-decider-35b-qwen4-GGUF
 - Conversión MLX 8 bits: https://huggingface.co/rob-x-ai/kai-decider-35b-qwen4-MLX-8bit
 - Licencia muse-spark-open: https://huggingface.co/rob-x-ai/kai-decider-35b-qwen4-MLX-4bit/blob/main/LICENSE-MUSE-SPARK-OPEN.md
 - Pull request de mlx-lm con soporte Qwen4 MoE: https://github.com/ml-explore/mlx-lm/pull/2140
+- Commit de mlx-lm usado en la conversión: https://github.com/ml-explore/mlx-lm/commit/7b35ab57159442082a64f0a8282ea61b4940cd17

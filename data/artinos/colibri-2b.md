@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Colibri-2B es un adaptador LoRA sobre el modelo base Qwen3.5-2B desarrollado por Artinos en colaboración con White Circle dentro del marco Halo. No es un modelo generativo de propósito general: es un modelo de decisión que recibe un estado, una instrucción y un conjunto de opciones nombradas, y puntúa los marcadores de vocabulario asignados a cada opción para devolver la elección más probable junto con sus probabilidades. El backbone permanece congelado y solo se entrena el adaptador.
+Colibri-2B es un adaptador LoRA entrenado sobre el modelo base Qwen3.5-2B, desarrollado por Artinos en el marco de la competición White Circle Halo. No es un modelo generativo convencional: su función es leer un estado, una instrucción y un conjunto de opciones con nombre, y puntuar los marcadores de vocabulario asignados a cada opción para emitir una decisión. Está especializado en tareas de decisión estructurada, como determinar si un pasaje contiene información suficiente para responder, seleccionar herramientas o clasificar intenciones.
 
-El modelo está orientado a tareas de clasificación y enrutamiento: selección de intención, elección de herramienta, lectura y respuesta a preguntas, inferencia y detección de peticiones fuera de alcance. Su mejora más destacada se produce en la decisión de si un pasaje contiene información suficiente para responder, con un salto del 52,73% al 74,61% en la porción de respuesta de SQuAD 2.0.
+El modelo se distribuye como adaptador PEFT (safetensors) junto con el backbone congelado de Qwen3.5-2B fijado a una revisión concreta, lo que garantiza reproducibilidad. El repositorio incluye un runner de inferencia (`decide.py`), un manifiesto de release, sumas de verificación SHA-256 y avisos de terceros. Está pensado para inglés y portugués brasileño.
 
-Es relevante porque ofrece una vía ligera (adaptador de bajo rango sobre un backbone de 2B) para construir capas de decisión deterministas y auditables en pipelines de agentes, con soporte para inglés y portugués brasileño, licencia Apache 2.0 y un runner de inferencia incluido. La documentación advierte de que la puntuación completa en el panel Decision Index Public 0.3 aún no ha sido verificada para estos pesos publicados.
+Su relevancia radica en que aborda un problema práctico: convertir un LLM pequeño en un clasificador de decisiones fiable y calibrable, con mejoras medibles frente al modelo base en tareas de answerability (SQuAD 2.0 pasa de 52,73% a 74,61%). El entrenamiento procesó 268.803.035 tokens de entrada nativos y se seleccionó la mejor de cuatro continuaciones sobre una RTX PRO 6000.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder Qwen3.5-2B con backbone congelado |
-| Parametros totales | no disponible (adaptador LoRA; backbone Qwen3.5-2B de 2B parámetros) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder Qwen3.5-2B |
+| Parametros totales | no disponible (adaptador LoRA; backbone Qwen3.5-2B de 2B) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en), portugués brasileño (pt) |
+| Idiomas soportados | en, pt (portugues brasileño) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors) + adapter_config.json |
+| Formato de pesos | safetensors (adaptador PEFT) + backbone safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre una revisión fijada (pinned revision) de Qwen/Qwen3.5-2B, cuyo backbone permanece congelado durante todo el entrenamiento. La inferencia no genera texto libre: puntúa los marcadores de vocabulario asociados a las opciones proporcionadas en la petición y devuelve la clave seleccionada con sus probabilidades, o bien la probabilidad de verdadero para campos booleanos.
+Colibri-2B es un adaptador LoRA aplicado sobre un backbone Qwen3.5-2B congelado (revisión fijada `15852e8c16360a2fea060d615a32b45270f8a8fc`). En lugar de generar texto libre, el modelo puntúa los marcadores de vocabulario asignados a las opciones de una pregunta estructurada, devolviendo la clave seleccionada y las probabilidades de cada opción. El entrenamiento comenzó con una penalización de evidencia y avanzó por etapas que cubrieron intención, selección de herramientas, lectura, inferencia y peticiones fuera de alcance.
 
-El entrenamiento comenzó con una penalización de evidencia y continuó con etapas que cubrieron intención, selección de herramienta, lectura, inferencia y peticiones fuera de alcance. El linaje seleccionado procesó 268.803.035 tokens de entrada nativos. Se compararon cuatro continuaciones sobre una RTX PRO 6000 y se liberó la que lideró la familia en el panel de retención de seis tareas y en la comparación de 15 porciones. El corpus inicial contenía 888.200 decisiones, con fuentes como Procedural Pile, PRESTO, HH-RLHF, WANLI, VitaminC, Taskmaster, MultiEURLEX y DROP, con registro separado de revisiones, créditos de creadores y términos de licencia por subconjunto.
+El corpus inicial contenía 888.200 decisiones, con fuentes como Procedural Pile, PRESTO, HH-RLHF, WANLI, VitaminC, Taskmaster, MultiEURLEX y DROP. El linaje seleccionado procesó 268.803.035 tokens de entrada nativos. Se compararon cuatro continuaciones sobre una RTX PRO 6000 y se liberó la que lideró el panel de retención de seis tareas y la comparación de 15 slices. El proyecto registra revisiones de fuentes, créditos de creadores y términos de licencia por subconjunto.
 
 ## Capacidades
 
-- Selección entre opciones nombradas: devuelve la clave elegida y las probabilidades de cada opción.
-- Decisión booleana: campo `noul` (también aceptado como `boolean`) que devuelve la probabilidad de verdadero.
-- Clasificación de intención y enrutamiento de peticiones.
-- Selección de herramienta (tool selection) dentro de un conjunto de opciones definido.
-- Lectura y respuesta a preguntas, incluida la decisión de si el pasaje contiene información suficiente (answerability).
-- Inferencia sobre reglas declaradas en la instrucción, como en el ejemplo de aplicar una regla a una etiqueta observada.
+- Decisión estructurada sobre opciones con nombre: dado un estado, una instrucción y un conjunto de opciones, devuelve la clave elegida y las probabilidades.
+- Preguntas de tipo elección (`choice`) y booleanas (`noul`/`boolean`, que devuelve la probabilidad de verdadero).
+- Evaluación de answerability: determinar si un pasaje contiene información suficiente para responder.
+- Selección de herramientas e identificación de intención.
 - Detección de peticiones fuera de alcance.
 - Capacidades multilingües limitadas a inglés y portugués brasileño.
-- No soporta generación de texto libre, visión, audio ni modo de razonamiento extendido.
+- No soporta generación de texto libre, tool calling generativo ni razonamiento multi-paso en el sentido habitual; su salida es una decisión puntuada.
 
 ## Casos de uso
 
-- Capa de decisión en agentes: dado un estado de conversación, una instrucción y un conjunto de herramientas disponibles, el modelo devuelve qué herramienta invocar y con qué probabilidad, lo que permite umbrales de confianza y fallback controlado.
-- Enrutamiento de intenciones en asistentes: clasificar la petición del usuario entre un conjunto fijo de intenciones antes de derivar a un modelo generativo mayor, reduciendo coste y latencia en producción.
-- Filtro de respuesta en sistemas RAG: decidir si el contexto recuperado contiene información suficiente para responder, usando la mejora documentada en la porción de answerability de SQuAD 2.0 (52,73% a 74,61%).
-- Moderación de alcance: detectar peticiones fuera de alcance y derivarlas a un mensaje de rechazo o a un flujo alternativo, gracias a la etapa de entrenamiento específica para out-of-scope.
-- Validación de reglas de negocio: aplicar reglas declaradas en lenguaje natural sobre etiquetas o estados observados, como en el ejemplo incluido con una regla condicional en portugués brasileño.
-- Clasificación documental multilingüe: etiquetar documentos o segmentos en inglés y portugués brasileño con opciones definidas por el operador, devolviendo probabilidades calibrables por tarea.
-- Pre-filtro barato antes de un LLM grande: ejecutar el adaptador en CPU o GPU consumer para descartar o preseleccionar casos antes de invocar un modelo mayor, reduciendo el coste por petición.
+- Enrutado de intenciones en asistentes conversacionales: el modelo clasifica la intención del usuario entre un conjunto fijo de opciones, lo que permite dirigir la petición al flujo adecuado sin invocar un LLM generativo grande.
+- Verificación de answerability en pipelines RAG: antes de generar una respuesta, decide si el contexto recuperado contiene información suficiente, reduciendo respuestas no fundamentadas (mejora medida en SQuAD 2.0 del 52,73% al 74,61%).
+- Selección de herramientas en agentes: dado el estado de la conversación y un catálogo de herramientas con nombre, puntúa qué herramienta corresponde ejecutar.
+- Moderación y clasificación de alcance: detecta peticiones fuera de alcance y las deriva a un flujo de rechazo o escalado.
+- Aplicación de reglas de negocio estructuradas: el ejemplo incluido aplica una regla condicional sobre una etiqueta observada en portugués brasileño, útil para validaciones deterministas asistidas por modelo.
+- Clasificación documental multilingüe (inglés y portugués): asignación de categorías a pasajes o registros con opciones predefinidas.
+- Filtrado previo en sistemas de atención al cliente: decide si una consulta es respondible con la base de conocimiento disponible antes de escalar a un humano.
 
 ## Benchmarks y rendimiento
 
-| Medicion | Colibri-2B | Comparador |
+| Medición | Colibri-2B | Comparador |
 |---|---:|---:|
 | Reserva de seis tareas, exactitud macro · Apple M4 | 74,77% | Qwen3.5-2B 65,77% |
 | Panel de retención de seis tareas, exactitud macro · RTX PRO 6000 | 74,81% | — |
-| 15 porciones históricas de benchmark, media equiponderada · RTX PRO 6000 | 67,56% | Nadia 1.5 Small 53,26% |
-| Porción de answerability de SQuAD 2.0 | 74,61% | base 52,73% |
-| Reglas S1Arena | 53,95% | base 54,93% |
-| Panel de 15 porciones vía API alojada | — | Jev 1.14 79,79% |
+| 15 slices históricos, media equiponderada · RTX PRO 6000 | 67,56% | Nadia 1.5 Small 53,26% |
+| SQuAD 2.0 answerability | 74,61% | base 52,73% |
+| S1Arena rules | 53,95% | base 54,93% |
+| Decision Index Public Text 0.3 | 29,49 | — |
+| 15 slices, referencia por API | — | Jev 1.14 79,79% |
 
-La evaluación en Apple M4 usó 1.184 peticiones de reserva y tres semillas de inferencia dieron las mismas elecciones. Nadia Small es un encoder de 395M parámetros incluido como referencia histórica. El proyecto usó las 15 porciones históricas durante el desarrollo, y la puntuación completa e independiente en Decision Index Public 0.3 aún no ha sido verificada para estos pesos liberados.
+La evaluación en Apple M4 usó 1.184 peticiones de reserva; tres semillas de inferencia dieron las mismas elecciones. El Decision Index Public Text 0.3 se evaluó sobre 140.178 peticiones con 0 no soportadas. Nadia Small es un encoder de 395M de parámetros incluido como referencia histórica.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; al ser un adaptador sobre un backbone de 2B, la huella corresponde esencialmente al backbone más el adaptador.
-- GPU recomendadas: la evaluación se realizó en una RTX PRO 6000 y en un Apple M4; el runner admite `--device cuda` y `--device cpu`.
-- GPU consumer: previsiblemente viable en GPUs consumer por el tamaño del backbone de 2B, aunque no se publican cifras concretas de VRAM.
-- Despliegue: el repositorio incluye un runner propio (`decide.py`) con `requirements.txt`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- El adaptador LoRA es ligero, pero la inferencia requiere cargar el backbone Qwen3.5-2B completo.
+- VRAM estimada: no disponible de forma explícita; un backbone de 2B en fp16 requiere del orden de 4-5 GB, más overhead del runner (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: el autor evaluó en RTX PRO 6000 y Apple M4; también soporta `--device cpu` para pruebas de humo.
+- Cabe en GPU de consumo (por ejemplo, RTX 4090) con holgura para un modelo de 2B, aunque el autor no publica cifras de VRAM.
+- Despliegue: runner propio `decide.py` con `requirements.txt`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- El runner descarga el backbone fijado en el primer uso; se puede pasar `--base-dir` para usar una copia local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (15 slices) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Colibri-2B | Adaptador LoRA sobre Qwen3.5-2B | no disponible | Modelo de decisión (elección entre opciones) | Apache 2.0 | Hugging Face (artinos y betitanx) |
-| Qwen3.5-2B (base) | 2B | no disponible | Generación de texto general | según modelo base | Hugging Face |
-| Nadia 1.5 Small | 395M | no disponible | Encoder de referencia histórica | no disponible | no disponible |
-| Jev 1.14 | no disponible | no disponible | Evaluado vía API alojada | no disponible | API alojada |
-
-La comparación directa con Qwen3.5-2B en la reserva de seis tareas muestra una ventaja de 9 puntos de exactitud macro para Colibri-2B. Frente a Nadia 1.5 Small, la ventaja en la media de 15 porciones es de más de 14 puntos, aunque se trata de un encoder de 395M usado como referencia histórica y no de un competidor directo. Jev 1.14 supera a Colibri en el panel de 15 porciones (79,79% frente a 67,56%) pero se evalúa por API alojada, sin pesos publicados comparables.
+| Colibri-2B | LoRA sobre 2B | no disponible | 67,56% | Apache 2.0 | Hugging Face |
+| Qwen3.5-2B (base) | 2B | no disponible | 65,77% (seis tareas) | Apache 2.0 | Hugging Face |
+| Nadia 1.5 Small | 395M (encoder) | no disponible | 53,26% | no disponible | referencia histórica |
+| Jev 1.14 | no disponible | no disponible | 79,79% (por API) | no disponible | API hosted |
+| Colibri-4B | LoRA sobre 4B | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: solo selecciona entre opciones predefinidas o devuelve una probabilidad booleana; no produce texto libre.
-- Los umbrales de confianza deben calibrarse con ejemplos etiquetados de la tarea y el idioma de destino; las probabilidades no son directamente transferibles entre tareas.
-- Idiomas limitados a inglés y portugués brasileño; no se documenta rendimiento en castellano.
-- En las reglas S1Arena el modelo queda ligeramente por debajo del base (53,95% frente a 54,93%), lo que indica que la mejora no es uniforme en todas las tareas.
-- La puntuación completa en Decision Index Public 0.3 no ha sido verificada de forma independiente para estos pesos.
-- El proyecto usó las 15 porciones históricas durante el desarrollo, por lo que esas cifras no constituyen una evaluación completamente fuera de muestra.
-- Riesgo de sesgo heredado del corpus de entrenamiento (Procedural Pile, HH-RLHF, WANLI, entre otros) y del backbone Qwen3.5-2B; no se documentan análisis de sesgo específicos.
-- Licencia Apache 2.0 permite uso comercial, pero deben respetarse los términos de las fuentes de datos y las notas de terceros incluidas en THIRD_PARTY_NOTICES.md.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado, lo que limita la evidencia de uso en producción.
+- No es un modelo generativo: solo emite decisiones puntuadas sobre opciones predefinidas; no sirve para generación de texto, código ni razonamiento abierto.
+- Los umbrales de confianza deben calibrarse con ejemplos etiquetados de la tarea y el idioma objetivo.
+- Cobertura lingüística limitada a inglés y portugués brasileño.
+- En S1Arena rules el modelo queda por debajo del base (53,95% frente a 54,93%), lo que indica degradación en algunas tareas.
+- El Decision Index Public Text 0.3 arroja 29,49, muy por debajo de Jev 1.14 (79,79%), lo que sugiere brecha frente a alternativas en ese panel.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración errónea en las probabilidades de opción.
+- Sesgos heredados del backbone Qwen3.5-2B y del corpus de entrenamiento (Procedural Pile, HH-RLHF, etc.).
+- Aunque la licencia es Apache 2.0, deben respetarse los avisos de terceros y las licencias por subconjunto de datos documentadas en `THIRD_PARTY_NOTICES.md`.
+- El proyecto usó los 15 slices históricos durante el desarrollo, por lo que esos resultados pueden estar optimizados y no reflejar generalización a datos nuevos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/artinos/Colibri-2B
-- Modelo compañero Colibri-4B: https://huggingface.co/artinos/Colibri-4B
-- Backbone Qwen3.5-2B (revisión fijada): https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc
-- Liberación de competición (mismos pesos): https://huggingface.co/betitanx/Colibri-2B/tree/4a862fd3b302414d4f75f5c95791fa4ae11c3553
-- Registros de medición: https://github.com/betitanx/halo/blob/14a061bdc3c8f38393825895c2a66942575a990b/competition/colibri/artifacts/selected-checkpoints.json
-- Curación y atribución de datos: https://github.com/betitanx/halo/blob/14a061bdc3c8f38393825895c2a66942575a990b/competition/colibri/curation/README.md
+- Modelo companion Colibri-4B: https://huggingface.co/artinos/Colibri-4B
+- Modelo base Qwen3.5-2B (revisión fijada): https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc
+- Dataset de entrenamiento: https://huggingface.co/datasets/betitanx/colibri-decision-training
+- Resultados del Decision Index: https://huggingface.co/datasets/artinos/colibri-decision-index-results
+- Writeup público de la competición: https://huggingface.co/spaces/betitanx/colibri-decision-models
+- Registros de medición (checkpoints seleccionados): https://github.com/betitanx/halo/blob/14a061bdc3c8f38393825895c2a66942575a990b/competition/colibri/artifacts/selected-checkpoints.json
+- Curación y atribución: https://github.com/betitanx/halo/blob/14a061bdc3c8f38393825895c2a66942575a990b/competition/colibri/curation/README.md
 - Envío a la competición: https://github.com/betitanx/halo/blob/14a061bdc3c8f38393825895c2a66942575a990b/competition/SUBMISSION.md
+- White Circle Halo Competition: https://whitecircle.com/halo/competition

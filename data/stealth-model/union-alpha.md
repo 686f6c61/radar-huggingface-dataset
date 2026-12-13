@@ -2,113 +2,108 @@
 
 ## Resumen
 
-Union Alpha es un modelo de IA anunciado por el autor "stealth-model" bajo un enfoque de modelo sigiloso (stealth): su tarjeta de Hugging Face describe un sistema orientado a coding, research y flujos de trabajo agénticos, con entrada de texto e imagen y soporte de tool calling. El repositorio, sin embargo, no contiene pesos: su tamano es de 0,0 GB, registra 0 descargas y 1 like, y el autor indica explícitamente que solo publicará cuantizaciones GGUF "si los pesos llegan a estar disponibles públicamente".
+Union Alpha es el nombre con el que apareció publicado en Hugging Face un modelo atribuido a Stealth Models. Según la propia model card, tras su análisis se determinó que Union Alpha corresponde en realidad a Pareto 26.9, un sistema desarrollado por Circuit & Chisel (Unbiased) que no es un modelo entrenado desde cero, sino un orquestador alojado que coordina modelos existentes, entre ellos GPT-6 Astra. No se distribuyen pesos: el repositorio de Hugging Face tiene un tamaño de 0.0 GB y el acceso al sistema es mediante API de pago.
 
-Por tanto, no se trata de un modelo descargable ni evaluable localmente, sino de un servicio accesible a través de OpenCode y OpenRouter, con una web propia (union-alpha.com) donde se alojarían benchmarks, especificaciones y ejemplos de API. No hay información publicada sobre arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni licencia.
+El sistema declara una ventana de contexto de 262.144 tokens, entrada multimodal de texto e imagen, soporte de tool calls y una velocidad medida de aproximadamente 26 tokens por segundo en las pruebas de los autores. La model card publica resultados de la batería StealthMark 1.8.10, con una puntuación global de 62,6, una puntuación de inteligencia general de 58,7 y de inteligencia visual de 69,6.
 
-Su relevancia actual es limitada y fundamentalmente informativa: sirve como ejemplo del patrón de "modelo stealth" en el que el anuncio en Hugging Face actúa como escaparate comercial mientras la inferencia se presta únicamente vía API de terceros. Cualquier evaluación técnica seria queda bloqueada hasta que el autor publique pesos, licencia y documentación verificable.
+Su relevancia es principalmente documental y de evaluación: sirve como caso de estudio de un sistema agregador (routing entre modelos de terceros) y de la metodología de benchmarks propietaria StealthMark. Para un desarrollador que busque un modelo desplegable localmente, este repositorio no ofrece artefactos utilizables; para quien evalúe arquitecturas de orquestación, aporta un conjunto de métricas comparativas publicadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Sistema alojado de orquestación de modelos existentes (Pareto 26.9, Circuit & Chisel); no es un transformer entrenado desde cero |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el autor menciona planes de publicar GGUF si libera los pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | no disponible (no se distribuyen pesos) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no hay pesos en el repositorio; repo de 0,0 GB) |
-
-| Parametro adicional | Valor |
-|---|---|
-| Autor | stealth-model |
-| Fecha de creacion (metadatos HF) | 2026-09-16 |
-| Ultima actualizacion (metadatos HF) | 2026-09-16 |
-| Pipeline declarado | text-generation |
-| Modalidades de entrada declaradas | texto e imagen |
-| Descargas | 0 |
-| Likes | 1 |
-| Acceso | API via OpenCode y OpenRouter |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | no disponible (sin pesos descargables; acceso vía API de pago) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. La tarjeta se limita a etiquetarlo como "multimodal" y "coding" y a describir sus casos de uso previstos; no detalla si se trata de un transformer denso, un MoE, un modelo híbrido o cualquier otra variante, ni indica dimensiones de capas, tipo de atención o mecanismos de decodificación.
+La información disponible no describe una arquitectura de red neuronal concreta. La model card indica que Union Alpha es Pareto 26.9, un sistema alojado que coordina modelos existentes como GPT-6 Astra, desarrollado por Circuit & Chisel / Unbiased. Se trata, por tanto, de una capa de orquestación y enrutamiento sobre modelos de terceros, no de un modelo con pesos propios publicados.
 
-Tampoco hay datos sobre el proceso de entrenamiento: se desconoce el volumen de tokens, la composición del dataset, la existencia de fases de ajuste (SFT, RLHF, DPO) o cualquier innovación técnica asociada. El autor remite a union-alpha.com para consultar especificaciones, pero esos contenidos no forman parte de la informacion disponible y no pueden verificarse en este documento.
+No se han publicado datos sobre volumen de entrenamiento, composición del dataset, uso de RLHF o DPO, ni innovaciones técnicas a nivel de atención o decodificación. La model card únicamente aporta datos operativos: contexto de 262.144 tokens, entrada de texto e imagen, soporte de tool calls y una velocidad de aproximadamente 26 tokens por segundo en las pruebas de los autores. El repositorio de Hugging Face no contiene artefactos de pesos (tamaño 0.0 GB), lo que es coherente con un servicio exclusivamente alojado.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado en Hugging Face es text-generation.
-- Codigo: la tarjeta lo posiciona explícitamente para tareas de coding.
-- Investigacion (research): uso previsto declarado por el autor.
-- Flujos agénticos: descrito para agentic workflows.
-- Entrada multimodal: acepta texto e imagen como entrada, segun la model card.
-- Tool calling: soporte declarado de llamada a herramientas.
-- Razonamiento multi-paso: implícito en la descripcion de flujos agénticos, sin detalles tecnicos publicados.
-- Capacidades multilingues: no disponible, no se declara ninguna lista de idiomas.
-- Modo de pensamiento (thinking), audio u otras capacidades especiales: no disponible.
+- Generación de texto y razonamiento general, con una puntuación de 58,7 en inteligencia general según StealthMark 1.8.10.
+- Procesamiento de imagen además de texto (entrada multimodal), con una puntuación de 69,6 en inteligencia visual.
+- Tool calling / function calling: la model card indica explícitamente soporte de llamadas a herramientas.
+- Planificación anticipada: el resultado más alto de la batería es Foresight, con 78,7, orientado a razonamiento multi-paso y planificación.
+- Capacidades de agente: la combinación de tool calls, contexto de 262.144 tokens y planificación sugiere uso en flujos multi-paso, aunque no se detallan mecanismos específicos.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Asistencia a desarrolladores en el IDE: integrado mediante API, el modelo puede generar y explicar codigo, refactorizar funciones y responder preguntas sobre un repositorio, aprovechando sus capacidades declaradas de coding y tool calling para consultar ficheros o ejecutar comandos a traves de un agente.
-- Agentes autonomos de automatizacion: al declarar soporte de tool calling y flujos agénticos, encaja en pipelines donde el modelo planifica pasos, invoca herramientas externas (APIs, bases de datos, shell) y encadena varias acciones antes de devolver un resultado.
-- Analisis de documentacion tecnica con imagenes: la entrada multimodal permite enviar capturas de diagramas de arquitectura, interfaces o graficos junto a una pregunta en texto, util para revision de diseño o soporte interno.
-- Investigacion asistida y sintesis de fuentes: el autor lo orienta a research; se usaria para resumir articulos, comparar enfoques y extraer conclusiones, siempre con verificacion humana por el riesgo de alucinacion.
-- Generacion de codigo en produccion dentro de CI/CD: via API, podria generar tests, parches o revisiones automatizadas en pull requests, aunque la ausencia de pesos y licencia impide auditar el comportamiento del modelo.
-- Prototipado rapido de aplicaciones multimodales: al no requerir despliegue propio, permite validar una idea de producto (por ejemplo, un asistente que lee capturas y responde) sin invertir en infraestructura GPU.
-- Evaluacion comparativa de modelos stealth: util para equipos que analizan el fenomeno de modelos anunciados sin pesos, documentando el patron de acceso exclusivo via OpenRouter u OpenCode.
-- Soporte tecnico de segundo nivel: conversaciones multi-turno sobre incidencias con adjuntos de capturas, con escalado a herramientas internas mediante function calling.
+- Orquestación de pipelines con múltiples modelos: el sistema enruta peticiones entre modelos subyacentes; se usaría como capa de abstracción para seleccionar el modelo más adecuado por tarea sin gestionar varias integraciones.
+- Asistentes con contexto documental extenso: los 262.144 tokens permiten mantener conversaciones multi-turno con corpus largos (manuales, expedientes, bases de código) sin truncar.
+- Análisis de documentos con imagen y texto: la entrada multimodal permite procesar capturas, diagramas o páginas escaneadas junto con texto en un mismo flujo.
+- Agentes con llamadas a herramientas: el soporte de tool calls habilita integraciones con APIs internas, bases de datos o sistemas de ticketing en flujos automatizados.
+- Planificación de tareas complejas: el resultado de 78,7 en Foresight lo hace adecuado para descomposición de objetivos y generación de planes multi-paso en asistentes de proyecto.
+- Evaluación comparativa de sistemas agregadores: útil para equipos que investigan arquitecturas de routing, ya que la model card publica métricas desglosadas por prueba (Foresight, Selfie, Beach, Raccoon, Ground Truth, Mona Lisa, Newton's Mirror, Latch).
+- Generación de código asistida: la etiqueta "coding" aparece en los tags del repositorio, aunque no se publican resultados de benchmarks de código que lo respalden.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card con la batería StealthMark 1.8.10 para Union Alpha (Pareto 26.9):
 
-La model card remite a union-alpha.com indicando que alli se publican benchmarks y especificaciones, pero esos datos no forman parte de la informacion proporcionada y no se reproducen aqui para no inventar cifras. Tampoco existen pesos descargables con los que ejecutar una evaluacion independiente.
+| Prueba | Puntuación |
+|---|---|
+| StealthMark (global) | 62,6 |
+| General Intelligence | 58,7 |
+| Visual Intelligence | 69,6 |
+| Foresight | 78,7 |
+| Selfie | 76,5 |
+| Beach | 71,5 |
+| Raccoon | 68,7 |
+| Ground Truth | 63,3 |
+| Mona Lisa | 59,1 |
+| Newton's Mirror | 52,0 |
+| Latch | 36,5 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card enlaza una comparativa con GPT-6 Astra, uno de los modelos que componen el sistema, pero no se incluyen en la información proporcionada los valores de esa comparación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al desconocerse el numero de parametros, cuantizacion y modalidad de vision, no es posible calcular un requisito de memoria con rigor.
-- GPU recomendadas: no disponible. Sin datos de tamano ni de contexto, no puede determinarse si el modelo requiere A100, H100, RTX 4090 u otra GPU.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue local: ninguna. No hay pesos en el repositorio (0,0 GB), por lo que no es posible usar vLLM, llama.cpp, Ollama, TGI ni ninguna otra herramienta de inferencia local. El acceso es exclusivamente mediante API de terceros (OpenCode, OpenRouter).
-- Latencia y throughput: no disponible.
-- Consideracion general: al tratarse de un servicio remoto, los requisitos de hardware recaen sobre el proveedor de la API y no sobre el usuario, que solo necesita conectividad de red y gestion de claves de API.
+- VRAM estimada para inferencia: no aplica; no se distribuyen pesos y el sistema solo está disponible como servicio alojado.
+- GPU recomendadas: no disponible; el cómputo lo realiza la infraestructura del proveedor.
+- Ejecución en GPU de consumo: no es posible, al no existir artefactos descargables.
+- Opciones de despliegue local (vLLM, llama.cpp, Ollama, TGI): no disponibles para este sistema.
+- Latencia y throughput: aproximadamente 26 tokens por segundo según las pruebas de los autores; no se publican métricas de latencia por petición ni de concurrencia.
+- Modelo de acceso: API de pago; la model card indica que la vista previa gratuita ha finalizado.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa con modelos alternativos, porque los parametros clave de Union Alpha (tamano, contexto, licencia, rendimiento, pesos) son desconocidos y no se dispone de resultados de benchmarks publicados.
+| Sistema | Tipo | Contexto | Entrada | Tool calls | Licencia / acceso | Métricas publicadas |
+|---|---|---|---|---|---|---|
+| Union Alpha (Pareto 26.9) | Orquestador alojado de modelos de terceros | 262.144 tokens | Texto e imagen | Sí | cc-by-4.0 en el repositorio; API de pago | StealthMark 62,6; GI 58,7; VI 69,6 |
+| GPT-6 Astra | Modelo subyacente citado en la model card | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| Modelos abiertos desplegables de tamaño comparable | Modelo con pesos publicados | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Criterio | Union Alpha | Alternativas comparables |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Longitud de contexto | no disponible | no disponible |
-| Rendimiento en benchmarks | no disponible | no disponible |
-| Licencia | no disponible | no disponible |
-| Disponibilidad de pesos | no (solo API) | no disponible |
-| Categoria | modelo stealth multimodal orientado a coding y agentes | no disponible |
-
-Cualquier afirmacion de superioridad o equivalencia frente a otros modelos careceria de base verificable con la informacion disponible.
+La model card enlaza una comparación directa con GPT-6 Astra, pero no se han incluido sus cifras en la información disponible, por lo que no es posible establecer una comparación numérica rigurosa. Tampoco se identifican en la información proporcionada alternativas abiertas equivalentes en la categoría de orquestadores alojados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de pesos: el repositorio tiene 0,0 GB. No es posible inspeccionar, auditar, ajustar ni ejecutar el modelo localmente.
-- Licencia no disponible: sin licencia publicada no puede determinarse si el uso comercial esta permitido, restringido o prohibido. En produccion esto es un bloqueante legal.
-- Idiomas no declarados: se desconoce el soporte real de castellano y de otros idiomas, asi que no puede asumirse calidad multilingue.
-- Riesgo de alucinacion: no hay evaluaciones publicadas ni documentacion sobre tasas de error, por lo que debe asumirse un riesgo no cuantificado y verificar las salidas.
-- Sesgos: no disponible. No hay informacion sobre datos de entrenamiento ni analisis de sesgos.
-- Dependencia de terceros: el uso queda supeditado a OpenCode y OpenRouter, con los cambios de disponibilidad, precios, limites de tasa y politicas que esos proveedores apliquen.
-- Opacidad del proveedor: no se identifica la organizacion responsable detras de "stealth-model" ni se aporta informacion sobre el tratamiento de datos enviados a la API, algo crítico si se procesa codigo propietario o informacion sensible.
-- Metadatos anomalos: las fechas del repositorio (creacion y actualizacion el 2026-09-16) no resultan verificables y refuerzan la necesidad de tratar esta ficha como informacion no confirmada.
-- Cero traccion: 0 descargas y 1 like indican ausencia de validacion por parte de la comunidad; no existe evidencia independiente de su calidad.
-- Contenido promocional: la model card funciona como escaparate comercial (banner, enlaces a web propia, playground) y no como documentacion tecnica reproducible.
-- Sin soporte de cuantizacion real: la mencion de futuras publicaciones GGUF es una intencion, no un artefacto disponible.
+- No hay pesos descargables: el repositorio de Hugging Face tiene 0.0 GB y el sistema solo se ofrece como servicio alojado de pago, lo que impide auditoría, despliegue propio o ajuste fino.
+- Dependencia de terceros: al coordinar modelos existentes, el comportamiento, la disponibilidad y los costes dependen de los proveedores subyacentes.
+- Idiomas soportados no declarados: no se puede garantizar calidad en castellano ni en otros idiomas distintos del inglés sin evaluación propia.
+- Riesgo de alucinación: no se publican tasas de error factual ni métodos de mitigación; la prueba Ground Truth obtiene 63,3, lo que indica margen de mejora en veracidad.
+- Resultado bajo en Latch (36,5): la prueba con peor puntuación sugiere debilidad en la capacidad que mida ese test, no especificada en la información disponible.
+- Benchmarks propietarios: StealthMark es una batería del propio autor, sin validación externa conocida, por lo que los resultados no son directamente comparables con MMLU, HumanEval o GSM8K.
+- Licencia: el repositorio se declara cc-by-4.0, pero esa licencia cubre los contenidos publicados, no el acceso al servicio, que es de pago y con condiciones propias del proveedor.
+- Trazabilidad limitada: la identidad real del sistema se reveló dos días después de su publicación, lo que ilustra el riesgo de evaluar modelos sin verificar su procedencia.
+- Sin datos de entrenamiento ni de sesgos: no es posible evaluar sesgos conocidos ni composición del dataset.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stealth-model/union-alpha
-- Web del autor: https://union-alpha.com/
-- Plataformas de acceso mencionadas: OpenCode y OpenRouter (sin URL directa en la informacion disponible)
-- Paper, repositorio de codigo y demo: no disponibles
-- Nota sobre la busqueda web: los resultados obtenidos (diccionario Reverso, Pride Mobility, Stealth Gamer, WordReference) no guardan relacion con el modelo y no se incluyen como fuentes tecnicas.
+- Modelo en Hugging Face: https://huggingface.co/stealth-model/union-alpha
+- Comparativa con GPT-6 Astra: https://stealthmodels.com/compare/gpt-6-astra-vs-union-alpha
+- Revelación del sistema (Pareto): https://union-alpha.com/#pareto-rumour
+- Sitio del desarrollador: https://stealthmodels.com/
+- Leaderboard StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
+- Imagen del modelo: https://union-alpha.com/union-alpha.png

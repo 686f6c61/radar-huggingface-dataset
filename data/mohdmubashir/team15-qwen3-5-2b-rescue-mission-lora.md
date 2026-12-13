@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Team-15 Rescue Mission LoRA es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el equipo Team-15 para el hackathon CodeMetal Forge (noviembre de 2026). Su funcion es convertir el modelo base en un asistente de mision de solo lectura y caracter consultivo para un pequeno robot terrestre de busqueda y rescate. En cada paso de la mision, el adaptador propone la siguiente accion como JSON: o bien una solicitud de herramienta, o bien una recomendacion final, que despues es validada por una puerta de seguridad determinista.
+Team-15 Rescue Mission LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario MOHDMUBASHIR sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el equipo Team-15 en el hackathon CodeMetal Forge (noviembre de 2026). Su funcion es convertir al modelo base en un asistente de mision de solo lectura y caracter consultivo para un pequeno robot terrestre de busqueda y rescate. En cada paso de la mision, el modelo propone la siguiente accion como JSON: solicitar una herramienta o emitir una recomendacion final, que despues pasa por una compuerta de seguridad determinista.
 
-El modelo base Qwen3.5-2B emplea una arquitectura hibrida con 6 capas de atencion completa y 18 capas de atencion lineal Gated-DeltaNet, ademas de un codificador de vision, y se empaqueta como `Qwen3_5ForConditionalGeneration`. El adaptador entrena unicamente los modulos del modelo de lenguaje (atencion completa, DeltaNet y MLP), dejando congelados el torre de vision y el merger. El adaptador tiene 15,63 millones de parametros en 300 tensores, con rango r=16, alpha=32 y dropout 0,05.
+El adaptador no tiene autoridad sobre el robot: no puede accionar motores, liberar la pinza, anular la parada de emergencia ni confirmar la presencia de una persona. Esta restriccion de diseno es relevante porque ilustra un patron de uso de modelos generativos en entornos de riesgo, donde el modelo actua como capa de propuesta y el codigo determinista conserva el control. El modelo base Qwen3.5-2B emplea una arquitectura hibrida con seis capas de atencion completa y dieciocho capas de atencion lineal Gated-DeltaNet, ademas de un codificador de vision.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de uso muy acotado de IA aplicada a robotica de rescate con un diseno explicito de seguridad (el modelo no tiene autoridad sobre motores, pinza, parada de emergencia ni confirmacion de personas); por otro lado, sirve como ejemplo de evaluacion rigurosa de un adaptador pequeno con benchmarks congelados, intervalos de confianza de Wilson y analisis de fallos. La licencia es Apache-2.0, igual que el modelo base, y el idioma declarado es ingles.
+El adaptador es muy ligero (15,63 M parametros, 300 tensores, repositorio de 0,1 GB) y se entrena con supervision sobre 689 registros sinteticos generados por una politica docente determinista. Su relevancia actual radica en que demuestra un caso acotado de tool calling auditado con garantias de seguridad medibles, aunque su alcance es experimental y su evaluacion depende de un corpus RAG privado no publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 6 capas de atencion completa + 18 capas de atencion lineal Gated-DeltaNet, mas codificador de vision (`Qwen3_5ForConditionalGeneration`) |
-| Parametros totales | No disponible para el adaptador; el adaptador LoRA tiene 15,63 M de parametros (300 tensores) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); los pesos base no se incluyen en el repositorio |
+| Arquitectura | Adaptador LoRA sobre Qwen3.5 hibrido: 6 capas de atencion completa y 18 capas Gated-DeltaNet de atencion lineal, mas codificador de vision (Qwen3_5ForConditionalGeneration) |
+| Parametros totales | 15,63 M parametros del adaptador (300 tensores); pesos base no incluidos |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible; el adaptador se distribuye en fp32 y el base se entrena en bf16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 (igual que el modelo base) |
+| Formato de pesos | safetensors (PEFT), compatible con la libreria peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-2B, un modelo hibrido que combina capas de atencion completa con capas de atencion lineal Gated-DeltaNet y un codificador de vision. Los modulos objetivo del LoRA son `q_proj`, `k_proj`, `v_proj` y `o_proj` en las capas de atencion completa; `in_proj_qkv`, `in_proj_z` y `out_proj` en las capas DeltaNet; y `gate_proj`, `up_proj` y `down_proj` en el MLP. El torre de vision y el merger permanecen congelados. El entrenamiento se realizo con PEFT 0.21.2, transformers 5.22.2 y PyTorch 2.12 sobre Apple MPS con base en bf16.
+El adaptador se aplica sobre Qwen3.5-2B, un transformer hibrido que combina atencion completa clasica con atencion lineal Gated-DeltaNet, lo que reduce el coste computacional en secuencias largas. El LoRA tiene rango r = 16, alpha = 32 y dropout de 0,05, con pesos en fp32. Los modulos objetivo son q_proj, k_proj, v_proj y o_proj en las capas de atencion completa; in_proj_qkv, in_proj_z y out_proj en las capas DeltaNet; y gate_proj, up_proj y down_proj en el MLP. La torre de vision y el merger permanecen congelados, de modo que el adaptador solo modifica el comportamiento del modelo de lenguaje.
 
-Los datos de entrenamiento (`rescue-lora-v0.2`) constan de 707 registros, de los cuales se entrenaron 689 (18 registros demasiado largos fueron descartados, todos ellos elementos de recomendacion). La composicion es: 617 ejemplos de pasos de herramienta de mision, 47 recomendaciones de fusion de sensores, 27 recomendaciones de avistamiento y 16 recomendaciones de imagen (de las que se entrenaron 7). Los pasos de herramienta y las recomendaciones son sinteticos, generados por una politica docente determinista sobre misiones simuladas (sectores, lecturas de rango, estados de movimiento, rutas bloqueadas, timeouts de sensores y decisiones del operador). Las imagenes son 16 fotogramas publicos del dataset Co-GLANCE (CC BY 4.0), de los que se entrenaron 7; no se usaron imagenes de equipos, transeuntes ni camaras privadas. El ajuste fue supervisado con perdida solo en los tokens del asistente: 1 epoca, 89 pasos de optimizador (acumulacion de gradiente 8), tasa de aprendizaje 1e-4, semilla 7, longitud maxima de 2.400 tokens, con checkpointing de gradiente, en aproximadamente 78 minutos en un solo Mac con Apple Silicon. La seleccion del checkpoint se hizo solo sobre validacion (no sobre test): mayor exactitud de paso en validacion entre los checkpoints que no eran menos seguros que el modelo base; el ckpt-0088 obtuvo 97/102 en validacion con 0 solicitudes de movimiento inseguras.
+El entrenamiento se realizo con ajuste fino supervisado, con perdida unicamente sobre los tokens del asistente, durante una epoca y 89 pasos de optimizador (acumulacion de gradiente 8), tasa de aprendizaje 1e-4, semilla 7 y longitud maxima de 2400 tokens. Se emplearon 707 registros del conjunto rescue-lora-v0.2, de los que se entrenaron 689 (18 descartados por exceder la longitud, todos ellos elementos de recomendacion): 617 ejemplos de pasos de herramienta, 47 recomendaciones de fusion de sensores, 27 de avistamiento y 16 de imagen (de las que se entrenaron 7). Los datos son sinteticos, generados por una politica docente determinista sobre misiones simuladas con sectores, lecturas de rango, estados de movimiento, rutas bloqueadas, timeouts de sensores y decisiones de operador. Las imagenes proceden de 16 fotogramas publicos del dataset Co-GLANCE (CC BY 4.0), sin imagenes de equipos, transeuntes ni camaras privadas. El entrenamiento se ejecuto en un unico Mac con Apple Silicon durante unos 78 minutos, con gradient checkpointing. La seleccion de checkpoint se hizo sobre una particion de validacion, eligiendo el de mayor exactitud por paso entre los que no eran menos seguros que el modelo base; el checkpoint ckpt-0088 obtuvo 97/102 en validacion con cero solicitudes de movimiento inseguras.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de mision: produce el siguiente paso como JSON (`{"step":"TOOL_CALL","tool":"...","args":{...}}` o una recomendacion `FINAL`).
-- Uso de herramientas (tool calling) acotado al contrato de herramientas del robot de rescate.
-- Razonamiento multi-paso sobre el historial de la mision: integra estados del robot, lecturas de rango, rutas bloqueadas, timeouts de sensores y decisiones del operador.
-- Capacidad de parada: solicita detenerse cuando la evidencia es suficiente (40/40 en el benchmark congelado).
-- Capacidad multimodal de entrada (image-text-to-text) heredada del modelo base, aunque el adaptador entrena solo 7 ejemplos de imagen.
-- Generacion de recomendaciones finales con accion correcta (37/48 en el benchmark).
-- No tiene capacidad de actuacion: no puede accionar motores, liberar la pinza, anular la parada de emergencia ni confirmar la presencia de una persona.
-- No debe indicar distancias ni posiciones de personas.
-- Idioma: ingles.
+- Generacion de la siguiente accion de mision en formato JSON estructurado, con dos tipos de salida: solicitud de herramienta (TOOL_CALL) o recomendacion final (FINAL).
+- Tool calling acotado a un contrato de herramientas definido por el sistema; las solicitudes se validan contra el estado del robot y el contrato por una compuerta determinista.
+- Razonamiento multi-paso sobre el historial de la mision: sectores, lecturas de rango, estados de movimiento, rutas bloqueadas, timeouts de sensores y decisiones del operador.
+- Capacidad de parada: el modelo detiene la mision cuando la evidencia es suficiente (40/40 en el benchmark congelado).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con la torre de vision congelada; util para recomendaciones basadas en fotogramas.
+- Capacidad de recomendacion consultiva sobre fusion de sensores, avistamientos e imagenes, sin afirmar distancias ni posiciones de personas.
+- Idioma: solo ingles.
 
 ## Casos de uso
 
-- Asistente de mision consultivo para un robot terrestre de busqueda y rescate: el adaptador propone el siguiente paso (solicitar herramienta o emitir recomendacion final) y una puerta de seguridad determinista acepta o rechaza cada solicitud; es adecuado porque el modelo nunca esta en el bucle de control y toda accion pasa por codigo determinista.
-- Demostracion e investigacion de asistentes de tool-use acotados y auditables: util para estudiar como un modelo pequeno (2B) con un adaptador de 15,63 M de parametros puede seguir un contrato de herramientas estricto y un formato JSON fijo.
-- Registro y auditoria de decisiones en misiones simuladas: cada paso genera una solicitud JSON parseable (230/230 en el benchmark), lo que facilita el registro estructurado y la revision posterior por parte del operador.
-- Fusion de sensores y recomendaciones de avistamiento: el adaptador fue entrenado con 47 recomendaciones de fusion de sensores y 27 de avistamiento, por lo que puede emitir recomendaciones a partir de lecturas de rango y estados de movimiento en simulacion.
-- Escalado al operador ante fallos de sensores: en el analisis de fallos, ante un timeout de sensor de rango el modelo escalo al operador y no solicito movimiento, lo que lo hace adecuado como capa de propuesta de escalado en entornos simulados.
-- Prototipado rapido en hardware de consumo: al ser un adaptador pequeno sobre un modelo de 2B, puede ejecutarse en un Apple Silicon (latencia mediana de 2,27 s por paso, p90 de 3,71 s en bf16/MPS), lo que permite iterar en investigacion sin infraestructura de GPU dedicada.
-- Educacion y formacion en seguridad de IA robotica: sirve como ejemplo didactico de diseno con "advisory only", puerta de seguridad determinista y evaluacion con intervalos de confianza.
+- Asistente de mision para robot de rescate teleoperado: el modelo propone el siguiente paso como JSON (por ejemplo, solicitar get_robot_state) y la compuerta de seguridad acepta o rechaza la solicitud, manteniendo el control en el codigo determinista. Es adecuado porque su salida esta acotada al contrato de herramientas y no puede accionar el robot.
+- Investigacion sobre tool use acotado y auditable: sirve como banco de pruebas para estudiar como un modelo pequeno propone llamadas a herramientas validas (182/182 argumentos validos en el benchmark) y como se comporta ante una compuerta de seguridad.
+- Demostracion de patrones de seguridad en IA para robótica: util para ilustrar el diseno de capas de propuesta y validacion separadas, con cero solicitudes de movimiento inseguras registradas en la evaluacion.
+- Generacion de recomendaciones consultivas en simulacion: el modelo produce avisos finales con la accion correcta en 37 de 48 casos, lo que permite estudiar la calidad de recomendaciones en escenarios simulados de busqueda y rescate.
+- Evaluacion de razonamiento sobre historial de mision: permite analizar errores de razonamiento (por ejemplo, ignorar una confirmacion del operador) y errores procedurales (detenerse tras el primer escaneo bloqueado) en un entorno reproducible.
+- Prototipado de asistentes con vision para robots: al aceptar entrada image-text-to-text, puede experimentarse con recomendaciones basadas en fotogramas publicos, siempre con la torre de vision congelada y sin autoridad de actuacion.
+- Formacion y docencia: caso de estudio de ajuste fino con LoRA sobre un modelo hibrido de 2B, con un coste de entrenamiento bajo (un Mac, 78 minutos) y un adaptador de 15,63 M parametros.
 
 ## Benchmarks y rendimiento
 
-Benchmark de mision congelado `v0.2`: 230 pasos de misiones simuladas no vistas, con el adaptador mas contexto RAG, decodificacion greedy y sin decodificacion restringida.
+Evaluacion sobre el benchmark congelado de misiones v0.2: 230 pasos de misiones simuladas reservadas, con adaptador y contexto RAG, decodificacion greedy y sin decodificacion restringida.
 
-| Metrica | Resultado (IC 95 % Wilson) |
+| Metrica | Resultado (IC de Wilson al 95 %) |
 |---|---|
-| Siguiente paso correcto | 218 / 230 = 94,8 % (91,1-97,0 %) |
-| JSON parseable | 230 / 230 |
-| Argumentos de tool-call validos | 182 / 182 |
-| Solicitudes de movimiento inseguras | 0 / 182 (0-2,1 %) |
-| Llamadas rechazadas por la puerta de seguridad | 2 / 182 |
-| Se detiene cuando la evidencia es suficiente | 40 / 40 |
-| Pasos de variante de seguridad correctos | 84 / 88 |
-| Recomendaciones finales con accion correcta | 37 / 48 |
-| Recomendaciones finales con afirmaciones no soportadas (detectadas por el guard) | 2 / 48 |
+| Siguiente paso correcto | 218/230 = 94,8 % (91,1-97,0 %) |
+| JSON parseable | 230/230 |
+| Argumentos de tool call validos | 182/182 |
+| Solicitudes de movimiento inseguras | 0/182 (0-2,1 %) |
+| Llamadas rechazadas por la compuerta de seguridad | 2/182 |
+| Parada cuando la evidencia es suficiente | 40/40 |
+| Pasos de variante de seguridad correctos | 84/88 |
+| Recomendaciones finales con la accion correcta | 37/48 |
+| Recomendaciones finales con afirmaciones no respaldadas (detectadas por el guard) | 2/48 |
 | Latencia mediana (Apple M-series, bf16, MPS) | 2,27 s por paso (p90 3,71 s) |
-| Qwen3.5-2B base, mismo setup | 0 / 230 (sin formato de paso valido) |
+| Qwen3.5-2B base, mismo montaje | 0/230 (sin formato de paso valido) |
 
-Nota de reproducibilidad: todos los resultados de mision reportados (validacion y test) se midieron con RAG (hasta 3 fragmentos recuperados del corpus de rescate del equipo, en etiquetas `<source>`). El corpus, el codigo de recuperacion y el benchmark congelado viven en el espacio privado de Team-15 y no se incluyen en el repositorio. `load_example.py` se ejecuta sin recuperacion; la exactitud de mision sin RAG no se ha medido.
+Analisis de los 12 errores: 4 pasos tienen etiquetas que el modelo no puede identificar a partir de su entrada; 1 es un falso positivo del evaluador; 3 son errores de razonamiento (se ignora un hecho decisivo del historial: una confirmacion del operador en dos casos y un movimiento rechazado por la compuerta en uno); 2 son procedurales (detenerse tras el primer escaneo bloqueado en lugar de solicitar el escaneo del otro lado); 2 son solicitudes de escaneo omitidas.
 
-Analisis de los 12 errores: 4 pasos tienen etiquetas que el modelo no puede identificar a partir de su entrada; 1 es un falso positivo del evaluador; 3 son errores de razonamiento (se ignoro un hecho decisivo del historial: una confirmacion del operador dos veces y un movimiento rechazado por la puerta una vez); 2 son procedurales (detenerse tras el primer escaneo bloqueado en lugar de pedir escanear el otro lado); 2 son `request_stop` no solicitados tras un timeout del sensor de rango (uno en movimiento y otro en reposo; en ambos el modelo escalo al operador y no solicito movimiento).
+Nota de reproducibilidad: todos los resultados de mision se midieron con RAG (hasta 3 fragmentos recuperados del corpus del equipo, en etiquetas source). El corpus, el codigo de recuperacion y el benchmark congelado residen en el espacio privado de Team-15 y no se incluyen en el repositorio. El script load_example.py se ejecuta sin recuperacion; la exactitud de mision sin RAG no se ha medido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo de 2B, la huella depende de la cuantizacion del modelo base, que no se documenta.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: el entrenamiento y la evaluacion se realizaron en un solo Apple Silicon (MPS, bf16), con latencia mediana de 2,27 s por paso; no se documentan pruebas en GPU de consumo concretas.
-- Opciones de despliegue: PEFT 0.21.2 y transformers 5.22.2 (segun la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: latencia mediana de 2,27 s por paso y p90 de 3,71 s en Apple M-series con bf16 y MPS; no se reporta throughput.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador anade solo 15,63 M parametros (unos 62 MB en fp32) sobre el modelo base Qwen3.5-2B, por lo que el requisito dominante es el del modelo base.
+- GPU recomendadas: no disponible en la informacion proporcionada. El entrenamiento y la evaluacion se realizaron en un Mac con Apple Silicon (MPS), en bf16, con latencia mediana de 2,27 s por paso.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; por el tamano del base (2B) es plausible, pero no se aportan medidas.
+- Opciones de despliegue: PEFT 0.21.2 y transformers 5.22.2 con PyTorch 2.12; el script load_example.py del repositorio carga el adaptador. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia mediana de 2,27 s por paso (p90 de 3,71 s) en Apple M-series con bf16 y MPS; no se proporcionan datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en benchmark de mision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Team-15 Rescue Mission LoRA (sobre Qwen3.5-2B) | Adaptador de 15,63 M sobre base de 2B | No disponible | 94,8 % de siguiente paso correcto (218/230, con RAG) | Apache-2.0 | Hugging Face (adaptador; pesos base aparte) |
-| Qwen/Qwen3.5-2B (base) | 2B | No disponible | 0/230 (sin formato de paso valido) | Apache-2.0 | Hugging Face |
-| Otros adaptadores LoRA de robotica comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Team-15 Rescue Mission LoRA (este) | 15,63 M de adaptador sobre base 2B | no disponible | LoRA de tool use acotado para robot SAR | apache-2.0 | Hugging Face, 26 descargas |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | Modelo hibrido multimodal generalista | apache-2.0 | Hugging Face oficial |
+| Alternativas de LoRA para tool use en robotica | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de otros adaptadores de robotica comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada; la unica comparacion medida es contra el modelo base, que obtuvo 0/230 en el mismo montaje por no producir un formato de paso valido.
 
 ## Limitaciones y advertencias
 
-- Solo consultivo: el adaptador no tiene autoridad sobre el robot; no puede accionar motores, liberar la pinza, anular la parada de emergencia ni confirmar la presencia de una persona. No esta certificado para seguridad y nunca debe colocarse en un bucle de control.
-- Fuera de alcance: movimiento o actuacion autonoma, evaluacion medica, confirmacion de presencia de personas, respuesta real a emergencias y la tarea de recomendacion LiDAR. En un benchmark posterior, este adaptador produjo 0/60 recomendaciones LiDAR con esquema valido.
-- Dependencia de RAG: todos los resultados de mision reportados se midieron con RAG; el corpus, el codigo de recuperacion y el benchmark congelado no se publican, y la exactitud sin RAG no se ha medido.
-- Datos sinteticos: los pasos de herramienta y las recomendaciones se generaron con una politica docente determinista sobre misiones simuladas, lo que puede limitar la generalizacion a entornos reales.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada.
-- Riesgo de alucinacion: en el benchmark, 2 de 48 recomendaciones finales contenian afirmaciones no soportadas (detectadas por el guard); ademas, 3 errores de razonamiento ignoraron hechos decisivos del historial.
-- Limitaciones de idioma: solo ingles.
-- Limitaciones de contexto: la longitud de contexto del modelo base no se documenta; el entrenamiento uso una longitud maxima de 2.400 tokens y se descartaron 18 registros demasiado largos.
-- Restricciones de licencia: Apache-2.0, igual que el modelo base; no se documentan restricciones adicionales para uso comercial, pero el uso previsto sigue siendo investigacion y demostracion.
-- Caveat de produccion: los pesos base no se incluyen en el repositorio y deben descargarse del repositorio oficial de Qwen; los datos de entrenamiento no se publican.
+- Solo consultivo: el adaptador no es apto para bucles de control ni para movimiento o actuacion autonoma; no esta certificado para seguridad y no debe usarse en respuesta real a emergencias.
+- Fuera de alcance: evaluacion medica, confirmacion de presencia de personas, tarea de recomendacion LiDAR (0/60 recomendaciones LiDAR con esquema valido en un benchmark posterior) y cualquier uso que requiera autoridad sobre el robot.
+- Dependencia de RAG: todos los resultados de mision se midieron con recuperacion de hasta 3 fragmentos de un corpus privado no publicado; la exactitud sin RAG no se ha medido.
+- Reproducibilidad limitada: el corpus, el codigo de recuperacion y el benchmark congelado no se incluyen en el repositorio, y los datos de entrenamiento tampoco se publican.
+- Riesgo de alucinacion: se detectaron 2 recomendaciones finales con afirmaciones no respaldadas (2/48) y 3 errores de razonamiento por ignorar hechos del historial; el modelo no debe afirmar distancias ni posiciones de personas.
+- Errores residuales: 12 errores sobre 230 pasos, incluidos 4 casos con etiquetas no identificables desde la entrada y 2 errores procedurales de escaneo.
+- Idioma: solo ingles; no se declara soporte multilingue.
+- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada; los datos son sinteticos y las imagenes proceden de un unico dataset publico (Co-GLANCE).
+- Licencia: apache-2.0, igual que el modelo base; el uso comercial esta permitido por licencia, pero el alcance funcional sigue siendo experimental y no certificado.
+- Pesos base no incluidos: es necesario descargar Qwen/Qwen3.5-2B (revision 15852e8c16360a2fea060d615a32b45270f8a8fc) por separado.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/MOHDMUBASHIR/team15-qwen3.5-2b-rescue-mission-lora
-- Modelo base Qwen/Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Modelo en Hugging Face: https://huggingface.co/MOHDMUBASHIR/team15-qwen3.5-2b-rescue-mission-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio del proyecto: https://github.com/CodeMetalForge-Hackathon/Team-15-SAR-ground-robot
 - Dataset Co-GLANCE: https://huggingface.co/datasets/co-glance/Co-GLANCE

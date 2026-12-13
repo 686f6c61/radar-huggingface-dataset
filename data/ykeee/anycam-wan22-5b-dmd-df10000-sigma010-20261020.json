@@ -36,31 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ykeee/anycam-wan22-5b-tf-from10000-bs16-10k-20261012 · Hugging Face",
-      "url": "https://huggingface.co/ykeee/anycam-wan22-5b-tf-from10000-bs16-10k-20261012",
-      "snippet": "Instructions to use ykeee/anycam-wan22-5b-tf-from10000-bs16-10k-20261012 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "README.md · ykeee/anycam-wan22-5b-tf-from10000-bs16-10k-20261012 at main",
-      "url": "https://huggingface.co/ykeee/anycam-wan22-5b-tf-from10000-bs16-10k-20261012/blob/main/README.md",
-      "snippet": "Instructions to use ykeee/anycam-wan22-5b-tf-from10000-bs16-10k-20261012 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "wan22 · PyPI",
-      "url": "https://pypi.org/project/wan22/",
-      "snippet": "👍 Efficient High-Definition Hybrid TI2V: Wan2.2 open-sources a 5B model built with our advanced Wan2.2-VAE that achieves a compression ratio of 16×16×4. This model supports both text-to-video and image-to-video generation at 720P resolution with 24fps and can also run on consumer-grade graphics cards like 4090."
-    },
-    {
-      "title": "Wan2.2/README.md at main · Wan-Video/Wan2.2 · GitHub",
-      "url": "https://github.com/Wan-Video/Wan2.2/blob/main/README.md",
-      "snippet": "👍 Efficient High-Definition Hybrid TI2V: Wan2.2 open-sources a 5B model built with our advanced Wan2.2-VAE that achieves a compression ratio of 16×16×4. This model supports both text-to-video and image-to-video generation at 720P resolution with 24fps and can also run on consumer-grade graphics cards like 4090."
-    },
-    {
-      "title": "wan22_5b_i2v_crush_it_lora · Models",
-      "url": "https://www.modelscope.cn/models/ostris/wan22_5b_i2v_crush_it_lora/summary",
-      "snippet": "This is an Image to Video LoRA trained while filming a tutorial with AI Toolkit. That tutorial video can be found here: How to Train a Wan 2.2 5B Image to Video LoRA With AI Toolkit"
-    }
-  ]
+  "sources": []
 }

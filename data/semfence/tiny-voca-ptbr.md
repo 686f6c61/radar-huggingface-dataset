@@ -2,97 +2,94 @@
 
 ## Resumen
 
-tiny-voca-ptbr es un modelo de síntesis de voz (text-to-speech) en portugués de Brasil desarrollado por SemFence, con el investigador Gustavo Toledo como responsable. Se trata de una adaptación de la receta del modelo tiny-voca de Muhammed Nazeem al portugués brasileño, entrenada desde cero sin pesos preentrenados. Con solo 4.533.259 parámetros (incluyendo el generador de onda), el modelo está diseñado para inferencia en entornos con recursos muy limitados: CPU, GPU de Mac vía Metal/MPS y navegador mediante WebGPU o WASM.
+tiny-voca-ptbr es un modelo de síntesis de voz (text-to-speech) en portugués de Brasil desarrollado por SemFence, con el investigador Gustavo Toledo al frente. Se trata de una adaptación de la receta del modelo tiny-voca de Muhammed Nazeem al portugués brasileño, entrenada desde cero sin pesos preentrenados. Con solo 4.533.259 parámetros en el modelo completo (incluido el generador de onda), está diseñado para inferencia en entornos con recursos muy limitados: CPU, GPU de Mac vía Metal/MPS y navegador mediante WebGPU o WASM.
 
-El modelo ofrece dos voces sintéticas, `F_s4` (femenina) y `M_sm4` (masculina), y produce audio mono a 24 kHz. La entrada es texto que se convierte en fonemas mediante el fonemizador dizione-ptbr, con un alfabeto de 55 símbolos. Fue entrenado con 24,7 horas de habla sintética procedente de los datasets `semfence/ptbr-synthetic-speech` y `semfence/ptbr-sentences`.
+El modelo ofrece dos voces sintéticas, `F_s4` (femenina) y `M_sm4` (masculina), y produce audio mono a 24 kHz. La entrada es texto que se convierte en fonemas mediante el fonemizador dizione-ptbr, que trabaja con un alfabeto de 55 símbolos. Su relevancia radica en demostrar que es posible obtener TTS inteligible en una lengua concreta con un presupuesto de parámetros ínfimo y con despliegue íntegro en el cliente, sin que el texto salga del dispositivo del usuario.
 
-Su relevancia radica en demostrar que es posible obtener TTS inteligible en una lengua concreta con un presupuesto de parámetros mínimo y ejecución completamente local en el navegador, sin enviar texto a servidores externos. Está publicado bajo licencia Apache-2.0 con pesos en PyTorch y ONNX, lo que facilita su integración en aplicaciones web y de escritorio.
+El modelo se distribuye en formato PyTorch (float32) y ONNX (opset 17), lo que facilita su integración en aplicaciones web y de escritorio. Está limitado exclusivamente al portugués de Brasil: el autor advierte explícitamente que no sirve para portugués de Portugal ni para otras lenguas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS entrenado desde cero; receta tiny-voca) |
-| Parametros totales | 4.533.259 (incluye generador de onda) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa una frase por vez; texto de cualquier tamaño se segmenta) |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32) |
-| Idiomas soportados | portugués de Brasil (pt-BR) exclusivamente |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`.pt`, float32) y ONNX (`.onnx`, float32, opset 17) |
-| Voces | `F_s4` (femenina), `M_sm4` (masculina), sintéticas |
-| Frecuencia de salida | 24 kHz, mono |
-| Entrada | Texto convertido a fonemas (55 símbolos) por dizione-ptbr |
-| Paso de entrenamiento | 104.000 |
-| Tamaño del repositorio | 0,1 GB |
+| Arquitectura | no disponible (modelo TTS entrenado desde cero; incluye generador de onda) |
+| Parámetros totales | 4.533.259 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos distribuidos en float32) |
+| Idiomas soportados | portugués de Brasil (pt-BR) únicamente |
+| Licencia | CC BY 4.0 (pesos; crédito obligatorio a SemFence y Gustavo Toledo). Código: Apache-2.0 |
+| Formato de pesos | PyTorch (`.pt`, float32) y ONNX (`model.onnx`, float32, opset 17) |
+
+Otros datos técnicos: salida de audio a 24 kHz mono; entrada de texto convertida a fonemas mediante dizione-ptbr (55 símbolos); checkpoint PyTorch de 18,2 MB (paso 104.000) y exportación ONNX de 21,4 MB; tamaño total del repositorio de 0,1 GB.
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la información disponible la arquitectura interna concreta (capas, tipo de decoder o diseño del generador de onda); la model card solo indica que sigue la receta del modelo tiny-voca y que el modelo completo, incluyendo el generador de onda, suma 4.533.259 parámetros. El modelo se entrenó desde cero, sin pesos preentrenados, durante 104.000 pasos, sobre 24,7 horas de habla sintética en portugués de Brasil procedente de los datasets `semfence/ptbr-synthetic-speech` y `semfence/ptbr-sentences`.
+La información disponible no detalla la arquitectura interna del modelo más allá de que se trata de un sistema TTS completo con generador de onda y de que sigue la receta de tiny-voca. El modelo se entrenó desde cero, sin inicialización a partir de pesos preentrenados, lo que constituye una decisión deliberada para mantener el tamaño en torno a los 4,5 millones de parámetros.
 
-La entrada de texto pasa por el fonemizador dizione-ptbr, que produce una representación de 55 símbolos y cuenta con implementaciones en Python y TypeScript con salida idéntica, lo que garantiza consistencia entre el entrenamiento y el despliegue en navegador. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, ni innovaciones como decodificación especulativa o atención lineal.
+El entrenamiento se realizó con 24,7 horas de habla sintética, según los datasets referenciados `semfence/ptbr-synthetic-speech` y `semfence/ptbr-sentences`. No se especifica en la información proporcionada el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. La innovación principal del proyecto es la receta de bajo coste aplicada a una lengua concreta, junto con un fonemizador propio (dizione-ptbr) con implementaciones en Python y TypeScript de salida idéntica, lo que permite coherencia entre el entrenamiento y el despliegue en navegador.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en portugués de Brasil, con salida de audio mono a 24 kHz.
+- Síntesis de voz a partir de texto en portugués de Brasil, con salida mono a 24 kHz.
 - Dos voces sintéticas seleccionables: `F_s4` (femenina) y `M_sm4` (masculina).
 - Control de velocidad de habla mediante el parámetro `--speed` (valor por defecto 1,0).
-- Ajuste de tono mediante `--pitch-shift` (sumado al log de F0; 0,058 equivale aproximadamente a un semitono) y `--pitch-range` (varía la dispersión del tono en torno a la media).
-- Procesamiento de texto de cualquier longitud: el comando lee una frase por vez y concatena el audio resultante.
-- Ejecución en CPU, GPU de Mac (Metal/MPS), CUDA y navegador (WebGPU o WASM), lo que permite inferencia totalmente local.
-- Manejo de texto con números, fechas y moneda en los ejemplos publicados (por ejemplo, "15h30", "14/03/2026", "R$ 1.250,50").
-- No dispone de tool calling, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento; es un modelo puramente de texto a voz.
+- Control de tono: `--pitch-shift` (desplazamiento en el log de F0; 0,058 equivale aproximadamente a un semitono) y `--pitch-range` (variación de tono en torno a la media).
+- Entrada de texto directa o desde fichero (`--text-file`).
+- Conversión de texto a fonemas mediante dizione-ptbr, con manejo de números, fechas, horas y cantidades monetarias (según los ejemplos de la model card: "15h30", "14/03/2026", "R$ 1.250,50").
+- Inferencia en CPU, GPU de Mac (Metal/MPS) y navegador (WebGPU o WASM).
+- No dispone de tool calling, capacidades de agente, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones web: integrado vía ONNX y WebGPU/WASM, el modelo puede leer contenido directamente en el navegador sin enviar el texto a un servidor, lo que resulta adecuado para aplicaciones de accesibilidad y privacidad por diseño.
-- Asistentes de voz locales en portugués de Brasil: al ejecutarse en CPU y ocupar un repositorio de 0,1 GB, puede embeberse en aplicaciones de escritorio o móviles para dar respuestas habladas sin conexión.
-- Sistemas de anuncios y notificaciones: la API de línea de comandos permite generar avisos hablados a partir de texto dinámico (por ejemplo, recordatorios de reuniones o vencimientos de pago), con control de velocidad y tono para adaptar el estilo.
-- Prototipado rápido de interfaces de voz: los dos timbres disponibles y los parámetros de pitch permiten validar experiencias conversacionales en pt-BR con un coste computacional mínimo antes de invertir en modelos mayores.
-- Generación de audio para contenidos educativos o de divulgación: el modelo procesa frases largas y textos de cualquier tamaño, por lo que puede narrar lecciones o artículos por segmentos y concatenar el resultado.
-- Pruebas automatizadas de pipelines de audio: al ser determinista en su interfaz y ofrecer pesos con SHA256 publicado, sirve como componente de referencia en tests de integración de sistemas TTS en entornos CI.
-- Demostraciones interactivas en el navegador: el Space oficial demuestra la viabilidad de ofrecer TTS en pt-BR sin backend, un patrón reutilizable en documentación técnica y demos de producto.
+- Lectura por voz en aplicaciones web sin servidor: el modelo se ejecuta íntegramente en el navegador mediante WebGPU o WASM, de modo que el texto del usuario nunca abandona su dispositivo. Adecuado para lectores de artículos, accesibilidad y asistencia a personas con discapacidad visual.
+- Asistentes de voz para portugués de Brasil en el edge: con 4,5 millones de parámetros y un checkpoint de 18,2 MB, puede empaquetarse en aplicaciones móviles o de escritorio para respuestas habladas sin conexión ni coste de API.
+- Generación de avisos y notificaciones habladas: anuncios de reuniones, vencimientos de pago o recordatorios con fechas y cifras, aprovechando el manejo de números y formatos brasileños que muestra la model card.
+- Prototipado rápido de interfaces de voz: al ser un modelo pequeño con licencia permisiva y código Apache-2.0, sirve para validar flujos de conversación y experiencia de usuario antes de invertir en un TTS comercial de mayor calidad.
+- Contenido educativo y de aprendizaje de idiomas: lectura de frases y textos en pt-BR con dos voces y control de velocidad, útil para ejercicios de comprensión auditiva o para practicar pronunciación.
+- Síntesis de voz para pruebas automatizadas: generación de audio de referencia en pipelines de test de sistemas de reconocimiento de voz o de aplicaciones de audio, con coste computacional mínimo.
+- Narración de textos largos por lotes: al ejecutarse en CPU y con un consumo de recursos muy bajo, permite procesar grandes volúmenes de texto a audio en servidores modestos, aceptando la calidad limitada propia de un modelo de este tamaño.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona un informe de evaluación completo en `eval/report.json` con WER por clip y transcripciones, pero no se incluyen las cifras en la información proporcionada.
+El repositorio incluye un informe de evaluación completo en `eval/report.json` con WER por clip y transcripciones, pero los valores numéricos no se recogen en la información proporcionada. No se han publicado resultados de benchmarks (WER, MOS u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; con 4,5 millones de parámetros en float32 (18,2 MB en PyTorch, 21,4 MB en ONNX) el modelo es extremadamente ligero y puede ejecutarse en memoria de sistema sin GPU dedicada.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica soporte para CPU, GPU de Mac vía Metal/MPS y CUDA (`--device cuda`).
-- Compatibilidad con GPU de consumo: sí, por tamaño; cualquier GPU de consumo con soporte CUDA o Metal puede alojarlo, aunque no se publican requisitos mínimos ni cifras de latencia.
-- Despliegue: inferencia vía PyTorch (`python -m tiny_voca.infer`), exportación ONNX (opset 17) para ejecución en navegador con WebGPU o WASM, y el paquete `dizione-ptbr` para la fonemización.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 4,5 millones de parámetros en float32, el peso de los tensores ronda los 18 MB, por lo que la huella de memoria es mínima y cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU moderna sirve; el autor documenta soporte para la GPU de Mac vía Metal/MPS. No se especifican modelos concretos como A100, H100 o RTX 4090 porque el modelo no los necesita.
+- GPU de consumo: sí, cabe en cualquier GPU de consumo e incluso en CPU. El despliegue en navegador requiere WebGPU o, en su defecto, WASM.
+- Opciones de despliegue: PyTorch (script `tiny_voca.infer` del repositorio), ONNX Runtime y ejecución en navegador vía WebGPU/WASM. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formatos |
+| Modelo | Parámetros | Idiomas | Formato | Licencia | Despliegue en navegador |
 |---|---|---|---|---|---|
-| tiny-voca-ptbr | 4.533.259 | no disponible | pt-BR | Apache-2.0 | PyTorch, ONNX |
+| tiny-voca-ptbr | 4.533.259 | pt-BR | PyTorch, ONNX | CC BY 4.0 (pesos) / Apache-2.0 (código) | Sí (WebGPU/WASM) |
 | tiny-voca (n4ze3m) | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
-| Alternativas TTS comerciales o de mayor tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas TTS multilingües de gran tamaño | no disponible en la información | múltiples | no disponible | varía | habitualmente no |
 
-La información disponible solo permite establecer la relación de derivación con tiny-voca de Muhammed Nazeem, cuya receta se aplica al portugués de Brasil. No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada.
+La información proporcionada solo permite comparar con tiny-voca, del que se sabe que es la receta original en la que se basa este modelo, pero sin datos de parámetros, licencia ni rendimiento. Para el resto de alternativas TTS de la misma categoría no se dispone de datos en la información consultada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en portugués de Brasil: la model card advierte explícitamente que no sirve para portugués de Portugal ni para otras lenguas.
-- Las voces son sintéticas y el entrenamiento se realizó íntegramente con habla sintética (24,7 horas), lo que puede limitar la naturalidad y la expresividad frente a modelos entrenados con voz humana.
-- Solo hay dos timbres disponibles (`F_s4` y `M_sm4`), sin control de emoción ni de estilo más allá de velocidad, pitch shift y pitch range.
-- Riesgo de errores de pronunciación en palabras fuera del dominio cubierto por el fonemizador o en textos con abreviaturas y símbolos no contemplados.
-- No se publican cifras de WER en la información disponible, por lo que el rendimiento objetivo en producción no puede verificarse sin consultar `eval/report.json`.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento (`semfence/ptbr-synthetic-speech` y `semfence/ptbr-sentences`) antes de un despliegue en producción.
-- El modelo no incluye capacidades de razonamiento, tool calling ni procesamiento de audio de entrada; cualquier uso conversacional requiere un componente adicional de ASR y de gestión de diálogo.
-- No se documentan sesgos específicos ni limitaciones de contexto más allá de la segmentación por frases.
+- Solo funciona en portugués de Brasil; el autor advierte explícitamente que no sirve para portugués de Portugal ni para otras lenguas.
+- Solo dispone de dos voces sintéticas (`F_s4` y `M_sm4`); no hay clonación de voz ni voces adicionales.
+- La calidad de audio es la esperable de un modelo de 4,5 millones de parámetros entrenado con 24,7 horas de habla sintética; puede presentar artefactos, prosodia limitada y errores en palabras poco frecuentes o nombres propios.
+- Al entrenarse con habla sintética, puede heredar los sesgos y limitaciones acústicas del generador utilizado para crear el corpus.
+- Riesgo de errores de pronunciación en siglas, extranjerismos y números con formatos no contemplados por el fonemizador dizione-ptbr.
+- La licencia CC BY 4.0 de los pesos exige atribución a SemFence y Gustavo Toledo; es compatible con uso comercial siempre que se mantenga el crédito indicado en el fichero NOTICE.
+- El modelo está pensado para inferencia en el cliente; no se documentan optimizaciones para servidores de alta concurrencia ni métricas de latencia o throughput.
+- No se han publicado datos de benchmarks en la información disponible, por lo que la evaluación de calidad debe hacerse con el informe `eval/report.json` del propio repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/semfence/tiny-voca-ptbr
-- Demo en el navegador: https://huggingface.co/spaces/semfence/tiny-voca-ptbr-demo
+- Demo en navegador (Space): https://huggingface.co/spaces/semfence/tiny-voca-ptbr-demo
 - Código: https://github.com/SemFence/tiny-voca-ptbr
-- Fonemizador (Python): https://github.com/SemFence/dizione-ptbr
-- Fonemizador (TypeScript): https://github.com/SemFence/dizione-ptbr-js
+- Fonemizador en Python: https://github.com/SemFence/dizione-ptbr
+- Fonemizador en TypeScript: https://github.com/SemFence/dizione-ptbr-js
 - Dataset de habla sintética: https://huggingface.co/datasets/semfence/ptbr-synthetic-speech
 - Dataset de frases: https://huggingface.co/datasets/semfence/ptbr-sentences
 - Modelo original tiny-voca: https://huggingface.co/n4ze3m/tiny-voca

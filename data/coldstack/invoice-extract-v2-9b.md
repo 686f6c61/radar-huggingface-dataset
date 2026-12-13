@@ -2,96 +2,102 @@
 
 ## Resumen
 
-`invoice-extract-v2-9b` es un adaptador LoRA en formato GGUF desarrollado por Coldstack para el modelo base Qwen/Qwen3.5-9B. Su funcion es transformar el modelo base en un extractor de facturas que devuelve campos verbatim en JSON estricto con esquema bloqueado, disenado para conciliacion contable determinista a nivel de centimo (Decimal). El adaptador pesa 64,5 MB, contiene 304 tensores con rango 16 y se distribuye bajo licencia Apache-2.0 con la etiqueta `commercial_safe: true`.
+`invoice-extract-v2-9b` es un adaptador LoRA en formato GGUF (64,5 MB) publicado por Coldstack para el modelo base `Qwen/Qwen3.5-9B`. Su proposito es muy concreto: extraer de forma literal los campos de facturas comerciales multiculumna y devolverlos como JSON estricto, bloqueado contra un esquema, para permitir una reconciliacion determinista a nivel de centimo (Decimal). No es un modelo generalista, sino un "cartucho" intercambiable (ColdCartridge) que se acopla al modelo base mediante `llama-server --lora`.
 
-La relevancia del modelo radica en su enfoque de "cartucho" intercambiable (ColdCartridge): un adaptador pequeno que se acopla a un modelo base ya desplegado, sin necesidad de servir un modelo completo adicional. Segun la model card, funciona con `llama-server` por defecto sin prompt de sistema ni flags de razonamiento, y mantiene compatibilidad con el modo `--reasoning off`. El autor reporta un 92,5% de acierto en las siete puertas de validacion sobre 40 facturas comerciales no vistas en configuracion por defecto.
+El adaptador es de rango 16, con 304 tensores y licencia Apache-2.0, y se distribuye junto a un paquete firmado con Ed25519 y un escaneo de seguridad estatico marcado como limpio. La propuesta de valor es sustituir llamadas a modelos frontera en un pipeline de extraccion documental: segun la model card, alcanza 38/40 (95,0%) en su suite de 40 facturas no vistas, igualando a `claude-opus-5-5` con un 39% menos de tokens de salida y coste cero por documento.
 
-El modelo esta orientado exclusivamente al idioma ingles y a la extraccion estructurada de facturas, no a generacion general. Su valor esta en la reproducibilidad: salida JSON estricta, verificacion de checksum a nivel de centimo y ausencia de fugas de etiquetas think en las tres configuraciones evaluadas.
+Es relevante ahora porque demuestra un patron de especializacion barato: un adaptador de decenas de megabytes sobre un modelo abierto de 9B, ejecutable en una sola GPU de consumo, compite en una tarea estrecha con modelos propietarios de gama alta, con artefactos de evaluacion y reproducibilidad publicados en el propio repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16, 304 tensores) sobre transformer Qwen/Qwen3.5-9B |
-| Parametros totales | 32.243.712 (adaptador; el modelo base Qwen3.5-9B no se detalla) |
+| Arquitectura | LoRA (rango 16, 304 tensores) sobre transformer `Qwen/Qwen3.5-9B` |
+| Parametros totales | 32.243.712 en safetensors del repo; adaptador de 64.508.320 bytes |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (valor usado en el ejemplo de `llama-server`) |
-| Tipos de cuantizacion | adaptador GGUF; el modelo base se usa en Q4_K_M en las evaluaciones |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 (`commercial_safe: true`) |
-| Formato de pesos | GGUF (adaptador `invoice-extract-v2-9b.adapter.gguf`, 64.508.320 bytes); bundle firmado `.cold.tar.gz` |
+| Longitud de contexto | 4096 tokens (valor usado en el quickstart con `-c 4096`) |
+| Tipos de cuantizacion | adaptador en GGUF; el modelo base se usa en Q4_K_M en el ejemplo |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 (`commercial_safe: true`) |
+| Formato de pesos | GGUF (adaptador LoRA); safetensors en el repo |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con 304 tensores que se aplica sobre Qwen/Qwen3.5-9B, fijado a un `base_sha256` concreto (`03b74727...`) para garantizar compatibilidad binaria. No se trata de un modelo completo, sino de un cartucho que modifica el comportamiento del modelo base para una tarea unica: extraccion verbatim de campos de facturas multiculumna en JSON con esquema bloqueado. El bundle incluye firma Ed25519 (`coldstack-blitz.pub`) y un escaneo de seguridad estatico que reporta `STATUS: CLEAN` con 0 hallazgos y metadatos eliminados.
+El modelo es un adaptador LoRA de rango 16 que se inyecta sobre `Qwen/Qwen3.5-9B`, fijado con un `base_sha256` concreto (`03b74727...`). La arquitectura subyacente es la del transformer del modelo base; el adaptador no modifica el esquema de atencion ni introduce mecanismos nuevos, sino que especializa el comportamiento de salida hacia JSON estricto bloqueado por esquema. El entrenamiento se realizo sobre un corpus de referencia de 320 ejemplos (`train_corpus_320.jsonl.gz`), que se publica como referencia de la puerta 7 del evaluador (deteccion de copia literal del entrenamiento).
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se uso RLHF o DPO. Si se documenta el conjunto de evaluacion: 40 facturas comerciales no vistas que incluyen descuentos, lineas mixtas con y sin impuesto, envio, retenciones y trampas de discrepancia matematica en el origen. El entrenamiento parece orientado a suprimir la verbosidad y las etiquetas think, dado que las tres configuraciones evaluadas reportan 0 fugas de etiquetas think y 0 LangLeak.
+La innovacion destacable no esta en la arquitectura sino en el empaquetado y la evaluacion: el adaptador se distribuye como cartucho firmado (Ed25519), con hash SHA-256 verificado, metadatos eliminados y un escaneo estatico sin hallazgos. La evaluacion se hace con un grader determinista en Python de 7 puertas (sin juez LLM), lo que permite re-puntuar cualquier salida localmente en segundos. No se detalla en la informacion disponible la composicion completa del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion verbatim de campos de facturas multiculumna en JSON con esquema bloqueado.
-- Conciliacion decimal a nivel de centimo (penny checksum) para pipelines contables deterministas.
-- Deteccion de trampas de discrepancia matematica en el documento de origen (7 de 8 resueltas en las tres configuraciones).
-- Salida JSON estricta sin texto adicional (97,5% en modo por defecto, 100% en modo compatibilidad).
-- Funcionamiento sin prompt de sistema ni flags de razonamiento en `llama-server` por defecto.
-- Compatibilidad hacia atras con `--reasoning off`.
-- Sin soporte de tool calling, agentes, vision, audio ni capacidades multilingues declaradas.
-- Idioma unico: ingles.
+- Extraccion literal de campos de facturas multiculumna a JSON estricto bloqueado por esquema.
+- Reconciliacion aritmetica a nivel de centimo mediante funcion `reconcile_invoice()` del evaluador.
+- Manejo de descuentos, lineas mixtas con y sin impuesto, envio, retenciones y trampas de discrepancia matematica del proveedor.
+- Salida compacta: ~231 tokens de media frente a ~375,9 de `claude-opus-5-5`.
+- Funciona con `llama-server` por defecto, sin necesidad de la bandera `--reasoning off`.
+- Sin fugas de etiquetas think en la evaluacion (0/40).
+- Sin fugas de idioma (100% zero LangLeak) y sin copia del entrenamiento (100% zero train copy).
+- No se documentan capacidades de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Conciliacion de facturas en pipelines contables: el modelo devuelve JSON con importes verbatim que se pasan directamente a `reconcile_invoice()` para verificacion exacta de centimos, lo que permite automatizar el cuadre sin intervencion manual.
-- Procesamiento por lotes de facturas de proveedores: al ser un adaptador de 64,5 MB sobre un modelo base ya servido, se puede desplegar como cartucho intercambiable en un `llama-server` existente sin duplicar la infraestructura del modelo completo.
-- Extraccion de lineas con impuestos mixtos y descuentos: el modelo esta evaluado especificamente sobre facturas con lineas gravables y no gravables, envio y retenciones, por lo que es adecuado para facturacion comercial compleja.
-- Auditoria de discrepancias aritmeticas: las trampas de discrepancia matematica del documento de origen se detectan en 7 de 8 casos, util para marcar facturas que requieren revision humana antes de contabilizar.
-- Integracion en sistemas ERP con salida determinista: con `temperature=0.0` la salida es reproducible, lo que encaja en pipelines que exigen el mismo JSON para la misma entrada.
-- Verificacion de integridad en produccion: el bundle firmado con Ed25519 y el checksum SHA-256 permiten validar que el adaptador desplegado es el esperado antes de procesar documentos financieros.
-- Extraccion en entornos con recursos limitados: el adaptador anade solo 64,5 MB sobre el modelo base cuantizado en Q4_K_M, lo que reduce el coste de almacenamiento frente a servir un modelo especializado completo.
+- Procesamiento de facturas por lotes: el adaptador convierte el texto de cada factura en JSON bloqueado por esquema, listo para ingesta en un ERP, con coste cero por documento y ~1,9 s de latencia en una RTX 3090.
+- Conciliacion contable automatizada: la salida se pasa a `reconcile_invoice()` para verificar sumas de lineas y checksum de centimos antes de registrar el asiento, reduciendo revision manual.
+- Validacion de facturas de proveedor con discrepancias: el modelo esta evaluado contra 8 trampas de discrepancia matematica, por lo que encaja en flujos de deteccion de facturas manipuladas o erroneas.
+- Despliegue on-premise en una sola GPU: al ser un adaptador de 64,5 MB sobre un 9B cuantizado en Q4_K_M, cabe en hardware de consumo y evita enviar documentos financieros a APIs externas.
+- Sustitucion de llamadas a modelos frontera en pipelines existentes: se mantiene la interfaz de `llama-server` y se reduce el gasto por token de salida en torno al 39%.
+- Prototipado rapido de extraccion estructurada: el cartucho se intercambia sin reentrenar el modelo base, lo que permite probar variantes de esquema o de dominio con el mismo servidor.
+- Auditoria y reproducibilidad: el paquete incluye entradas de test, salidas crudas y recibos de puntuacion, de modo que un equipo puede re-ejecutar la evaluacion y verificar el 95,0% antes de adoptarlo.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre 40 facturas comerciales no vistas, modelo base Qwen3.5-9B en Q4_K_M y servidor `llama-server`:
+Resultados de la model card sobre 40 facturas comerciales no vistas, grader determinista de 7 puertas:
 
-| Modo de evaluacion | 7 puertas | Trampas discrepancia | JSON estricto | Matematica exacta | Checksum centimos | Fact-lock | Palabras de razonamiento |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Por defecto (`llama-server`, prompt de sistema vacio, t=0.0) | 37/40 (92,5%) | 7/8 | 97,5% | 95,0% | 95,0% | 95,0% | 0 (media 233 tok) |
-| Por defecto UI (`llama-server`, prompt de sistema vacio, t=0.75) | 35/40 (87,5%) | 7/8 | 92,5% | 90,0% | 90,0% | 90,0% | 0 (media 222 tok) |
-| Compatibilidad (`--reasoning off`, prompt de sistema, t=0.0) | 38/40 (95,0%) | 7/8 | 100,0% | 95,0% | 97,5% | 100,0% | 0 (media 231 tok) |
-
-Las tres ejecuciones reportan 100% de cero LangLeak, 100% de cero copia del entrenamiento y 0/40 fugas de etiquetas think. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Modelo y modo | 7 puertas | Trampas | JSON estricto | Matematica de lineas | Checksum de centimos | Fact-lock | Tokens salida | Latencia |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `invoice-extract-v2-9b` (compat, t=0.0) | 38/40 (95,0%) | 7/8 | 100,0% | 95,0% | 97,5% | 100,0% | 231 | ~1,9 s (3090) |
+| `invoice-extract-v2-9b` (default, t=0.0) | 37/40 (92,5%) | 7/8 | 97,5% | 95,0% | 95,0% | 95,0% | 233 | ~1,9 s (3090) |
+| `invoice-extract-v2-9b` (default, t=0.75) | 35/40 (87,5%) | 7/8 | 92,5% | 90,0% | 90,0% | 90,0% | 222 | ~1,9 s (3090) |
+| `claude-opus-5-5` | 38/40 (95,0%) | 8/8 | 100,0% | 100,0% | 100,0% | 95,0% | 375,9 | 3,41 s |
+| `claude-sonnet-5-5` | 39/40 (97,5%) | 8/8 | 100,0% | 100,0% | 100,0% | 97,5% | 350,0 | 2,72 s |
+| `Qwen3.5-9B` stock (`--reasoning off`) | 21/40 (52,5%) | 5/8 | 100,0% | 57,5% | 57,5% | 85,0% | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador anade 64,5 MB; el grueso corresponde al modelo base Qwen3.5-9B en Q4_K_M, cuyo peso exacto no se detalla en la informacion disponible.
-- GPU recomendadas: no especificadas por el autor; el ejemplo de despliegue usa `llama-server` con contexto de 4096 tokens.
-- Cabe en GPU de consumo: no confirmado en la informacion disponible; depende del modelo base cuantizado en Q4_K_M.
-- Opciones de despliegue: `llama-server` con `--lora` (ruta principal documentada) y la herramienta `cold-cartridge try` para prueba local en un comando.
-- Latencia y throughput: no disponibles; la model card solo reporta longitud media de salida (222-233 tokens) y temperatura recomendada de 0.0 para pipelines deterministas.
+- VRAM estimada: el adaptador ocupa 64,5 MB; el grueso corresponde al modelo base `Qwen3.5-9B` cuantizado. En Q4_K_M, un 9B requiere aproximadamente 5-6 GB de VRAM, aunque la cifra exacta no se publica en la informacion disponible.
+- GPU recomendadas: RTX 3090 es la referencia medida en la model card (~1,9 s por factura); cabe en GPUs de consumo con al menos 8 GB de VRAM en cuantizaciones Q4.
+- Despliegue: `llama-server` con `--lora` es el metodo documentado; tambien existe la via `cold-cartridge` (opcion 2 del quickstart, truncada en la informacion disponible). No se documentan vLLM, TGI ni Ollama para este adaptador.
+- Contexto de servicio: `-c 4096` en el ejemplo de arranque.
+- Throughput y latencia: ~1,9 s por factura en RTX 3090 segun la model card; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni especificaciones de modelos comparables en la informacion proporcionada. La comparacion cualitativa posible se limita al modelo base:
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Resultado en la suite | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| invoice-extract-v2-9b (adaptador) | 32.243.712 (LoRA r16) | 4096 (ejemplo) | Extraccion de facturas JSON | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-9B (base) | no disponible | no disponible | Generacion general | no disponible en esta ficha | Hugging Face |
+| `invoice-extract-v2-9b` | 9B base + LoRA r16 | 4096 | 38/40 (95,0%) | Apache-2.0 | GGUF en Hugging Face |
+| `claude-opus-5-5` | no disponible | no disponible | 38/40 (95,0%) | propietaria | API |
+| `claude-sonnet-5-5` | no disponible | no disponible | 39/40 (97,5%) | propietaria | API |
+| `Qwen3.5-9B` stock | 9B | no disponible | 21/40 (52,5%) | no disponible | abierto |
+
+La comparativa se limita a la tarea de extraccion de facturas: el adaptador iguala a Opus en la metrica global con menos tokens y latencia menor en GPU local, aunque queda un punto por debajo en la deteccion de trampas matematicas (7/8 frente a 8/8).
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una unica tarea: no es adecuado para generacion general, codigo, matematicas ni conversacion abierta.
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- La evaluacion se limita a 40 facturas; el 92,5-95% de acierto implica que entre 2 y 5 facturas de cada 40 fallan alguna puerta de validacion y requieren revision humana.
-- La deteccion de trampas de discrepancia se queda en 7 de 8 incluso en el mejor modo, por lo que la validacion automatica no es completa.
-- El adaptador esta fijado a un `base_sha256` concreto de Qwen3.5-9B; usar otra revision del modelo base puede romper la compatibilidad.
-- No hay datos publicados sobre sesgos, tasa de alucinacion fuera del dominio de facturas ni comportamiento con documentos en otros idiomas.
-- La licencia Apache-2.0 permite uso comercial, pero el autor la etiqueta como `commercial_safe: true` sin detallar condiciones adicionales en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
+- Especializado en un unico dominio (facturas comerciales en ingles); no es un modelo generalista.
+- Solo idioma ingles declarado; el rendimiento en facturas en castellano no esta evaluado.
+- Detecta 7 de 8 trampas de discrepancia matematica; no sustituye por completo la revision contable humana.
+- Depende de un `base_sha256` concreto de `Qwen3.5-9B`; usar otra revision o cuantizacion puede degradar resultados.
+- Requiere el system prompt de dos lineas con las claves JSON de `eval_prompts_40.jsonl`; sin el, el modelo puede devolver una tabla Markdown en lugar de JSON.
+- La temperatura importa: a t=0,75 el resultado cae a 35/40 (87,5%); se recomienda t=0.0.
+- Riesgo de alucinacion en campos ausentes o ilegibles de la factura; la verificacion con `reconcile_invoice()` es parte del flujo previsto.
+- Licencia Apache-2.0 con `commercial_safe: true`, pero conviene revisar `LICENSE` y `NOTICE` del repo antes de uso comercial.
+- El repositorio tiene pocas descargas (125) y ningun like; validar el cartucho en el propio pipeline antes de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Coldstack/invoice-extract-v2-9b
-- Homepage del autor: https://coldstack.dev
-- Adaptador GGUF: https://huggingface.co/Coldstack/invoice-extract-v2-9b/resolve/main/invoice-extract-v2-9b.adapter.gguf
-- Checksums: https://huggingface.co/Coldstack/invoice-extract-v2-9b/resolve/main/SHA256SUMS
+- Modelo en Hugging Face: https://huggingface.co/Coldstack/invoice-extract-v2-9b
+- Homepage de Coldstack: https://coldstack.dev
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Evaluador determinista: `eval_invoice_extract_v2.py` (en el repositorio)
+- Entradas de evaluacion: `eval_prompts_40.jsonl` (en el repositorio)
+- Corpus de entrenamiento de referencia: `train_corpus_320.jsonl.gz` (en el repositorio)
+- Salidas crudas y recibos de puntuacion: `raw_outputs_*.jsonl.gz` y `eval_*.json` (en el repositorio)

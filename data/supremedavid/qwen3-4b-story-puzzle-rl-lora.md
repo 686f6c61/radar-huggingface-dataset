@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Qwen3-4B-story-puzzle-rl-lora es un adaptador LoRA (PEFT) entrenado mediante aprendizaje por refuerzo con GRPO sobre el modelo base Qwen/Qwen3-4B. Lo publica el usuario supremeDavid en Hugging Face y su propósito declarado, a partir de las etiquetas del repositorio, es el ajuste del comportamiento del modelo en tareas de alineación moral y generación de historias estructuradas tipo "puzzle" (story puzzles). No se trata de un modelo completo, sino de un conjunto de pesos incrementales que debe cargarse junto al checkpoint base Qwen3-4B.
+Qwen3-4B-story-puzzle-rl-lora es un adaptador LoRA entrenado mediante aprendizaje por refuerzo (GRPO) sobre el modelo base Qwen/Qwen3-4B. Lo desarrolla el usuario supremeDavid y su propósito declarado es el ajuste del comportamiento narrativo y la alineación moral en la generación de historias y acertijos. El repositorio se publica bajo licencia Apache 2.0, aunque el acceso está restringido y requiere aceptar condiciones en Hugging Face.
 
-El modelo base, Qwen3-4B, es un transformer denso de 4.000 millones de parámetros de la familia Qwen3 de Alibaba, con soporte de modo de razonamiento (thinking) y una ventana de contexto amplia. El adaptador hereda esas capacidades y las especializa mediante RL, una técnica que en la práctica busca reforzar trayectorias de razonamiento que conducen a respuestas consideradas correctas o moralmente coherentes en el dominio de las historias con dilemas.
+El modelo se distribuye como adaptador PEFT (no como pesos completos), por lo que necesita cargarse junto al modelo base Qwen3-4B para su uso. La combinación de GRPO con LoRA sugiere un entrenamiento orientado a optimizar recompensas definidas sobre la calidad narrativa o la coherencia moral de las respuestas, en lugar de un ajuste supervisado clásico.
 
-La relevancia de esta ficha es acotada: el repositorio tiene cero descargas y cero likes en el momento de la consulta, el acceso está restringido (gated) y no se han publicado resultados de evaluación, datos de entrenamiento ni detalles del proceso de RL. Debe tratarse, por tanto, como un artefacto experimental de nicho y no como un modelo listo para producción.
+Por su tamaño (4B parámetros en el modelo base) y su naturaleza de adaptador, está pensado para experimentación e investigación en alineación y generación creativa, más que para despliegues de producción a gran escala. La información pública disponible es escasa: no se detallan idiomas soportados, composición del dataset ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3-4B) con adaptador LoRA sobre capas del transformer; método de ajuste GRPO (reinforcement learning) |
-| Parametros totales | 4.000 millones en el modelo base; el adaptador LoRA añade un número de parámetros no disponible |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la ficha del adaptador; heredada del modelo base Qwen3-4B (no confirmada en la información proporcionada) |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene pesos LoRA en safetensors; la cuantización dependerá del checkpoint base que se combine) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B); adaptador LoRA (PEFT) |
+| Parametros totales | 4B en el modelo base; tamaño del adaptador no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la del modelo base Qwen3-4B; no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el base Qwen/Qwen3-4B |
+| Formato de pesos | safetensors (adaptador LoRA en formato PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, matrices de bajo rango insertadas en las proyecciones del transformer base Qwen3-4B, que permanece congelado durante el ajuste. La técnica de entrenamiento declarada en las etiquetas es GRPO (Group Relative Policy Optimization), un algoritmo de RL sin crítico que estima la ventaja de cada respuesta comparándola con la media de un grupo de muestras generadas para el mismo prompt. Este esquema se ha popularizado para reforzar cadenas de razonamiento en modelos pequeños y medianos, y encaja con el modo de razonamiento nativo de Qwen3.
+El adaptador se aplica sobre Qwen3-4B, un transformer decoder-only de 4.000 millones de parámetros. El método de ajuste es LoRA (Low-Rank Adaptation), que congela los pesos del modelo base e introduce matrices de bajo rango entrenables, reduciendo drásticamente el coste de entrenamiento y el tamaño del artefacto resultante.
 
-No se dispone de información sobre el número de pasos de entrenamiento, el tamaño o la composición del dataset de historias y dilemas morales, la función de recompensa empleada, ni si hubo etapas previas de SFT o DPO. Tampoco se documentan hiperparámetros del LoRA (rango, alpha, capas objetivo). Todo ello debe considerarse no disponible.
+El entrenamiento se realizó con GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo sin modelo crítico que estima la ventaja comparando respuestas dentro de un mismo grupo. Según los tags del repositorio, el objetivo es la alineación moral y la generación de historias y acertijos. No se especifican el número de pasos de entrenamiento, la función de recompensa, la composición del dataset ni si hubo fases adicionales de SFT o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del propio esquema RL+LoRA.
 
 ## Capacidades
 
-- Generación de texto narrativo, en particular historias estructuradas tipo puzzle con restricciones o pistas encadenadas.
-- Razonamiento en varios pasos y modo de pensamiento heredado de Qwen3 (el adaptador puede reforzar o alterar este comportamiento, sin datos que lo confirmen).
-- Razonamiento moral y alineación en dilemas presentados dentro de narrativas, según la etiqueta moral-alignment del repositorio.
-- Generación de texto multilingüe en la medida en que lo soporte el modelo base; el adaptador no declara idiomas propios.
-- Soporte de tool calling y function calling: no confirmado para el adaptador; depende del modelo base y de que el ajuste no haya degradado esa capacidad.
-- Comportamiento agéntico y multi-step reasoning: no confirmado.
-- Capacidades de visión o audio: no disponibles (Qwen3-4B es un modelo de texto).
+- Generación de texto narrativo: historias, relatos y acertijos, ámbito declarado del ajuste.
+- Razonamiento orientado a alineación moral, según los tags del repositorio.
+- Hereda las capacidades del modelo base Qwen3-4B (generación general, código y matemáticas básicas), aunque el adaptador puede alterar su comportamiento.
+- Soporte de tool calling: no confirmado en la model card; depende del modelo base y de posibles degradaciones tras el ajuste.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas; los idiomas del repositorio figuran como no disponibles.
+- Modo thinking: no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Generación de puzles narrativos interactivos: el adaptador puede emplearse para producir historias con acertijos o pistas encadenadas, aprovechando el ajuste específico sobre el dominio de story puzzles para mantener coherencia entre planteamiento y solución.
-- Investigación en alineación moral: útil como banco de pruebas para estudiar cómo el RL con GRPO modifica las respuestas de un modelo de 4B ante dilemas éticos dentro de contextos narrativos, comparándolo con el base sin adaptador.
-- Prototipado de experiencias educativas: generación de relatos con decisiones morales para talleres de ética o filosofía, donde el modelo propone escenarios y consecuencias alternativas.
-- Evaluación de técnicas de RL en modelos pequeños: sirve como caso de estudio reproducible de GRPO aplicado a un transformer denso de 4B con LoRA, para quienes investigan métodos de refuerzo con recursos limitados.
-- Generación de contenido creativo con restricciones: redacción de cuentos con reglas formales (número de pistas, giros obligatorios, resolución única), donde el ajuste específico puede mejorar la adherencia a la estructura frente al base.
-- Fine-tuning incremental sobre el adaptador: al ser un LoRA en safetensors, puede combinarse o continuarse el entrenamiento para otros dominios narrativos sin tocar los pesos completos del base.
-- Despliegue en entornos con presupuesto de VRAM ajustado: al requerir solo el base de 4B más el adaptador, cabe en GPUs de consumo con cuantización del base (ver sección de hardware).
+- Generación de relatos con restricciones morales: el adaptador puede emplearse para producir narrativas donde los personajes enfrenten dilemas éticos y las respuestas respeten criterios de alineación definidos durante el RL.
+- Creación de acertijos y puzles narrativos: útil en videojuegos o aplicaciones educativas que requieran enigmas coherentes y con resolución justificable.
+- Investigación en alineación: sirve como caso de estudio de cómo GRPO sobre LoRA modifica el comportamiento moral de un modelo de 4B sin reentrenar los pesos completos.
+- Prototipado de asistentes creativos: al ser un adaptador ligero, permite iterar sobre el modelo base en entornos de experimentación con recursos limitados.
+- Evaluación comparativa de técnicas RL: útil para medir el efecto de GRPO frente a SFT o DPO en tareas narrativas, cargando y descargando el adaptador sobre el mismo base.
+- Filtrado y reescritura de contenido narrativo: puede emplearse para reformular textos con sesgos o conflictos morales en entornos de moderación creativa, siempre con validación humana.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en safetensors ocupa aproximadamente 0,8 GB según el tamaño del repositorio; el grueso del coste corresponde al modelo base Qwen3-4B.
-- Inferencia en FP16/BF16 del base de 4B: en torno a 8-9 GB de VRAM, más overhead de contexto.
-- Cuantización del base en 8 bits: aproximadamente 4-5 GB de VRAM; en 4 bits (GGUF/AWQ/GPTQ): aproximadamente 2,5-3,5 GB.
-- GPU de consumo: cabe en RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090 en FP16; en 4 bits también en GPUs de 6-8 GB.
-- GPU de datacenter: A100, H100 y L40S lo ejecutan sin problemas con margen para lotes grandes y contextos largos.
-- Despliegue: al ser un adaptador PEFT, puede servirse con vLLM (soporte de LoRA), TGI, transformers + peft, y con llama.cpp/Ollama tras fusionar el adaptador con el base y convertir a GGUF.
-- Latencia y throughput: no disponibles; dependerán del hardware, la cuantización y la longitud de contexto.
+- VRAM estimada para inferencia: el modelo base de 4B en fp16 requiere aproximadamente 8-9 GB; en cuantización de 4 bits, alrededor de 3-4 GB (estimación general para modelos de este tamaño, no confirmada para este adaptador).
+- GPU recomendadas: A100, H100 o L40S para inferencia en fp16 sin cuantizar; RTX 4090, RTX 3090 o RTX 4080 para fp16 en consumer.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB o superiores con cuantización; no confirmado por el autor.
+- Opciones de despliegue: al ser un adaptador PEFT, puede cargarse con transformers + peft, y potencialmente servirse con vLLM o TGI si se fusiona con el base; llama.cpp y Ollama requerirían conversión a GGUF, no documentada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3-4B-story-puzzle-rl-lora (este) | 4B (base) + LoRA | no disponible | Adaptador LoRA con GRPO | Apache 2.0 | Gated en HF, 0 descargas |
-| Qwen/Qwen3-4B (base) | 4B | no disponible en esta ficha | Transformer denso con modo thinking | Apache 2.0 | Público en HF |
-| Adaptadores LoRA comunitarios sobre Qwen3-4B | 4B (base) + LoRA | depende del base | LoRA (SFT o RL) | variable | Públicos en HF |
-| Modelos de 3-4B para narrativa (p. ej. variantes de Llama 3.2 3B o Gemma 2 2B ajustadas) | 2-4B | variable | Transformer denso | licencias variables | Públicos en HF |
+| Qwen3-4B-story-puzzle-rl-lora | 4B (base) + LoRA | no disponible | Apache 2.0 | safetensors (PEFT) | Ajuste GRPO para narrativa y alineación moral |
+| Qwen/Qwen3-4B | 4B | no disponible en esta ficha | Apache 2.0 | safetensors | Modelo base sin ajuste |
+| Adaptadores LoRA comunitarios sobre Qwen3 | 4B (base) | variable | según autor | PEFT | Alternativas de ajuste ligero; rendimiento no comparable sin benchmarks |
 
-La comparación cuantitativa de rendimiento no es posible: no hay benchmarks publicados para este adaptador ni datos que permitan situarlo frente a alternativas. La comparación relevante es de naturaleza: frente al Qwen3-4B base, este artefacto añade especialización en story puzzles y alineación moral vía RL, a costa de un acceso restringido y una documentación mínima.
+No se dispone de datos de rendimiento que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede bloquear pipelines automatizados.
-- Documentación prácticamente inexistente: sin model card detallada, sin datos de entrenamiento, sin evaluación y sin hiperparámetros del LoRA.
-- Sin validación empírica: cero descargas y cero likes; no hay evidencia pública de que el ajuste mejore al base en las tareas declaradas.
-- Riesgo de alucinación: inherente a un modelo de 4B, y potencialmente agravado si el RL optimiza hacia recompensas que premian respuestas plausibles pero no verificadas.
-- Sesgos: el ajuste en "alineación moral" puede introducir una orientación ética particular derivada de la función de recompensa, no documentada; riesgo de moralismo o de respuestas sesgadas en dilemas culturalmente sensibles.
-- Idiomas: no declarados; el comportamiento multilingüe dependerá del base y puede degradarse tras el ajuste.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B tiene sus propios términos que deben respetarse al combinarlo.
-- No apto para producción sin evaluación propia: al ser un experimento de nicho, requiere validación en el dominio objetivo antes de cualquier despliegue.
-- El adaptador debe fusionarse o cargarse junto al base exacto Qwen/Qwen3-4B; incompatibilidades de versión de PEFT o transformers pueden impedir la carga.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Ausencia de benchmarks: no hay métricas publicadas que permitan evaluar la calidad del ajuste frente al modelo base.
+- Riesgo de alucinación: inherente a los modelos generativos de 4B; el ajuste RL no lo elimina y podría intensificarlo en dominios fuera del entrenamiento.
+- Sesgos: el ajuste hacia una noción concreta de "alineación moral" puede introducir sesgos normativos no documentados.
+- Idiomas: no se especifican; se desconoce si el adaptador conserva el multilingüismo del modelo base.
+- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3-4B y las condiciones del acceso gated.
+- Producción: al ser un adaptador de investigación con cero descargas y sin documentación de evaluación, no se recomienda su uso en producción sin validación exhaustiva.
+- Compatibilidad: requiere cargar el adaptador junto al base Qwen/Qwen3-4B; no es un modelo autónomo.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/supremeDavid/Qwen3-4B-story-puzzle-rl-lora
+- Hugging Face: https://huggingface.co/supremeDavid/Qwen3-4B-story-puzzle-rl-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Documentación de PEFT: https://huggingface.co/docs/peft
-- Paper de GRPO (DeepSeekMath): https://arxiv.org/abs/2402.03300
-- Repositorio de vLLM (soporte LoRA): https://github.com/vllm-project/vllm
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

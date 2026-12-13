@@ -2,98 +2,94 @@
 
 ## Resumen
 
-Qwen2.5-7B-Arabic-Dialects es un ajuste fino mediante QLoRA del modelo base Qwen/Qwen2.5-7B-Instruct, desarrollado por el usuario slimanerebouh83 y publicado en Hugging Face. Su objetivo es especializar al modelo en el tratamiento de dialectos arabes, con un enfasis particular en la dariya argelina (dziri), manteniendo al mismo tiempo las capacidades generales de razonamiento, codigo y matematicas del modelo original. El modelo se distribuye como un adaptador LoRA sobre el checkpoint base, no como pesos completos fusionados.
+Qwen2.5-7B-Arabic-Dialects es un ajuste fino mediante QLoRA del modelo base Qwen2.5-7B-Instruct, publicado por el usuario slimanerebouh83 en Hugging Face. Su objetivo es mejorar la comprension y generacion de dialectos arabes, con un enfasis especial en la dariya argelina (dziri), manteniendo al mismo tiempo las capacidades de razonamiento y el rendimiento en arabe estandar moderno (MSA) del modelo original. El modelo se distribuye como un adaptador LoRA (repo de 0,3 GB) que debe combinarse con el modelo base Qwen2.5-7B-Instruct.
 
-La relevancia de este modelo radica en que la mayoria de los LLM multilingues rinden de forma notablemente inferior en dialectos arabes frente al arabe estandar moderno (MSA), y la dariya argelina es uno de los dialectos con menor cobertura en corpus publicos. El autor combina un corpus de QA en dariya con datos de alineacion dialecto-MSA y un conjunto de instrucciones en arabe para mitigar el olvido catastrofico. La arquitectura subyacente es un transformer decoder-only de 7.000 millones de parametros con tokenizer de 152.064 entradas, lo que favorece la compresion morfologica del arabe.
+El modelo parte de la arquitectura transformer decoder-only de Qwen2.5, con 7.600 millones de parametros y un tokenizador de 152.064 entradas, lo que ofrece una representacion morfologica eficiente del arabe y sus dialectos. El autor justifica la eleccion del base frente a Llama 3 o Mistral precisamente por esa cobertura de vocabulario. El entrenamiento se realizo en Kaggle con GPU T4/P100 de 16 GB, usando QLoRA en 4 bits NF4 con aceleracion de Unsloth.
 
-El modelo se publica bajo licencia Apache 2.0, con soporte declarado para arabe (`ar`) y arabe argelino (`arq`), y esta pensado para generacion de texto conversacional. A fecha de la informacion disponible no registra descargas ni interacciones en Hugging Face, lo que sugiere un lanzamiento muy reciente y sin validacion externa todavia.
+La relevancia del modelo reside en su enfoque en un nicho poco cubierto: los dialectos arabes, y en particular la dariya argelina, que mezcla arabe, amazigh y prestamos del frances. Es un ajuste de investigacion con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados, por lo que debe evaluarse con cautela antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA |
-| Parametros totales | 7.000 millones (modelo base Qwen2.5-7B-Instruct); el adaptador LoRA anade un numero no especificado de parametros entrenables |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base; el entrenamiento se realizo con secuencias de 2.048 tokens |
-| Tipos de cuantizacion | QLoRA 4-bit NF4 durante el entrenamiento; el adaptador se puede cargar sobre el base en fp16/bf16; no se publican pesos GGUF |
-| Idiomas soportados | `ar` (arabe estandar), `arq` (arabe argelino); la model card declara cobertura adicional de dialectos egipcio, levantino, del Golfo y magrebies sin codigos ISO explicitos |
+| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino con QLoRA |
+| Parametros totales | 7.600 millones (modelo base Qwen2.5-7B-Instruct) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el entrenamiento uso secuencias de 2048 tokens; el base Qwen2.5-7B-Instruct soporta hasta 131.072 tokens |
+| Tipos de cuantizacion | Entrenado en 4-bit NF4 (QLoRA); el adaptador se puede fusionar y cuantizar posteriormente (GGUF, AWQ, GPTQ) segun el base |
+| Idiomas soportados | Arabe (ar) y arabe argelino/dariya (arq); la model card menciona ademas dialectos egipcio, levantino, del Golfo y magrebies |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Adaptador LoRA (PEFT) sobre el checkpoint base en safetensors; no se distribuyen pesos fusionados |
-| Tokenizer | 152.064 tokens (heredado de Qwen2.5) |
-| Metodo de ajuste | QLoRA con Unsloth, r=32, alpha=64, dropout=0,05 |
-| Longitud maxima de entrenamiento | 2.048 tokens |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen2.5-7B-Instruct: un transformer decoder-only con atención de causalidad estandar, normalizacion RMSNorm, activaciones SwiGLU, embeddings de posicion rotatorios (RoPE) y atencion con query/key/value bias. El tokenizer de 152.064 entradas es uno de los mas amplios entre los modelos de su tamano y reduce el numero de tokens necesarios para representar texto arabe en comparacion con tokenizers de menor vocabulario como los de Llama 3 o Mistral, lo que se traduce en menor coste de inferencia por caracter.
+El modelo es un adaptador LoRA sobre Qwen2.5-7B-Instruct, un transformer decoder-only con atencion causal estandar. La configuracion LoRA emplea rango 32, alpha 64, dropout 0,05 y modulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, es decir, se adaptan tanto las proyecciones de atencion como las del MLP. El entrenamiento uso QLoRA con cuantizacion 4-bit NF4, optimizador Paged AdamW de 8 bits, tasa de aprendizaje 2e-4 con decaimiento coseno y warmup del 5%, tamano de lote efectivo 16 mediante acumulacion de gradientes y precision mixta bfloat16/fp16. La longitud maxima de secuencia durante el entrenamiento fue de 2048 tokens.
 
-El ajuste se realizo con QLoRA en cuantizacion 4-bit NF4 sobre GPUs Tesla T4 o P100 de 16 GB en la plataforma Kaggle, con rango 32, alpha 64, dropout 0,05 y modulos objetivo que cubren las proyecciones de atencion y MLP (q, k, v, o, gate, up, down). Se uso learning rate 2e-4 con schedule coseno y warmup del 5%, batch efectivo de 16 mediante acumulacion de gradientes, precision mixta bf16/fp16 y optimizador Paged AdamW de 8 bits. La composicion de datos combina aproximadamente 400.000 pares de QA en dariya argelina (DarjaCore), 120.000 pares de alineacion dialecto-MSA (PRAli22), 52.000 instrucciones en arabe derivadas de Alpaca GPT-4 y unos 25.000 pares curados de contenido cultural argelino. No se documenta el numero total de tokens de entrenamiento ni si se aplico una fase de preferencia (DPO/RLHF) tras el ajuste supervisado.
+El corpus de ajuste combina cuatro fuentes: DarjaCore/Algerian-Darja-QA (aproximadamente 400.000 pares pregunta-respuesta en dariya argelina), PRAli22/Arabic_dialects_to_MSA (unas 120.000 parejas de alineacion dialecto-MSA), FreedomIntelligence/alpaca-gpt4-arabic (unas 52.000 instrucciones de razonamiento en arabe) y aproximadamente 25.000 pares conversacionales curados de cultura y refranes argelinos. La mezcla con datos de razonamiento y MSA busca mitigar el olvido catastrofico del base. No se documentan fases de RLHF ni DPO posteriores al ajuste supervisado, ni innovaciones tecnicas mas alla del uso de Unsloth para acelerar el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en arabe estandar y en dariya argelina, con vocabulario local especifico (por ejemplo, terminos como "wesh rak", "bezzaf", "qdah", "drouk").
-- Comprension de prestamos lexicos del frances, el tamazight y el arabe dialectal transcritos foneticamente, frecuentes en redes sociales argelinas.
-- Cobertura declarada de otros dialectos arabes: egipcio, levantino (sirio, libanes, jordano, palestino), del Golfo (saudi, emirati, kuwaiti, qatari, omani) y magrebies (tunecino, marroqui, libio).
-- Razonamiento, matematicas, ciencia y codigo heredados del modelo base, con el objetivo declarado de evitar el olvido catastrofico mediante mezcla con datos de instruccion en arabe.
-- Soporte de plantilla de chat multi-turno mediante `apply_chat_template` de Qwen2.5, con roles system/user/assistant.
-- Tool calling y function calling: no documentado de forma explicita en la model card; el modelo base Qwen2.5-7B-Instruct los soporta, pero no hay evidencia de que el ajuste los preserve.
-- Capacidades de agente y razonamiento multi-paso: no documentadas para este ajuste.
-- Vision y audio: no soportados (modelo exclusivamente de texto).
-- Modo "thinking" explicito: no disponible.
+- Generacion de texto conversacional en arabe estandar y en multiples dialectos arabes.
+- Comprension y generacion de dariya argelina, incluyendo lexico local (por ejemplo, terminos como "wesh rak", "bezzaf", "qeddah", "drok") y prestamos del frances y del amazigh.
+- Cobertura declarada de dialectos egipcio, levantino (sirio, libanes, jordano, palestino), del Golfo (saudi, emirati, kuwaiti, qatari, omani) y magrebies (tunecino, marroqui, libio).
+- Razonamiento, matematicas y codigo heredados del base Qwen2.5-7B-Instruct, reforzados con datos de Alpaca GPT-4 en arabe.
+- Soporte de plantilla de chat conversacional multi-turno mediante el chat template de Qwen2.5.
+- Capacidad de traduccion y alineacion entre dialectos y arabe estandar moderno.
+- Soporte de tool calling y function calling heredado del base Qwen2.5-Instruct (no verificado especificamente en el adaptador).
+- Capacidades multilingues del base (Qwen2.5 soporta decenas de idiomas), aunque el ajuste se centra en arabe.
 
 ## Casos de uso
 
-- Atencion al cliente en argelino: el modelo puede gestionar conversaciones multi-turno con usuarios que escriben en dariya, incluyendo mezcla de frances y arabe, usando la plantilla de chat de Qwen2.5 y una ventana de contexto de hasta 32.768 tokens en el base (aunque el ajuste se entreno con 2.048, por lo que el rendimiento mas alla de esa longitud no esta garantizado).
-- Moderacion y analisis de contenido en redes sociales argelinas: clasificacion y resumen de comentarios escritos en dariya con transcripcion fonetica, un registro poco cubierto por modelos generalistas.
-- Traduccion dialecto-MSA: el corpus de alineacion PRAli22 sugiere capacidad para normalizar dariya a arabe estandar, util en pipelines de documentacion o en la preparacion de datos para otros sistemas.
-- Asistente cultural y turistico: generacion de recomendaciones sobre gastronomia, ciudades y costumbres argelinas, apoyandose en el subconjunto curado de contenido cultural del entrenamiento.
-- Prototipado de chatbots regionales para el Magreb: al ser un adaptador LoRA sobre un base Apache 2.0, permite desplegar una variante dialectal sin reentrenar el modelo completo, reduciendo coste de almacenamiento y facilitando el cambio entre variantes.
-- Investigacion en NLP dialectal arabe: sirve como punto de partida reproducible (QLoRA, hiperparametros documentados) para experimentos de adaptacion a otros dialectos o de evaluacion de olvido catastrofico.
-- Generacion de codigo y asistencia tecnica en contextos arabohablantes: el modelo conserva las capacidades del base Qwen2.5-7B-Instruct en programacion, aunque la calidad tras el ajuste no esta validada con benchmarks.
+- Atencion al cliente en Argelia y el Magreb: el modelo puede gestionar conversaciones multi-turno en dariya argelina y responder con el mismo registro dialectal, lo que reduce la barrera linguistica frente a asistentes entrenados solo en MSA o en ingles.
+- Moderacion y analisis de contenido en redes sociales: permite interpretar comentarios y publicaciones escritos en dialectos arabes, incluyendo transliteraciones y mezclas con frances, para clasificar sentimiento o detectar contenido problematico.
+- Traduccion dialecto-MSA: util para normalizar textos dialectales a arabe estandar en flujos de documentacion, periodismo o administracion publica, aprovechando el dataset de alineacion dialecto-MSA del entrenamiento.
+- Asistentes culturales y turisticos: puede recomendar lugares, platos y expresiones locales en Argelia respondiendo en dariya, como muestra el ejemplo de la model card sobre que visitar y que comer en Argel.
+- Generacion de contenido localizado: creacion de dialogos, guiones o material de marketing adaptados al habla argelina para campanas dirigidas a ese mercado.
+- Educacion y preservacion linguistica: herramienta para practicar o documentar dialectos arabes, generar ejemplos de vocabulario y apoyar la ensenanza del arabe dialectal.
+- Prototipado de agentes conversacionales regionales: al heredar el soporte de tool calling del base, puede integrarse en pipelines de agentes que necesiten interactuar en dialecto con APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona como objetivos de evaluacion Arabic MMLU y ACVA, pero no incluye cifras concretas ni comparaciones numericas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona objetivos de mantener el rendimiento en Arabic MMLU y ACVA, pero no aporta cifras concretas ni comparaciones numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 15-16 GB para el modelo base de 7.000 millones de parametros, mas el adaptador LoRA (unos cientos de MB adicionales).
-- VRAM estimada en cuantizacion 4-bit (por ejemplo, bitsandbytes NF4): en torno a 5-6 GB para el base, mas el adaptador.
-- GPU recomendadas para fp16: NVIDIA A100 (40/80 GB), H100, L40S, RTX A6000; para cuantizacion 4-bit, RTX 3090, RTX 4090, RTX 4080 y GPUs con 8-12 GB pueden ser suficientes segun la longitud de contexto.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 con fp16 o en GPUs de 8-12 GB con cuantizacion 4-bit y contextos moderados.
-- Opciones de despliegue: `transformers` + `peft` (metodo documentado por el autor), vLLM y TGI (requieren fusionar el adaptador con el base o cargar adaptadores LoRA soportados), llama.cpp y Ollama solo si se genera previamente una version GGUF fusionada, que no se distribuye.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- El repositorio contiene solo el adaptador LoRA (0,3 GB); para inferencia hay que cargar ademas el base Qwen2.5-7B-Instruct (unos 15 GB en fp16).
+- VRAM estimada en fp16: aproximadamente 16 GB para los pesos, mas overhead de activaciones y cache KV; se recomienda una GPU de 24 GB o superior.
+- En cuantizacion 4-bit (por ejemplo, GPTQ o AWQ del base fusionado) el modelo puede caber en GPUs de consumo de 8-12 GB, como RTX 3060 de 12 GB, RTX 4070 o RTX 4090.
+- En formato GGUF cuantizado (Q4_K_M) es viable en llama.cpp u Ollama con 6-8 GB de VRAM o incluso en CPU con suficiente RAM.
+- GPUs recomendadas para produccion: A100 40/80 GB, H100 o L40S para mayor throughput; RTX 4090 para desarrollo y despliegues pequenos.
+- Opciones de despliegue: transformers con PEFT (como indica la model card), vLLM o TGI tras fusionar el adaptador con el base, llama.cpp y Ollama con GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque dialectal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-7B-Arabic-Dialects | 7.000 M + LoRA | 32.768 (base); 2.048 en entrenamiento | Dariya argelina y dialectos arabes | Apache 2.0 | Adaptador LoRA en Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct | 7.000 M | 32.768 | Generalista, arabe MSA | Apache 2.0 | Pesos completos en Hugging Face |
-| Jais (familia, 7B/13B) | 7.000 M / 13.000 M | 2.048-4.096 segun version | Arabe MSA e ingles | Apache 2.0 (segun version) | Pesos completos en Hugging Face |
-| AceGPT (13B) | 13.000 M | 4.096 | Arabe MSA y cultural | Apache 2.0 (segun version) | Pesos completos en Hugging Face |
+| Qwen2.5-7B-Arabic-Dialects | 7,6 B (LoRA) | 2048 en entrenamiento; base hasta 131.072 | Dialectos arabes y dariya argelina | Apache 2.0 | Hugging Face, 0 descargas |
+| Qwen2.5-7B-Instruct (base) | 7,6 B | 131.072 | Proposito general, multilingue | Apache 2.0 | Hugging Face, ampliamente usado |
+| Modelos arabes especializados de la familia Qwen o Jais | No disponible en la informacion proporcionada | No disponible | Arabe y dialectos | Variable | No disponible |
 
-La comparacion cuantitativa de rendimiento no esta disponible: no hay benchmarks publicados para este ajuste ni evaluaciones directas frente a Jais o AceGPT en tareas de dariya argelina.
+No se dispone de datos de benchmarks ni de comparaciones cuantitativas con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones independientes ni benchmarks; el rendimiento real en dariya y en el resto de dialectos esta sin verificar.
-- El ajuste se entreno con secuencias de 2.048 tokens, por lo que el rendimiento puede degradarse en contextos largos aunque el base soporte 32.768.
-- Riesgo de olvido catastrofico parcial: aunque se mezclaron datos de instruccion en arabe, no hay evidencia de que las capacidades de codigo, matematicas o tool calling del base se conserven intactas.
-- Riesgo de alucinacion, especialmente en terminologia cultural argelina especifica y en la identificacion de dialectos no representados en el corpus.
-- Cobertura desigual entre dialectos: el corpus esta fuertemente sesgado hacia la dariya argelina; el rendimiento en dialectos del Golfo, levantino o marroqui puede ser inferior al declarado.
-- El modelo se distribuye solo como adaptador LoRA; requiere descargar el base Qwen2.5-7B-Instruct (unos 15 GB en fp16) y aplicar `peft`, lo que anade complejidad operativa frente a un checkpoint fusionado.
-- No hay pesos GGUF ni cuantizaciones publicadas; el despliegue en llama.cpp u Ollama requiere conversion manual.
-- Sin descargas ni validacion de la comunidad en el momento de la informacion: no existe evidencia de uso en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene revisar la licencia del modelo base y de los datasets empleados (DarjaCore, PRAli22, Alpaca GPT-4 Arabic) antes de un despliegue comercial.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de la mejora en dialectos ni de la retencion de capacidades del base.
+- Modelo de investigacion con cero descargas y cero likes en el momento de la consulta; no ha pasado por validacion de la comunidad.
+- Riesgo de olvido catastrofico parcial pese a la mezcla con datos de razonamiento; el autor lo menciona como preocupacion, pero no lo cuantifica.
+- Riesgo de alucinacion inherente a los modelos de 7B, especialmente en datos culturales locales o traducciones dialectales.
+- El entrenamiento se limito a secuencias de 2048 tokens, aunque el base soporte contextos mucho mayores; el comportamiento mas alla de esa longitud no esta validado.
+- Sesgos potenciales derivados de los datasets: DarjaCore y los prompts curados pueden sobrerrepresentar ciertas variantes urbanas de la dariya y dejar de lado variantes rurales o del sur.
+- La licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen2.5 conviene revisar tambien los terminos del modelo base.
+- El adaptador requiere cargar el base completo; no es un modelo autonomo listo para produccion sin fusion o despliegue conjunto.
+- La model card esta redactada principalmente en arabe y contiene afirmaciones de rendimiento no verificadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/slimanerebouh83/Qwen2.5-7B-Arabic-Dialects
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
 - Dataset DarjaCore/Algerian-Darja-QA: https://huggingface.co/datasets/DarjaCore/Algerian-Darja-QA
-- Dataset PRAli22/Arabic_dialects_to_MSA: https://huggingface.co/datasets/PRAli22/Arabic_dialects_to_MSA
 - Dataset FreedomIntelligence/alpaca-gpt4-arabic: https://huggingface.co/datasets/FreedomIntelligence/alpaca-gpt4-arabic
-- Repositorio de Unsloth (metodo de entrenamiento): https://github.com/unslothai/unsloth
-- Biblioteca PEFT: https://github.com/huggingface/peft
+- Dataset PRAli22/Arabic_dialects_to_MSA: https://huggingface.co/datasets/PRAli22/Arabic_dialects_to_MSA
+- Unsloth (aceleracion de entrenamiento): https://github.com/unslothai/unsloth
+- PEFT (libreria de adaptadores): https://github.com/huggingface/peft

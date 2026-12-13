@@ -2,56 +2,57 @@
 
 ## Resumen
 
-POCKET-Darwin-180B-GGUF es la distribucion cuantizada en formato GGUF de Darwin-180B-RSI-R3, un modelo de lenguaje de tipo mixture-of-experts (MoE) disperso desarrollado por FINAL-Bench (VIDRAFT). El modelo base emplea aproximadamente 177.000 millones de parametros totales con unos 3.000 millones de parametros activos por token, lo que permite ejecutar una ventana de razonamiento de gran capacidad en hardware de memoria unificada de 128 GB como el NVIDIA DGX Spark mediante llama.cpp.
+POCKET-Darwin-180B-GGUF es la distribucion cuantizada en formato GGUF del modelo Darwin-180B-RSI-R3, desarrollado por FINAL-Bench (con pesos base atribuidos a VIDRAFT). Se trata de un modelo de lenguaje de tipo mixture-of-experts (MoE) de gran tamano (176.943.899.520 parametros totales, aproximadamente 177 mil millones) orientado a razonamiento matematico y cientifico, con soporte de texto y especial enfasis en coreano, ademas de ingles, chino y japones. Su interes principal radica en que empaqueta un modelo de escala 180B en un unico artefacto GGUF de 111,3 GB repartido en cuatro shards, pensado para ejecutarse en equipos de memoria unificada de 128 GB como el NVIDIA DGX Spark o en configuraciones hibridas de portatil.
 
-El modelo esta orientado a razonamiento matematico y cientifico, con soporte multilingue en ingles, coreano, chino, japones y otros idiomas. Segun la model card, la version base obtuvo 73,68 en el subindice de razonamiento matematico y cientifico de SuperCLUE (noviembre de 2026), lo que la situa como primera entre modelos de pesos abiertos y segunda en la clasificacion general de 19 modelos. El repositorio acumula mas de 413.000 descargas, lo que indica una adopcion notable en el ecosistema de inferencia local.
+La relevancia del modelo deriva de su posicion en el benchmark SuperCLUE de noviembre de 2026, donde el modelo base Darwin-180B-RSI-R3 obtuvo 73,68 en razonamiento matematico y cientifico, quedando primero entre los modelos de pesos abiertos y segundo en la clasificacion general de 19 modelos, por detras de GPT-6.1-Sol (76,32) y por delante de Gemini-4-Argon (71,05) y DeepSeek-V4.1-Flash (71,05). Esta version POCKET traslada esas capacidades a un despliegue local mediante llama.cpp.
 
-La relevancia actual del modelo radica en su propuesta de "model-level RSI" (recursive self-improvement) combinada con una arquitectura MoE que mantiene un coste de inferencia bajo (3B activos) pese al tamano total. El artefacto se distribuye en cuatro shards GGUF con un total de 111,3 GB, pensado para despliegues en servidor CPU o en configuraciones hibridas de portatil.
+El modelo hereda las capas de expertos de Qwen3.8-Flash-Next y reconstruye las capas de atencion y de experto compartido mediante un proceso de auto-mejora recursiva (RSI, recursive self-improvement), segun declara el autor. La licencia es qwen-community-1.0, lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) disperso, transformer, con atencion y expertos compartidos reconstruidos mediante RSI |
-| Parametros totales | 176.943.899.520 (aprox. 177B) |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF cuantizado (build Q4 segun la model card); shards multiples; se menciona imatrix |
-| Idiomas soportados | Ingles, coreano, chino, japones, multilingue |
-| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (llama.cpp), cuatro shards, 111,3 GB en total |
+| Arquitectura | Mixture-of-experts (MoE) basada en transformer, con capas de expertos heredadas de Qwen3.8-Flash-Next y atencion y experto compartido reconstruidos por RSI |
+| Parametros totales | 176.943.899.520 (aproximadamente 177B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF cuantizado (la model card describe el build como Q4; no se detallan otras variantes en la informacion disponible) |
+| Idiomas soportados | en, ko, zh, ja, multilingual |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en los metadatos) |
+| Formato de pesos | GGUF en cuatro shards, 111,3 GB en total; compatible con llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE disperso con unos 177B parametros totales y aproximadamente 3B activos por token. Segun la model card, Darwin-180B-RSI-R3 hereda las capas de expertos de Qwen3.8-Flash-Next y reconstruye unicamente las capas de atencion y de expertos compartidos mediante un proceso de recursive self-improvement (RSI). Esta estrategia de "model-level RSI" es la innovacion tecnica central que el autor destaca: en lugar de reentrenar el modelo completo, se reemplazan selectivamente componentes clave para mejorar el razonamiento sin alterar la base de expertos.
+El modelo es un transformer de tipo mixture-of-experts. Segun la model card, las capas de expertos proceden de Qwen3.8-Flash-Next, mientras que las capas de atencion y el experto compartido se reconstruyeron mediante un proceso de auto-mejora recursiva (darwin-rsi / model-level-rsi). Esta estrategia de reconstruccion selectiva es la innovacion tecnica declarada por el autor y explica la mejora respecto al modelo padre: en SuperCLUE, Qwen3.8-Flash obtuvo 57,89 en razonamiento matematico y cientifico, frente a los 73,68 de Darwin-180B-RSI-R3.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona dos referencias arXiv (2605.14386 y 2609.20269) que probablemente documentan el metodo RSI y la construccion del modelo, pero su contenido no se incluye en los datos proporcionados. El artefacto GGUF incorpora una matriz de importancia (imatrix) para la cuantizacion, lo que sugiere un proceso de calibracion cuidadoso para preservar la calidad en Q4.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones de inferencia como decodificacion especulativa o atencion lineal. Los metadatos incluyen la etiqueta imatrix, lo que sugiere el uso de matrices de importancia para la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso en dominios cientificos y matematicos.
-- Razonamiento matematico y cientifico de alto rendimiento (subindice SuperCLUE de 73,68 en la version base).
-- Capacidades multilingues en ingles, coreano, chino, japones y otros idiomas.
-- Soporte de conversacion multi-turno (tag "conversational").
-- Orientado a inferencia local y on-device mediante llama.cpp.
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- No se documenta soporte explicito de tool calling, function calling, vision ni audio en la informacion disponible.
+- Generacion de texto y razonamiento de varios pasos, con enfasis en matematicas y ciencia.
+- Razonamiento matematico y cientifico de alto nivel, avalado por la puntuacion de 73,68 en SuperCLUE (noviembre de 2026).
+- Capacidades multilingues en ingles, coreano, chino y japones, con especial atencion al coreano.
+- Modelo exclusivamente de texto: no se declaran capacidades de vision ni de audio.
+- Soporte de conversacion multi-turno (etiqueta conversational en los metadatos).
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- No se documenta un modo de razonamiento explicito con etiquetas think en la informacion disponible.
+- Despliegue local en llama.cpp, incluido hardware de memoria unificada como DGX Spark.
 
 ## Casos de uso
 
-- Razonamiento cientifico en local: el modelo permite resolver problemas de fisica, quimica o matematicas en una maquina con 128 GB de memoria unificada, sin depender de APIs externas, gracias a sus 3B parametros activos y su cuantizacion Q4.
-- Asistencia a la investigacion academica: investigadores pueden desplegar el modelo en un DGX Spark para generar hipotesis, revisar derivaciones matematicas o resumir literatura cientifica manteniendo los datos en la propia infraestructura.
-- Tutoria educativa multilingue: con soporte para coreano, chino, japones e ingles, el modelo puede usarse en plataformas de aprendizaje para explicar conceptos de ciencia y matematicas a estudiantes en su idioma nativo.
-- Procesamiento por lotes en servidor CPU: al ser un GGUF de cuatro shards y 111,3 GB, puede ejecutarse en servidores sin GPU dedicada mediante llama.cpp, lo que abarata el coste por token en cargas de trabajo no interactivas.
-- Prototipado de agentes de razonamiento: aunque no se documenta tool calling explicito, su capacidad de razonamiento multi-paso lo hace adecuado para pipelines internos de resolucion de problemas donde el modelo genera cadenas de razonamiento que otro componente valida.
-- Evaluacion comparativa de tecnicas RSI: el modelo sirve como referencia para estudiar el impacto del recursive self-improvement en la calidad del razonamiento, al compararlo con su modelo padre Qwen3.8-Flash en el mismo benchmark.
-- Despliegue en portatiles de gama alta: la configuracion hibrida mencionada en la model card permite ejecutar el modelo en un portatil con memoria unificada suficiente, util para desarrolladores que necesitan razonamiento cientifico sin conexion.
+- Razonamiento matematico asistido: el modelo puede resolver problemas de algebra, calculo y demostraciones paso a paso, aprovechando su alto rendimiento en el benchmark SuperCLUE de matematicas y ciencia; adecuado para herramientas de tutoria o verificacion de ejercicios.
+- Analisis cientifico y revision de literatura tecnica: dado su enfasis en ciencia, puede resumir y razonar sobre articulos, extraer conclusiones y contrastar hipotesis en entornos de investigacion local donde no se permite enviar datos a la nube.
+- Despliegue en dispositivos de memoria unificada: al caber en 128 GB (DGX Spark), permite ejecutar un modelo de 180B en una sola maquina sin cluster, util para laboratorios con requisitos de privacidad.
+- Asistencia en coreano: para equipos que trabajan con documentacion o atencion al usuario en coreano, el modelo ofrece cobertura nativa de ese idioma junto con ingles, chino y japones.
+- Procesamiento por lotes de razonamiento offline: en configuracion CPU-server, el modelo puede generar analisis y respuestas sobre grandes volumenes de texto sin depender de APIs externas.
+- Entornos hibridos de portatil: la configuracion hibrida documentada permite ejecutar el modelo en un portatil con GPU y memoria del sistema combinadas, util para desarrollo y pruebas de prototipos de agentes de razonamiento.
+- Educacion y evaluacion automatica: correccion de respuestas abiertas de matematicas y ciencias con justificacion del razonamiento, en despliegues locales controlados.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los de SuperCLUE (noviembre de 2026), subindice de razonamiento matematico y cientifico, sobre la version base Darwin-180B-RSI-R3:
+Los datos disponibles corresponden al modelo base Darwin-180B-RSI-R3 en SuperCLUE (noviembre de 2026), no a esta cuantizacion GGUF concreta:
 
-| Modelo | Desarrollador | Pesos abiertos | Razonamiento matematico y cientifico |
+| Modelo | Desarrollador | Pesos abiertos | Razonamiento matematico y cientifico (SuperCLUE) |
 |---|---|---|---|
 | GPT-6.1-Sol | OpenAI | No | 76,32 |
 | Darwin-180B-RSI-R3 | VIDRAFT | Si | 73,68 |
@@ -63,52 +64,53 @@ Los unicos datos publicados en la informacion disponible son los de SuperCLUE (n
 | Kimi-K3.1-Pro | Moonshot | Si | 63,16 |
 | Qwen3.8-Flash (padre) | Alibaba | Si | 57,89 |
 
-Indice general de inteligencia: Darwin-180B-RSI-R3 obtuvo 43,08 (puesto 9 de 19, 5 de modelos abiertos), frente a 39,81 de Qwen3.8-Flash (puesto 15). No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar para esta version GGUF.
+Indice general de inteligencia SuperCLUE: Darwin-180B-RSI-R3 obtuvo 43,08 (puesto 9 de 19, quinto entre pesos abiertos), frente a 39,81 de Qwen3.8-Flash (puesto 15). No se han publicado resultados de benchmarks especificos para la cuantizacion POCKET en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio GGUF ocupa 111,3 GB en cuatro shards; se recomienda un equipo con al menos 128 GB de memoria unificada o RAM del sistema.
-- GPU recomendadas: NVIDIA DGX Spark (memoria unificada de 128 GB) es el hardware de referencia citado en la model card. No se documentan requisitos para A100, H100 ni RTX 4090.
-- Cabe en consumer GPU: no en GPUs de consumo con 24 GB o menos; si en equipos de memoria unificada grande (DGX Spark) o en servidores CPU con RAM suficiente.
-- Opciones de despliegue: llama.cpp es el runtime principal; el tag "endpoints_compatible" sugiere compatibilidad con servidores de endpoints. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. La model card menciona dos modos (servidor CPU e hibrido para portatil) sin cifras concretas.
+- VRAM/almacenamiento: el artefacto GGUF ocupa 111,3 GB en cuatro shards; requiere aproximadamente 112-128 GB de memoria disponible para cargar el modelo completo.
+- Memoria unificada: disenado para equipos de 128 GB como el NVIDIA DGX Spark, donde el modelo cabe en una sola maquina.
+- Configuracion CPU-server: modo documentado para servidores con CPU y suficiente RAM, sin GPU dedicada.
+- Configuracion hibrida de portatil: modo documentado que combina GPU y memoria del sistema; no se especifican los minimos exactos.
+- GPU dedicadas: no se detalla compatibilidad con A100, H100 o RTX 4090 en la informacion disponible; por tamano, no cabe en una GPU consumer de 24 GB.
+- Despliegue: llama.cpp (libreria declarada); no se documentan vLLM, TGI u Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Razonamiento cientifico (SuperCLUE) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SuperCLUE (mat. y ciencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| POCKET-Darwin-180B (Darwin-180B-RSI-R3) | 177B totales / 3B activos | No disponible | 73,68 | qwen-community-1.0 | GGUF abierto en Hugging Face |
-| Qwen3.8-Flash (modelo padre) | No disponible | No disponible | 57,89 | No disponible | Pesos abiertos |
-| DeepSeek-V4.1-Flash | No disponible | No disponible | 71,05 | No disponible | Pesos abiertos |
-| GLM-5.3 | No disponible | No disponible | 65,79 | No disponible | Pesos abiertos |
-| Kimi-K3.1-Pro | No disponible | No disponible | 63,16 | No disponible | Pesos abiertos |
+| POCKET-Darwin-180B (este) | ~177B (MoE) | no disponible | 73,68 (modelo base) | qwen-community-1.0 | GGUF en HF |
+| Qwen3.8-Flash (padre) | no disponible | no disponible | 57,89 | no disponible | pesos abiertos |
+| DeepSeek-V4.1-Flash | no disponible | no disponible | 71,05 | no disponible | pesos abiertos |
+| GLM-5.3 | no disponible | no disponible | 65,79 | no disponible | pesos abiertos |
+| Kimi-K3.1-Pro | no disponible | no disponible | 63,16 | no disponible | pesos abiertos |
 
-La comparativa se limita al subindice de SuperCLUE porque no hay datos de otros benchmarks en la informacion disponible. Destaca que Darwin-180B supera a su modelo padre Qwen3.8-Flash en 15,79 puntos en razonamiento cientifico, lo que respalda la tesis del RSI.
+La comparativa se limita a los datos de SuperCLUE disponibles; no se dispone de parametros, contexto ni licencias de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo texto: el modelo no soporta vision, audio ni otras modalidades.
-- No se documenta soporte de tool calling ni function calling, lo que limita su uso en agentes que dependan de herramientas externas.
-- La licencia qwen-community-1.0 (etiquetada como "other" en Hugging Face) puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegarlo en produccion.
-- Los benchmarks de SuperCLUE son privados y propiedad de SuperCLUE, no de VIDRAFT; la model card advierte explicitamente que las puntuaciones no son del autor del modelo.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan tasas de error ni evaluaciones de factualidad.
-- La longitud de contexto no esta disponible, lo que dificulta planificar cargas con documentos largos.
-- El rendimiento en idiomas distintos del ingles, coreano, chino y japones no esta evaluado.
-- El proceso RSI que reconstruye atencion y expertos compartidos no esta documentado en detalle en la informacion disponible; la reproducibilidad del metodo no puede verificarse.
-- El tamano de 111,3 GB en Q4 exige hardware de gama alta (memoria unificada o servidor CPU con RAM abundante), lo que excluye la mayoria de GPUs de consumo.
+- Modelo exclusivamente de texto: no admite vision ni audio.
+- Cobertura linguistica limitada a en, ko, zh, ja y multilingue; el rendimiento en castellano no esta documentado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
+- La licencia qwen-community-1.0 impone condiciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en produccion.
+- Los benchmarks citados corresponden al modelo base sin cuantizar; la cuantizacion Q4 puede degradar el rendimiento real.
+- No se documentan la longitud de contexto ni los parametros activos, lo que dificulta planificar cargas de trabajo con ventanas largas.
+- El proceso de auto-mejora recursiva (RSI) es una afirmacion del autor sin validacion independiente en la informacion disponible.
+- El despliegue requiere hardware de gama alta (128 GB de memoria unificada o servidor CPU con RAM abundante); no es viable en GPU consumer.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/POCKET-Darwin-180B-GGUF
-- Modelo base: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3
 - Descarga de archivos: https://huggingface.co/FINAL-Bench/POCKET-Darwin-180B-GGUF/tree/main
+- Modelo base: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3
 - Guia de configuracion: https://vidraft.net/p/pocket.html?model=pocket_darwin_180b
-- Leaderboard de SuperCLUE: https://www.superclueai.com/homepage
+- SuperCLUE (leaderboard): https://www.superclueai.com/homepage
 - POCKET-35B: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF
 - POCKET-26B: https://huggingface.co/FINAL-Bench/POCKET-26B-GGUF
-- POCKET-27B-Pi: https://huggingface.co/FINAL-Bench/POCKET-27B-Pi-GGUF
 - POCKET-27B: https://huggingface.co/FINAL-Bench/POCKET-27B-GGUF
+- POCKET-27B-Pi: https://huggingface.co/FINAL-Bench/POCKET-27B-Pi-GGUF
 - Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
-- POCKET-Darwin-35B-ZTC-ColdWeight-GGUF: https://huggingface.co/FINAL-Bench/POCKET-Darwin-35B-ZTC-ColdWeight-GGUF
-- Paper arXiv 2605.14386: https://arxiv.org/abs/2605.14386
-- Paper arXiv 2609.20269: https://arxiv.org/abs/2609.20269
+- Paper referenciado (arXiv 2605.14386): https://arxiv.org/abs/2605.14386
+- Paper referenciado (arXiv 2609.20269): https://arxiv.org/abs/2609.20269

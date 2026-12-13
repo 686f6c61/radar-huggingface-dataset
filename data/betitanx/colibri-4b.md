@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Colibri-4B es un adaptador PEFT (LoRA) publicado por el usuario betitanx sobre el backbone Qwen/Qwen3.5-4B, concebido como modelo de decisión ("decision model") para la competición White Circle. No es un modelo generativo de propósito general: recibe un estado, una instrucción y un conjunto de opciones con nombre, y devuelve una distribución de probabilidad sobre esas opciones. El adaptador y una cabeza de decisión entrenada denominada Clef puntúan conjuntamente las opciones, y ambos ficheros de pesos son necesarios para la inferencia.
+Colibri-4B es un adaptador LoRA sobre el modelo base Qwen3.5-4B, desarrollado por Artinos en el marco de la competición White Circle Halo. No es un modelo generativo de propósito general: es un modelo de decisión que puntúa opciones frente a un estado e instrucción proporcionados. El adaptador LoRA y una cabeza de decisión entrenada (Clef head) puntúan conjuntamente las opciones candidatas. Su mayor ganancia medida frente a Nadia 1.5 Large se produjo en casos emparejados donde un cambio en la evidencia cambiaba la elección correcta.
 
-El modelo se ha post-entrenado con el framework Halo, que el autor asocia a la etiqueta "halo", partiendo de la revisión `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` del backbone Qwen3.5-4B. La variante publicada, R07-C5 B, es una continuación entrenada sobre 3.072 decisiones emparejadas en inglés y portugués de Brasil durante 48 actualizaciones del checkpoint C5. El repositorio ocupa 0,2 GB, lo que confirma que contiene únicamente los pesos del adaptador y la cabeza, no el modelo completo.
+El modelo está pensado para tareas de selección y clasificación estructurada: recibir un estado (por ejemplo, una etiqueta observada) y una instrucción con criterios, y devolver la opción seleccionada junto con probabilidades. Soporta inglés y portugués brasileño. El backbone Qwen3.5-4B permanece congelado durante el entrenamiento; solo se entrenan el adaptador y la cabeza de decisión.
 
-Su relevancia es acotada pero específica: propone un formato de salida probabilístico sobre opciones discretas (campos `choice`, `boolean` o `noul`) en lugar de generación de texto libre, lo que encaja en pipelines de enrutamiento, clasificación con abstención y toma de decisiones automatizada. La licencia Apache 2.0 y el soporte bilingüe inglés-portugués de Brasil son sus principales atractivos para experimentación.
+La relevancia actual radica en su enfoque especializado: en lugar de competir en generación abierta, se evalúa en benchmarks de decisión con pares de evidencia cambiante, donde muestra una ventaja sustancial frente a alternativas. La licencia Apache 2.0 del modelo base facilita su uso comercial, aunque el adaptador y la cabeza los distribuye Artinos bajo la misma licencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA) sobre transformer decoder Qwen3.5-4B, con cabeza de decisión Clef |
-| Parametros totales | No disponible (el backbone Qwen3.5-4B tiene 4B; el adaptador y la cabeza no declaran recuento) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del backbone Qwen3.5-4B, no declarada en la model card) |
-| Tipos de cuantizacion | No disponible (pesos safetensors del adaptador; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Inglés (en) y portugués de Brasil (pt) |
+| Arquitectura | Transformer (Qwen3.5-4B congelado) + adaptador LoRA + cabeza de decisión Clef con término bilineal estado–opción |
+| Parámetros totales | no disponible (el backbone Qwen3.5-4B tiene 4B; el adaptador y la cabeza añaden parámetros no cuantificados en la información) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en), portugués brasileño (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) más ficheros de la cabeza de decisión; requiere el backbone Qwen3.5-4B por separado |
+| Formato de pesos | safetensors (adapter_model.safetensors, joint_head.safetensors); backbone Qwen en qwen-base/ |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un backbone transformer decoder Qwen3.5-4B congelado con un adaptador LoRA y una cabeza de decisión Clef entrenada de forma conjunta. La inferencia puntúa cada opción nombrada y produce una distribución de probabilidad normalizada sobre ellas; para campos booleanos devuelve la probabilidad de verdadero. El paquete incluye `release.json`, que identifica los ficheros exactos del adaptador, el backbone y la evaluación, además de un `SHA256SUMS` para verificar la integridad de todos los ficheros empaquetados.
+La arquitectura parte de un backbone Qwen3.5-4B congelado, sobre el que se aplica LoRA+ y una cabeza de decisión Clef con un término bilineal que relaciona el estado con cada opción. La inferencia combina el adaptador y la cabeza para producir puntuaciones y probabilidades sobre las opciones candidatas. El runner público (decide.py) devuelve, para un campo de tipo choice, la clave seleccionada y las probabilidades de cada opción; para un campo noul (o boolean), devuelve la probabilidad de verdadero.
 
-El entrenamiento se realizó en dos fases documentadas. C5 partió de R07-C4 y añadió 7.120.530 tokens; la continuación B se entrenó sobre 3.072 decisiones emparejadas en inglés y portugués de Brasil durante 48 actualizaciones, con 1.174.608 tokens nativos en esa etapa y 514.173.719 tokens a lo largo del linaje seleccionado. La selección de checkpoints se hizo con casos de desarrollo. No se documentan técnicas de RLHF o DPO, ni detalles sobre decodificación especulativa o atención lineal; el entorno de referencia es la imagen `public.ecr.aws/whitecircle/halo:blackwell-1.3.0` con Python 3.12.
+El linaje seleccionado procesó 514.173.719 tokens de entrada nativos. En el último experimento, dos copias vieron 3.072 decisiones en inglés y portugués brasileño cada una durante 48 actualizaciones. El contrabalanceo de la redacción de la evidencia produjo 134 pares de desarrollo correctos de 192, frente a 120 del control léxico y 42 del padre compartido. El corpus inicial contenía 888.200 decisiones, con fuentes como Procedural Pile, PRESTO, HH-RLHF, WANLI, VitaminC, Taskmaster, MultiEURLEX y DROP. El proyecto registra revisiones de fuente, créditos de creadores y términos de licencia por subconjunto.
 
 ## Capacidades
 
-- Clasificación y decisión sobre opciones discretas: devuelve la clave seleccionada, la confianza y las probabilidades por opción.
-- Decisión booleana: retorna la probabilidad de verdadero para campos de tipo `boolean`.
-- Manejo del campo `noul` para casos sin opción válida, según la model card.
-- Evaluación de pares de evidencia cambiante: capacidad de responder correctamente a ambas variantes de un mismo escenario cuando la evidencia se modifica.
-- Bilingüe inglés y portugués de Brasil, con escenarios subyacentes compartidos entre ambos idiomas.
-- Inferencia en GPU CUDA o CPU (prueba de humo), con lectura de entrada desde fichero JSON o desde la entrada estándar.
-- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso.
+- Puntuación de opciones frente a un estado e instrucción: devuelve la opción seleccionada y probabilidades por opción.
+- Decisión binaria: campo noul/boolean que devuelve la probabilidad de verdadero.
+- Razonamiento sobre reglas: aplica instrucciones condicionales del tipo "si la etiqueta no es X, asigna F; en caso contrario, M".
+- Manejo de evidencia cambiante: diseñado y evaluado específicamente en pares donde un cambio en la evidencia altera la elección correcta.
+- Multilingüe limitado: inglés y portugués brasileño.
+- No se documentan capacidades de generación abierta, código, matemáticas, visión, tool calling ni agentes multi-paso en la información disponible.
+- No se documenta modo thinking ni etiquetas think.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en sistemas de atención al cliente: dado un estado de conversación, una instrucción y opciones como "facturación", "soporte técnico" o "baja", el modelo devuelve la distribución de probabilidad y permite aplicar umbrales de confianza antes de derivar.
-- Clasificación con abstención: el campo `noul` y las probabilidades por opción permiten rechazar decisiones de baja confianza en lugar de forzar una etiqueta, útil en triaje documental.
-- Verificación de afirmaciones en inglés y portugués de Brasil: el modelo responde a pares de escenarios con evidencia cambiante, lo que encaja en pipelines de control de consistencia de respuestas.
-- Moderación binaria de contenido: para campos booleanos devuelve la probabilidad de verdadero, aprovechable como señal calibrable en un filtro previo a revisión humana.
-- Evaluación A/B de políticas de decisión: al devolver distribuciones completas sobre opciones, permite comparar el comportamiento del modelo frente a reglas heurísticas en conjuntos de casos de desarrollo.
-- Investigación en modelos de decisión: el paquete incluye ejemplo de inferencia (`decide.py`), `release.json` y sumas de verificación, lo que facilita reproducir la evaluación en un entorno controlado.
-- Automatización de decisiones en portugués de Brasil: el ejemplo incluido usa ese idioma, por lo que sirve como base para prototipos localizados en ese mercado.
+- Clasificación con reglas de negocio: recibir un estado (por ejemplo, una etiqueta observada) y una instrucción con criterios para devolver la categoría asignada, útil en pipelines de enrutamiento y triaje.
+- Verificación de decisiones condicionales: comprobar si una decisión cumple una regla dada, devolviendo probabilidad de verdadero mediante el campo noul.
+- Evaluación de opciones en encuestas y anotación: puntuar opciones candidatas frente a un contexto, con probabilidades para calibrar umbrales de confianza.
+- Sistemas de decisión en portugués brasileño e inglés: atención al cliente o back-office donde se elige entre opciones predefinidas según el estado del caso.
+- Investigación en modelos de decisión: banco de pruebas para estudiar robustez ante cambios de evidencia, con pares contrabalanceados.
+- Control de calidad de anotaciones: detectar discrepancias entre la evidencia y la opción elegida en conjuntos etiquetados.
+- Selección entre alternativas en formularios estructurados: dado un estado y criterios, devolver la clave de la opción válida con su probabilidad.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Colibri-4B (B) | Referencia | Diferencia |
-|---|---|---|---|
-| Pares de evidencia cambiante, desarrollo (192 pares) | 134 correctos | A: 120; C5: 42 | No disponible |
-| Pares de evidencia cambiante, held-out (192 pares) | 140 correctos | Nadia 1.5 Large: 30 | +44,27 a +69,79 pp (IC 95% pareado) |
-| Retención histórica, 15 benchmarks (media) | 75,22% | Nadia: 73,94% | +1,27 pp (IC 95% pareado −1,82 a +4,29) |
-| Retención histórica, votos individuales | 986/1.237 | Nadia: 993/1.237 | −7 aciertos |
-| Decision Index Public 0.3 | No disponible para B | No disponible | No disponible |
+| Medición | Colibri-4B | Nadia 1.5 Large |
+|---|---:|---:|
+| Pares con evidencia cambiante, inglés | 68/96 | 4/96 |
+| Pares con evidencia cambiante, portugués brasileño | 72/96 | 26/96 |
+| Ambas variantes correctas, agrupado | 140/192 | 30/192 |
+| 15 benchmarks históricos, media equiponderada | 75,22% | 73,94% |
+| Campos correctos con peso equitativo por campo | 986/1.237 | 993/1.237 |
 
-En el conjunto held-out, 68 de 96 pares fueron en inglés y 72 de 96 en portugués de Brasil; ambos idiomas comparten escenarios subyacentes. En retención histórica, B ganó siete benchmarks, empató uno y perdió siete. Las evaluaciones se ejecutaron en un Apple M4; las cifras previas en RTX corresponden a R07-C4 y a otros pesos.
+En los 15 benchmarks históricos, Colibri-4B promedió 75,22% de exactitud macro frente al 60,09% del Qwen3.5-4B original. La interfaz base produjo cero decisiones válidas en BANKING77; sobre las otras 14 tareas la comparación fue 74,12% frente a 64,38% (+9,74 puntos porcentuales). La prueba de transferencia cubre 48 escenarios retenidos con presentaciones repetidas; el remuestreo por escenario dio un intervalo del 95% de +44,27 a +69,79 puntos porcentuales para la ventaja en pares. Colibri acertó 0/32 pares de desempate alfabético. En los benchmarks históricos cada modelo ganó siete, con un empate; el intervalo del 95% para la diferencia macro fue de −1,82 a +4,29 puntos. Los pesos publicados obtuvieron 43,40 en Decision Index Public Text 0.3 (140.178 peticiones, 4.954 no soportadas).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la documentación; al requerir el backbone Qwen3.5-4B completo más el adaptador y la cabeza, el consumo se aproxima al de un modelo de 4B en la precisión elegida.
-- GPU recomendadas: el entorno de referencia es una imagen con soporte Blackwell (`halo:blackwell-1.3.0`), lo que apunta a GPUs de la generación RTX 50 o数据中心 equivalentes; no se especifican modelos concretos.
-- GPU de consumo: no confirmado; un backbone de 4B en cuantización de 8 o 4 bits es plausible en GPUs de consumo con suficiente VRAM, pero el paquete solo distribuye pesos safetensors del adaptador y no variantes cuantizadas.
-- Despliegue: el flujo documentado es `python decide.py` con `--device cuda` o `--device cpu`, más `--base-dir` para reutilizar una copia local del backbone. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La evaluación se realizó en un Apple M4, sin métricas de latencia publicadas.
+- El repositorio completo ocupa 9,5 GB e incluye el backbone Qwen3.5-4B fijado en qwen-base/.
+- VRAM estimada para inferencia: no disponible de forma explícita; el runner soporta --device cuda y --device cpu (prueba de humo en CPU).
+- GPU recomendadas: no especificadas en la información; por el tamaño del backbone (4B), cabe previsiblemente en GPU de consumo con suficiente VRAM, pero no se confirma.
+- Despliegue: el runner oficial es decide.py con requirements.txt; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Las mediciones de resultados se realizaron en Apple M4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Colibri-4B (B) | Adaptador sobre backbone de 4B | No disponible | Decisión probabilística sobre opciones | Apache 2.0 | Hugging Face (adaptador y cabeza) |
-| Nadia 1.5 Large | No disponible | No disponible | Modelo de decisión comparable | No disponible | Referenciado en la model card |
-| R07-C4 | No disponible | No disponible | Checkpoint previo del mismo linaje | No disponible | No disponible |
-| Qwen3.5-4B | 4B | No disponible en esta ficha | Generación de texto de propósito general | No disponible en esta ficha | Hugging Face (backbone) |
-
-La comparación cuantitativa disponible se limita a Nadia 1.5 Large: Colibri-4B supera a Nadia en los pares de evidencia cambiante held-out (140 frente a 30 de 192) y en la media de retención histórica (75,22% frente a 73,94%), pero pierde por siete aciertos en votos individuales (986 frente a 993 de 1.237). No hay datos públicos de benchmarks estándar (MMLU, HumanEval, GSM8K) para ninguno de los modelos comparados en la información disponible.
+| Colibri-4B | 4B (backbone) + adaptador | no disponible | Modelo de decisión (LoRA + cabeza Clef) | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B | 4B | no disponible | Generativo de propósito general | Apache 2.0 | Hugging Face |
+| Nadia 1.5 Large | no disponible | no disponible | Modelo de decisión | no disponible | no disponible |
+| Colibri-2B | 2B (backbone) | no disponible | Modelo de decisión (variante pequeña) | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo de decisión, no generativo: no produce texto libre ni código; su salida es una distribución sobre opciones predefinidas.
-- Cobertura lingüística limitada a inglés y portugués de Brasil; no se declaran otros idiomas.
-- Las probabilidades son salidas nativas sin calibración declarada; la fiabilidad en un umbral de confianza concreto depende de la tarea y del idioma.
-- El benchmark y el comando de inferencia incluido cubren únicamente decisiones de texto.
-- Sin puntuación completa en Decision Index Public 0.3 para esta variante.
-- El repositorio solo contiene el adaptador y la cabeza (0,2 GB); es imprescindible descargar el backbone Qwen3.5-4B en la revisión exacta indicada.
-- Sin datos publicados de sesgos, tasas de alucinación ni comportamiento fuera de distribución.
-- El modelo se publicó en el contexto de una competición concreta (White Circle); su generalización a dominios ajenos no está validada.
-- La licencia Apache 2.0 permite uso comercial, pero las atribuciones y licencias de los componentes acompañan a los pesos y deben revisarse por separado.
-- No se documentan variantes cuantizadas ni soporte para servidores de inferencia de alto rendimiento, lo que limita su despliegue en producción a gran escala.
+- No es un modelo generativo: solo produce selecciones y probabilidades sobre opciones suministradas; no genera texto libre.
+- Sesgos: no documentados, pero el corpus incluye fuentes diversas (HH-RLHF, WANLI, MultiEURLEX, etc.) cuyas licencias y sesgos se registran por subconjunto.
+- Riesgo de alucinación: limitado al formato de decisión, pero las probabilidades deben calibrarse con ejemplos etiquetados de la tarea e idioma objetivo.
+- Idiomas: solo inglés y portugués brasileño; no se garantiza comportamiento en otros idiomas.
+- Desempate alfabético: 0/32 pares correctos, lo que indica un fallo sistemático en ese tipo de caso.
+- Los 15 benchmarks históricos se usaron durante el desarrollo, por lo que pueden estar contaminados; la prueba de transferencia es la medida más limpia.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las licencias de los subconjuntos de datos y las notas de terceros (THIRD_PARTY_NOTICES.md).
+- En producción, calibrar umbrales de confianza y validar en el idioma y dominio concretos antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/betitanx/Colibri-4B
-- Backbone Qwen3.5-4B (revisión usada): https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
-- Repositorio de la competición: https://github.com/betitanx/halo/tree/codex/colibri-release/competition
+- Hugging Face: https://huggingface.co/betitanx/Colibri-4B
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+- Modelo compañero Colibri-2B: https://huggingface.co/betitanx/Colibri-2B
+- Dataset de entrenamiento: https://huggingface.co/datasets/betitanx/colibri-decision-training
+- Resultados del Decision Index: https://huggingface.co/datasets/artinos/colibri-decision-index-results
+- Writeup público (Space): https://huggingface.co/spaces/betitanx/colibri-decision-models
+- Registros de medición (GitHub): https://github.com/betitanx/halo/blob/14a061bdc3c8f38393825895c2a66942575a990b/competition/colibri/artifacts/selected-checkpoints.json
+- Curación y atribución (GitHub): https://github.com/betitanx/halo/blob/14a061bdc3c8f38393825895c2a66942575a990b/competition/colibri/curation/README.md

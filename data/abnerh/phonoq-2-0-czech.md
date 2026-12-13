@@ -2,90 +2,94 @@
 
 ## Resumen
 
-PhonoQ 2.0 Czech es un modelo de reconocimiento fonológico a nivel de trama (framewise) para habla en checo. Lo desarrolla Abner Hernandez (usuario `abnerh` en Hugging Face) en el marco de un trabajo de investigación presentado en Interspeech 2026, en colaboración con investigadores de FAU Erlangen-Nürnberg y otras instituciones. El modelo no transcribe fonemas ni texto: devuelve, para cada trama de audio, probabilidades sobre rasgos fonológicos articulatorios (modo de articulación, altura y posterioridad vocálica, punto de articulación y sonoridad), además de una representación dura de 22 dimensiones por trama.
+PhonoQ 2.0 Czech es un modelo de reconocimiento fonológico a nivel de trama (framewise) para habla en checo. Lo desarrolla Abner Hernandez y deriva del sistema PhonoQ original, modernizado sobre un backbone auto-supervisado `facebook/wav2vec2-xlsr-53-espeak-cv-ft` con una cabeza Conformer entrenada para predecir rasgos fonológicos. El modelo no transcribe texto: devuelve, para cada trama de audio, probabilidades de clase para cinco familias de rasgos (modo de articulación, altura vocálica, posterioridad vocálica, punto de articulación y sonoridad) más una representación dura condicional de 22 dimensiones.
 
-La relevancia del modelo está en que expone la fonología de forma interpretable y desacoplada del inventario fonético de un idioma concreto: en lugar de predecir símbolos IPA, predice rasgos universales, lo que facilita el análisis contrastivo, la comparación entre lenguas y su uso como extractor de características para tareas posteriores. Es la versión checa de un sistema multilingüe (PhonoQ 2.0), sucesor del PhonoQ original, y se apoya en un codificador auto-supervisado `facebook/wav2vec2-xlsr-53-espeak-cv-ft` parcialmente congelado más una cabeza Conformer.
+El checkpoint publicado corresponde a la ejecución en checo `output_conf_l20_a50`, época 27, con un macro-F1 de validación de 0,8833. La cabeza Conformer usa tamaño oculto 384, 4 capas y 8 cabezas de atención, y las primeras 20 capas del backbone wav2vec2 se congelaron durante el ajuste fino. Con 329.503.510 parámetros totales y un repositorio de 3,3 GB, es un modelo de tamaño medio orientado a extracción de características y clasificación de audio, no a generación de lenguaje.
 
-El checkpoint liberado corresponde a la ejecución checa `output_conf_l20_a50`, época 27, con macro-F1 de validación de 0,8833. Tiene 329.503.510 parámetros y un tamaño de repositorio de 3,3 GB. Es un modelo de extracción de características y clasificación de audio, no un modelo generativo: no produce texto ni mantiene conversaciones.
+Su relevancia actual está en el análisis fonético y fonológico automatizado: permite obtener alineamientos de rasgos articulatorios sobre audio real sin depender de transcripciones manuales, algo útil en investigación fonética, evaluación de pronunciación, terapia del habla y pipelines de corpus orales. La licencia MIT y el soporte de `transformers` con código personalizado facilitan su integración.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificador wav2vec2 (XLSR-53 espeak, 20 primeras capas congeladas) + cabeza Conformer (hidden 384, 4 capas, 8 cabezas) |
-| Parametros totales | 329.503.510 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana dependiente de la longitud de audio de entrada; sin cifra publicada) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones oficiales; pesos en safetensors) |
+| Arquitectura | wav2vec2 (backbone auto-supervisado) + cabeza Conformer |
+| Parámetros totales | 329.503.510 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | checo (cs) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (y `best.ckpt` para compatibilidad con la CLI de PhonoQ) |
+| Formato de pesos | safetensors (repo de 3,3 GB, incluye `best.ckpt` para la CLI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `facebook/wav2vec2-xlsr-53-espeak-cv-ft` como extractor de representaciones acústicas; durante el ajuste fino se congelaron las 20 primeras capas del codificador. Sobre esas representaciones se añade una cabeza de tipo Conformer con tamaño oculto 384, 4 capas y 8 cabezas de atención, que produce las salidas por trama. El checkpoint publicado es la ejecución checa `output_conf_l20_a50`, época 27, con macro-F1 de validación 0,8833. La arquitectura es un transformer convolucional (Conformer) sobre representaciones auto-supervisadas, no un modelo generativo ni un MoE.
+El modelo combina un backbone `facebook/wav2vec2-xlsr-53-espeak-cv-ft` con una cabeza Conformer de 4 capas, tamaño oculto 384 y 8 cabezas de atención. Durante el ajuste fino se congelaron las primeras 20 capas del backbone, de modo que el entrenamiento se concentra en las capas superiores y en la cabeza de predicción. La salida es multitarea: cinco clasificadores de rasgos fonológicos (modo con 9 clases, altura vocálica con 3, posterioridad vocálica con 3, punto de articulación con 5 y sonoridad con 2) y una representación dura condicional de 22 dimensiones por trama.
 
-La innovación principal es la formulación del objetivo: en lugar de clasificar fonemas, el modelo predice cinco familias de rasgos fonológicos (modo con 9 clases, altura vocálica con 3, posterioridad con 3, punto de articulación con 5 y sonoridad con 2) y deriva de ellas una representación condicional dura de 22 dimensiones por trama. El orden de las 22 características es fijo: silence, stop, nasal, rhotic, fricative, affricate, approximant, lateral, vowel, high, mid, low, front, central, back, labial, alveolar, velar, palatal, postalveolar, voiceless, voiced. El trabajo se enmarca en el artículo "Multilingual Phonological Feature Recognition with Self-Supervised Speech Models" (Interspeech 2026). No se detallan en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la referencia a Common Voice en el ejemplo de la model card.
+El checkpoint publicado es la ejecución checa `output_conf_l20_a50`, época 27, con macro-F1 de validación de 0,8833. El trabajo subyacente se describe en la publicación de Interspeech 2026 "Multilingual Phonological Feature Recognition with Self-Supervised Speech Models", que enmarca el modelo dentro de un sistema multilingüe de reconocimiento de rasgos fonológicos. No se detallan en la información disponible el número exacto de tokens de audio de entrenamiento ni la composición completa del dataset.
 
 ## Capacidades
 
-- Reconocimiento fonológico a nivel de trama: devuelve probabilidades por trama para modo de articulación (9 clases), altura vocálica (3), posterioridad vocálica (3), punto de articulación (5) y sonoridad (2).
-- Representación condicional dura de 22 dimensiones por trama (`features`, forma `[B, T, 22]`), útil como embedding fonológico para modelos posteriores.
-- Segmentación implícita de unidades fonológicas: el ejemplo de la model card muestra alineamiento de fonemas IPA con intervalos temporales y probabilidades por rasgo.
-- Extracción de características de audio para pipelines de clasificación y análisis (pipeline `audio-classification`, `feature-extraction`).
-- Manejo de audio mono o multicanal (promediado a mono en el ejemplo) y de distintas frecuencias de muestreo mediante el feature extractor.
-- Salida con `attention_mask` de tramas válidas para enmascarar padding.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step ni generación de texto: es un modelo discriminativo de audio.
-- Capacidades multilingües: el sistema PhonoQ 2.0 es multilingüe, pero este checkpoint concreto está entrenado y validado solo para checo.
+- Reconocimiento de rasgos fonológicos a nivel de trama sobre audio de habla checa.
+- Predicción de modo de articulación: silencio, oclusiva, nasal, rótica, fricativa, africada, aproximante, lateral y vocal.
+- Predicción de altura vocálica (alta, media, baja), posterioridad (anterior, central, posterior), punto de articulación (labial, alveolar, velar, palatal, postalveolar) y sonoridad (sordo, sonoro).
+- Generación de una representación dura condicional de 22 dimensiones por trama, con nombres de rasgo expuestos en `feature_names`.
+- Extracción de características de audio (`feature-extraction`) y clasificación de audio (`audio-classification`).
+- Soporte de procesamiento por lotes con `attention_mask` para tramas válidas.
+- Integración con la CLI de PhonoQ 2.0 mediante `best.ckpt`.
+- No es un modelo generativo: no produce texto, código ni razonamiento simbólico.
+- No soporta tool calling, agentes ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Análisis fonético y fonológico asistido por ordenador: el modelo permite obtener, trama a trama, la probabilidad de cada rasgo articulatorio, lo que sirve para estudiar fenómenos de coarticulación, elisión o asimilación en corpus de habla checa sin necesidad de anotación manual a nivel de fonema.
-- Investigación en lingüística de corpus: al devolver rasgos universales en lugar de símbolos IPA, facilita la comparación contrastiva entre el checo y otras lenguas del sistema PhonoQ 2.0, y permite construir inventarios fonológicos empíricos a partir de grandes volúmenes de audio.
-- Evaluación de pronunciación y terapia del habla: las probabilidades de modo, punto y sonoridad por trama permiten detectar desviaciones articulatorias (por ejemplo, sonorización indebida o punto de articulación erróneo) y cuantificarlas, útil en herramientas de logopedia o enseñanza de checo como lengua extranjera.
-- Preprocesado para reconocimiento de habla y diarización: la representación de 22 dimensiones por trama puede alimentar modelos posteriores (ASR, detección de hablante, segmentación) como característica fonética interpretable y de bajo coste computacional.
-- Búsqueda y recuperación por contenido fonológico: indexar audio por patrones de rasgos (por ejemplo, secuencias nasal-vocal-fricativa) para búsqueda de ejemplos en archivos orales, corpus de entrevistas o materiales de archivo.
-- Detección de voz y segmentación silencio/habla: la clase `silence` del modo de articulación y el `attention_mask` permiten recortar regiones no silábicas y preprocesar audio antes de otras etapas del pipeline.
-- Análisis de calidad de grabaciones y alineamiento forzado: la salida por trama con marcas temporales sirve para verificar alineamientos IPA existentes y detectar tramos mal alineados en corpus anotados.
+- Análisis fonético de corpus orales: procesar grabaciones de Common Voice u otros corpus checos para obtener alineamientos de rasgos articulatorios por trama y estudiar patrones fonológicos a escala.
+- Evaluación de pronunciación: comparar las probabilidades de rasgos predichas con las esperadas para una secuencia objetivo y detectar desviaciones en modo, punto o sonoridad.
+- Terapia y análisis del habla: cuantificar la presencia de rasgos como nasalidad, lateralidad o sonoridad en producciones de pacientes y monitorizar cambios a lo largo del tiempo.
+- Investigación en fonología computacional: usar la representación de 22 dimensiones como entrada para modelos posteriores de segmentación, agrupamiento o modelado prosódico.
+- Enseñanza de checo como lengua extranjera: generar retroalimentación articulatoria sobre segmentos concretos a partir de las probabilidades por trama.
+- Preprocesado para pipelines de reconocimiento: enriquecer transcripciones automáticas con información fonológica alineada temporalmente.
+- Análisis de habla espontánea: detectar regiones de silencio y segmentar emisiones mediante la clase `silence` del clasificador de modo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento aportado es el macro-F1 de validación del checkpoint: 0,8833 (época 27, ejecución `output_conf_l20_a50`). No se incluyen comparaciones con MMLU, HumanEval, GSM8K ni métricas equivalentes, que no aplican a un modelo de clasificación de audio.
+| Métrica | Valor |
+|---|---|
+| Macro-F1 de validación (checo, época 27) | 0,8833 |
+
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) ni comparaciones numéricas con modelos alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 329,5 M de parámetros en precisión de 32 bits, los pesos ocupan aproximadamente 1,3 GB; en fp16, unos 0,66 GB. A ello hay que sumar activaciones y buffers de audio, por lo que se estima un consumo práctico de 2-4 GB de VRAM según la longitud del audio y el tamaño de lote (estimación, no publicada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM es suficiente para inferencia en fp32; una RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. Para procesar lotes grandes o audios largos conviene una GPU con 8 GB o más.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer modernas (GTX 1660 6 GB en adelante, RTX 20/30/40, etc.).
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requisito obligatorio por el código personalizado), la CLI oficial `phonoq` instalable desde `git+https://github.com/abnerLing/PhonoQ-2.0.git`, y el checkpoint `best.ckpt` incluido para compatibilidad con esa CLI. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y al no ser un modelo generativo no son la vía natural de despliegue.
+- VRAM estimada para inferencia en precisión completa: en torno a 1,3-1,5 GB solo para pesos (329,5 M de parámetros), más memoria para activaciones y audio de entrada; con overhead de runtime, un presupuesto de 3-4 GB es razonable.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; A100, H100 o RTX 4090 son sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores; también puede ejecutarse en CPU para volúmenes moderados.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`, la CLI de PhonoQ 2.0 (`phonoq predict`), y potencialmente ONNX u otros runtimes si se exporta; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no son aplicables a este tipo de modelo).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PhonoQ 2.0 Czech (este modelo) | 329,5 M | no disponible | Rasgos fonológicos por trama (checo) | MIT | Hugging Face |
-| PhonoQ original (`TAriasVergara/PhonoQ`) | no disponible | no disponible | Rasgos fonológicos por trama | no disponible | GitHub |
-| `facebook/wav2vec2-xlsr-53-espeak-cv-ft` | no disponible | no disponible | Reconocimiento de fonemas (multilingüe) | no disponible | Hugging Face |
-| wav2vec2-base / XLSR-53 (codificadores base) | 95 M / 317 M | no disponible | Representaciones auto-supervisadas de habla | no disponible | Hugging Face |
+| PhonoQ 2.0 Czech | 329,5 M | no disponible | Rasgos fonológicos framewise (checo) | MIT | Hugging Face |
+| PhonoQ original | no disponible | no disponible | Rasgos fonológicos framewise | no disponible | GitHub (TAriasVergara/PhonoQ) |
+| wav2vec2-xlsr-53-espeak-cv-ft | no disponible | no disponible | Reconocimiento fonético (IPA) multilingüe | no disponible | Hugging Face |
 
-La comparación directa con alternativas de la misma categoría es limitada: PhonoQ 2.0 Czech se distingue de los reconocedores de fonemas (que predicen símbolos IPA) por predecir rasgos articulatorios universales, y se apoya en un codificador wav2vec2 preentrenado en lugar de entrenarse desde cero. No se dispone de cifras comparativas de rendimiento entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en checo: aunque el sistema PhonoQ 2.0 es multilingüe, este checkpoint solo se ha entrenado y validado para checo; su uso en otras lenguas no está respaldado por datos publicados.
-- No es un modelo generativo: no produce transcripciones, texto ni respuestas; no debe usarse para ASR, traducción ni diálogo.
-- Requiere `trust_remote_code=True`: el código personalizado de Transformers se ejecuta en el entorno del usuario, lo que implica un riesgo de seguridad que conviene auditar antes de desplegar en producción.
-- Riesgo de error en rasgos fonológicos: el macro-F1 de validación es 0,8833, por lo que existe un margen de error apreciable en la clasificación por trama, especialmente en habla espontánea, ruidosa o con acentos no representados en el corpus de entrenamiento.
-- Dependencia de la calidad del audio y del alineamiento: las probabilidades por trama pueden degradarse con ruido, reverberación o solapamiento de hablantes; el ejemplo de la model card usa Common Voice, un corpus relativamente limpio.
-- Sesgos de corpus: al derivarse de Common Voice y de un codificador preentrenado en datos multilingües, pueden heredarse sesgos demográficos y de dominio (edad, género, variedades dialectales) no cuantificados en la información disponible.
-- Licencia MIT: permite uso comercial y modificación con atribución, pero conviene revisar las condiciones del codificador base `facebook/wav2vec2-xlsr-53-espeak-cv-ft` y de los datos de entrenamiento antes de un despliegue comercial.
-- Sin garantías de mantenimiento: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y no se documentan cuantizaciones oficiales ni soporte para motores de inferencia de alto rendimiento.
+- El modelo está entrenado únicamente para checo; su uso en otros idiomas no está validado.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del autor; conviene revisarlo antes de desplegarlo en producción.
+- No es un modelo generativo ni un transcriptor: no produce texto ni etiquetas IPA directamente, sino probabilidades de rasgos.
+- Riesgo de alucinación en el sentido de asignar rasgos con alta confianza a tramas ambiguas o ruidosas; las probabilidades deben interpretarse con umbrales calibrados.
+- Sesgos potenciales derivados del corpus de entrenamiento (probablemente Common Voice y datos similares): acentos, edades y condiciones de grabación no representados pueden degradar el rendimiento.
+- La licencia MIT permite uso comercial, pero el backbone subyacente (`facebook/wav2vec2-xlsr-53-espeak-cv-ft`) puede tener sus propias condiciones que conviene verificar.
+- El repositorio incluye `best.ckpt` además de los pesos safetensors; hay que asegurar la compatibilidad de versiones de `transformers` (>=4.35, <6).
+- No se documentan límites de longitud de audio ni comportamiento con muestras muy largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abnerh/phonoq-2.0-czech
-- Repositorio PhonoQ original: https://github.com/TAriasVergara/PhonoQ
-- CLI PhonoQ 2.0: https://github.com/abnerLing/PhonoQ-2.0
-- Artículo Interspeech 2026: https://doi.org/10.21437/Interspeech.2026-2735
-- Codificador base: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft
+- Hugging Face: https://huggingface.co/abnerh/phonoq-2.0-czech
+- Repositorio PhonoQ 2.0: https://github.com/abnerLing/PhonoQ-2.0
+- PhonoQ original: https://github.com/TAriasVergara/PhonoQ
+- Backbone: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft
+- Paper (Interspeech 2026): https://doi.org/10.21437/Interspeech.2026-2735

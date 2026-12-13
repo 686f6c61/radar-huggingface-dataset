@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Los adaptadores LoRA `qwen2.5-3b-ethical-hacking-lab-assistant-lora` son un ajuste fino del modelo base Qwen/Qwen2.5-3B-Instruct, publicado por el usuario trashman136 en Hugging Face. Están diseñados para asistir en cursos universitarios de hacking ético y ciberseguridad, y se distribuyen como adaptadores PEFT (no como pesos completos), por lo que requieren cargar el modelo base Qwen2.5-3B-Instruct para su uso.
+El modelo `trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora` es un adaptador LoRA (Low-Rank Adaptation) desarrollado por el usuario trashman136 sobre el modelo base `Qwen/Qwen2.5-3B-Instruct`. Su propósito es especializar un modelo de lenguaje de 3.000 millones de parámetros en tareas de ciberseguridad orientadas a la docencia universitaria, concretamente en asignaturas de hacking ético y seguridad informática. El adaptador se distribuye en formato PEFT/safetensors y ocupa aproximadamente 0,3 GB en el repositorio.
 
-El modelo base Qwen2.5-3B-Instruct es un transformer decoder-only de 3.000 millones de parámetros desarrollado por Alibaba Qwen, con una ventana de contexto nativa de 32.768 tokens (ampliable a 131.072 mediante YaRN según la documentación del modelo base). Sobre esta base, el autor ha entrenado adaptadores LoRA con un conjunto de datos orientado a laboratorios de ciberseguridad, publicando dos versiones: la V1 (archivos en la raíz del repositorio) y la V2 (carpeta `v2/`), que corresponde al mejor checkpoint de la época 2 con una `eval_loss` de 0,8746.
+El modelo se enmarca en el ecosistema Qwen2.5, una familia de transformers decoder-only desarrollada por Alibaba. El adaptador no modifica la arquitectura del modelo base, sino que añade matrices de bajo rango entrenadas sobre un dataset específico de laboratorio de ciberseguridad. Según la model card, existe una versión V2 con un dataset depurado, menor repetición en conversaciones multi-turno y pesos seleccionados por validación en la época 2 (con `eval_loss = 0.8746`), distribuida también en formato GGUF para inferencia local.
 
-La relevancia de esta ficha es acotada: se trata de un adaptador de nicho, con 36 descargas y 0 likes en el momento de la consulta, sin model card detallada más allá de los metadatos y sin información publicada sobre licencia, idiomas o benchmarks. Es útil como ejemplo de ajuste fino ligero para dominios específicos sobre modelos pequeños, pero no debe confundirse con un modelo de propósito general ni con una herramienta de seguridad auditada.
+La relevancia de este modelo es acotada: se trata de un proyecto pequeño (57 descargas, 0 likes en el momento de la consulta) orientado a un caso de uso muy específico y con documentación limitada. No hay información pública sobre licencia, idiomas, benchmarks ni detalles del dataset de entrenamiento más allá de lo indicado en la model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (Qwen2.5-3B-Instruct) |
-| Parametros totales | 3.000 millones (modelo base); adaptadores LoRA de tamaño no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base (heredado; no confirmado para el adaptador) |
-| Tipos de cuantizacion | no disponible para el adaptador; el modelo base admite cuantizaciones estándar (GGUF, AWQ, GPTQ) según el ecosistema Qwen |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (PEFT) |
+| Parámetros totales | 3.000 millones (modelo base Qwen2.5-3B-Instruct); el adaptador LoRA añade un número no especificado de parámetros entrenables |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base Qwen2.5-3B-Instruct) |
+| Tipos de cuantización | no disponible en el adaptador; la versión V2 se distribuye también en GGUF (niveles de cuantización no especificados) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptadores PEFT); existen builds GGUF en un repositorio separado del mismo autor |
-| Libreria | peft |
-| Tamano del repositorio | 0,3 GB |
+| Formato de pesos | safetensors (PEFT/LoRA); GGUF en la versión V2 |
 | Modelo base | Qwen/Qwen2.5-3B-Instruct |
-| Descargas / likes | 36 / 0 |
-| Fecha de creacion / actualizacion | 2026-11-30 / 2026-12-09 |
+| Tamaño del repositorio | 0,3 GB |
+| Librería | peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen2.5-3B-Instruct, un transformer decoder-only con atención causal estándar, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). El modelo base fue preentrenado por Alibaba Qwen sobre un corpus multilingüe de varios billones de tokens y posteriormente alineado mediante instrucciones y preferencias; sin embargo, la model card de este adaptador no reproduce esos detalles y no aporta información sobre el volumen o la composición del dataset de ajuste.
+El adaptador se construye sobre Qwen2.5-3B-Instruct, un transformer decoder-only de 3.000 millones de parámetros. El entrenamiento se realiza mediante LoRA, una técnica de ajuste eficiente que congela los pesos del modelo base e inserta matrices de bajo rango en determinadas capas, reduciendo drásticamente el coste computacional y el tamaño de los artefactos resultantes (de ahí los 0,3 GB del repositorio frente a los varios GB que ocuparía un fine-tuning completo).
 
-El ajuste fino se realiza con LoRA (Low-Rank Adaptation), técnica que congela los pesos del modelo base e inserta matrices de bajo rango entrenables en las capas de atención y/o MLP. El autor indica que la carpeta `v2/` contiene el mejor adaptador de la época 2 con `eval_loss = 0.8746`, y que los archivos de la raíz corresponden a la V1. No se especifican hiperparámetros (rango, alpha, dropout, tasa de aprendizaje), número de épocas totales, tamaño del dataset ni si hubo validación adicional. Tampoco se documenta ninguna innovación técnica más allá del propio ajuste LoRA.
+La model card indica que la versión V2 se entrenó sobre un dataset "depurado", con reducción de repetición en conversaciones multi-turno y selección de pesos mediante validación (época 2, `eval_loss = 0.8746`). No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO adicionales. Tampoco se detalla la configuración de LoRA (rango, alpha, capas objetivo). La información sobre el proceso de entrenamiento es, por tanto, muy limitada.
 
 ## Capacidades
 
-- Generación de texto y respuesta a instrucciones heredadas del modelo base Qwen2.5-3B-Instruct.
-- Asistencia en tareas de ciberseguridad y hacking ético orientadas a laboratorios docentes (según la intención declarada del autor).
-- Razonamiento multi-turno y seguimiento de conversaciones, limitado por el tamaño del modelo base (3B).
-- Soporte de tool calling y function calling heredado del modelo base (no verificado específicamente tras el ajuste LoRA).
-- Capacidades multilingües heredadas del modelo base (no documentadas para el adaptador).
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
+- Generación de texto y razonamiento conversacional heredados de Qwen2.5-3B-Instruct.
+- Especialización en contenidos de ciberseguridad y hacking ético orientados a laboratorio docente (según la model card).
+- Soporte de conversaciones multi-turno (la V2 corrige problemas de repetición detectados en la V1).
+- Capacidades del modelo base potencialmente heredadas: generación de código, matemáticas, tool calling y multilingüismo, aunque no se documentan explícitamente para este adaptador.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Apoyo a estudiantes en laboratorios de hacking ético: el adaptador puede responder preguntas sobre conceptos de ciberseguridad y guiar ejercicios prácticos en un entorno controlado, aprovechando el ajuste específico del dominio.
-- Generación de explicaciones didácticas sobre vulnerabilidades y contramedidas: útil en aulas donde se necesita un asistente conversacional con contexto de 32.768 tokens para discutir documentos largos de seguridad.
-- Prototipado de asistentes de formación internos: al ser un adaptador LoRA de 0,3 GB, se puede cargar junto al modelo base en una GPU de consumo para demos y pruebas de concepto.
-- Investigación sobre ajuste fino eficiente: sirve como caso de estudio de LoRA aplicado a un modelo de 3B para un dominio vertical, con métricas de validación publicadas (eval_loss 0,8746 en V2).
-- Integración en pipelines de documentación técnica: el modelo puede redactar borradores de guías y checklists de seguridad, siempre con revisión humana.
-- Despliegue en entornos con recursos limitados: al combinar un base de 3B con adaptadores ligeros, es viable ejecutarlo en estaciones de trabajo con GPU consumer para tareas de asistencia no críticas.
+- Docencia universitaria de hacking ético: el adaptador puede emplearse como asistente conversacional en asignaturas de ciberseguridad, respondiendo dudas sobre conceptos, herramientas y procedimientos de laboratorio dentro de un entorno controlado.
+- Prácticas guiadas en laboratorio: servir de apoyo a estudiantes que realizan ejercicios de pentesting en entornos aislados, explicando pasos y fundamentos teóricos.
+- Generación de material didáctico: producción de explicaciones, guiones de prácticas y preguntas de evaluación sobre seguridad ofensiva y defensiva.
+- Resolución de dudas sobre herramientas de seguridad: consultas sobre uso de utilidades habituales en laboratorio (escáneres, frameworks de explotación) con fines formativos.
+- Simulación de escenarios de aprendizaje: diálogos multi-turno donde el estudiante plantea situaciones y el modelo razona sobre ellas, aprovechando la mejora de la V2 en conversaciones largas.
+- Despliegue local para prácticas: gracias al tamaño reducido del modelo base (3B) y a la disponibilidad de GGUF en la V2, puede ejecutarse en hardware modesto dentro de un aula o laboratorio sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento aportado por el autor es la `eval_loss = 0.8746` del adaptador V2 en la época 2, que no es comparable directamente con métricas estándar como MMLU o HumanEval.
+No se han publicado resultados de benchmarks en la información disponible. El único dato numérico aportado por el autor es la pérdida de validación de la V2 en la época 2 (`eval_loss = 0.8746`), que no es comparable con métricas estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 3B en FP16 requiere aproximadamente 6-7 GB; en cuantización de 4 bits (GGUF/AWQ) se reduce a unos 2-3 GB. Los adaptadores LoRA añaden una sobrecarga mínima (del orden de decenas de MB a pocos cientos de MB según el rango).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues con mayor concurrencia; cualquier GPU con al menos 8 GB permite FP16 del base.
-- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más en FP16 y en tarjetas con 4-6 GB usando cuantización de 4 bits.
-- Opciones de despliegue: llama.cpp/Ollama para los builds GGUF publicados en el repositorio del mismo autor; vLLM o TGI para servir el modelo base con los adaptadores PEFT; transformers + peft para uso directo en Python.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 3B en FP16 se requieren aproximadamente 6-7 GB, y en cuantizaciones de 4 bits en torno a 2-3 GB (estimación genérica del tamaño del modelo base, no confirmada por el autor).
+- GPU recomendadas: no especificadas por el autor. Por tamaño del modelo base, cabría en GPUs consumer como RTX 3060 12 GB, RTX 4070 o RTX 4090; también en A100/H100 para despliegues multi-usuario.
+- Compatibilidad con GPU consumer: sí, previsiblemente, dado el tamaño del modelo base y la disponibilidad de GGUF en la V2.
+- Opciones de despliegue: el adaptador requiere cargarse junto al modelo base mediante PEFT (transformers + peft). La versión V2 en GGUF permite despliegue con llama.cpp u Ollama. No se documenta soporte específico para vLLM o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora | 3B (base) + LoRA | 32.768 (heredado) | no disponible | Hugging Face, 36 descargas | Adaptador de nicho para docencia en ciberseguridad |
-| Qwen/Qwen2.5-3B-Instruct | 3B | 32.768 (131.072 con YaRN) | Apache 2.0 (según el modelo base) | Hugging Face, ampliamente distribuido | Modelo base generalista, sin especialización en seguridad |
-| Mistral-7B-Instruct | 7B | 32.768 | Apache 2.0 | Hugging Face | Alternativa generalista de mayor tamaño y coste de inferencia |
-| Llama-3.2-3B-Instruct | 3B | 131.072 | Llama 3.2 Community License | Hugging Face | Competidor directo en tamaño, con contexto mayor y licencia con restricciones |
+| trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora | 3B (base) + LoRA | no disponible | Ciberseguridad docente | no disponible | Hugging Face (57 descargas) |
+| Qwen/Qwen2.5-3B-Instruct | 3B | no disponible en esta ficha | Generalista | no disponible en esta ficha | Hugging Face (modelo base) |
+| trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-v2-GGUF | 3B (base) + LoRA | no disponible | Ciberseguridad docente (V2) | no disponible | Hugging Face (versión GGUF del mismo autor) |
+
+La comparativa se limita al ecosistema del propio proyecto y su modelo base, ya que no se dispone de datos de rendimiento que permitan contrastarlo con otros adaptadores de ciberseguridad.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia, lo que impide confirmar si el uso comercial está permitido; debe consultarse al autor antes de cualquier despliegue productivo.
-- No se documentan los idiomas soportados ni la composición del dataset de entrenamiento, por lo que el comportamiento multilingüe es incierto.
-- Riesgo de alucinación inherente a un modelo de 3B: puede generar comandos, rutas o procedimientos de seguridad incorrectos o peligrosos.
-- El ajuste está orientado a laboratorios docentes; no hay evidencia de que el modelo sea seguro para uso ofensivo real ni de que respete salvaguardas robustas.
-- No se publican benchmarks estándar, por lo que no es posible comparar su calidad con alternativas de forma rigurosa.
-- El adaptador requiere cargar el modelo base Qwen2.5-3B-Instruct, lo que añade dependencia y consumo de recursos.
-- La información sobre tool calling y function calling es heredada del base y no ha sido verificada tras el ajuste.
-- Repositorio con muy poca tracción (36 descargas, 0 likes) y sin mantenimiento documentado más allá de la actualización de diciembre de 2026.
+- Documentación muy escasa: no se especifican licencia, idiomas, dataset de entrenamiento ni configuración de LoRA, lo que dificulta evaluar su idoneidad en producción.
+- Licencia no disponible: no puede confirmarse si se permite uso comercial; debe verificarse antes de cualquier despliegue profesional.
+- Riesgo de alucinación inherente a un modelo de 3B, especialmente en dominios técnicos donde la precisión es crítica.
+- Uso restringido a contextos formativos y de laboratorio: la model card lo enmarca explícitamente en docencia universitaria de hacking ético; no debe emplearse para actividades ofensivas reales sin autorización.
+- La V1 presenta problemas de repetición en conversaciones multi-turno según el propio autor; se recomienda usar la V2.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de su calidad frente a alternativas.
+- Proyecto de autor individual con bajo número de descargas: soporte y mantenimiento no garantizados.
+- Capacidades multilingües no documentadas: no puede asumirse un buen rendimiento en castellano sin evaluación previa.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora
-- Repositorio GGUF del mismo autor: https://huggingface.co/trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-v2-GGUF
+- Repositorio Hugging Face (adaptador LoRA): https://huggingface.co/trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora
+- Carpeta V2 del adaptador: https://huggingface.co/trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora/tree/main/v2
+- Versión V2 en GGUF: https://huggingface.co/trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-v2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct

@@ -2,80 +2,108 @@
 
 ## Resumen
 
-Open Photo AI Models es una colección de modelos de visión artificial en formato ONNX desarrollada por vegidio para el proyecto Open Photo AI, una alternativa open source a las populares aplicaciones de mejora fotográfica. En lugar de un único modelo monolítico, el repositorio agrupa más de una docena de modelos especializados, cada uno orientado a una tarea concreta: detección de rostros, recuperación de rostros, upscaling, ajuste de iluminación, balance de color, reducción de ruido, enfoque y eliminación de objetos. Cada modelo recibe un nombre de ciudad (Nueva York, Atenas, Tokio, París, etc.) y está basado en arquitecturas reconocidas como RetinaFace, CodeFormer, GFPGAN, SwinIR, Real-ESRGAN, IAT, Deep White-Balance, NAFNet y Restormer.
+Open Photo AI es una coleccion de modelos de vision por computador empaquetados en formato ONNX por el desarrollador vegidio, pensada para alimentar la aplicacion de escritorio Open Photo AI. No se trata de un unico modelo generativo de lenguaje, sino de un catalogo de 24 redes especializadas en tareas de mejora fotografica: eliminacion de objetos, reduccion de ruido, deteccion facial y de segmentacion, recuperacion de rostros, colorizacion, ajuste de iluminacion, balance de blancos, enfoque y reescalado.
 
-La relevancia de este proyecto radica en que ofrece un pipeline completo de mejora fotográfica con componentes intercambiables, todos convertidos a ONNX para facilitar su integración en aplicaciones multiplataforma (CPU, GPU, edge). El repositorio ocupa 10,2 GB e incluye pesos en FP32 y FP16 para la mayoría de los modelos, lo que permite equilibrar calidad y rendimiento según el hardware disponible. Aunque el proyecto está activo (última actualización en agosto de 2026), no se especifica una licencia formal en la página de Hugging Face, aunque el código fuente en GitHub se distribuye como open source.
+Cada componente reutiliza arquitecturas de referencia publicadas por equipos de investigacion (LaMa, MAT, NAFNet, Restormer, RetinaFace, Segment Anything, CodeFormer, GFPGAN, DDColor, DeOldify, IAT, Deep White-Balance, SwinIR, Real-ESRGAN y SeedVR2) y se exporta a ONNX con precisiones FP32 y FP16 (y en un caso INT8). El repositorio ocupa 18,6 GB, lo que refleja la suma de todos los pesos en sus distintas variantes de precision.
 
-## Especificaciones técnicas
+Su relevancia practica reside en la unificacion: en lugar de integrar una docena de repositorios dispares con dependencias de PyTorch y CUDA, un desarrollador obtiene un conjunto homogeneo de grafos ONNX con formas de entrada documentadas, ejecutables en CPU o GPU mediante ONNX Runtime. Es un recurso de infraestructura para pipelines de edicion fotografica mas que un modelo a evaluar de forma aislada.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Colección de modelos ONNX basados en RetinaFace, CodeFormer, GFPGAN, SwinIR, Real-ESRGAN, IAT, Deep White-Balance, NAFNet y Restormer |
-| Parametros totales | No disponible (cada modelo tiene su propio tamaño; el repositorio completo ocupa 10,2 GB) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelos de visión, sin contexto de texto) |
-| Tipos de cuantizacion | FP32 y FP16 (según modelo) |
-| Idiomas soportados | No aplica (procesamiento de imágenes) |
-| Licencia | No disponible en Hugging Face; el proyecto en GitHub es open source |
-| Formato de pesos | ONNX (safetensors no se utiliza) |
+| Arquitectura | Coleccion heterogenea: CNN (LaMa, MAT, NAFNet, Restormer, RetinaFace/ResNet34), transformer (SwinIR, IAT, CIT-EC), VAE+DiT (SeedVR2), Segment Anything |
+| Parametros totales | no disponible (varia por submodelo; el repo suma 18,6 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelos de vision, no de texto) |
+| Tipos de cuantizacion | FP32, FP16; INT8 solo en Osaka (SeedVR2) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | no disponible |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-Cada modelo del repositorio es una conversión a ONNX de una arquitectura ya publicada y entrenada por terceros. Por ejemplo, el modelo de detección de rostros "Nueva York" se basa en RetinaFace con backbone ResNet34 y entrada fija de 640x640 píxeles; los modelos de recuperación de rostros "Atenas" y "Santorini" provienen de CodeFormer y GFPGAN respectivamente, ambos con entrada de 512x512. Los modelos de upscaling "Tokio", "Kioto" y "Saitama" usan SwinIR y Real-ESRGAN (versión general y anime). El ajuste de iluminación "París" se basa en el Illumination Adaptive Transformer (IAT) y el balance de color "Río" en Deep White-Balance, ambos con formas dinámicas de entrada. Para denoising y enfoque se emplean NAFNet y Restormer en varias variantes (SIDD, GoPro, Real Denoise, Derain, Focus Deblur, Motion Deblur).
+El repositorio no entrena modelos propios: redistribuye pesos preentrenados de terceros convertidos a ONNX. Las arquitecturas subyacentes abarcan varios paradigmas. Para inpainting y eliminacion de objetos se usan LaMa (Dubai) y MAT (Abu Dhabi), ambos con entrada fija de 512x512. La reduccion de ruido y el enfoque recurren a NAFNet y Restormer (Stockholm, Gothenburg, Malmo, Moscow, St. Petersburg, Novgorod), con parches de 256x256. La deteccion facial emplea RetinaFace con backbone ResNet34 (New York, 640x640), y la segmentacion usa Segment Anything (Los Angeles, forma dinamica).
 
-No se proporcionan detalles sobre el proceso de entrenamiento original de estos modelos base, ni sobre los datos utilizados. La contribución del autor consiste en la adaptación, conversión a ONNX y empaquetado para su uso directo en la aplicación Open Photo AI. La mayoría de los modelos tienen formas de entrada fijas (256x256 o 512x512), lo que simplifica la inferencia pero limita la flexibilidad para imágenes de tamaño arbitrario.
+La recuperacion de rostros se apoya en CodeFormer (Athens) y GFPGAN (Santorini), ambos a 512x512. La colorizacion combina dos variantes de DDColor (Delhi natural, Mumbai artistico) y DeOldify (Jaipur, 560x560). El ajuste de iluminacion usa IAT (Paris) y CIT-EC (Lyon) a 1024x1024, el balance de blancos usa Deep White-Balance y Mixed-Illuminant WB (Rio, Sao Paulo) a 656x656, y el reescalado usa SwinIR (Tokyo), Real-ESRGAN general y anime (Kyoto, Saitama) y SeedVR2 (Osaka, DiT a 960x960 con VAE dinamico). No se documentan en la model card los datasets de entrenamiento originales, el numero de pasos ni si hubo ajuste fino; esa informacion corresponderia a los repositorios de origen de cada arquitectura.
 
 ## Capacidades
 
-- Detección de rostros: localización de caras en imágenes mediante RetinaFace (modelo "Nueva York").
-- Recuperación de rostros: restauración de rostros degradados o de baja resolución usando CodeFormer ("Atenas") y GFPGAN ("Santorini").
-- Upscaling de imágenes: aumento de resolución con SwinIR ("Tokio") y Real-ESRGAN en versiones general ("Kioto") y anime ("Saitama").
-- Ajuste de iluminación: corrección de exposición y mejora de condiciones de luz mediante el Illumination Adaptive Transformer ("París").
-- Balance de color: corrección automática de dominancia de color con Deep White-Balance ("Río").
-- Reducción de ruido: eliminación de ruido en imágenes usando NAFNet ("Estocolmo") y Restormer en modo Real Denoise ("Gotemburgo") y Derain ("Malmö").
-- Enfoque y deblurring: corrección de desenfoque con Restormer Focus Deblur ("Moscú"), NAFNet GoPro ("San Petersburgo") y Restormer Motion Deblur ("Nóvgorod").
-- Eliminación de objetos: prevista pero aún no disponible (modelo "Dubái" en desarrollo).
+- Eliminacion de objetos en imagen (inpainting) con mascara, mediante Dubai (LaMa) y Abu Dhabi (MAT).
+- Reduccion de ruido en fotografias reales y eliminacion de lluvia (Gothenburg, Malmo, Stockholm).
+- Deteccion de rostros con cajas y puntos faciales (New York, RetinaFace).
+- Segmentacion de objetos con prompt, de forma dinamica (Los Angeles, Segment Anything).
+- Restauracion de rostros degradados o de baja resolucion (Athens, Santorini).
+- Colorizacion de fotografias en blanco y negro, en estilo natural o artistico (Delhi, Mumbai, Jaipur).
+- Ajuste de iluminacion en escenas mal expuestas (Paris, Lyon).
+- Correccion de balance de blancos, incluida la estimacion con iluminantes mixtos (Rio, Sao Paulo).
+- Enfoque y deblurring de desenfoque de movimiento y de foco (Moscow, St. Petersburg, Novgorod).
+- Superresolucion y reescalado, con variante para anime (Tokyo, Kyoto, Saitama, Osaka).
+- Ejecucion via ONNX Runtime en CPU o GPU; no requiere PyTorch en produccion.
+- No soporta tool calling, agentes, texto, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas: el flujo combinado de detección de rostros (Nueva York), recuperación de rostros (Atenas o Santorini) y upscaling (Tokio o Kioto) permite recuperar retratos antiguos dañados, mejorando la nitidez y corrigiendo imperfecciones.
-- Mejora de retratos para redes sociales: usando los modelos de recuperación de rostros y ajuste de iluminación, se pueden obtener retratos más atractivos sin necesidad de edición manual, ideal para aplicaciones móviles de fotografía.
-- Upscaling de imágenes para impresión: el modelo Tokio (SwinIR) puede ampliar imágenes de baja resolución a tamaños aptos para impresión en gran formato, manteniendo detalles y evitando artefactos típicos de interpolación.
-- Corrección de iluminación en fotografía de interiores: el modelo París (IAT) ajusta automáticamente la exposición en fotos subexpuestas o sobreexpuestas, útil en aplicaciones de edición masiva de catálogos.
-- Limpieza de ruido en imágenes con poca luz: los modelos Estocolmo (NAFNet) y Gotemburgo (Restormer) reducen el ruido digital en fotos tomadas con ISO alto, mejorando la calidad sin perder textura.
-- Deblurring de fotos movidas: los modelos Moscú y Nóvgorod (Restormer) corrigen el desenfoque por movimiento o enfoque incorrecto, útil en fotografía de eventos o deportes.
-- Procesamiento de imágenes anime: el modelo Saitama (Real-ESRGAN Anime) está optimizado para upscaling de ilustraciones y arte anime, permitiendo mejorar la resolución de imágenes generadas por IA o escaneadas.
+- Aplicacion de escritorio de retoque fotografico: el conjunto cubre el flujo completo de un editor (detectar rostro, restaurarlo, eliminar ruido, ajustar luz y balance, reescalar), por lo que un desarrollador puede integrar todo el pipeline con un unico runtime ONNX.
+- Restauracion de fotografia antigua o familiar: combinando Jaipur o Delhi (colorizacion) con Athens o Santorini (recuperacion facial) y Kyoto (superresolucion) se obtiene un flujo de digitalizacion mejorada sin dependencias de Python pesadas.
+- Eliminacion de objetos no deseados en fotos de producto: Dubai o Abu Dhabi permiten borrar elementos con una mascara de 512x512, adecuado para catalogos de e-commerce que necesitan fondos limpios.
+- Limpieza de imagenes de vigilancia o movil: Gothenburg y Malmo reducen ruido y lluvia en capturas nocturnas, y New York localiza rostros para anonimizacion posterior.
+- Preprocesado para otros modelos de vision: Los Angeles (Segment Anything) genera mascaras que alimentan etapas posteriores de segmentacion semantica o recorte automatico en herramientas de diseno.
+- Mejora de fotogramas de video o animacion: Saitama (Real-ESRGAN anime) y Osaka (SeedVR2) permiten reescalar contenido de animacion o video de baja resolucion en lotes por frames.
+- Correccion automatica de exposicion en apps moviles: Paris y Lyon ajustan iluminacion a 1024x1024, y Rio y Sao Paulo corrigen dominantes de color, integrables en un servicio de subida de imagenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas comparativas (PSNR, SSIM, LPIPS) ni evaluaciones de rendimiento en hardware específico. Se recomienda consultar las publicaciones originales de cada arquitectura base (RetinaFace, CodeFormer, GFPGAN, SwinIR, Real-ESRGAN, etc.) para conocer su rendimiento académico.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas PSNR, SSIM ni LPIPS para ningun submodelo, ni comparaciones cuantitativas con las implementaciones originales en PyTorch.
 
 ## Requisitos de hardware
 
-- Al ser modelos ONNX, pueden ejecutarse tanto en CPU como en GPU mediante ONNX Runtime, TensorRT o ejecutores similares.
-- El tamaño del repositorio completo es de 10,2 GB, pero cada modelo individual es mucho más pequeño; los modelos de 256x256 con FP16 pueden caber en GPUs con 2-4 GB de VRAM.
-- Para el modelo de detección de rostros (RetinaFace 640x640) se estima un uso de memoria inferior a 1 GB en FP32.
-- Los modelos de recuperación de rostros (CodeFormer, GFPGAN) y upscaling (SwinIR, Real-ESRGAN) requieren más memoria; se recomienda al menos 4 GB de VRAM para FP16 y 6-8 GB para FP32.
-- Los modelos con formas dinámicas (París, Río) se adaptan al tamaño de entrada, por lo que el consumo de memoria depende de la resolución de la imagen.
-- Opciones de despliegue: integración directa en aplicaciones Python con ONNX Runtime, o mediante el proyecto Open Photo AI (disponible en GitHub) que ya gestiona la carga y ejecución de todos los modelos.
-- Para uso en producción con alta demanda, se puede servir cada modelo como microservicio con ONNX Runtime Server o FastAPI, aprovechando aceleración por GPU si está disponible.
+- VRAM estimada: no disponible de forma agregada; depende del submodelo cargado. Los modelos de 256x256 (NAFNet, Restormer) son ligeros y caben holgadamente en GPUs de 4-8 GB; los de 1024x1024 (IAT, CIT-EC) y el DiT de 960x960 (SeedVR2) requieren mas memoria, especialmente en FP32.
+- El repositorio completo ocupa 18,6 GB en disco, pero en ejecucion solo se carga el submodelo necesario.
+- GPU recomendadas: cualquier GPU compatible con ONNX Runtime (CUDA o DirectML); para los modelos grandes se recomienda al menos 8-12 GB de VRAM.
+- Cabe en GPU de consumo: si, los submodelos de 256x256 y 512x512 caben en tarjetas como RTX 3060, RTX 4060 o superiores; los de 1024x1024 pueden requerir FP16 o 12 GB o mas.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML, CoreML), con integracion en aplicaciones de escritorio; no aplica vLLM, llama.cpp ni TGI, que son para modelos de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa directa con otros repositorios de modelos de mejora fotográfica en formato ONNX. El proyecto Open Photo AI se posiciona como una alternativa open source a aplicaciones comerciales como Adobe Lightroom o Topaz Photo AI, pero no existe un benchmark público que compare su rendimiento con estas herramientas. Como referencia, las arquitecturas base (Real-ESRGAN, CodeFormer, SwinIR) son ampliamente utilizadas en la comunidad y sus resultados están documentados en sus respectivas publicaciones. No se incluye una tabla comparativa por falta de datos.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Open Photo AI (vegidio) | Coleccion ONNX de mejora fotografica | no disponible | no aplica | no disponible | Hugging Face, repo de 18,6 GB |
+| Real-ESRGAN (xinntao) | Superresolucion | no disponible | no aplica | BSD-3-Clause (segun repo original) | GitHub, pesos PyTorch |
+| GFPGAN (TencentARC) | Restauracion facial | no disponible | no aplica | Apache-2.0 (segun repo original) | GitHub, pesos PyTorch |
+| CodeFormer (sczhou) | Restauracion facial | no disponible | no aplica | S-Lab License (segun repo original) | GitHub, pesos PyTorch |
+
+La ventaja de Open Photo AI frente a estas alternativas es la unificacion en ONNX y la cobertura de tareas; la desventaja es que no aporta pesos nuevos ni mejoras de calidad, sino una conversion de los originales.
 
 ## Limitaciones y advertencias
 
-- Cada modelo está especializado en una tarea concreta; no existe un modelo único que realice todas las mejoras, por lo que se requiere encadenar varios modelos para un flujo completo.
-- Las formas de entrada fijas (256x256, 512x512, 640x640) obligan a redimensionar las imágenes antes de la inferencia, lo que puede degradar la calidad si la imagen original tiene una relación de aspecto muy distinta.
-- No se especifica la licencia de los pesos en Hugging Face; aunque el proyecto es open source, conviene revisar las licencias de las arquitecturas base (por ejemplo, CodeFormer y GFPGAN tienen restricciones de uso no comercial en algunos casos).
-- El modelo de eliminación de objetos (Dubái) aún no está disponible, por lo que esa funcionalidad no puede utilizarse.
-- Al ser conversiones a ONNX, puede haber pequeñas diferencias de precisión respecto a los modelos originales en PyTorch, especialmente en FP16.
-- No se han publicado evaluaciones de sesgos o comportamientos no deseados en los modelos de detección de rostros; como ocurre con la mayoría de detectores, pueden fallar en rostros con oclusiones, ángulos extremos o condiciones de luz adversas.
-- El repositorio no incluye documentación sobre el proceso de entrenamiento de los modelos base, por lo que no es posible auditar los datos utilizados ni conocer posibles sesgos.
+- No es un modelo de lenguaje: no procesa texto, no responde preguntas ni soporta agentes.
+- La licencia no esta declarada en la model card; antes de uso comercial hay que verificar la licencia de cada arquitectura de origen (algunas, como CodeFormer con S-Lab License, imponen restricciones).
+- Los pesos son conversiones a ONNX de modelos de terceros; los posibles sesgos son los de los datasets originales (por ejemplo, sesgos demograficos en deteccion facial o en colorizacion historica).
+- Riesgo de artefactos y alucinacion visual: la colorizacion y la restauracion facial pueden inventar detalles no presentes en la imagen original.
+- Formas de entrada fijas en la mayoria de submodelos (256x256, 512x512, 640x640, 1024x1024), lo que obliga a redimensionar o dividir la imagen en parches.
+- Sin documentacion sobre versiones de ONNX Runtime probadas, precision numerica exacta ni tiempos de inferencia medidos.
+- Repositorio con 0 descargas y 3 likes: no hay evidencia de uso en produccion ni validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: [vegidio/open-photo-ai](https://huggingface.co/vegidio/open-photo-ai)
-- Proyecto Open Photo AI en GitHub: [vegidio/open-photo-ai](https://github.com/vegidio/open-photo-ai)
-- Página de tendencias de GitHub (referencia): [ghtrending.com/project/vegidio/open-photo-ai](https://www.ghtrending.com/project/vegidio/open-photo-ai)
+- Repositorio Hugging Face: https://huggingface.co/vegidio/open-photo-ai
+- Repositorio GitHub de la aplicacion: https://github.com/vegidio/open-photo-ai
+- LaMa: https://github.com/advimman/lama
+- MAT: https://github.com/fenglinglwb/MAT
+- NAFNet: https://github.com/megvii-research/NAFNet
+- Restormer: https://github.com/swz30/Restormer
+- RetinaFace (PyTorch): https://github.com/yakhyo/retinaface-pytorch
+- Segment Anything: https://github.com/facebookresearch/segment-anything
+- CodeFormer: https://github.com/sczhou/CodeFormer
+- GFPGAN: https://github.com/TencentARC/GFPGAN
+- DDColor: https://github.com/p1sangmas/re-DDColor
+- DeOldify: https://github.com/jantic/DeOldify
+- IAT: https://github.com/cuiziteng/Illumination-Adaptive-Transformer
+- CIT-EC: https://github.com/rebeccaeexu/CIT-EC
+- Deep White-Balance: https://github.com/mahmoudnafifi/Deep_White_Balance
+- Mixed-Illuminant WB: https://github.com/mahmoudnafifi/mixedillWB
+- SwinIR: https://github.com/JingyunLiang/SwinIR
+- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
+- SeedVR2: https://github.com/ByteDance-Seed/SeedVR

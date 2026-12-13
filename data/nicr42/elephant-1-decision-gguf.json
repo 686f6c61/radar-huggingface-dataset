@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "NiCr42/elephant-1-decision-GGUF",
+  "slug": "nicr42-elephant-1-decision-gguf",
+  "author": "NiCr42",
+  "url": "https://huggingface.co/NiCr42/elephant-1-decision-GGUF",
+  "created_at": "2026-12-12T19:56:14.000Z",
+  "updated_at": "2026-12-12T19:56:25.000Z",
+  "license": "mit-and-apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "decision-model",
+    "system-one",
+    "llama-cpp",
+    "vision",
+    "text-classification",
+    "en",
+    "base_model:baselabs/elephant-1",
+    "base_model:quantized:baselabs/elephant-1",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8953803264,
+  "parameters_human": "8.95B",
+  "storage_bytes": 6253341408,
+  "storage_human": "6.3 GB",
+  "context_length": 262144,
+  "base_model": "baselabs/elephant-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

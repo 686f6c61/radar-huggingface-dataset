@@ -2,95 +2,98 @@
 
 ## Resumen
 
-Serigy · Banking77 PT-BR es un conjunto de pesos de un comité de clasificación de intenciones bancarias en portugués, desarrollado por wendellperbar. No es un modelo de lenguaje generativo, sino un sistema de cabezas de clasificación entrenadas sobre las representaciones de un LLM congelado, maritaca-ai/S5-nano (4,7 B de parámetros). El modelo lee el mensaje del cliente una sola vez y responde tres preguntas tipadas: el asunto (una de cinco categorías), la urgencia (índice de 0 a 3) y si existe un incidente a resolver (verdadero/falso). Cada respuesta incluye `confidence` y `uncertainty`.
+Serigy Banking77 PT-BR es un conjunto de pesos (un comité de cinco cabezas de clasificación) pensado para el triaje de mensajes de clientes bancarios en portugués de Brasil. Lo desarrolla wendellperbar y se apoya en un LLM congelado, maritaca-ai/S5-nano, como extractor de características: el texto se lee una sola vez y cada cabeza responde preguntas tipadas que el integrador formula libremente (elección entre opciones, índice en una escala ordenada y verdadero/falso), devolviendo confianza y una medida de incertidumbre entre cabezas.
 
-La propuesta técnica es un patrón de "LLM congelado más cabezas ligeras": el S5-nano no se entrena ni se redistribuye, y solo se publican cinco heads de aproximadamente 1,15 M de parámetros cada una (unos 23 MB en total). El repositorio contiene los pesos safetensors, un manifiesto `comite.json` y un notebook de inicio rápido, pero no incluye código de inferencia: el uso se realiza a través de la SDK `serigy` (PyPI), que descarga el LLM base y un encoder MiniLM multilingüe desde sus repositorios originales con revisión fijada.
+El modelo no es un LLM completo ni redistribuye el modelo base: el repositorio contiene unos 23 MB de pesos entrenados (cinco ficheros safetensors de aproximadamente 1,15 M de parámetros cada uno) más un manifiesto y utilidades de uso. La inferencia se realiza a través de la SDK serigy, que descarga el S5-nano (4,7 B de parámetros, unos 9,3 GB en bf16) y un encoder MiniLM multilingüe desde sus repositorios originales.
 
-Es relevante para equipos que necesitan triaje determinista y calibrado de mensajes de atención al cliente en portugués sin desplegar un LLM generativo completo para la tarea final. La licencia Apache 2.0 y el tamaño reducido de los pesos publicados facilitan la integración, aunque la dependencia del S5-nano (9,3 GB en bf16) condiciona los requisitos de hardware.
+Su relevancia práctica está en el enfoque: en lugar de un clasificador cerrado de 77 intenciones, ofrece primitivas tipadas con calibración de confianza y un modo de escape explícito, lo que permite adaptar las preguntas al flujo real de atención al cliente sin reentrenar. Está entrenado sobre c2d-usp/banking77-pt-br y se publica con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LLM congelado (S5-nano) como encoder de lectura única más cinco cabezas de clasificación entrenadas (comité de seeds 42–46) |
-| Parametros totales | ~23 MB de pesos entrenados publicados (5 heads de ~1,15 M de parámetros cada una); el LLM base S5-nano tiene 4,7 B de parámetros en el checkpoint |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; se recomienda bf16 (~9,3 GB) o backend MLX; fp32 en CPU requiere ~19 GB |
-| Idiomas soportados | portugués (pt) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`membro_{0..4}.safetensors`) más JSON de configuración y `comite.json` |
+| Arquitectura | Comité de cinco cabezas de clasificación sobre LLM congelado (S5-nano) con encoder MiniLM multilingüe; paradigma "system-one" con lectura única del texto |
+| Parametros totales | Aproximadamente 1,15 M por cabeza, cinco cabezas (unos 5,75 M en pesos entrenados); el modelo base S5-nano tiene 4,7 B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible para las cabezas; el modelo base se usa en bf16 o mediante backend MLX (fp32 en CPU, unos 19 GB) |
+| Idiomas soportados | Portugués (pt) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (membro_0..4.safetensors) más comite.json y ficheros .json auxiliares |
 
 ## Arquitectura y entrenamiento
 
-El sistema se apoya en el LLM S5-nano de Maritaca AI como lector congelado: el texto se procesa una sola vez y las cinco heads del comité operan sobre esa representación. Cada head se entrenó con una semilla distinta (42 a 46), lo que permite estimar la incertidumbre por desacuerdo entre miembros. Las tres primitivas de respuesta son `Escolha` (clasificación entre cinco asuntos: tarjeta, movimiento de dinero, cobro de tasas, recarga de saldo y cuenta/acceso), `Indice` (urgencia de 0 a 3, con valor esperado Σ k·P(k)) y `Verdadero` (probabilidad de incidente). El manifiesto `comite.json` incluye temperaturas de calibración y cuantiles de referencia para la incertidumbre.
+El sistema combina un LLM congelado (S5-nano) que actúa como lector del mensaje y cinco cabezas ligeras entrenadas con semillas 42 a 46, cada una de aproximadamente 1,15 M de parámetros. El texto se procesa una sola vez y las cabezas responden a preguntas tipadas: `Escolha` (elección entre 2 y 6 opciones con claves y descripciones libres), `Indice` (posición en una escala ordenada, calculada como suma de k por su probabilidad) y `Verdadeiro` (probabilidad de que una proposición sea cierta). Cada respuesta incluye `confidence` para la decisión y `uncertainty` para medir el acuerdo entre cabezas.
 
-El entrenamiento se realizó sobre el dataset c2d-usp/banking77-pt-br, una traducción al portugués de BANKING77. Las heads aprendieron exclusivamente las tres preguntas definidas con sus criterios literales, sin banco de paráfrasis, por lo que el autor advierte que preguntas nuevas no han sido validadas en este dominio. El etiquetado de `Verdadeiro` usa tres valores derivados de la intención original: 1 para incidentes claros, 0 para dudas de rutina y 0,5 para intenciones ambiguas. No se documentan en la información disponible detalles sobre volumen de tokens, composición exacta del dataset ni uso de RLHF o DPO.
+El entrenamiento parte de tres preguntas originales (asunto, urgencia y si es solo una duda) y de un banco de paráfrasis con claves, descripciones variadas, polaridad invertida y opción de escape. El manifiesto comite.json incluye temperaturas y cuantiles de referencia de la incertidumbre. El modelo base no se redistribuye: la SDK lo descarga con revisión fijada. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de intención bancaria en portugués en cinco categorías de asunto.
-- Estimación de urgencia en una escala ordinal de 0 (rutina) a 3 (riesgo de fraude o pérdida).
-- Detección de incidentes con salida probabilística y umbrales de evaluación definidos.
-- Calibración de confianza por respuesta (`confidence`) y medida de desacuerdo entre heads (`uncertainty`).
-- Lectura única del texto con coste marginal casi nulo por pregunta adicional.
-- Salida serializable a JSON público mediante `as_public_dict()`.
-- Ejecución en CLI y vía SDK con backends torch (CUDA, MPS, CPU) y MLX para Apple Silicon.
-- No soporta tool calling, agentes, visión, audio ni generación de texto libre: es un clasificador, no un modelo generativo.
+- Clasificación de intención bancaria en portugués mediante preguntas tipadas configurables por el usuario.
+- Elección entre categorías (`Escolha`) con claves y descripciones libres, incluyendo opción de escape `nenhuma_das_anteriores`.
+- Estimación de urgencia o prioridad en escalas ordenadas (`Indice`) de cuatro niveles.
+- Respuestas booleanas (`Verdadeiro`) para proposiciones como si el cliente solo plantea una duda.
+- Calibración de confianza por respuesta y medida de incertidumbre basada en la concordancia entre las cinco cabezas.
+- Lectura única del texto por el LLM congelado, de modo que preguntas adicionales sobre el mismo mensaje tienen coste marginal bajo.
+- Triaje sobre cinco áreas conocidas: tarjeta, transferencias y pagos, tasas y cobros, recarga y saldo, cuenta y registro.
+- Soporte de backend torch (CUDA, MPS, CPU) y backend MLX opcional para GPU de Apple Silicon.
+- No dispone de tool calling, capacidades de agente, visión ni audio según la información disponible.
 
 ## Casos de uso
 
-- Triaje automático de tickets de banca: el modelo clasifica el asunto y la urgencia de cada mensaje entrante, lo que permite enrutar al equipo adecuado y priorizar fraudes o pérdidas por delante de consultas de rutina.
-- Detección de fraude en primera línea: la categoría de urgencia 3 y la probabilidad de incidente permiten marcar mensajes sobre tarjeta o teléfono robados y transacciones no reconocidas para revisión inmediata.
-- Enrutamiento a agentes humanos con contexto: la salida tipada (`escolha`, `indice`, `verdadeiro`) más `confidence` y `uncertainty` permite derivar a un humano los casos con heads en desacuerdo, sin necesidad de un LLM generativo en el bucle.
-- Monitorización de colas de soporte: el índice de urgencia agregado por franja horaria sirve para dimensionar turnos y detectar picos de incidentes operativos.
-- Clasificación por lotes de históricos de conversaciones: al leer el texto una sola vez y responder tres preguntas casi gratis, resulta adecuado para etiquetar grandes volúmenes de mensajes ya archivados.
-- Filtro previo en pipelines de atención automatizada: descarta o prioriza mensajes antes de pasarlos a un sistema generativo más costoso, reduciendo el gasto computacional en la capa de respuesta.
-- Evaluación de calidad de traducciones de datasets: al estar entrenado sobre una traducción de BANKING77, sirve como sonda de si las intenciones originales se preservan en portugués.
+- Triaje de bandeja de entrada bancaria: cada mensaje entrante se clasifica con `Escolha` en tarjeta, pagos, cobros, recarga o cuenta, y se enruta a la cola correspondiente; la lectura única del S5-nano permite procesar lotes con coste controlado.
+- Priorización de tickets: con `Indice` se asigna urgencia en cuatro niveles (duda de rutina, solicitud sin perjuicio, cliente bloqueado o importe erróneo, posible fraude o pérdida) y se ordena la cola de atención.
+- Detección de fraude preliminar: la combinación de la categoría de tarjeta y el nivel máximo de urgencia permite marcar mensajes que mencionan compras no reconocidas o robo de tarjeta para revisión humana inmediata.
+- Filtrado de consultas simples: `Verdadeiro` responde si el cliente solo plantea una duda, lo que permite desviar esas consultas a respuestas automáticas o a base de conocimiento sin intervención de un agente.
+- Enrutado con escape controlado: al incluir `nenhuma_das_anteriores`, los mensajes sobre préstamos o inversiones, fuera de las cinco áreas conocidas, se derivan a un flujo genérico en lugar de forzar una categoría incorrecta.
+- Adaptación a la taxonomía propia del banco: el integrador renombra, agrupa o reduce las opciones sin reentrenar, usando descripciones cortas y concretas para mantener la precisión.
+- Señalización para revisión humana: los casos con `uncertainty` alta (cabezas en desacuerdo) se escalan a un agente, lo que reduce el riesgo de clasificaciones erróneas en producción.
+- Prototipado rápido en notebooks: el quick start incluido permite probar preguntas libres sobre mensajes reales antes de integrar el modelo en un servicio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona un scorecard en la carpeta `figuras/` y una comparación con el modelo "Jev", así como que la variante multi-LLM está "1 punto por delante en `escolha` e `indice`, dentro del IC95 de este modelo", pero no se incluyen cifras concretas en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card menciona scorecards en la carpeta `figuras/` (preguntas libres y originales, y comparación con el Jev) y una versión multi-LLM con precisión similar dentro del intervalo de confianza del 95 %, pero no se incluyen cifras numéricas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~9,3 GB en bf16 para el S5-nano (valor recomendado en GPU); ~19 GB en fp32 sobre CPU.
-- Los pesos del comité publicados ocupan ~23 MB, pero el LLM base se descarga en la primera ejecución desde su repositorio original.
-- GPU recomendadas: no se especifican modelos concretos; el backend torch selecciona CUDA, MPS o CPU automáticamente.
-- En GPU de consumo: no confirmado para modelos concretos; 9,3 GB en bf16 queda por encima de tarjetas de 8 GB, por lo que una RTX 4090 (24 GB) o similar sería suficiente según el tamaño indicado, aunque el autor no lo certifica.
-- Apple Silicon: backend MLX opcional (`pip install "serigy[mlx]>=0.5"`).
-- Opciones de despliegue: SDK `serigy` (torch o MLX) y CLI `serigy`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Pesos entrenados: unos 23 MB en disco; el grueso del coste está en el modelo base.
+- Modelo base S5-nano: 4,7 B de parámetros; en bf16 ocupa unos 9,3 GB de memoria (valor por defecto en GPU) y en fp32 en CPU unos 19 GB.
+- Encoder MiniLM multilingüe adicional, descargado por la SDK en la primera ejecución.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible; el backend torch selecciona CUDA, MPS o CPU automáticamente.
+- En GPU de consumo: no se confirma compatibilidad con tarjetas concretas; los 9,3 GB en bf16 sugieren que encaja en GPUs con al menos 12 GB de VRAM, pero este dato no está confirmado por el autor.
+- Despliegue: SDK serigy (`pip install "serigy>=0.5"`), con extra `serigy[mlx]` para GPU de Mac con Apple Silicon. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| serigy-banking77-ptbr | Comité sobre LLM congelado (S5-nano) | ~23 MB publicados; base de 4,7 B | no disponible | apache-2.0 | 5 heads, 9,3 GB de sensores |
-| serigy-banking77-ptbr-multi | Comité multi-LLM | ~21 GB de sensores | no disponible | no disponible | 1 punto por delante en `escolha` e `indice` según el autor, dentro del IC95 |
-| Clasificador BANKING77 estándar (p. ej. fine-tuning de BERT) | Transformer encoder fine-tuned | no disponible | no disponible | variable | No se dispone de datos comparativos en la información proporcionada |
+| Serigy Banking77 PT-BR | 5 cabezas de ~1,15 M sobre S5-nano (4,7 B) | No disponible | Preguntas tipadas con calibración e incertidumbre | Apache 2.0 | Hugging Face, vía SDK serigy |
+| Serigy Banking77 PT-BR multi | 3 LLMs congelados, sensores de ~21 GB | No disponible | Igual, con tres LLMs; precisión similar dentro del IC95 | No disponible | Hugging Face |
+| Clasificadores BERT de intenciones | Típicamente 100-300 M | 512 tokens habituales | Clasificación cerrada de etiquetas fijas | Variable | Amplia |
 
-No se dispone de información suficiente para comparar con alternativas de la misma categoría en parámetros, contexto y rendimiento.
+La información disponible no permite comparar con alternativas de la misma categoría en términos de rendimiento numérico.
 
 ## Limitaciones y advertencias
 
-- El modelo solo ha sido entrenado con las tres preguntas literales documentadas; preguntas nuevas o parafraseadas no han sido probadas en este dominio.
-- No es un modelo generativo: no produce texto libre, no soporta tool calling ni razonamiento multi-paso.
-- Dependencia obligatoria del S5-nano (9,3 GB en bf16) y del encoder MiniLM multilingüe, descargados en la primera ejecución; el repositorio no los redistribuye.
-- El repositorio no incluye código de inferencia: el uso requiere la SDK `serigy` (versión >= 0.5).
-- El atajo `predict` y el CLI sin `--json` ejecutan las preguntas del modelo de fake news, no las de este modelo; es necesario usar `system_one` con las tres preguntas.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea en mensajes ambiguos o fuera de dominio; la `uncertainty` debe usarse para derivar esos casos.
-- El etiquetado de incidentes incluye una clase ambigua (0,5) con umbrales de evaluación específicos; un uso con umbral distinto puede cambiar el comportamiento observado.
-- Solo portugués; no se documenta cobertura multilingüe.
-- Licencia Apache 2.0 permite uso comercial, pero las licencias del S5-nano y del encoder MiniLM deben verificarse por separado al descargarse de sus repositorios originales.
-- No hay datos publicados de latencia ni throughput, lo que dificulta dimensionar un despliegue en producción.
+- Solo reconoce cinco áreas de asunto (tarjeta, transferencias y pagos, tasas y cobros, recarga y saldo, cuenta y registro); temas como préstamos o inversiones no se identifican y deben canalizarse mediante la opción de escape.
+- Claves y descripciones muy distintas de las del entrenamiento cuestan algunos puntos de precisión, según la propia model card.
+- Niveles del `Indice` con un sentido distinto al aprendido (por ejemplo, "hoy"/"ahora") cuestan entre 12 y 15 puntos.
+- Con nombres de escape que el modelo no ha visto, como `outros`, elige la opción de escape con menos frecuencia que con `nenhuma_das_anteriores`.
+- El repositorio no contiene código de inferencia: el uso depende de la SDK serigy y de la descarga del modelo base y del encoder desde sus repositorios originales.
+- El modelo base S5-nano requiere unos 9,3 GB en bf16 o unos 19 GB en fp32 en CPU, lo que limita el despliegue en entornos con poca memoria.
+- No se han publicado cifras de benchmarks ni datos sobre sesgos en la información disponible; la incertidumbre entre cabezas debe usarse como señal de escalado a revisión humana.
+- Idioma limitado al portugués; no se documenta soporte multilingüe.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base S5-nano y del encoder MiniLM, que se descargan por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wendellperbar/serigy-banking77-ptbr
-- Variante multi-LLM: https://huggingface.co/wendellperbar/serigy-banking77-ptbr-multi
+- Versión multi-LLM: https://huggingface.co/wendellperbar/serigy-banking77-ptbr-multi
 - Modelo base S5-nano: https://huggingface.co/maritaca-ai/S5-nano
 - Encoder MiniLM multilingüe: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
-- Dataset BANKING77 PT-BR: https://huggingface.co/datasets/c2d-usp/banking77-pt-br
-- SDK en PyPI: https://pypi.org/project/serigy/
+- Dataset Banking77 PT-BR: https://huggingface.co/datasets/c2d-usp/banking77-pt-br
+- SDK serigy en PyPI: https://pypi.org/project/serigy/
 - Notebook de inicio rápido: https://huggingface.co/wendellperbar/serigy-banking77-ptbr/blob/main/notebook_quick_start_with_Serigy.ipynb

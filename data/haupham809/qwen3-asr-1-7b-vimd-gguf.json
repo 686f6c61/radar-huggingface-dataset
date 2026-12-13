@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "haupham809/qwen3-asr-1.7b-vimd-GGUF",
+  "slug": "haupham809-qwen3-asr-1-7b-vimd-gguf",
+  "author": "haupham809",
+  "url": "https://huggingface.co/haupham809/qwen3-asr-1.7b-vimd-GGUF",
+  "created_at": "2026-12-13T03:29:49.000Z",
+  "updated_at": "2026-12-13T03:33:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "llama.cpp",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "qwen3-asr",
+    "speech-recognition",
+    "vietnamese",
+    "automatic-speech-recognition",
+    "vi",
+    "base_model:duclvQ/qwen3-asr-1.7b-vimd-full",
+    "base_model:quantized:duclvQ/qwen3-asr-1.7b-vimd-full",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 1613584928,
+  "storage_human": "1.6 GB",
+  "context_length": 65536,
+  "base_model": "duclvQ/qwen3-asr-1.7b-vimd-full",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

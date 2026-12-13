@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Colibri-2B (identificador de checkpoint R03-C2) es un adaptador PEFT de tipo LoRA sobre el backbone Qwen/Qwen3.5-2B, publicado por el autor betitanx. No es un modelo generativo de propósito general: es un modelo de decisión entrenado con el framework Halo para la competición White Circle. Su función es recibir un estado, una instrucción y un conjunto de opciones nombradas, y devolver una distribución de probabilidad sobre esas opciones puntuando los marcadores de vocabulario asociados a cada una.
+Colibri-2B es un adaptador LoRA desarrollado por Artinos sobre el modelo base Qwen3.5-2B de Qwen Team. No es un modelo generativo de propósito general: es un modelo de decisión que recibe un estado, una instrucción y un conjunto de opciones nombradas, y puntúa los marcadores de vocabulario asignados a cada opción para seleccionar la más adecuada. Está entrenado para tareas de decisión estructurada como selección de intención, elección de herramienta, lectura comprensiva, inferencia y detección de peticiones fuera de alcance.
 
-El modelo parte de un transformer denso de aproximadamente 2.000 millones de parámetros (Qwen3.5-2B) y se especializa mediante post-entrenamiento supervisado en tareas de elección cerrada: selección entre alternativas, decisiones booleanas y decisiones de tipo nulo. Esto lo aleja de los asistentes conversacionales y lo sitúa en la categoría de clasificadores ligeros con salida probabilística calibrada de forma nativa.
+El modelo se presenta como entrada en la competición White Circle Halo y se distribuye con licencia Apache 2.0. Soporta inglés y portugués brasileño. Su relevancia radica en que aborda un problema concreto —la decisión entre opciones discretas con probabilidades calibrables— en lugar de la generación libre de texto, lo que lo hace adecuado para integrarse en pipelines de agentes y sistemas de enrutamiento.
 
-Su relevancia actual es acotada y muy específica: sirve como componente de decisión dentro de pipelines agénticos o de enrutamiento donde se necesita una probabilidad explícita sobre opciones predefinidas, con un coste de inferencia bajo (un modelo de 2B en BF16) y licencia Apache 2.0. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 0.0 GB, lo que sugiere que los pesos del adaptador pueden no estar completamente subidos o son de tamaño despreciable.
+El adaptador se entrenó sobre 268.803.035 tokens nativos de entrada y se seleccionó entre cuatro continuaciones comparadas en una RTX PRO 6000. El repositorio incluye el backbone congelado de Qwen3.5-2B, el adaptador entrenado, un runner de inferencia y artefactos de verificación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (backbone Qwen3.5-2B) con adaptador PEFT/LoRA |
-| Parametros totales | ~2B en el backbone; parametros del adaptador no disponibles |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; evaluado en BF16 |
-| Idiomas soportados | en, pt (el ejemplo incluido usa portugues de Brasil) |
+| Arquitectura | Transformer decoder (Qwen3.5-2B) con adaptador LoRA para puntuación de opciones |
+| Parametros totales | No disponible (backbone Qwen3.5-2B + adaptador LoRA; el tamaño del adaptador no se especifica) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en), portugués brasileño (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); backbone en safetensors |
-| Libreria | peft |
-| Modelo base | Qwen/Qwen3.5-2B (revision 15852e8c16360a2fea060d615a32b45270f8a8fc) |
-| Tags | halo, decision-model |
+| Formato de pesos | safetensors (adaptador PEFT) + backbone Qwen en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el transformer denso de Qwen3.5-2B, sobre el que se aplica un adaptador LoRA entrenado con Halo. El modelo no genera texto libre: puntúa los marcadores de vocabulario asignados a las opciones suministradas y normaliza esas puntuaciones en una distribución de probabilidad. Para campos de tipo `boolean` o `noul` devuelve la probabilidad de verdadero. La inferencia se ejecuta con un script `decide.py` que acepta JSON por fichero o por entrada estándar y admite `--device cuda` o `--device cpu`.
+Colibri-2B es un adaptador LoRA (PEFT) montado sobre un backbone Qwen3.5-2B congelado. En lugar de generar texto libre, el modelo puntúa los marcadores de vocabulario correspondientes a las opciones proporcionadas en la entrada, devolviendo la clave seleccionada y las probabilidades de cada opción. Para campos booleanos devuelve la probabilidad de verdadero. El runner público (`decide.py`) gestiona entradas de texto.
 
-El linaje de entrenamiento del checkpoint recibió 268.803.035 tokens de entrada nativos, según la model card. No se detalla la composición del dataset, ni si hubo RLHF o DPO, ni la configuración de LoRA (rango, alpha, capas objetivo). El entorno de GPU de investigación fue `public.ecr.aws/whitecircle/halo:blackwell-1.3.0`. La evaluación se realizó en BF16 sobre una RTX PRO 6000. El paquete incluye `release.json` con la identificación exacta de ficheros del adaptador, backbone y evaluación, además de `SHA256SUMS` para verificación de integridad en macOS.
+El entrenamiento comenzó con una penalización de evidencia sobre el backbone congelado y continuó con etapas que cubrieron intención, selección de herramienta, lectura, inferencia y peticiones fuera de alcance. El linaje seleccionado procesó 268.803.035 tokens nativos de entrada. El corpus inicial contenía 888.200 decisiones, con fuentes como Procedural Pile, PRESTO, HH-RLHF, WANLI, VitaminC, Taskmaster, MultiEURLEX y DROP. El proyecto registra revisiones de fuente, créditos de creadores y términos de licencia por subconjunto. Se compararon cuatro continuaciones en una RTX PRO 6000 y se liberó la que lideró el panel de retención de seis tareas y la comparación de 15 slices.
 
 ## Capacidades
 
-- Decisión entre opciones cerradas: devuelve una distribución de probabilidad sobre las opciones nombradas que recibe.
-- Decisiones booleanas: devuelve la probabilidad de verdadero para campos `boolean`.
-- Decisiones de tipo nulo (`noul`): devuelve la probabilidad de verdadero para este tipo de campo.
-- Salida probabilística nativa sin post-procesado de calibración.
-- Soporte bilingüe inglés y portugués, con ejemplo funcional en portugués de Brasil.
-- Integración como componente de decisión en pipelines externos mediante JSON.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Decisión entre opciones discretas: recibe un estado, una instrucción y un conjunto de opciones con criterios, y devuelve la opción seleccionada con probabilidades.
+- Evaluación de answerability: determina si un pasaje contiene información suficiente para responder (mejora destacada en el slice SQuAD 2.0).
+- Selección de intención y de herramienta: entrenado explícitamente en etapas de intención y tool selection.
+- Inferencia lógica simple y aplicación de reglas condicionales sobre etiquetas observadas.
+- Detección de peticiones fuera de alcance (out-of-scope).
+- Campos booleanos: devuelve la probabilidad de verdadero mediante el campo `noul` (también aceptado como `boolean`).
+- Multilingüe limitado a inglés y portugués brasileño.
+- No dispone de generación de texto libre, visión, audio ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- Enrutamiento de consultas en un sistema multi-agente: dado un estado conversacional y una instrucción, el modelo devuelve la probabilidad de cada agente candidato y el orquestador elige el de mayor probabilidad. Es adecuado por su salida probabilística explícita y su bajo coste de inferencia.
-- Clasificación de intenciones en atención al cliente: con un conjunto cerrado de intenciones como opciones, el modelo puntúa cada una y permite umbralizar la confianza antes de derivar a un humano.
-- Validación de pasos en pipelines de generación de código: comprobar si una salida cumple una condición booleana (por ejemplo, si el parche requiere revisión manual) usando el campo `boolean`.
-- Filtrado de contenido o de candidatos en búsqueda: decidir entre opciones de reescritura o de documento candidato con una probabilidad asociada, útil para ranking ligero.
-- Moderación asistida: decisión binaria sobre si un texto entra en una categoría restringida, con la probabilidad de verdadero como señal para el umbral de revisión.
-- Decisión de continuación o parada en bucles agénticos: usar el campo `noul` para estimar la probabilidad de que un paso adicional sea necesario antes de cerrar la tarea.
-- Evaluación A/B de variantes de prompt: comparar la distribución de decisiones del modelo entre dos configuraciones de instrucción sobre el mismo conjunto de estados.
+- Enrutamiento de intenciones en asistentes conversacionales: el modelo clasifica la intención del usuario entre un conjunto predefinido de opciones, devolviendo probabilidades que permiten aplicar umbrales de confianza calibrados.
+- Selección de herramienta en agentes: dado un estado y una instrucción, elige qué herramienta o función invocar entre las opciones disponibles, integrándose en pipelines de function calling.
+- Verificación de answerability en sistemas RAG: decide si el contexto recuperado contiene información suficiente para responder antes de generar una respuesta, reduciendo alucinaciones.
+- Moderación y filtrado de alcance: detecta peticiones fuera de alcance y las deriva a un flujo alternativo o a un rechazo controlado.
+- Aplicación de reglas de negocio: evalúa condiciones sobre etiquetas o estados observados (por ejemplo, asignar una categoría según reglas condicionales) y devuelve la decisión con probabilidad.
+- Clasificación binaria con umbral calibrable: usando el campo booleano, decide sí/no sobre criterios definidos, con calibración sobre ejemplos etiquetados del dominio objetivo.
+- Evaluación de lectura comprensiva: determina si una respuesta es inferible de un pasaje, útil en pipelines de control de calidad de datos.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado |
-|---|---|
-| Reproduccion pareada en Apple M4, seis tareas de reserva (1.184 peticiones), Qwen original | 65,77 % |
-| Reproduccion pareada en Apple M4, seis tareas de reserva (1.184 peticiones), R03-C2 | 74,77 % |
-| RTX PRO 6000 en BF16, seis tareas de retencion (macro accuracy) | 74,81 % |
-| RTX PRO 6000 en BF16, 15 slices de evaluacion separados | 67,56 % |
-| RTX 15-slice, Nadia 1.5 Small | 53,26 % |
-| RTX 15-slice, Jev 1.14 (por API) | 79,79 % |
-| Decision Index Public 0.3 (standalone) | pendiente |
+| Medición | Colibri-2B | Comparador |
+|---|---:|---:|
+| Reserva de seis tareas, accuracy macro · Apple M4 | 74,77% | Qwen3.5-2B: 65,77% |
+| Panel de retención de seis tareas, accuracy macro · RTX PRO 6000 | 74,81% | — |
+| 15 slices históricos, media ponderada equitativa · RTX PRO 6000 | 67,56% | Nadia 1.5 Small: 53,26% |
+| Slice SQuAD 2.0 answerability | 74,61% (desde 52,73% del base) | — |
+| Reglas S1Arena | 53,95% | Base: 54,93% |
+| Decision Index Public Text 0.3 | 29,49 (140.178 peticiones, 0 no soportadas) | — |
 
-Las tres semillas de inferencia devolvieron las mismas elecciones en la reproducción en M4. No se publican resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar de generación, coherente con la naturaleza de modelo de decisión del checkpoint.
+La evaluación en Apple M4 usó 1.184 peticiones de reserva; tres semillas de inferencia dieron las mismas elecciones. Nadia Small es un encoder de 395M parámetros incluido como referencia histórica. Jev 1.14 obtuvo 79,79% por API alojada en el panel de 15 slices.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; para un backbone de 2B en BF16 se sitúa en torno a 4-5 GB, y en cuantización de 8 bits o 4 bits bajaría aproximadamente a 2-3 GB y 1,5-2 GB respectivamente (estimación, no dato del autor).
-- GPU validadas por el autor: RTX PRO 6000 en BF16; Apple M4 para la reproducción pareada.
-- GPU consumer: un backbone de 2B en BF16 cabe en RTX 4090, RTX 4080, RTX 3090 y GPUs con 8 GB o más; en cuantización cabría en GPUs de 4-6 GB.
-- Despliegue: el paquete incluye `decide.py` con soporte de `--device cuda` y `--device cpu`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; el backbone es de 2B parámetros, por lo que en fp16 rondaría los 4-5 GB, más el adaptador. Cifra no confirmada en la información proporcionada.
+- GPU recomendadas: RTX PRO 6000 (usada en evaluación), Apple M4 (evaluación en CPU/GPU integrada). Compatible con CUDA y CPU (`--device cpu` para smoke test).
+- Cabe en GPU de consumo: previsiblemente sí por el tamaño del backbone (2B), aunque no se confirma en la documentación.
+- Opciones de despliegue: runner propio incluido (`decide.py`) con soporte CUDA y CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Entorno de referencia: `public.ecr.aws/whitecircle/halo:blackwell-1.3.0` con Python 3.12.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en 15-slice | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tipo | Contexto | Rendimiento (15 slices) | Licencia |
 |---|---|---|---|---|---|
-| Colibri-2B (R03-C2) | ~2B + adaptador LoRA | no disponible | 67,56 % | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| Nadia 1.5 Small | no disponible | no disponible | 53,26 % | no disponible | no disponible |
-| Jev 1.14 | no disponible | no disponible | 79,79 % (por API) | no disponible | API |
-| Qwen/Qwen3.5-2B (base) | ~2B | no disponible | 65,77 % (en panel M4 de seis tareas) | Apache 2.0 | Hugging Face |
-
-La comparación se limita a los modelos citados en la model card. No se dispone de datos de parámetros, contexto ni licencia de Nadia 1.5 Small ni de Jev 1.14. Jev 1.14 supera a Colibri-2B en el panel de 15 slices (79,79 % frente a 67,56 %), aunque el autor señala que ese panel era conocido por el proyecto desde experimentos anteriores.
+| Colibri-2B | 2B (backbone) + LoRA | Modelo de decisión | No disponible | 67,56% | Apache 2.0 |
+| Qwen3.5-2B (base) | 2B | Generativo | No disponible | 65,77% (6 tareas) | Apache 2.0 |
+| Nadia 1.5 Small | 395M | Encoder | No disponible | 53,26% | No disponible |
+| Jev 1.14 | No disponible | No disponible | No disponible | 79,79% (API alojada) | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de decisión, no generativo: no produce texto libre ni mantiene conversaciones; solo puntúa opciones suministradas.
-- Las probabilidades son salidas nativas sin calibración; la fiabilidad en un umbral de confianza concreto depende de la tarea y del idioma.
-- El benchmark y el comando de inferencia incluidos cubren únicamente decisiones de texto.
-- Idiomas documentados limitados a inglés y portugués; no hay evidencia de rendimiento en castellano.
-- No se documentan sesgos conocidos, pero al derivar de Qwen3.5-2B hereda los sesgos del backbone y del dataset de post-entrenamiento, cuya composición no se detalla.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí riesgo de asignar alta probabilidad a opciones incorrectas cuando el estado de entrada queda fuera de la distribución de entrenamiento.
-- El repositorio muestra 0.0 GB de tamaño y 0 descargas; conviene verificar la integridad con `SHA256SUMS` y `release.json` antes de usarlo en producción.
-- El Decision Index Public 0.3 standalone está pendiente, por lo que falta una métrica agregada de referencia.
-- Licencia Apache 2.0 permite uso comercial, pero las atribuciones y licencias de los componentes acompañan a los pesos y deben revisarse.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, lo que limita las opciones de despliegue escalado.
+- Modelo especializado en decisión entre opciones; no genera texto libre ni mantiene conversaciones abiertas.
+- Solo soporta inglés y portugués brasileño; no hay cobertura multilingüe amplia.
+- Los umbrales de confianza deben calibrarse sobre ejemplos etiquetados de la tarea e idioma objetivo; las probabilidades no están calibradas de forma universal.
+- Rendimiento inferior al base en reglas S1Arena (53,95% frente a 54,93%), lo que indica degradación en ese dominio específico.
+- El proyecto usó los 15 slices históricos durante el desarrollo, lo que puede introducir sobreajuste a esas evaluaciones.
+- El tamaño del adaptador y la longitud de contexto no se documentan, lo que dificulta planificar despliegues con requisitos estrictos.
+- Riesgo de sesgo heredado del corpus de entrenamiento (Procedural Pile, HH-RLHF, WANLI, entre otros) y de las decisiones humanas presentes en los datos.
+- Licencia Apache 2.0 permite uso comercial, pero deben respetarse los términos de las fuentes de datos y los avisos de terceros incluidos en el repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/betitanx/Colibri-2B
-- Backbone Qwen3.5-2B (revision fijada): https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc
-- Repositorio de la competicion: https://github.com/betitanx/halo/tree/codex/colibri-release/competition
+- Modelo compañero Colibri-4B: https://huggingface.co/betitanx/Colibri-4B
+- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc
+- Dataset de entrenamiento: https://huggingface.co/datasets/betitanx/colibri-decision-training
+- Resultados del Decision Index: https://huggingface.co/datasets/artinos/colibri-decision-index-results
+- Writeup público (Space): https://huggingface.co/spaces/betitanx/colibri-decision-models
+- Registros de medición: https://github.com/betitanx/halo/blob/14a061bdc3c8f38393825895c2a66942575a990b/competition/colibri/artifacts/selected-checkpoints.json
+- Curación y atribución: https://github.com/betitanx/halo/blob/14a061bdc3c8f38393825895c2a66942575a990b/competition/colibri/curation/README.md
+- Envío a la competición: https://github.com/betitanx/halo/blob/14a061bdc3c8f38393825895c2a66942575a990b/competition/SUBMISSION.md
+- White Circle Halo Competition: https://whitecircle.com/halo/competition

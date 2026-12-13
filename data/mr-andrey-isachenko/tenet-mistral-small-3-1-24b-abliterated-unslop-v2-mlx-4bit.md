@@ -2,60 +2,55 @@
 
 ## Resumen
 
-Tenet-Mistral-Small-3.1-24B-Abliterated-Unslop-v2-MLX-4bit es una cuantizacion en 4 bits para MLX del modelo Tenet-24B-Mistral3.1-Unslop-v2, un ajuste fino del Mistral-Small-3.1-24B-Instruct-2503 de Mistral AI realizado por el laboratorio independiente Tenet (mr-andrey-isachenko). El ajuste aplica el motor denominado Lancet para eliminar de forma quirurgica los comportamientos de rechazo y el estilo redundante ("slop") del modelo base, manteniendo el resto de capacidades intactas. La relevancia de esta version concreta reside en que no es una conversion uniforme a 4 bits con `mlx_lm.convert`, sino que emplea la receta de precision mixta Strata-MLX, que preserva en BF16 las capas sensibles y comprime solo la capacidad "fria" del checkpoint.
+Tenet-Mistral-Small-3.1-24B-Abliterated-Unslop-v2-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo Tenet-24B-Mistral3.1-Unslop-v2, un fine-tune del Mistral-Small-3.1-24B-Instruct-2503 de Mistral AI. Lo publica el usuario mr-andrey-isachenko dentro del proyecto Tenet, un conjunto de herramientas y recetas de ajuste orientadas a eliminar comportamientos de rechazo excesivo ("de-refusal") y respuestas de relleno ("de-slop") mediante una técnica que el autor denomina motor Lancet. El resultado es un modelo de 24.011.361.280 parámetros con capacidades multimodales (texto e imagen) pensado para ejecutarse de forma nativa en Apple Silicon.
 
-El modelo conserva la arquitectura Mistral 3.1 de 24.011 millones de parametros con capacidad multimodal (image-text-to-text), lo que permite entrada de imagenes ademas de texto. Esta pensado para ejecutarse de forma nativa en Apple Silicon mediante `mlx`, `mlx-lm` y `mlx-vlm`, y puede cargarse directamente en LM Studio. El repositorio ocupa 16,0 GB, coherente con pesos en 4 bits para un modelo de 24B.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un fine-tune quirúrgico sobre un modelo instructivo de referencia, una receta de cuantización mixta propia (Strata-MLX) en lugar de una conversión uniforme a 4 bits, y una orientación explícita a la inferencia local en hardware de Apple mediante las librerías mlx, mlx-lm y mlx-vlm. El repositorio ocupa 16 GB y se distribuye bajo licencia Apache 2.0.
 
-Se trata de un proyecto de investigacion unipersonal, con 452 descargas y sin likes en el momento de la consulta, publicado bajo licencia Apache-2.0. La model card declara resultados de evaluacion medidos sobre el checkpoint padre en FP8, que la conversion a 4 bits pretende retener dentro del ruido de medida.
+El modelo conserva la base arquitectónica de Mistral Small 3.1, lo que implica soporte de texto e imagen, ventana de contexto amplia y capacidades multilingües limitadas a inglés, chino y ruso según los metadatos declarados. No se trata de un modelo de propósito general entrenado desde cero, sino de una variante especializada en conversación sin fricción innecesaria, con benchmarks declarados por el autor que conviene interpretar con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Mistral 3.1 (base Mistral-Small-3.1-24B-Instruct-2503) |
-| Parametros totales | 24.011.361.280 (24,0B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal derivado de Mistral Small 3.1 (mistral3) |
+| Parametros totales | 24.011.361.280 |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits con receta de precision mixta Strata-MLX (capas sensibles en BF16); existe una escalera GGUF oficial en repo separado |
+| Tipos de cuantizacion | 4 bits (MLX, receta Strata-MLX de precision mixta) |
 | Idiomas soportados | en, zh, ru |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), libreria `mlx` |
-| Tamano del repositorio | 16,0 GB |
-| Pipeline | image-text-to-text (vision + texto) |
-| Modelo base | mistralai/Mistral-Small-3.1-24B-Instruct-2503 |
-| Fecha de creacion | 2026-11-29 |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), 16 GB de repositorio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Mistral-Small-3.1-24B-Instruct-2503, un transformer denso de 24B parametros con capacidad de vision (pipeline image-text-to-text). Sobre ese checkpoint, el autor aplica un ajuste fino de "de-refusal" y "de-slop" mediante el motor Lancet, descrito como quirurgico: el objetivo es retirar los patrones de rechazo y el estilo verboso sin degradar el resto de competencias. Los datasets empleados en el proceso son Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, segun los metadatos del repositorio.
+La arquitectura subyacente es la de Mistral Small 3.1, un transformer multimodal que procesa texto e imágenes (pipeline image-text-to-text) y que en su versión original se distribuye como modelo instructivo. Esta conversión no altera la topología de la red: mantiene los 24.011 millones de parámetros del modelo base y aplica una cuantización a 4 bits con la receta Strata-MLX, que según el autor emplea precisión mixta en lugar de un paso uniforme de mlx_lm.convert. Esa decisión busca preservar mejor las capas sensibles a la cuantización, aunque el autor no detalla qué capas reciben mayor precisión ni con qué criterio.
 
-La innovacion tecnica de esta ficha concreta es la receta de cuantizacion Strata-MLX, que en lugar de aplicar un 4-bit uniforme mantiene las partes fragiles del checkpoint en BF16 y comprime unicamente la capacidad menos sensible. La model card indica que los pesos congelados en BF16 corresponden a esas capas criticas. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO mas alla de la mencion a los datasets citados.
+El fine-tune del que deriva se apoya en tres datasets propios del autor: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. El primero sugiere un esquema de anclaje por contraste para preservar capacidades mientras se modifica el estilo de respuesta; el segundo parece un banco de evaluación orientado a medir el efecto "unslop"; el tercero apunta a un ajuste con refuerzo verificable (RLVR) sobre consultas SQL de incidentes. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones de decodificación como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (tag `conversational`).
-- Razonamiento y matematicas: resultados medidos en GSM8K, MATH-500 y MMLU-Pro.
-- Vision e image-text-to-text: procesa imagenes junto a texto mediante `mlx-vlm`.
-- Comprension de instrucciones complejas: evaluado con IFEval en modo estricto.
-- Capacidades multilingues limitadas a ingles, chino y ruso segun los metadatos de idioma.
-- Ajuste orientado a reducir rechazos y estilo redundante respecto al base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno, con el estilo "unslop" que reduce muletillas y respuestas evasivas.
+- Razonamiento y matemáticas: los benchmarks declarados cubren GSM8K y MATH-500, lo que indica entrenamiento o evaluación explícita en razonamiento aritmético y matemático.
+- Comprensión de imágenes: el pipeline es image-text-to-text, por lo que acepta entradas visuales junto con texto.
+- Generación y análisis de SQL: el dataset Tenet-Incident-SQL-RLVR sugiere especialización en consultas SQL orientadas a incidentes.
+- Multilingüismo limitado a inglés, chino y ruso según los metadatos; no se declara soporte de español.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada; la model card no menciona etiquetas think.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: cargar los pesos 4-bit en LM Studio o via `mlx-vlm` permite tener un modelo de 24B con vision funcionando en Apple Silicon sin GPU dedicada, aprovechando la memoria unificada.
-- Analisis de imagenes y graficos: el pipeline image-text-to-text permite pasar un grafico o captura y pedir descripcion o extraccion de datos, como muestra el ejemplo de la model card ("Describe this chart").
-- Generacion de codigo y SQL en entornos de analisis de incidentes: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico en consultas SQL para diagnostico, util en herramientas internas de observabilidad.
-- Razonamiento matematico asistido: con un 89,8% en GSM8K (extraccion flexible) y 51,2% en MATH-500, es adecuado para tutoria o resolucion de problemas de nivel escolar y preuniversitario en local.
-- Procesamiento de instrucciones estructuradas: el 82,7% de precision estricta a nivel de instruccion en IFEval lo hace util para pipelines que exigen seguir formatos y restricciones concretas.
-- Prototipado de investigacion sobre alineacion y rechazo: al ser un fine-tune de de-refusal documentado, sirve para estudiar como afecta la eliminacion de rechazos al resto de comportamientos del modelo base.
-- Despliegue offline en portatiles Apple: el formato MLX y el tamano de 16 GB permiten inferencia sin conexion en equipos con memoria unificada suficiente, util para entornos con requisitos de privacidad.
+- Asistente conversacional local en Mac: el modelo está empaquetado en MLX 4 bits y se ejecuta con mlx-lm y mlx-vlm sobre Apple Silicon, lo que permite desplegar un asistente de 24B parámetros en un equipo de sobremesa sin GPU dedicada.
+- Análisis de documentos con imágenes: al aceptar entradas image-text-to-text, puede extraer información de capturas, diagramas o formularios y responder preguntas sobre ellos en un flujo local.
+- Generación de consultas SQL para diagnóstico de incidentes: el ajuste sobre Tenet-Incident-SQL-RLVR lo orienta a traducir descripciones de incidentes en consultas SQL, útil en herramientas internas de operaciones.
+- Razonamiento matemático asistido: con un 89,8 % de accuracy declarada en GSM8K, sirve para resolver problemas aritméticos de varios pasos en entornos educativos o de validación de cálculos.
+- Prototipado rápido en LM Studio: el tag lmstudio indica compatibilidad con ese entorno, lo que facilita probar el modelo sin escribir código de integración.
+- Evaluación de técnicas de de-refusal: investigadores que estudien alineación y rechazo pueden usar esta variante como contrapunto a modelos instructivos estándar para medir el efecto de eliminar rechazos.
+- Sustitución de modelos en pipelines existentes de Mistral Small 3.1: al compartir arquitectura y tokenizador con el base, puede intercambiarse en aplicaciones ya construidas sobre Mistral Small 3.1 sin rehacer la integración.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index), medidos sobre el checkpoint padre en FP8 con Tenet OpenEvals; la conversion a 4 bits pretende retenerlos dentro del ruido de medida. No verificados de forma independiente.
+Resultados declarados por el autor del modelo (no verificados de forma independiente), medidos con Tenet OpenEvals sobre vLLM:
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -65,48 +60,50 @@ Resultados declarados por el autor (model-index), medidos sobre el checkpoint pa
 | GSM8K | Strict Match | 0,851403 |
 | GSM8K | Accuracy | 0,898408 |
 | GSM8K | Flexible Extract | 0,898408 |
-| GPQA Diamond | Accuracy (zero-shot) | 0,393939 |
+| GPQA Diamond | Accuracy | 0,393939 |
+| GPQA Diamond | Zero-shot Accuracy | 0,393939 |
 | MMLU-Pro | Accuracy | 0,634921 |
+
+No se han publicado en la información disponible resultados comparativos frente a otros modelos en estos mismos benchmarks.
 
 ## Requisitos de hardware
 
-- Inferencia nativa en Apple Silicon mediante `mlx`, `mlx-lm` y `mlx-vlm`; requiere memoria unificada suficiente para alojar los 16 GB de pesos mas el contexto y el procesador de vision.
-- GPU CUDA, Linux o Windows no soportados por esta version MLX; el autor remite a la escalera GGUF en repo separado para `llama.cpp` u Ollama.
-- Cabe en Mac con memoria unificada de 24 GB o superior; en equipos de 16 GB el margen es muy ajustado y no esta garantizado.
-- No esta pensado para GPU consumer tipo RTX 4090 en esta variante; para CUDA habria que usar la version GGUF.
-- Opciones de despliegue: `mlx-vlm` (Python y CLI), LM Studio (busqueda por nombre del modelo).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: el repositorio pesa 16 GB en cuantización 4 bits, por lo que se necesita al menos ese espacio en memoria unificada o VRAM, más margen para el contexto y el procesador de visión.
+- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4) con memoria unificada suficiente; el formato MLX no está pensado para GPU NVIDIA.
+- Cabe en equipos consumer Apple con 24 GB o 32 GB de memoria unificada; en configuraciones de 16 GB el margen es muy ajustado y probablemente insuficiente para contexto largo.
+- Opciones de despliegue: mlx, mlx-lm y mlx-vlm de forma nativa; LM Studio según el tag del repositorio. No se declara soporte de vLLM, llama.cpp, Ollama ni TGI para estos pesos concretos, aunque los benchmarks se midieron en vLLM presumiblemente sobre la versión no cuantizada.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tenet-Mistral-Small-3.1-24B-Abliterated-Unslop-v2-MLX-4bit | 24,0B | no disponible | Apache-2.0 | safetensors MLX 4-bit | Fine-tune de de-refusal con vision, solo Apple Silicon |
-| mistralai/Mistral-Small-3.1-24B-Instruct-2503 | 24,0B | no disponible | Apache-2.0 | safetensors | Modelo base original, sin de-refusal, disponible en todos los backends |
-| Tenet-Mistral-Small-3.1-24B-Abliterated-Unslop-v2-GGUF | 24,0B | no disponible | Apache-2.0 | GGUF | Misma familia, para `llama.cpp`/Ollama en CUDA, Linux y Windows |
+| Tenet-Mistral-Small-3.1-24B-Abliterated-Unslop-v2-MLX-4bit | 24,0B | no disponible | Apache 2.0 | MLX safetensors 4 bits | Fine-tune de-refusal, solo Apple Silicon |
+| mistralai/Mistral-Small-3.1-24B-Instruct-2503 | 24,0B | no disponible | Apache 2.0 | safetensors | Modelo base oficial, sin modificaciones de rechazo |
+| Tenet-24B-Mistral3.1-Unslop-v2 | 24,0B | no disponible | Apache 2.0 | safetensors | Versión sin cuantizar del mismo fine-tune |
+| Mistral-Small-3.1-24B-Instruct-2503 en GGUF (comunidad) | 24,0B | no disponible | Apache 2.0 | GGUF | Alternativa para llama.cpp y Ollama en CPU/GPU |
 
 ## Limitaciones y advertencias
 
-- Proyecto de un solo investigador sin validacion independiente; los benchmarks son autodeclarados y no verificados (`verified: false`).
-- El ajuste de de-refusal puede incrementar la probabilidad de generar contenido que el modelo base rechazaria; conviene auditar el comportamiento antes de usarlo en produccion.
-- Riesgo de alucinacion inherente a un modelo de 24B, especialmente en GPQA Diamond, donde el 39,4% indica capacidad limitada en preguntas cientificas de nivel experto.
-- Idiomas limitados a ingles, chino y ruso; el castellano no figura entre los idiomas declarados.
-- La version MLX solo funciona en Apple Silicon; no es portable a CUDA sin recurrir a la variante GGUF.
-- La model card no especifica la longitud de contexto soportada; no asumir la del modelo base sin verificar.
-- Aunque la licencia es Apache-2.0, el uso comercial de un modelo con rechazos reducidos requiere revision legal y de politica de contenido propia.
-- El repositorio tiene muy poca traccion (452 descargas, 0 likes), lo que reduce la probabilidad de que los fallos hayan sido detectados por la comunidad.
+- Los benchmarks están declarados por el autor y marcados como no verificados; no deben tomarse como resultados independientes.
+- El fine-tune de de-refusal puede degradar los mecanismos de seguridad del modelo base y aumentar la probabilidad de generar contenido que el modelo original rechazaría; requiere evaluación propia antes de cualquier uso en producción.
+- El soporte de idiomas se limita a inglés, chino y ruso; no se declara español, por lo que la calidad en castellano no está garantizada.
+- La cuantización a 4 bits introduce pérdida de precisión respecto a la versión sin cuantizar, especialmente en tareas de razonamiento matemático y en instrucciones estrictas.
+- El formato MLX restringe el despliegue a hardware Apple Silicon; no es portable a GPU NVIDIA sin reconversión.
+- No se documentan sesgos conocidos, composición del dataset de entrenamiento ni procesos de alineación posteriores, lo que dificulta auditar el comportamiento del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del fine-tune en dominios sensibles.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo de 24B, es esperable en dominios especializados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Mistral-Small-3.1-24B-Abliterated-Unslop-v2-MLX-4bit
-- Modelo padre (FP8): https://huggingface.co/mr-andrey-isachenko/Tenet-24B-Mistral3.1-Unslop-v2
-- Version GGUF: https://huggingface.co/mr-andrey-isachenko/Tenet-Mistral-Small-3.1-24B-Abliterated-Unslop-v2-GGUF
-- Modelo base: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503
-- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
-- Perfil del laboratorio: https://huggingface.co/tenet-lab
-- GitHub del proyecto: https://github.com/mrAndreyIsachenko/tenet-lab
-- Web del proyecto: https://tenet-lab.org
+- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Mistral-Small-3.1-24B-Abliterated-Unslop-v2-MLX-4bit
+- Modelo base sin cuantizar (Tenet): https://huggingface.co/mr-andrey-isachenko/Tenet-24B-Mistral3.1-Unslop-v2
+- Modelo original de Mistral AI: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503
+- Repositorio GitHub del proyecto: https://github.com/mrAndreyIsachenko/tenet-lab
+- Notebook de Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Paquete PyPI: https://pypi.org/project/tenet-lab/
+- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
+- Informe de sistemas (DOI): https://doi.org/10.5281/zenodo.24845085
+- Sitio web del proyecto: https://tenet-lab.org
 - Foundry: https://foundry.tenet-lab.org
-- PyPI: https://pypi.org/project/tenet-lab/
-- Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- DOI: https://doi.org/10.5281/zenodo.24845085
+- Colección de modelos Tenet v2 en Hugging Face: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v2-thinking-safe-tri-anchor-unslop-and-domain-cka-gguf-6b00aec98d01429c224654d4

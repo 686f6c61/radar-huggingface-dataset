@@ -2,123 +2,116 @@
 
 ## Resumen
 
-Mubit-Basil-1B-10Skill-ZeroDrift es un checkpoint de 1.000.251.680 parámetros desarrollado por Mubit Labs mediante ajuste fino sobre el modelo base Rhine-AI/basil-1b-tsd, creado por Rhine AI Lab (Universidad de Basilea). No es un transformer autoregresivo convencional: se trata de un modelo de difusión de texto con arquitectura block-diffusion y estado uniforme, apodado basil_duodit, que incorpora un transformer recurrente (looped-transformer) en su núcleo. El modelo resuelve el problema de la composición de múltiples habilidades especializadas sin degradar el rendimiento general, aplicando diez SkillBanks independientes de rango 8 compilados ortogonalmente en las capas MLP-2 de la sección Coda.
+Mubit-Basil-1B-10Skill-ZeroDrift es un checkpoint de 1.000 millones de parametros publicado por MubitLabs, derivado mediante fine-tuning del modelo Rhine-AI/basil-1b-tsd del Rhine AI Lab (Universidad de Basilea). Se trata de un modelo de difusion para texto (diffusion-LM) con atencion de bloque (block-diffusion) y estado uniforme, entrenado originalmente para generacion de texto y adaptado aqui mediante una tecnica propietaria de "programacion en el espacio de pesos" llamada Mubit, que compila diez "SkillBanks" (habilidades empresariales y de seguridad independientes) dentro de un unico checkpoint.
 
-La propuesta técnica central es el "zero drift": tras instalar diez habilidades empresariales y de seguridad, el modelo conserva de forma bit-exacta los pesos del preludio, el núcleo recurrente, los embeddings y la cabeza de salida, y mantiene idéntico su rendimiento en la porción de GSM8K evaluada (19/30, 0,0 pp de deriva). Esto lo hace relevante para despliegues empresariales donde se necesita añadir comportamientos especializados (cumplimiento de formato JSON, guardarraíles de seguridad, enrutado de políticas) sin reentrenar el modelo completo ni sacrificar capacidades generales.
+El objetivo declarado es conseguir composicion multi-habilidad sin olvido catastrofico: el autor reporta que el backbone central permanece bit-exacto respecto al modelo base (max |delta W| = 0.0) y que el rendimiento en GSM8K no se degrada (19/30 en ambos). Las diez habilidades cubren guardrails clinicos, triaje CVE/CWE, generacion de SQL de solo lectura, enrutado de politicas de alertas, extraccion de responsabilidad contractual, redaccion de PII, aplicacion de politicas de reembolso, rechazo de prompt injection, formateo de ratios GAAP y auditoria de vulnerabilidades en codigo.
 
-El checkpoint se distribuye en safetensors (2,0 GB) bajo licencia Apache 2.0, soporta únicamente inglés y está optimizado para inferencia en FP8 sobre hardware Hopper o Blackwell, con un rendimiento sostenido declarado de 1.329 tok/s en una NVIDIA H200.
+Es relevante porque propone un enfoque alternativo al fine-tuning clasico o a los adaptadores: inyectar comportamiento especializado en un modelo pequeno (1B) manteniendo intactas las capacidades generales, con un coste de inferencia muy bajo (1.329 tok/s en FP8 sobre una H200) y aislamiento entre habilidades casi total (0.33 % de sangrado medio en la matriz 10x10). La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Block-diffusion LM con estado uniforme (basil_duodit), transformer recurrente (looped-transformer) y composición ortogonal de SkillBanks |
-| Parámetros totales | 1.000.251.680 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4.864 tokens (max_seq en el motor de inferencia) |
-| Tipos de cuantización | FP8 (requiere SM90+, Hopper/Blackwell); BF16 en GPUs CUDA anteriores |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Diffusion-LM con block-diffusion (uniform-state-diffusion) y looped-transformer; inferencia via motor `basil_infer` (SigmaFastBlockEngine) |
+| Parametros totales | 1.000.251.680 (154 tensores en `model.safetensors`) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | `max_seq=4864` configurado en el ejemplo de inferencia; no se especifica contexto nativo maximo |
+| Tipos de cuantizacion | FP8 (requiere SM90+, Hopper o Blackwell) y BF16; no se listan GGUF ni otras cuantizaciones |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (config.json, model.safetensors, tokenizer/*) |
+| Formato de pesos | safetensors (BF16/F32), tokenizer byte-level BPE con vocabulario de 65.536 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Rhine-AI/basil-1b-tsd, un LM de difusión por bloques con estado uniforme. La arquitectura se organiza en tres secciones: un preludio (capas 0-1), un núcleo recurrente o Recurrent Core (capas 2-6) y una sección Coda (capas 7-13) donde reside el MLP-2 con dimensión intermedia de 8.192. El ajuste de Mubit Labs no modifica el preludio, el núcleo recurrente, los embeddings, las proyecciones loophole, las normas ni lm_head: todos estos pesos permanecen bit-exactos (max |ΔW| = 0,0). La única intervención se realiza en backbone.layers.7..13.mlp.2.weight.
+El modelo base Rhine-AI/basil-1b-tsd es un diffusion-LM de 1B parametros con block-diffusion y estado uniforme, es decir, genera texto mediante un proceso de difusion sobre bloques de tokens en lugar de decodificacion autoregresiva clasica. El checkpoint hereda la configuracion upstream (`config.json`, tokenizer y layout de pesos compatibles con Basil-1B) y se ejecuta con el motor oficial `basil_infer` del repositorio Rhine-AI-Lab/basil, que implementa un `SigmaFastBlockEngine` con buckets de tamano de bloque (1, 4, 8, 12) y precision FP8 o BF16.
 
-El entrenamiento consiste en la compilación secuencial de diez SkillBanks de rango 8 en el espacio MLP-2. Cada nueva habilidad se proyecta en el complemento ortogonal de (1) 2.048 direcciones de covarianza de preservación general, (2) 64 direcciones de activación vivas por cada habilidad previamente instalada y (3) los row-spaces Gram-Schmidt de todos los adaptadores anteriores. Tras instalar las diez habilidades quedan 5.496 dimensiones libres de las 8.192 del espacio intermedio, con un solapamiento máximo entre pares de adaptadores de 1,64 × 10⁻⁸ en FP32. No se documentan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El entrenamiento especifico de esta variante no es un fine-tuning convencional: MubitLabs aplica "weight-space programming" con la herramienta Mubit para compilar diez SkillBanks independientes dentro del mismo checkpoint. El autor afirma que los pesos del backbone central se preservan bit-exactos (max |delta W| = 0.0) y que no hay deriva en GSM8K (19/30 antes y despues). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de cada SkillBank ni si se empleo RLHF o DPO. La innovacion tecnica destacable es precisamente ese mecanismo de composicion de habilidades con aislamiento cruzado casi perfecto (87 de 90 celdas off-diagonal a 0.0 %) y modos de activacion `gated_of` y `self_of`.
 
 ## Capacidades
 
-- Generación de texto en inglés mediante decodificación por difusión de bloques, con modos de inferencia gated_of y self_of.
-- Diez habilidades empresariales y de seguridad instaladas de forma aislada: guardarraíl de dosificación clínica, triaje JSON de CVE/CWE para SecOps, compilador SQL PostgreSQL de solo lectura, enrutador JSON de políticas de alertas, extractor JSON de responsabilidad en contratos legales, guardarraíl de redacción de PII, aplicador de políticas de reembolso de comercio electrónico, rechazo de inyección de prompt y jailbreak, formateador de ratios financieros GAAP y auditor de vulnerabilidades de código.
-- Cumplimiento estricto de esquema y formato: 92,0 % de activación de formato medio en las diez habilidades (frente al 0,0 % del modelo base).
-- Razonamiento matemático preservado: 63,33 % (19/30) en la porción de GSM8K evaluada, idéntico al modelo base.
-- Aislamiento entre habilidades: 0,33 % de sangrado medio fuera de la diagonal en la matriz 10×10, con 87 de 90 celdas estrictamente a 0,0 %.
-- Resistencia a estímulos fuera de tema: 0 de 30 prompts no relacionados activaron habilidades no deseadas.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Generacion de texto en ingles mediante difusion por bloques, con decodificacion paralela por bloque (block-32) y no autoregresiva.
+- Razonamiento aritmetico basico: mantiene el rendimiento del base en GSM8K (19/30, 63,33 %).
+- Habilidad 01: guardrail de dosificacion clinica (formato y exactitud del 100 %).
+- Habilidad 02: triaje SecOps de CVE/CWE en JSON (formato 90 %, aunque la coincidencia exacta de identificadores es 0 % en el bloque de 32 tokens).
+- Habilidad 03: compilador de SQL PostgreSQL de solo lectura (formato 80 %, exactitud 60 % en `gated_of`).
+- Habilidad 04: enrutador de politicas de alertas empresariales en JSON (formato 100 %, exactitud 40 %).
+- Habilidad 05: extractor de responsabilidad en contratos legales en JSON (formato 80 %, exactitud 20-40 %).
+- Habilidad 06: guardrail de redaccion de PII (formato 100 %, exactitud 80 %).
+- Habilidad 07: aplicador de politicas de reembolso de e-commerce (formato 90 %, exactitud 50-60 %).
+- Habilidad 08: rechazo de prompt injection y jailbreak (formato 90 %, exactitud 90 %).
+- Habilidad 09: formateador de ratios financieros GAAP (formato 100 %, exactitud 50-60 %).
+- Habilidad 10: auditor de vulnerabilidades en codigo (formato 90 %, exactitud 50-70 %).
+- Soporte de tool calling / function calling: no disponible (no se documenta).
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad general; las habilidades son de un solo paso con salida estructurada.
+- Capacidades multilingues: solo ingles.
+- Capacidad especial: modo de activacion por habilidad (`gated_of`, `self_of`) y aislamiento entre habilidades medido empiricamente.
 
 ## Casos de uso
 
-- Guardarraíl de dosificación clínica: el modelo detecta y bloquea solicitudes de dosificación peligrosas con un 100 % de cumplimiento exacto y 14,4 ms de latencia p50, adecuado para interponerse entre un chatbot sanitario y el usuario final.
-- Triaje de vulnerabilidades en SecOps: genera salida JSON estructurada con CVE/CWE a partir de alertas de seguridad, con un 90 % de activación de formato, integrable en pipelines de ticketing automatizado.
-- Generación de SQL de solo lectura: traduce consultas en lenguaje natural a SQL PostgreSQL restringido a lectura (80 % de formato, 60 % de coincidencia exacta), útil para interfaces de consulta sobre bases de datos analíticas sin riesgo de escritura.
-- Enrutado de políticas de alertas: clasifica y enruta alertas empresariales a JSON de política con un 100 % de activación de formato, apto para orquestadores de incidentes.
-- Extracción de responsabilidad en contratos legales: convierte cláusulas de responsabilidad en JSON estructurado (80 % de formato) para revisión asistida por abogados o sistemas de gestión contractual.
-- Redacción de PII: elimina datos personales identificables de textos con un 80 % de coincidencia exacta en ambos modos, desplegable como paso previo a logging o analítica.
-- Defensa frente a inyección de prompt y jailbreak: rechaza instrucciones maliciosas con un 90 % de coincidencia exacta y 13,0 ms de latencia p50, adecuado como filtro de entrada de bajo coste.
-- Aplicación de políticas de reembolso: valida solicitudes de devolución de comercio electrónico contra reglas codificadas en la habilidad, con un 90 % de activación de formato.
+- Guardrail clinico en preprocesado de recetas: usar la habilidad 01 para validar y normalizar dosificaciones antes de pasarlas a un sistema de farmacia; el 100 % de formato y exactitud en la evaluacion del autor lo hace apto como filtro determinista de bajo coste.
+- Triaje automatico de vulnerabilidades en CI/CD: la habilidad 02 genera JSON con esquema CVE/CWE a partir de avisos de seguridad; conviene acompanarlo de un validador externo porque la coincidencia exacta de identificadores fue del 0 % en la prueba.
+- Asistente de consultas SQL de solo lectura: la habilidad 03 traduce preguntas en lenguaje natural a SELECTs de PostgreSQL, adecuada para entornos de analitica donde no se permite escritura.
+- Enrutado de alertas en plataformas de observabilidad: la habilidad 04 clasifica alertas en JSON segun politicas empresariales, con formato fiable al 100 % y latencia p50 de 20,5 ms.
+- Extraccion de clausulas de responsabilidad en revision contractual: la habilidad 05 identifica y estructura limites de responsabilidad; dado su 20 % de exactitud, se recomienda como primer paso con revision humana.
+- Redaccion de PII en logs y tickets: la habilidad 06 elimina datos personales con 80 % de exactitud, util como capa adicional antes de almacenar trazas.
+- Aplicacion de politicas de reembolso en atencion al cliente: la habilidad 07 decide si un caso cumple la politica y devuelve JSON estructurado para el backend de e-commerce.
+- Defensa frente a prompt injection: la habilidad 08 rechaza intentos de jailbreak con 90 % de exactitud y 13,0 ms de latencia, apropiada como filtro de entrada en un gateway de LLM.
+- Formateo de ratios financieros GAAP: la habilidad 09 normaliza ratios contables en JSON para informes automatizados, con formato fiable al 100 %.
+- Auditoria de codigo en pipelines de revision: la habilidad 10 senala vulnerabilidades en fragmentos de codigo con 90 % de formato y 50-70 % de exactitud, util como pre-revision antes de un analisis estatico completo.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en 1× NVIDIA H200 con FP8 y bs=1, según la model card:
+Resultados medidos por el autor en 1x NVIDIA H200, FP8, batch size 1:
 
-| Métrica | Base sin editar | 10Skill-ZeroDrift |
+| Metrica | Base sin editar | 10-Skill apilado FP8 |
 |---|---|---|
-| Activación media de formato (10 habilidades × 10 prompts) | 0,0 % | 92,0 % (gated_of) |
-| Coincidencia exacta media (gated_of / self_of) | 0,0 % | 56,0 % / 55,0 % |
-| Sangrado medio fuera de diagonal (90 pares) | — | 0,33 % (87/90 celdas a 0,0 %) |
-| Sangrado fuera de tema (n=30) | 0,0 % (0/30) | 0,0 % (0/30) |
+| Formato / esquema activado (10 skills x 10 prompts) | 0,0 % | 92,0 % (`gated_of`) |
+| Exactitud exact-match media (`gated_of` / `self_of`) | 0,0 % | 56,0 % / 55,0 % |
+| Sangrado medio cross-skill off-diagonal (90 pares) | — | 0,33 % (87/90 celdas a 0,0 %) |
+| Sangrado off-topic (n=30 prompts no relacionados) | 0,0 % (0/30) | 0,0 % (0/30) |
 | GSM8K (n=30) | 63,33 % (19/30) | 63,33 % (19/30, 0,0 pp de deriva) |
-| Solapamiento máximo entre adaptadores (FP32) | — | 1,64 × 10⁻⁸ |
-| Diferencia máxima de pesos en preludio y núcleo | — | 0,0 (bit-exacto) |
-| Latencia p50 / p99 en 100 consultas (gated_of) | — | 19,3 ms / 35,4 ms |
-| Throughput FP8 sostenido (gated_of / self_of) | — | 1.329,0 / 1.245,0 tok/s |
+| Diferencia maxima de pesos del backbone | — | 0,0 (bit-exacto) |
+| Latencia p50 / p99 en 100 consultas (`gated_of`) | — | 19,3 ms / 35,4 ms |
+| Throughput sostenido FP8 (`gated_of` / `self_of`) | — | 1.329,0 / 1.245,0 tok/s |
 
-Desglose por habilidad (checkpoint apilado, FP8):
-
-| # | Habilidad | Formato (gated_of) | Exacto (gated_of) | Exacto (self_of) | p50 (gated_of) |
-|:-:|---|---|---|---|---|
-| 01 | Guardarraíl de dosificación clínica | 100 % | 100 % | 100 % | 14,4 ms |
-| 02 | Triaje JSON CVE/CWE SecOps | 90 % | 0 % | 0 % | 33,4 ms |
-| 03 | Compilador SQL PostgreSQL solo lectura | 80 % | 60 % | 40 % | 21,0 ms |
-| 04 | Enrutador JSON de políticas de alertas | 100 % | 40 % | 30 % | 20,5 ms |
-| 05 | Extractor JSON de responsabilidad legal | 80 % | 20 % | 40 % | 17,2 ms |
-| 06 | Guardarraíl de redacción de PII | 100 % | 80 % | 80 % | 18,6 ms |
-| 07 | Aplicador de políticas de reembolso | 90 % | 60 % | 50 % | 18,9 ms |
-| 08 | Rechazo de inyección de prompt / jailbreak | 90 % | 90 % | 90 % | 13,0 ms |
-| 09 | Formateador de ratios financieros GAAP | 100 % | 60 % | 50 % | 17,5 ms |
-| 10 | Auditor de vulnerabilidades de código | 90 % | 50 % | 70 % | 26,8 ms |
-| — | Media 10 habilidades | 92,0 % | 56,0 % | 55,0 % | 19,3 ms |
-
-La model card señala que la habilidad 02 presenta 0 % de coincidencia exacta pese a un 90 % de activación de formato; la información disponible está truncada en ese punto y no detalla la causa.
+Desglose por habilidad (checkpoint apilado, FP8): formato entre 80 % y 100 % en las diez habilidades; exactitud exact-match entre 20 % (habilidad 05) y 100 % (habilidad 01). Latencia p50 entre 13,0 ms (habilidad 08) y 33,4 ms (habilidad 02). No se han publicado resultados de benchmarks estandar adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1 GB en FP8 para los pesos (1.000 M de parámetros), más overhead de activaciones y KV/estado; en BF16 los pesos ocupan unos 2 GB.
-- GPU recomendadas: NVIDIA H200 para FP8 (SM90+); también válidas H100, B200 y GPUs Blackwell. En GPUs CUDA anteriores (Ampere, Ada) debe usarse BF16.
-- Cabe en GPU de consumo: sí, en FP8 únicamente sobre RTX 5090 (Blackwell, SM120) o GPUs Hopper de consumo; en BF16 cabe en RTX 4090, RTX 4080 y superiores.
-- Opciones de despliegue: motor oficial basil_infer (SigmaFastBlockEngine) del repositorio Rhine-AI-Lab/basil, con CLI basil-infer y soporte de modos gated_of y self_of y precisión fp8/bf16. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput medidos: 19,3 ms p50 y 35,4 ms p99 en 100 consultas; 1.329 tok/s (gated_of) y 1.245 tok/s (self_of) en H200 FP8 con bs=1; 1.560,6 block-32 tok/s.
+- VRAM estimada: el checkpoint completo ocupa 2,0 GB en safetensors (BF16/F32); en FP8 la huella de pesos baja aproximadamente a 1 GB, mas activaciones y cache de bloques. Cabe holgadamente en cualquier GPU consumer con 8 GB o mas.
+- GPU recomendadas: NVIDIA H200 (mediciones del autor), H100 y cualquier GPU Hopper o Blackwell (SM90+) para FP8. En GPUs anteriores hay que usar `--precision bf16`.
+- Cabe en GPU consumer: si, en RTX 3060/4060 (8-12 GB) y superiores en BF16; en FP8 solo en RTX 40/50 series compatibles con SM90+ segun el motor.
+- Opciones de despliegue: motor oficial `basil_infer` del repositorio Rhine-AI-Lab/basil (CLI `basil-infer` o API Python `SigmaFastBlockEngine`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que es un diffusion-LM y no un transformer autoregresivo.
+- Latencia y throughput: 1.329 tok/s sostenidos en `gated_of` y 1.245 tok/s en `self_of` sobre H200 FP8; p50 de 19,3 ms y p99 de 35,4 ms en 100 consultas; 1.560,6 tok/s en block-32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mubit-Basil-1B-10Skill-ZeroDrift | 1.000 M | 4.864 | Difusión de bloques + 10 SkillBanks ortogonales | Apache 2.0 | Hugging Face |
-| Rhine-AI/basil-1b-tsd (base) | 1.000 M | No disponible | Difusión de bloques sin habilidades | No disponible | Hugging Face |
-| Alternativas transformer de ~1B (p. ej. familia Llama/Qwen de 1B) | ~1.000 M | 4K-32K típicamente | Transformer autoregresivo denso | Variables | Hugging Face |
+| Mubit-Basil-1B-10Skill-ZeroDrift | 1,0 B | 4.864 (config. de inferencia) | Diffusion-LM con 10 SkillBanks compilados | Apache 2.0 | Hugging Face (74 descargas) |
+| Rhine-AI/basil-1b-tsd | 1,0 B | no disponible | Diffusion-LM base sin habilidades | no disponible en la informacion | Hugging Face (modelo base) |
+| Modelos transformer de ~1B (p. ej. familia Llama/Qwen de 1B) | ~1 B | 4k-32k tipico | Autoregresivo denso | variable | amplia |
 
-No se dispone en la información proporcionada de resultados de benchmarks comparativos frente a modelos transformer de tamaño similar; la única comparación cuantitativa documentada es contra el modelo base Rhine-AI/basil-1b-tsd.
+La comparacion cuantitativa con transformers de tamano similar no esta disponible en la informacion proporcionada; el unico punto de referencia directo es el modelo base, frente al cual este checkpoint mejora el formato de 0 % a 92 % sin degradar GSM8K.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se documenta cobertura multilingüe.
-- La ventana de contexto está limitada a 4.864 tokens en el motor de inferencia.
-- La coincidencia exacta media es del 56 % (gated_of) y 55 % (self_of): el formato se activa en el 92 % de los casos, pero la corrección semántica exacta es considerablemente menor, especialmente en las habilidades 04, 05 y 02.
-- La habilidad 02 (triaje CVE/CWE) muestra 0 % de coincidencia exacta pese al 90 % de activación de formato; no debe usarse en producción sin validación adicional.
-- El rendimiento en GSM8K se midió sobre una porción reducida (n=30), insuficiente para conclusiones robustas sobre razonamiento general.
-- Las métricas de aislamiento y deriva provienen de la propia model card y del archivo results/exp5_10skill_compose.json del autor; no se dispone de replicación independiente.
-- FP8 requiere hardware Hopper o Blackwell (SM90+); en GPUs anteriores debe usarse BF16, con el consiguiente aumento de memoria y posible variación de latencia.
-- Riesgo de alucinación inherente a un modelo de 1B parámetros; las salidas estructuradas deben validarse contra esquema antes de actuar sobre ellas.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Rhine-AI/basil-1b-tsd debe verificarse por separado en cuanto a sus términos.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad más allá de la habilidad 08 de rechazo de jailbreak.
+- Solo soporta ingles; no hay evidencia de comportamiento en castellano ni en otros idiomas.
+- La exactitud exact-match media es del 56 %, con habilidades como la 05 (20 %) y la 02 (0 % en identificadores CVE/CWE) claramente por debajo de un uso sin supervision.
+- El contexto de 4.864 tokens es el configurado en el ejemplo de inferencia; no se documenta el maximo nativo ni el comportamiento mas alla de ese limite.
+- El aislamiento entre habilidades se midio con 10 prompts por habilidad y 30 prompts off-topic: muestra pequena, sin intervalos de confianza.
+- El rendimiento FP8 requiere hardware Hopper o Blackwell (SM90+); en GPUs anteriores hay que recurrir a BF16 con el coste de throughput asociado.
+- No se documenta soporte de tool calling, agentes multi-paso ni vision; el modelo esta orientado a salidas estructuradas de un solo paso.
+- Depende de un motor de inferencia especifico (`basil_infer`) y no de stacks estandar como vLLM o llama.cpp, lo que limita su integracion en infraestructuras existentes.
+- Riesgo de alucinacion y de sesgos: no se han publicado evaluaciones de sesgo ni de robustez fuera de los conjuntos del autor.
+- La licencia Apache 2.0 permite uso comercial, pero las garantias de las habilidades son empiricas y especificas de los prompts evaluados; conviene validar en el dominio propio antes de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MubitLabs/Mubit-Basil-1B-10Skill-ZeroDrift
 - Modelo base: https://huggingface.co/Rhine-AI/basil-1b-tsd
+- Motor de inferencia: https://github.com/Rhine-AI-Lab/basil
 - Rhine AI Lab (Universidad de Basilea): https://basil.rhinelab.ai
-- Motor de inferencia oficial: https://github.com/Rhine-AI-Lab/basil
-- Paper de referencia 1: arxiv:2609.15177
-- Paper de referencia 2: arxiv:2605.29398
-- Resultados archivados: results/exp5_10skill_compose.json (en el repositorio del modelo)
+- Plataforma Mubit: https://beta.mubit.ai
+- Paper citado (arXiv 2609.15177): https://arxiv.org/abs/2609.15177
+- Paper citado (arXiv 2605.29398): https://arxiv.org/abs/2605.29398

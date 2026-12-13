@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Hobela/mamaylm-hw4-math-lora",
+  "slug": "hobela-mamaylm-hw4-math-lora",
+  "author": "Hobela",
+  "url": "https://huggingface.co/Hobela/mamaylm-hw4-math-lora",
+  "created_at": "2026-12-12T22:27:37.000Z",
+  "updated_at": "2026-12-12T22:27:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "math",
+    "lora",
+    "ucu-hw4",
+    "uk",
+    "base_model:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "base_model:adapter:INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 152665279,
+  "storage_human": "153 MB",
+  "context_length": null,
+  "base_model": "INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

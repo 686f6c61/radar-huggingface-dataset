@@ -2,118 +2,105 @@
 
 ## Resumen
 
-gemma-4-26B-A4B-it es un modelo multimodal de mezcla de expertos (MoE) afinado para instrucciones, desarrollado por Google DeepMind y redistribuido en Hugging Face por el usuario OpenExplorer. Acepta entradas de texto e imagen y genera texto, y esta orientado a generacion de texto, razonamiento, programacion y comprension visual. El repositorio analizado es una copia del original google/gemma-4-26B-A4B-it, sin descargas ni valoraciones registradas en el momento de la consulta.
+Gemma 4 26B A4B es un modelo multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Google DeepMind y distribuido en este repositorio por el usuario OpenExplorer. Está ajustado con instrucciones (instruction-tuned) y acepta entradas de texto e imagen para generar texto, cubriendo tareas de generación, razonamiento, código y comprensión visual. El modelo declara 25,2 mil millones de parámetros totales, de los que activa aproximadamente 3,8 mil millones por token, lo que lo sitúa en la categoría de MoE de activación dispersa.
 
-El modelo declara unos 25,2 mil millones de parametros totales, de los que solo se activan aproximadamente 3,8 mil millones por token gracias al enrutado MoE. El componente de lenguaje concentra unos 24,65B de parametros y el codificador de vision (ViT) unos 550M. Esa relacion entre parametros totales y activos es el dato clave: ofrece la capacidad nominal de un modelo de ~25B con un coste de computo cercano al de uno de ~4B.
+La relevancia de esta ficha radica en dos aspectos: por un lado, la arquitectura MoE reduce el coste computacional de inferencia frente a un modelo denso de tamaño equivalente; por otro, la model card incluye métricas de despliegue medidas sobre un dispositivo AIPC con chip S6P, con cuantización W4A8, lo que aporta datos concretos de latencia y throughput poco habituales en fichas de modelos. El repositorio de este espejo ocupa 27,7 GB y no registra descargas ni interacciones en el momento de la consulta.
 
-La model card no especifica longitud de contexto, idiomas soportados ni formatos de pesos, y los unicos datos de rendimiento publicados corresponden a una plataforma BPU S6P con cuantizacion W4A8: 32,83 tokens/s de decodificacion y 1.062 ms de TTFT con prompts de 2K tokens. No hay benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Conviene señalar que la información disponible es limitada: no se publican datos de entrenamiento, benchmarks de calidad (MMLU, HumanEval, GSM8K), lista de idiomas ni términos concretos de la licencia más allá de la etiqueta «other». Esta ficha refleja exclusivamente lo que la model card proporciona y marca como «no disponible» todo aquello que no consta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y encoder de vision (ViT) integrado; multimodal (texto + imagen) |
-| Parametros totales | ~25,2B (lenguaje ~24,65B + vision ~550M) |
-| Parametros activos | ~3,8B |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal, transformer con codificador visual ViT |
+| Parametros totales | 25,2B (aproximadamente 25.200 millones) |
+| Parametros activos | 3,8B (aproximadamente 3.800 millones) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A8 (unica configuracion documentada, usada en las pruebas de despliegue); no se detallan GGUF, AWQ, GPTQ ni otras |
+| Tipos de cuantizacion | W4A8 (pesos de 4 bits, activaciones de 8 bits) segun las metricas de despliegue publicadas; no se detallan otros formatos |
 | Idiomas soportados | no disponible |
-| Licencia | other (la model card no reproduce el texto de la licencia; el repositorio original pertenece a Google DeepMind) |
-| Formato de pesos | no disponible |
+| Licencia | other (terminos no especificados en la informacion disponible) |
+| Formato de pesos | no disponible (el repositorio ocupa 27,7 GB; no se indica safetensors, GGUF ni otro formato) |
 
-Metadatos del repositorio: autor OpenExplorer, etiquetas `heal`, `horizon`, `license:other`, `region:us`; 0 descargas y 0 likes; creado y actualizado el 15 de septiembre de 2026.
+Desglose de parametros segun la model card: codificador visual (ViT) de aproximadamente 550M y modelo de lenguaje de aproximadamente 24,65B. El recuento del LM excluye el codificador visual.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe un modelo MoE multimodal: un transformer con mezcla de expertos para la parte de lenguaje (~24,65B de parametros totales, ~3,8B activos) mas un encoder de vision tipo ViT de ~550M de parametros que proyecta imagenes a tokens suaves (266 tokens suaves por imagen segun las pruebas de VLM). El modelo esta afinado para instrucciones. No se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO.
+El modelo es un Mixture-of-Experts multimodal: un codificador visual de tipo ViT (aproximadamente 550M de parametros) procesa las imagenes y las proyecta como tokens visuales hacia un modelo de lenguaje de aproximadamente 24,65B de parametros totales, del cual se activan unos 3,8B por token. La model card no detalla el numero de expertos, la estrategia de enrutamiento, la funcion de activacion ni el mecanismo de atencion empleado.
 
-Tampoco se especifican innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, numero de expertos, funcion de enrutado o estrategia de balanceo de carga). La model card se limita a la descripcion funcional y a las metricas de despliegue en hardware BPU S6P con cuantizacion W4A8.
+Tampoco se publican datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones de codigo, matematicas o multimodalidad), ni sobre las fases de alineacion (RLHF, DPO u otras). La unica informacion tecnica adicional proviene de las metricas de despliegue: el modelo se ha validado en cuantizacion W4A8 sobre un chip S6P, con escenarios de texto, imagen y video, y con un limite de tokens visuales («soft tokens») de 266 por imagen en los escenarios de imagen y 64 en el escenario de video de 60 imagenes.
 
 ## Capacidades
 
-- Generacion de texto en modo instruccion (instruction-tuned).
-- Razonamiento y resolucion de problemas segun la descripcion del autor del modelo.
-- Generacion de codigo.
-- Comprension visual: entrada de imagenes individuales y lotes grandes (hasta 32 imagenes en las pruebas publicadas).
-- Escenarios de video o secuencias de imagenes: se documenta una prueba con 60 imagenes tratadas como video, con 64 tokens suaves.
-- Salida exclusivamente de texto (no se documenta generacion de imagen, audio ni voz).
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: no documentadas; el campo de idiomas aparece vacio en el repositorio.
-- Modo de pensamiento explicito (thinking mode) u otras capacidades especiales: no documentado.
+- Generacion de texto y razonamiento: el modelo esta ajustado con instrucciones y orientado a tareas de generacion y razonamiento.
+- Codigo: la model card menciona explicitamente tareas de codificacion entre sus casos de uso previstos.
+- Comprension visual: acepta imagenes como entrada y genera texto; el escenario de imagen con 4, 8, 16 y 32 imagenes esta medido en la tabla de rendimiento.
+- Procesamiento de video: la tabla incluye un escenario de video con 60 imagenes de entrada, lo que indica soporte de secuencias visuales multiples.
+- Capacidades multilingues: no disponible; la model card no enumera idiomas.
+- Tool calling / function calling: no disponible; no se menciona en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; no se menciona explicitamente.
+- Modo de razonamiento extendido (etiquetas think): no disponible; no se menciona.
+- Entrada de audio: no disponible; solo se documentan texto e imagen.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede recibir capturas de pantalla, fotografias de producto o facturas junto al texto de la consulta y responder en texto, lo que permite resolver incidencias que hoy requieren derivar a un agente humano.
-- Analisis de documentos escaneados: extraccion y razonamiento sobre formularios, contratos o informes en imagen, aprovechando el encoder ViT y la capacidad de razonamiento del componente de lenguaje.
-- Procesamiento por lotes de imagenes: la model card documenta pruebas con 4, 8, 16 y 32 imagenes en un mismo contexto (TTFT de 1.670 ms a 9.868 ms), adecuado para tareas de revision masiva de catalogos o inventarios visuales.
-- Analisis de video o secuencias de imagenes: con 60 imagenes procesadas a 64 tokens suaves cada una, es viable para resumen de secuencias, deteccion de eventos o descripcion de clips cortos.
-- Asistente de programacion con contexto visual: generar o revisar codigo a partir de diagramas, capturas de errores o mockups, combinando la entrada de imagen con la generacion de codigo.
-- Asistencia a soporte tecnico de segundo nivel: interpretar registros de error en imagen y trazas de texto para proponer diagnosticos.
-- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD para sugerencias y revisiones; conviene validar previamente la disponibilidad de tool calling, ya que no esta documentada.
-- Despliegue en entornos con computo limitado: al activar solo ~3,8B de parametros, es candidato para inferencia en servidores modestos o aceleradores especializados (BPU S6P documentada) manteniendo ~32 tokens/s de decodificacion.
+- Analisis de documentos con imagenes: el modelo puede recibir varias imagenes junto con texto y generar una respuesta unica; la tabla de rendimiento cubre escenarios de 4 a 32 imagenes, lo que permite procesar lotes de capturas, diagramas o paginas escaneadas en una sola peticion.
+- Asistencia en codigo: dado su ajuste por instrucciones y la mencion explicita a tareas de codificacion, puede emplearse para explicar fragmentos, generar funciones o revisar cambios, integrandose en editores o pipelines de revision.
+- Procesamiento de video por muestreo de fotogramas: el escenario de 60 imagenes de la model card sugiere su uso para resumir o describir secuencias de video tratadas como fotogramas independientes, util en moderacion de contenido o catalogacion de archivos audiovisuales.
+- Despliegue en dispositivos de borde y AIPC: con cuantizacion W4A8 el modelo ocupa aproximadamente 24,3 GB de memoria BPU en escenarios de texto y 25,9 GB en escenarios de imagen, con 3,2 GB de memoria de CPU; esto lo hace viable en equipos con acelerador dedicado y no solo en servidores.
+- Generacion de descripciones de producto a partir de fotos: la entrada multimodal permite pasar una o varias imagenes de un articulo y obtener texto descriptivo o fichas tecnicas, con latencia de prefill del orden de 2.000 tokens por segundo en el hardware medido.
+- Extraccion de informacion de capturas y formularios: combinando texto e imagen en una misma peticion, puede transcribir y estructurar datos de documentos visuales, con un TTFT de aproximadamente 1,6 s para 4 imagenes en el dispositivo de referencia.
+- Chat multi-turno con contexto visual: aunque la longitud de contexto no se publica, la tabla muestra escenarios con cache KV de 10K y 40K tokens, lo que indica que el modelo esta preparado para conversaciones con historial extenso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, MMMU u otros) en la informacion disponible. Los unicos datos numericos facilitados son metricas de despliegue medidas en una plataforma BPU S6P con cuantizacion W4A8.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente incluye metricas de despliegue medidas en un dispositivo AIPC con chip S6P y cuantizacion W4A8:
 
-Rendimiento del modelo de lenguaje (W4A8, plataforma S6P):
+| Escenario | Entrada | Tokens visuales | Cache KV | Latencia ViT (ms) | TTFT (ms) | Prefill (tok/s) | Decode (tok/s) | Memoria BPU (GB) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| LLM | 2K tokens | - | 0 | - | 981 | 2.124,7 | 32,83 | 24,3 |
+| LLM | 5K tokens | - | 10K | - | 3.022 | 2.001,3 | 31,18 | 24,3 |
+| LLM | 10K tokens | - | 40K | - | 7.052 | 1.450,1 | 28,50 | 24,3 |
+| Imagen | 4 imagenes | 266 | 1K | 612 | 1.612 | 2.224,7 | 33,0 | 25,9 |
+| Imagen | 8 imagenes | 266 | 1K | 1.230 | 3.087 | 2.338,7 | 32,8 | 25,9 |
+| Imagen | 16 imagenes | 266 | 1K | 2.447 | 5.259 | 2.244,3 | 32,6 | 25,9 |
+| Imagen | 32 imagenes | 266 | 1K | 4.902 | 9.863 | 2.141,6 | 32,0 | 25,9 |
+| Video | 60 imagenes | 64 | 1K | 1.942 | 4.869 | 2.298,1 | 32,3 | 24,1 |
 
-| Prompt de entrada | KV cache | TTFT | Throughput de decodificacion | Memoria BPU | Memoria CPU |
-|---:|---:|---:|---:|---:|---:|
-| 2K tokens | 0 | 1.062 ms | 32,83 tokens/s | 24,3 GB | 3,2 GB |
-| 5K tokens | 10K | 3.261 ms | 31,24 tokens/s | 24,3 GB | 3,2 GB |
-| 10K tokens | 40K | 7.331 ms | 28,50 tokens/s | 24,3 GB | 3,2 GB |
-
-Rendimiento multimodal (VLM, W4A8, plataforma S6P):
-
-| Entrada | Tokens suaves | KV cache | Latencia ViT | TTFT | Throughput de decodificacion | Memoria BPU | Memoria CPU |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 4 imagenes | 266 | 1K | 577 ms | 1.670 ms | 32,9 tokens/s | 25,9 GB | 3,2 GB |
-| 8 imagenes | 266 | 1K | 1.156 ms | 3.183 ms | 32,8 tokens/s | 25,9 GB | 3,2 GB |
-| 16 imagenes | 266 | 1K | 2.309 ms | 5.330 ms | 32,6 tokens/s | 25,9 GB | 3,2 GB |
-| 32 imagenes | 266 | 1K | 4.623 ms | 9.868 ms | 32,0 tokens/s | 25,9 GB | 3,2 GB |
-| 60 imagenes (video) | 64 | 1K | 1.467 ms | 4.618 ms | 32,3 tokens/s | 24,1 GB | 3,2 GB |
-
-El TTFT en escenarios VLM incluye preprocesado y latencia del ViT. Los valores de memoria corresponden al pico medido durante cada prueba.
+Observaciones a partir de los datos: el throughput de decodificacion se mantiene estable entre 28,5 y 33 tokens por segundo en todos los escenarios, mientras que el TTFT crece de forma aproximadamente lineal con el numero de imagenes (de 1,6 s con 4 imagenes a 9,9 s con 32). La latencia del codificador visual escala de 612 ms a 4.902 ms entre 4 y 32 imagenes.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria para pesos (estimacion aritmetica a partir de los 25,2B de parametros, no confirmada por el fabricante): ~50 GB en bf16/fp16, ~25 GB en int8 y ~13-14 GB en 4 bits.
-- Dato medido real: en la plataforma BPU S6P con cuantizacion W4A8 el modelo ocupa 24,3 GB de memoria BPU (25,9 GB en escenarios multimodales) mas 3,2 GB de memoria de CPU. Esa cifra corresponde a un acelerador propietario, no a GPU de consumo.
-- GPU recomendadas para precision completa: A100 80 GB, H100 80 GB o H200. En A100 40 GB solo cabria con cuantizacion agresiva.
-- GPU de consumo: con cuantizacion de 4 bits los pesos quedan teoricamente en el rango de 13-16 GB, por lo que seria viable en RTX 4090, RTX 3090 o RTX 4080 (24 GB y 16 GB), siempre que existan pesos GGUF/AWQ/GPTQ publicados, algo que este repositorio no documenta.
-- Opciones de despliegue: la model card solo documenta la plataforma BPU S6P con W4A8. No se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI ni TensorRT-LLM para este repositorio concreto.
-- Latencia y throughput documentados (S6P, W4A8): 1.062 ms de TTFT y 32,83 tokens/s con 2K tokens de prompt; 7.331 ms de TTFT y 28,50 tokens/s con 10K tokens de prompt. La degradacion de TTFT con la longitud de entrada es aproximadamente lineal.
-- Coste multimodal: cada imagen anade 266 tokens suaves al contexto y la latencia del ViT escala de forma casi lineal (577 ms con 4 imagenes, 4.623 ms con 32 imagenes).
+- VRAM/memoria estimada: en cuantizacion W4A8 el modelo requiere aproximadamente 24,3 GB de memoria del acelerador en escenarios de texto y 25,9 GB en escenarios de imagen, mas 3,2 GB de memoria de CPU, segun las mediciones sobre S6P.
+- GPU recomendadas: no se especifican GPU en la informacion disponible; las metricas publicadas corresponden a un chip S6P de clase AIPC, no a una GPU de centro de datos.
+- Compatibilidad con GPU de consumo: con 24,3-25,9 GB de memoria necesaria en W4A8, el modelo no cabe en GPU de consumo de 16 GB ni en una RTX 4090 de 24 GB en el escenario de imagen; en el escenario de texto queda en el limite del 4090 y requeriria cuantizaciones mas agresivas para tarjetas menores. No se confirma compatibilidad con ninguna GPU concreta.
+- Opciones de despliegue: no disponible; la model card no menciona vLLM, llama.cpp, Ollama, TGI ni otros motores. El despliegue validado es sobre el runtime del chip S6P.
+- Latencia y throughput: en el hardware medido, TTFT de 981 ms para 2K tokens de entrada y decodificacion de 28,5-33 tokens por segundo; el prefill se mantiene por encima de 1.450 tokens por segundo incluso con 10K tokens de entrada y 40K de cache KV.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| OpenExplorer/gemma-4-26B-A4B-it | ~25,2B / ~3,8B | no disponible | other | Replica comunitaria, 0 descargas |
-| google/gemma-4-26B-A4B-it (original) | ~25,2B / ~3,8B | no disponible | other | Repositorio oficial de Google DeepMind |
-| Qwen3-30B-A3B (referencia de la misma categoria MoE) | ~30,5B / ~3,3B | 128K (segun informacion publica) | Apache 2.0 (segun informacion publica) | Repositorio oficial y amplio ecosistema de cuantizaciones |
-| gemma-3-27b-it (referencia densa de tamano similar) | 27B densos | 128K (segun informacion publica) | Licencia Gemma (segun informacion publica) | Repositorio oficial |
+No se dispone de datos de benchmarks de calidad ni de especificaciones completas (contexto, idiomas, licencia) de este modelo, por lo que una comparacion rigurosa con alternativas no es posible con la informacion proporcionada. Como referencia estructural, se indica la relacion con el modelo original:
 
-Las dos ultimas filas proceden de conocimiento publico general sobre esos modelos y no de la documentacion facilitada para esta ficha; conviene verificarlas antes de citarlas. La ventaja estructural de gemma-4-26B-A4B-it frente a un denso de ~27B es el coste de inferencia (3,8B activos frente a 27B activos), y su desventaja actual es la ausencia de datos publicados de contexto, idiomas y benchmarks.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| gemma-4-26B-A4B-it (este repo) | 25,2B | 3,8B | no disponible | other | Hugging Face (espejo de OpenExplorer) |
+| google/gemma-4-26B-A4B-it (original) | 25,2B | 3,8B | no disponible | no disponible en esta ficha | Hugging Face (repositorio oficial) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados: no es posible verificar calidad en razonamiento, codigo o vision frente a alternativas.
-- Longitud de contexto desconocida: sin ese dato no se puede dimensionar el uso en conversaciones largas o analisis de documentos extensos, mas alla de los 10K tokens de prompt probados en las metricas de despliegue.
-- Idiomas no declarados: no hay confirmacion de soporte de castellano ni de otros idiomas; el campo de idiomas aparece vacio en el repositorio.
-- Soporte de tool calling y de agentes no documentado: cualquier integracion agentica requiere validacion previa.
-- Riesgo de alucinacion inherente a los modelos de lenguaje generativos, agravado en este caso por la falta de evaluaciones publicadas.
-- Sesgos: no se documenta ninguna evaluacion de sesgo, seguridad o toxicidad.
-- Licencia "other": no se reproduce el texto de la licencia en la model card. Al tratarse de la familia Gemma, es previsible que existan terminos de uso especificos y posibles restricciones para uso comercial; hay que consultar el repositorio original antes de desplegar en produccion.
-- Repositorio de terceros: OpenExplorer no es el desarrollador del modelo, tiene 0 descargas y 0 likes, y no se detalla que se haya modificado respecto al original. Para produccion es recomendable partir de google/gemma-4-26B-A4B-it.
-- Metricas de rendimiento no extrapolables: los 32 tokens/s y los 24,3 GB de memoria estan medidos en una BPU S6P con W4A8, un hardware especifico. El rendimiento en GPU puede diferir de forma notable.
-- Formatos de pesos no publicados: no se confirma la existencia de GGUF, AWQ o GPTQ, lo que limita el despliegue inmediato en herramientas habituales.
-- La model card incluye etiquetas (`heal`, `horizon`) sin explicacion sobre su significado.
+- Ausencia de benchmarks de calidad: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones multimodales, por lo que el rendimiento real en tareas no puede verificarse a partir de la informacion publicada.
+- Licencia ambigua: la etiqueta es «other» y no se detallan los terminos. Antes de un uso comercial es imprescindible consultar la licencia del repositorio original de Google, ya que este es un espejo de terceros.
+- Espejo no oficial: el repositorio pertenece a OpenExplorer, no a Google DeepMind; no hay garantia de que los pesos coincidan con el modelo original ni de que se actualicen.
+- Sin datos de sesgos ni de alineacion: no se documentan sesgos conocidos, filtros de seguridad, ni el proceso de ajuste (RLHF/DPO), lo que dificulta evaluar el riesgo de respuestas toxicas o sesgadas.
+- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluaciones publicadas no puede acotarse su magnitud en dominios factuales.
+- Idiomas no documentados: se desconoce que lenguas estan soportadas oficialmente y con que calidad, incluido el castellano.
+- Contexto no documentado: aunque la tabla muestra caches KV de hasta 40K tokens, no se especifica la longitud maxima de contexto soportada.
+- Coste de memoria elevado para uso local: 24-26 GB en W4A8 limita el despliegue a equipos con aceleradores de gran capacidad o a cuantizaciones mas agresivas no documentadas.
+- Escalado del coste visual: el TTFT crece de forma casi lineal con el numero de imagenes (hasta 9,9 s con 32 imagenes), lo que penaliza casos de uso con muchas entradas visuales.
+- Datos de rendimiento acotados a un unico hardware: todas las metricas provienen de un chip S6P; no hay mediciones en GPU, por lo que la extrapolacion a otros entornos no esta respaldada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/OpenExplorer/gemma-4-26B-A4B-it
-- Repositorio original del modelo: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Paper, blog tecnico, repositorio de codigo y demos: no disponibles en la informacion proporcionada.
+- Repositorio en Hugging Face (espejo): https://huggingface.co/OpenExplorer/gemma-4-26B-A4B-it
+- Repositorio original: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.

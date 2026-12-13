@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Q-Invoice-50M-Sovereign es un checkpoint de investigación de 50 millones de parámetros desarrollado por tjarvis91 (JE Horizon / J.E. Herizon LLC) para la extracción de campos estructurados a partir de texto de facturas. Forma parte de la familia de modelos especialistas Qovaryx y se construyó mediante fine-tuning sobre el modelo base `tjarvis91/qovaryx-50m-scratch-base`. Su nombre de repositorio es un identificador histórico y no refleja necesariamente el estado actual del artefacto.
+Q-Invoice-50M-Sovereign es un checkpoint de investigacion de 50 millones de parametros desarrollado por Thomas D. Jarvis (JE Horizon LLC) para la extraccion de campos estructurados a partir de texto de facturas. Forma parte de la familia de especialistas Qovaryx y se presenta como un artefacto exploratorio archivado, no como un modelo de produccion. Su proposito declarado es convertir texto de facturas en campos estructurados, una tarea de extraccion de informacion acotada y de dominio especifico.
 
-El modelo es un decoder de transformer personalizado con anchura de 512, 12 capas y un vocabulario de 32.000 tokens. No es un release estándar de Transformers (`AutoModel`): requiere importar las clases `FinanceDecoder` y `DecoderConfig` desde un paquete fuente (`bleeding_edge.model.decoder`) que no se incluye en el repositorio. Los pesos se distribuyen como un checkpoint de PyTorch (`pytorch_model.pt`), no en safetensors ni GGUF.
+Arquitectonicamente es un decoder-only de tipo transformer con anchura 512, 12 capas y un vocabulario de 32.000 tokens. El modelo base es `tjarvis91/qovaryx-50m-scratch-base`, sobre el que se ha realizado un fine-tuning. No es un modelo de la libreria Transformers estandar: requiere un paquete de codigo fuente propio (`bleeding_edge.model.decoder`) que no se incluye en el repositorio, lo que limita seriamente su reutilizacion directa.
 
-Según la model card, a fecha de diciembre de 2026 el checkpoint está archivado como artefacto exploratorio de investigación y no se ejecuta dentro de ningún instalador de escritorio en producción. La aplicación Qovaryx 3.1.22.0 distribuida en Microsoft Store es un rebalanceador determinista de carteras ETF sin IA. El modelo es relevante únicamente como referencia metodológica para extracción de campos en documentos financieros, no como componente desplegable ni como fuente de señales de inversión.
+Su relevancia es principalmente documental e investigadora: ilustra un caso de especialista de muy bajo coste computacional orientado a inferencia local, pero el propio autor advierte que es un artefacto archivado, que no se ejecuta en ningun instalador de escritorio en produccion y que su evaluacion se apoya en una muestra interna muy reducida (n = 60). La licencia declarada es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder personalizado (`FinanceDecoder`), anchura 512, 12 capas |
-| Parametros totales | ~50M (denominación del modelo; no se detalla el recuento exacto en la información disponible) |
+| Arquitectura | Transformer decoder-only (custom, clase `FinanceDecoder`) |
+| Parametros totales | 50M (aproximado, segun nombre y descripcion) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publica checkpoint PyTorch en fp32/fp16 presumiblemente; no confirmado) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `pytorch_model.pt` (checkpoint PyTorch); no safetensors ni GGUF |
+| Formato de pesos | PyTorch (`pytorch_model.pt`), tokenizer en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decoder de transformer personalizado definido por `DecoderConfig`, con anchura de 512, 12 capas y vocabulario de 32.000 tokens. El modelo se entrenó desde cero como base (`qovaryx-50m-scratch-base`) y posteriormente se ajustó (fine-tune) para la tarea de extracción de campos de facturas. La model card indica explícitamente que el vocabulario y los pesos del base público con inicialización aleatoria no son intercambiables con este release, por lo que deben usarse el `config.json` y el `tokenizer.json` específicos de este checkpoint.
+El modelo es un decoder-only con anchura de 512, 12 capas y vocabulario de 32.000 tokens. La model card indica que la configuracion describe un decoder personalizado y que debe usarse junto con el tokenizer de este checkpoint. Avisa explicitamente de que el modelo base "scratch" de nombre similar es un artefacto separado con inicializacion aleatoria y que su vocabulario y pesos no son intercambiables con esta release.
 
-No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o instrucción tuning. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El loader histórico importa `FinanceDecoder` y `DecoderConfig` desde `bleeding_edge.model.decoder`, paquete fuente no incluido en el repositorio; el runtime compilado de Q-Office-Suite no sustituye a una instalación del paquete fuente.
+No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. El autor senala que la licencia Apache-2.0 no certifica la procedencia ni la licencia de cada ejemplo historico de entrenamiento ni de componentes de runtime o dependencias downstream. La carga historica requiere importar `FinanceDecoder` y `DecoderConfig` desde `bleeding_edge.model.decoder`, un paquete fuente compatible que no esta incluido en el repositorio; el runtime compilado de Q-Office-Suite no sustituye a una instalacion del paquete fuente.
 
 ## Capacidades
 
-- Extracción de campos estructurados a partir de texto de facturas suministrado (tarea declarada como intención, no como garantía).
-- Generación de texto en inglés (pipeline `text-generation`).
-- Salida orientada a contenido JSON (la métrica de evaluación histórica es `json_content`).
+- Extraccion de campos estructurados a partir de texto de facturas (tarea objetivo declarada).
+- Generacion de texto (pipeline `text-generation`).
+- Salida orientada a contenido JSON para los campos extraidos (metrica interna `json_content`).
+- Inferencia local, dado su tamano reducido (50M).
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe más allá del inglés.
-- No se documentan capacidades de visión, audio ni modo de razonamiento (thinking mode).
+- No se documentan capacidades multimodales (vision, audio) ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Extracción de campos de facturas en texto plano: el modelo recibe el texto de una factura y devuelve campos estructurados (por ejemplo, importes, fechas, identificadores), adecuado por su ajuste específico a la tarea, aunque requiere validación contra la factura original.
-- Prototipado de pipelines de contabilidad: sirve como componente de referencia para experimentar con extracción JSON en un entorno de investigación, dado su tamaño reducido y su licencia permisiva.
-- Investigación académica sobre modelos especialistas pequeños: útil como punto de comparación para estudiar fine-tuning de decoders de ~50M en tareas de información estructurada.
-- Generación de fixtures sintéticas de evaluación: puede emplearse para producir JSON de ejemplo en tests internos, siempre con validación posterior.
-- Docencia y experimentación con arquitecturas de decoder personalizadas: el `config.json` y el `tokenizer.json` permiten reproducir la configuración en entornos controlados.
-- Reutilización de tokenizer y configuración: el tokenizer de 32.000 tokens puede reutilizarse en experimentos de tokenización para dominios financieros en inglés.
-
-En ningún caso debe usarse como fuente de señales de inversión ni como recomendación financiera: la propia model card subraya que la clasificación no equivale a señal de trading.
+- Extraccion de campos de facturas en un pipeline de digitalizacion: dado el texto plano de una factura, el modelo devolveria campos estructurados en JSON; adecuado por su tamano reducido y su especializacion en esta tarea, siempre validando contra la factura original.
+- Prototipado de investigacion sobre especialistas de bajo coste: util como referencia para estudiar fine-tuning de modelos de 50M en tareas de extraccion, dado su caracter de artefacto exploratorio.
+- Inferencia local en entornos con recursos muy limitados: al tratarse de un modelo de 50M, puede ejecutarse en CPU o GPUs de gama baja, lo que lo hace apto para pruebas de concepto sobre hardware modesto.
+- Banco de pruebas de evaluacion de extraccion estructurada: sirve para montar comparativas internas de metricas de coincidencia de contenido JSON, teniendo en cuenta las advertencias sobre el tamano de la muestra.
+- Educacion y divulgacion: como ejemplo documentado de decoder personalizado con configuracion y tokenizer propios, util en material didactico sobre arquitecturas decoder-only pequenas.
+- Componente de referencia para validar la integracion del paquete `bleeding_edge.model.decoder`: permite verificar la carga de un checkpoint con una configuracion concreta en entornos de desarrollo.
+- No se recomienda su uso en produccion de facturacion real sin capas adicionales de OCR, renderizado de PDF y validacion contable, que la model card identifica como componentes separados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
+| Metrica | Resultado | Notas |
 |---|---|---|
-| Fixture interno de holdout (`json_content`) | 60/60, media 1.000 | n = 60 filas; IC 95% Clopper-Pearson exacto bilateral: [0.940, 1.000] |
-| Bootstrap de varianza cero | `ci_lower = 1.0` | Degenerado; no debe citarse como cota de confianza |
+| `json_content` (holdout interno) | 60 / 60 (mean = 1.000) | Fixture interno de n = 60 filas |
+| Intervalo de confianza (Clopper-Pearson, 95%, dos colas) | [0.940, 1.000] | Para 60/60; el autor advierte de no citar 1.0 como cota de confianza |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La evaluación se limita a un fixture interno pequeño (n = 60) que no establece rendimiento en entradas arbitrarias, documentos no familiares, esquemas distintos ni flujos desplegados.
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor subraya que una muestra interna de n = 60 no establece rendimiento en entradas arbitrarias, documentos desconocidos, esquemas distintos o flujos desplegados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño (~50M parámetros), un checkpoint en fp32 ocuparía aproximadamente 200 MB y en fp16 unos 100 MB, cantidades que caben holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no especificadas; cualquier GPU con al menos 1 GB de VRAM sería suficiente en la práctica, aunque no hay datos oficiales.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna (GTX 1050 o superior), dado el tamaño del modelo.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. El modelo requiere el paquete fuente `bleeding_edge.model.decoder` (no incluido) y no es un `AutoModel` estándar de Transformers.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja por el tamano de 50M de parametros; en precision FP32 el peso ronda los 0,2 GB, coherente con el tamano del repositorio de 0,2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el modelo requiere el paquete fuente `bleeding_edge.model.decoder` y no es un `AutoModel` de Transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (extracción de campos de facturas en ~50M parámetros) ni datos de rendimiento que permitan una comparación rigurosa. El modelo base `tjarvis91/qovaryx-50m-scratch-base` es un artefacto relacionado, pero no un competidor y sus pesos no son intercambiables.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion rigurosa. Como referencia de orden de magnitud, se trata de un especialista de 50M de parametros, muy por debajo de los modelos genericos de proposito general, y su uso esta acotado a extraccion de campos de facturas en ingles.
 
 ## Limitaciones y advertencias
 
-- Artefacto archivado: la model card declara el checkpoint como artefacto exploratorio de investigación archivado (diciembre de 2026) que no se ejecuta en ningún instalador de escritorio en producción.
-- No es un release estándar de Transformers: requiere el paquete fuente `bleeding_edge.model.decoder`, no incluido en el repositorio; el runtime compilado de Q-Office-Suite no es sustituto.
-- Evaluación muy limitada: el resultado 60/60 procede de un fixture interno de n = 60; el intervalo de confianza exacto es [0.940, 1.000] y el `ci_lower = 1.0` del bootstrap de varianza cero es degenerado y no debe citarse como cota.
-- Sin garantía de generalización: no hay claims de precisión general ni de preparación para producción; el rendimiento en documentos no familiares o esquemas distintos no está establecido.
-- Riesgo de alucinación: la model card advierte que la tarea descrita es una intención, no una garantía de salida correcta, válida o segura; los campos deben validarse contra la factura original.
-- Dependencias externas: OCR, renderizado de PDF y validación contable son componentes separados no incluidos.
-- Idioma: solo inglés documentado.
-- Licencia: Apache-2.0 según los metadatos existentes, pero la model card no certifica la procedencia ni la licencia de cada ejemplo de entrenamiento histórico, componente de runtime o dependencia downstream.
-- Advertencia financiera: la clasificación no equivale a señal de trading; las puntuaciones de fixtures de tarea no implican capacidad de previsión financiera ni ventaja operativa.
-- Sin datos de sesgos conocidos, contexto máximo ni cuantizaciones publicadas.
+- Artefacto archivado: el autor lo describe como checkpoint de investigacion exploratoria que no se ejecuta en ningun instalador de escritorio en produccion.
+- No es un modelo estandar de Transformers: requiere el paquete fuente `bleeding_edge.model.decoder`, no incluido en el repositorio, lo que dificulta su carga directa.
+- Evaluacion muy limitada: los resultados provienen de un fixture interno de n = 60, sin garantia de generalizacion a entradas arbitrarias, documentos desconocidos o esquemas distintos.
+- El intervalo de confianza real para 60/60 es [0.940, 1.000]; no debe citarse 1.0 como cota de confianza.
+- Riesgo de alucinacion y de campos incorrectos: la model card exige validar los campos contra la factura original.
+- Componentes separados: OCR, renderizado de PDF y validacion contable no forman parte del modelo.
+- Idioma: solo ingles segun los metadatos.
+- Licencia: Apache-2.0 declarada, pero el autor no certifica la procedencia ni la licencia de cada ejemplo historico de entrenamiento ni de dependencias downstream.
+- Advertencia explicita: la clasificacion no constituye senal de trading ni recomendacion de inversion; las salidas de clasificacion o texto estructurado no establecen ninguna senal financiera.
+- No hay declaracion de aptitud para produccion ni de precision general.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tjarvis91/Q-Invoice-50M-Sovereign
+- Revision archivada: https://huggingface.co/tjarvis91/Q-Invoice-50M-Sovereign/tree/af0126e50515313bf5b7ff854aa6fcdc75dfb8ef
 - Modelo base: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
-- Registro canónico de superficies y autoridad: https://jehorizon.com/status/
-- Rebalanceador ETF Qovaryx en producción: https://jehorizon.com/qovaryx/
-- Metodología del rebalanceador: https://jehorizon.com/qovaryx/methodology/
-- Notas de investigación públicas: https://github.com/thron-j/qovaryx-ai-research
-- Información de la compañía: https://jehorizon.com/llms.txt
-- Discord de la comunidad (best-effort, no soporte): https://discord.gg/PtuHZDv5ju
-- Soporte: support@jehorizon.com
+- Papers de investigacion JE Horizon: https://jehorizon.com/research/
+- Resumenes y citas en GitHub: https://github.com/jarvist0254/research
+- Coleccion en Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Registro de superficies y autoridad: https://jehorizon.com/status/
+- Aplicacion Qovaryx (rebalanceador ETF): https://jehorizon.com/qovaryx/
+- Metodologia Qovaryx: https://jehorizon.com/qovaryx/methodology/
+- Notas de investigacion publicas: https://github.com/thron-j/qovaryx-ai-research
+- Informacion de la empresa: https://jehorizon.com/llms.txt
+- Discord de la comunidad: https://discord.gg/PtuHZDv5ju

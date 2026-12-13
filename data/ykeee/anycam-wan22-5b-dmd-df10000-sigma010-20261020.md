@@ -2,91 +2,88 @@
 
 ## Resumen
 
-`ykeee/anycam-wan22-5b-dmd-df10000-sigma010-20261020` es un adaptador LoRA para el modelo de difusión de vídeo Wan2.2 en su variante de 5B, publicado por el usuario `ykeee` en Hugging Face. El repositorio está etiquetado con el pipeline `video-to-video` y la librería `wan2.2`, por lo que se trata de un ajuste fino orientado a transformar un vídeo de entrada en otro vídeo, no de un modelo base independiente. El tamaño del repositorio es de 39,4 GB, lo que sugiere que incluye pesos del modelo base además del adaptador, aunque la composición exacta no está documentada.
+`anycam-wan22-5b-dmd-df10000-sigma010-20261020` es un adaptador LoRA publicado por el usuario `ykeee` sobre el modelo base Wan 2.2 de 5B parámetros, orientado a la tarea de video-to-video (control de cámara). El nombre del repositorio codifica la configuración del entrenamiento: destilación DMD (Distribution Matching Distillation), `df10000` (probablemente 10.000 pasos de destilación) y `sigma010` (un parámetro de ruido o escala de 0,010). El pipeline declarado en Hugging Face es `video-to-video`, lo que sugiere que el LoRA transforma secuencias de vídeo existentes aplicando un movimiento de cámara controlado en lugar de generar vídeo desde cero.
 
-La nomenclatura del identificador (`dmd`, `df10000`, `sigma010` y la fecha `20261020`) apunta a un checkpoint intermedio de un proceso de entrenamiento, posiblemente con destilación por matching de distribuciones (DMD) y una configuración concreta de paso y sigma; el prefijo `anycam` sugiere control de cámara, pero ninguna de estas interpretaciones está confirmada en la información disponible. El modelo se publicó el 20 de octubre de 2026 y se actualizó dos días después, sin descargas ni valoraciones en el momento de redactar esta ficha.
+El modelo base es Wan 2.2, la familia de modelos de generación de vídeo de Alibaba, en su variante de 5B parámetros. El adaptador se distribuye como LoRA, no como checkpoint completo, por lo que requiere descargar el modelo base Wan 2.2 5B para funcionar. La librería declarada es `wan2.2`, lo que indica que está pensado para ejecutarse con el código oficial del repositorio Wan.
 
-Su relevancia actual es limitada pero potencialmente interesante para quien experimente con control de trayectoria de cámara en generación de vídeo sobre Wan2.2. El acceso es restringido (gated), la licencia no está declarada y solo se anuncia soporte de inglés, lo que condiciona cualquier evaluación seria.
+La relevancia de este artefacto es acotada: se trata de un LoRA de nicho, con 0 descargas y 0 likes en el momento de la consulta, acceso restringido (gated) y sin información pública sobre licencia, dataset de entrenamiento o resultados. El tamaño del repositorio (152,8 GB) es desproporcionado para un LoRA típico y sugiere que incluye pesos adicionales, checkpoints intermedios o el propio modelo base empaquetado junto con el adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusión de vídeo Wan2.2 5B; arquitectura del adaptador no disponible |
-| Parametros totales | 5B en el modelo base (el adaptador LoRA añade una cantidad no especificada) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (ventana temporal de vídeo no documentada) |
+| Arquitectura | LoRA sobre transformer de difusion (Wan 2.2 5B) |
+| Parametros totales | no disponible (el base Wan 2.2 es de 5B; el LoRA en si no se especifica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de video; la ventana depende del numero de frames y resolucion) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (según metadatos) |
+| Idiomas soportados | en (segun metadatos de Hugging Face) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 39,4 GB; no se confirma safetensors ni GGUF) |
+| Formato de pesos | no disponible (el repo usa la libreria wan2.2; el tamano de 152,8 GB sugiere safetensors u otro formato binario) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Wan2.2 5B, un modelo de difusión para vídeo que emplea un VAE propio (Wan2.2-VAE) con una tasa de compresión de 16×16×4 y que, según la documentación oficial del proyecto, soporta generación texto-a-vídeo e imagen-a-vídeo a 720P y 24 fps. El repositorio que nos ocupa añade un LoRA sobre esa base para la tarea video-a-vídeo, de modo que el modelo base permanece congelado y el adaptador modifica el comportamiento de generación.
+El adaptador se monta sobre Wan 2.2 5B, un modelo de difusión para generación y edición de vídeo de Alibaba. El sufijo `dmd` del nombre indica que el entrenamiento empleó Distribution Matching Distillation, una técnica que destila un modelo profesor (o un proceso de difusión de muchos pasos) en un estudiante de pocos pasos, reduciendo el coste de inferencia. El sufijo `df10000` apunta a 10.000 iteraciones o pasos de destilación, y `sigma010` a un valor de sigma de 0,010, probablemente la escala de ruido inicial o el nivel de perturbación usado durante el entrenamiento.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni las innovaciones técnicas del adaptador. El sufijo `dmd` podría corresponder a destilación por matching de distribuciones y `df10000`/`sigma010` a hiperparámetros de entrenamiento, pero son inferencias a partir del nombre y no datos confirmados. Tampoco se documenta si el LoRA se entrenó con control explícito de cámara (el prefijo `anycam` así lo sugiere) ni qué tipo de señal de condicionamiento adicional requiere.
+No hay información pública sobre el dataset de entrenamiento, la composición de los datos, si hubo RLHF/DPO (poco habitual en modelos de difusión) ni sobre innovaciones técnicas adicionales. El pipeline `video-to-video` sugiere que el LoRA aprende una transformación condicionada por una trayectoria de cámara, no una generación libre. Todo lo relativo a datos, número de tokens o composición del corpus es no disponible.
 
 ## Capacidades
 
-- Transformación de vídeo a vídeo sobre el modelo base Wan2.2 5B, presumiblemente con edición o restilización del clip de entrada.
-- Posible control de trayectoria de cámara, sugerido por el prefijo `anycam`, sin confirmación documental.
-- Generación de vídeo a 720P y 24 fps heredada del modelo base Wan2.2 5B (según la documentación oficial de Wan2.2).
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo de difusión de vídeo).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
-- Capacidades multilingües: solo inglés según los metadatos; no se documenta el comportamiento con prompts en otros idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Edición de vídeo a vídeo: transforma una secuencia de entrada aplicando un movimiento de cámara controlado, manteniendo el contenido de la escena.
+- Control de cámara: el nombre `anycam` sugiere que el LoRA está entrenado para aceptar trayectorias de cámara arbitrarias, aunque no se documenta el mecanismo exacto de condicionamiento.
+- Inferencia acelerada: la destilación DMD implica generación en pocos pasos, lo que reduce el coste frente a un muestreo de difusión completo.
+- Idioma: los metadatos declaran únicamente inglés; no hay evidencia de soporte multilingüe.
+- Tool calling / function calling: no disponible; no es una capacidad propia de un modelo de difusión de vídeo.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (thinking mode, visión, audio): no disponible; el modelo opera sobre vídeo, no sobre texto ni audio de forma nativa.
 
 ## Casos de uso
 
-- Restilización de metraje existente: aplicar el LoRA sobre un clip grabado para modificar su estética o dominio visual manteniendo la estructura temporal, aprovechando que el pipeline es video-to-video.
-- Previsualización de cambios de cámara en postproducción: si el prefijo `anycam` implica control de trayectoria, el adaptador podría emplearse para probar movimientos de cámara alternativos sobre un plano ya rodado antes de repetir el rodaje.
-- Prototipado de efectos visuales: generar variantes de una secuencia para explorar direcciones artísticas en publicidad o videoclip, con revisión humana posterior.
-- Investigación en adaptadores de vídeo: usar el checkpoint como punto de partida para estudiar el efecto de los hiperparámetros `dmd`, `df` y `sigma` en la calidad y estabilidad temporal del resultado.
-- Pipeline de aumento de datos para visión por computador: transformar clips de un dataset para incrementar la diversidad de condiciones visuales, siempre que la licencia final lo permita.
-- Pruebas de integración con la librería `wan2.2`: validar el adaptador dentro del ecosistema oficial de Wan2.2 antes de invertir en un ajuste propio.
+- Postproducción de vídeo con cámara virtual: aplicar un movimiento de cámara (dolly, órbita, paneo) a un plano ya rodado sin regrabar, usando el LoRA sobre Wan 2.2 5B para generar la secuencia transformada.
+- Estabilización creativa y reencuadre: convertir un plano fijo en un plano con movimiento controlado para dar dinamismo a material de archivo o a grabaciones de bajo presupuesto.
+- Previsualización de storyboards: generar versiones animadas de planos con la trayectoria de cámara prevista antes del rodaje, a partir de un vídeo de referencia o de un plano base.
+- Efectos visuales en pipelines de VFX: integrar el LoRA en un flujo de composición para producir placas con movimiento de cámara coherente que luego se combinan con elementos CGI.
+- Prototipado rápido de ideas de dirección: iterar sobre distintas trayectorias de cámara con coste de inferencia bajo gracias a la destilación DMD, comparando variantes antes de comprometerse con una toma.
+- Investigación en control de cámara: servir como punto de partida para estudiar cómo los LoRA sobre modelos de difusión de vídeo codifican transformaciones geométricas, aunque la falta de documentación limita su valor como referencia reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas cuantitativas (FVD, LPIPS, CLIP-score ni evaluaciones de calidad temporal) y no se han encontrado comparaciones independientes del adaptador.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 39,4 GB, lo que sugiere pesos en fp16 del modelo base (~10 GB) más el adaptador y posibles artefactos de entrenamiento; una estimación razonable para inferencia a 720P se sitúa en el rango de 20-24 GB, aunque no está confirmada para este adaptador concreto.
-- GPU recomendadas: la documentación oficial de Wan2.2 5B indica que el modelo base puede ejecutarse en una RTX 4090; para producción a 720P se recomendarían A100 o H100 por margen de memoria y throughput.
-- ¿Cabe en GPU de consumo? Sí, según la documentación de Wan2.2 5B, que cita la RTX 4090 como hardware viable para el modelo base; el adaptador LoRA no debería aumentar significativamente el requisito, aunque no hay confirmación específica.
-- Opciones de despliegue: librería `wan2.2` (paquete `wan22` en PyPI) y el repositorio oficial `Wan-Video/Wan2.2`. vLLM, llama.cpp, Ollama y TGI no son aplicables a un modelo de difusión de vídeo.
-- Latencia y throughput: no disponibles para este adaptador.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, un modelo de difusión de vídeo de 5B en precisión completa requiere del orden de 20-40 GB de VRAM solo para los pesos, más memoria para activaciones y frames; el LoRA añade una sobrecarga pequeña.
+- GPU recomendadas: para el modelo base Wan 2.2 5B se necesita al menos una A100 40 GB o H100 80 GB para resoluciones y duraciones de vídeo razonables; GPUs consumer de 24 GB (RTX 4090) pueden ser insuficientes sin cuantización y recorte de frames.
+- Cabe en consumer GPU: probablemente no en configuración estándar; requeriría cuantización agresiva y reducción de resolución/duración, no documentada.
+- Opciones de despliegue: el repositorio declara la librería `wan2.2`, por lo que se espera usar el código oficial de Wan; no hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI (no aplicables a difusión de vídeo en la mayoría de casos).
+- Latencia y throughput: no disponibles; la destilación DMD sugiere pocos pasos de muestreo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolución | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / duracion | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ykeee/anycam-wan22-5b-dmd-df10000-sigma010-20261020` | 5B (base) + LoRA | 720P, 24 fps (heredado del base) | Video-to-video | no disponible | Gated en Hugging Face |
-| Wan2.2 5B TI2V (modelo base oficial) | 5B | 720P, 24 fps | Texto-a-vídeo e imagen-a-vídeo | no disponible en la información consultada | Público en GitHub y PyPI |
-| `ykeee/anycam-wan22-5b-tf-from10000-bs16-10k-20261012` | 5B (base) + LoRA | no disponible | Ajuste sobre Wan2.2 5B (tarea exacta no documentada) | no disponible | Gated en Hugging Face |
-| `ostris/wan22_5b_i2v_crush_it_lora` | 5B (base) + LoRA | no disponible | Imagen-a-vídeo | no disponible | Público en ModelScope |
+| anycam-wan22-5b-dmd (este) | LoRA sobre 5B | no disponible | video-to-video con control de camara | no disponible | gated, 0 descargas |
+| Wan 2.2 5B (base) | 5B | no disponible | generacion/edicion de video | no disponible en esta ficha | publico en Hugging Face |
+| LoRA de control de camara sobre otros modelos de video | variable | variable | video-to-video | variable | variable |
 
-La comparación cuantitativa no es posible: ninguno de los repositorios consultados publica métricas comparables ni fichas técnicas detalladas.
+No se dispone de datos de rendimiento comparables para establecer una comparativa cuantitativa con alternativas. La comparación se limita a la categoría y al modelo base.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que impide su descarga automatizada en pipelines de CI.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor antes de integrarlo en producción.
-- Documentación inexistente: no hay model card con instrucciones, hiperparámetros recomendados ni ejemplos de uso, lo que eleva el coste de integración.
-- Sin validación comunitaria: cero descargas y cero likes en el momento de la ficha, sin evidencia externa de calidad o estabilidad.
-- Idiomas: solo se anuncia inglés; los prompts en castellano podrían degradar el resultado.
-- Riesgo de artefactos: como adaptador de difusión de vídeo, es esperable inestabilidad temporal y flickering, pero no hay datos publicados que lo cuantifiquen.
-- Dependencia del modelo base: requiere descargar y cargar Wan2.2 5B, con el coste de almacenamiento y memoria asociado.
-- Posible sobreajuste al dominio de entrenamiento: al desconocerse el dataset, no se puede garantizar generalización a otros tipos de vídeo.
-- Riesgo de alucinación visual: la difusión puede generar contenido incoherente con el vídeo de entrada, especialmente en escenas con movimiento rápido u oclusiones.
+- Acceso restringido: el repositorio es gated; es necesario aceptar condiciones en Hugging Face antes de descargarlo, lo que puede retrasar o impedir su uso en producción.
+- Licencia no disponible: no se puede determinar si el uso comercial está permitido; esto es un bloqueo para cualquier despliegue empresarial.
+- Documentación inexistente: no hay model card detallada, dataset, hiperparámetros ni instrucciones de uso más allá de los metadatos; la reproducibilidad es nula.
+- Riesgo de alucinación visual: como todo modelo de difusión de vídeo, puede generar artefactos, inconsistencias temporales y deformaciones geométricas, especialmente en movimientos de cámara amplios.
+- Sesgos: no documentados; al desconocerse el dataset de entrenamiento no se pueden evaluar sesgos de contenido, demográficos o geográficos.
+- Limitaciones de idioma: solo se declara inglés, aunque en un modelo de vídeo el idioma afecta principalmente a posibles prompts de texto asociados.
+- Tamaño del repositorio: 152,8 GB es anómalo para un LoRA y puede implicar checkpoints redundantes o el modelo base incluido; conviene verificar el contenido antes de descargar.
+- Madurez: 0 descargas y 0 likes indican que el artefacto no ha sido validado por la comunidad; no hay evidencia de que funcione correctamente en producción.
+- Dependencia del base: requiere Wan 2.2 5B y la librería `wan2.2`, con los requisitos de hardware asociados al modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ykeee/anycam-wan22-5b-dmd-df10000-sigma010-20261020
-- Repositorio hermano del mismo autor: https://huggingface.co/ykeee/anycam-wan22-5b-tf-from10000-bs16-10k-20261012
-- README del repositorio hermano: https://huggingface.co/ykeee/anycam-wan22-5b-tf-from10000-bs16-10k-20261012/blob/main/README.md
-- Repositorio oficial de Wan2.2: https://github.com/Wan-Video/Wan2.2
-- README oficial de Wan2.2: https://github.com/Wan-Video/Wan2.2/blob/main/README.md
-- Paquete `wan22` en PyPI: https://pypi.org/project/wan22/
-- LoRA comparable en ModelScope: https://www.modelscope.cn/models/ostris/wan22_5b_i2v_crush_it_lora/summary
+- Hugging Face: https://huggingface.co/ykeee/anycam-wan22-5b-dmd-df10000-sigma010-20261020
+- Modelo base Wan 2.2 (referencia): no disponible en la informacion proporcionada
+- Paper de Wan 2.2: no disponible en la informacion proporcionada
+- Repositorio oficial de Wan: no disponible en la informacion proporcionada
+- Demo o blog del autor: no disponible en la informacion proporcionada

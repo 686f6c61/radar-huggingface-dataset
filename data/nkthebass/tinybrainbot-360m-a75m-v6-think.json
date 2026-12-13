@@ -79,19 +79,19 @@
       "task": null,
       "dataset": "ARC-Easy",
       "metric": "acc_norm (0-shot)",
-      "value": 66.58
+      "value": 66.79
     },
     {
       "task": null,
       "dataset": "ARC-Challenge",
       "metric": "acc_norm (0-shot)",
-      "value": 40.96
+      "value": 41.04
     },
     {
       "task": null,
       "dataset": "HellaSwag",
       "metric": "acc_norm (0-shot)",
-      "value": 43.81
+      "value": 43.93
     },
     {
       "task": null,

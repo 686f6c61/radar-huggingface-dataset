@@ -2,104 +2,130 @@
 
 ## Resumen
 
-`rh-embed-1` es un modelo de embeddings de 0,6 mil millones de parámetros desarrollado por RivetHub (cuenta de Hugging Face `philbert440`), afinado a partir de `Qwen/Qwen3-Embedding-0.6B`. Está diseñado específicamente para recuperación de código, memoria de agentes y búsqueda general, y se entrena mediante destilación por hard-negatives homogéneos desde el modelo profesor `Qwen/Qwen3-Embedding-8B` sobre datos exclusivamente públicos y sintéticos (clean-room).
+`rh-embed-1` es un modelo de embeddings multimodales (texto, codigo e imagen) de 0,8B parametros desarrollado por philbert440 como parte de la coleccion RivetHub Memory. Se construye sobre el backbone de texto y codigo `Qwen/Qwen3.5-0.8B-Base` (752,4M de parametros) al que se anade una torre de vision nativa de 100,6M de parametros, alcanzando 852.985.920 parametros totales. Su proposito principal es la busqueda semantica de alta precision en memorias de agentes de codigo, documentos visuales, BEIR y recuperacion de codigo.
 
-El modelo resuelve dos problemas prácticos del despliegue de embeddings en producción: la necesidad de prefijos de instrucción en las consultas y el coste de almacenamiento vectorial. Gracias a Matryoshka Representation Learning, ofrece dimensiones de 1024, 512 y 256 con degradación mínima, y su modo `raw` (sin instrucción) rinde igual o mejor que el modo `inst`, lo que simplifica la integración en bases de datos vectoriales existentes.
+El modelo se entrena en dos etapas: una primera de destilacion contrastiva con soporte Matryoshka (1024d / 512d / 256d) y dropout de instruccion (0,30), y una segunda de alineacion multimodal con el backbone de texto completamente congelado, garantizando cero deriva textual (max_abs_diff = 0.00000000, min_cos = 0.99999994). Se distribuye bajo licencia Apache-2.0, lo que lo hace apto para uso comercial, a diferencia de alternativas como OpenEmbed-0.8B (CC-BY-NC).
 
-Es relevante ahora porque compite con `Qwen3-Embedding-0.6B` y con modelos más grandes en benchmarks externos de recuperación (BEIR, CoIR), manteniendo un tamaño que cabe en GPU de consumo y ofreciendo pesos en safetensors y GGUF, además de un servidor compatible con la API OpenAI `/v1/embeddings`.
+Es relevante ahora porque ofrece embeddings multimodales en un tamano compacto con licencia permisiva, compite con BGE-M3 y Qwen3-Embedding-0.6B en recuperacion de texto y codigo, y anade capacidad de vision que ninguno de esos dos modelos posee, todo ello con exportaciones a GGUF, MLX y despliegue via SentenceTransformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (derivada de Qwen3-Embedding-0.6B), embeddings con Matryoshka Representation Learning |
-| Parametros totales | 595.776.512 |
+| Arquitectura | Transformer (backbone Qwen3.5-0.8B-Base) + torre de vision nativa con proyector |
+| Parametros totales | 852.985.920 (752,4M texto+codigo + 100,6M vision) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | FP16 (safetensors), F16 GGUF, Q8_0 GGUF |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | f16, q8_0, q6_k, q5_k_m, q4_k_m (GGUF); MLX 8-bit y 4-bit |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3-Embedding-0.6B`, un encoder transformer de 595,8M de parámetros, y se afina mediante destilación de conocimiento desde `Qwen/Qwen3-Embedding-8B` (4096 dimensiones) usando hard-negatives homogéneos. El entrenamiento se realizó íntegramente sobre datos públicos y sintéticos (clean-room), sin reutilizar los conjuntos de evaluación externos, que se mantuvieron estrictamente excluidos: `SciFact`, `NFCorpus`, `ArguAna`, `APPS` y `Synthetic-Text2SQL`.
+El modelo parte del backbone `Qwen/Qwen3.5-0.8B-Base` (752,4M de parametros para texto y codigo) y le anade una torre de vision nativa de 100,6M de parametros con proyector. El entrenamiento se realiza en dos etapas sobre datos 100% publicos y sinteticos (cero transcripciones privadas). La etapa 1 se centra en texto, codigo, BEIR y memoria de agentes mediante destilacion contrastiva con soporte Matryoshka en dimensiones 1024d, 512d y 256d, aplicando un dropout de instruccion de 0,30 para que las consultas funcionen igual con o sin prefijo de prompt. La etapa 2 congela el 100% del backbone de lenguaje (requires_grad=False) y alinea unicamente el encoder de vision y el proyector (`model.visual.*`) sobre documentos visuales, capturas de UI, diagramas y graficos.
 
-La innovación principal es la incorporación de Matryoshka Representation Learning con dimensiones de 1024, 512 y 256, que permite truncar los vectores y renormalizarlos sin reentrenar. Además, el modelo mantiene paridad entre consultas con prefijo de instrucción (`inst`) y sin él (`raw`), eliminando la caída de rendimiento que sufren otros embedders instruction-tuned cuando se usan con consultas directas. El repositorio incluye un servidor con CUDA Graphs (`serve_rh_embed_v100.py`) y pesos GGUF para `llama-server`.
+La innovacion tecnica destacable es la garantia de cero deriva textual tras la alineacion multimodal: el autor reporta max_abs_diff = 0.00000000 y min_cos = 0.99999994, lo que significa que anadir vision no degrada en absoluto los embeddings de texto. Ademas, la robustez sin instruccion es notable: la variante sin prefijo (raw) obtiene 0,5223 en Ext-5 frente a 0,5231 con instruccion, y 0,8440 en Agent Memory.
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación semántica (feature-extraction).
-- Recuperación de código (`code-retrieval`) y de documentación técnica.
-- Memoria de agentes (`agent-memory`): almacenamiento y recuperación de sesiones y registros wiki de desarrollo.
-- Búsqueda híbrida (dense + needle) con recuperación de alta precisión en ventanas cortas.
-- Soporte de Matryoshka: vectores de 1024, 512 y 256 dimensiones con truncado y renormalización.
-- Funcionamiento con y sin prefijo de instrucción en la consulta (paridad `raw`/`inst`).
-- Compatibilidad con `sentence-transformers`, `llama.cpp` (`llama-server`), `text-embeddings-inference` y endpoints compatibles con la API OpenAI.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generacion de embeddings de texto y codigo para busqueda semantica y recuperacion.
+- Embeddings multimodales de vision: documentos visuales, capturas de UI, diagramas y graficos.
+- Soporte Matryoshka: dimensiones de salida de 1024, 512 y 256 sin reentrenar.
+- Funcionamiento con y sin prefijo de instruccion (instruction dropout 0,30).
+- Recuperacion orientada a memoria de agentes (agent memory) para sistemas de codigo.
+- Recuperacion sobre benchmarks BEIR y CoIR (codigo).
+- Salida compatible con la libreria sentence-transformers (feature-extraction).
+- Exportaciones para llama.cpp (GGUF) y Apple Silicon (MLX).
+- No se documentan capacidades de tool calling, agentes multi-paso ni audio.
 
 ## Casos de uso
 
-- Memoria a largo plazo de agentes de código: el modelo indexa sesiones de desarrollo y registros wiki y recupera contexto relevante en cero-shot, con 0,8750 nDCG@10 en un benchmark interno de 130 consultas y 385 registros, lo que lo hace adecuado para asistentes que necesitan recordar decisiones técnicas previas.
-- Recuperación de código en repositorios: con 0,7333 de media en el suite Code-2 (APPS y Text2SQL), sirve para buscar fragmentos de código y consultas SQL a partir de lenguaje natural en herramientas de búsqueda interna.
-- Búsqueda semántica en documentación técnica: sus resultados en NFCorpus (0,376) y SciFact (0,708) permiten construir índices de documentación y artículos científicos con buena precisión.
-- Deduplicación y clustering de textos: los embeddings normalizados y la truncatura a 512d reducen el almacenamiento a la mitad manteniendo calidad superior a `Qwen3-Embedding-0.6B` completo, útil para agrupar tickets o issues similares.
-- Servicio de embeddings de baja latencia: el servidor con CUDA Graphs alcanza 5,35 ms p50 y 484,9 docs/s en una V100 con 1,34 GB de VRAM, adecuado para pipelines de ingesta masiva.
-- Despliegue en CPU o entornos sin GPU: el GGUF Q8_0 de 610 MB funciona con `llama-server` y permite montar un endpoint `/v1/embeddings` en una sola máquina.
-- RAG sobre bases de datos vectoriales existentes: al no requerir prefijo de instrucción, se puede conectar directamente a índices ya construidos sin recalcular las consultas.
+- Memoria de agentes de codigo: indexar historiales de decisiones y fragmentos de codigo de un agente para recuperar contexto relevante en cada paso, aprovechando su rendimiento de 0,8493 nDCG@10 en Agent Memory.
+- Busqueda semantica en documentacion tecnica: generar embeddings de manuales y articulos para un motor de busqueda interna, con buen rendimiento en BEIR (SciFact 0,6346, ArguAna 0,4395).
+- Recuperacion de codigo en IDE o CI/CD: indexar repositorios y recuperar funciones o fragmentos relevantes a partir de consultas en lenguaje natural, con 0,6147 nDCG@10 en Code-2.
+- Recuperacion de documentos visuales: indexar capturas de pantalla de UI, diagramas y graficos para busqueda multimodal, con 44,31% en ViDoRe y 55,82% en InfoVQA.
+- RAG sobre informes con tablas: usar la torre de vision para recuperar paginas de TabFQuAD (40,96%) y alimentar un generador con el contexto correcto.
+- Deduplicacion y clustering semantico: calcular embeddings de grandes corpus de texto y codigo para agrupar o eliminar duplicados, usando las dimensiones Matryoshka reducidas (256d) para ahorrar memoria.
+- Despliegue en dispositivos Apple Silicon: usar las exportaciones MLX 4-bit/8-bit para ejecutar el embedder localmente en un Mac sin GPU dedicada.
+- Servicio de memoria gestionado o autoalojado: integrarse con RivetHub Cloud o con la documentacion de self-hosting para construir un servicio de memoria para agentes.
 
 ## Benchmarks y rendimiento
 
-Resultados de los cinco suites externos no vistos (nDCG@10), según la model card:
+Gate 1 — recuperacion de texto y codigo (nDCG@10):
 
-| Modelo | Parametros | BEIR-3 Avg | Code-2 Avg | Ext-5 Avg | Ext-5 @512d | SciFact | NFCorpus | ArguAna | APPS | Text2SQL |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| BAAI/bge-m3 | 0,57B | 0,4522 | 0,4459 | 0,4497 | 0,4317 | 0,641 | 0,318 | 0,397 | 0,124 | 0,768 |
-| UCSC-VLAA/OpenEmbed-0.8B | 0,80B | 0,4879 | 0,5526 | 0,5138 | 0,5021 | 0,699 | 0,350 | 0,415 | 0,185 | 0,920 |
-| Qwen3-Embedding-0.6B (raw) | 0,60B | 0,4841 | 0,6942 | 0,5682 | 0,5557 | 0,683 | 0,302 | 0,467 | 0,451 | 0,937 |
-| Qwen3-Embedding-0.6B (inst) | 0,60B | 0,5014 | 0,7046 | 0,5827 | 0,5740 | 0,691 | 0,349 | 0,465 | 0,456 | 0,953 |
-| rh-embed-1 (inst) | 0,60B | 0,5141 | 0,7187 | 0,5959 | 0,5821 | 0,708 | 0,376 | 0,458 | 0,486 | 0,952 |
-| rh-embed-1 (raw) | 0,60B | 0,5060 | 0,7333 | 0,5969 | 0,5870 | 0,708 | 0,358 | 0,452 | 0,512 | 0,955 |
-| Qwen3-Embedding-4B (referencia, 7x mayor) | 4,0B | 0,5597 | 0,8384 | 0,6712 | 0,6493 | 0,775 | 0,404 | 0,501 | 0,715 | 0,962 |
+| Modelo | Params | Licencia | Vision | Agent Memory | Ext-5 Avg | Ext-5 @512d | BEIR-3 | Code-2 |
+|---|---|---|---|---|---|---|---|---|
+| `rh-embed-1` (inst) | 0,8B | Apache-2.0 | Si | 0,8493 | 0,5231 | 0,5064 | 0,4620 | 0,6147 |
+| `rh-embed-1` (raw) | 0,8B | Apache-2.0 | Si | 0,8440 | 0,5223 | 0,5064 | 0,4623 | 0,6124 |
+| `OpenEmbed-0.8B` | 0,8B | CC-BY-NC | Si | 0,7969 | 0,5138 | 0,5021 | 0,4879 | 0,5526 |
+| `BGE-M3` | 0,57B | MIT | No | 0,8535 | 0,4497 | 0,4317 | 0,4522 | 0,4459 |
+| `Qwen3-Embedding-0.6B` (raw) | 0,6B | Apache-2.0 | No | 0,6062 | 0,5682 | 0,5557 | 0,4841 | 0,6942 |
+| `Qwen3-Embedding-0.6B` (inst) | 0,6B | Apache-2.0 | No | 0,8586 | 0,5827 | 0,5740 | 0,5014 | 0,7046 |
+| `Qwen3-Embedding-4B` | 4,0B | Apache-2.0 | No | 0,8540 | 0,6712 | 0,6493 | 0,5597 | 0,8384 |
 
-En el benchmark interno de memoria de desarrollo (130 consultas, 385 registros, cero-shot), `rh-embed-1` obtiene 0,8750 nDCG@10 (93,1% Recall@10, 100% hybrid Needle@3), frente a 0,8586 (inst) y 0,6062 (raw) de `Qwen3-Embedding-0.6B` y 0,8540 de `Qwen3-Embedding-4B`.
+Desglose por suite (nDCG@10):
 
-Paridad de coseno frente a la referencia PyTorch FP32: 0,999998 en FP16 SDPA, 1,000000 en GGUF F16 y 0,999714 en GGUF Q8_0.
+| Suite | inst @ 1024d | inst @ 512d | inst @ 256d | raw @ 1024d |
+|---|---|---|---|---|
+| RivetHub Memory (rh_clean) | 0,8493 | 0,8200 | 0,7817 | 0,8440 |
+| SciFact (BEIR) | 0,6346 | 0,6186 | 0,5754 | 0,6414 |
+| NFCorpus (BEIR) | 0,3120 | 0,2990 | 0,2644 | 0,3018 |
+| ArguAna (BEIR) | 0,4395 | 0,4383 | 0,4275 | 0,4435 |
+| APPS (CoIR Code) | 0,3210 | 0,2795 | 0,2194 | 0,3075 |
+| Synthetic-Text2SQL (CoIR Code) | 0,9083 | 0,8969 | 0,8588 | 0,9172 |
+
+Stage 2 — recuperacion multimodal (ViDoRe, nDCG@10, 300 items por suite):
+
+| Modelo | Params | Licencia | ViDoRe Avg | DocVQA | InfoVQA | TabFQuAD | Deriva textual |
+|---|---|---|---|---|---|---|---|
+| `rh-embed-1` (inst) | 0,8B | Apache-2.0 | 44,31% | 36,15% | 55,82% | 40,96% | 0.00000000 max diff |
+| `rh-embed-1` (raw) | 0,8B | Apache-2.0 | 44,34% | 35,24% | 55,74% | 42,03% | 0.00000000 max diff |
+| `OpenEmbed-0.8B` | 0,8B | CC-BY-NC | 63,01% | 53,73% | 78,91% | 56,40% | no disponible |
+| `Qwen3-VL-Embedding-2B` | 2,0B | Apache-2.0 | 62,40% | 44,85% | 83,11% | 59,24% | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,34 GB con el servidor CUDA Graphs en FP16; 1,44 GB con PyTorch FP16 SDPA; 2,68 GB con `llama-server` Q8_0; 4,81 GB con `llama-server` F16.
-- GPU recomendadas: NVIDIA Tesla V100-SXM2-32GB para las cifras medidas; cualquier GPU con soporte CUDA y al menos 2 GB de VRAM para FP16.
-- Cabe en GPU de consumo: el GGUF Q8_0 (610 MB) y el F16 (1,2 GB) permiten inferencia en GPUs consumer con 4 GB o más.
-- Opciones de despliegue: `sentence-transformers`, `serve_rh_embed_v100.py` (CUDA Graphs, API OpenAI `/v1/embeddings`), `llama-server` con `--embeddings --pooling last`, y `text-embeddings-inference` según los tags.
-- Latencia y throughput medidos en V100: servidor CUDA Graphs con 5,35 ms p50 y 5,77 ms p95, 484,9 docs/s en ingesta por lotes; `llama-server` Q8_0 con 5,30 ms p50, 540,3 QPS con 8 clientes y 63,3 docs/s; PyTorch eager con 35,96 ms p50 y 279,3 docs/s.
+- VRAM estimada para inferencia: en f16 el modelo ocupa aproximadamente 1,7 GB de pesos (852,9M parametros); en q4_k_m alrededor de 0,5 GB, mas overhead de activaciones y del proyector de vision.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para f16; A100, H100 o RTX 4090 para lotes grandes y alto throughput.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060 en adelante) y tambien en CPU via llama.cpp.
+- Opciones de despliegue: SentenceTransformers (Python), llama.cpp con los GGUF (`f16`, `q8_0`, `q6_k`, `q5_k_m`, `q4_k_m`, `mmproj-f16`), MLX en Apple Silicon (8-bit y 4-bit), y RivetHub Cloud gestionado.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Ext-5 Avg (raw/inst) | Licencia | Formatos |
-|---|---:|---|---|---|---|
-| rh-embed-1 | 0,60B | no disponible | 0,5969 / 0,5959 | apache-2.0 | safetensors, GGUF |
-| Qwen3-Embedding-0.6B | 0,60B | no disponible | 0,5682 / 0,5827 | apache-2.0 | safetensors |
-| BAAI/bge-m3 | 0,57B | no disponible | no disponible (0,4497 Ext-5 Avg) | MIT (según modelo original) | safetensors |
-| UCSC-VLAA/OpenEmbed-0.8B | 0,80B | no disponible | 0,5138 Ext-5 Avg | no disponible | safetensors |
+| Modelo | Params | Contexto | Vision | Agent Memory | Ext-5 | Code-2 | Licencia |
+|---|---|---|---|---|---|---|---|
+| `rh-embed-1` | 0,8B | no disponible | Si | 0,8493 | 0,5231 | 0,6147 | Apache-2.0 |
+| `OpenEmbed-0.8B` | 0,8B | no disponible | Si | 0,7969 | 0,5138 | 0,5526 | CC-BY-NC |
+| `BGE-M3` | 0,57B | no disponible | No | 0,8535 | 0,4497 | 0,4459 | MIT |
+| `Qwen3-Embedding-0.6B` | 0,6B | no disponible | No | 0,8586 | 0,5827 | 0,7046 | Apache-2.0 |
 
-`rh-embed-1` supera a su modelo base en todos los suites externos, iguala o mejora a `bge-m3` y `OpenEmbed-0.8B` con menos parámetros, y se acerca a `Qwen3-Embedding-4B` (7 veces mayor) en el benchmark de memoria de agentes.
+`rh-embed-1` destaca frente a OpenEmbed-0.8B por su licencia comercial y su mejor rendimiento en Agent Memory (+5,24 puntos) y Code-2, aunque queda por detras en ViDoRe (44,31% frente a 63,01%). Frente a BGE-M3 gana en Ext-5 (+7,34 puntos) y Code-2 (+16,88 puntos) y anade vision. Frente a Qwen3-Embedding-0.6B pierde en Ext-5 y Code-2, pero gana claramente en Agent Memory (0,8493 frente a 0,6062 en la variante raw) y aporta capacidad multimodal.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de inglés; el rendimiento en otros idiomas no está documentado.
-- La longitud de contexto no se especifica en la información disponible, lo que impide planificar la ingesta de documentos largos.
-- Riesgo de alucinación no aplicable directamente al ser un modelo de embeddings, pero la recuperación puede devolver pasajes irrelevantes si el corpus difiere de la distribución de entrenamiento.
-- Los benchmarks externos son cinco suites y el benchmark de memoria es interno del autor; conviene validar en el dominio propio antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la adopción comunitaria es aún nula.
-- La licencia apache-2.0 permite uso comercial, pero los datos de entrenamiento clean-room deben verificarse de forma independiente si se requiere cumplimiento estricto.
-- El servidor `serve_rh_embed_v100.py` está optimizado para V100; en otras GPUs el rendimiento puede variar.
+- Solo soporta ingles de forma declarada; el rendimiento en otros idiomas no esta documentado.
+- La recuperacion multimodal (ViDoRe 44,31%) esta muy por debajo de alternativas como OpenEmbed-0.8B (63,01%) y Qwen3-VL-Embedding-2B (62,40%), por lo que para vision pura puede no ser la mejor opcion.
+- El rendimiento en recuperacion de codigo general (Code-2 0,6147) es inferior al de Qwen3-Embedding-0.6B (0,7046) y muy inferior al de Qwen3-Embedding-4B (0,8384).
+- En suites BEIR concretas como NFCorpus el rendimiento es bajo (0,3120), lo que sugiere debilidad en ciertos dominios cientificos.
+- Riesgo de alusionacion: como modelo de embeddings, no genera texto, pero los resultados de recuperacion pueden ser imprecisos en dominios fuera de su distribucion de entrenamiento.
+- La longitud de contexto no esta documentada, lo que dificulta planificar el troceado de documentos largos.
+- Aunque la licencia es Apache-2.0 y permite uso comercial, conviene verificar las condiciones de los datos de entrenamiento sinteticos y publicos declarados por el autor.
+- El modelo tiene 0 likes y un volumen de descargas moderado (1032), por lo que la validacion comunitaria es limitada.
+- La garantia de cero deriva textual se refiere a la alineacion de la etapa 2; no implica que el modelo sea inmune a sesgos de los datos de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/philbert440/rh-embed-1
-- Web y benchmarks: https://rivethub.ai
-- Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Modelo profesor: https://huggingface.co/Qwen/Qwen3-Embedding-8B
-- LLM companion de memoria: https://huggingface.co/philbert440/rivet-1
-- Dataset clean-room de memoria: https://huggingface.co/datasets/philbert440/rh-embed-memory-pairs
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
+- Modelo complementario (LLM de memoria y decision): https://huggingface.co/philbert440/rivet-1
+- Coleccion RivetHub Memory: https://huggingface.co/collections/philbert440/rivethub-memory
+- Exportaciones GGUF: https://huggingface.co/philbert440/rh-embed-1-GGUF
+- Exportacion MLX 8-bit: https://huggingface.co/philbert440/rh-embed-1-MLX-8bit
+- Exportacion MLX 4-bit: https://huggingface.co/philbert440/rh-embed-1-MLX-4bit
+- Pagina del modelo y benchmarks: https://rivethub.ai/rh-embed-1.html
+- Documentacion de self-hosting: https://rivethub.dev/memory-service.html
+- Descarga de la app de escritorio y plugin T3: https://rivethub.io/download.html
+- RivetHub Cloud: https://rivethub.cloud/
+- llama.cpp: https://github.com/ggml-org/llama.cpp

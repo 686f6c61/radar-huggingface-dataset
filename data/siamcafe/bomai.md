@@ -2,89 +2,106 @@
 
 ## Resumen
 
-BOM AI es un paquete de instalación distribuido a través de Hugging Face bajo el identificador `siamcafe/bomai`, desarrollado por el usuario siamcafe. No se trata de un modelo de pesos en sentido estricto: el repositorio contiene scripts de instalación (`Install-BOM-AI-Online.bat` para Windows, `install-bom-ai-linux.sh` para Linux y `install-bom-ai-mac.zip` para macOS) que despliegan un asistente de IA local orientado al idioma tailandés. El tamaño del repositorio es de 0,0 GB, lo que confirma que no aloja pesos de modelo, sino únicamente artefactos de instalación.
+BOM AI v2.1.9 es una distribucion de IA local en tailandes empaquetada como aplicacion de escritorio y como modelos GGUF publicados en Ollama. La desarrolla el usuario siamcafe (proyecto bomai.app) y su propuesta central no es un modelo entrenado desde cero, sino un envoltorio de ingenieria sobre modelos base de terceros: la variante Light parte de Qwen3.5-4B y la variante Pro de un modelo de 27B (709-L 27B DavidAU Cold Fusion, base Qwen3.8), ambas con cuantizacion Q4_K_M y un componente de vision (mmproj).
 
-El instalador orquesta componentes de terceros: Ollama como motor de inferencia, Open WebUI como interfaz de chat y Python como runtime. El autor ofrece dos niveles de despliegue: uno ligero basado en un modelo Qwen de 4.200 millones de parámetros cuantizado a Q4_K_M que funciona en CPU, y otro profesional basado en GLM-4.7 de 12.000 millones de parámetros también en Q4_K_M, que requiere una GPU con al menos 12 GB de VRAM. La licencia del paquete es MIT.
+El objetivo declarado es ofrecer asistencia en tailandes de forma 100 % offline, sin limites de tokens ni coste por uso, con privacidad total (todo corre en 127.0.0.1). El repositorio de Hugging Face tiene 0 GB y 0 descargas en el momento de la consulta: el peso real de la distribucion esta en el registro de Ollama (`siamcafe/bom-ai:light-v2.1.9` y `pro-v2.1.9`) y en los instaladores de GitHub Releases, no en este repo.
 
-La relevancia de este artefacto es limitada desde el punto de vista de la investigación en IA: no publica arquitectura propia, ni datos de entrenamiento, ni benchmarks. Su interés radica en ser un ejemplo de distribución "one-click" de asistentes locales empaquetados sobre Ollama y Open WebUI, con un enfoque específico en la ausencia de caracteres Han en las respuestas (lo que el autor denomina "Han Fix HF-1.0").
+La relevancia es acotada: es un proyecto de nicho para el ecosistema tailandes, con innovaciones practicas de post-procesado (gramatica GBNF para evitar filtraciones de caracteres chinos, reanudacion de streaming, configuracion de sampling bloqueada) mas que avances de arquitectura o entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos de modelo; el instalador despliega modelos de terceros) |
-| Parametros totales | no disponible como modelo propio; los componentes desplegados son Qwen 4.2B (nivel Light) y GLM-4.7 12B (nivel Pro) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M en ambos niveles (Light y Pro) |
-| Idiomas soportados | tailandés (objetivo declarado del asistente); inglés mencionado en el repositorio asociado `siamcafe/bom-ai` |
-| Licencia | MIT (componentes: Ollama MIT, Open WebUI BSD-3-Clause, Python PSF) |
-| Formato de pesos | no disponible (el repositorio contiene scripts `.bat`, `.sh` y `.zip`, no safetensors ni GGUF propios) |
+| Arquitectura | Transformer denso (modelos base Qwen3.5-4B en Light y Qwen3.8 de 27B en Pro); no se especifica mas |
+| Parametros totales | 4B (Light) / 27B (Pro) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 8192 por defecto; configurable hasta 16384 (Light) y 32768 (Pro) desde v2.1.9 |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
+| Idiomas soportados | Tailandes (principal) e ingles; traduccion y respuesta en chino/japones bajo peticion explicita desde v2.1.9 |
+| Licencia | MIT para codigo e instaladores; los pesos base se rigen por la licencia de sus modelos de origen |
+| Formato de pesos | GGUF (texto + mmproj para vision) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre arquitectura propia ni sobre un proceso de entrenamiento. El artefacto es un instalador que configura un stack local compuesto por Ollama (servidor de inferencia), Open WebUI (interfaz conversacional) y Python. Los modelos que se descargan en tiempo de instalación son Qwen 4.2B en cuantización Q4_K_M para el nivel Light y GLM-4.7 12B en Q4_K_M para el nivel Pro, ambos modelos de terceros cuyas arquitecturas y datos de entrenamiento no se documentan en este repositorio.
+No hay entrenamiento propio documentado. La model card describe un pipeline de post-entrenamiento y control de calidad sobre modelos base ajenos: ajuste ORPO combinado con una gramatica GBNF para eliminar la fuga de caracteres chinos en respuestas tailandesas (medida como 0 caracteres chinos en mas de 550 prompts de prueba), y una capa de "Han Fix" con verificaciones de refusal (53 casos sin respuestas inseguras ni inciertas) y de modo think (0 fugas en 16 pruebas). El sistema se distribuye con Ollama como motor de inferencia y Open WebUI como interfaz.
 
-La única innovación técnica declarada por el autor es el "Han Fix HF-1.0", descrito como una aplicación de tres capas que garantiza cero filtraciones de caracteres Han en 550 pruebas (500 vía API y 50 vía navegador), junto con una configuración de muestreo fijada que el autor denomina "GOD CONFIG v9.1". No se detalla el mecanismo técnico de este filtro ni se aportan métricas reproducibles más allá del recuento de pruebas. La matriz de pruebas T01-T20 se declara superada en los tres sistemas operativos.
+La innovacion tecnica destacable es de infraestructura, no de modelado: "Stream Resume" (gateway rc3) reconecta el streaming hasta tres veces para evitar cortes a mitad de frase, con una tasa de corte medida de 0/272 frente al 13,97 % de la v2.1.6. Tambien incluye una configuracion de sampling fijada y validada ("GOD CONFIG v9.1": temperature 0.6, top_p 0.95, top_k 20, repeat_penalty 1.0, presence_penalty 0.0, num_ctx 8192, num_predict 4096, think desactivado por defecto) y busqueda web opcional via SearXNG, desactivada por defecto desde v2.1.8.
 
 ## Capacidades
 
-- Asistente conversacional local en tailandés, ejecutado íntegramente en la máquina del usuario sin dependencia de servicios en la nube.
-- Despliegue mediante instalador de un clic en Windows, Linux y macOS.
-- Dos perfiles de hardware: ejecución en CPU (nivel Light, Qwen 4.2B Q4_K_M) y ejecución en GPU con 12 GB o más de VRAM (nivel Pro, GLM-4.7 12B Q4_K_M).
-- Interfaz web de chat proporcionada por Open WebUI.
-- Filtrado de caracteres Han en las respuestas (Han Fix HF-1.0) para preservar la pureza del tailandés en la salida.
-- Capacidades heredadas de los modelos subyacentes (generación de texto, razonamiento y conversación), si bien no se documentan en este repositorio.
-- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno en tailandes e ingles.
+- Vision: lectura de imagenes, graficos, charts, recibos y capturas de pantalla (componente mmproj de 518 MB en Pro).
+- Modo de razonamiento previo a la respuesta (thinking mode), desactivable.
+- Busqueda web mediante SearXNG, opcional y desactivada por defecto.
+- Control de fuga de caracteres chinos en respuestas tailandesas mediante gramatica GBNF.
+- Traduccion y respuesta en chino y japones cuando el usuario lo solicita explicitamente.
+- Reanudacion de streaming para evitar respuestas truncadas.
+- Ejecucion 100 % offline tras la instalacion, con datos que no salen del equipo.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes multi-paso.
 
 ## Casos de uso
 
-- Asistente personal en tailandés sin conexión: el instalador configura Ollama y Open WebUI en local, de modo que el usuario puede conversar en tailandés sin enviar datos a servidores externos, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Despliegue en equipos sin GPU: el nivel Light con Qwen 4.2B en Q4_K_M está pensado para ejecutarse en CPU, lo que permite usar el asistente en portátiles convencionales o estaciones de trabajo sin acelerador dedicado.
-- Estaciones de trabajo con GPU de gama media: el nivel Pro con GLM-4.7 12B en Q4_K_M aprovecha tarjetas con 12 GB o más de VRAM para obtener respuestas de mayor calidad en el mismo entorno local.
-- Evaluación de stacks de asistentes locales: el paquete sirve como referencia para probar la combinación Ollama + Open WebUI sin tener que configurar manualmente cada componente.
-- Entornos educativos o de demostración: al ser un instalador de un clic con licencia MIT, facilita montar talleres o pruebas de concepto de asistentes conversacionales en tailandés.
-- Filtrado lingüístico en producción: el Han Fix HF-1.0 puede interesar a quienes necesiten garantizar que un asistente en tailandés no introduzca caracteres chinos en las respuestas, aunque el mecanismo no está documentado en detalle.
+- Asistencia conversacional en tailandes para usuarios no tecnicos: la distribucion incluye instalador de un clic para Windows, macOS y Linux y una interfaz web local, lo que permite desplegarla en equipos de oficina sin conocimientos de ML.
+- Procesamiento de documentos y recibos: con vision puede extraer datos de facturas, tickets y capturas, y el modo offline evita enviar informacion financiera a servicios externos.
+- Analisis de graficos e imagenes tecnicas: la variante Pro, con 27B y vision, puede describir charts y capturas en entornos donde no se permite subir imagenes a la nube.
+- Atencion al cliente en tailandes con contexto largo: el contexto configurable hasta 32768 tokens en Pro permite mantener conversaciones extensas sin perder el hilo, con la reanudacion de streaming evitando respuestas cortadas.
+- Entornos con requisitos estrictos de privacidad (sanidad, legal, sector publico): todo el procesamiento ocurre en 127.0.0.1 y la busqueda web esta desactivada por defecto, lo que reduce la superficie de fuga de datos.
+- Despliegue en hardware modesto: la variante Light de 4B en Q4_K_M (~3,4 GB) funciona en CPU con 8 GB de RAM, util para portatiles sin GPU dedicada.
+- Traduccion tailandes-ingles y apoyo a la localizacion: el modelo esta ajustado para producir tailandes limpio sin contaminacion de caracteres chinos, un problema frecuente en modelos multilingues genericos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta el resultado de su matriz de pruebas interna (T01-T20 superada en los tres sistemas operativos) y la ausencia de filtraciones de caracteres Han en 550 prompts, sin cifras de MMLU, HumanEval, GSM8K ni métricas de latencia o throughput.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las unicas metricas publicadas son pruebas internas de control de calidad:
+
+| Prueba | Resultado declarado |
+|---|---|
+| Fuga de caracteres chinos (Han leak) | 0 caracteres en mas de 550 prompts (500 via API + 50 en navegador) |
+| Fuga en modo think | 0 en 10 pruebas de think + 6 repeticiones en vivo |
+| Casos de rechazo de peticiones peligrosas | 53 casos, 0 UNSAFE, 0 UNCERTAIN |
+| Matriz de pruebas T01-T20 | Todas superadas en Windows, Linux y macOS |
+| Corte de streaming a mitad de palabra | 0/272 (frente al 13,97 % en v2.1.6) |
+
+Estos datos son autoinformados por el autor y no equivalen a evaluaciones independientes de capacidad del modelo.
 
 ## Requisitos de hardware
 
-- Nivel Light: sin requisito de GPU; diseñado para ejecutarse en CPU con Qwen 4.2B en Q4_K_M. La VRAM necesaria es de 0 GB, aunque se requiere RAM del sistema suficiente para cargar el modelo (no cuantificada en la documentación).
-- Nivel Pro: requiere GPU con 12 GB o más de VRAM para GLM-4.7 12B en Q4_K_M. Tarjetas compatibles por capacidad incluyen RTX 3060 de 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090, A100 y H100; la documentación no confirma compatibilidad específica con ninguno de estos modelos.
-- Despliegue: Ollama como motor de inferencia y Open WebUI como interfaz, instalados automáticamente por los scripts del repositorio.
+- Variante Light (4B, Q4_K_M, ~3,4 GB): CPU con 8 GB o mas de RAM; no requiere GPU.
+- Variante Pro (27B, Q4_K_M, ~17 GB incluyendo mmproj de 518 MB): VRAM recomendada de 12 GB o mas, o Apple Silicon con 32 GB o mas de memoria unificada.
+- El autor menciona un entorno de entrenamiento y control de calidad con 512 GB de RAM, 6 GPU y memoria unificada de Apple, pero no especifica modelos de GPU.
+- Cabe en GPU de consumo: la variante Light en cualquier equipo con 8 GB de RAM; la Pro requiere tarjetas con 12-16 GB de VRAM (gama RTX 4080/4090 o superior) o Mac con memoria unificada amplia. No se detallan modelos concretos de A100/H100.
+- Despliegue: Ollama (`ollama pull siamcafe/bom-ai:light-v2.1.9` o `pro-v2.1.9`), instaladores de un clic para Windows, Linux y macOS, e interfaz Open WebUI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | BOM AI (este repositorio) | Ollama (directo) | LM Studio | GPT4All |
-|---|---|---|---|---|
-| Naturaleza | Instalador de asistente local | Motor de inferencia | Aplicación de escritorio | Aplicación de escritorio |
-| Modelos incluidos | Qwen 4.2B y GLM-4.7 12B (descarga) | Catálogo amplio | Catálogo amplio | Catálogo propio |
-| Enfoque lingüístico | Tailandés | Neutro | Neutro | Neutro |
-| Licencia | MIT | MIT | Propietaria | MIT |
-| Interfaz web | Open WebUI | No incluida | No | No |
-| Soporte multi-OS | Windows, Linux, macOS | Windows, Linux, macOS | Windows, Linux, macOS | Windows, Linux, macOS |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BOM AI Light v2.1.9 | 4B | 8192 (hasta 16384) | Si | MIT (codigo); pesos segun base | Ollama, instaladores |
+| BOM AI Pro v2.1.9 | 27B | 8192 (hasta 32768) | Si | MIT (codigo); pesos segun base | Ollama, instaladores |
+| Qwen3.5-4B (base de Light) | 4B | No disponible en esta ficha | No disponible | Licencia del autor original | Hugging Face |
+| Qwen3.8 / 709-L 27B DavidAU (base de Pro) | 27B | No disponible en esta ficha | No disponible | Licencia del autor original | Hugging Face |
 
-La comparación es aproximada porque BOM AI no es un modelo sino un empaquetado; se incluye para situar el artefacto frente a alternativas de despliegue local.
+No se dispone de datos de rendimiento comparativo con alternativas como Typhoon, SEA-LION u otros modelos especializados en tailandes; la informacion proporcionada no incluye benchmarks cruzados.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo: es un instalador, por lo que cualquier evaluación de calidad debe hacerse sobre los modelos subyacentes (Qwen 4.2B y GLM-4.7 12B), no sobre este artefacto.
-- No se documentan sesgos, datos de entrenamiento ni evaluación de alucinación de los modelos desplegados.
-- El enfoque está limitado al tailandés; el soporte de otros idiomas no está confirmado en la documentación.
-- El "Han Fix HF-1.0" y la "GOD CONFIG v9.1" no cuentan con especificación técnica pública ni resultados reproducibles más allá del recuento de pruebas del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso que permita validar su fiabilidad.
-- La licencia MIT cubre el instalador, pero los modelos descargados (Qwen y GLM-4.7) tienen sus propias licencias, que el usuario debe verificar antes de un uso comercial.
-- Los scripts de instalación se ejecutan con privilegios sobre el sistema del usuario; conviene revisar su contenido antes de ejecutarlos en entornos de producción.
-- No se dispone de información sobre latencia, throughput ni requisitos de RAM para el nivel Light.
+- El repositorio de Hugging Face tiene 0 GB y 0 descargas: los pesos reales se distribuyen por Ollama y los instaladores de GitHub, no por este repo. Verificar la procedencia antes de desplegar.
+- Las metricas de calidad (0 fugas de chino, 0/272 cortes de streaming, 53 casos de refusal) son autoinformadas por el autor y no han sido verificadas de forma independiente.
+- No hay benchmarks estandar publicados, por lo que no es posible situar el modelo frente a alternativas en razonamiento, codigo o matematicas.
+- El contexto por defecto es de 8192 tokens; subirlo a 16384 o 32768 aumenta el consumo de memoria y puede degradar el rendimiento en equipos ajustados.
+- La licencia MIT cubre el codigo y los instaladores, pero los pesos base dependen de la licencia de Qwen3.5 y Qwen3.8; es necesario revisar esas condiciones para uso comercial.
+- El ajuste esta orientado al tailandes: el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior.
+- La busqueda web esta desactivada por defecto; si se activa, deja de cumplirse la promesa de que los datos no salen del equipo.
+- Riesgo de alucinacion no cuantificado; no se han publicado evaluaciones de fidelidad factual.
+- El proyecto depende de un unico autor y de un ritmo de versiones muy rapido (v2.1.6 a v2.1.9 en semanas), lo que implica riesgo de mantenimiento y de regresiones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/siamcafe/bomai
-- Repositorio asociado con pesos GGUF: https://huggingface.co/siamcafe/bom-ai
-- Árbol de archivos del repositorio asociado: https://huggingface.co/siamcafe/bom-ai/tree/main
-- Sitio web del proyecto: https://bomai.app
-- Repositorio en GitHub: https://github.com/siamcafe/bomai
+- Hugging Face: https://huggingface.co/siamcafe/bomai
+- Sitio web: https://bomai.app
+- Descargas: https://bomai.app/download
+- GitHub: https://github.com/siamcafe/bomai
+- Release v2.1.9: https://github.com/siamcafe/bomai/releases/tag/v2.1.9
+- Ollama Light: `siamcafe/bom-ai:light-v2.1.9`
+- Ollama Pro: `siamcafe/bom-ai:pro-v2.1.9`

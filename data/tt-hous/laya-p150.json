@@ -44,31 +44,5 @@
   "renamed_to": "tt-hous/laya",
   "renamed_at": "2026-11-11T07:53:23.900Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TikTok - Make Your Day",
-      "url": "https://www.tiktok.com/",
-      "snippet": "TikTok - trends start here. On a device or on the web, viewers can watch and discover millions of personalized short videos. …"
-    },
-    {
-      "title": "Log in | TikTok",
-      "url": "https://www.tiktok.com/login",
-      "snippet": "Manage your account, check notifications, comment on videos, and more."
-    },
-    {
-      "title": "TT — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/TT",
-      "snippet": "TT Pour les articles ayant des titres homophones, voir Tété et Tétée. Cette page d’homonymie répertorie les différents sujets et …"
-    },
-    {
-      "title": "TT - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/TT",
-      "snippet": "This disambiguation page lists articles associated with the title TT. If an internal link incorrectly led you here, you may wish to change …"
-    },
-    {
-      "title": "TT Fact Zone - iomtt.com: The World's #1 TT Website",
-      "url": "https://www.iomtt.com/tt-database",
-      "snippet": "Find out who won what and in which year, select the Riders section and read biographies on every rider to have participated in the …"
-    }
-  ]
+  "sources": []
 }

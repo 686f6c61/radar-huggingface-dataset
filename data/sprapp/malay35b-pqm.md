@@ -2,102 +2,91 @@
 
 ## Resumen
 
-malay35b-pqm (denominado comercialmente Oaica 35B Malay 260827) es un ajuste derivado del modelo MoE Qwen3.6-35B-A3B de Alibaba Cloud, desarrollado por sprapp / BCZ Singapore Pte Ltd. Sobre el backbone original se aplica un proceso de continued-pretrain (CPT) y SFT orientado al malayo, y el resultado se exporta a `.pqm`, un contenedor propietario empaquetado en formato Marlin de precisión mixta para el servidor de inferencia `prism-engine`. No es un modelo fundacional entrenado desde cero, sino una obra derivada de pesos con licencia Apache-2.0.
+malay35B (identificador original `sprapp/malay35b-pqm`, ahora distribuido como Oaica 35B Malay 260827) es un ajuste fino con continued-pretrain y SFT del modelo MoE Qwen3.6-35B-A3B, orientado especificamente al idioma malayo. Lo desarrolla sprapp (BCZ Singapore Pte Ltd) y su proposito es ofrecer un modelo de gran tamano con competencia reforzada en malayo sin renunciar al ingles, partiendo de la arquitectura hibrida de Qwen3.6 con atencion lineal Gated DeltaNet.
 
-La arquitectura subyacente es un MoE híbrido con Gated DeltaNet: 40 capas, de las cuales 30 son de atención lineal Gated DeltaNet y 10 son de atención completa, con 256 expertos enrutados más 1 experto compartido por capa MoE y enrutamiento top-8. El vocabulario se amplió en 243 tokens durante el CPT hasta 248077 entradas. La distribución del repositorio ocupa 39,9 GB porque los bytes de los expertos enrutados se almacenan sin recomprimir (`--cpu-moe-passthrough`), lo que permite el mismo fichero tanto para residencia completa en GPU como para offload de expertos a RAM de host.
+El modelo conserva la estructura del backbone original: 40 capas (30 de atencion lineal Gated DeltaNet y 10 de atencion completa), 256 expertos enrutados mas uno compartido por capa MoE, con enrutamiento top-8 y un vocabulario ampliado a 248.077 tokens (243 anadidos durante el continued-pretrain). Se distribuye exclusivamente en formato `.pqm`, un contenedor propietario empaquetado con Marlin y cuantizacion mixta Q4_K/Q6_K, que solo puede ejecutarse en el servidor de inferencia prism-engine (Rust/CUDA), tambien propietario y no incluido en el repositorio.
 
-Su relevancia es acotada y muy específica: cubre el hueco de modelos de gran tamaño con competencia real en malayo (ms) e inglés (en) sobre una base MoE eficiente, pero impone una dependencia total de un motor de inferencia propietario. No es ejecutable con vLLM, llama.cpp, Ollama ni transformers, y no incluye tokenizador embebido. El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia practica es doble: por un lado cubre un hueco poco atendido como es el de los modelos de gran tamano con entrenamiento especifico en malayo; por otro, ejemplifica un modelo de distribucion cerrada sobre pesos abiertos, donde las pesas base siguen siendo Apache-2.0 pero el empaquetado, la receta de entrenamiento y el motor de inferencia estan sujetos a licencia comercial separada. El repositorio ocupa 39,9 GB y no tiene descargas ni interacciones registradas en Hugging Face en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida con Gated DeltaNet (atención lineal) + atención completa; 40 capas (30 Gated DeltaNet, 10 full attention), hidden_size=2048 |
-| Parametros totales | 35 000 millones (designación del modelo base Qwen3.6-35B-A3B) |
-| Parametros activos | Aproximadamente 3 000 millones por token (inferido del identificador A3B del modelo base; no confirmado explícitamente en la model card). Enrutamiento top-8 sobre 256 expertos enrutados + 1 compartido por capa MoE |
-| Longitud de contexto | 8192 tokens en la configuración de servicio documentada (`--max-seq 8192`). Contexto nativo del modelo base: no disponible |
-| Tipos de cuantizacion | Mezcla Marlin-packed: Q4_K (embeddings, attn_qkv, attn_output, attn_gate, expertos enrutados), Q6_K (experto compartido, output.weight), F32 (norms y puertas SSM). ~4,56 bits por peso efectivos |
-| Idiomas soportados | Malayo (ms), inglés (en) |
-| Licencia | `other` / `bcz-proprietary`. Capa propietaria © 2026 BCZ Singapore Pte Ltd (contenedor `.pqm`, receta CPT+SFT, `prism-engine`); pesos base bajo Apache-2.0 |
-| Formato de pesos | `.pqm` (contenedor propietario, Marlin-packed, arranque autónomo sin GGUF). Tokenizador en fichero `.tok` independiente (`malay35b.tok`) |
-| Vocabulario | 248077 tokens (243 añadidos sobre la base durante el CPT) |
-| Tamaño del repositorio | 39,9 GB |
-| Variante | Base (sin merges) |
+| Arquitectura | Transformer MoE hibrido con atencion lineal Gated DeltaNet (30 capas) y atencion completa (10 capas) |
+| Parametros totales | 35B (denominacion del modelo base Qwen3.6-35B-A3B) |
+| Parametros activos | Top-8 de 256 expertos enrutados + 1 experto compartido por capa MoE (cifra exacta de parametros activos no disponible) |
+| Longitud de contexto | No disponible en la model card; el servidor se lanza con `--max-seq 8192` en los ejemplos |
+| Tipos de cuantizacion | Mixta: Q4_K (embeddings, atencion qkv/output/gate, expertos enrutados), Q6_K (experto compartido, output), F32 (normas, puertas SSM); ~4,56 bits por peso efectivos |
+| Idiomas soportados | Malayo (ms) e ingles (en) |
+| Licencia | Propietaria BCZ (`bcz-proprietary`) para el contenedor `.pqm`, la receta CPT/SFT y prism-engine; pesos base Apache-2.0 |
+| Formato de pesos | `.pqm` (Marlin-packed, mixed-precision, standalone sin GGUF); tokenizer separado en `.tok` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.6-35B-A3B, un transformer MoE que combina dos mecanismos de atención en la misma pila: 30 de las 40 capas emplean Gated DeltaNet, una forma de atención lineal con compuertas recurrentes que reduce el coste cuadrático en secuencias largas, mientras que las 10 capas restantes mantienen atención completa. Cada capa MoE contiene 256 expertos enrutados más un experto compartido, con activación top-8, lo que concentra el cómputo por token en una fracción pequeña de los 35 000 millones de parámetros totales. El `hidden_size` es 2048.
+El modelo parte de Qwen3.6-35B-A3B, un transformer MoE con `hidden_size=2048` y 40 capas en el que 30 capas usan atencion lineal Gated DeltaNet y 10 mantienen atencion completa. Cada capa MoE incorpora 256 expertos enrutados con enrutamiento top-8 mas un experto compartido. El vocabulario se amplio de 247.834 a 248.077 tokens (243 tokens nuevos) durante el continued-pretrain, lo que indica una adaptacion del tokenizer al malayo.
 
-Sobre esa base, el autor aplica continued-pretrain y SFT con foco en malayo, ampliando el vocabulario en 243 tokens, y posteriormente reempaqueta los pesos en `.pqm`. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon fases de RLHF o DPO. La innovación técnica diferencial no está en el entrenamiento sino en el empaquetado: un contenedor de precisión mixta que almacena los expertos enrutados en bruto para que el mismo fichero sirva tanto en residencia completa en GPU como con offload parcial a RAM del host. El modelo siempre genera primero un bloque `<think>` de razonamiento (aproximadamente 100 a 900 tokens según el prompt), que el servidor puede ocultar al cliente mediante `PRISMX_STRIP_THINK_OPENAI=1`.
+El entrenamiento consistio en un continued-pretrain seguido de un SFT sobre el backbone, con el objetivo de reforzar el malayo. La model card no detalla el volumen de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica mas destacable no esta en el entrenamiento sino en el empaquetado: el contenedor `.pqm` almacena los bytes de los expertos enrutados en crudo (opcion `--cpu-moe-passthrough`), de modo que el mismo fichero admite offload de expertos a RAM de CPU y permite ejecutar el modelo en GPUs de 8 GB. El repositorio incluye tambien un tower de vision separado (`sprappcom/qwen36-vision-tower`) para habilitar entrada de imagenes, que no forma parte del paquete por defecto.
 
 ## Capacidades
 
-- Generación de texto en malayo e inglés con calidad coherente verificada en arranque sobre A100 (sm_80) y RTX 4060 (sm_89).
-- Razonamiento aritmético: la verificación del autor reporta razonamiento aritmético correcto.
-- Modo de razonamiento explícito: toda respuesta pasa por un bloque `<think>...</think>` previo de 100 a 900 tokens, configurable para ocultarse en la API compatible con OpenAI.
-- Codificación: capacidad no documentada de forma explícita y afectada por un fallo abierto conocido de pérdida o duplicación intermitente de subtokens en algunos prompts de código y aritmética.
-- Salida estructurada: soporte parcial; el propio autor advierte de que el JSON estricto puede salir malformado en ocasiones y recomienda validar la salida en el downstream.
-- Visión: no está activa por defecto. Requiere injertar el puente externo `sprappcom/qwen36-vision-tower` (la model card se trunca al describir este punto).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Idiomas distintos de malayo e inglés: no soportados según los metadatos de idioma declarados.
+- Generacion de texto y razonamiento en malayo e ingles, con modo de razonamiento previo mediante etiquetas think (entre 100 y 900 tokens segun el prompt).
+- Razonamiento aritmetico verificado en las pruebas de arranque del autor.
+- Generacion de codigo, con limitaciones conocidas en prompts estrictos.
+- Entrada de imagenes mediante el tower de vision separado `sprappcom/qwen36-vision-tower` (requiere integracion adicional).
+- API compatible con OpenAI: `POST /v1/completions` y `POST /v1/chat/completions`, con soporte de streaming.
+- Capacidad de ejecucion con offload parcial de expertos a RAM de CPU, lo que permite despliegue en hardware modesto.
+- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Atención al cliente en malayo: el modelo puede mantener conversaciones multi-turno en malayo e inglés con ventanas de hasta 8192 tokens, suficiente para hilos de soporte con historial e instrucciones de sistema extensas. Requiere `max_tokens` de al menos 1000 para prosa, ya que el bloque `<think>` consume parte del presupuesto.
-- Generación de contenido editorial en malayo: redacción de artículos, resúmenes y descripciones de producto en registro formal malayo, aprovechando el continued-pretrain específico de idioma frente a la base Qwen, que no está optimizada para malayo.
-- Traducción asistida ms↔en: traducción bidireccional en pipelines internos donde se controle el motor de inferencia y se pueda validar la salida, con la advertencia de que no se documentan métricas de calidad de traducción.
-- Procesamiento de documentos administrativos malayos: extracción y síntesis de cláusulas o resúmenes sobre documentos largos, siempre que se validen downstream las salidas estructuradas por el riesgo conocido de JSON malformado.
-- Despliegue en hardware de gama media con offload: con `--n-cpu-moe 38 --moe-cache-experts 512`, el modelo se ejecuta de forma coherente en una GPU de 8 GB (RTX 4060 Laptop, ~5,8 GB de VRAM y ~16 GB de RAM de host), lo que habilita prototipos y pruebas locales sin clúster.
-- Servicio de inferencia en producción sobre A100: con `--n-cpu-moe 36 --moe-cache-experts 2048 --max-batch 1 --max-seq 8192` la configuración medida es de 10,9 GB de VRAM más 15,2 GiB de RAM de host page-locked a ~40 tok/s, adecuada para cargas de baja concurrencia y alta exigencia de idioma malayo.
-- Asistente de razonamiento paso a paso en dominios técnicos: el modo `<think>` obligatorio permite exponer la cadena de razonamiento al usuario final en herramientas educativas o de análisis, con la salvedad de que la longitud del razonamiento varía entre ejecuciones.
+- Atencion al cliente en malayo: el modelo puede gestionar conversaciones multi-turno en malayo e ingles con un contexto de servicio de hasta 8192 tokens, adecuado para historiales de chat moderados y consultas de soporte en mercados malasio, singapurense o bruneano.
+- Traduccion y localizacion ms-en: util para equipos que necesitan traducir documentacion tecnica o contenido de producto entre malayo e ingles con un modelo de gran tamano afinado especificamente en malayo.
+- Generacion de contenido editorial en malayo: redaccion de articulos, resumenes y textos de marketing, aprovechando el continued-pretrain sobre corpus malayo.
+- Procesamiento de documentos con imagenes: con el tower de vision acoplado, extraccion de informacion de formularios, facturas o capturas en malayo, enviando `max_tokens` de al menos 2000 para cubrir el bloque de razonamiento.
+- Despliegue en estaciones de trabajo con GPU de consumo: gracias al offload de expertos a RAM, puede ejecutarse en una RTX 4060 Laptop de 8 GB con unos 5,8 GB de VRAM y 16 GB de RAM de sistema, lo que habilita prototipado local sin infraestructura de datacenter.
+- Servicio de inferencia en produccion sobre A100: la configuracion validada por el autor (`--n-cpu-moe 36 --moe-cache-experts 2048`) mide 10,9 GB de VRAM mas 15,2 GiB de RAM paginada a unos 40 tok/s, suficiente para cargas de trabajo de un solo flujo con baja concurrencia.
+- Asistencia a desarrolladores en malayo: explicacion de errores, generacion de fragmentos de codigo y documentacion tecnica bilingue, con validacion posterior obligatoria por los problemas conocidos de JSON estricto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La única evidencia de rendimiento aportada por el autor es cualitativa y de verificación de arranque: salidas coherentes en inglés y malayo y razonamiento aritmético correcto sobre A100 (sm_80) y RTX 4060 (sm_89), con coincidencia del SHA-256 del fichero `.pqm` con el servido en producción. El dato cuantitativo disponible es de throughput de servicio, no de calidad: aproximadamente 40 tok/s en la configuración de producción sobre A100 80 GB.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta verificaciones de arranque (generacion coherente en ingles y malayo y razonamiento aritmetico correcto) y mediciones de rendimiento de inferencia: unos 40 tok/s en A100 80 GB con la configuracion de produccion, y salida coherente en RTX 4060 Laptop de 8 GB con offload de expertos.
 
 ## Requisitos de hardware
 
-- VRAM para residencia completa: aproximadamente 19 GB solo de pesos, más el scratch de batch. El repositorio ocupa 39,9 GB en disco por el almacenamiento en bruto de los expertos enrutados.
-- GPU validadas: A100 (sm_80) y arquitecturas Ada/Ampere (sm_86/sm_89). No se documenta validación en Hopper (sm_90) ni en otras arquitecturas.
-- Configuración de producción medida en A100 80 GB: `--n-cpu-moe 36 --moe-cache-experts 2048 --max-batch 1 --max-seq 8192` da 10,9 GB de VRAM y 15,2 GiB de RAM de host page-locked a ~40 tok/s.
-- Configuración en GPU de consumo: RTX 4060 Laptop de 8 GB con `--n-cpu-moe 38 --moe-cache-experts 512` consume ~5,8 GB de VRAM y ~16 GB de RAM de host, con salida coherente. Modelos de 8 GB o superiores son viables con esta ruta de offload.
-- RAM de host: factor limitante real en despliegues con offload; entre 15 y 16 GB page-locked en las configuraciones medidas.
-- Opciones de despliegue: exclusivamente `prism-engine` (servidor propietario Rust/CUDA, no incluido en el repositorio). No es compatible con vLLM, llama.cpp, Ollama ni transformers. Requiere el fichero tokenizador externo vía `PRISMX_TOKENIZER`.
-- API: endpoints compatibles con OpenAI `POST /v1/completions` y `POST /v1/chat/completions`, con streaming.
-- Latencia y throughput: ~40 tok/s en el escenario A100 documentado. No hay datos de latencia por petición ni de throughput con lotes mayores, ya que todas las configuraciones medidas usan `--max-batch 1`.
+- VRAM en residencia completa: aproximadamente 19 GB de pesos mas memoria de trabajo para el batch.
+- Configuracion de produccion en A100 80 GB: `--n-cpu-moe 36 --moe-cache-experts 2048 --max-batch 1 --max-seq 8192`, con 10,9 GB de VRAM y 15,2 GiB de RAM de host paginada, a unos 40 tok/s.
+- Configuracion minima en GPU de consumo: RTX 4060 Laptop de 8 GB con `--n-cpu-moe 38 --moe-cache-experts 512`, unos 5,8 GB de VRAM y 16 GB de RAM de host.
+- GPUs validadas: A100 (sm_80) y arquitecturas Ada/Ampere (sm_86/sm_89). No se documenta soporte para otras.
+- Motor de despliegue: exclusivamente prism-engine (Rust/CUDA, propietario). No es compatible con vLLM, llama.cpp, Ollama ni transformers.
+- Requiere un fichero de tokenizer separado (`malay35b.tok`) pasado mediante `PRISMX_TOKENIZER`; el contenedor `.pqm` no embebe tokenizer.
+- Variables de entorno relevantes: `PRISMX_PQM_STANDALONE=1`, `PRISMX_PQM`, `PRISMX_MIN_TEMPERATURE=0.15`, `PRISMX_STRIP_THINK_OPENAI=1`.
+- El primer argumento posicional del servidor es la ruta del modelo y el segundo la direccion de bind; invertirlos hace que el servidor ignore la direccion y use `0.0.0.0:8080`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Rendimiento |
-|---|---|---|---|---|---|
-| sprapp/malay35b-pqm (este) | 35B totales, ~3B activos | 8192 en servicio | `.pqm` solo con `prism-engine` | Propietaria BCZ + base Apache-2.0 | Sin benchmarks publicados; ~40 tok/s en A100 con offload |
-| Qwen/Qwen3.6-35B-A3B (modelo base) | 35B totales, ~3B activos | No disponible | safetensors y ecosistema estándar (vLLM, TGI, etc.) | Apache-2.0 | No disponible |
-| Otros modelos especializados en malayo de tamaño comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato y motores | Observaciones |
+|---|---|---|---|---|---|---|
+| malay35B (este modelo) | 35B MoE (top-8 de 256 + 1 compartido) | No disponible (servicio a 8192) | ms, en | Propietaria BCZ sobre pesos Apache-2.0 | `.pqm` solo en prism-engine | Requiere motor propietario; offload a CPU |
+| Qwen/Qwen3.6-35B-A3B | 35B MoE | No disponible | Multilingue (no detallado) | Apache-2.0 | Safetensors y ecosistema estandar | Modelo base; sin afinado en malayo |
+| Alternativas abiertas de ~30-35B MoE | No disponible | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-La comparación directa relevante es con el propio modelo base: malay35b-pqm añade continued-pretrain y SFT en malayo, 243 tokens de vocabulario y un empaquetado de ~4,56 BPW, pero pierde la portabilidad del original (Apache-2.0, ejecutable en el ecosistema estándar) y pasa a depender de un contenedor y un motor propietarios. No se dispone de datos para comparar con alternativas de la misma categoría en malayo.
+La comparacion cuantitativa con otros modelos de la misma categoria no esta disponible: no hay benchmarks publicados para malay35B ni datos de rendimiento de los modelos alternativos en la informacion consultada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de un motor propietario: el contenedor `.pqm` no es legible por vLLM, llama.cpp, Ollama ni transformers, y `prism-engine` no se distribuye en el repositorio; su acceso requiere contactar con el proveedor.
-- Tokenizador externo obligatorio: el `.pqm` no embebe tokenizador y el arranque falla sin el fichero `.tok` pasado por `PRISMX_TOKENIZER`.
-- Fallo abierto de tokenización: se documentan caídas o duplicaciones intermitentes de subtokens en algunos prompts de código y aritmética, en investigación. El JSON estricto puede salir malformado; hay que validar la salida estructurada aguas abajo en cualquier uso en producción.
-- Colapso con decodificación greedy: `temperature=0` puede provocar repetición o emisión de tokens basura en esta pila de servicio. Es obligatorio usar `temperature >= 0.15` (el autor recomienda `PRISMX_MIN_TEMPERATURE=0.15`).
-- Presupuesto de tokens: el bloque `<think>` obligatorio consume entre 100 y 900 tokens. Con `PRISMX_STRIP_THINK_OPENAI=1` hay que enviar `max_tokens >= 1000` para prosa o malayo y `>= 2000` con imágenes, o la respuesta vuelve vacía con `finish_reason: "length"`.
-- Sin visión por defecto: la entrada de imagen requiere el puente externo `sprappcom/qwen36-vision-tower`.
-- Cobertura de idiomas limitada a malayo e inglés; no se declaran otros idiomas.
-- Licencia restrictiva para uso comercial: aunque los pesos base son Apache-2.0, el contenedor `.pqm`, la receta de CPT/SFT y el motor `prism-engine` son propiedad de BCZ Singapore Pte Ltd y requieren una licencia separada. El uso comercial del artefacto tal cual se distribuye no está cubierto por Apache-2.0.
-- Sesgos y alucinación: no se documenta ninguna evaluación de sesgos ni de tasas de alucinación. Al ser un ajuste especializado en un único idioma sobre un corpus no especificado, el riesgo de alucinación en dominios factuales no está acotado.
-- Inmadurez del artefacto: 0 descargas y 0 likes, publicaciones de septiembre de 2026 y ausencia total de benchmarks públicos. No se recomienda su adopción en producción sin una evaluación propia.
-- Orden de argumentos no intuitivo en el servidor: el primer argumento posicional es la ruta del modelo y el segundo la dirección de escucha; invertirlos hace que el servidor ignore la dirección y use `0.0.0.0:8080`.
-- La búsqueda web realizada no devolvió ningún resultado relevante sobre este modelo; los enlaces recuperados no guardan relación con el artefacto.
+- El formato `.pqm` es propietario y no puede cargarse con vLLM, llama.cpp, Ollama ni transformers; el motor prism-engine no se incluye en el repositorio y requiere contacto con sprappcom para obtener acceso.
+- La licencia `bcz-proprietary` restringe el uso comercial del contenedor, la receta CPT/SFT y el motor; solo los pesos base heredados de Qwen3.6-35B-A3B permanecen bajo Apache-2.0. Es necesario revisar el fichero NOTICE antes de cualquier uso en produccion.
+- Problema abierto conocido: perdida o duplicacion intermitente de sub-tokens en algunos prompts de codigo y aritmetica, con posible salida JSON malformada. Es obligatorio validar la salida estructurada aguas abajo.
+- La decodificacion greedy (`temperature=0`) puede provocar colapso por repeticion o tokens basura; se recomienda `temperature >= 0.15`.
+- El modelo siempre genera un bloque de razonamiento previo (etiquetas think) de 100 a 900 tokens; con `PRISMX_STRIP_THINK_OPENAI=1` ese bloque se elimina del contenido, por lo que hay que enviar `max_tokens` de al menos 1000 (2000 con imagenes) para evitar respuestas vacias con `finish_reason: "length"`.
+- El modelo es solo texto por defecto; la vision exige acoplar un tower separado y no esta incluida en el paquete.
+- Cobertura linguistica limitada a malayo e ingles; no se documenta rendimiento en otras lenguas.
+- No se detallan sesgos conocidos ni datos sobre tasas de alucinacion; al ser un ajuste sobre un modelo base sin evaluacion publicada, el riesgo de alucinacion debe asumirse como el habitual en modelos de esta familia y validarse en el dominio de aplicacion.
+- El repositorio no registra descargas ni interacciones, y la model card esta truncada en la seccion de vision, lo que limita la verificacion independiente de capacidades multimodales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sprapp/malay35b-pqm
+- Modelo en Hugging Face: https://huggingface.co/sprapp/malay35b-pqm
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Fichero de atribución y licencia (NOTICE): https://huggingface.co/sprappcom/oaica-35b-malay-260827/blob/main/NOTICE
-- Puente de visión para entrada de imagen: https://huggingface.co/sprappcom/qwen36-vision-tower
-- Papers, blogs, repositorios o demos adicionales: no disponible (la búsqueda web no devolvió resultados relevantes)
+- Fichero NOTICE con la atribucion y la licencia Apache-2.0: https://huggingface.co/sprappcom/oaica-35b-malay-260827/blob/main/NOTICE
+- Tower de vision (referenciado en la model card): sprappcom/qwen36-vision-tower (ruta de Hugging Face no verificada en la informacion disponible)

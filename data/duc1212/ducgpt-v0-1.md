@@ -2,106 +2,90 @@
 
 ## Resumen
 
-DucGPT-v0.1 es un modelo publicado en Hugging Face por el usuario Duc1212 bajo el identificador `Duc1212/DucGPT-v0.1`. Se trata de un checkpoint de muy pequeño tamano: el recuento real de parametros almacenados en safetensors es de 10.990.592 (aproximadamente 11 millones), con un repositorio de solo 0,2 GB. El modelo fue creado y actualizado el 14 de septiembre de 2026 y, en el momento de redactar esta ficha, acumula 0 descargas y 0 likes, por lo que se trata de un artefacto sin traccion publica ni validacion por parte de la comunidad.
+DucGPT-v0.1 es un modelo de lenguaje de tipo GPT, decoder-only y basado en Transformer, publicado por el usuario Duc1212 en Hugging Face. Segun la propia model card, se trata de un proyecto personal e independiente desarrollado por un estudiante de 17 anos, con el objetivo de explorar de principio a fin el ciclo de vida de un modelo de lenguaje: preprocesado del dataset, tokenizacion, definicion de la arquitectura Transformer, entrenamiento, inferencia y publicacion. El autor lo describe explicitamente como un modelo incompleto y en desarrollo continuo, no como un modelo listo para produccion.
 
-La model card no aporta informacion tecnica de ningun tipo: se limita a indicar que el modelo se ha subido mediante la integracion `PyTorchModelHubMixin` de `huggingface_hub`, con los campos de codigo, paper y documentacion marcados como "[More Information Needed]". No se declara arquitectura, longitud de contexto, dataset de entrenamiento, licencia ni idiomas soportados. Los unicos metadatos objetivos disponibles son las etiquetas (`safetensors`, `model_hub_mixin`, `pytorch_model_hub_mixin`, `region:us`) y el recuento de parametros.
+El modelo cuenta con 10.990.592 parametros totales segun los pesos en safetensors, lo que lo situa en la categoria de modelos muy pequenos (del orden de 11 millones de parametros), por debajo de la mayoria de modelos ligeros orientados a dispositivos. El repositorio ocupa 0,2 GB y la licencia declarada es MIT. El idioma declarado es el ingles y el pipeline es text-generation.
 
-Por tanto, esta ficha debe interpretarse como un inventario de lo que se puede verificar y, sobre todo, de lo que no. Cualquier evaluacion de capacidades, calidad o idoneidad para produccion es imposible con la informacion publicada, y las secciones siguientes marcan explicitamente como "no disponible" todo aquello que el autor no ha documentado. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo: los unicos enlaces recuperados corresponden a listados de productos de ferreteria (telescopicas) y son completamente ajenos al ambito de la IA.
+Su relevancia actual es fundamentalmente educativa y de referencia: sirve como ejemplo minimo y reproducible de un modelo GPT entrenado de forma independiente, con codigo de carga estandar via Transformers y una licencia permisiva. No debe considerarse una alternativa a modelos de proposito general para tareas reales de produccion, dado su tamano, la ausencia de datos de evaluacion y el estado declarado de desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica transformer, MoE, SSM ni hibrida) |
-| Parametros totales | 10.990.592 (segun recuento real de safetensors, ~11 M) |
-| Parametros activos | no aplica / no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only de estilo GPT |
+| Parametros totales | 10.990.592 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene pesos en safetensors; no se publican variantes GGUF, AWQ, GPTQ ni bitsandbytes) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (integracion `PyTorchModelHubMixin`); no se documentan otros formatos |
-| Tamano del repositorio | 0,2 GB |
-| Fecha de creacion | 2026-09-14 |
-| Ultima actualizacion | 2026-09-14 |
-| Descargas / likes | 0 / 0 |
-| Region declarada | region:us |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | ingles (declarado en la model card) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (repositorio de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura. La model card unicamente indica que el modelo se ha subido mediante `PyTorchModelHubMixin`, lo que implica que existe una clase de PyTorch compatible con dicha integracion y un `config.json` asociado al repositorio, pero no se detalla si se trata de un transformer decoder-only, un encoder, una red convolucional, un modelo de embeddings o cualquier otra variante. Tampoco se especifica el numero de capas, dimensiones ocultas, cabezas de atencion, tipo de tokenizador ni estrategia de atencion.
+La arquitectura es un Transformer decoder-only de estilo GPT, segun la descripcion del autor. No se detallan el numero de capas, la dimension oculta, el numero de cabezas de atencion, la funcion de activacion ni la posicion de las normalizaciones. Tampoco se especifica la longitud de contexto maxima soportada ni el vocabulario del tokenizador. El modelo se entrena desde cero: la model card indica "Finetuned from model: None".
 
-Respecto al entrenamiento, no se declara el volumen de tokens, la composicion del dataset, la existencia de fases de ajuste supervisado (SFT), RLHF, DPO u otra alineacion, ni tecnicas de optimizacion como decodificacion especulativa, atencion lineal o destilacion. Con ~11 millones de parametros, el modelo se situa en el rango de los modelos diminutos tipo GPT-2 reducido o TinyStories, lo que en la practica limita su utilidad a tareas muy acotadas, fine-tuning especifico o uso educativo, pero esto es una inferencia a partir del tamano, no un dato confirmado por el autor.
+El dataset declarado es `health360/Ultrachat-Multiple-Conversations-Alpaca-Tinyllama-Tokenized`, una version tokenizada de conversaciones de tipo UltraChat y Alpaca orientada a TinyLlama. No se documentan el numero de tokens de entrenamiento, la composicion exacta del corpus, la precision usada (fp32, fp16, bf16) ni los hiperparametros de entrenamiento; la model card deja estos campos como "More Information Needed". Tampoco se menciona el uso de RLHF, DPO u otras tecnicas de alineacion, ni innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada. No se aportan ejemplos, demos ni pipeline declarado en Hugging Face.
-- Razonamiento, matematicas y codigo: no disponible; no hay ninguna evaluacion ni descripcion que lo respalde.
-- Tool calling / function calling: no disponible. No se menciona ningun formato de herramientas ni plantilla de chat.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declara lista de idiomas ni tokenizador).
-- Capacidades especiales (modo thinking, vision, audio, embeddings): no disponible.
-- Fine-tuning: tecnicamente viable por el formato safetensors y el tamano reducido, pero no documentado por el autor.
-- Plantilla de chat / prompt format: no disponible.
+- Generacion de texto autoregresiva basica en ingles, segun el pipeline declarado (text-generation).
+- Carga e inferencia mediante la interfaz estandar de Hugging Face Transformers (`AutoTokenizer` y `AutoModelForCausalLM`).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue mas alla del ingles declarado.
+- No se documentan capacidades especiales como modo thinking, vision o audio.
+- No se documentan capacidades de codigo ni matematicas evaluadas.
 
 ## Casos de uso
 
-Dado que no existe documentacion funcional, los siguientes escenarios son propuestas teoricas condicionadas a que el modelo funcione como un generador de texto autorregresivo estandar. Deben validarse empiricamente antes de cualquier uso real.
-
-- Experimentacion educativa: por su tamano de ~11 M de parametros y sus ~22 MB en FP16, es adecuado para que estudiantes inspeccionen como se carga un checkpoint con `PyTorchModelHubMixin`, analicen el `config.json` y tracen el grafo de computacion en un portatil sin GPU.
-- Prototipado de pipelines de Hugging Face: sirve como sujeto de prueba barato para validar scripts de descarga, conversion de formatos, serializacion y despliegue antes de escalar a modelos mayores.
-- Fine-tuning para clasificacion de texto: un modelo de este tamano se puede reajustar en minutos sobre una sola GPU consumer para tareas de analisis de sentimiento, deteccion de spam o etiquetado de tickets, siempre que se confirme que la cabecera de clasificacion es adaptable.
-- Destilacion y modelos alumnos: puede actuar como estudiante en un esquema de destilacion desde un modelo profesor mayor, aprovechando su bajo coste de inferencia.
-- Generacion de texto muy restringida en dispositivos embebidos: con pesos de ~11 MB en INT8, cabe en microcontroladores con suficiente RAM o en una Raspberry Pi, util para autocompletado trivial o generacion de plantillas fijas.
-- Filtrado y preprocesado previo: como componente rapido para generar borradores o normalizar texto antes de enviarlo a un modelo grande, reduciendo el coste total del pipeline.
-- Investigacion sobre sesgos en modelos pequenos: su entrenamiento presumiblemente limitado lo convierte en un caso de estudio sobre como la escasez de datos afecta a la fluidez y a los sesgos.
+- Aprendizaje y docencia: el modelo sirve como ejemplo minimo y completo de un GPT entrenado desde cero, util para cursos o talleres donde se quiera mostrar el ciclo completo de preprocesado, tokenizacion, entrenamiento e inferencia sin depender de infraestructura grande.
+- Experimentacion con fine-tuning ligero: con 11 millones de parametros, se puede ajustar en una unica GPU de consumo para estudiar el efecto de distintos datasets o hiperparametros sin coste elevado.
+- Pruebas de integracion de pipelines: permite validar codigo de carga, tokenizacion y generacion con Transformers en entornos de CI sin consumir recursos significativos.
+- Prototipado de interfaces de chat: sirve para probar la plomeria de una aplicacion de conversacion (entrada, generacion, salida) antes de sustituir el modelo por uno mayor.
+- Investigacion sobre modelos pequenos: util para comparar curvas de aprendizaje y comportamiento de modelos de ~10M de parametros frente a alternativas mayores en tareas controladas.
+- Demostraciones educativas de limitaciones: permite ilustrar de forma tangible por que un modelo de este tamano no es fiable para tareas de conocimiento factual o razonamiento, sin necesidad de desplegar modelos grandes.
+- Reproducibilidad de experimentos: al tener licencia MIT y pesos en safetensors, se puede replicar y modificar libremente en entornos academicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K, perplexity, ni ninguna otra evaluacion, y la busqueda web no devolvio ningun articulo, blog o repositorio asociado al modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Estimaciones calculadas a partir del recuento real de 10.990.592 parametros; no son datos publicados por el autor.
-
-- VRAM en FP32: aproximadamente 44 MB solo para pesos (mas activaciones y cache de atencion, despreciables a este tamano).
-- VRAM en FP16/BF16: aproximadamente 22 MB para los pesos.
-- VRAM en INT8: aproximadamente 11 MB para los pesos.
-- VRAM en INT4: aproximadamente 5,5 MB para los pesos.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; una RTX 3060, RTX 4090, T4, A100 o H100 estarian enormemente sobredimensionadas para inferencia, aunque son utiles para fine-tuning por lotes.
-- GPU consumer: si, cabe en cualquier GPU consumer de los ultimos quince anos e incluso en CPU. Un portatil sin GPU dedicada puede ejecutarlo.
-- Despliegue: no hay confirmacion de que existan pesos en GGUF, por lo que llama.cpp u Ollama requeririan conversion previa. vLLM y TGI serian tecnicamente posibles si la arquitectura es compatible con sus implementaciones, pero no hay validacion publicada. La via mas fiable es cargar los pesos con PyTorch directamente mediante `PyTorchModelHubMixin`.
-- Latencia y throughput: no disponibles. A este tamano, en GPU se esperaria un throughput muy alto y una latencia de milisegundos, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 10.990.592 parametros (aproximadamente 44 MB de pesos) mas el coste de activaciones y tokenizador; en la practica cabe en cualquier GPU moderna e incluso en CPU.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria, incluidas GTX 1050, RTX 3050, RTX 4090, A100 o H100; el modelo no aprovechara la capacidad de GPU de gama alta.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo actuales y en la mayoria de CPUs.
+- Opciones de despliegue: Transformers con PyTorch es la via documentada por el autor; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al no haber pesos GGUF no se puede usar directamente en llama.cpp u Ollama sin conversion.
+- Latencia y throughput: no disponibles; por el tamano, se espera una latencia muy baja, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece con modelos de rango de parametros bajo ampliamente conocidos. Los datos de la columna de alternativas corresponden a informacion publica de esos proyectos y no han sido verificados en esta busqueda; los de DucGPT-v0.1 provienen del repositorio de Hugging Face.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Benchmarks publicados |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Duc1212/DucGPT-v0.1 | 10.990.592 (~11 M) | no disponible | no disponible | Hugging Face, 0 descargas | No |
-| openai-community/gpt2 | 124 M | 1024 tokens | MIT | Ampliamente distribuido | Si (evaluaciones de la comunidad) |
-| distilgpt2 | 82 M | 1024 tokens | Apache 2.0 | Ampliamente distribuido | Si (evaluaciones de la comunidad) |
-| Modelos tipo TinyStories (por ejemplo, roneneldan/TinyStories) | 1 M a 33 M | variable | generalmente MIT o similar según variante | Hugging Face | Si, con evaluacion de coherencia en dominio restringido |
+| DucGPT-v0.1 | 10.990.592 | no disponible | MIT | Hugging Face | Proyecto educativo en desarrollo, sin benchmarks |
+| TinyLlama-1.1B | ~1.100 millones | 2.048 tokens (version base) | Apache 2.0 | Hugging Face | Modelo ligero con entrenamiento documentado y evaluaciones publicadas |
+| GPT-2 small | 124 millones | 1.024 tokens | MIT | Hugging Face | Referencia clasica de modelo pequeno con evaluaciones publicadas |
+| SmolLM-135M | 135 millones | 2.048 tokens | Apache 2.0 | Hugging Face | Modelo pequeno moderno con benchmarks publicados |
 
-No se dispone de datos de rendimiento comparativo para DucGPT-v0.1, por lo que no es posible establecer una jerarquia de calidad frente a estas alternativas. La diferencia principal, verificable, es la ausencia total de documentacion y de licencia, frente a alternativas con licencia explicita y evaluaciones publicas.
+La comparacion es orientativa: DucGPT-v0.1 es aproximadamente un orden de magnitud menor que GPT-2 small y dos ordenes menor que TinyLlama, y carece de evaluaciones publicadas, por lo que no es directamente comparable en rendimiento con ninguno de ellos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia: al no declararse licencia, no hay autorizacion explicita de uso comercial ni de redistribucion. En la practica, esto equivale a "todos los derechos reservados" por defecto en muchas jurisdicciones, lo que desaconseja su uso en produccion sin contactar con el autor.
-- Model card vacia: no hay informacion sobre datos de entrenamiento, por lo que no se puede auditar el origen del corpus ni descartar la presencia de contenido con derechos de autor, datos personales o material sesgado.
-- Riesgo de alucinacion: se desconoce por completo. Con ~11 M de parametros, es esperable una fluidez limitada y una alta propension a incoherencias y repeticiones, aunque esto es una expectativa basada en el tamano y no una medicion.
-- Sesgos: no evaluados. Al no conocerse la composicion del dataset, no se puede estimar el sesgo de genero, raza, idioma o ideologia.
-- Limitaciones de contexto e idioma: no disponibles. No se puede confirmar que el modelo soporte castellano ni ningun otro idioma con calidad minima.
-- Sin validacion de la comunidad: 0 descargas y 0 likes implican que nadie ha verificado su funcionamiento, su tokenizador ni su compatibilidad con librerias estandar.
-- Sin garantia de reproducibilidad: no se documentan semillas, hiperparametros ni versiones de dependencias.
-- Fecha de publicacion atipica: el repositorio figura creado en septiembre de 2026, sin historial de versiones previas.
-- Advertencia para produccion: no recomendado para ningun flujo de trabajo critico, comercial o de cara al usuario en su estado actual.
+- El autor declara explicitamente que el modelo es incompleto y esta en desarrollo continuo; no es apto para produccion.
+- Con 10.990.592 parametros, la capacidad de conocimiento factual, razonamiento y coherencia de texto largo es muy limitada.
+- Riesgo elevado de alucinacion y de generar texto incoherente o repetitivo.
+- No hay datos publicados sobre sesgos; al entrenarse sobre un dataset de conversaciones, puede heredar sesgos presentes en ese corpus.
+- El idioma soportado declarado es unicamente el ingles; el rendimiento en castellano no esta documentado y previsiblemente sera pobre.
+- No se documentan la longitud de contexto ni el tokenizador, lo que dificulta planificar su uso en aplicaciones con entradas largas.
+- La licencia MIT permite uso comercial, pero la falta de evaluacion y el estado del modelo desaconsejan cualquier despliegue en produccion.
+- La model card contiene campos sin completar (datos de entrenamiento, hiperparametros, evaluacion, impacto ambiental), lo que limita la trazabilidad y reproducibilidad.
+- El ejemplo de codigo de la model card usa `model.GENERATE` en mayusculas, que no es el metodo estandar de Transformers; habria que usar `model.generate` para que funcione.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Duc1212/DucGPT-v0.1
-- Documentacion de `PyTorchModelHubMixin` (referenciada en la model card): https://huggingface.co/docs/huggingface_hub/package_reference/mixins#huggingface_hub.PyTorchModelHubMixin
-- Paper: no disponible ("More Information Needed" en la model card)
-- Codigo: no disponible ("More Information Needed" en la model card)
-- Documentacion adicional: no disponible ("More Information Needed" en la model card)
-- Resultados de busqueda web: no se recupero ningun enlace relacionado con el modelo; los unicos resultados obtenidos fueron listados comerciales de productos de ferreteria sin relacion alguna con IA.
+- Dataset declarado: https://huggingface.co/datasets/health360/Ultrachat-Multiple-Conversations-Alpaca-Tinyllama-Tokenized
+- Referencia citada en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML CO2 Impact: https://mlco2.github.io/impact
+- Plantilla de model card de Hugging Face: https://github.com/huggingface/huggingface_hub/blob/main/src/huggingface_hub/templates/modelcard_template.md

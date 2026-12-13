@@ -110,31 +110,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Les plus belles promenades et randonnées autour de Sarlat-la",
-      "url": "https://www.komoot.com/fr-fr/guide/1528728/randonnees-autour-de-sarlat-la-caneda",
-      "snippet": "Découvrez les meilleures randonnées et balades autour de Sarlat-la-Canéda. Consultez les cartes interactives des 10 meilleurs …"
-    },
-    {
-      "title": "20 randonnées à faire Sarlat-la-Canéda - Visorando",
-      "url": "https://www.visorando.com/randonnee-sarlat-la-caneda.html",
-      "snippet": "Idées de circuits de randonnée Sarlat-la-Canéda gratuites avec carte IGN au 1:25000, descriptif précis et photos."
-    },
-    {
-      "title": "Les plus belles balades à pied à Sarlat et en Périgord Noir",
-      "url": "https://www.sarlat-tourisme.com/je-selectionne-mes-activites/balades-et-randonnees/",
-      "snippet": "De nombreux sentiers vous permettent de randonner en pleine nature ! Selon vos envies, louez des vélos ou randonnez à cheval …"
-    },
-    {
-      "title": "Circuits de Randonnées en sarladais - Sarlat Tourisme",
-      "url": "https://www.sarlat-tourisme.com/je-selectionne-mes-activites/balades-et-randonnees/balades-a-pied/circuits-de-randonnees-en-sarladais/",
-      "snippet": "Pour vos promenades et randonnées, l’Office de Tourisme Sarlat Périgord Noir a sélectionné les 60 plus beaux sentiers du Sarladais. …"
-    },
-    {
-      "title": "Randonnées et balades faciles autour de Sarlat-la-Canéda",
-      "url": "https://www.komoot.com/fr-fr/guide/3658591/randonnees-faciles-autour-de-sarlat-la-caneda",
-      "snippet": "Jul 15, 2025 · Découvrir Sarlat-la-Canéda à pied est le meilleur moyen d'être au contact de la nature. Profitez de randonnées et …"
-    }
-  ]
+  "sources": []
 }

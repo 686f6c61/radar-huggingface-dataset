@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro-VeloQ1-1.86bpw es un paquete de cuantizacion de tipo VeloQ1 creado por el usuario doth4580 sobre el modelo base moonshotai/Kimi-K3.1-Pro, un modelo multimodal de tipo Mixture of Experts (MoE) desarrollado por Moonshot AI. El modelo original cuenta con 2,8 billones de parametros totales y 104.000 millones de parametros activos, 93 capas (69 KDA y 24 Gated DSA), 896 expertos Latent MoE con top-16, una ventana de contexto de 1M tokens y un codificador de vision MoonViT-V2 de 401 millones de parametros. Esta version cuantizada reduce el peso en disco a 714,5 GB (665,4 GiB) mediante una combinacion de formatos trellis de tasa variable y NVFP4.
+Kimi-K3.1-Pro-VeloQ1-1.86bpw es un paquete de cuantización de tipo VeloQ1 creado por el usuario doth4580 sobre el modelo base moonshotai/Kimi-K3.1-Pro, un modelo multimodal de tipo MoE (mezcla de expertos) orientado a tareas agénticas y razonamiento. El pack comprime los 2,8 billones de parámetros totales del modelo original (104B activos) hasta 1,86 bits por peso en los expertos enrutados, empleando una combinación de técnicas propietarias: trellis de desplazamiento de bits con calibración hessiana, asignación variable de tasa por experto, y un núcleo denso en NVFP4 junto con una espina dorsal en BF16.
 
-La relevancia de esta ficha radica en que demuestra una tecnica de compresion agresiva (1,86 bits por peso en los expertos enrutados) aplicada a un modelo de razonamiento de escala frontera, con proteccion explicita de los expertos criticos para la terminacion del razonamiento. El autor emplea cuatro tecnicas combinadas (RTAQ, CMPQ, JointQ y CHALICE-NVFP4) sobre dos formatos de almacenamiento (TFP5 v5 y NVFP4 de NVIDIA), e incluye un borrador especulativo complementario para decodificacion sin perdida.
+El modelo base cuenta con 93 capas (69 KDA y 24 Gated DSA), 896 expertos Latent MoE con top-16, una ventana de contexto de 1M tokens y un codificador visual MoonViT-V2 de 401M de parámetros. La cuantización reduce el peso en disco a 714,5 GB (665,4 GiB), lo que permite su despliegue en clústeres de 8 nodos NVIDIA DGX Spark (GB10) con 128 GiB de memoria unificada coherente por nodo, dejando entre 22 y 25 GiB libres por rango con contexto activo de 256K.
 
-El modelo esta pensado para despliegue en hardware Blackwell, concretamente en ocho NVIDIA DGX Spark (GB10, sm_121a, 128 GiB de memoria unificada coherente), donde el paquete ocupa 82,03 GiB por rango con TP=8 y deja entre 22 y 25 GiB libres por rango con contexto activo de 256K. Es, por tanto, una ficha orientada a investigadores que necesitan ejecutar un modelo de 2,8T en un cluster de pequeno formato con memoria unificada.
+La relevancia de este pack radica en que demuestra que es posible llevar un modelo de razonamiento multimodal de escala industrial a un régimen sub-2-bit sin colapso de la coherencia secuencial ni bucles infinitos de razonamiento, mediante la protección selectiva de expertos críticos para el cierre de pensamiento y la atenuación de deriva en calibración. Está pensado para infraestructuras Blackwell (sm_121a) y requiere el runtime veloGB10 v0.8.4 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Latent MoE (896 expertos, top-16), 69 capas KDA + 24 capas Gated DSA, activacion SiTU-GLU, atencion con AttnRes; codificador de vision MoonViT-V2 (401M) |
-| Parametros totales | 2,8 billones (modelo base); 44.091.415.296 parametros en el checkpoint safetensors del pack cuantizado |
-| Parametros activos | 104.000 millones |
-| Longitud de contexto | 1M tokens (modelo base); 256K de contexto activo recomendado en el despliegue de referencia |
-| Tipos de cuantizacion | VeloQ1: trellis Asym-TFQ5 de tasa variable (L=16, RTAQ + CMPQ + JointQ) a 1,86 bpw en expertos enrutados; CHALICE-NVFP4 en nucleo denso; BF16 Gold en espina critica y vision; bf12 en cache KV |
-| Idiomas soportados | Ingles, chino y codigo |
-| Licencia | kimi-k3.1-pro (other), heredada del modelo base |
-| Formato de pesos | safetensors (shards nonmoe), contenedores TFP5 v5 (.tffp5) y codebook PWV5 v5 (.bin); requiere custom_code |
+| Arquitectura | MoE con 93 capas (69 KDA + 24 Gated DSA), 896 expertos Latent MoE top-16, activación SiTU-GLU, atención DSA con compuerta |
+| Parametros totales | 2,8 billones (modelo base); 44.091.415.296 parámetros reportados en safetensors del pack |
+| Parametros activos | 104B (modelo base) |
+| Longitud de contexto | 1M tokens (modelo base); 256K contexto activo por defecto en el despliegue VeloQ1; 64K salida máxima |
+| Tipos de cuantizacion | 1,86 bpw en expertos enrutados (TFP5 v5, Asym-TFQ5 con RTAQ + CMPQ + JointQ); CHALICE-NVFP4 en núcleo denso; BF16 en espina dorsal crítica; bf12 en caché KV |
+| Idiomas soportados | en, zh, code |
+| Licencia | kimi-k3.1-pro (other, ver LICENSE del modelo base) |
+| Formato de pesos | safetensors (94 shards no-MoE) + contenedores binarios TFP5 v5 (.tffp5) para expertos MoE + pw_v5_tables.bin (codebook PWV5) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Kimi-K3.1-Pro es un transformer MoE de 93 capas que combina 69 capas con KDA (Kimi Delta Attention) y 24 capas con Gated DSA (Deep Sparse Attention), con 896 expertos Latent MoE y enrutamiento top-16, activacion SiTU-GLU y un codificador de vision MoonViT-V2 de 401M de parametros. La innovacion principal del pack cuantizado es el esquema VeloQ1, que aplica una asignacion de tasa variable por experto (RTAQ) con umbral tau=0.8 y tasas de 1,5 a 4,0 bpw segun la sensibilidad de cada matriz. Los 13 expertos criticos para la etiqueta think de cierre en cada capa (1,45% del total) se fijan a 3,33 bpw para evitar el fallo de terminacion del razonamiento por debajo de 2 bits, mientras que los expertos frios se compactan hasta 1,67 bpw.
+El modelo base Kimi-K3.1-Pro emplea una arquitectura MoE con 93 capas que combinan 69 capas KDA (atención con decaimiento lineal) y 24 capas Gated DSA (atención dispersa con compuerta). Cada capa contiene 896 expertos Latent MoE con enrutamiento top-16 y activación SiTU-GLU, lo que da un total de 2,8 billones de parámetros con 104B activos por token. El codificador visual MoonViT-V2 aporta 401M de parámetros para el procesamiento image-text-to-text. La ventana de contexto alcanza 1M tokens.
 
-El proceso de calibracion emplea FragCal-DC con 393.216 tokens (384 secuencias de 1.024), incluyendo 8.407 posiciones de pensamiento de cierre y verificacion de solapamiento cero de 32-gramas contra el conjunto de evaluacion. Se aplican dos tecnicas adicionales: CMPQ (atenuacion de deriva secuencial con lambda=0.05) para evitar el sobreajuste al ruido de cuantizacion en las 92 capas MoE, y JointQ (resolucion acoplada de escalas con busqueda Viterbi trellis de L=16 en memoria compartida, re-resolucion de superbloques 128x128 y equilibrado Sinkhorn FP16 con FWHT-128 ortonormal bilateral). El nucleo denso y las matrices sensibles se almacenan en CHALICE-NVFP4 (formato PTX-legal de NVIDIA ModelOpt) o en BF16 Gold cuando la metrica rel_l2 supera 0.035. El autor declara verificacion de integridad XXH64 bit-exacta en los 92 contenedores .tffp5 y en el codebook.
+El pack de cuantización VeloQ1 aplica cuatro técnicas principales sobre los 247.296 matrices de expertos enrutados (594,08 GiB): RTAQ (asignación variable de tasa por experto con umbral tau=0,8 y tasas de 1,5 a 4,0 bpw), CMPQ (atenuación de deriva secuencial con lambda=0,05), JointQ (resolución acoplada de escalas con búsqueda Viterbi de trellis L=16 y equilibrado Sinkhorn FP16) y FragCal-DC (calibración con 393.216 tokens que incluyen 8.407 posiciones de cierre de pensamiento). Los expertos críticos para el cierre de razonamiento (13 por capa, 1,45% del total) se fijan a 3,33 bpw para evitar fallos de terminación por debajo de 2 bits, mientras que los expertos fríos se compactan a 1,67 bpw. El núcleo denso (314 matrices, 13,91 GiB) usa NVFP4 legal en PTX con tripletas weight/weight_scale/weight_scale_2, y la espina dorsal crítica permanece en BF16. La integridad se verifica al 100% mediante XXH64.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento (etiquetas think), incluyendo terminacion controlada del razonamiento.
-- Generacion de codigo y matematicas, con soporte nativo del dominio code en los idiomas declarados.
-- Capacidades multimodales de imagen a texto gracias al codificador MoonViT-V2 de 401M de parametros.
-- Soporte de tool calling y function calling, orientado a flujos agenticos.
-- Razonamiento agentico de multiples pasos con contexto largo de hasta 1M tokens en el modelo base.
-- Capacidades multilingues en ingles y chino, con cobertura adicional de codigo.
-- Decodificacion especulativa sin perdida para muestreo con temperatura T > 0 mediante el borrador complementario DSpark.
-- Cache KV en formato bf12 con prefix caching habilitado.
+- Generación de texto y razonamiento multi-paso con modo de pensamiento (etiquetas think) y cierre controlado de razonamiento.
+- Generación de código y matemáticas, con soporte para el idioma "code" declarado en la model card.
+- Procesamiento multimodal image-text-to-text mediante el codificador MoonViT-V2 en GPU.
+- Soporte de tool calling y function calling, orientado a flujos agénticos.
+- Razonamiento agéntico multi-paso con contexto largo (hasta 256K activos en el despliegue VeloQ1).
+- Capacidades multilingües en inglés y chino, además de código.
+- Decodificación especulativa sin pérdida con temperatura > 0, emparejada con el drafter DSpark-CHALICE-NVFP4.
+- Caché KV en bf12 sin pérdida y prefix caching para reutilización de contexto.
 
 ## Casos de uso
 
-- Razonamiento agentico de contexto largo: el modelo puede mantener conversaciones o tareas de mas de 256K tokens activos, adecuado para analisis de repositorios completos o documentacion extensa con multiples pasos intermedios.
-- Generacion de codigo en produccion: el soporte de tool calling y el dominio code permiten integrarlo en pipelines de CI/CD para revision automatica, generacion de parches y explicacion de errores en bases de codigo grandes.
-- Analisis multimodal de documentos: la combinacion de MoonViT-V2 y contexto de 1M tokens permite procesar capturas, diagramas y texto en una sola pasada para tareas de extraccion y resumen.
-- Atencion al cliente automatizada: las conversaciones multi-turno con contexto largo y el razonamiento controlado permiten gestionar hilos de soporte complejos sin perder el estado previo.
-- Investigacion en compresion de modelos: el pack sirve como referencia reproducible de cuantizacion trellis de tasa variable sobre un MoE de escala frontera, con codebook y verificacion de integridad publicos.
-- Despliegue en clusters de memoria unificada: con TP=8 sobre ocho DGX Spark GB10, el modelo cabe con 22-25 GiB libres por rango, lo que habilita prototipos de agentes multimodales en hardware de sobremesa de gama alta.
-- Evaluacion de decodificacion especulativa: el borrador DSpark de 1,52 GiB permite medir aceleraciones sin perdida en muestreo con temperatura, util para estudiar latencia en produccion.
+- Agentes autónomos de razonamiento largo: el modelo puede mantener cadenas de pensamiento extensas con contexto de hasta 256K tokens activos, adecuado para tareas de planificación multi-paso donde la ventana de 1M del modelo base se recorta al contexto activo del despliegue.
+- Generación de código en producción: el soporte de tool calling y su naturaleza agéntica permiten integrarlo en pipelines de CI/CD para revisión, generación y corrección automática de parches.
+- Análisis de documentos técnicos extensos: con 256K de contexto activo y prefix caching, puede procesar manuales, especificaciones o bases de código completas en una sola sesión.
+- Asistencia multimodal sobre imágenes técnicas: el codificador MoonViT-V2 permite interpretar diagramas, capturas de pantalla o documentación escaneada junto con texto.
+- Investigación en cuantización extrema: el pack sirve como referencia reproducible para estudiar el comportamiento de modelos MoE a 1,86 bpw y validar técnicas como RTAQ, CMPQ y JointQ.
+- Despliegue en clústeres de bajo consumo por nodo: con 82,03 GiB por rango a TP=8 en DGX Spark, es viable ejecutar un modelo de 2,8T en hardware de 128 GiB UMA por nodo, algo imposible con pesos BF16.
+- Evaluación de decodificación especulativa sin pérdida: combinado con el drafter DSpark, permite medir aceleración de inferencia manteniendo exactitud en muestreo con temperatura > 0.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 82,03 GiB por rango con TP=8 en el despliegue de referencia, dejando 22-25 GiB libres por rango con contexto activo de 256K y salida maxima de 64K.
-- GPU recomendadas: ocho NVIDIA DGX Spark (GB10, sm_121a, 128 GiB de memoria unificada coherente) para el despliegue completo; el pack esta optimizado para arquitectura Blackwell.
-- No cabe en GPU de consumo convencional (RTX 4090, 24 GB) por el tamano total del pack (714,5 GB en disco); requiere memoria unificada o agregacion multi-GPU.
-- Opciones de despliegue: el pack usa libreria custom y custom_code, por lo que no es directamente compatible con vLLM, llama.cpp, Ollama o TGI sin adaptacion; el autor describe el despliegue sobre el stack VeloQ1 para GB10.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor menciona decodificacion especulativa con el borrador DSpark y cache KV bf12, pero no publica cifras.
+- VRAM estimada: 82,03 GiB por rango con TP=8 (8 nodos), dejando 22-25 GiB libres por rango con 256K de contexto activo y 64K de salida máxima.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, sm_121a, 128 GiB UMA coherente) en clúster de 8 nodos; requiere arquitectura Blackwell.
+- No cabe en GPU de consumo convencional (RTX 4090, etc.) por el tamaño total del pack (714,5 GB en disco) y la necesidad de memoria UMA coherente entre nodos.
+- Opciones de despliegue: runtime veloGB10 v0.8.4 o superior (gb10_inference); no se mencionan vLLM, llama.cpp, Ollama ni TGI como compatibles en la información disponible.
+- Latencia y throughput: no disponibles; la model card menciona decodificación especulativa sin pérdida con temperatura > 0 y drafter DSpark de 1,52 GiB, pero no reporta cifras de latencia ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kimi-K3.1-Pro-VeloQ1-1.86bpw (este pack) | 2,8T / 104B | 1M (256K activo en despliegue de referencia) | VeloQ1 trellis Asym-TFQ5 1,86 bpw + CHALICE-NVFP4 + BF16 Gold | kimi-k3.1-pro (other) | Hugging Face, libreria custom |
-| moonshotai/Kimi-K3.1-Pro (base) | 2,8T / 104B | 1M | BF16 original | kimi-k3.1-pro (other) | Hugging Face |
-| doth4580/Kimi-K3.1-Pro-DSpark-CHALICE-NVFP4 (borrador) | no disponible (1,52 GiB en disco) | no aplica (borrador especulativo) | CHALICE-NVFP4 + BF16 Gold | no disponible | Hugging Face |
-| Inferact/Kimi-K3.1-Pro-DSpark (BF16) | no disponible (4,62 GiB en disco) | no aplica (borrador especulativo) | BF16 | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kimi-K3.1-Pro-VeloQ1-1.86bpw (este) | 2,8T total / 104B activos | 1M base, 256K activo | 1,86 bpw expertos + NVFP4 denso | kimi-k3.1-pro (other) | Hugging Face, requiere veloGB10 |
+| moonshotai/Kimi-K3.1-Pro (base) | 2,8T total / 104B activos | 1M | BF16 | kimi-k3.1-pro (other) | Hugging Face oficial |
+| doth4580/Kimi-K3.1-Pro-DSpark-CHALICE-NVFP4 | Drafter especulativo (1,52 GiB) | no aplica | NVFP4 + BF16 | no disponible | Hugging Face |
+| Inferact/Kimi-K3.1-Pro-DSpark | Drafter especulativo (4,62 GiB) | no aplica | BF16 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 1,86 bpw en los expertos enrutados implica una perdida de precision no cuantificada en la informacion disponible; el autor solo reporta integridad XXH64 y ausencia de deriva secuencial, no metricas de calidad downstream.
-- El modelo base declara solo ingles, chino y codigo; el rendimiento en castellano no esta garantizado ni documentado.
-- La licencia kimi-k3.1-pro (other) hereda las restricciones del modelo base; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
-- El pack depende de custom_code y de la libreria custom del autor; no es portable a stacks estandar sin trabajo de adaptacion, lo que limita su uso en produccion convencional.
-- El despliegue de referencia exige ocho DGX Spark GB10 con memoria unificada; no es viable en GPU de consumo ni en servidores con menos memoria agregada.
-- Riesgo de alucinacion y sesgos: no se han publicado evaluaciones especificas para este pack; los sesgos del modelo base no se mitigan con la cuantizacion.
-- El contexto activo recomendado en el despliegue de referencia es de 256K, inferior al 1M del modelo base, por limitaciones de memoria.
-- El numero de descargas (17) y de likes (0) indica una adopcion muy temprana; no hay validacion independiente de la calidad del pack.
+- La licencia "kimi-k3.1-pro" (other) impone restricciones que deben consultarse en el archivo LICENSE del modelo base antes de cualquier uso comercial.
+- El pack solo declara soporte para inglés, chino y código; el rendimiento en castellano no está verificado y podría degradarse.
+- La cuantización a 1,86 bpw en expertos enrutados introduce pérdida de precisión respecto al modelo base BF16; no se han publicado métricas de degradación en benchmarks.
+- Requiere hardware Blackwell (sm_121a) y el runtime veloGB10 v0.8.4+; no es desplegable en infraestructura convencional ni con runtimes estándar como vLLM o llama.cpp según la información disponible.
+- El contexto activo por defecto es 256K, inferior al 1M del modelo base; configuraciones mayores reducen la memoria libre por rango.
+- Riesgo de alucinación inherente a modelos de razonamiento de gran escala; la protección de expertos de cierre de pensamiento mitiga bucles, pero no garantiza corrección factual.
+- El repositorio tiene solo 59 descargas y 0 likes en el momento de la consulta, lo que limita la validación comunitaria del pack.
+- La decodificación especulativa sin pérdida depende del drafter DSpark emparejado; su ausencia puede afectar al rendimiento en latencia.
 
 ## Enlaces
 
 - Hugging Face del pack: https://huggingface.co/doth4580/Kimi-K3.1-Pro-VeloQ1-1.86bpw
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Borrador especulativo complementario: https://huggingface.co/doth4580/Kimi-K3.1-Pro-DSpark-CHALICE-NVFP4
-- Borrador especulativo de referencia: https://huggingface.co/Inferact/Kimi-K3.1-Pro-DSpark
+- Drafter especulativo compañero: https://huggingface.co/doth4580/Kimi-K3.1-Pro-DSpark-CHALICE-NVFP4
+- Runtime veloGB10 v0.8.4: https://github.com/sf-stav/veloGB10/releases/tag/v0.8.4
+- Guía de configuración: https://github.com/sf-stav/veloGB10/blob/v0.8.4/docs/usage-guides/KIMI_K31_PRO_SETUP.md
+- Metodología VeloQ: https://veloengine.ai/veloq.html
+- Drafter BF16 de referencia: https://huggingface.co/Inferact/Kimi-K3.1-Pro-DSpark

@@ -5,7 +5,7 @@
   "author": "MedMLX",
   "url": "https://huggingface.co/MedMLX/sam3-interactive",
   "created_at": "2026-11-03T02:02:48.000Z",
-  "updated_at": "2026-11-06T10:30:37.000Z",
+  "updated_at": "2026-12-11T21:37:42.000Z",
   "license": "sam-license",
   "license_family": "unknown",
   "pipeline_tag": "mask-generation",
@@ -14,6 +14,7 @@
   "tags": [
     "mlx",
     "safetensors",
+    "sam3-interactive",
     "apple-silicon",
     "medical-imaging",
     "segment-anything",
@@ -25,12 +26,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 58,
   "trending_score": 0,
   "parameters": 4221841,
   "parameters_human": "4.2M",
-  "storage_bytes": 16911102,
-  "storage_human": "17 MB",
+  "storage_bytes": 17551019,
+  "storage_human": "18 MB",
   "context_length": null,
   "base_model": "facebook/sam3",
   "formats": [

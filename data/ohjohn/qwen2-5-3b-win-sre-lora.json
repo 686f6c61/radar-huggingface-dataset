@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "ohjohn/qwen2.5-3b-win-sre-lora",
+  "slug": "ohjohn-qwen2-5-3b-win-sre-lora",
+  "author": "ohjohn",
+  "url": "https://huggingface.co/ohjohn/qwen2.5-3b-win-sre-lora",
+  "created_at": "2026-12-12T22:27:06.000Z",
+  "updated_at": "2026-12-12T22:27:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 131223420,
+  "storage_human": "131 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

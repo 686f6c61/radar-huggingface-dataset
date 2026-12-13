@@ -2,89 +2,85 @@
 
 ## Resumen
 
-MiniVLA-clawgrab-bc es un modelo de visión-lenguaje-acción (VLA) de escala muy reducida publicado por aegean-ai. Se trata de un MiniVLA entrenado mediante clonación de comportamiento (behavioral cloning) sobre las demostraciones del operador ClawGrab, con modulación FiLM activada. El objetivo de este tipo de modelos es mapear observaciones visuales y una instrucción en lenguaje natural a acciones de control de un robot o agente, en este caso dentro de un entorno concreto de manipulación denominado ClawGrab.
+MiniVLA-clawgrab-bc es un modelo de visión-lenguaje-acción (VLA) de escala muy reducida, desarrollado por aegean-ai y publicado bajo licencia Apache 2.0. Se trata de un checkpoint entrenado mediante clonación de comportamiento (behavioral cloning) sobre demostraciones de un operador denominado ClawGrab, con el objetivo de traducir observaciones visuales y consignas en acciones de control para un entorno de manipulación robótica.
 
-La relevancia del modelo es fundamentalmente experimental: con 915.853 parámetros totales (menos de un millón) y un repositorio de tamaño prácticamente nulo, se sitúa en la categoría de políticas VLA ultraligeras, pensadas para iterar rápido en investigación de robótica y aprendizaje por imitación. No es un modelo de propósito general ni un LLM: no genera texto libre ni resuelve tareas cognitivas, sino que produce acciones condicionadas por la observación y la tarea.
+El modelo es deliberadamente minúsculo: apenas 915.853 parámetros según los pesos en safetensors, lo que lo sitúa en la categoría de prototipos educativos o de investigación ligera más que en la de sistemas de producción. Incorpora FiLM (Feature-wise Linear Modulation), una técnica que condiciona las activaciones intermedias de la red en función de la tarea o el contexto, lo que resulta habitual en arquitecturas VLA pequeñas para inyectar información de instrucción sin disparar el número de parámetros.
 
-La información pública disponible es escasa. La model card solo documenta la licencia Apache 2.0 y dos métricas de entrenamiento (loss final de 1,2607 y tiempo de entrenamiento de unos 106 segundos), lo que sugiere un entrenamiento corto sobre un conjunto reducido de demostraciones. Cualquier dato sobre arquitectura interna, contexto, idiomas o benchmarks no está publicado.
+Su relevancia es acotada y principalmente didáctica: forma parte de una lección pública sobre VLA alojada en el sitio de aegean.ai, y sirve como ejemplo reproducible de un pipeline completo de entrenamiento por imitación (dataset de demostraciones, 8.000 pasos de entrenamiento, pérdida final de 1,26). No está pensado como modelo generalista ni multilingüe.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiniVLA (vision-language-action) con modulacion FiLM; detalle interno no disponible |
+| Arquitectura | VLA (vision-language-action) de escala reducida con FiLM activado; detalles internos no disponibles |
 | Parametros totales | 915.853 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma MiniVLA, una familia de políticas visión-lenguaje-acción compactas que combinan un codificador visual, una representación del lenguaje de la tarea y un cabezal de acciones. La model card indica explícitamente que la modulación FiLM (Feature-wise Linear Modulation) está activada, lo que implica que las características visuales se reescalan y desplazan condicionalmente según la instrucción o el estado de la tarea antes de alimentar el decodificador de acciones. No se detalla la dimensión de las capas, el codificador visual empleado ni el número de tokens de contexto.
+La información disponible indica únicamente que se trata de un modelo MiniVLA con FiLM activado (`use_film: True`). No se detalla la columna vertebral visual, el codificador de lenguaje ni el decodificador de acciones, ni el número de capas, dimensión oculta o mecanismo de atención. El uso de FiLM sugiere que las características visuales o intermedias se modulan linealmente a partir de una representación de la instrucción o del estado, un patrón común en VLA compactos.
 
-El entrenamiento se realizó por clonación de comportamiento sobre las demostraciones del operador ClawGrab, es decir, aprendizaje supervisado de pares observación-acción sin refuerzo ni preferencias humanas. Las únicas métricas publicadas son el loss final (1,2607) y el tiempo total de entrenamiento (105,95 segundos), coherentes con un conjunto de datos pequeño y un modelo de menos de un millón de parámetros. No se especifica el número de tokens, la composición del dataset, el número de episodios de demostración ni si hubo aumento de datos.
+El entrenamiento se realizó por clonación de comportamiento sobre el dataset `aegean-ai/clawgrab-operator-demos@v1`, durante 8.000 pasos, con un tiempo de cómputo reportado de 106 segundos y una pérdida final de 1,26. No se especifica el número de tokens, la composición del dataset, el tamaño de las demostraciones ni si hubo etapas de RLHF o DPO; en un modelo de imitación de este tipo lo habitual es que no las haya.
 
 ## Capacidades
 
-- Control visomotor: genera acciones a partir de observaciones visuales y una instrucción de tarea en el entorno ClawGrab.
-- Condicionamiento por lenguaje mediante FiLM: la instrucción modula las representaciones visuales antes de la predicción de acciones.
-- Aprendizaje por imitación: reproduce comportamientos del operador humano presentes en las demostraciones.
-- Ejecución de políticas de manipulación de corto horizonte propias del entorno de entrenamiento.
-- No dispone de generación de texto libre, razonamiento simbólico, matemáticas ni código.
-- Soporte de tool calling, function calling y agentes multi-paso: no disponible (fuera del alcance del modelo).
-- Capacidades multilingües: no disponible; el condicionamiento lingüístico, si existe, está limitado al vocabulario de las demostraciones.
-- Capacidades especiales (modo thinking, visión general, audio): únicamente percepción visual integrada en el bucle de control.
+- Generación de acciones de control a partir de observaciones visuales y consignas, en el dominio específico de las demostraciones ClawGrab.
+- Condicionamiento por instrucción mediante FiLM.
+- Aprendizaje por imitación (behavioral cloning) de una política de manipulación.
+- No hay evidencia de soporte de tool calling ni de function calling.
+- No hay evidencia de razonamiento multi-paso ni de comportamiento agéntico general.
+- Capacidades multilingües: no disponibles.
+- No se documentan modos especiales (thinking, visión general, audio) más allá del uso previsto como VLA.
 
 ## Casos de uso
 
-- Investigación en clonación de comportamiento: servir como línea base reproducible y ultraligera para comparar variantes de MiniVLA con y sin FiLM en el mismo entorno ClawGrab.
-- Prototipado rápido de políticas robóticas: al tener menos de un millón de parámetros, se puede entrenar y reentrenar en minutos (el autor reporta unos 106 segundos), lo que permite iterar sobre el dataset de demostraciones sin infraestructura pesada.
-- Evaluación de técnicas de modulación condicional: el modelo permite aislar el efecto de FiLM sobre el rendimiento en manipulación, comparándolo con una variante sin FiLM.
-- Simulación y pruebas en bucle cerrado: integrarlo en un simulador del entorno ClawGrab para medir tasas de éxito de la política antes de transferirla a hardware.
-- Educación y divulgación: ejemplo didáctico de pipeline VLA completo (visión, lenguaje, acción) con un coste computacional mínimo.
-- Generación de datos sintéticos de política: usar el modelo como política de referencia para etiquetar trayectorias en simulador y ampliar el conjunto de demostraciones.
+- Docencia y reproducción de pipelines VLA: sirve como ejemplo mínimo para explicar cómo se entrena una política viso-motora por imitación, dado su tamaño inferior al millón de parámetros y su tiempo de entrenamiento de 106 segundos.
+- Prototipado rápido en robótica de laboratorio: permite validar la cadena observación-acción sobre el entorno ClawGrab antes de escalar a modelos mayores.
+- Pruebas de integración de FiLM: útil para comparar el efecto del condicionamiento por instrucción frente a variantes sin FiLM en un mismo dataset.
+- Benchmark interno de infraestructura: su reducido tamaño permite medir latencias de inferencia y throughput en hardware modesto sin cuellos de botella de memoria.
+- Generación de datos sintéticos de política: puede emplearse como política base para explorar variaciones del dataset `clawgrab-operator-demos`.
+- Experimentos de ablation: al ser un checkpoint pequeño y de licencia permisiva, es adecuado para estudiar sensibilidad a hiperparámetros de clonación de comportamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye métricas de entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Loss final (clonacion de comportamiento) | 1,2607122831808117 |
-| Tiempo de entrenamiento (segundos) | 105,94694018363953 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento: pérdida de 1,26 tras 8.000 pasos y 106 segundos de cómputo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa, dado que el modelo tiene 915.853 parámetros (unos 3,7 MB en fp32 y unos 1,8 MB en fp16); el cuello de botella real será el codificador visual y el bucle de simulación, no los pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es más que suficiente; también cabe en CPU para pruebas de inferencia aisladas.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM, e incluso en placas integradas para inferencia por lotes pequeños.
-- Opciones de despliegue: carga directa con la librería de transformers o con safetensors; para el bucle de control conviene un runtime propio del entorno ClawGrab. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de acciones.
-- Latencia y throughput: no disponibles; dependerán del codificador visual y del simulador, no del tamaño del modelo.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32, dado el tamaño de 915.853 parámetros (unos 3,7 MB en FP32, 1,8 MB en FP16).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; cabe en iGPU y en GPUs de gama de entrada.
+- Cabe en cualquier GPU de consumo actual (RTX 3060, RTX 4060, etc.) y probablemente en CPU para inferencia interactiva.
+- Opciones de despliegue: al no documentarse pipeline ni arquitectura concreta, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI; lo más realista es cargar los safetensors con la implementación de referencia del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aegean-ai/minivla-clawgrab-bc | 915.853 | no disponible | VLA para ClawGrab | Apache 2.0 | Hugging Face |
-| OpenVLA | 7.000 millones (aprox.) | no disponible en esta ficha | VLA generalista de manipulacion | no disponible en esta ficha | publico |
-| RT-2 | no disponible | no disponible | VLA de gran escala | propietaria | no publico |
+| aegean-ai/minivla-clawgrab-bc | 915.853 | no disponible | VLA (imitacion) | apache-2.0 | Hugging Face |
+| Alternativas VLA de referencia (p. ej. OpenVLA, RT-2) | orden de miles de millones | no disponible | VLA generalista | variable | parcialmente publicas |
+| Politicas de imitacion tipo ACT / Diffusion Policy | millones a decenas de millones | no disponible | manipulacion | variable | repos publicos |
 
-La comparación cuantitativa con alternativas no es posible con la información disponible. MiniVLA-clawgrab-bc se distingue por su escala (tres a cuatro órdenes de magnitud menor que OpenVLA) y por estar especializado en un único entorno, lo que limita la comparación directa de rendimiento.
+No se dispone de datos de rendimiento comparables en la informacion proporcionada; la comparación anterior es cualitativa y se basa en categorías de modelos, no en mediciones de este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Especialización extrema: la política está entrenada solo sobre demostraciones del operador ClawGrab; no se espera generalización a otras tareas, entornos ni morfologías de robot.
-- Riesgo de sobreajuste y de copia literal de las trayectorias del operador: con un loss de 1,26 y un entrenamiento de menos de dos minutos, la diversidad del dataset es presumiblemente muy baja.
-- Alucinación en el sentido de acciones fuera de distribución: ante observaciones no vistas, el modelo puede producir acciones erráticas sin señal de confianza.
-- Sesgos: hereda los sesgos del operador humano y de las condiciones de captura de las demostraciones (iluminación, posiciones iniciales, objetos).
-- Idiomas: no hay información sobre el vocabulario o los idiomas de las instrucciones; se desconoce si acepta instrucciones en castellano.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías; la responsabilidad sobre el despliegue en hardware real recae en el usuario.
-- No apto para producción sin evaluación previa: no hay benchmarks, ni tasas de éxito, ni validación en bucle cerrado publicadas.
-- Seguridad física: al tratarse de una política de control, su uso en robots reales requiere límites de par, paradas de emergencia y validación en simulador.
+- Modelo de dominio muy restringido: entrenado exclusivamente sobre demostraciones ClawGrab; no generaliza fuera de ese entorno.
+- Tamaño extremadamente reducido (menos de un millón de parámetros), lo que limita su capacidad de representación y su robustez ante variaciones visuales.
+- Riesgo alto de sobreajuste a las demostraciones y de fallo ante condiciones no vistas.
+- No hay información sobre sesgos; al ser un modelo viso-motor específico, los sesgos relevantes serían los del dataset de demostraciones, no documentados.
+- Riesgo de alucinación en el sentido de acciones plausibles pero incorrectas: la clonación de comportamiento no garantiza seguridad física.
+- No se documentan idiomas soportados ni comportamiento multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación sobre el dataset subyacente impide verificar restricciones adicionales.
+- No apto para producción sin evaluación específica en el entorno objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aegean-ai/minivla-clawgrab-bc
+- Página de la lección: https://aegean.ai/aiml-common/lectures/vla/minivla
+- Dataset de demostraciones: aegean-ai/clawgrab-operator-demos@v1 (referenciado en la model card; no se proporciona URL directa)

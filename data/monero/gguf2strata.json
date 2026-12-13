@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Monero/gguf2strata",
+  "slug": "monero-gguf2strata",
+  "author": "Monero",
+  "url": "https://huggingface.co/Monero/gguf2strata",
+  "created_at": "2026-12-12T21:37:56.000Z",
+  "updated_at": "2026-12-12T21:41:29.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "strata",
+    "gguf",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home | Monero - secure, private, untraceable",
+      "url": "https://www.getmonero.org/",
+      "snippet": "After you install a wallet, you need to get some Monero. There are multiple ways to acquire some coins to spend, like mining or …Read more"
+    },
+    {
+      "title": "Monero — RandomX Proof of Work and Decentralized Mining",
+      "url": "https://us-monero.com/",
+      "snippet": "Sep 13, 2026 · Overview of Monero Monero is an open-source proof-of-work cryptocurrency engineered around a single design …Read more"
+    },
+    {
+      "title": "Cours du Monero (XMR), Graphiques, Capitalisation | CoinMarketCap",
+      "url": "https://coinmarketcap.com/fr/currencies/monero/",
+      "snippet": "Le prix du Monero aujourd'hui est de €313.73 EUR avec un volume d'échange sur 24 heures de €36,606,870.44 EUR. Nous …Read more"
+    },
+    {
+      "title": "Monero — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Monero",
+      "snippet": "Monero (XMR2) est une cryptomonnaie open source axée sur la vie privée et la décentralisation lancée le 18 avril 2014 sous le nom …Read more"
+    },
+    {
+      "title": "Home | Monero - sécurisé, confidentiel, intracable",
+      "url": "https://www.getmonero.org/fr/index.html",
+      "snippet": "Il y a plusieurs façons de recevoir des Monero, comme le minage, ou travailler en échange de Monero. Cependant, il est plus simple …Read more"
+    }
+  ]
+}

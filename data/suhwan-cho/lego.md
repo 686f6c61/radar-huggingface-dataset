@@ -2,87 +2,81 @@
 
 ## Resumen
 
-`suhwan-cho/lego` es un repositorio de modelo alojado en Hugging Face por el usuario suhwan-cho. La unica informacion verificable disponible en el momento de redactar esta ficha es la licencia declarada (MIT) y los metadatos minimos del repositorio: 0 descargas, 1 like, region:us y ausencia total de pipeline declarado. No se especifica arquitectura, tamano, contexto, idiomas ni formato de pesos.
+LEGO (Lifting-Free Approach for Exocentric-to-Egocentric Video Generation) es un método de investigación para generar vídeo en primera persona (egocéntrico) a partir de un único vídeo grabado en tercera persona (excéntrico). Lo desarrolla un equipo de cinco autores encabezado por Suhwan Cho, y se distribuye con licencia MIT desde el repositorio de Hugging Face `suhwan-cho/lego`. El problema que aborda es la conversión de perspectiva en vídeo: dado un vídeo de una escena con una persona visible, producir lo que esa persona vería desde su punto de vista.
 
-La model card publicada por el autor no contiene mas contenido que la propia declaracion de licencia (`license: mit`). No hay README descriptivo, no hay ficha tecnica, no hay ejemplos de uso y no hay resultados de evaluacion. Tampoco se ha localizado documentacion externa: las busquedas web asociadas devuelven resultados sin relacion con el modelo (paginas comerciales de un servicio de streaming), por lo que no existe material de referencia fiable.
+La innovación central es que evita el proceso habitual de "lifting": no estima profundidad ni construye una nube de puntos 3D intermedia para reproyectar la escena. Esto simplifica el pipeline y elimina una fuente importante de errores acumulados. El trabajo se publica como preprint en arXiv (2610.12442) y cuenta con página de proyecto y repositorio de código públicos.
 
-En consecuencia, esta ficha no puede certificar ninguna capacidad concreta del modelo. Se ha redactado siguiendo la estructura habitual para dejar constancia explicita de los datos que faltan y de las comprobaciones que un equipo de evaluacion deberia realizar antes de considerar su uso en produccion. Cualquier afirmacion sobre el modelo que no aparezca en este documento debe considerarse no verificada.
+Es relevante ahora porque la generación de vídeo egocéntrico tiene aplicaciones directas en robótica, aprendizaje por imitación y análisis de comportamiento, donde disponer de datos en primera persona es caro. Sin embargo, en el momento de redactar esta ficha **los pesos del modelo no están publicados**: la model card indica explícitamente "Coming soon". No se dispone de arquitectura, número de parámetros, contexto ni datos de entrenamiento detallados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (pesos no publicados; "coming soon") |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura, el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. No se ha publicado ningun paper, informe tecnico ni entrada de blog asociada al repositorio.
+No se dispone de información sobre la arquitectura interna del modelo en la documentación proporcionada. La model card solo describe el enfoque de alto nivel: un método "lifting-free" que, a partir de un vídeo excéntrico, genera el vídeo egocéntrico correspondiente sin estimar profundidad ni construir una nube de puntos. Se desconoce si se trata de un modelo de difusión de vídeo, un transformer autorregresivo sobre tokens de vídeo u otra familia.
 
-El unico dato estructural contrastable es el identificador del repositorio y su autor. El nombre "lego" no aporta informacion tecnica verificable y no debe interpretarse como indicio de una arquitectura modular o de ensamblaje por componentes, ya que no existe documentacion que lo respalde.
+Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas más allá de la propia eliminación del paso de lifting. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Capacidades
 
-- No disponible. No hay ninguna capacidad documentada por el autor.
-- No se puede confirmar generacion de texto, razonamiento, generacion de codigo, matematicas ni capacidades multimodales.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de soporte para agentes o razonamiento multi-paso.
-- No se declara ningun idioma soportado, por lo que no puede confirmarse el castellano.
-- No se documenta ningun modo especial (thinking mode, vision, audio, decodificacion especulativa).
+- Generación de vídeo egocéntrico a partir de un vídeo excéntrico de entrada.
+- Novel view synthesis en el dominio del vídeo (síntesis de una nueva vista desde la perspectiva del sujeto).
+- Conversión de perspectiva sin estimación de profundidad ni reconstrucción 3D explícita.
+- Aplicable a escenas con una persona visible cuyo punto de vista se quiere reconstruir.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no es un modelo de lenguaje).
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-Los siguientes escenarios son planteamientos genericos para un modelo de lenguaje de pesos abiertos. No pueden atribuirse a `suhwan-cho/lego` porque la informacion disponible no permite confirmar ninguna de estas capacidades. Se incluyen unicamente como guia de evaluacion previa.
-
-- Generacion de texto en aplicaciones internas: solo seria viable si el repositorio contiene pesos de un modelo de lenguaje entrenado; el pipeline no esta declarado, asi que primero habria que inspeccionar los ficheros del repositorio.
-- Clasificacion y etiquetado de documentos: requiere conocer la arquitectura y la cabeza de salida, datos que no se facilitan.
-- Asistencia en codigo: no hay informacion sobre el corpus de entrenamiento ni sobre el rendimiento en tareas de programacion.
-- Despliegue en atencion al cliente: exigiria conocer la longitud de contexto y los idiomas soportados; ambos campos figuran como no disponibles.
-- Fine-tuning sobre dominio propio: la licencia MIT lo permitiria tecnicamente, pero sin saber el tamano del modelo no puede estimarse el coste de entrenamiento ni el hardware necesario.
-- Uso como componente en un pipeline RAG: dependeria de la ventana de contexto y del tokenizador, ninguno de los cuales esta documentado.
+- **Robótica y aprendizaje por imitación**: convertir demostraciones grabadas en tercera persona en trayectorias egocéntricas para entrenar políticas de manipulación, sin necesidad de un rig de cámara en la cabeza del operador.
+- **Análisis de comportamiento en vídeo**: reconstruir qué ve un sujeto en un vídeo de vigilancia o de estudio para analizar atención y toma de decisiones.
+- **Generación de datos sintéticos para datasets egocéntricos**: ampliar corpus de primera persona (por ejemplo, para modelos de asistencia en gafas inteligentes) a partir de vídeos ya existentes en tercera persona.
+- **Producción audiovisual y realidad virtual**: crear tomas subjetivas a partir de material rodado en plano general, útil en narrativa inmersiva o experiencias de VR.
+- **Entrenamiento de asistentes de navegación**: generar vistas subjetivas de un entorno para validar sistemas de guiado visual antes de desplegarlos con hardware real.
+- **Investigación en percepción egocéntrica**: disponer de pares excéntrico/egocéntrico alineados para estudiar correspondencia de vistas y evaluación de modelos de síntesis.
+- **Simulación y previsualización**: previsualizar el punto de vista de un actor o personaje en un set virtual a partir de metraje existente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandarizada, ni comparaciones con modelos de referencia publicadas por el autor o por terceros.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Sin conocer el numero de parametros, no puede calcularse el consumo en FP16, INT8 ni INT4.
+- VRAM estimada para inferencia: no disponible (no se conocen parámetros ni arquitectura).
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. El repositorio no declara pipeline ni formato de pesos, por lo que no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- ¿Cabe en GPU de consumo? no disponible.
+- Opciones de despliegue: no disponible (los pesos no están publicados).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos de la misma categoria sin conocer el tamano, la arquitectura ni la tarea del modelo. Ademas, el repositorio no presenta ningun tipo de evaluacion que permita situarlo frente a alternativas.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| suhwan-cho/lego | no disponible | no disponible | MIT | Hugging Face, 0 descargas, 1 like |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se dispone de información suficiente sobre parámetros, contexto o rendimiento del modelo, ni de alternativas concretas documentadas en la información proporcionada para establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe el modelo, por lo que no puede evaluarse su idoneidad para ningun caso de uso.
-- Sesgos conocidos: no disponible. No se ha publicado ninguna evaluacion de sesgo, toxicidad o alineacion.
-- Riesgo de alucinacion: no evaluado. No existe informacion sobre el proceso de alineacion ni sobre tasas de factualidad.
-- Limitaciones de contexto e idioma: se desconoce la ventana de contexto y los idiomas soportados; no puede asumirse un rendimiento correcto en castellano.
-- Restricciones de licencia: la licencia declarada es MIT, que permite uso comercial, modificacion y redistribucion con atribucion. No obstante, la licencia figura solo como metadato del repositorio y no se acompana de un fichero LICENSE verificable en la informacion proporcionada; conviene comprobarlo en el repositorio antes de un uso comercial.
-- Trazabilidad: 0 descargas y 1 like indican que el modelo no ha sido validado por la comunidad. No hay terceros que hayan reproducido resultados.
-- Fechas anomalas: los metadatos registran creacion y actualizacion el 2026-10-06, una fecha posterior a la redaccion habitual de fichas tecnicas. Esto sugiere un error de registro o un repositorio de prueba, y refuerza la recomendacion de no tratarlo como un modelo listo para produccion.
-- Recomendacion operativa: antes de cualquier uso, inspeccionar los ficheros del repositorio (config.json, tokenizer, pesos), verificar la licencia real y ejecutar una bateria propia de evaluacion.
+- **Pesos no publicados**: la model card indica "Coming soon"; no es posible ejecutar el modelo actualmente.
+- **Falta de especificaciones**: sin arquitectura, parámetros ni contexto documentados, no se puede evaluar su viabilidad en producción.
+- **Sesgos conocidos**: no disponible.
+- **Riesgo de alucinación**: no disponible; en generación de vídeo el riesgo análogo sería la invención de contenido no presente en la escena de entrada, pero no hay evidencia documentada.
+- **Limitaciones de contexto o idioma**: no disponible.
+- **Licencia**: MIT, permisiva para uso comercial, pero conviene verificar las condiciones de los pesos y del código una vez se publiquen.
+- **Madurez**: se trata de un preprint de investigación (arXiv 2610.12442) sin validación independiente conocida en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/suhwan-cho/lego
-- Paper: no disponible
-- Blog tecnico del autor: no disponible
-- Repositorio de codigo: no disponible
-- Demos o espacios: no disponible
+- Hugging Face: https://huggingface.co/suhwan-cho/lego
+- Paper (arXiv): https://arxiv.org/abs/2610.12442
+- Página del proyecto: https://suhwan-cho.github.io/LEGO/
+- Código: https://github.com/suhwan-cho/LEGO

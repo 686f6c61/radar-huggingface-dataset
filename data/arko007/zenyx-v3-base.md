@@ -2,109 +2,99 @@
 
 ## Resumen
 
-Zenyx V3 Base es un modelo fundacional de lenguaje de tipo Mixture-of-Experts (MoE) con 1.5 mil millones de parámetros totales y solo 0.4 mil millones activos por token, desarrollado por Arko007. Está escrito desde cero en JAX/Flax y entrenado sobre TPU v5e-8, con un diseño orientado a inferencia de baja latencia y alto rendimiento. Se trata de un modelo base, no ajustado para instrucciones, por lo que su uso principal es la continuación de texto o como punto de partida para fine-tuning.
+Zenyx V3 Base es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por Arko007, escrito desde cero en JAX/Flax y entrenado sobre TPU v5e-8. Con aproximadamente 1.580 millones de parámetros totales y solo unos 380 millones activos por token, está disenado para inferencia de baja latencia y alto throughput, lo que lo situa en la categoria de modelos eficientes para despliegue con recursos limitados.
 
-El modelo incorpora varias innovaciones técnicas: Multi-head Latent Attention (MLA) que comprime la caché KV en un subespacio de bajo rango, un gate basado en transporte de Sinkhorn para el enrutamiento de expertos, Hyper-Connections para estabilidad del gradiente y Multi-Token Prediction (MTP) como objetivo auxiliar de entrenamiento. El contexto de entrenamiento es de hasta 4.096 tokens, con factores de escalado YaRN y RoPE precomputados para permitir extensión en inferencia.
+Se trata de un modelo base, no afinado por instrucciones: completa texto a partir de un prefijo en lugar de seguir ordenes o mantener conversaciones. El entrenamiento continua en curso, con el checkpoint mas reciente en el paso 112.000 y 81.000 millones de tokens vistos en el paso 107.200. La arquitectura combina 12 expertos enrutados mas uno compartido, atencion multi-query, hyper-connections con normalizacion Sinkhorn y prediccion multi-token auxiliar.
 
-Actualmente se encuentra en pretraining activo (checkpoint en el paso 70.400, con 42.400 millones de tokens procesados). La licencia es Apache 2.0, lo que permite uso comercial sin restricciones, y el idioma soportado es inglés. Su relevancia radica en demostrar que un MoE compacto puede ofrecer un rendimiento competitivo con un coste computacional reducido, siendo una opción interesante para despliegues en entornos con recursos limitados.
+Su relevancia actual reside en la combinacion de un diseno MoE agresivo (ratio de activacion muy bajo), un contexto de 4.096 tokens ampliable mediante YaRN, y una implementacion nativa en JAX/Flax que puede resultar atractiva para equipos con infraestructura TPU. La licencia Apache 2.0 facilita su adopcion comercial, aunque su estado de preentrenamiento incompleto limita su uso directo en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MLA y Hyper-Connections |
-| Parametros totales | ~1.5B |
-| Parametros activos | ~0.4B por token |
-| Longitud de contexto | 4.096 tokens (entrenamiento), extensible con YaRN/RoPE |
-| Tipos de cuantizacion | No disponible (pesos en bfloat16) |
-| Idiomas soportados | Inglés |
+| Arquitectura | Transformer MoE (12 expertos enrutados + 1 compartido, top-2) con MQA, hyper-connections y MTP |
+| Parametros totales | ~1,58B |
+| Parametros activos | ~0,38B por token (sin embeddings) + 0,2B de matriz de embedding/salida compartida |
+| Longitud de contexto | 4.096 tokens (entrenado de forma progresiva 2.048 → 4.096); ampliable en inferencia con YaRN |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | JAX/Flax (checkpoints) |
+| Formato de pesos | JAX/Flax (no se especifican safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Zenyx V3 Base es un transformer con arquitectura MoE dispersa: 12 expertos enrutados más 1 experto compartido, con exactamente 2 expertos activos por token. El enrutamiento se realiza mediante un gate basado en transporte de Sinkhorn, que normaliza las asignaciones para mantener equilibrio de carga. La atención es Multi-head Latent Attention (MLA), que comprime la caché KV en un subespacio de bajo rango, reduciendo el uso de memoria y ancho de banda HBM. Además, se emplean Hyper-Connections, un mecanismo de conexión residual normalizado con Sinkhorn, para mejorar la estabilidad del gradiente durante el entrenamiento a escala. El modelo también incorpora Multi-Token Prediction (MTP) como objetivo auxiliar, prediciendo varios tokens futuros simultáneamente durante el entrenamiento.
+El modelo es un transformer de 16 capas (2 densas y 14 MoE) con tamano oculto de 1.536 y 12 cabezas de atencion de dimension 128. La capa MoE emplea un router softmax top-2 con ruido gaussiano de exploracion (std 0,1), factor de capacidad de experto 1,5 y terminos auxiliares de balanceo de carga y router z-loss. La atencion es multi-query (MQA): una unica cabeza de clave y una unica de valor de 128 dimensiones se difunden a las 12 cabezas de consulta, reduciendo el KV cache a 2 × 128 valores por capa y token. Las consultas usan una proyeccion de bajo rango de rango 384 y la salida una proyeccion agrupada de bajo rango (4 grupos × rango 256); RoPE se aplica sobre 32 de las 128 dimensiones de cada cabeza. Se anaden hyper-connections con tres flujos residuales mezclados por matrices de enrutamiento normalizadas con Sinkhorn (3 iteraciones) para estabilidad del gradiente, y una cabeza auxiliar de prediccion multi-token (MTP) durante el entrenamiento.
 
-La configuración incluye 16 capas (2 densas y 14 MoE), tamaño oculto de 1.536, 12 cabezas de atención con dimensión de cabeza 128 y un vocabulario de 129.280 tokens. La precisión de entrenamiento es bfloat16. El entrenamiento se realizó en TPU v5e-8 sobre un corpus diverso de texto web, matemáticas y código, con un contexto progresivo de 2.048 a 4.096 tokens. No se ha aplicado RLHF ni DPO, ya que es un modelo base en fase de pretraining.
+El entrenamiento se realiza en TPU v5e-8 con precision bfloat16 y un vocabulario de 129.280 tokens. En el paso 107.200 se habian procesado 81.000 millones de tokens. No se detalla en la informacion disponible la composicion del dataset, ni si hubo fases de RLHF o DPO (el modelo es base y el preentrenamiento sigue en curso). La innovacion mas destacable es la combinacion de MQA con proyecciones de bajo rango y hyper-connections, orientada a reducir el coste de inferencia manteniendo estabilidad en el entrenamiento.
 
 ## Capacidades
 
-- Generación de texto por continuación: dado un prefijo, completa el texto de forma coherente (por ejemplo, "La capital de Francia es" → "París").
-- Modelado de lenguaje: puede calcular la probabilidad de secuencias, útil para tareas de scoring y evaluación.
-- Razonamiento de sentido común básico: obtiene resultados moderados en benchmarks como PIQA (59,96% acc_norm) y HellaSwag (32,51% acc_norm).
-- Comprensión lectora: rinde en tareas como BoolQ (62,14% acc) y SciQ (76,30% acc), aunque con limitaciones en razonamiento más complejo.
-- Capacidades multilingües: limitadas, solo entrenado en inglés.
-- Sin soporte de tool calling ni function calling: al ser un modelo base, no tiene entrenamiento específico para invocar herramientas.
-- Sin modo de razonamiento explícito ni capacidades de visión o audio: es un modelo de texto puro.
+- Generacion de texto por continuacion de prefijo (modelo base, sin instrucciones).
+- Razonamiento basico y respuesta a preguntas de conocimiento general en formato de eleccion multiple (evaluado en ARC, SciQ y un conjunto interno Fact1000).
+- Aritmetica muy limitada e inestable entre checkpoints (2,18 %–5,31 % en 14.000 problemas generados).
+- Capacidades multilingues restringidas al ingles.
+- No soporta tool calling ni function calling de forma nativa (no es un modelo instruido).
+- No soporta agentes ni razonamiento multi-paso de forma fiable en su estado actual.
+- No dispone de vision ni audio.
+- No dispone de modo thinking ni etiquetas think.
+- Capacidad de extension de contexto en inferencia mediante factores YaRN precalculados.
 
 ## Casos de uso
 
-- Fine-tuning para tareas específicas de NLP: al ser un modelo base, es ideal para ajustarlo con datasets propios en tareas como clasificación de texto, análisis de sentimiento o extracción de información. Su tamaño compacto (0,4B activos) permite fine-tuning con recursos moderados.
-- Generación de texto para completar código: aunque no está específicamente entrenado para código, su corpus incluye programación, por lo que puede servir como base para un modelo de autocompletado tras fine-tuning.
-- Evaluación de modelos y research: su arquitectura innovadora (MLA, Sinkhorn gate, MTP) lo convierte en un sujeto de estudio para investigar eficiencia en MoE y técnicas de compresión de atención.
-- Prototipado rápido en entornos con restricciones de memoria: su bajo número de parámetros activos permite ejecutarlo en GPUs de consumo (por ejemplo, RTX 3060 con 12 GB) sin necesidad de hardware profesional.
-- Servicios de completado de texto en tiempo real: gracias a su baja latencia por la arquitectura MoE, puede integrarse en aplicaciones de autocompletado o sugerencias de escritura.
-- Base para modelos de chat o instruct tras SFT: una vez se publiquen las variantes ajustadas, podría usarse para asistentes conversacionales ligeros; mientras tanto, sirve como punto de partida para entrenar dichas variantes.
+- Investigacion en arquitecturas MoE eficientes: el modelo sirve como banco de pruebas para estudiar el enrutamiento top-2, el balanceo de carga y el efecto de las hyper-connections en modelos de ~1,5B.
+- Experimentacion con JAX/Flax en TPU: equipos que trabajan con el stack de Google pueden reutilizar el codigo y los checkpoints para estudiar tecnicas de entrenamiento distribuido.
+- Generacion de texto asistida por prefijo: completado de parrafos, articulos o documentacion tecnica en ingles donde se proporciona un contexto inicial claro.
+- Evaluacion comparativa de modelos base: util como referencia de un MoE de bajo ratio de activacion frente a modelos densos del mismo orden de parametros.
+- Investigacion sobre extension de contexto: los factores YaRN permiten probar el comportamiento del modelo mas alla de 4.096 tokens en tareas de recuperacion de informacion.
+- Fine-tuning posterior (SFT) para tareas especificas: al ser un modelo base con licencia Apache 2.0, puede servir como punto de partida para ajuste supervisado en dominios concretos en ingles.
+- Estudio de decodificacion especulativa y MTP: la cabeza auxiliar de prediccion multi-token permite investigar tecnicas de aceleracion de inferencia.
 
 ## Benchmarks y rendimiento
 
-Los resultados corresponden al checkpoint paso 70.400 (42,4B tokens vistos), evaluados con protocolo estándar de modelo base (scoring de log-verosimilitud). Se reportan las métricas convencionales para cada tarea (acc_norm para HellaSwag, ARC, PIQA, OpenBookQA; acc para WinoGrande, BoolQ, SciQ, LAMBADA).
+Resultados medidos en el paso 107.200 (81.000 millones de tokens), protocolo 0-shot, ranking por log-verosimilitud, fp16, una T4:
 
-| Benchmark | Métrica | Resultado | Aleatorio | Δ |
+| Benchmark | step 107.200 | step 111.200 | step 112.000 | n |
 |---|---|---|---|---|
-| HellaSwag | acc_norm | 32,51% ± 0,47 | 25,0% | +7,5 |
-| ARC-Easy | acc_norm | 45,58% ± 1,02 | 25,0% | +20,6 |
-| ARC-Challenge | acc_norm | 25,00% ± 1,26 | 25,0% | +0,0 |
-| PIQA | acc_norm | 59,96% ± 1,14 | 50,0% | +10,0 |
-| WinoGrande | acc | 49,57% ± 1,40 | 50,0% | -0,4 |
-| BoolQ | acc | 62,14% ± 0,85 | 62,2% | -0,1 |
-| SciQ | acc | 76,30% ± 1,34 | 25,0% | +51,3 |
-| LAMBADA (OpenAI) | acc | 26,96% ± 0,62 | 0,0% | +27,0 |
-| MMLU (5-shot) | acc | 26,01% ± 0,37 | 25,0% | +1,0 |
-| RACE | acc_norm | 32,85% ± 0,67 | 25,0% | +7,9 |
-| CommonsenseQA | acc_norm | 30,55% ± 1,32 | 20,0% | +10,5 |
-| COPA | acc | 59,00% ± 4,92 | 50,0% | +9,0 |
-| LogiQA | acc_norm | 25,81% ± 1,71 | 25,0% | +0,8 |
-| TruthfulQA MC1 | acc | 19,83% ± 1,39 | 22,8% | -3,0 |
-| Arithmetic | acc | 1,04% ± 0,09 | 0,0% | +1,0 |
+| ARC-Easy (acc / acc_norm) | 52,15 % / 46,89 % | 50,84 % / 46,21 % | 51,73 % / 47,01 % | 2.376 |
+| ARC-Challenge (acc / acc_norm) | 22,78 % / 26,28 % | 23,04 % / 26,02 % | 23,98 % / 27,90 % | 1.172 |
+| SciQ (acc / acc_norm) | 80,30 % / 72,50 % | 80,00 % / 71,30 % | 79,70 % / 71,70 % | 1.000 |
+| Zenyx-Fact1000 (interno) | 81,1 % (78,6–83,4) | 79,3 % (76,7–81,7) | 80,2 % (77,6–82,6) | 1.000 |
+| Aritmetica (14.000 problemas) | 5,31 % | 3,54 % | 2,18 % | 14.000 |
 
-Además, se reporta perplexity en WikiText-2 (raw): 25,79 (token-level), 48,18 (word-level) y 1,0425 bits por byte; y perplexity de LAMBADA: 34,15.
+Desglose aritmetico en el paso 112.000: suma de 2 digitos 4,20 %, resta de 2 digitos 9,35 %, multiplicacion de 2 digitos 1,70 %, y 0,00 % en todas las operaciones de 3, 4 y 5 digitos. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información oficial sobre requisitos de hardware, pero se pueden estimar a partir de los parámetros activos (0,4B) y la precisión bfloat16:
-
-- VRAM estimada para inferencia: con 0,4B parámetros activos, el modelo cabe en ~0,8 GB en bfloat16 (sin contar caché KV ni overhead). Con contexto de 4.096 tokens y la compresión MLA, la VRAM total estimada es de 2-4 GB, lo que permite ejecutarlo en GPUs de consumo como RTX 3060 (12 GB) o incluso en CPUs con suficiente RAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (por ejemplo, GTX 1660 Super, RTX 2060, RTX 3060). Para throughput alto, se recomienda una A100 o H100, aunque no es imprescindible.
-- Despliegue: al estar en JAX/Flax, se puede servir con JAX Serving o convertir a otros formatos (ONNX, TensorFlow) mediante herramientas de conversión. No hay soporte nativo para vLLM, llama.cpp u Ollama en la información disponible.
-- Latencia y throughput: no se han publicado datos. Dado el bajo número de parámetros activos, se espera una latencia inferior a 10 ms por token en GPUs modernas, pero es una estimación no verificada.
+- VRAM estimada para inferencia: al tratarse de un MoE de 1,58B totales con 0,38B activos, en bf16 los pesos ocupan aproximadamente 3,2 GB; en fp16 similar. La cuantizacion a 8 bits o 4 bits reduciria el requisito a ~1,6 GB o ~0,8 GB, aunque no se documentan formatos de cuantizacion soportados.
+- GPU recomendadas: el modelo se ha evaluado en una T4 (16 GB) y en TPU v5e-8. Cualquier GPU con al menos 8 GB de VRAM deberia poder alojarlo en bf16/fp16.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070 (12 GB) o superiores.
+- Opciones de despliegue: el modelo esta implementado en JAX/Flax, por lo que el despliegue natural es con el stack de JAX en TPU o GPU. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. El autor indica que el diseno busca baja latencia y alto throughput, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas con otros modelos en la información disponible. Como referencia, se pueden considerar modelos densos de tamaño similar (por ejemplo, GPT-2 1.5B) o MoE más grandes como Mixtral 8x7B, pero no hay datos de evaluación comparativa en la misma configuración. La tabla siguiente es orientativa basada en características públicas:
-
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zenyx V3 Base | ~1.5B | ~0.4B | 4.096 | Apache 2.0 | JAX/Flax |
-| GPT-2 1.5B | 1.5B | 1.5B | 1.024 | MIT | PyTorch |
-| Mixtral 8x7B | 46.7B | 12.9B | 32.768 | Apache 2.0 | PyTorch |
+| Zenyx V3 Base | ~1,58B | ~0,38B | 4.096 (ampliable con YaRN) | Apache 2.0 | Hugging Face (JAX/Flax) |
+| Modelos MoE comparables de ~1,5B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelos densos de ~1,5B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación no es exhaustiva y los benchmarks no son directamente comparables por diferencias en protocolos de evaluación.
+No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no sigue comandos ni mantiene conversaciones. Intentar usarlo como asistente dará resultados incoherentes.
-- Pretraining en curso: el checkpoint actual (paso 70.400) es intermedio; el rendimiento puede mejorar o cambiar en versiones futuras.
-- Rendimiento limitado en razonamiento complejo: los resultados en ARC-Challenge (25,0% acc_norm, igual al azar) y LogiQA (25,81%) indican dificultades con tareas que requieren deducción lógica.
-- Sesgo hacia respuestas cortas: aunque se usa acc_norm para mitigarlo, el modelo tiende a favorecer continuaciones breves.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar contenido falso o no verificado, especialmente en tareas de conocimiento factual (TruthfulQA MC1: 19,83%, por debajo del azar).
-- Idioma limitado: solo entrenado en inglés; no es adecuado para otros idiomas sin fine-tuning adicional.
-- Sin soporte de herramientas ni agentes: no puede llamar funciones ni realizar razonamiento multi-paso estructurado.
-- Formato de pesos propietario: al estar en JAX/Flax, puede requerir conversión para usarse con frameworks populares (PyTorch, ONNX), lo que añade fricción en la integración.
-- Tamaño del repositorio (1266 GB) sugiere múltiples checkpoints; el almacenamiento y descarga pueden ser costosos.
+- Modelo base sin afinado por instrucciones: no sigue ordenes ni mantiene conversaciones; solo completa texto.
+- Preentrenamiento en curso: los checkpoints son intermedios y el rendimiento puede variar entre versiones.
+- Aritmetica muy debil e inestable: entre el 0,12 % y el 5,31 % segun el checkpoint, con caida a 0 % en operaciones de 3 o mas digitos.
+- Rendimiento limitado en razonamiento: ARC-Challenge por debajo del 28 % en acc_norm.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Contexto de entrenamiento corto (4.096 tokens); la extension con YaRN no esta validada con benchmarks.
+- Riesgo de alucinacion propio de un modelo base sin alineacion.
+- No se documentan sesgos conocidos, pero al ser un modelo base entrenado en datos no especificados, es probable que reproduzca sesgos presentes en el corpus.
+- La licencia Apache 2.0 permite uso comercial, pero el estado de preentrenamiento incompleto desaconseja su uso directo en produccion sin un fine-tuning posterior.
+- No hay soporte documentado para tool calling, agentes ni modos de razonamiento extendido.
+- El formato de pesos es JAX/Flax, lo que puede requerir conversion para integrarse en ecosistemas basados en PyTorch.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Arko007/Zenyx-V3-Base
-- Tokenizador asociado: https://huggingface.co/Arko007/zenyx-v3-tokenizer
-- No se han encontrado papers, blogs o repositorios adicionales en la búsqueda web.
+- Hugging Face: https://huggingface.co/Arko007/Zenyx-V3-Base

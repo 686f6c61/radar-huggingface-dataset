@@ -2,49 +2,50 @@
 
 ## Resumen
 
-kic_M_Qwen3-4B_python_t0.5_g2_run0 es un ajuste fino (fine-tuning) del modelo base Qwen3-4B-Base, publicado por el usuario stefanocarrera en Hugging Face. Se trata de un modelo derivado de la familia Qwen3 desarrollada por Alibaba, en su variante Base de 4.000 millones de parametros, y ha sido entrenado mediante la libreria Unsloth, que acelera el proceso de fine-tuning aproximadamente 2x. El nombre del repositorio sugiere un entrenamiento orientado a Python con temperatura 0.5 y un factor de generacion g2, aunque la model card no documenta estos parametros de forma explicita.
+kic_M_Qwen3-4B_python_t0.5_g2_run0 es un ajuste fino (fine-tune) del modelo base Qwen3-4B, concretamente de la variante cuantizada en 4 bits publicada por Unsloth (unsloth/Qwen3-4B-Base-unsloth-bnb-4bit). Lo desarrolla el usuario stefanocarrera y se distribuye bajo licencia Apache 2.0. El nombre del repositorio sugiere un entrenamiento orientado a Python, con temperatura 0.5 y un parametro "g2" de generacion, aunque la model card no documenta la metodologia de forma explicita.
 
-El modelo se distribuye bajo licencia Apache 2.0 y esta etiquetado unicamente para el idioma ingles. El repositorio tiene un tamano de 0.1 GB, lo que indica que los pesos se almacenan probablemente en formato cuantizado de 4 bits (el modelo base es la version bnb-4bit de Unsloth). No se han publicado resultados de benchmarks, casos de uso documentados ni detalles sobre el dataset de entrenamiento en la informacion disponible.
+Se trata de un modelo de generacion de texto de 4.000 millones de parametros derivado de la familia Qwen3, entrenado con la libreria Unsloth (que acelera el entrenamiento aproximadamente 2x) y con el stack TRL/transformers. El repositorio pesa 0,3 GB, lo que es coherente con pesos en 4 bits o con un adaptador LoRA fusionado de baja huella, y esta etiquetado para text-generation-inference y endpoints compatibles.
 
-La relevancia de esta ficha es limitada: se trata de un experimento de fine-tuning comunitario sin documentacion tecnica detallada, con cero descargas y cero likes en el momento de la consulta. Resulta util como referencia de como se estructura un fine-tuning con Unsloth sobre Qwen3-4B, pero no como un modelo listo para produccion sin evaluacion adicional.
+Su relevancia es limitada y experimental: cuenta con cero descargas y cero likes, la model card es practicamente una plantilla autogenerada y no se publican datos de evaluacion ni detalles del dataset de ajuste. Es util como ejemplo de fine-tuning ligero sobre Qwen3-4B para tareas de codigo en Python, pero no como modelo de produccion sin una evaluacion propia previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-4B-Base) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B) |
 | Parametros totales | 4.000 millones (aproximado, heredado del modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos base en bnb-4bit; safetensors en el repo |
-| Idiomas soportados | en |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen3-4B soporta hasta 32.768 tokens nativos, ampliable, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | base en 4 bits (bnb-4bit); pesos publicados en safetensors |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer de Qwen3-4B-Base, un modelo denso de 4.000 millones de parametros de la familia Qwen3 de Alibaba. El fine-tuning se realizo sobre la version cuantizada a 4 bits del modelo base (unsloth/Qwen3-4B-Base-unsloth-bnb-4bit), empleando la libreria Unsloth, que segun la model card permite un entrenamiento 2x mas rapido. El nombre del repositorio indica un entrenamiento orientado a Python con temperatura 0.5 y un parametro g2, aunque no se detalla el significado exacto de estos valores ni la composicion del dataset.
+El modelo hereda la arquitectura transformer decoder-only de Qwen3-4B, con atencion por causalidad estandar y sin mezcla de expertos. El ajuste se realizo sobre la version del modelo base cuantizada en 4 bits de Unsloth, lo que reduce los requisitos de memoria durante el entrenamiento. La libreria empleada es Unsloth, que segun la model card acelera el entrenamiento aproximadamente 2x, junto con TRL y transformers.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas adicionales mas alla del uso de Unsloth para acelerar el fine-tuning.
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. El nombre del repositorio ("python", "t0.5", "g2", "run0") apunta a un ajuste orientado a generacion de codigo Python con temperatura de muestreo 0,5 y una segunda iteracion de generacion, pero se trata de una inferencia a partir del identificador, no de un dato confirmado. No se describen innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles (unico idioma declarado).
-- Especializacion probable en codigo Python, segun el nombre del repositorio.
-- Razonamiento y generacion de codigo heredados del modelo base Qwen3-4B.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto autoregresiva en ingles, con especializacion probable en codigo Python segun el nombre del repositorio.
+- Razonamiento basico y respuesta a instrucciones heredadas del modelo base Qwen3-4B.
+- Generacion de codigo y posible finalizacion de funciones o scripts en Python.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma de la model card.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Generacion de codigo Python en entornos de desarrollo: el modelo puede emplearse para autocompletar funciones, generar scripts y resolver tareas de programacion en Python, dado el enfoque sugerido por el nombre del repositorio.
-- Asistente de programacion en IDE: integrable mediante la libreria transformers para sugerencias de codigo en editores, aunque requiere validacion previa por la ausencia de benchmarks.
-- Experimentacion academica con fine-tuning: sirve como ejemplo reproducible de como ajustar Qwen3-4B con Unsloth sobre un dataset especifico.
-- Prototipado rapido de pipelines de generacion de texto: al ser un modelo de 4B, puede desplegarse en hardware modesto para pruebas de concepto.
-- Evaluacion comparativa de tecnicas de fine-tuning: util para investigadores que quieran comparar el efecto de distintos hiperparametros (temperatura, dataset) sobre el modelo base.
-- Base para futuros fine-tunings: el repositorio puede servir como punto de partida para experimentos adicionales sobre Qwen3-4B.
+- Generacion de snippets de Python en entornos de prototipado: el modelo puede completar funciones y scripts sencillos, aprovechando el ajuste orientado a Python que sugiere el nombre del repositorio.
+- Asistente de autocompletado en editores: dado su tamano de 4B y su cuantizacion en 4 bits, puede desplegarse en una GPU consumer para sugerencias de codigo en tiempo real.
+- Pruebas de concepto de fine-tuning sobre Qwen3: sirve como referencia para desarrolladores que quieran replicar el pipeline de Unsloth + TRL sobre un modelo base cuantizado.
+- Generacion de tests unitarios a partir de descripciones en lenguaje natural: el modelo puede redactar casos de prueba en Python para funciones existentes, aunque requiere revision humana.
+- Experimentacion academica con modelos pequenos: util para comparar el efecto de un ajuste fino ligero frente al modelo base en tareas de codigo.
+- Chatbot tecnico de dominio restringido: con contexto corto y en ingles, puede gestionar conversaciones de soporte sobre Python, siempre que se valide su calidad previamente.
+- No se recomienda su uso en produccion sin una evaluacion propia, dado que no hay benchmarks publicados ni datos de descargas que indiquen validacion por la comunidad.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2-3 GB en cuantizacion 4 bits; 8 GB en FP16 (estimacion basada en 4.000 millones de parametros, no confirmada por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4090, A100, H100 para despliegues de mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM en FP16 o 4 GB en cuantizacion 4 bits.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag), vLLM y llama.cpp no confirmados por el autor.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB con cuantizacion en 4 bits; en torno a 8-9 GB en FP16 para los 4.000 millones de parametros.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para despliegues con mayor concurrencia.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM usando cuantizacion de 4 bits.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp y Ollama (previa conversion a GGUF), dado que el repositorio esta etiquetado como compatible con endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kic_M_Qwen3-4B_python_t0.5_g2_run0 | 4B (aprox.) | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Base (original) | 4B | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-3B | 3B | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Llama 3.2 3B | 3B | no disponible en esta ficha | Llama 3.2 Community License | Hugging Face |
-
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa fiable.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| kic_M_Qwen3-4B_python_t0.5_g2_run0 | 4B | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Fine-tune experimental sin benchmarks |
+| Qwen3-4B (base) | 4B | 32.768 tokens (nativo) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo original, con evaluaciones publicadas |
+| Llama 3.2 3B | 3B | 128.000 tokens | Llama 3.2 Community License | Hugging Face | Alternativa de tamano similar, licencia mas restrictiva |
+| Phi-3.5-mini | 3,8B | 128.000 tokens | MIT | Hugging Face | Buen rendimiento en codigo y razonamiento |
 
 ## Limitaciones y advertencias
 
-- Modelo sin benchmarks publicados: no hay evidencia de su rendimiento real frente al modelo base.
-- Documentacion tecnica minima: se desconoce el dataset, la duracion del entrenamiento y los hiperparametros exactos.
-- Solo ingles declarado: no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Riesgo de alucinacion: inherente a los modelos de 4B y no mitigado de forma documentada.
-- Sesgos desconocidos: no se documenta ninguna evaluacion de sesgos.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el modelo.
-- El nombre del repositorio sugiere un experimento puntual, no un modelo mantenido.
+- Ausencia total de benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, por lo que su calidad real es desconocida.
+- Model card autogenerada: no documenta el dataset, la metodologia de entrenamiento ni los hiperparametros, lo que dificulta la reproducibilidad.
+- Riesgo de alucinacion: al ser un ajuste fino sobre un modelo de 4B sin evaluacion, la probabilidad de generar codigo incorrecto o APIs inexistentes es elevada.
+- Limitacion de idioma: solo se declara ingles; el rendimiento en castellano no esta garantizado.
+- Contexto no confirmado: aunque el modelo base soporta ventanas largas, este ajuste no documenta la longitud efectiva de contexto.
+- Sesgos: no documentados; hereda los sesgos del corpus de entrenamiento de Qwen3 y del dataset de ajuste, que se desconoce.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero la falta de evaluacion hace recomendable una validacion exhaustiva antes de desplegarlo en produccion.
+- Cero descargas y cero likes: no hay evidencia de uso o validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stefanocarrera/kic_M_Qwen3-4B_python_t0.5_g2_run0
-- Modelo base: https://huggingface.co/unsloth/Qwen3-4B-Base-unsloth-bnb-4bit
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/stefanocarrera/kic_M_Qwen3-4B_python_t0.5_g2_run0
+- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen3-4B-Base-unsloth-bnb-4bit
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth

@@ -2,84 +2,81 @@
 
 ## Resumen
 
-AIO1 es una red neuronal preentrenada de aproximadamente 131 millones de parámetros (131.005.519 según los pesos en safetensors) diseñada para control avanzado de procesos multivariable (advanced process control, APC). No es un modelo de lenguaje: es un modelo de política entrenado por refuerzo que, a partir del histórico en lazo cerrado de un proceso industrial, infiere la dinámica de la planta, los tiempos muertos y la deriva operativa, y emite directamente incrementos de actuador. Lo desarrolla el autor independiente M3rcyzzz bajo licencia MIT.
+AIO1 es una red neuronal preentrenada de aproximadamente 131 millones de parametros desarrollada por el usuario M3rcyzzz, orientada al control avanzado de procesos multivariable (advanced process control, APC). El modelo no es un modelo de lenguaje: su funcion es mapear historiales normalizados de instrumentacion de planta hacia incrementos de variables manipuladas, es decir, actua como una politica de control que decide cuanto mover cada actuador en cada ciclo de control. Se distribuye bajo licencia MIT y en formato safetensors con implementacion en PyTorch.
 
-Su propuesta técnica central es una interfaz de instrumento adimensional: una única batería de pesos sirve para plantas distintas siempre que se normalicen las variables de proceso, de consigna y de actuación con sus escalas, límites, slew rate y emparejamiento de lazos. El modelo se distribuye como pesos PyTorch/safetensors con un módulo de carga (`modeling_aio`) y una clase `Controller` que expone un método `step()` para calcular el movimiento de control.
+La relevancia del modelo reside en su enfoque: en lugar de emplear controladores clasicos basados en modelos lineales (MPC, PID) o en identificacion de procesos, AIO1 propone una red entrenada mediante aprendizaje por refuerzo que aprende la politica de control directamente a partir de simulaciones de proceso. El paquete incluye un helper `encode` que construye el paquete de entrada a partir de las medidas, consignas, comandos previos y limites operativos, y una clase `Controller` que produce los incrementos de consigna.
 
-Es relevante ahora porque aborda un nicho poco cubierto por los modelos abiertos: el control de procesos industriales con aprendizaje por refuerzo, empaquetado como artefacto reutilizable (pesos + API de inferencia) en lugar de un paper con código disperso. La ficha se basa únicamente en la información pública disponible del repositorio.
+La model card indica que la evaluacion se realiza mediante simulaciones de proceso y que el helper publico soporta entre 1 y 12 variables controladas y entre 1 y 5 variables manipuladas. No se especifican datos sobre el corpus de entrenamiento, el numero de tokens o episodios, ni los idiomas soportados, por lo que esos apartados se marcan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal preentrenada para control de procesos; topología interna no detallada en la información disponible |
-| Parámetros totales | 131.005.519 |
-| Parámetros activos | no disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | no disponible (opera sobre ventanas de histórico de lazo cerrado; longitud no especificada) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo numérico, no lingüístico) |
+| Arquitectura | No disponible (red neuronal preentrenada para control de procesos; la model card no detalla capas ni tipo de bloque) |
+| Parametros totales | 131.005.519 |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera por pasos de control con historiales de instrumentacion) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF, INT8 ni FP8) |
+| Idiomas soportados | No disponible (modelo no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, librería pytorch |
+| Formato de pesos | safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La información pública describe AIO1 como una red neuronal preentrenada para control avanzado de procesos multivariable, entrenada mediante aprendizaje por refuerzo (pipeline declarado: reinforcement-learning). El modelo recibe un paquete codificado (`M.encode`) con las variables controladas, sus valores previos, las consignas actual y anterior, las escalas, límites inferior y superior, indicadores de seguimiento, comandos de actuador actuales y previos, límites de actuador, slew rate, emparejamiento de lazos, tiempo de muestreo y signo de ganancia emparejada. A partir de ese paquete, el controlador emite incrementos de actuador que se escalan por el slew rate y se recortan a los límites.
+La model card describe AIO1 como una red neuronal preentrenada de aproximadamente 131M de parametros cuyo proposito es el control avanzado de procesos multivariable. La entrada es un paquete construido por el helper `encode` que incluye valores actuales y previos de las variables controladas, consignas actuales y previas, escalas, limites inferior y superior, flags de tracking, comando actual y previo, limites de las variables manipuladas, slew rate, emparejamiento (pairing) entre variables, tiempo de muestreo `dt` y signo de la accion de control. La salida de `Controller.step` es un vector de incrementos que se suma al comando previo y se recorta a los limites operativos.
 
-No se detalla en la información disponible la topología interna (número de capas, tipo de bloques, mecanismos de atención o recurrencia), el volumen de tokens o episodios de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF/DPO. La innovación destacable es el enfoque de interfaz adimensional: un único conjunto de pesos pretende generalizar entre plantas al normalizar las magnitudes físicas, lo que evita reentrenar por cada proceso. Los repositorios asociados AIOGym2 y Hflash sugieren un entorno de simulación y una herramienta de entrenamiento o despliegue, aunque sus detalles no están incluidos en la información proporcionada.
+El modelo se presenta con la etiqueta de pipeline `reinforcement-learning`, lo que sugiere que la politica se obtuvo mediante aprendizaje por refuerzo sobre simulaciones de proceso. No se detalla en la informacion disponible el numero de episodios de entrenamiento, la composicion del dataset, el algoritmo de RL empleado (PPO, SAC, DDPG u otro), ni si hubo etapas de ajuste supervisado. Tampoco se documentan innovaciones tecnicas como atencion lineal o decodificacion especulativa, que no aplican al dominio de control. La evaluacion se realiza, segun el autor, mediante simulaciones de proceso, sin que se publiquen curvas de aprendizaje ni metricas de seguimiento de consigna.
 
 ## Capacidades
 
-- Inferencia de dinámica de planta, tiempos muertos y deriva operativa a partir del histórico en lazo cerrado.
-- Emisión directa de incrementos de actuador para control multivariable.
-- Gestión de límites de actuador, slew rate (velocidad máxima de cambio) y emparejamiento de lazos con signo de ganancia.
-- Operación con interfaz de instrumento adimensional, lo que permite reutilizar los mismos pesos entre procesos normalizados.
-- Carga e inferencia en CPU (el ejemplo de uso emplea `device="cpu"`).
-- Integración programática mediante el módulo `modeling_aio` y la clase `Controller`.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso conversacional: no disponible.
-- Capacidades multilingües: no disponible (modelo numérico).
-- Capacidades especiales: no disponible más allá del control de procesos.
+- Generacion de acciones de control multivariable: produce incrementos de variables manipuladas a partir de historiales de instrumentacion normalizados.
+- Soporte de 1 a 12 variables controladas y de 1 a 5 variables manipuladas por instancia de controlador.
+- Manejo de restricciones operativas: limites inferior y superior de consigna, limites de actuador (`u_low`, `u_high`), slew rate (`du_max`) y signo de accion.
+- Soporte de emparejamiento (pairing) entre variables controladas y manipuladas, lo que permite configurar que actuador afecta a que medida.
+- Control multi-paso: el controlador puede reutilizarse en pasos sucesivos aportando medidas, consignas y comandos previos.
+- Parametrizacion por tiempo de muestreo (`dt`) explicito en el paquete de entrada.
+- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Control de columnas de destilación: el modelo recibe las temperaturas, presiones y caudales de la columna, junto con sus consignas y los límites de válvulas, y emite incrementos de actuador para mantener el punto de ebullición. Es adecuado porque maneja múltiples lazos acoplados y tiempos muertos propios de estos procesos.
-- Regulación de reactores químicos: con la historia de temperatura, concentración y caudal de refrigerante, el controlador ajusta la apertura de válvulas respetando el slew rate para evitar oscilaciones térmicas. La interfaz adimensional permite reutilizar los pesos entre reactores de distinta escala.
-- Gestión de hornos y calderas: el modelo infiere la deriva operativa y corrige la consigna de combustible o aire de combustión, manteniendo la temperatura dentro de banda con límites de actuador configurables.
-- Control de bombas y lazos de caudal: usando el emparejamiento de lazos y el signo de ganancia, el controlador genera incrementos de velocidad de bomba que respetan los límites mínimo y máximo y el slew rate del variador.
-- Sustitución o complemento de controladores PID en plantas con interacción entre lazos: al modelar la dinámica multivariable, puede reducir el desajuste que aparece cuando varios PID compiten por el mismo actuador.
-- Simulación y entrenamiento en AIOGym2: el modelo puede emplearse como política base o de referencia en entornos de simulación de procesos para comparar estrategias de control antes del despliegue en planta.
-- Prototipado en CPU: al cargarse en CPU, permite validar la lógica de control y la codificación de paquetes en un portátil antes de mover la inferencia a un servidor industrial.
+- Control de columnas de destilacion: el modelo puede gestionar la relacion entre temperaturas de platos, reflujo y rehervidor usando hasta 12 variables controladas y 5 manipuladas, respetando limites de valvula y slew rate para evitar movimientos bruscos.
+- Regulacion de reactores quimicos: con el emparejamiento configurable y los limites operativos, AIO1 puede mantener temperatura y presion dentro de banda ajustando caudales de refrigerante y alimentacion en cada ciclo de 60 s.
+- Control de hornos y calderas: el soporte de `tracking` y de limites de consigna permite seguir rampas de temperatura con saturacion de actuadores y proteccion frente a sobreoscilacion.
+- Bombas y sistemas de bombeo: la politica puede coordinar varias bombas (hasta 5 manipuladas) para mantener presion y nivel, con recorte de comandos a rango [0, 1] y slew rate configurable.
+- Prototipado e investigacion en APC: al ser un modelo pequeno (131M parametros, repo de 3,7 GB) y con licencia MIT, sirve como base para experimentar con control por RL en simuladores como AIOGym2 antes de desplegar en planta.
+- Benchmarking de controladores: el modelo puede emplearse como referencia en comparativas frente a MPC o PID sobre las mismas simulaciones de proceso, reutilizando el mismo paquete de entrada.
+- Educacion y formacion: el ejemplo de uso incluido en la model card permite montar un lazo de control completo en CPU en pocas lineas, util para cursos de control de procesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica unicamente que la evaluacion se realiza mediante simulaciones de proceso, sin cifras de seguimiento de consigna, error estacionario, tiempo de establecimiento ni comparativas con controladores clasicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 131 millones de parámetros en precisión completa (FP32) los pesos ocupan aproximadamente 0,52 GB; en FP16, alrededor de 0,26 GB. El ejemplo de la model card ejecuta la inferencia en CPU.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU con al menos 1-2 GB de memoria libre es suficiente (por ejemplo, RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: sí, con amplio margen, en cualquier GPU consumer moderna.
-- Opciones de despliegue: carga mediante `huggingface_hub.snapshot_download` y el módulo `modeling_aio` con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 131M parametros en FP32, los pesos ocupan aproximadamente 0,52 GB; en FP16, unos 0,26 GB. El repo completo pesa 3,7 GB, por lo que el espacio en disco debe contemplarse aparte.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; una RTX 3060, RTX 4090, A100 o H100 cubren el modelo con holgura. El ejemplo de la model card se ejecuta en CPU (`device="cpu"`).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1650 en adelante), e incluso en CPU para inferencia por pasos.
+- Opciones de despliegue: el autor proporciona `modeling_aio` con `M.load` y `M.Controller`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo. La dependencia es PyTorch, NumPy, safetensors y huggingface_hub.
+- Latencia y throughput: no disponibles. Al ser un controlador por pasos con `dt` configurable (60 s en el ejemplo), la latencia por inferencia es irrelevante frente al periodo de muestreo del proceso.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de control de procesos por refuerzo con pesos abiertos.
+No disponible. No se conocen en la informacion proporcionada modelos publicos comparables de control avanzado de procesos multivariable con pesos abiertos y licencia permisiva. Las alternativas habituales en el dominio (MPC basado en modelo, PID, controladores de fabricante) no son redes neuronales preentrenadas y no permiten una comparacion directa de parametros, contexto o licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, código ni respuestas conversacionales; cualquier uso en ese sentido carece de soporte.
-- La información pública no detalla la topología interna, el dataset de entrenamiento ni el procedimiento de RL, lo que dificulta auditar su comportamiento.
-- El enfoque de interfaz adimensional asume que las variables se normalizan correctamente con escalas, límites y slew rate; una codificación errónea del paquete puede producir movimientos de actuador incorrectos.
-- Riesgo de alucinación en el sentido de dinámicas inferidas erróneas: en lazos no representados en el entrenamiento, el modelo puede generar incrementos de actuador no válidos; se recomienda validación en simulación (AIOGym2) antes de operar en planta.
-- No se documentan sesgos conocidos ni limitaciones idiomáticas por tratarse de un modelo numérico.
-- Licencia MIT: permite uso comercial y modificación, pero se recomienda revisar el archivo LICENSE del repositorio para confirmar los términos exactos.
-- Advertencia de producción: el control de procesos industriales implica riesgos de seguridad; el modelo debe desplegarse con límites de actuador, watchdog y supervisión humana, y no como único mecanismo de control en lazos críticos.
+- El modelo esta entrenado y evaluado en simulaciones de proceso; no se documenta validacion en planta real, por lo que su uso en produccion requiere pruebas piloto y supervision de ingenieria de control.
+- No se especifican los procesos, rangos de operacion ni condiciones de entrenamiento, lo que impide conocer el dominio de validez de la politica.
+- No hay informacion sobre sesgos, pero al ser un modelo de control, el riesgo principal es la extrapolacion fuera de la region de entrenamiento, que puede producir acciones erroneas o inestabilidad del lazo.
+- El helper `encode` limita a 12 variables controladas y 5 manipuladas; configuraciones mayores no estan soportadas por la interfaz publica.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad de seguridad del proceso recae en el integrador.
+- No se documentan cuantizaciones ni formatos alternativos a safetensors, lo que limita el despliegue en entornos sin PyTorch.
+- El modelo no procesa lenguaje natural ni imagenes; cualquier expectativa de uso como LLM o modelo multimodal es incorrecta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/M3rcyzzz/AIO1
-- ModelScope: https://www.modelscope.cn/models/M3rcyzzz/AIO1
+- Modelo en Hugging Face: https://huggingface.co/M3rcyzzz/AIO1
+- Modelo en ModelScope: https://www.modelscope.cn/models/M3rcyzzz/AIO1
 - Repositorio AIOGym2: https://github.com/M3rcyzzz/AIOGym2
 - Repositorio Hflash: https://github.com/M3rcyzzz/Hflash
 - Progreso en vivo: https://m3rcyzzz.club/aio/

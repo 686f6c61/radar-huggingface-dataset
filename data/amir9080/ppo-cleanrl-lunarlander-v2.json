@@ -5,7 +5,7 @@
   "author": "AMIR9080",
   "url": "https://huggingface.co/AMIR9080/ppo-cleanrl-LunarLander-v2",
   "created_at": "2026-12-11T23:37:03.000Z",
-  "updated_at": "2026-12-11T23:37:05.000Z",
+  "updated_at": "2026-12-12T08:06:09.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "reinforcement-learning",
@@ -13,9 +13,8 @@
   "languages": [],
   "tags": [
     "reinforcement-learning",
+    "deep-rl-course",
     "LunarLander-v2",
-    "ppo",
-    "cleanrl",
     "model-index",
     "region:us"
   ],

@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "solanaclawd/README · Hugging Face",
-      "url": "https://huggingface.co/solanaclawd/README",
-      "snippet": "The Hugging Face home for the Solana Clawd model stack: public-safe datasets, LoRA adapters, evaluation artifacts, and CAAP/1.0 registry metadata for Solana-native AI agents."
-    },
-    {
-      "title": "solanaclawd (Clawd) - Hugging Face",
-      "url": "https://huggingface.co/solanaclawd/datasets",
-      "snippet": "Articles Introducing Clawd: Solana-Native AI Models for On-Chain Builders ... Team members 1 solanaclawd &#x27;s datasets 6 Sort: Recently updated"
-    },
-    {
-      "title": "GitHub - solana-clawd/ai-solana-research: Research: Why Solana needs ...",
-      "url": "https://github.com/solana-clawd/ai-solana-research",
-      "snippet": "The Problem AI agent infrastructure and tokens are increasingly launching on Base (Ethereum L2) rather than Solana. This research tracks the trend and identifies opportunities for Solana to compete."
-    },
-    {
-      "title": "8 Bit Labs | Solana AI Training, Models, and On-Chain Registry",
-      "url": "https://8bitlabs.ai/",
-      "snippet": "8 Bit Labs is the public lab notebook for Solana Clawd AI training data, models, NVIDIA trading factory research, inference mesh, and on-chain AI registry proofs."
-    },
-    {
-      "title": "GitHub - Solizardking/solana-clawd",
-      "url": "https://github.com/solizardking/solana-clawd",
-      "snippet": "⚓ @clawd/solana-ai-inference-client — On-chain AI Inference Protocol A fully deployed Anchor program + TypeScript SDK for decentralized AI model registration, inference requests, staking, and validator management on Solana."
-    }
-  ]
+  "sources": []
 }

@@ -53,29 +53,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "SeedVR2-VAE-TenorRT-Engine-for-Blackwell - Hugging Face",
-      "url": "https://huggingface.co/ussoewwin/SeedVR2-VAE-TenorRT-Engine-for-Blackwell",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "ussoewwin/SeedVR2-VAE-TenorRT-Engine-for-Blackwell · Discussions",
-      "url": "https://huggingface.co/ussoewwin/SeedVR2-VAE-TenorRT-Engine-for-Blackwell/discussions",
-      "snippet": "Instructions to use ussoewwin/SeedVR2-VAE-TenorRT-Engine-for-Blackwell with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "GitHub - numz/ComfyUI-SeedVR2_VideoUpscaler: Official SeedVR2 Video ...",
-      "url": "https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler",
-      "snippet": "Official SeedVR2 Video Upscaler for ComfyUI. Contribute to numz/ComfyUI-SeedVR2_VideoUpscaler development by creating an account on GitHub."
-    },
-    {
-      "title": "GitHub - ByteDance-Seed/SeedVR: Repo for SeedVR2 (ICLR2026) & SeedVR ...",
-      "url": "https://github.com/ByteDance-Seed/SeedVR",
-      "snippet": "In this work, we propose a one-step diffusion-based VR model, termed as SeedVR2, which performs adversarial VR training against real data. To handle the challenging high-resolution VR within a single step, we introduce several enhancements to both model architecture and training procedures."
-    },
-    {
-      "title": "SeedVR2: Image and video upscaling in ComfyUI - ComfyUI",
-      "url": "https://docs.comfy.org/tutorials/utility/seedvr2",
-      "snippet": "ComfyUI SeedVR2 Introduction SeedVR2 (arXiv:2506.05301, from ByteDance Seed) is a one-step diffusion-based video restoration model. It performs adversarial training against real data to restore and upscale images and videos with high fidelity. SeedVR2 is natively supported in ComfyUI (PR #14424). Key capabilities: Conservative upscaling: preserves original structure and detail while enhancing ..."
+      "title": "Caterpillar D5K LGP: Specs, Dimensions, Undercarriage, Engine ...",
+      "url": "https://heavy-spec.com/crawler-tractor/7484-caterpillar-d5k-lgp.html",
+      "snippet": "Caterpillar D5K LGP Browse All Caterpillar or Crawler Tractor Models Contents: Dimensions Undercarriage Engine Operational …Read more"
     }
   ]
 }

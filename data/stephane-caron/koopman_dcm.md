@@ -2,82 +2,87 @@
 
 ## Resumen
 
-`stephane-caron/koopman_dcm` es un artefacto publicado en Hugging Face por el usuario stephane-caron bajo licencia Apache 2.0. El repositorio contiene exclusivamente un fichero en formato ONNX (según los tags del repositorio), lo que sugiere un modelo exportado para inferencia, probablemente en el contexto de teoria de operadores de Koopman y control de marcha (DCM, *Divergent Component of Motion*), a juzgar por el nombre.
+Koopman DCM es una colección de tres modelos neuronales en formato ONNX desarrollados por Stéphane Caron que aprenden las componentes divergentes del movimiento (DCM, *divergent component of motion*) de robots con patas. Cada modelo es un observable de Koopman: una red neuronal que mapea un historial corto de medidas y acciones a la DCM, entrenada conjuntamente con su frecuencia natural ω de modo que la DCM sea una eigenfunción inestable del operador de Koopman. El trabajo se publicó en CoRL 2026 bajo el título "Koopman DCM: Unstable Eigenfunctions as Data-driven Representations for Legged Balancing".
 
-La model card publicada está practicamente vacia: solo contiene la declaracion de licencia, sin descripcion, sin arquitectura declarada, sin datos de entrenamiento ni resultados de evaluacion. El repositorio no declara pipeline, no declara idiomas y no tiene descargas ni likes en el momento de la consulta, por lo que se trata de un artefacto de investigacion de nicho mas que de un modelo de lenguaje de proposito general.
+Los tres modelos cubren escenarios distintos: equilibrio lateral de un bípedo con ruedas (Cookie) en robot real a 100 Hz, el mismo robot simulado en PyBullet, y el humanoide Unitree G1 de 29 grados de libertad en PyBullet con doble apoyo a 240 Hz. Las frecuencias naturales aprendidas son 3.873 rad/s, 4.728 rad/s y 1.906 rad/s respectivamente.
 
-Por tanto, esta ficha documenta lo que se puede verificar objetivamente (formato, licencia, tamano del repositorio) y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. No debe interpretarse como un modelo conversacional ni como una alternativa a LLMs: el nombre y el formato apuntan a un componente de control o a un modelo dinamico de bajas dimensiones exportado a ONNX.
+La relevancia del modelo es doble: por un lado, sustituye la DCM lineal clásica, que requiere un modelo dinámico exacto, por una representación aprendida de datos que captura la dinámica no lineal del robot; por otro, los modelos son ligeros (redes pequeñas en ONNX) y están pensados para ejecutarse en el lazo de control en tiempo real, lo que los hace directamente desplegables en robótica de equilibrio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere un modelo basado en el operador de Koopman aplicado a la componente divergente de la marcha, sin confirmacion del autor) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; el artefacto se distribuye ya en formato ONNX |
-| Idiomas soportados | no disponible (no se declara ningun idioma) |
+| Arquitectura | Red neuronal feedforward que aproxima un observable de Koopman; entrada como *delay embedding* de 10 pasos |
+| Parametros totales | no disponible (el tamaño del repositorio es 0.0 GB, lo que sugiere redes de pocos miles de parámetros) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana de historial fija de H = 10 pasos de control |
+| Tipos de cuantizacion | no disponible; pesos distribuidos en ONNX float32 |
+| Idiomas soportados | no aplica (modelo de robótica, sin capacidades de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
-| Tamano del repositorio | 0.0 GB (segun Hugging Face; el peso real del fichero ONNX no se detalla) |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-11-05 |
-| Fecha de actualizacion | 2026-11-07 |
+| Formato de pesos | ONNX (`.onnx`) |
+| Entrada Cookie | `history`, float32, shape `[1, 120]` (10 medidas de 10 valores + 10 acciones de 1 valor + medida actual) |
+| Entrada G1 | `history`, float32, shape `[1, 373]` (10 medidas de 33 valores + 10 acciones de 1 valor + medida actual) |
+| Salida | `dcm`, float32, shape `[1]` |
+| Frecuencia de control | 100 Hz (Cookie), 240 Hz (G1) |
+| Frecuencia natural aprendida ω | 3.873 rad/s (Cookie real), 4.728 rad/s (Cookie PyBullet), 1.906 rad/s (G1) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el proceso de entrenamiento, el volumen de datos ni la composicion del dataset. La model card solo contiene la clausula de licencia Apache 2.0. El unico dato tecnico verificable es el formato de distribucion: un grafo ONNX, lo que implica que el modelo puede ejecutarse con ONNX Runtime, TensorRT, OpenVINO u otros runtimes compatibles, y que probablemente fue exportado desde un framework de entrenamiento (PyTorch, JAX) sin que el autor lo documente.
+Cada modelo aproxima la DCM como una eigenfunción inestable del operador de Koopman asociado a la dinámica del robot. La entrada es un *delay embedding* de H = 10 pasos de control que concatena en orden cronológico las medidas `y` y las acciones `u` pasadas junto con la medida actual, siguiendo el esquema `(y[k-10], u[k-10], ..., y[k-1], u[k-1], y[k])`. Para Cookie, `y` incluye los ángulos de las 6 articulaciones actuadas (cadera, rodilla y rueda de cada lado), la posición del centro de masas en el marco de anclaje centrado entre los contactos de las ruedas y la coordenada lateral normalizada del CoM. Para G1, `y` incluye los 29 ángulos articulares, la posición del CoM relativa al punto de anclaje (punto medio entre pies filtrado paso bajo) y la coordenada lateral normalizada.
 
-El nombre del repositorio combina "koopman" (teoria de operadores para sistemas dinamicos no lineales) y "dcm" (habitualmente *Divergent Component of Motion* en robotica bipeda, o *Dynamic Causal Modelling* en neuroimagen). Sin documentacion adicional no es posible determinar cual de las dos interpretaciones es la correcta, ni si el artefacto es un modelo predictivo, un controlador o una matriz de transicion empaquetada como grafo ONNX. No se dispone de informacion sobre RLHF, DPO ni ninguna otra etapa de alineamiento.
+La innovación clave es que la red se entrena conjuntamente con su frecuencia natural ω, de forma que la salida se comporte como eigenfunción del operador de Koopman con valor propio asociado a la inestabilidad del equilibrio. Esto convierte la DCM clásica, que exige un modelo dinámico linealizado exacto, en una representación aprendida de datos que captura la dinámica no lineal. Los datos de entrenamiento están publicados en el repositorio de dataset `stephane-caron/koopman_dcm`. No se detalla en la información disponible el número de trayectorias, la composición exacta del dataset ni si se empleó regularización adicional.
 
 ## Capacidades
 
-- No se declaran capacidades en la model card.
-- No hay evidencia de generacion de texto, razonamiento, codigo ni matematicas.
-- No hay evidencia de soporte de *tool calling* ni de function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- No hay evidencia de capacidades multilingues.
-- No hay evidencia de modo *thinking*, vision ni audio.
-- La unica capacidad inferible del formato es la ejecucion de un grafo ONNX mediante un runtime compatible.
+- Estimación de la DCM lateral de un robot a partir de un historial corto de medidas y acciones, en tiempo real (100 Hz para Cookie, 240 Hz para G1).
+- Aprendizaje de la frecuencia natural ω como parámetro entrenable junto con la red, sin necesidad de modelo dinámico explícito.
+- Generalización a dos morfologías distintas: bípedo con ruedas (Cookie) y humanoide de 29 DoF (Unitree G1).
+- Transferencia sim-a-real validada: existe un modelo entrenado en PyBullet y otro entrenado con datos del robot real Cookie.
+- Integración en lazos de control MPC para equilibrio (los comandos `evaluate-mpc` del repositorio de código ejecutan la evaluación de la Tabla 2 del paper).
+- Ejecución en formato ONNX, lo que permite desplegarlo con runtimes ligeros en el bucle de control.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es un modelo específico de robótica.
 
 ## Casos de uso
 
-- Integracion en un pipeline de robotica bipeda: si "dcm" se refiere a la componente divergente de la marcha, el grafo ONNX podria emplearse como bloque de control o prediccion dentro de un lazo de control de un robot humanoide, ejecutandose en CPU o en GPU con ONNX Runtime.
-- Evaluacion comparativa de operadores de Koopman: un investigador podria cargar el ONNX como referencia para contrastar aproximaciones lineales de un sistema dinamico frente a simulaciones de alta fidelidad.
-- Despliegue en entornos embebidos: al distribuirse como ONNX, el artefacto puede convertirse a TensorRT u OpenVINO y ejecutarse en hardware de borde sin depender de PyTorch.
-- Reproducibilidad de experimentos: el fichero ONNX permite fijar una version concreta del modelo y verificar resultados numericos en distintas plataformas.
-- Prototipado rapido en Python: con `onnxruntime` se puede invocar el grafo en pocas lineas para validar entradas y salidas antes de integrarlo en un sistema mayor.
-- Analisis de sistemas dinamicos: si el artefacto codifica un operador de Koopman, puede usarse para estudiar estabilidad, modos dominantes o respuesta ante perturbaciones en un rango de condiciones de operacion.
+- Equilibrio lateral de un bípedo con ruedas en robot real: el modelo `dcm-cookie.onnx` se ejecuta a 100 Hz sobre el historial de articulaciones y CoM para estimar la DCM y alimentar el controlador de equilibrio, permitiendo cambiar entre DCMs con el joystick (`pixi run real-balance`).
+- Control predictivo (MPC) basado en DCM aprendida: el comando `pixi run evaluate-mpc` usa `dcm-pybullet-cookie.onnx` para reproducir la Tabla 2 del paper, sustituyendo la DCM lineal por la aprendida en el lazo de MPC.
+- Validación en simulación antes de desplegar en hardware: `dcm-pybullet-cookie.onnx` permite iterar el controlador en PyBullet con interfaz viser en el navegador (`pixi run pybullet-balance`) antes de transferir al robot real.
+- Equilibrio de humanoides de doble apoyo: `dcm-pybullet-g1.onnx` estima la DCM lateral del Unitree G1 a 240 Hz, adecuado para controladores de equilibrio en fases de doble apoyo.
+- Identificación de la dinámica inestable de un robot: la frecuencia natural aprendida (3.873 rad/s en Cookie real, 1.906 rad/s en G1) sirve como parámetro de diseño para sintonizar controladores.
+- Investigación en representaciones de Koopman para robótica: los modelos y el dataset permiten reproducir los experimentos del paper y comparar observables aprendidos frente a DCM analíticas.
+- Prototipado rápido de controladores de equilibrio: al ser ONNX de tamaño reducido, se pueden integrar en pipelines de simulación o en bucles de control embebidos sin dependencias pesadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia la Tabla 1 y la Figura 2 (sección 4 del paper) para el modelo Cookie real y la Tabla 2 para los modelos en PyBullet (Cookie y G1), pero no se incluyen los valores numéricos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repositorio reporta 0.0 GB, lo que sugiere un artefacto de tamano muy reducido, pero no se confirma el peso real del fichero ONNX.
-- GPU recomendadas: no disponible. Si el grafo es de bajas dimensiones, cualquier GPU consumer (por ejemplo, RTX 3060 o superior) seria suficiente; si es un modelo de control, podria ejecutarse en CPU.
-- Compatibilidad con GPU consumer: probablemente si, dado el tamano declarado del repositorio, aunque no hay confirmacion.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), TensorRT, OpenVINO, DirectML y cualquier runtime compatible con ONNX.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: mínima; el repositorio ocupa 0.0 GB y las entradas son de 120 o 373 valores float32, por lo que el modelo cabe holgadamente en cualquier GPU, CPU o incluso microcontrolador con runtime ONNX.
+- GPU recomendadas: no se requiere GPU; cualquier GPU consumer (RTX 4090, RTX 3060, etc.) o CPU moderna es suficiente. Para el lazo de control a 100-240 Hz, una CPU es adecuada.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer e incluso en hardware embebido.
+- Opciones de despliegue: ONNX Runtime (recomendado por el formato), y los comandos `pixi run` del repositorio de código para simulación y robot real.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la frecuencia de control (100 Hz y 240 Hz) impone cotas superiores de latencia de 10 ms y 4.17 ms respectivamente.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (operadores de Koopman o modelos DCM exportados a ONNX), ni se dispone de datos de rendimiento para establecer una comparacion objetiva.
+No disponible. La información proporcionada no incluye otros modelos comparables de DCM aprendida o equilibrio de robots con patas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, entradas, salidas ni preprocesado; usarlo requiere inspeccionar el grafo ONNX directamente.
-- No hay informacion sobre sesgos, dominio de validez ni condiciones de entrenamiento.
-- Riesgo de alucinacion: no aplica en el sentido de un LLM, pero existe riesgo de extrapolacion incorrecta si se usa fuera del dominio para el que fue ajustado.
-- No se declaran idiomas soportados, por lo que no debe asumirse ningun soporte linguistico.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- El repositorio tiene cero descargas y cero likes, lo que indica ausencia de validacion por parte de la comunidad.
-- No hay informacion sobre versionado, cambios entre revisiones ni compatibilidad con versiones concretas de ONNX Runtime.
-- Antes de usarlo en produccion conviene verificar la firma de entradas y salidas del grafo y validar numericamente contra una implementacion de referencia.
+- Modelo específico de robótica: no procesa lenguaje, imágenes ni audio; no debe evaluarse con benchmarks de LLM.
+- Entrenado para morfologías concretas (Cookie y Unitree G1); no se garantiza su transferencia a otros robots sin reentrenamiento.
+- La DCM estimada es lateral y en coordenadas normalizadas; no cubre equilibrio sagital ni movimientos tridimensionales completos.
+- Requiere el historial completo de H = 10 pasos con el orden y la normalización exactos descritos; un preprocesado incorrecto invalida la salida.
+- Los modelos entrenados en PyBullet pueden sufrir la brecha sim-a-real si se despliegan directamente en hardware; para Cookie real existe un modelo específico entrenado con datos del robot.
+- Riesgo de alucinación no aplica en el sentido de LLM, pero la red puede producir estimaciones fuera de rango ante distribuciones de entrada no vistas durante el entrenamiento.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero el paper y el código asociado deben citarse según el BibTeX de la model card.
+- No se documentan sesgos ni limitaciones idiomáticas porque el modelo no procesa texto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/stephane-caron/koopman_dcm
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales asociados al modelo.
+- Modelo en Hugging Face: https://huggingface.co/stephane-caron/koopman_dcm
+- Dataset de entrenamiento: https://huggingface.co/datasets/stephane-caron/koopman_dcm
+- Paper (arXiv): https://arxiv.org/abs/2607.18760
+- Paper (OpenReview PDF): https://openreview.net/pdf?id=mday00WZFr
+- Código: https://github.com/stephane-caron/koopman_dcm

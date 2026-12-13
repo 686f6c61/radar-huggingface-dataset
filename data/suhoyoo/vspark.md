@@ -2,96 +2,99 @@
 
 ## Resumen
 
-VSpark es un conjunto de modelos draft (borrador) disenados para acelerar la inferencia de modelos vision-language-action (VLA) autorregresivos mediante decodificacion especulativa. Lo desarrolla Suho Yoo y un equipo de coautores (Jang, Cho, Lee, Jeong y Chung), y se publica como material complementario del articulo "VSpark: Speculative Decoding for Autoregressive Vision-Language-Action Models". El problema que aborda es la latencia en la generacion de acciones token a token en robots, un cuello de botella tipico de los VLA autorregresivos cuando se despliegan en control de robots reales.
+VSpark es un conjunto de tres modelos borrador (draft models) disenados para acelerar la decodificacion especulativa de modelos vision-language-action (VLA) autorregresivos en tareas de robotica. Lo desarrolla un equipo academico liderado por Suho Yoo (con Jang, Cho, Lee, Jeong y Chung como coautores) y se publica junto al articulo arXiv:2611.22666. El problema que resuelve es la latencia inherente a la generacion autorregresiva de secuencias de acciones en politicas roboticas: cada token de accion requiere una pasada completa del modelo objetivo, lo que limita la frecuencia de control en entornos reales.
 
-El repositorio no contiene un modelo autonomo, sino tres checkpoints draft (`.pt`) que deben emparejarse cada uno con su modelo target concreto: `pi0_fast`, `SmolVLM2-2.2B-ActionCodec-AR` y `Qwen2.5-VL-FAST-LIBERO-4in1`. La innovacion clave es que la verificacion especulativa se mantiene exacta, de modo que el robot ejecuta exactamente las mismas acciones que generaria el target; el draft solo acelera el proceso. Segun la model card, los incrementos de velocidad medidos sobre las cuatro suites de LIBERO en una RTX 4090 son de 1,93x, 2,10x y 1,61x respectivamente.
+Cada borrador es especifico de un modelo objetivo concreto: `vspark_pi0_fast.pt` acelera lerobot/pi0fast-libero, `vspark_actioncodec.pt` acelera SmolVLM2-2.2B-ActionCodec-AR-LIBERO y `vspark_starvla.pt` acelera Qwen2.5-VL-FAST-LIBERO-4in1. La verificacion se mantiene exacta, de modo que la decodificacion es sin perdida (lossless): el resultado es identico al del modelo objetivo, solo que mas rapido. Los incrementos de velocidad medidos sobre los cuatro suites de LIBERO en una RTX 4090 son de 1,93x, 2,10x y 1,61x respectivamente.
 
-El modelo esta etiquetado como `robotics` y `vision-language-action`, con un tamano de repositorio de 1,9 GB. No se trata de un modelo de proposito general: su unico uso previsto es la inferencia acelerada de los VLA target especificados dentro del benchmark LIBERO.
+El repositorio pesa 1,9 GB y contiene pesos en formato PyTorch (`.pt`). No se trata de un modelo de lenguaje general, sino de un componente de inferencia para pipelines de robotica; su relevancia actual radica en que la decodificacion especulativa, ampliamente adoptada en LLMs, se traslada aqui al dominio VLA con garantias de correccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificacion especulativa sobre VLA autorregresivos (draft models acoplados a un target) |
+| Arquitectura | Modelos borrador para decodificacion especulativa sobre VLA autorregresivos (transformer) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en `.pt`, sin variantes GGUF/AWQ documentadas) |
+| Tipos de cuantizacion | no disponible (pesos en `.pt`, sin variantes GGUF/AWQ documentadas) |
 | Idiomas soportados | no disponible |
-| Licencia | `vspark-target-licenses` (heredada del target de cada draft) |
-| Formato de pesos | PyTorch `.pt` |
+| Licencia | multiple segun borrador: Gemma Terms of Use (pi0_fast), Apache 2.0 (actioncodec), Qwen Research License no comercial (starvla); codigo VSpark bajo Apache 2.0 |
+| Formato de pesos | PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-VSpark implementa decodificacion especulativa para modelos VLA autorregresivos. Cada checkpoint draft contiene las filas de tokens de accion de la cabeza de salida del target correspondiente, lo que permite proponer varios tokens de accion por paso y verificarlos en paralelo contra el target. La verificacion es exacta: el resultado final coincide con el del target, por lo que no hay degradacion en la politica del robot, solo reduccion de latencia.
+VSpark implementa decodificacion especulativa para modelos VLA autorregresivos. El esquema clasico consiste en un modelo borrador ligero que propone varios tokens de accion por paso y un modelo objetivo que verifica en paralelo; VSpark mantiene la verificacion exacta, por lo que la salida es identica a la del objetivo (lossless). Cada borrador incorpora las filas de tokens de accion del cabezal de salida de su modelo objetivo, lo que explica que herede la licencia del objetivo y que deba emparejarse estrictamente con el.
 
-Los tres drafts publicados corresponden a tres targets distintos: `vspark_pi0_fast.pt` para `lerobot/pi0fast-libero`, `vspark_actioncodec.pt` para `ZibinDong/SmolVLM2-2.2B-ActionCodec-AR-LIBERO` y `vspark_starvla.pt` para `StarVLA/Qwen2.5-VL-FAST-LIBERO-4in1`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. El codigo de VSpark se publica bajo Apache License 2.0, mientras que los pesos draft heredan la licencia de su target.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset de destilacion o si se empleo RLHF/DPO. El entrenamiento esta orientado a las cuatro suites de LIBERO (libero_goal, libero_object, libero_spatial, libero_10) y las aceleraciones reportadas se promedian sobre ellas en una unica RTX 4090. El codigo de entrenamiento e inferencia esta en el repositorio GitHub del proyecto.
 
 ## Capacidades
 
-- Aceleracion de inferencia de VLA autorregresivos mediante decodificacion especulativa con verificacion exacta.
-- Generacion de acciones roboticas token a token compatible con los targets `pi0_fast`, `SmolVLM2-2.2B-ActionCodec-AR` y `Qwen2.5-VL-FAST-LIBERO-4in1`.
-- Integracion con el pipeline de evaluacion LIBERO (`inference/eval_libero.py`).
-- No es un modelo de proposito general: no se documentan capacidades de texto, codigo, matematicas, tool calling, agentes ni vision fuera del contexto VLA.
-- No se documentan capacidades multilingues.
-- No se documenta modo thinking, audio ni otras capacidades especiales.
+- Aceleracion de inferencia para politicas VLA autorregresivas mediante decodificacion especulativa.
+- Verificacion exacta: la decodificacion es sin perdida, la salida coincide con la del modelo objetivo.
+- Soporte de tres objetivos concretos: pi0_fast (PaliGemma), SmolVLM2-2.2B-ActionCodec-AR y Qwen2.5-VL-FAST (3B).
+- Evaluacion integrada en el benchmark LIBERO con script `inference/eval_libero.py`.
+- Generacion de secuencias de acciones para manipulacion robotica (no genera texto libre ni codigo).
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de un LLM general.
+- Capacidades multilingues: no aplica; el modelo opera sobre observaciones visuales y tokens de accion.
 
 ## Casos de uso
 
-- Aceleracion de control de robot en tiempo real: emparejar `vspark_pi0_fast.pt` con `pi0fast-libero` para reducir la latencia de generacion de acciones en tareas de manipulacion, manteniendo exactamente la politica del target.
-- Evaluacion en benchmark LIBERO: usar los checkpoints draft junto con `inference/eval_libero.py` para reproducir los speedups reportados (1,93x, 2,10x y 1,61x) en las cuatro suites.
-- Despliegue de VLA con presupuesto de latencia ajustado: en escenarios donde el target es demasiado lento para control a alta frecuencia, el draft permite reducir el tiempo por paso sin cambiar la accion ejecutada.
-- Investigacion en decodificacion especulativa para robotica: servir como referencia reproducible para comparar estrategias de drafting en modelos VLA.
-- Prototipado de pipelines de robotica con SmolVLM2: usar `vspark_actioncodec.pt` con el target Apache 2.0 para entornos donde se requiere una licencia permisiva.
-- Integracion en stacks de investigacion academica: el draft de StarVLA (Qwen2.5-VL-3B, licencia no comercial) es adecuado para experimentos internos de laboratorio, no para producto.
+- Control de robot manipulador en tiempo real: usar el borrador emparejado con el objetivo para reducir la latencia por paso de accion, permitiendo frecuencias de control mas altas en tareas LIBERO sin alterar la politica aprendida.
+- Evaluacion comparativa de politicas VLA: medir el coste real de inferencia de pi0_fast, SmolVLM2-ActionCodec o Qwen2.5-VL-FAST con y sin decodificacion especulativa sobre las cuatro suites de LIBERO.
+- Despliegue en hardware de consumo: al caber en una RTX 4090, permite ejecutar pipelines VLA acelerados en estaciones de trabajo con GPU unica en lugar de clusters.
+- Investigacion en decodificacion especulativa aplicada a robotica: el codigo Apache 2.0 permite adaptar el esquema a nuevos objetivos VLA y estudiar el equilibrio entre velocidad y exactitud.
+- Prototipado de aplicaciones de robotica de bajo coste: usar el borrador Apache 2.0 (actioncodec) como base para experimentos sin restricciones comerciales.
+- Benchmarking reproducible: el script de evaluacion y los checkpoints permiten replicar los numeros de speedup publicados en el paper.
 
 ## Benchmarks y rendimiento
 
-| Draft | Target | Speedup en LIBERO (RTX 4090) |
-|---|---|---|
-| `vspark_pi0_fast.pt` | `lerobot/pi0fast-libero` | 1,93x |
-| `vspark_actioncodec.pt` | `ZibinDong/SmolVLM2-2.2B-ActionCodec-AR-LIBERO` | 2,10x |
-| `vspark_starvla.pt` | `StarVLA/Qwen2.5-VL-FAST-LIBERO-4in1` | 1,61x |
+Aceleraciones medidas sobre los cuatro suites de LIBERO, promediadas, en una RTX 4090 (datos de la model card):
 
-Los speedups estan promediados sobre las cuatro suites de LIBERO en una unica RTX 4090. No se han publicado en la informacion disponible resultados de benchmarks de precision (tasa de exito por suite) ni comparaciones con otras tecnicas de aceleracion.
+| Borrador | Modelo objetivo | Speedup LIBERO |
+|---|---|---|
+| `vspark_pi0_fast.pt` | lerobot/pi0fast-libero | 1,93x |
+| `vspark_actioncodec.pt` | ZibinDong/SmolVLM2-2.2B-ActionCodec-AR-LIBERO | 2,10x |
+| `vspark_starvla.pt` | StarVLA/Qwen2.5-VL-FAST-LIBERO-4in1 | 1,61x |
+
+No se han publicado en la informacion disponible resultados de benchmarks de tareas (tasas de exito por suite, MMLU, HumanEval, GSM8K) ni metricas de latencia absoluta o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 1,9 GB, pero el consumo real depende del target emparejado y del runtime.
-- GPU recomendadas: la model card reporta mediciones en una RTX 4090; no se documentan resultados en A100, H100 u otras GPU.
-- Cabe en GPU consumer: si, segun la evidencia de la RTX 4090 empleada en las pruebas.
-- Opciones de despliegue: el codigo de referencia (`github.com/suho-yoo/VSpark`) con `inference/eval_libero.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se publican los factores de speedup relativos al target; no se aportan valores absolutos de latencia ni tokens por segundo.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 1,9 GB, por lo que los pesos de cada borrador son una fraccion de esa cifra y deben sumarse a los del modelo objetivo correspondiente.
+- GPU de referencia en las mediciones: una RTX 4090, lo que indica que el pipeline completo cabe en una GPU de consumo de gama alta.
+- GPU recomendadas: RTX 4090 (validada); A100/H100 no documentadas pero compatibles por mayor VRAM.
+- Cabe en GPU de consumo: si, segun la model card (RTX 4090).
+- Opciones de despliegue: el codigo propio del proyecto (`inference/eval_libero.py`) y el repositorio GitHub; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en terminos absolutos; solo se publican los factores de speedup relativos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|---|
-| VSpark (drafts) | Drafts de decodificacion especulativa para VLA | no disponible | no disponible | Aceleracion con verificacion exacta | Heredada del target |
-| `lerobot/pi0fast-libero` | VLA target | no disponible | no disponible | Politica VLA autorregresiva | Gemma Terms of Use (PaliGemma) |
-| `ZibinDong/SmolVLM2-2.2B-ActionCodec-AR-LIBERO` | VLA target | 2,2B (segun nombre) | no disponible | VLA autorregresivo con codec de acciones | Apache 2.0 |
-| `StarVLA/Qwen2.5-VL-FAST-LIBERO-4in1` | VLA target | 3B (Qwen2.5-VL-3B) | no disponible | VLA autorregresivo sobre Qwen2.5-VL | Qwen Research License (no comercial) |
+No se dispone de informacion sobre otros conjuntos de borradores de decodificacion especulativa para VLA en la documentacion proporcionada. La comparacion natural es contra la inferencia sin aceleracion de los propios objetivos:
 
-No se dispone de datos de rendimiento comparativo entre VSpark y otras tecnicas de aceleracion (por ejemplo, decodificacion especulativa generica o destilacion) en la informacion proporcionada.
+| Configuracion | Speedup vs. objetivo sin borrador | Licencia | Disponibilidad |
+|---|---|---|---|
+| VSpark + pi0_fast | 1,93x | Gemma Terms of Use | Hugging Face |
+| VSpark + SmolVLM2-ActionCodec | 2,10x | Apache 2.0 | Hugging Face |
+| VSpark + Qwen2.5-VL-FAST | 1,61x | Qwen Research License (no comercial) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: cada draft solo funciona emparejado con su target especifico; no se puede usar de forma independiente.
-- Licencia fragmentada: `vspark_pi0_fast.pt` queda bajo Gemma Terms of Use, `vspark_actioncodec.pt` bajo Apache 2.0 y `vspark_starvla.pt` bajo Qwen Research License no comercial. El uso comercial solo es viable con el draft de SmolVLM2.
-- El draft de StarVLA no es apto para uso comercial.
-- Los speedups reportados se midieron exclusivamente en una RTX 4090 y sobre LIBERO; el comportamiento en otro hardware o en robots reales no esta documentado.
-- No se documentan sesgos, tasas de alucinacion ni comportamiento fuera del dominio de LIBERO.
-- No se documentan limitaciones de contexto ni de idioma.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
-- La licencia `vspark-target-licenses` es un identificador agregado; conviene revisar el `LICENSE.md` del repositorio antes de cualquier uso en produccion.
+- Cada borrador solo funciona emparejado con su objetivo concreto; no son intercambiables ni reutilizables con otros VLA.
+- La licencia es multiple y restrictiva en dos de los tres casos: el borrador de pi0_fast hereda Gemma Terms of Use y el de starvla hereda la Qwen Research License, que prohibe uso comercial.
+- Solo el borrador `vspark_actioncodec.pt` es Apache 2.0 y apto para uso comercial (sujeto a la licencia del objetivo SmolVLM2).
+- Los speedups reportados se midieron unicamente en LIBERO y en una RTX 4090; el rendimiento en otras tareas, robots o GPUs puede diferir.
+- No hay datos publicados sobre sesgos, alucinacion o robustez fuera de las suites evaluadas.
+- No se documentan idiomas soportados ni capacidades de texto general; no debe usarse como sustituto de un LLM.
+- Al ser pesos `.pt` sin cuantizaciones publicadas, el despliegue depende del framework PyTorch y del codigo del proyecto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/suhoyoo/VSpark
 - Pagina del proyecto: https://suho-yoo.github.io/VSpark/
-- Repositorio de codigo: https://github.com/suho-yoo/VSpark
-- Target `lerobot/pi0fast-libero`: https://huggingface.co/lerobot/pi0fast-libero
-- Target `ZibinDong/SmolVLM2-2.2B-ActionCodec-AR-LIBERO`: https://huggingface.co/ZibinDong/SmolVLM2-2.2B-ActionCodec-AR-LIBERO
-- Target `StarVLA/Qwen2.5-VL-FAST-LIBERO-4in1`: https://huggingface.co/StarVLA/Qwen2.5-VL-FAST-LIBERO-4in1
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Paper: https://arxiv.org/abs/2611.22666
+- Codigo: https://github.com/suho-yoo/VSpark
+- Objetivo pi0_fast: https://huggingface.co/lerobot/pi0fast-libero
+- Objetivo SmolVLM2-ActionCodec: https://huggingface.co/ZibinDong/SmolVLM2-2.2B-ActionCodec-AR-LIBERO
+- Objetivo StarVLA: https://huggingface.co/StarVLA/Qwen2.5-VL-FAST-LIBERO-4in1
 - Licencia Qwen2.5-VL-3B: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct/blob/main/LICENSE
+- Terminos de Gemma: https://ai.google.dev/gemma/terms

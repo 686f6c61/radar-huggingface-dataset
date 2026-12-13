@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "North-ML1/Wind-Flame-code",
+  "slug": "north-ml1-wind-flame-code",
+  "author": "North-ML1",
+  "url": "https://huggingface.co/North-ML1/Wind-Flame-code",
+  "created_at": "2026-12-12T22:52:59.000Z",
+  "updated_at": "2026-12-12T23:00:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "masked-diffusion",
+    "research-code",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wind Field and Trajectory Models for Tornado-Propelled Objects",
+      "url": "https://ntrs.nasa.gov/api/citations/19790018920/downloads/19790018920.pdf",
+      "snippet": "altered code for portability, was compiled and run on an IBM 370 Model 158. ... north and south 1/2 foot inside the radius of Vmax); vehicle orientation ..."
+    },
+    {
+      "title": "Fire Version 5.0 Source Classification Codes and Emission Factor ...",
+      "url": "https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=00003591.TXT",
+      "snippet": "... ai 1 .401- tOO \"' OO(H-iOl) «t O.IIOI-KIO «> O.dOI-iOO «t 1 J51->01 ... Wind Uox: Fugitive Emissions 30)03026 Sinter Plant, Discharge Screens: Fugitive ..."
+    }
+  ]
+}

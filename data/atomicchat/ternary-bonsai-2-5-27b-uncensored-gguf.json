@@ -23,13 +23,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 230,
-  "downloads_30d": 123054,
+  "likes": 232,
+  "downloads_30d": 131725,
   "trending_score": 12.6,
   "parameters": 2162688,
   "parameters_human": "2.2M",
-  "storage_bytes": 11996338976,
-  "storage_human": "12.0 GB",
+  "storage_bytes": 6002504128,
+  "storage_human": "6.0 GB",
   "context_length": null,
   "base_model": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
   "formats": [

@@ -2,86 +2,110 @@
 
 ## Resumen
 
-Spum es un motor de inferencia local para macOS orientado a tareas biomédicas y de visión-lenguaje, desarrollado por Vinayak Pathak (Neuroscape Imaging). A diferencia de un modelo de pesos, el repositorio distribuye binarios compilados: una aplicación nativa para macOS arm64 y una herramienta de línea de comandos que ejecutan modelos GGUF compatibles con proyectores de imagen. La propuesta central es ofrecer inferencia local en Apple Silicon sin depender de servicios en la nube, algo relevante en un dominio donde la confidencialidad de los datos clínicos es crítica.
+Spum Intelligence no es un modelo fundacional entrenado por su autor, sino un paquete de distribucion de software y artefactos de inferencia local publicado por Neuroscape Imaging Private Limited bajo el identificador `vinayapathak/spum`. El repositorio, de 0,4 GB, agrupa binarios firmados y notarizados para macOS (Apple silicon) y Ubuntu x86_64, junto con dos paquetes de modelos de voz empaquetados en ONNX: `whisper-base-en` (reconocimiento de voz en ingles, conversion int8 de OpenAI Whisper base.en) y `kokoro-en-v1-int8` (sintesis de voz en ingles, Kokoro 1.0 int8 con tres voces verificadas). El autor declara explicitamente que Neuroscape no ha entrenado los modelos upstream.
 
-El motor no incluye pesos ni datos de entrenamiento. El usuario debe descargar por separado los pesos GGUF y el proyector de imagen correspondiente, cada uno bajo su propia licencia. El ejemplo canónico de la documentación es MedGemma 4B IT en cuantización Q4_K_M, lo que sitúa el caso de uso típico en modelos de 4.000 millones de parámetros cuantizados a 4 bits ejecutados en hardware consumer de Apple.
+El objetivo del proyecto es llevar inferencia al ordenador situado junto al instrumento de laboratorio, sin dependencia de APIs remotas ni runtime de Python. La propuesta incluye una CLI (`spum`), una app de barra de menus para macOS, un paquete `.deb` para Ubuntu con ventana GTK, ejecucion remota por SSH y un modulo de calculo numerico determinista (`spum calculate`) orientado a expresiones de fluorescencia, SNR y rendimiento de matrices de microcamaras.
 
-La versión actual de la app es 0.2.2 (motor de inferencia 0.2.1), publicada el 1 de noviembre de 2026. El proyecto se declara explícitamente como herramienta de investigación e ingeniería, no como dispositivo médico, y no establece precisión diagnóstica ni de segmentación.
+Es relevante ahora por su enfoque de empaquetado reproducible y verificable (hashes SHA256, notarizacion de Apple, comprobaciones funcionales registradas), no por capacidades de modelo novedosas: los pesos subyacentes son Whisper base.en y Kokoro 1.0, ambos ya conocidos. Cualquier evaluacion debe tratar el repositorio como una distribucion de artefactos con licencias separadas por componente, no como un modelo con una unica licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (motor de inferencia; la arquitectura depende del modelo GGUF cargado) |
-| Parametros totales | No disponible (depende del modelo; el ejemplo documentado es de 4B) |
-| Parametros activos | No aplica (no es un modelo MoE propio) |
-| Longitud de contexto | No disponible (determinada por el modelo cargado) |
-| Tipos de cuantizacion | GGUF; el ejemplo documentado usa Q4_K_M |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MIT |
-| Formato de pesos | GGUF (pesos y proyector de imagen suministrados por separado) |
+| Arquitectura | No disponible (el repositorio no describe la arquitectura de los modelos; `whisper-base-en` deriva de OpenAI Whisper base.en y `kokoro-en-v1-int8` de Kokoro 1.0) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se declara un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 (ONNX) para ambos paquetes de voz |
+| Idiomas soportados | Ingles (`en`) unicamente; el pack de reconocimiento es solo en ingles |
+| Licencia | `spum-artifact-licenses` (licencia de artefactos, con licencias separadas por modelo descritas en `LICENSES.md`); no es una licencia unica para todo el repositorio |
+| Formato de pesos | ONNX (int8); el repositorio contiene ademas binarios `.tar.gz`, `.dmg` y `.deb` |
+| Tamano del repositorio | 0,4 GB |
+| Tarea declarada (pipeline) | text-to-speech (con reconocimiento de voz incluido como paquete adicional) |
+| Plataformas | macOS arm64 (firmado y notarizado), Ubuntu 22.04 x86_64 (probado), archivo portable Linux x86_64 |
+| Runtime | Nativo, sin Python; CPU y CUDA en Ubuntu, runtime nativo de voz en macOS |
 
 ## Arquitectura y entrenamiento
 
-Spum no es un modelo entrenado por el autor, sino un motor de inferencia que carga pesos GGUF de terceros junto con su proyector de imagen correspondiente. La arquitectura efectiva (transformer denso, MoE, híbrida, etc.) viene determinada por el modelo seleccionado en tiempo de ejecución; la documentación no especifica ninguna arquitectura propia ni publica detalles sobre datos de entrenamiento, número de tokens, composición del dataset o fases de alineación como RLHF o DPO, porque el proyecto no entrena modelos.
+El repositorio no documenta arquitectura propia ni proceso de entrenamiento. Los dos modelos de voz son conversiones a ONNX int8 de modelos preentrenados de terceros: OpenAI Whisper base.en para reconocimiento y Kokoro 1.0 para sintesis. La model card indica que Neuroscape no reclama haber entrenado los modelos fundacionales upstream, y que los pesos de Maya (usados en la comparativa de voz) no se incluyen y se ejecutan mediante un worker remoto configurado aparte.
 
-La innovación técnica del proyecto reside en el empaquetado y la distribución: binarios firmados con Developer ID y notarizados por Apple, distribución vía Homebrew (tap propio y cask), script de instalación vía curl y una app nativa con biblioteca de modelos, adjuntos de imagen, búsqueda y exportación de conversaciones, temas claro/oscuro y acceso desde la barra de menús. El motor soporta aceleración por GPU (`--gpu`) y entrada multimodal mediante la combinación de un GGUF y su proyector de imagen. No se documentan técnicas como decodificación especulativa, atención lineal ni optimizaciones de kernel específicas.
+La innovacion tecnica del paquete no esta en los modelos sino en la infraestructura: runtime nativo sin Python, firma Developer ID y notarizacion de Apple, paquete Debian probado en Ubuntu 22.04 con GUI GTK, verificacion de integridad por SHA256, ejecucion remota sobre SSH con known hosts verificados (`spum remote --host HOST --engine PATH -- COMMAND ARGS`) y un parser numerico determinista para calculos de laboratorio. La sintesis produce WAV mono a 24 kHz y comprueba la cobertura de pronunciacion antes de generar audio. Las transcripciones usan temporizacion por ventana de reconocimiento, no alineamiento a nivel de palabra.
 
 ## Capacidades
 
-- Ejecución local de modelos GGUF de visión-lenguaje con proyector de imagen emparejado.
-- Inferencia acelerada por GPU en Apple Silicon (flag `--gpu`).
-- Interfaz de chat nativa en macOS con historial de conversaciones, búsqueda y exportación.
-- Adjuntar imágenes a la conversación desde la app (por ejemplo, radiografías de tórax).
-- Ejecución por línea de comandos con prompts e imágenes individuales.
-- Gestión de biblioteca de modelos desde la app.
-- Idiomas: inglés (según los metadatos del repositorio).
-- Tool calling, function calling, razonamiento multi-paso y modo thinking: no disponibles de forma nativa en el motor; dependerían del modelo cargado y no se documentan.
+- Reconocimiento de voz en ingles mediante `whisper-base-en` (Whisper base.en int8), con salida JSON y fichero de transcripcion (`spum transcribe recording.wav --json --output transcript.json`).
+- Sintesis de voz en ingles mediante `kokoro-en-v1-int8`, con tres voces expuestas: `af_heart`, `af_alloy` y `am_adam`; salida WAV mono 24 kHz.
+- Calculo numerico determinista (`spum calculate`): expresiones numericas, SNR de fluorescencia y throughput de matrices de microcamaras, con revision de entradas y unidades y registro de auditoria.
+- Renderizado de ecuaciones con MathJax offline en la app de macOS.
+- Ejecucion remota de motores existentes por SSH sobre red privada.
+- Continuacion musical piano/MIDI bajo el nombre Spum Afterglow (CLI `spum music`).
+- Gestion de modelos: catalogo, descarga y verificacion (`spum models catalog`, `download`, `verify`).
+- Entrada de imagen: solo en macOS (no disponible en la release de Ubuntu).
+- No soporta tool calling, function calling ni razonamiento multi-paso de un LLM; no hay modo thinking, vision general ni audio bidireccional mas alla de ASR/TTS.
+- No se usa microfono, API remota de voz ni clonacion de voz.
 
 ## Casos de uso
 
-- Descripción de imágenes médicas en local: el ejemplo oficial ejecuta MedGemma 4B IT Q4_K_M sobre una radiografía de tórax con el prompt "Describe this image in one sentence", útil para prototipos de anotación asistida sin enviar imágenes a la nube.
-- Investigación en imagen biomédica con datos sensibles: al ejecutarse íntegramente en el Mac del investigador, evita la transferencia de imágenes clínicas a servicios externos, lo que simplifica el cumplimiento de políticas de privacidad institucionales.
-- Evaluación comparativa de modelos de visión-lenguaje: la biblioteca de modelos y el cambio de GGUF permiten probar distintos modelos y cuantizaciones sobre el mismo conjunto de imágenes con una única herramienta.
-- Docencia y formación técnica: el flujo de instalación vía Homebrew y la app con interfaz gráfica facilitan que estudiantes de ingeniería biomédica experimenten con modelos multimodales sin configurar entornos Python.
-- Prototipado rápido en pipelines de investigación: la CLI `spum run` permite integrar la inferencia en scripts de procesamiento por lotes de imágenes, con salida capturable para su análisis posterior.
-- Herramienta de escritorio para revisión de literatura con figuras: la app permite adjuntar figuras de artículos y consultar al modelo localmente, manteniendo el material no publicado dentro del equipo.
-- Automatización de tareas de descripción de imágenes en macOS: el acceso desde la barra de menús y el atajo permiten invocar el modelo sobre capturas o imágenes abiertas sin salir del flujo de trabajo.
+- Transcripcion de notas de laboratorio en ingles: `spum transcribe` convierte grabaciones WAV en JSON con marcas temporales por ventana, adecuado para documentar sesiones junto al instrumento sin enviar audio a la nube.
+- Dictado de resultados experimentales en un equipo aislado: el runtime nativo sin Python y la inferencia local en CPU o CUDA permiten operar en redes privadas o air-gapped donde no se permite una API remota.
+- Avisos hablados en estaciones de instrumentacion: `spum speak --text "The scanner is ready." --voice af_heart` genera WAV mono 24 kHz para mensajes de estado del equipo.
+- Calculo reproducible de metricas de imagen: `spum calculate` evalua expresiones de SNR de fluorescencia y throughput de matrices de microcamaras con registro de auditoria, util para verificar calculos antes de publicarlos.
+- Despliegue en escritorios Ubuntu de laboratorio: el `.deb` con GUI GTK y soporte CPU/CUDA se instala con `apt` y ofrece controles de voz en ingles sin dependencias Python.
+- Ejecucion de motores pesados en un servidor remoto: `spum remote` lanza un motor existente sobre SSH con known hosts verificados, manteniendo los datos en la red privada configurada.
+- Generacion de material musical o de continuacion MIDI: el CLI `spum music` (Spum Afterglow) sirve para prototipos de continuacion de piano en el mismo entorno local.
+- Integracion en pipelines de verificacion: los hashes SHA256 y las comprobaciones funcionales registradas permiten validar artefactos antes de desplegarlos en estaciones de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que estas versiones no establecen precisión diagnóstica ni de segmentación, y no incluye métricas de latencia ni throughput.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER) en la informacion disponible. La unica evaluacion declarada son comprobaciones funcionales: tres grabaciones de referencia con 77 palabras normalizadas y 3 diferencias de palabra, y tres frases sintetizadas que produjeron audio finito y no silencioso, recuperadas por roundtrip ASR. La propia model card advierte que estas pruebas no constituyen un benchmark de precision general ni un estudio perceptivo independiente, y que no establecen validez clinica ni diagnostico. Tambien se mencionan 62 comprobaciones numericas en macOS y Ubuntu, arranque del paquete/GUI en Ubuntu, inferencia CUDA en H200, firma Developer ID y notarizacion de Apple.
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Apple Silicon (arm64); requiere macOS 14 o posterior.
-- VRAM: no disponible. Al usar memoria unificada, el consumo depende del modelo GGUF; para un modelo de 4B en Q4_K_M el requisito de memoria es moderado, pero no se publican cifras oficiales.
-- GPU recomendadas: cualquier chip Apple Silicon compatible con macOS 14; no se documentan modelos concretos (M1, M2, M3, M4) ni configuraciones mínimas de memoria.
-- GPU de consumo x86 (RTX 4090, etc.): no soportadas; el proyecto es específico de macOS arm64.
-- Despliegue: app nativa (DMG), cask de Homebrew (`brew install --cask vinayapathak/spum/spum-app`), fórmula de Homebrew (`brew install vinayapathak/spum/spum`) y script de instalación (`curl -fsSL https://nsimaging.ai/spum/install.sh | sh`).
-- vLLM, llama.cpp, Ollama o TGI: no se documenta integración con estos servidores; Spum es un motor propio.
+- VRAM estimada: no disponible de forma explicita; por el tamano de los modelos (Whisper base.en int8 y Kokoro 1.0 int8) la huella es reducida, pero el repositorio no publica cifras.
+- GPU: se reporta inferencia CUDA probada en NVIDIA H200; en Ubuntu se soporta CPU y CUDA.
+- GPU de consumo: no se documenta compatibilidad con RTX 4090 u otras GPU consumer; no disponible.
+- macOS: releases para Apple silicon (arm64) con runtime nativo de voz y app notarizada; la entrada de imagen es exclusiva de macOS.
+- Ubuntu: paquete `.deb` x86_64 probado en Ubuntu 22.04, con ventana GTK y controles de voz en ingles.
+- Despliegue: CLI nativa (`spum`), instalador `curl -fsSL https://spum.si/install.sh | sh`, Homebrew (`brew install vinayapathak/spum/spum`) y paquete `.deb`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Spum no es un modelo sino un motor de inferencia local para macOS; sus alternativas naturales serían otros runners de GGUF en Apple Silicon (por ejemplo, llama.cpp u Ollama), pero la información proporcionada no incluye datos comparativos de rendimiento, funcionalidad ni licencia de esos proyectos, por lo que no se puede establecer una comparación rigurosa.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Spum (`whisper-base-en` + `kokoro-en-v1-int8`) | No disponible | No disponible | ASR + TTS en ingles, empaquetado local | `spum-artifact-licenses` con licencias por componente | macOS arm64 y Ubuntu x86_64, binarios firmados |
+| OpenAI Whisper base.en | No disponible en la informacion | No disponible | ASR multilingue (base.en solo ingles) | Licencia MIT (upstream, segun conocimiento general; no verificada en la informacion) | Pesos abiertos en multiples formatos |
+| Kokoro 1.0 | No disponible en la informacion | No disponible | TTS | Licencia upstream (no verificada en la informacion) | Pesos abiertos |
+| eSpeak NG | No disponible | No aplica | TTS | No disponible en la informacion | Incluido en la comparativa de voz de Spum |
+
+La comparativa de voz publicada por Spum incluye parametros, audio y comprobaciones ASR frente a Maya, Kokoro y eSpeak NG, pero los datos concretos no se reproducen en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: la model card declara explícitamente que no se establece precisión diagnóstica ni de segmentación; no debe usarse para decisiones clínicas.
-- No contiene pesos ni datos de entrenamiento: el rendimiento, los sesgos y las capacidades dependen enteramente del modelo GGUF y del proyector de imagen que el usuario descargue, cada uno con su propia licencia.
-- Idiomas: los metadatos indican únicamente inglés.
-- Plataforma restringida: solo macOS 14 o posterior en Apple Silicon; no hay soporte para Linux, Windows ni GPUs x86.
-- Riesgo de alucinación: inherente a los modelos de lenguaje cargados; en dominio biomédico el riesgo es especialmente relevante y no se documentan mitigaciones específicas.
-- Sesgos: no disponibles; dependerán del modelo subyacente.
-- Licencia MIT para el motor, pero la licencia de los pesos descargados puede ser distinta y debe verificarse por separado antes de un uso comercial.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta, versión 0.2.x y creado en noviembre de 2026; no hay evidencia publicada de uso en producción.
-- Desajuste de versiones documentado: la app es 0.2.2 pero su motor de inferencia embebido es 0.2.1.
+- El pack de reconocimiento es exclusivamente en ingles; no hay soporte multilingue declarado.
+- Las comprobaciones funcionales son minimas (77 palabras, 3 frases) y no validan precision general, WER ni calidad perceptiva.
+- La model card advierte que las demostraciones no establecen validez de transcripcion clinica ni diagnostico.
+- Las transcripciones usan temporizacion por ventana de reconocimiento, no alineamiento por palabra, lo que limita casos que requieran marcas precisas.
+- La licencia `spum-artifact-licenses` no es una licencia unica: cada modelo tiene su propia licencia en `LICENSES.md`; es necesario revisarla antes de uso comercial.
+- No hay clonacion de voz, microfono ni API remota de voz; la sintesis se limita a tres voces fijas.
+- La entrada de imagen es solo macOS; no hay app iPhone publicada ni probada fisicamente.
+- La ejecucion remota requiere known hosts verificados y una red privada configurada; no es inferencia en el Mac.
+- Los pesos de Maya no se incluyen y requieren un worker remoto separado; no se reclama backend nativo ni aceleracion de kernel para Maya.
+- Riesgo de sesgos y alucinacion: no evaluado en la informacion disponible; al tratarse de ASR/TTS, el riesgo principal es error de transcripcion y pronunciacion, no generacion factual.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/vinayapathak/spum
-- Sitio web y ejecuciones grabadas: https://nsimaging.ai/spum/
-- Instalación en Mac: https://nsimaging.ai/spum/#install
-- Tap de Homebrew: https://github.com/vinayapathak/homebrew-spum
-- Script de instalación: https://nsimaging.ai/spum/install.sh
+- Repositorio Hugging Face: https://huggingface.co/vinayapathak/spum
+- Licencias de artefactos: https://huggingface.co/vinayapathak/spum/blob/main/LICENSES.md
+- Sitio web: https://spum.si/
+- Documentacion: https://spum.si/spum/docs/
+- Guia de voz: https://spum.si/spum/docs/speech/
+- Whitepaper: https://spum.si/spum/whitepaper/spum-whitepaper.pdf
+- Guia de Ubuntu: https://spum.si/spum/docs/ubuntu/
+- Comprobaciones de release Linux: https://huggingface.co/vinayapathak/spum/blob/main/LINUX_TEST_RESULTS.json
+- Hashes SHA256: https://huggingface.co/vinayapathak/spum/blob/main/SHA256SUMS.txt
+- Ejemplo de razonamiento: https://spum.si/spum/reasoning/
+- Benchmarks de voz y muestras ciegas: https://spum.si/spum/voice-benchmarks/
+- Guia de matematicas: https://spum.si/spum/docs/maths/
+- Guia de SSH: https://spum.si/spum/docs/reasoning/
+- Instalador: https://spum.si/install.sh

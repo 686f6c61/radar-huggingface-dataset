@@ -1,114 +1,112 @@
 # tomo-o/llm-jp-4.1-8b-thinking-p150
 
 ## Resumen
+`tomo-o/llm-jp-4.1-8b-thinking-p150` es un paquete de despliegue publicado por el usuario tomo-o que empaqueta los pesos del modelo `llm-jp/llm-jp-4.1-8b-thinking` (LLM-jp-4.1 8B, variante con modo thinking) para ejecutarse sobre una unica tarjeta Tenstorrent Blackhole P150 mediante vLLM y el plugin vLLM de Tenstorrent. No se trata de un modelo nuevo entrenado desde cero, sino de un contenedor reproducible que fija los pesos en el commit `7c19bc90e49b717381e4f474ee95964c05217a28` y anade configuracion de servidor, parser de razonamiento y parser de tool calling.
 
-`tomo-o/llm-jp-4.1-8b-thinking-p150` es un paquete de despliegue publicado por el usuario tomo-o que empaqueta el modelo `llm-jp/llm-jp-4.1-8b-thinking` (LLM-jp-4.1 8B, variante con modo de razonamiento) para ejecutarse sobre una única chip Tenstorrent Blackhole P150 mediante vLLM y el plugin de vLLM de Tenstorrent. No se trata de un modelo nuevo entrenado por el autor, sino de un artefacto de distribución que fija los pesos del modelo base en un commit concreto y los acompaña de una imagen de contenedor con los kernels compilados para el hardware P150.
+El modelo subyacente es un decoder-only denso de 8B parametros con arquitectura estilo Llama y un vocabulario de 196.608 tokens, orientado a chat y razonamiento en japones. El paquete expone una ventana de contexto de 65.536 tokens con hasta 32 secuencias concurrentes y una cache KV de 133.120 tokens. El estado declarado por el autor es "experimental community bring-up", es decir, una puesta en marcha comunitaria no validada como producto estable.
 
-El modelo subyacente es un decoder-only denso de 8B parámetros de estilo Llama, con un vocabulario de 196.608 tokens, desarrollado por LLM-jp, el consorcio japonés de investigación en modelos de lenguaje. Su rasgo diferencial es el modo *thinking*: separa el texto de razonamiento del contenido de la respuesta final, algo que el paquete expone mediante el parser de razonamiento `llmjp4` de vLLM.
+Su relevancia actual es doble: por un lado, permite evaluar aceleradores Tenstorrent (no GPU) con un stack OpenAI-compatible; por otro, documenta con detalle el rendimiento real por usuario y agregado en funcion de la longitud de prompt, algo poco habitual en fichas de modelos. La licencia es Apache 2.0.
 
-La relevancia de este paquete es acotada pero concreta: demuestra la viabilidad de servir un modelo de razonamiento de 8B en japonés sobre aceleradores Tenstorrent, con una ventana de contexto de 65.536 tokens y hasta 32 secuencias concurrentes, a través de una API compatible con OpenAI. Está marcado explícitamente como *bring-up* experimental de la comunidad, no como un despliegue de producción validado.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (estilo Llama) |
-| Parámetros totales | 8B (heredado del modelo base) |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only denso, estilo Llama |
+| Parametros totales | 8B (aproximado, segun nombre del modelo base) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 65.536 tokens |
-| Tipos de cuantización | no disponible (el paquete fija los pesos del modelo base en el commit `7c19bc90e49b717381e4f474ee95964c05217a28`; no se documenta el formato numérico de los pesos) |
-| Idiomas soportados | no disponible en la información proporcionada; el modelo base es de LLM-jp y los ejemplos y evaluaciones son en japonés |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | japones (uso principal declarado); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (los pesos se descargan del repositorio del modelo base; el paquete en sí es una imagen de contenedor de 1,9 GB sin pesos) |
+| Formato de pesos | pesos del modelo base descargados desde Hugging Face; el paquete se distribuye como imagen Docker con plugin vLLM |
 | Vocabulario | 196.608 tokens |
-| Hardware objetivo | 1 chip Tenstorrent Blackhole P150 (perfil `p150a`, mesh `P150`) |
-| Concurrencia máxima | 32 secuencias |
-| Capacidad de KV cache | 133.120 tokens (hasta 28 secuencias de 4.608 tokens o 32 de 4.160) |
+| Hardware objetivo | 1 chip Tenstorrent Blackhole P150 (perfil p150a) |
+| Concurrencia maxima | 32 secuencias |
+| Cache KV | 133.120 tokens |
+| Servidor | OpenAI API compatible (chat completions, completions, /v1/models) en puerto 20000 |
 
 ## Arquitectura y entrenamiento
+La arquitectura es un transformer decoder-only denso de aproximadamente 8B parametros con vocabulario de 196.608 tokens, segun la model card del paquete. No se proporcionan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el modelo base `llm-jp/llm-jp-4.1-8b-thinking`. Tampoco se documentan innovaciones de atencion (atencion lineal, SSM, hibridos) ni decodificacion especulativa.
 
-La información disponible describe el modelo base como un decoder-only denso de 8B parámetros con vocabulario de 196.608 tokens y arquitectura de estilo Llama. No se detallan en la documentación proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o aprendizaje por refuerzo específico para el modo de razonamiento. Tampoco se especifican innovaciones de atención (attention linear, decodificación especulativa, etc.).
-
-Lo que sí documenta el paquete es la capa de servicio: vLLM 0.26.0 con el plugin de Tenstorrent, con muestreo en dispositivo restringido a la fase de decodificación (`sample_on_device_mode: decode_only`), prefilling de prompts de uno en uno, y un parser de razonamiento específico (`llmjp4`) que separa el bloque de análisis del contenido final. El formato de razonamiento emplea cabeceras del tipo `<|channel|>analysis<|message|>`, cuya probabilidad de generación decae a medida que crece el prompt de entrada.
+La innovacion relevante de este paquete es de infraestructura: integra vLLM 0.26.0 con el plugin de Tenstorrent sobre un chip Blackhole P150, con muestreo de tokens en el dispositivo en modo `decode_only`, parser de razonamiento `llmjp4` que separa el texto de pensamiento del contenido final, y parser de tool calling `llmjp4`. El razonamiento se devuelve en `choices[0].message.reasoning` y la respuesta final en `content`. La compilacion de kernels en el primer arranque tarda varios minutos.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en modo *thinking*, con separación explícita entre el texto de análisis (`reasoning`) y la respuesta final (`content`).
-- Razonamiento matemático: evaluado en GSM8K y MGSM-ja con resultados publicados por el autor del paquete.
-- Conversación multi-turno en japonés, con prompts de hasta 65.536 tokens.
-- Tool calling / function calling: el servidor habilita el parser `llmjp4` y devuelve `tool_calls` con `finish_reason: tool_calls` cuando la petición incluye `tools`.
-- Servicio concurrente: hasta 32 peticiones simultáneas con una sola instancia.
-- API compatible con OpenAI: endpoints de chat completions, completions y `/v1/models`.
-- Capacidades multimodales: no soportadas (explícitamente fuera de alcance).
-- Restricción de tool calling forzado: `tool_choice: "required"` y el nombre de herramienta se aceptan pero no restringen la salida.
+- Generacion de texto y razonamiento en japones, con modo thinking separado del contenido final mediante etiquetas think.
+- Tool calling mediante `--tool-call-parser llmjp4`: una peticion con `tools` devuelve `tool_calls` y `finish_reason: tool_calls`.
+- Servidor compatible con la API de OpenAI (chat completions, completions y listado de modelos).
+- Soporte de hasta 32 peticiones concurrentes con prompts prellenados de uno en uno.
+- Contexto largo de hasta 65.536 tokens, con degradacion documentada a partir de aproximadamente 32k tokens.
+- Capacidades multilingues: solo se declara japones como idioma de uso; el resto no esta disponible.
+- No soporta entrada multimodal (declarado fuera de alcance).
+- El forzado de tool call (`tool_choice: "required"` con herramienta nombrada) se acepta pero no restringe la salida.
 
 ## Casos de uso
-
-- Asistencia conversacional en japonés sobre hardware Tenstorrent: el modelo puede atender hasta 32 usuarios concurrentes con prompts de hasta 1k tokens manteniendo una velocidad de decodificación por usuario dentro del 8% de la de un solo usuario (47,4 tok/s frente a 50,1 tok/s), lo que lo hace apto para chat interactivo en entornos con aceleradores Blackhole.
-- Razonamiento matemático en japonés: con un 94,7% en GSM8K y un 86,8% en MGSM-ja en modo greedy y 32 peticiones concurrentes, es adecuado para tutores o asistentes de resolución de problemas aritméticos en producción con validación humana.
-- Automatización de soporte técnico con tool calling: la integración con el parser `llmjp4` permite que el modelo emita llamadas a herramientas estructuradas, útil para orquestar consultas a bases de datos o APIs internas desde un servidor compatible con OpenAI.
-- Procesamiento de documentos largos en japonés: con 65.536 tokens de contexto, puede resumir o extraer información de contratos, informes o expedientes extensos, aunque con latencia creciente (49,7 s de TTFT y 2,9 tok/s por usuario a 64.000 tokens de entrada).
-- Evaluación y benchmarking de pilas de inferencia sobre Tenstorrent: el paquete incluye métricas reproducibles de TTFT y throughput, lo que lo convierte en una referencia para comparar el rendimiento de vLLM con el plugin de Tenstorrent frente a despliegues en GPU.
-- Prototipado de agentes con razonamiento visible: al separar `reasoning` de `content`, permite construir interfaces que muestren el proceso de pensamiento al usuario o que lo registren para auditoría, en flujos de razonamiento multi-paso.
-- Despliegue en entornos con restricciones de aceleradores NVIDIA: al ejecutarse sobre Blackhole P150, sirve como alternativa en infraestructuras que ya cuentan con hardware Tenstorrent y quieren evitar añadir GPUs.
+- Chat y razonamiento en japones sobre hardware Tenstorrent: despliegue de un asistente conversacional para un unico usuario o hasta 32 concurrentes en una P150, adecuado para entornos donde no se dispone de GPU NVIDIA pero si de aceleradores Blackhole.
+- Evaluacion de la pila vLLM + plugin Tenstorrent: el paquete sirve como banco de pruebas reproducible para medir latencia y throughput reales del stack antes de comprometerse con hardware.
+- Razonamiento matematico en japones: con un 94,7% en GSM8K y un 86,8% en MGSM-ja en modo greedy, es util para tutoria o resolucion asistida de problemas numericos en ese idioma.
+- Procesamiento de documentos largos en japones: con prompts de hasta unos 32k tokens estables, permite resumir o extraer informacion de contratos, informes o transcripciones extensas.
+- Integracion en pipelines con function calling: al devolver `tool_calls` estructurados, puede conectarse a orquestadores que ejecuten busquedas, consultas a bases de datos o llamadas a APIs internas.
+- Prototipado de agentes multi-paso: el modo thinking separado en `reasoning` facilita el registro y la auditoria de la traza de razonamiento en flujos con varias etapas.
+- Despliegue en local o en el borde con requisitos de soberania de datos: al ejecutarse en una unica tarjeta y con pesos Apache 2.0, encaja en escenarios donde los datos no pueden salir de la instalacion.
 
 ## Benchmarks y rendimiento
+Precision medida con la imagen del paquete el 2026-11-11, greedy, `max_tokens` 4.096 y 32 peticiones concurrentes:
 
-Precisión (coincidencia numérica, greedy, `max_tokens` 4.096, 32 peticiones concurrentes, build anterior del mismo código):
-
-| Benchmark | Resultado | Muestras |
+| Benchmark | Resultado | Muestra |
 |---|---|---|
-| GSM8K | 94,7% | 1.249 de 1.319 |
-| MGSM-ja | 86,8% | 217 de 250 |
+| GSM8K | 94,7% | 1.249 de 1.319 preguntas |
+| MGSM-ja | 86,8% | 217 de 250 preguntas |
 
-Rendimiento en un P150 (p150a), vLLM 0.26.0, streaming, temperatura 0, `ignore_eos`, prompts de números aleatorios:
+Rendimiento en una P150 (p150a) en invitado KVM sobre host Xeon Gold 6444Y, vLLM 0.26.0, streaming, temperatura 0:
 
-| Entrada / salida | Usuarios | TTFT | Decodificación por usuario | Salida total |
+| Entrada / salida | Usuarios | Tiempo al primer token | Decodificacion por usuario | Salida total |
 |---|---:|---:|---:|---:|
-| 128 / 128 | 1 | 0,23 s | 50,1 tok/s | 46 tok/s |
-| 128 / 128 | 32 | 4,1 s | 47,4 tok/s | 601 tok/s |
-| 1.024 / 128 | 1 | 0,38 s | 40,9 tok/s | 37 tok/s |
-| 1.024 / 128 | 32 | 8,1 s | 37,7 tok/s | 356 tok/s |
-| 4.096 / 512 | 1 | 1,7 s | 24,0 tok/s | 22 tok/s |
-| 4.096 / 512 | 32 | 43,2 s | 16,5 tok/s | 199 tok/s |
-| 16.384 / 256 | 1 | 6,6 s | 9,6 tok/s | 7,7 tok/s |
+| 128 / 128 | 1 | 0,22 s | 52,9 tok/s | 49 tok/s |
+| 128 / 128 | 32 | 4,2 s | 50,0 tok/s | 611 tok/s |
+| 1.024 / 128 | 1 | 0,37 s | 42,7 tok/s | 38 tok/s |
+| 1.024 / 128 | 32 | 8,1 s | 39,5 tok/s | 362 tok/s |
+| 4.096 / 512 | 1 | 1,7 s | 24,6 tok/s | 23 tok/s |
+| 4.096 / 512 | 32 | 43,1 s | 17,0 tok/s | 202 tok/s |
+| 16.384 / 256 | 1 | 6,6 s | 9,7 tok/s | 7,8 tok/s |
 | 32.768 / 256 | 1 | 17,9 s | 5,3 tok/s | 3,9 tok/s |
-| 64.000 / 256 | 1 | 49,7 s | 2,9 tok/s | 1,8 tok/s |
+| 64.000 / 256 | 1 | 49,8 s | 2,9 tok/s | 1,8 tok/s |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval ni otras comparativas frente a modelos de referencia.
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Acelerador: una única chip Tenstorrent Blackhole P150 (perfil `p150a`, mesh `P150`). No hay perfiles P150x2 ni P150x4.
-- No es compatible con GPU NVIDIA, AMD ni con CPU convencional: los kernels están compilados para el dispositivo Tenstorrent.
-- Host de referencia: KVM guest sobre Xeon Gold 6444Y.
-- Memoria: el paquete pesa 1,9 GB sin pesos; los pesos del modelo base se descargan aparte en la caché de Hugging Face.
-- Despliegue: `tt serve` o `tt-model serve` (CLI de Tenstorrent, `tt-model-manager` 0.1.0, esquema de manifiesto 5.1), que levanta un servidor compatible con OpenAI en el puerto 20000 (o el siguiente libre). La primera ejecución compila kernels y tarda varios minutos.
-- Alternativa sin CLI: `tt-model pull tomo-o/llm-jp-4.1-8b-thinking-p150 --with-weights` seguido de `tt-model serve`.
-- KV cache: 133.120 tokens en total; por encima de esa capacidad las peticiones esperan admisión y la espera se refleja en el TTFT.
-- Throughput agregado máximo observado: 601 tok/s con 32 usuarios y prompts de 128 tokens.
+- Acelerador: una unica tarjeta Tenstorrent Blackhole P150 (perfil p150a). No hay perfiles P150x2 ni P150x4.
+- VRAM: no aplica en el sentido convencional; el modelo se ejecuta en la memoria del chip Blackhole. El tamano del repositorio es de 3,9 GB, pero los pesos se descargan aparte desde el modelo base.
+- GPU: no compatible con NVIDIA ni AMD; requiere el plugin vLLM de Tenstorrent.
+- Consumer GPU: no aplica a este paquete; el modelo base podria ejecutarse en GPU, pero el paquete esta fijado a P150.
+- Despliegue: CLI `tt` (`uv tool install tenstorrent`, `tt model pull`, `tt serve`) o `tt-model pull` / `tt-model serve`. Servidor OpenAI-compatible en el puerto 20000 o el siguiente libre.
+- Primer arranque: compilacion de kernels de varios minutos; el servidor esta listo cuando registra `Application startup complete`.
+- Latencia y throughput: ver tabla de benchmarks. Con prompts de hasta 1k tokens, la velocidad de decodificacion por usuario con 32 usuarios esta dentro de aproximadamente un 8% de la velocidad con un solo usuario.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparativas con otros modelos de 8B ni con otros despliegues del mismo modelo base sobre GPU u otros aceleradores, más allá de la mención de que el problema de la cabecera de razonamiento a partir de ~58k tokens también se observa en GPU con vLLM.
+| Modelo | Parametros | Contexto | Licencia | Hardware | Notas |
+|---|---|---|---|---|---|
+| llm-jp-4.1-8b-thinking-p150 | 8B denso | 65.536 | Apache 2.0 | 1x Blackhole P150 | Paquete de despliegue experimental; GSM8K 94,7%, MGSM-ja 86,8% |
+| llm-jp/llm-jp-4.1-8b-thinking | 8B denso | no disponible | Apache 2.0 | GPU (vLLM) | Modelo base; el paquete fija sus pesos en un commit concreto |
+| llm-jp/llm-jp-4-vl-9b | no disponible | no disponible | no disponible | no disponible | Modelo multimodal de la misma familia, citado como origen del prompt de ejemplo |
+
+No se dispone de datos de rendimiento de las alternativas en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
-
-- Estado experimental: el propio autor lo etiqueta como *community bring-up*; no hay garantías de estabilidad ni de soporte.
-- Hardware único: solo funciona en una chip P150; no hay perfiles multi-chip.
-- Prompts largos: la probabilidad de generar la cabecera `<|channel|>analysis<|message|>` al inicio de la salida decae con la longitud del prompt. Hasta ~32k tokens es estable; a partir de ~50k puede sustituirse por otros tokens y el parser devuelve `reasoning` y `content` vacíos. A 64.000 tokens se observó este fallo, y el autor indica que también ocurre en GPU con vLLM, por lo que es una propiedad del modelo base.
-- Capacidad de concurrencia limitada por la KV cache: 133.120 tokens en total; con secuencias largas se reduce el número de peticiones simultáneas y las adicionales esperan admisión.
-- Prefilling secuencial: los prompts se procesan de uno en uno, lo que penaliza el TTFT con cargas concurrentes y entradas largas.
-- Tool calling forzado no funcional: `tool_choice: "required"` y el nombre de herramienta se aceptan pero no restringen la salida.
-- Sin soporte multimodal.
-- Idiomas: la documentación no declara la lista de idiomas soportados; las evaluaciones y ejemplos son en japonés, y no hay datos sobre calidad en castellano u otras lenguas.
-- Riesgo de alucinación: no se documentan evaluaciones de factualidad ni de sesgos; al ser un modelo de razonamiento de 8B, cabe esperar alucinaciones en dominios especializados, aunque no hay datos concretos en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero se aplica al paquete y al modelo base; conviene verificar las condiciones del repositorio original de LLM-jp.
-- Sin datos de benchmarks generales (MMLU, HumanEval) en la información proporcionada, lo que dificulta evaluar su calidad fuera de matemáticas y japonés.
+- Hardware unico: solo funciona en una P150 (p150a); no hay perfiles multi-chip.
+- Estado experimental: el autor lo etiqueta como "experimental community bring-up", sin garantias de estabilidad para produccion.
+- Capacidad: la cache KV de 133.120 tokens limita a unas 28 secuencias de 4.608 tokens o 32 de 4.160; las peticiones adicionales esperan y esa espera se refleja en el tiempo al primer token.
+- Prompts largos: la probabilidad de que aparezca la cabecera de razonamiento al inicio de la salida cae al crecer el prompt. Hasta unos 32k tokens es estable; a partir de unos 50k puede sustituirse por otros tokens y el parser devuelve `reasoning` y `content` vacios. A 64.000 tokens solo llegan dos fragmentos de salida.
+- Prellenado secuencial: los prompts se prellenan de uno en uno, lo que penaliza cargas con muchos prompts largos simultaneos.
+- Tool calling no forzable: `tool_choice: "required"` y una herramienta nombrada se aceptan pero no restringen la salida.
+- Sin multimodal: la entrada de imagen, audio o video esta fuera de alcance.
+- Idiomas: solo se declara japones; el rendimiento en castellano no esta documentado.
+- Sesgos y alucinaciones: no se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible; al ser un modelo de 8B con modo thinking, cabe esperar errores en razonamientos largos y en tareas fuera del japones.
+- Licencia: Apache 2.0 permite uso comercial, pero el paquete depende de vLLM y del plugin de Tenstorrent, cuyas condiciones deben revisarse por separado.
+- Dependencia de version: el comportamiento descrito corresponde a vLLM 0.26.0; en esa version el texto de pensamiento aparece en `choices[0].message.reasoning` y no existe el campo `reasoning_content`.
 
 ## Enlaces
-
-- Repositorio del paquete: https://huggingface.co/tomo-o/llm-jp-4.1-8b-thinking-p150
+- Paquete en Hugging Face: https://huggingface.co/tomo-o/llm-jp-4.1-8b-thinking-p150
 - Modelo base: https://huggingface.co/llm-jp/llm-jp-4.1-8b-thinking
-- Model card de referencia citada en los ejemplos: https://huggingface.co/llm-jp/llm-jp-4-vl-9b
-- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager
+- Modelo multimodal de la familia citado en la model card: https://huggingface.co/llm-jp/llm-jp-4-vl-9b
+- Herramienta de empaquetado tt-model-manager: https://github.com/tenstorrent/tt-model-manager

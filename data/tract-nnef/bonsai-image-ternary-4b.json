@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Bonsai Image 4B - Bonsai - docs.prismml.com",
-      "url": "https://docs.prismml.com/models/bonsai-image",
-      "snippet": "Bonsai Image 4B is a family of compact text-to-image models designed to run locally on phones, laptops, and NVIDIA GPUs. It is based on FLUX.2 Klein 4B. The diffusion transformer is available with either 1-bit binary or ternary weights. A small number of precision-sensitive layers remain at higher precision, while the text encoder and VAE are compressed separately as part of the complete ..."
-    },
-    {
-      "title": "Ternary Bonsai Image 4B | AI Model | There's An AI For That",
-      "url": "https://theresanaiforthat.com/model/ternary-bonsai-image-4b/",
-      "snippet": "Ternary Bonsai Image 4B is PrismML’s open-weight compressed image-generation model that trades slightly larger size for stronger visual quality and prompt fidelity."
-    }
-  ]
+  "sources": []
 }

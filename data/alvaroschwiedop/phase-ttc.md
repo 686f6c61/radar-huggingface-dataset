@@ -2,103 +2,106 @@
 
 ## Resumen
 
-PHASE-TTC es un modelo de percepción para robótica que estima el tiempo hasta el contacto con signo (signed time-to-contact, TTC) a partir de observaciones causales de cámara de eventos y fotogramas RGB. Lo desarrolla AlvaroSchwiedop y se publica bajo licencia MIT con pesos en PyTorch. No es un modelo de lenguaje: es un sistema de fusión multimodal específico de sensor, orientado a medir cuándo un objeto en aproximación alcanzará al observador, una magnitud crítica para navegación reactiva, evitación de colisiones y agarre dinámico.
+PHASE-TTC es un sistema de estimación de tiempo-hasta-el-contacto (time-to-contact, TTC) con signo a partir de observaciones causales de cámara de eventos y fotogramas RGB. Lo desarrolla AlvaroSchwiedop (Kripta Studios) y se publica bajo licencia MIT en Hugging Face. El problema que resuelve es la predicción del instante de colisión en robótica y visión artificial, combinando dos modalidades con propiedades temporales muy distintas: la alta resolución temporal de una cámara de eventos y la riqueza espacial de un sensor RGB convencional.
 
-El sistema liberado, identificado como PHASE_ONLY_EVENT_S7_TRAIN40_SCIENTIFIC_OOF, consta de nueve componentes: cuatro backbones de movimiento específicos de modalidad, dos readouts temporales por pares, dos refinadores temporales y una cabeza de fusión de fase de solo 1.955 parámetros. Admite hasta 650 ms de información causal. La cabeza de fusión es pequeña, pero no representa el tamaño del modelo completo, que incluye los backbones.
+El sistema liberado en este repositorio es la variante congelada PHASE_ONLY_EVENT_S7_TRAIN40_SCIENTIFIC_OOF, compuesta por nueve módulos: cuatro backbones de movimiento específicos de modalidad, dos readouts temporales por pares, dos refinadores temporales y una cabeza de fusión de fase de solo 1.955 parámetros. Admite hasta 650 ms de información causal. Es relevante porque su versión original quedó primera de tres entradas en el leaderboard archivado GarlTTC Test (28 de octubre de 2026) con 35,80145 Overall MiD, un 20,49% por debajo de la referencia Garl-TTC (45,03).
 
-Su relevancia actual radica en que aborda la fusión event/RGB de forma causal y con una representación física de fase, y en que reporta resultados oficiales archivados en el leaderboard GarlTTC Test (28 de octubre de 2026): 35,80145 Overall MiD frente a 45,03 de Garl-TTC, una reducción del 20,49 % sobre 6.762 tokens puntuados y 0 % de fallos definidos por el scorer. Se trata de resultados archivados, no de una reevaluación de esta release ni de una afirmación sobre el leaderboard actual.
+No obstante, el propio autor documenta que las variantes posteriores (basadas solo en la historia de las regiones de objeto suministradas, sin eventos ni imagen) obtienen puntuaciones sustancialmente mejores (23,47 y 27,98), lo que sugiere que la mayor parte de la precisión disponible en ese benchmark proviene del historial de regiones y no de la fusión evento-RGB. Esta ficha describe exclusivamente los pesos publicados en este repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema de fusión causal multimodal (event camera + RGB) con backbones de movimiento por modalidad, readouts temporales por pares, refinadores temporales y cabeza de fusión de fase |
-| Parametros totales | no disponible (la cabeza de fusión tiene 1.955 parámetros; el total del sistema no se detalla) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana causal de hasta 650 ms de observaciones |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés, según metadatos; el modelo no es lingüístico) |
+| Arquitectura | Sistema híbrido de nueve componentes: cuatro backbones de movimiento por modalidad (evento/RGB), dos readouts temporales por pares, dos refinadores temporales y una cabeza de fusión de fase de 1.955 parámetros |
+| Parametros totales | No disponible (solo se especifica que la cabeza de fusión tiene 1.955 parámetros; el total del sistema no se declara) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No es un modelo de lenguaje; ventana causal de hasta 650 ms de observaciones |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) según metadatos; el modelo no procesa texto |
 | Licencia | MIT |
-| Formato de pesos | checkpoints PyTorch con código custom (carga mediante `predict.py`, no `transformers.AutoModel`); manifiesto SHA-256 incluido |
+| Formato de pesos | Pesos PyTorch (librería pytorch, custom-code); no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline de fusión causal compuesto por nueve módulos. Cuatro backbones procesan el movimiento de forma independiente en cada modalidad (eventos y RGB), dos readouts temporales por pares extraen información de las relaciones entre modalidades y dos refinadores temporales pulen las mediciones a lo largo del tiempo. Finalmente, una cabeza de fusión de fase de 1.955 parámetros combina las mediciones en una representación física de fase con una corrección anclada en RGB. El sistema solo admite información causal de hasta 650 ms, lo que lo hace apto para inferencia en línea sin mirar al futuro.
+PHASE-TTC no es un transformer de lenguaje sino un sistema multimodal de percepción para robótica. Su diseño mide el movimiento de forma independiente en cada modalidad (eventos y RGB), refina esas mediciones a lo largo del tiempo y las combina en una representación física de fase con una corrección anclada en RGB. La fusión final se realiza mediante una cabeza de solo 1.955 parámetros, lo que indica que el grueso de la capacidad reside en los backbones y refinadores previos, no en el módulo de combinación.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO (técnicas propias de modelos lingüísticos, no aplicables aquí). El repositorio incluye la receta del modelo, normalizadores, checkpoints exactos y un archivo REPRODUCTION.md con los límites de reproducción. Los experimentos con JEPA pertenecen al historial de investigación; el modelo final liberado es el sistema de fusión de fase descrito. Existe una variante separada, PHASE-TTC-Adapt, que añade un router de calidad geométrica entrenado con EvTTC y no corresponde a la puntuación oficial de este repositorio.
+El sistema liberado corresponde al checkpoint congelado PHASE_ONLY_EVENT_S7_TRAIN40_SCIENTIFIC_OOF, entrenado con semilla 7 sobre el conjunto TRAIN40. Admite hasta 650 ms de historia causal y utiliza las regiones de objeto suministradas por el benchmark. El autor documenta controles emparejados en el paper que no muestran beneficio atribuible al acceso a eventos ni a la parametrización de fase, por lo que la mejora frente a Garl-TTC no se atribuye a la fusión evento-RGB. La reproducibilidad está parcialmente verificada: el replay desde los endpoints congelados PHASE20 reproduce las 5.805 consultas físicas y el ZIP enviado byte a byte, pero un replay acotado de medios (12 consultas) no alcanza paridad extremo a extremo (0/12 en la puerta de endpoint a 1e-6 y 5/12 en la puerta de geometría-TTC a 1e-4 s).
 
 ## Capacidades
 
-- Estimación de time-to-contact con signo (signed TTC) en segundos a partir de observaciones de cámara de eventos y RGB.
-- Medición de movimiento independiente por modalidad (eventos y RGB) y refinamiento temporal de dichas mediciones.
-- Fusión causal multimodal con representación física de fase y corrección anclada en RGB.
-- Procesamiento de observaciones causalmente limitadas a una ventana de hasta 650 ms.
-- Exposición de diagnósticos junto con la estimación de TTC.
-- Ejecución en CPU por defecto y en CUDA con PyTorch 2.10.0 / torchvision 0.25.0.
-- Verificación de integridad mediante manifiesto SHA-256 y fijación de revisiones del Hub.
-- Extracción de ejemplos reales desde el benchmark EvTTC con `extract_example.py`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step ni capacidades multilingües: es un modelo de percepción de sensor, no un modelo generativo de lenguaje.
+- Estimación de tiempo-hasta-el-contacto con signo a partir de secuencias de cámara de eventos y fotogramas RGB.
+- Medición de movimiento independiente por modalidad (eventos y RGB) con refinamiento temporal.
+- Fusión física de fase con corrección anclada en RGB.
+- Procesamiento causal con ventana de hasta 650 ms de historia.
+- Uso de regiones de objeto suministradas externamente como entrada auxiliar.
+- Integración en pipelines de robótica (pipeline declarado: robotics).
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Evitación reactiva de colisiones en robots móviles: el modelo estima el TTC firmado a partir de eventos y RGB con hasta 650 ms de información causal, lo que permite generar señales de frenado o desvío antes del impacto sin depender de un detector autónomo de objetos.
-- Navegación en entornos de alta dinámica y baja latencia: al usar cámara de eventos, funciona en condiciones de movimiento rápido donde el RGB convencional sufre desenfoque, y la fusión con RGB aporta una corrección de referencia.
-- Agarre dinámico de objetos en movimiento: la estimación de TTC permite sincronizar el cierre del efector con la llegada del objeto, usando regiones de objeto suministradas externamente.
-- Docking y aproximación controlada en robótica aérea o submarina: el TTC firmado indica si el objeto se acerca o se aleja, útil para maniobras de acoplamiento con presupuesto temporal acotado.
-- Investigación en percepción event-based: el repositorio incluye proyecciones de evaluación, etiquetas, identidades de fuente y un comando de recómputo de métricas, lo que facilita reproducir y comparar experimentos sobre EvTTC.
-- Validación de pipelines de sensor fusion en laboratorio: el ejemplo sintético con formas en expansión y la verificación SHA-256 permiten comprobar la correcta ejecución del software antes de desplegar con datos reales.
-- Evaluación comparativa en benchmarks de TTC: la integración con el conjunto EvTTC y el leaderboard de Codabench permite situar el sistema frente a alternativas bajo un protocolo común.
+- Evitación de colisiones en robótica móvil: el sistema estima el TTC con signo a partir de eventos y RGB, lo que permite a un robot calcular el instante de impacto con un obstáculo usando hasta 650 ms de historia causal y reaccionar antes del contacto.
+- Manipulación robótica de alta velocidad: en tareas de agarre o interceptación, la medición de movimiento por modalidad y la fusión de fase proporcionan estimaciones temporales que un controlador puede usar para sincronizar la acción.
+- Vehículos autónomos y ADAS: la combinación de cámara de eventos (baja latencia, alto rango dinámico) con RGB permite estimar TTC en escenarios de iluminación variable donde un sensor convencional sola pierde información.
+- Drones y UAV: la ventana causal corta (650 ms) y el procesamiento por eventos son adecuados para plataformas con recursos limitados y requisitos de latencia estrictos en maniobras de aproximación.
+- Investigación en percepción neuromórfica: sirve como referencia reproducible (checkpoint congelado, semilla fija, protocolo documentado) para comparar estrategias de fusión evento-RGB en benchmarks de TTC.
+- Evaluación comparativa en benchmarks de TTC: el sistema está preparado para el benchmark GarlTTC y su leaderboard en CodaBench, con paquetes de predicción y registros de envío verificables por SHA-256.
+- Análisis de seguridad en entornos industriales: estimación del instante de contacto entre maquinaria y personas u objetos para disparar paradas de emergencia.
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales archivados en el leaderboard GarlTTC Test, registrados el 28 de octubre de 2026:
+| Benchmark | Metrica | PHASE-TTC (envio original) | Garl-TTC (referencia) | Delta |
+|---|---|---|---|---|
+| GarlTTC Test (28 oct 2026) | Overall MiD | 35,80145 | 45,03 | -20,49% |
+| GarlTTC Test | Consultas fisicas puntuadas | 5.805 (+ alias hasta 6.762 tokens) | No disponible | No disponible |
+| GarlTTC Test | Fallos definidos por el scorer | 0% | No disponible | No disponible |
 
-| Metrica | PHASE-TTC | Garl-TTC |
-|---|---|---|
-| Overall MiD | 35,80145 | 45,03 |
-| Reduccion relativa | 20,49 % | referencia |
-| Tokens puntuados | 6.762 | no disponible |
-| Fallos definidos por el scorer | 0 % | no disponible |
+Resultados de variantes posteriores del mismo autor, no correspondientes a estos pesos:
 
-Los 6.762 tokens incluyen 5.805 consultas físicas y alias. En la cohorte de transferencia corregida de EvTTC (460 consultas elegibles de 508 candidatas fijas en 32 secuencias expuestas en desarrollo), la fusión original mejora el MAE agrupado (0,8130 s frente a 0,8513 s de RGB) y el error p95, mientras que RGB obtiene mejor mediana y mejor error relativo; los intervalos de confianza pareados a nivel de secuencia incluyen el cero. Estos datos de transferencia y la evaluación de adaptación separada de 434 consultas tienen denominadores y protocolos distintos.
+| Envio | Fecha | Overall MiD | Bandas crucial/small/large/negative |
+|---|---|---|---|
+| Geometria RGB + geometria (sin eventos) | 18 nov 2026 | 23,47 | 24,37 / 23,95 / 22,89 / 18,13 |
+| Solo cajas (600 ms de historia) | 21 nov 2026 | 27,97563 | 26,38540 / 28,00007 / 32,93790 / 30,89121 |
+
+El envío original quedó primero de tres entradas en el leaderboard archivado del 28 de octubre de 2026. El autor advierte que no se reclama el rango actual ni una evaluación nueva de esta release.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio es de 0,1 GB, lo que sugiere un modelo ligero.
-- GPU recomendadas: no se especifican modelos concretos; se indica compatibilidad con CUDA usando PyTorch 2.10.0 y torchvision 0.25.0.
-- CPU: es el dispositivo por defecto; existe una instalación CPU-only documentada con `requirements-cpu-tested.txt` (versiones probadas en Windows con Python 3.12).
-- Despliegue: carga mediante `predict.py` con el grafo PyTorch custom del repositorio; no es compatible con `transformers.AutoModel`, vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia: la reproducción temporizada publicada midió 29,14 ms p95 sobre 250 actualizaciones, por encima de un presupuesto de 20 ms; ese experimento no demuestra operación sostenida de sensor a salida a 50 Hz.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,1 GB, pero no se declara el tamaño de los backbones ni el pico de memoria en ejecución.
+- GPU recomendadas: no disponible. El modelo requiere PyTorch y código personalizado (custom-code), pero la model card no especifica GPU objetivo ni requisitos mínimos.
+- Compatibilidad con GPU de consumo: no confirmada. Dado el tamaño del repo (0,1 GB), es plausible que quepa en GPU de consumo, pero no hay datos publicados que lo verifiquen.
+- Opciones de despliegue: PyTorch con el código del repositorio GitHub (Kripta-Studios/phase-ttc). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de percepción.
+- Latencia y throughput: no disponibles. La ventana causal de 650 ms condiciona la latencia mínima de decisión, pero no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parametros | Contexto / ventana | Rendimiento (Overall MiD) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| PHASE-TTC | Fusion causal event + RGB con cabeza de fase | no disponible (cabeza de 1.955) | 650 ms causales | 35,80145 (GarlTTC Test, archivado) | MIT | Hugging Face |
-| Garl-TTC | TTC desde eventos/RGB | no disponible | no disponible | 45,03 (GarlTTC Test, archivado) | no disponible | no disponible |
-| PHASE-TTC-Adapt | PHASE-TTC + router de calidad geométrica entrenado con EvTTC | no disponible | no disponible | no disponible (no asociado a la puntuación oficial) | MIT (según repositorio del autor) | Hugging Face |
+| Modelo | Parametros | Contexto temporal | Overall MiD (GarlTTC Test) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PHASE-TTC (estos pesos) | No disponible (cabeza de 1.955) | Hasta 650 ms causales | 35,80145 | MIT | Hugging Face + GitHub |
+| Garl-TTC (referencia del benchmark) | No disponible | Dos observaciones separadas 0,1 s | 45,03 | No disponible | Referencia de los organizadores |
+| PHASE-TTC-Adapt | No disponible | No disponible | No disponible | No disponible | Hugging Face (repo separado) |
 
-Solo se dispone de datos comparativos para Garl-TTC y la variante Adapt; no se han encontrado en la información proporcionada otras alternativas con especificaciones verificables.
+La comparación con Garl-TTC no es de igualdad de condiciones: PHASE-TTC usa hasta 650 ms de historia causal y las regiones de objeto suministradas por el benchmark, mientras que Garl-TTC usa dos observaciones separadas 0,1 s. El propio autor señala que los controles emparejados no atribuyen la mejora a la fusión evento-RGB.
 
 ## Limitaciones y advertencias
 
-- Requiere observaciones event/RGB sincronizadas y calibradas, además de regiones de objeto suministradas externamente; un detector autónomo es un componente separado que no se incluye.
-- Proporciona TTC firmado y diagnósticos, pero no probabilidades de colisión calibradas ni intervalos de incertidumbre.
-- La latencia medida (29,14 ms p95 sobre 250 actualizaciones) supera el presupuesto de 20 ms y no demuestra operación sostenida a 50 Hz de sensor a salida.
-- En la cohorte de transferencia de EvTTC, la fusión mejora el MAE agrupado y el p95, pero RGB obtiene mejor mediana y error relativo; los intervalos de confianza pareados incluyen el cero, por lo que la ventaja no es concluyente a nivel de secuencia.
-- Los resultados del leaderboard son archivados (28 de octubre de 2026) y no constituyen una reevaluación de esta release ni una afirmación sobre el leaderboard actual.
-- Una tasa de fallos del 0 % en un benchmark no implica certificación de seguridad ni garantía de despliegue.
-- Los identificadores y sellos históricos conservan sus bytes originales; sus rutas o estados antiguos describen su creación, no el estado actual de la release.
-- No se detallan sesgos conocidos ni riesgos de alucinación en el sentido lingüístico; al ser un modelo de percepción, el riesgo principal es el error de estimación en condiciones de sensor no cubiertas por el entrenamiento.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni certificación de seguridad.
+- El autor documenta que los controles emparejados del paper no muestran beneficio del acceso a eventos ni de la parametrización de fase; la ventaja frente a Garl-TTC no se atribuye a la fusión evento-RGB.
+- Las variantes posteriores sin eventos (23,47) y solo con cajas (27,98) superan ampliamente a estos pesos (35,80), lo que indica que la mayor parte de la precisión del benchmark proviene del historial de regiones suministradas.
+- La reproducibilidad extremo a extremo no está demostrada: el replay de medios acotado falla las puertas de paridad (0/12 en endpoint a 1e-6, 5/12 en geometría-TTC a 1e-4 s), con deriva mediana/máxima de 1,893e-4/8,430e-4 s.
+- Los seeds 13 y 21 muestran colas inestables al reajustar la cabeza de geometría; solo el seed 7 reproduce todas las predicciones físicas.
+- El resultado de 35,80145 corresponde a un leaderboard archivado del 28 de octubre de 2026; no se reclama el rango actual ni una evaluación nueva de esta release.
+- Depende de las regiones de objeto suministradas por el benchmark; su comportamiento fuera de ese protocolo no está caracterizado.
+- El modelo solo procesa datos de percepción (eventos y RGB); no soporta texto, tool calling ni agentes.
+- No se publican datos de sesgo, alucinación ni robustez fuera del benchmark; al ser un modelo de percepción, los riesgos relevantes son de dominio (iluminación, oclusión, distribución de escenas) y no están cuantificados.
+- Licencia MIT: permite uso comercial, pero el código es personalizado (custom-code) y el autor no ofrece garantías de soporte ni mantenimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AlvaroSchwiedop/PHASE-TTC
+- Hugging Face: https://huggingface.co/AlvaroSchwiedop/PHASE-TTC
 - Variante Adapt: https://huggingface.co/AlvaroSchwiedop/PHASE-TTC-Adapt
 - Paper y lector interactivo: https://schwiedop.com/papers/phase-ttc/
-- Página del proyecto: https://schwiedop.com/PHASE-TTC/
+- Proyecto: https://schwiedop.com/PHASE-TTC/
 - Código: https://github.com/Kripta-Studios/phase-ttc
-- Leaderboard oficial (Codabench): https://www.codabench.org/competitions/17289/#/results-tab
-- Demo con ejemplos grabados (Space): https://huggingface.co/spaces/AlvaroSchwiedop/PHASE-TTC
-- Descarga del benchmark EvTTC: https://nail-hnu.github.io/EvTTC/download/download/
+- Leaderboard oficial (CodaBench): https://www.codabench.org/competitions/17289/#/results-tab
+- Demo con ejemplos grabados: https://huggingface.co/spaces/AlvaroSchwiedop/PHASE-TTC
+- Evidencia archivada del envío del 18 de noviembre: https://github.com/Kripta-Studios/phase-ttc/tree/90040a1b1de5f76d26bdc2c2491ff013d4a2ea1c/docs/sota_20261118
+- Registro del envío del 21 de noviembre: https://github.com/Kripta-Studios/phase-ttc/tree/8fa8dda64bcdf846331191eb4ad4c8171b979699/docs/sota_20261118

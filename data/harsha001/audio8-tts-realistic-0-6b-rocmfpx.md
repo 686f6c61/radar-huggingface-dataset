@@ -2,96 +2,100 @@
 
 ## Resumen
 
-Audio8-TTS-Realistic-0.6b-ROCmFPX es una distribucion en formato GGUF del modelo de sintesis de voz Edge0/Audio8-TTS-Realistic-0.6b, publicada por el usuario Harsha001 y empaquetada especificamente para ROCmFPX, un fork de llama.cpp orientado a GPUs AMD (en particular Strix Halo) con kernels propios. El modelo original es un TTS multilingue pequeno, con 497.473.504 parametros reales, que cubre 24 idiomas y se distribuye bajo licencia Apache 2.0.
+Audio8-TTS-Realistic-0.6b-ROCmFPX es una distribucion en formato GGUF del modelo de sintesis de voz Edge0/Audio8-TTS-Realistic-0.6b, publicada por el usuario Harsha001 para el fork ROCmFPX de llama.cpp. El modelo original es un sistema TTS multilingue de aproximadamente 0,5 mil millones de parametros (497.473.504 en safetensors) que convierte texto en audio a 44,1 kHz mediante un esquema de tokens de audio en dos etapas. Esta version empaqueta los pesos en cuantizaciones de 8, 6 y 4 bits junto con un fichero mmproj que contiene el predictor de codigos y el decodificador de audio.
 
-La relevancia de esta publicacion es de infraestructura mas que de modelado: permite ejecutar un TTS multilingue en C++ nativo sobre ggml, sin Python ni PyTorch, en CPU, Vulkan (AMD Strix Halo y otras GPUs) y CUDA. El repositorio incluye cuantizaciones de 8, 6 y 4 bits del modelo de texto, mas un fichero mmproj en BF16 que contiene el code predictor y el decodificador de audio, necesario en todos los casos.
+La relevancia de esta publicacion es de infraestructura: permite ejecutar un modelo TTS sin Python ni PyTorch, usando un runtime nativo en C++ sobre ggml, con soporte para CPU, Vulkan (incluida la APU AMD Strix Halo) y CUDA. Esto reduce la barrera de despliegue en entornos sin stack de aprendizaje profundo y abre la puerta a inferencia local en hardware de consumo.
 
-La arquitectura se descompone en tres piezas: un modelo de texto tipo Qwen2 de 24 capas que predice el token de habla principal de cada frame (21,5 frames por segundo de audio), un code predictor de 4 capas que rellena los otros 9 codigos del frame y un decodificador de audio del codec arktts que genera la onda a 44,1 kHz. Una llamada produce como maximo unos 47 segundos de audio (1024 frames).
+No obstante, el autor ha anunciado que los ficheros de pesos se eliminaran en las proximas semanas (aviso del 13 de diciembre de 2026), dejando el repositorio unicamente como documentacion. Quien necesite los pesos debe descargarlos antes de esa fecha. El modelo esta bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline TTS en tres etapas: modelo de texto tipo Qwen2 (24 capas) + code predictor (4 capas) + decodificador de audio arktts |
-| Parametros totales | 497.473.504 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_0 (variante ROCmFP4 para Strix Halo); mmproj en BF16 |
+| Arquitectura | Transformer tipo Qwen2 (24 capas) para el modelo de texto, mas predictor de codigos (4 capas) y decodificador de audio arktts, ambos en el fichero mmproj |
+| Parametros totales | 497.473.504 (modelo de texto, safetensors); el predictor y el decodificador se distribuyen aparte en mmproj BF16 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 ROCmFPX (0,52 GB), Q6_K ROCmFPX (0,45 GB, recomendada), Q4_0 ROCmFP4 STRIX (0,35 GB, para Strix Halo); mmproj en BF16 (0,58 GB) |
 | Idiomas soportados | zh, en, ja, ko, de, fr, es, it, ru, ar, fi, hi, id, ms, nl, no, pl, pt, sv, th, tr, vi, yue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp / ROCmFPX) |
+| Formato de pesos | GGUF (llama.cpp / ROCmFPX); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de tokenizacion acustica por frames: el modelo de texto, de tipo Qwen2 con 24 capas y exportado como GGUF estandar de llama, lee el texto de entrada y elige el token de habla principal de cada frame de audio a una tasa de 21,5 frames por segundo. Un code predictor de 4 capas, incluido en el fichero mmproj, completa los 9 codigos restantes de cada frame, y el decodificador de audio del codec arktts convierte los 10 codigos por frame en audio PCM a 44,1 kHz.
+El sistema se compone de tres modulos. El modelo de texto, con arquitectura tipo Qwen2 de 24 capas y empaquetado como GGUF de llama.cpp estandar, lee el texto de entrada y selecciona el token de voz principal de cada trama de audio, a una tasa de 21,5 tramas por segundo. Un predictor de codigos de 4 capas, incluido en el mmproj, completa los otros 9 codigos de cada trama. Finalmente, un decodificador de audio basado en el codec arktts, tambien en el mmproj, transforma los 10 codigos por trama en audio PCM a 44,1 kHz.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus ni si se aplicaron etapas de RLHF o DPO. El muestreo replica la configuracion de la referencia: top-k 50, top-p 0,9, temperatura 0,7 y una regla RAS contra repeticiones. La innovacion practica de esta publicacion es el runtime: kernels ROCmFPX con escalas por tensor, ejecucion nativa en C++ sobre ggml y soporte de Vulkan y CUDA sin dependencias de Python.
+La decodificacion sigue los ajustes de muestreo de la referencia: top-k 50, top-p 0,9, temperatura 0,7 y una regla RAS contra repeticiones. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. La innovacion tecnica de esta distribucion es el formato ROCmFPX, que incorpora escalas por tensor y kernels especificos para AMD, y la verificacion por teacher forcing frente a la referencia en PyTorch: el fichero Q6_K ROCmFPX alcanza un coseno de logits de texto de 0,99949 y coincide en 105 de 114 selecciones semanticas principales.
 
 ## Capacidades
 
-- Sintesis de voz multilingue en 24 idiomas, incluyendo espanol, ingles, chino, japones, coreano, aleman, frances, italiano, ruso, arabe, hindi, portugues y yue.
-- Generacion de audio de hasta aproximadamente 47 segundos por llamada (1024 frames).
-- Reproducibilidad mediante semilla: la misma semilla produce el mismo audio.
-- Seleccion automatica del idioma segun el texto de entrada, sin conmutador explicito de idioma.
-- Ejecucion en CPU, Vulkan y CUDA mediante el runtime ROCmFPX.
-- No soporta clonacion de voz a partir de una grabacion de referencia en este runtime; el modelo habla con su propia voz.
+- Sintesis de voz a partir de texto en 24 idiomas, incluidos chino, ingles, japones, coreano, aleman, frances, espanol, italiano, ruso, arabe, finlandes, hindi, indonesio, malayo, neerlandes, noruego, polaco, portugues, sueco, tailandes, turco, vietnamita y cantonés.
+- Generacion de audio a 44,1 kHz con una duracion maxima de aproximadamente 47 segundos por llamada (1024 tramas).
+- Reproducibilidad determinista mediante semilla: la misma semilla produce el mismo audio.
+- Deteccion automatica del idioma a partir del texto de entrada; no existe un parametro de cambio de idioma.
+- Ejecucion nativa en C++ sobre ggml, sin dependencias de Python ni PyTorch.
+- Compatibilidad con CPU, Vulkan (AMD Strix Halo y otras GPU) y CUDA.
+- No soporta clonacion de voz en este runtime: el modelo habla con su propia voz.
 - No dispone de tool calling, capacidades de agente ni vision.
 
 ## Casos de uso
 
-- Narracion de articulos y documentacion tecnica: el modelo convierte texto plano en audio a 44,1 kHz en una sola llamada de hasta 47 segundos, adecuado para fragmentos de parrafo en pipelines de publicacion.
-- Locucion de interfaces de accesibilidad: integracion en aplicaciones de escritorio o moviles que necesiten leer contenido en varios idiomas sin depender de servicios en la nube, gracias a la ejecucion local en C++.
-- Generacion de avisos y mensajes pregrabados: su naturaleza determinista con semilla fija permite producir el mismo audio en cada compilacion o despliegue, util para sistemas de megafonia o notificaciones verificables.
-- Doblaje de contenido corto: con 24 idiomas cubiertos y sin conmutador de idioma, se puede generar la misma frase en varios idiomas escribiendo el texto en cada uno.
-- Prototipado de asistentes de voz en hardware AMD: pensado para Strix Halo y otras GPUs mediante Vulkan, permite validar experiencias de voz en equipos sin GPU NVIDIA.
-- Pruebas de regresion de pipelines TTS: las cuantizaciones Q8_0, Q6_K y Q4_0 permiten comparar fidelidad frente a la referencia PyTorch con el mismo conjunto de codigos de entrada.
+- Narracion de articulos y documentacion tecnica: el modelo puede convertir texto largo en audio por fragmentos de hasta 47 segundos, encadenando llamadas sucesivas con la misma semilla para mantener consistencia de voz en ingles y otros idiomas europeos.
+- Accesibilidad para lectores de pantalla en aplicaciones de escritorio: al ejecutarse sobre CPU o Vulkan sin Python, puede integrarse en clientes nativos que necesiten sintesis local sin enviar texto a servicios en la nube.
+- Generacion de audiolibros en varios idiomas: la cobertura de 24 idiomas permite producir versiones localizadas de un mismo texto cambiando unicamente el idioma de la entrada.
+- Pruebas automatizadas de interfaces de voz: la reproducibilidad por semilla facilita la generacion de fixtures de audio estables para tests de regresion en pipelines de CI.
+- Prototipado en hardware AMD Strix Halo: la cuantizacion Q4_0 ROCmFP4 STRIX esta pensada especificamente para estas APU, lo que permite desplegar TTS en equipos compactos sin GPU dedicada.
+- Locucion para videos y podcasts de bajo volumen: la generacion local evita costes por caracter y permite iterar sobre el texto sin depender de APIs externas.
+- Educacion de idiomas: la sintesis multilingue con una sola voz permite generar ejemplos de pronunciacion en idiomas como finlandes, polaco o tailandes, aunque la calidad por idioma no esta verificada mas alla del ingles.
 
 ## Benchmarks y rendimiento
 
-La model card publica una comparacion por teacher forcing contra la referencia PyTorch con una frase de prueba en ingles de 113 frames. No se aportan resultados de benchmarks estandar de TTS como MOS, WER o SIM.
+El autor publica una comparacion por teacher forcing frente a la referencia en PyTorch (frase de prueba en ingles, 113 tramas). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un modelo TTS.
 
-| Modelo de texto (mmproj BF16) | Coseno de logits de texto | Aciertos del token semantico | Aciertos del code predictor |
+| Modelo de texto (mmproj BF16) | Coseno de logits de texto | Selecciones semanticas | Selecciones del predictor de codigos |
 |---|---|---|---|
 | F32 (mmproj F32) | 0,9999993 | 114 / 114 | 1010 / 1017 |
 | BF16 | 0,999997 | 114 / 114 | 1008 / 1017 |
 | Q8_0 | 0,99987 | 113 / 114 | 963 / 1017 |
-| Q6_K_ROCMFPX | 0,99949 | 105 / 114 | 930 / 1017 |
-| Q4_0_ROCMFP4_STRIX | 0,9952 | 93 / 114 | 720 / 1017 |
+| Q6_K ROCmFPX | 0,99949 | 105 / 114 | 930 / 1017 |
+| Q4_0 ROCmFP4 STRIX | 0,9952 | 93 / 114 | 720 / 1017 |
 
-El decodificador de audio alcanza un coseno de 0,9999998 frente a PyTorch. Whisper transcribe palabra por palabra la salida libre de todos los ficheros del repositorio en ingles (dos frases, varias semillas); otros idiomas no se probaron. La velocidad solo se midio en una CPU con carga, sin cifras publicadas de GPU.
+El decodificador de audio alcanza un coseno de 0,9999998 frente a PyTorch. Whisper transcribe palabra por palabra la salida libre de todos los ficheros del repositorio en ingles (dos frases, varias semillas). El resto de idiomas no se ha probado. No se han publicado cifras de latencia ni throughput en GPU; el autor solo midio velocidad en una CPU con carga.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo de texto ocupa entre 0,35 GB (Q4_0) y 0,52 GB (Q8_0); el mmproj BF16 anade 0,58 GB, por lo que el conjunto completo ronda 0,93-1,10 GB.
-- GPU recomendadas: AMD Strix Halo (objetivo principal de la variante ROCmFP4), otras GPUs AMD via Vulkan y GPUs NVIDIA via CUDA.
-- Cabe holgadamente en cualquier GPU de consumo con al menos 2 GB de memoria; tambien funciona en CPU.
-- Despliegue: binario `llama-tts` del fork ROCmFPX (commit `8a705e2f7` o posterior), compilado con `-DGGML_VULKAN=ON` para Vulkan. No es compatible con llama.cpp upstream sin los kernels ROCmFPX.
-- Latencia y throughput: no disponibles; el autor solo midio en una CPU con carga y solicita cifras de GPU a la comunidad.
+- VRAM estimada: inferior a 1,2 GB en total, sumando el modelo de texto (0,35-0,52 GB) y el mmproj BF16 (0,58 GB). Cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con soporte Vulkan o CUDA; el autor menciona explicitamente AMD Strix Halo para la variante Q4_0 ROCmFP4 STRIX. En el ecosistema NVIDIA, una RTX 3060 o superior es mas que suficiente.
+- CPU: viable en exclusiva, ya que el runtime es nativo en C++ sobre ggml; el autor solo ha medido velocidad en CPU con carga, sin cifras publicadas.
+- Opciones de despliegue: ROCmFPX (fork de llama.cpp) con el binario `llama-tts`; requiere el commit `8a705e2f7` o posterior. No se menciona soporte en vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles. El autor solicita cifras de la comunidad para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / runtime |
 |---|---|---|---|---|---|
-| Audio8-TTS-Realistic-0.6b-ROCmFPX | 497 M | no disponible | 24 | Apache 2.0 | GGUF |
-| Edge0/Audio8-TTS-Realistic-0.6b (original) | 497 M | no disponible | 24 | Apache 2.0 | safetensors / PyTorch |
-| Alternativas TTS pequenas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Audio8-TTS-Realistic-0.6b ROCmFPX (esta ficha) | ~0,5 B (texto) + predictor y decodificador | No disponible | 24 | Apache 2.0 | GGUF / llama.cpp-ROCmFPX |
+| Edge0/Audio8-TTS-Realistic-0.6b (original) | ~0,5 B | No disponible | 24 | Apache 2.0 | safetensors / PyTorch |
+| Kokoro TTS | ~0,08 B | No disponible | Limitado (principalmente ingles y algunos mas) | Apache 2.0 | ONNX / PyTorch |
+| XTTS-v2 (Coqui) | ~0,47 B | No disponible | 17 | Coqui Public Model License (no comercial) | PyTorch |
 
-No se dispone de datos de benchmarks comparativos con otros modelos TTS en la informacion proporcionada, por lo que no se puede establecer una comparacion de rendimiento objetiva.
+La comparativa con Kokoro y XTTS-v2 se ofrece como referencia de categoria; no se dispone de datos de benchmarks cruzados en la informacion proporcionada. La ventaja principal de esta distribucion frente a XTTS-v2 es la licencia Apache 2.0, que permite uso comercial, y la ejecucion sin Python.
 
 ## Limitaciones y advertencias
 
-- No soporta clonacion de voz en este runtime; la voz es fija y propia del modelo.
-- Limite de aproximadamente 47 segundos de audio por llamada (1024 frames); textos mas largos requieren fragmentacion.
-- Solo se ha validado la inteligibilidad de la salida en ingles; el resto de los 24 idiomas no se probo.
-- La cuantizacion Q4_0 reduce de forma notable la fidelidad del code predictor (720 / 1017 aciertos frente a 1008 / 1017 en BF16), lo que puede degradar la calidad acustica.
-- Requiere el fork ROCmFPX; los ficheros no cargan en llama.cpp upstream ni en otras herramientas GGUF estandar.
-- Riesgo de artefactos y repeticiones en la sintesis, mitigado parcialmente por la regla RAS pero no eliminado.
-- No se han publicado mediciones de latencia ni throughput en GPU.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del codec arktts por separado.
+- Los ficheros de pesos se eliminaran en una o dos semanas segun el aviso del 13 de diciembre de 2026; el repositorio quedara solo como documentacion.
+- La clonacion de voz no esta soportada en este runtime; el modelo usa una voz fija.
+- La duracion maxima por llamada es de aproximadamente 47 segundos de audio; textos mas largos requieren fragmentacion manual.
+- La verificacion de calidad se limita al ingles; el resto de los 24 idiomas no se ha probado y puede presentar artefactos o pronunciacion incorrecta.
+- La cuantizacion Q4_0 ROCmFP4 STRIX degrada notablemente la fidelidad (93/114 selecciones semanticas frente a 114/114 en F32), por lo que no es recomendable para produccion si la calidad es prioritaria.
+- Riesgo de alucinacion acustica: como todo modelo generativo de audio, puede producir ruidos, repeticiones o palabras inexistentes, mitigado parcialmente por la regla RAS.
+- Requiere un fork especifico de llama.cpp (ROCmFPX) y un commit minimo; no es compatible con llama.cpp upstream ni con Ollama sin adaptacion.
+- No se han publicado datos sobre sesgos de voz, acento o genero; la unica voz disponible puede no ser adecuada para todos los contextos.
+- El autor no ha medido latencia ni throughput en GPU, por lo que el rendimiento en produccion es desconocido.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/Audio8-TTS-Realistic-0.6b-ROCmFPX
 - Modelo base: https://huggingface.co/Edge0/Audio8-TTS-Realistic-0.6b
 - Runtime ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- llama.cpp (upstream): https://github.com/ggml-org/llama.cpp

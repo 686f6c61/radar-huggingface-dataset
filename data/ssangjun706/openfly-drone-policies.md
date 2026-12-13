@@ -2,84 +2,90 @@
 
 ## Resumen
 
-`openfly-drone-policies` es una colección de checkpoints de políticas de navegación aérea publicada por el usuario ssangjun706 en Hugging Face. No se trata de un modelo de lenguaje al uso, sino de un conjunto de pesos de robótica derivados de dos backends distintos: pi0.5 (del proyecto OpenPI) y GR00T N1.7 (de NVIDIA), ambos ajustados finos (*fine-tuned*) sobre el split de entrenamiento del conjunto OpenFly de navegación visual-lenguaje aérea (aerial VLN). El repositorio actúa como un catálogo de políticas empaquetadas en bundles autocontenidos por experimento.
+OpenFly drone policies es una coleccion de checkpoints de politicas de navegacion aerea entrenadas por el usuario de Hugging Face ssangjun706 a partir de dos backends distintos: pi0.5, del proyecto OpenPI, y GR00T N1.7, de NVIDIA. Ambos se han ajustado (fine-tuning) sobre el split de entrenamiento de OpenFly, un conjunto de datos de navegacion visual-lenguaje (VLN) para drones. El repositorio no contiene un modelo unico, sino varios bundles organizados por backend y experimento, cada uno con un fichero `drone_bundle.json` que describe el contrato de acciones, el commit del codigo de entrenamiento y el SHA-256 de cada fichero.
 
-Cada carpeta `<backend>/<experiment>/` es un paquete autodescriptivo: un fichero `drone_bundle.json` declara el contrato de acciones, el commit del código de entrenamiento y el SHA-256 de cada fichero, lo que facilita la reproducibilidad y la auditoría de los artefactos. La revisión exacta evaluada para cada bundle se registra en el `configs/model_registry.json` del repositorio de código asociado (github.com/ssangjun706/Drone).
+El objetivo es resolver tareas de navegacion aerea guiada por instrucciones en lenguaje natural: el agente recibe observaciones visuales y una orden textual y emite comandos de control de vuelo. Se trata, por tanto, de un modelo de robotica vision-lenguaje-accion (VLA) orientado a investigacion, no de un modelo de lenguaje generalista. El repositorio ocupa 34,4 GB en formato safetensors y se publico en noviembre de 2026.
 
-El interés del artefacto es acotado pero específico: sirve como referencia para investigadores que trabajan en navegación de drones guiada por instrucciones en lenguaje natural y quieren comparar o reutilizar políticas basadas en modelos fundacionales de robótica (pi0.5, GR00T N1.7). El autor advierte explícitamente de que son checkpoints de investigación y no software de vuelo. El repositorio ocupa 12,4 GB y no registra descargas ni *likes* en el momento de la consulta.
+La relevancia actual reside en que combina dos stacks VLA de referencia (OpenPI y GR00T) sobre un mismo benchmark aereo, lo que permite comparar directamente ambas aproximaciones bajo un contrato de acciones comun. No obstante, el autor advierte explicitamente de que son checkpoints de investigacion y no software de vuelo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Políticas de robótica derivadas de pi0.5 (OpenPI) y GR00T N1.7 (NVIDIA); arquitectura interna de cada backend no detallada en la información disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Politicas VLA (vision-lenguaje-accion) sobre backends pi0.5 (OpenPI) y GR00T N1.7 (NVIDIA) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (los pesos upstream conservan sus propios términos: Gemma para OpenPI pi0.5, NVIDIA GR00T N1.7 y Cosmos-Reason2) |
-| Formato de pesos | no disponible (bundles con `drone_bundle.json` y verificación SHA-256 por fichero) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar declarada) |
+| Idiomas soportados | no disponible (las instrucciones de navegacion dependen del dataset OpenFly) |
+| Licencia | other (terminos upstream: Gemma para pi0.5, NVIDIA para GR00T N1.7 y Cosmos-Reason2) |
+| Formato de pesos | safetensors, empaquetados en bundles por `<backend>/<experiment>/` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna de los backends; se limita a indicar que se trata de políticas pi0.5 (OpenPI) y GR00T N1.7 (NVIDIA) sometidas a *fine-tuning* sobre el split de entrenamiento de OpenFly, un conjunto de navegación visual-lenguaje aérea. No se especifican el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineamiento.
+Cada bundle es un checkpoint de una politica VLA construida sobre un backbone distinto. El primero es pi0.5, del proyecto OpenPI, que hereda pesos base con terminos de licencia Gemma. El segundo es GR00T N1.7, de NVIDIA, cuyo ecosistema incluye el modelo Cosmos-Reason2 con su propia licencia. Ambos backends procesan observaciones visuales junto con instrucciones en lenguaje natural y producen acciones de control; el contrato exacto de acciones se documenta en el `drone_bundle.json` de cada experimento.
 
-La innovación técnica destacable no está en el modelo en sí, sino en el formato de empaquetado: cada bundle incluye un `drone_bundle.json` que describe el contrato de acciones (el espacio de acciones que la política emite), el commit del código de entrenamiento y el hash SHA-256 de cada fichero. Esto permite verificar la integridad de los artefactos y rastrear exactamente qué revisión se evaluó, algo poco habitual en repositorios de políticas de robótica.
+El ajuste se realiza sobre el split de entrenamiento de OpenFly, un dataset de navegacion aerea VLN. El repositorio de codigo asociado (github.com/ssangjun706/Drone) contiene el pipeline de entrenamiento, y la revision exacta evaluada para cada bundle queda registrada en `configs/model_registry.json` de ese repositorio. No se especifican en la informacion disponible el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La trazabilidad es un punto destacado: cada fichero lleva su hash SHA-256 y se referencia el commit de codigo de entrenamiento, lo que facilita la reproducibilidad.
 
 ## Capacidades
 
-- Navegación aérea guiada por visión y lenguaje (aerial VLN): las políticas están entrenadas para producir acciones de control de dron a partir de observaciones visuales e instrucciones en lenguaje natural.
-- Emisión de acciones motrices según el contrato de acciones declarado en cada bundle.
-- Dos familias de políticas alternativas (pi0.5 y GR00T N1.7) para el mismo dominio, lo que permite comparación entre backends.
-- Verificación de integridad de artefactos mediante hashes SHA-256 por fichero.
-- No se documentan capacidades de *tool calling*, agentes multi-paso, multilingüismo ni modos de razonamiento explícito; son políticas de control, no asistentes conversacionales.
+- Navegacion visual-lenguaje: genera comandos de control de vuelo a partir de imagenes y una instruccion textual.
+- Control de drones en entornos aereos simulados o experimentales, segun el contrato de acciones definido en cada bundle.
+- Procesamiento multimodal: combina entrada visual con lenguaje natural.
+- Dos variantes de politica comparables bajo un mismo contrato de acciones (pi0.5 y GR00T N1.7).
+- Trazabilidad de artefactos mediante hashes SHA-256 y registro de revisiones.
+- Soporte de tool calling: no disponible.
+- Capacidades de agente multi-paso general: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision general o audio: no disponible mas alla de la percepcion visual propia de la politica.
 
 ## Casos de uso
 
-- Investigación en navegación aérea visual-lenguaje: usar los checkpoints como línea base reproducible para comparar nuevas políticas sobre el split de OpenFly, apoyándose en el registro de revisiones del `model_registry.json`.
-- Reproducción de experimentos: el `drone_bundle.json` con el commit de entrenamiento y los hashes permite reconstruir exactamente el artefacto evaluado en un paper o informe interno.
-- Evaluación comparativa de backends fundacionales de robótica: confrontar pi0.5 frente a GR00T N1.7 en la misma tarea de navegación de dron bajo idéntico protocolo.
-- Estudio de *fine-tuning* de modelos fundacionales en dominios de control: analizar cómo se transfieren representaciones de modelos generalistas a un dominio tan específico como el vuelo.
-- Docencia y formación en robótica: servir de ejemplo práctico de empaquetado reproducible de políticas y de contratos de acciones en pipelines de investigación.
-- Punto de partida para desarrollo posterior: reutilizar los pesos como inicialización para nuevas campañas de ajuste fino en simulación, siempre respetando los términos upstream.
+- Investigacion en navegacion aerea VLN: usar los bundles como linea base reproducible sobre OpenFly para comparar pi0.5 frente a GR00T N1.7 en tareas de seguimiento de instrucciones.
+- Evaluacion comparativa de backends VLA: al compartir contrato de acciones, permiten medir diferencias de rendimiento entre dos stacks sin reescribir el entorno de simulacion.
+- Desarrollo de agentes aereos en simulador: integrar la politica en un simulador de drones para probar instrucciones como "vuela hacia el edificio rojo" y registrar trayectorias.
+- Reproduccion de experimentos: gracias al `drone_bundle.json` y al registro de revisiones, un equipo puede reconstruir exactamente el checkpoint evaluado en un articulo o informe interno.
+- Generacion de datos sinteticos de navegacion: ejecutar la politica en entornos simulados para producir trayectorias etiquetadas que alimenten otros modelos.
+- Prototipado de interfaces lenguaje-accion: servir de banco de pruebas para disenar el contrato de acciones y el pipeline de percepcion antes de entrenar politicas propias.
+- Auditoria de artefactos: verificar la integridad de los pesos mediante los SHA-256 publicados antes de desplegarlos en un entorno de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (12,4 GB) incluye varios bundles, no un único conjunto de pesos.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño de cada política individual.
-- Opciones de despliegue: no se documentan en la model card; el despliegue depende del stack de OpenPI y de NVIDIA GR00T N1.7, no de runtimes de LLM convencionales como vLLM, llama.cpp u Ollama.
+- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 34,4 GB, pero incluye varios bundles y no se detalla el tamano de cada checkpoint individual.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del repositorio, es previsible que se requieran GPUs de datacenter (A100, H100) para cargar los checkpoints completos, pero no hay confirmacion.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan en la model card. Al ser politicas de robotica con contrato de acciones propio, el despliegue depende del codigo de github.com/ssangjun706/Drone y del simulador o entorno de vuelo utilizado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dominio | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| openfly-drone-policies | Políticas de navegación (pi0.5, GR00T N1.7) | Aerial VLN | no disponible | other | Hugging Face, 0 descargas |
-| OpenPI pi0.5 (base) | Política fundacional de robótica | Robótica general | no disponible | Términos Gemma | Upstream público |
-| NVIDIA GR00T N1.7 (base) | Política fundacional de robótica | Robótica humanoide/general | no disponible | Términos NVIDIA | Upstream público |
+| OpenFly drone policies (pi0.5) | no disponible | no disponible | Navegacion aerea VLN | other (terminos Gemma) | Hugging Face |
+| OpenFly drone policies (GR00T N1.7) | no disponible | no disponible | Navegacion aerea VLN | other (terminos NVIDIA) | Hugging Face |
+| OpenPI pi0.5 (base) | no disponible | no disponible | Politica VLA generalista | terminos Gemma | Upstream OpenPI |
+| NVIDIA GR00T N1.7 (base) | no disponible | no disponible | Politica VLA para robotica | terminos NVIDIA | Upstream NVIDIA |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa se limita a los propios backends upstream, ya que la informacion disponible no incluye otros modelos de navegacion aerea VLN con los que contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que son checkpoints de investigación y no software de vuelo; no deben usarse en operaciones reales sin validación adicional.
-- La licencia es "other" y los pesos upstream conservan sus propios términos (Gemma para OpenPI pi0.5, NVIDIA GR00T N1.7 y Cosmos-Reason2), lo que impone restricciones adicionales para uso comercial que deben revisarse caso por caso.
-- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de distribución; al ser políticas de control, el riesgo se manifiesta como acciones incorrectas, no como texto erróneo.
-- No hay información sobre idiomas soportados ni sobre robustez ante instrucciones en distintos idiomas.
-- El repositorio no registra descargas ni *likes*, por lo que no hay evidencia de validación por parte de la comunidad.
-- El tamaño del repositorio (12,4 GB) y la ausencia de especificaciones de cuantización dificultan planificar el despliegue en hardware concreto.
-- No se especifica el número de parámetros ni el contexto de cada política, lo que impide estimar requisitos de memoria con precisión.
+- Checkpoints de investigacion: el autor indica explicitamente que no son software de vuelo y no deben usarse para controlar drones reales sin validacion adicional.
+- Licencia "other" con terminos upstream solapados: pi0.5 arrastra terminos Gemma y GR00T N1.7 los de NVIDIA y Cosmos-Reason2. El uso comercial requiere revisar cada licencia por separado.
+- Sin datos de benchmarks: no hay evidencia publicada de rendimiento que permita estimar la calidad de las politicas.
+- Idiomas no declarados: no se especifica en que idioma estan las instrucciones de navegacion del dataset OpenFly.
+- Ausencia de informacion sobre sesgos, alucinacion y robustez en entornos no vistos.
+- El repositorio agrupa varios bundles; es necesario identificar el experimento concreto y su revision registrada antes de evaluar o desplegar.
+- Sin documentacion de cuantizacion ni de requisitos de hardware, lo que dificulta planificar el despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ssangjun706/openfly-drone-policies
-- Repositorio de código asociado: https://github.com/ssangjun706/Drone
-- OpenPI (proyecto upstream de pi0.5): no disponible en la información proporcionada
-- NVIDIA GR00T N1.7: no disponible en la información proporcionada
-- Conjunto OpenFly: no disponible en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/ssangjun706/openfly-drone-policies
+- Codigo de entrenamiento y registro de revisiones: https://github.com/ssangjun706/Drone
+- OpenPI (backend pi0.5): no disponible en la informacion proporcionada
+- NVIDIA GR00T N1.7 (backend): no disponible en la informacion proporcionada
+- Dataset OpenFly: no disponible en la informacion proporcionada

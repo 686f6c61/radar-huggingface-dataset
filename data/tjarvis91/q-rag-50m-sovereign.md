@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Q-RAG-50M-Sovereign es un checkpoint de investigación de 50 millones de parámetros publicado por el desarrollador independiente tjarvis91 (J.E. Herizon LLC, que opera como JE Horizon). Se trata de un ajuste fino del modelo base tjarvis91/qovaryx-50m-scratch-base, un decoder transformer entrenado desde cero, y su tarea declarada es la clasificación binaria de relevancia sobre un par `(query, passage)` proporcionado por el usuario: el modelo emite un token de relevancia `1` o `0`.
+Q-RAG-50M-Sovereign es un checkpoint de decoder de 50 millones de parametros desarrollado por Thomas D. Jarvis (JE Horizon LLC) y publicado bajo el identificador histórico `tjarvis91/Q-RAG-50M-Sovereign`. A pesar de estar etiquetado con el pipeline `text-generation`, su funcion real es la clasificacion binaria de relevancia sobre pares `(query, passage)`: dado un par de textos formateado igual que en el entrenamiento, el modelo emite un token binario (`1` o `0`) que indica si el pasaje es relevante para la consulta. Se trata de un fine-tune del checkpoint base `tjarvis91/qovaryx-50m-scratch-base`, entrenado desde cero sobre una arquitectura decoder propia de la familia Qovaryx.
 
-El modelo no es un motor de recuperación ni de indexación. No indexa ficheros, no recorre sistemas de archivos, no recupera pasajes candidatos, no verifica rutas y no sintetiza respuestas citadas. Su utilidad práctica se limita a actuar como clasificador o reranker ligero dentro de un pipeline RAG ya existente, siempre que la entrada se formatee exactamente igual que en los prompts de entrenamiento.
+El modelo es relevante como pieza de investigacion en el ambito del reranking ligero para RAG (Retrieval-Augmented Generation) ejecutable en CPU. Su interes practico radica en el coste: 50M de parametros y un peso de repositorio de 0,4 GB permiten inferencia en CPU sin GPU, con una latencia registrada de 167,86 ms por par en el slice de evaluacion publicado. El autor lo presenta explicitamente como un archivo de investigacion exploratoria, no como un motor de retrieval completo ni como parte de ningun producto en produccion.
 
-El repositorio se presenta explícitamente como un archivo de investigación exploratoria (estado de diciembre de 2026) y no forma parte de ningún instalador de la Microsoft Store. El autor advierte además de una posible confusión de nombre: la aplicación Qovaryx 3.1.22.0 distribuida en la Microsoft Store es un rebalanceador determinista de carteras de ETF sin IA, sin relación con este checkpoint. La relevancia que clasifica este modelo no guarda ninguna relación con señales de mercado ni con rendimiento de trading.
+La model card insiste en delimitar el alcance: el checkpoint no indexa ficheros, no recorre sistemas de archivos, no recupera pasajes candidatos ni sintetiza respuestas citadas. Clasifica relevancia binaria y nada mas. Esta advertencia es importante porque el nombre "Q-RAG" y la etiqueta `text-generation` pueden inducir a error sobre sus capacidades reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder transformer (clase `FinanceDecoder` del paquete `bleeding_edge.model.decoder`) |
-| Parametros totales | 50 millones (aproximado, segun el nombre del modelo) |
+| Arquitectura | Decoder transformer propio (familia Qovaryx, clase `FinanceDecoder`) |
+| Parametros totales | 50M (aproximado, segun nombre del checkpoint) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en `pytorch_model.pt`; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 (segun metadatos del repositorio; no certifica los terminos de redistribucion de los datasets de benchmark de terceros) |
-| Formato de pesos | `pytorch_model.pt` (PyTorch), mas `config.json` y `tokenizer.json` |
-| Tamano del repositorio | 0,4 GB |
-| Tarea (pipeline) | text-generation (declarado), uso real: clasificacion binaria de relevancia / reranking |
-| Modelo base | tjarvis91/qovaryx-50m-scratch-base (relacion: finetune) |
+| Tipos de cuantizacion | no disponible (pesos en `pytorch_model.pt`, sin variantes GGUF publicadas) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (`pytorch_model.pt`), `config.json`, `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el checkpoint como un decoder transformer de 50M de parámetros, derivado por ajuste fino del modelo base qovaryx-50m-scratch-base, que fue entrenado desde cero. La carga requiere el paquete Python privado `bleeding_edge.model.decoder`, que expone las clases `FinanceDecoder` y `DecoderConfig`; este paquete no se distribuye en el repositorio ni en el binario compilado Q-Office, por lo que el checkpoint no es un modelo `AutoModel` autónomo y no puede cargarse con la API estándar de Transformers sin ese código.
+El checkpoint es un fine-tune de `tjarvis91/qovaryx-50m-scratch-base`, un decoder de 50M de parametros entrenado desde cero (scratch) por el mismo autor. La carga requiere el paquete Python privado `bleeding_edge.model.decoder`, que expone las clases `FinanceDecoder` y `DecoderConfig`; no es un checkpoint compatible con `AutoModel` de Hugging Face Transformers ni esta incluido en el repositorio. Esta dependencia privada limita seriamente la reproducibilidad y la portabilidad del modelo fuera del entorno del autor.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card describe el ajuste como una especialización para clasificación binaria de relevancia sobre pares `(query, passage)` con un formato de prompt concreto, pero no se documentan innovaciones técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas. Los artefactos incluyen `pytorch_model.pt`, `config.json`, `tokenizer.json` y varios informes JSON de evaluación.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por preferencias. La tarea de fine-tune es clasificacion binaria de relevancia, con formato de prompt identico al de entrenamiento y una regla fija de siguiente token para la decision (`1` o `0`). No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o arquitecturas hibridas.
 
 ## Capacidades
 
-- Clasificación binaria de relevancia: dado un par `(query, passage)` formateado como en entrenamiento, predice un token de relevancia `1` (relevante) o `0` (no relevante).
-- Reranking ligero: puede reordenar un conjunto de pasajes candidatos ya recuperados por otro sistema, puntuando cada par de forma independiente.
-- Generación de texto en sentido estricto: el pipeline declarado es text-generation, pero la salida útil documentada es el token binario de relevancia, no texto libre.
-- Idioma: únicamente inglés.
+- Clasificacion binaria de relevancia sobre pares `(query, passage)` en ingles, devolviendo un token `1` (relevante) o `0` (no relevante).
+- Reranking de pasajes candidatos en pipelines de RAG, siempre que el sistema externo aporte los candidatos.
+- Inferencia en CPU sin GPU, gracias a su tamano de 50M de parametros.
+- Generacion de texto: la etiqueta de pipeline es `text-generation`, pero la model card no documenta capacidades generativas mas alla de la emision del token binario.
 - Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (solo inglés).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Capacidades multilingues: no; solo ingles.
+- Capacidades especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras una recuperación inicial con un modelo de embeddings, usar Q-RAG-50M-Sovereign para puntuar y reordenar los pasajes candidatos antes de pasarlos al generador, aprovechando su tamaño reducido para filtrar ruido en la fase de recuperación.
-- Filtrado de candidatos en búsqueda documental: clasificar pares `(consulta, fragmento)` como relevantes o no relevantes para descartar resultados espurios antes de un paso de síntesis más costoso.
-- Evaluación de calidad de recuperación: usar el clasificador como juez binario en conjuntos de prueba internos para medir si los pasajes recuperados por distintos retrievers son efectivamente relevantes para la consulta.
-- Prototipado de investigación sobre reranking: al ser un checkpoint de 50M con licencia Apache-2.0, sirve como base para experimentos académicos sobre clasificación de relevancia sin incurrir en costes de modelos grandes.
-- Clasificación de pares en entornos con restricciones de cómputo: su tamaño permite ejecución en CPU (la model card reporta ~167,9 ms por fila en CPU para el slice de BEIR), lo que lo hace viable en despliegues sin GPU.
-- Componente de un sistema de preguntas y respuestas sobre corpus fijos: integrado como etapa de verificación de que el pasaje candidato responde realmente a la consulta antes de generar la respuesta final.
+- Reranking ligero en pipelines RAG con restricciones de CPU: el modelo puede recibir los pares `(query, pasaje)` recuperados por un retriever denso o disperso y emitir una puntuacion de relevancia binaria, filtrando candidatos antes de pasarlos a un LLM generador. Su coste de 167,86 ms por par en CPU lo hace viable en entornos sin GPU.
+- Filtrado de contexto en aplicaciones de busqueda documental: dado un conjunto de pasajes candidatos, descartar los no relevantes para reducir el contexto enviado al modelo generativo y bajar coste y latencia.
+- Investigacion academica sobre clasificacion de relevancia en BEIR: el checkpoint sirve como referencia reproducible (con las reservas de dependencia privada) para estudiar umbrales fijos y calibracion en tareas de passage ranking.
+- Prototipado de sistemas de QA extractivo sobre corpus pequenos: combinado con un retriever externo, el modelo filtra pasajes antes de que otro componente extraiga la respuesta.
+- Evaluacion comparativa de clasificadores de relevancia en CPU: util como baseline de bajo coste frente a embeddings como BGE-small-en-v1.5, que en el slice publicado obtuvo 93,2% frente al 89,6% del modelo.
+- Experimentos de destilacion o compresion: el checkpoint de 50M puede servir como estudiante en pipelines de destilacion desde rerankers de mayor tamano, o como referencia de rendimiento para modelos mas pequenos.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor, con intervalos de confianza exactos de Clopper-Pearson al 95 %:
-
-| Informe | Tamano de muestra y alcance | Resultado registrado | IC 95 % exacto | Caveat |
+| Benchmark | Muestra (n) | Resultado | IC 95% exacto (Clopper-Pearson) | Caveat |
 |---|---|---|---|---|
-| holdout_eval.json | n = 30 pares internos (exact_match) | 30/30 (1,000) | [0,884; 1,000] | Fixture interno de sanidad; ignorar `ci_lower: 1.0` del JSON bruto |
-| benchmark_beir.json | n = 250 filas de nfcorpus + scifact (50 positivos, 200 negativos) | 224/250 = 0,896 (~167,9 ms/fila en CPU) | [0,851; 0,931] | Por debajo de bge-small-en-v1.5 (0,932 a 37,6 ms) y e5-small-v2 (0,920 a 36,8 ms) en la misma ejecución |
-| benchmark_vs_embeddings.json | n = 30 holdout interno (13 entradas; 2 baselines no cargaron) | Comparación con umbral calibrado y oracle | Ver holdout_eval.json ([0,884; 1,000]) | Slice interno de sanidad; no es un leaderboard independiente |
+| `holdout_eval.json` (exact_match interno) | 30 | 30/30 (1,000) | [0,884, 1,000] | Fixture interno, independencia del entrenamiento no verificada |
+| `benchmark_beir.json` (slice nfcorpus + scifact) | 250 (50 positivos juzgados, 200 no positivos muestreados) | 224/250 (0,896), 167,9 ms/par CPU | [0,851, 0,931] | Ocho sistemas puntuaron mas alto, seis de ellos mas rapidos; rechazar siempre daria 80% |
+| `benchmark_vs_embeddings.json` (comparacion interna) | 30 | Comparacion con umbral calibrado y oracle | Ver `holdout_eval.json` | Solo sanity interno, no es un leaderboard independiente |
 
-El autor advierte explícitamente de que el slice de 250 filas no es un benchmark BEIR completo y de que las muestras de n = 30 y n = 250 no deben combinarse en una cifra de precisión única. La recall de recuperación de extremo a extremo, la tasa de rutas fabricadas y el manejo de índices obsoletos no quedan establecidos por estos ficheros.
+El slice de 250 filas no es un BEIR completo y no debe combinarse con el fixture interno de 30 para producir una cifra unica. BGE-small-en-v1.5 lidero el slice con 93,2% y 37,57 ms por par. No se han publicado resultados de benchmarks en la informacion disponible mas alla de los anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 50M de parámetros y pesos en FP32 el checkpoint ocupa aproximadamente 0,2 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090, etc.) es suficiente; también es viable en CPU, como demuestra la medición de ~167,9 ms por fila en CPU reportada por el autor.
-- Cabe en GPU consumer: sí, con amplio margen.
-- Opciones de despliegue: no disponible para vLLM, llama.cpp, Ollama o TGI; la carga requiere el paquete privado `bleeding_edge.model.decoder` (`FinanceDecoder`, `DecoderConfig`), no distribuido en el repositorio.
-- Latencia y throughput: ~167,9 ms por fila en CPU en el slice de BEIR; no se reportan cifras en GPU.
+- VRAM estimada para inferencia: no disponible; el modelo esta disenado para CPU y los pesos ocupan aproximadamente 0,4 GB en el repositorio.
+- GPU recomendadas: no aplica; el checkpoint esta orientado a inferencia en CPU.
+- Cabida en GPU consumer: tecnicamente si por tamano, pero no es el caso de uso documentado.
+- Opciones de despliegue: no disponible; requiere el paquete privado `bleeding_edge.model.decoder` (`FinanceDecoder`, `DecoderConfig`), no es compatible con `AutoModel`, vLLM, llama.cpp, Ollama ni TGI de forma directa.
+- Latencia y throughput estimados: 167,86 ms por par en CPU segun el benchmark publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy (oracle) | Latencia | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento en slice | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Q-RAG-50M-Sovereign | ~50M | no disponible | 0,896 (n = 250, BEIR slice) | ~167,9 ms/fila CPU | Apache-2.0 |
-| bge-small-en-v1.5 | no disponible en la informacion | no disponible | 0,932 (misma ejecucion) | 37,6 ms | no disponible en la informacion |
-| e5-small-v2 | no disponible en la informacion | no disponible | 0,920 (misma ejecucion) | 36,8 ms | no disponible en la informacion |
+| Q-RAG-50M-Sovereign | 50M | no disponible | 89,6% (224/250), 167,9 ms/par | Apache-2.0 | Pesos PyTorch, carga con paquete privado |
+| BGE-small-en-v1.5 | ~33M | 512 tokens (tipico) | 93,2% en el mismo slice, 37,57 ms/par | MIT | AutoModel estandar, ampliamente soportado |
+| Otros sistemas del slice BEIR | no disponible | no disponible | Seis de los ocho superiores eran tambien mas rapidos | no disponible | no disponible |
 
-Los dos modelos de embeddings superan a Q-RAG-50M-Sovereign en precisión y son entre cuatro y cinco veces más rápidos en la misma ejecución, según los datos del propio autor. No se dispone de datos de otros rerankers comparables en la información proporcionada.
+No se dispone de datos de comparacion con rerankers como `bge-reranker-base` o `cross-encoder/ms-marco-MiniLM` en la informacion proporcionada; se indica "no disponible" para esos casos.
 
 ## Limitaciones y advertencias
 
-- No es un motor de recuperación: no indexa ficheros, no recorre sistemas de archivos, no recupera pasajes, no verifica rutas y no sintetiza respuestas citadas.
-- Requiere formatear la entrada exactamente igual que en los prompts de entrenamiento; desviaciones en el formato pueden degradar la clasificación.
-- Solo inglés; no hay soporte multilingüe documentado.
-- No es un checkpoint `AutoModel` estándar: la carga exige el paquete privado `bleeding_edge.model.decoder`, no incluido en el repositorio ni en el binario Q-Office.
-- Las métricas publicadas proceden de muestras pequeñas (n = 30 y n = 250) y de un slice parcial de BEIR; no constituyen un benchmark independiente ni deben combinarse en una cifra única.
-- El JSON `holdout_eval.json` contiene un `ci_lower: 1.0` degenerado procedente de un bootstrap de varianza cero; el autor lo sustituye por el intervalo de Clopper-Pearson, pero conviene tratarlo con cautela.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un clasificador binario, el riesgo principal es la clasificación errónea, no la generación de texto libre.
-- Advertencia de confusión de nombre: la aplicación Qovaryx 3.1.22.0 de la Microsoft Store es un rebalanceador de ETF determinista sin IA; este checkpoint no tiene relación con ella ni con señales de trading.
-- La licencia Apache-2.0 cubre los pesos y la configuración publicados, pero no certifica los términos de redistribución de los datasets de benchmark de terceros.
-- Estado de archivo de investigación exploratoria: no se garantiza mantenimiento ni soporte; el Discord es de mejor esfuerzo y no soporte oficial.
+- Dependencia de un paquete Python privado (`bleeding_edge.model.decoder`) no incluido en el repositorio ni en el binario Q-Office; sin el, el checkpoint no es cargable de forma estandar.
+- No es un motor de retrieval: no indexa, no recupera pasajes ni sintetiza respuestas citadas.
+- Solo ingles; sin soporte multilingue documentado.
+- El fixture interno de 30 muestras tiene independencia del entrenamiento no verificada y no debe usarse como cifra de rendimiento creible.
+- El slice de 250 filas no es un BEIR completo; el 80% de acierto se obtendria rechazando siempre, lo que relativiza el 89,6%.
+- Ocho sistemas superaron al modelo en el slice, seis de ellos con menor latencia.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos y falsos negativos en la clasificacion binaria.
+- El nombre "Q-RAG" y la etiqueta `text-generation` pueden inducir a error; el modelo es un clasificador de relevancia, no un generador.
+- La model card advierte explicitamente que la clasificacion no tiene relacion con prediccion de mercados ni con el producto Qovaryx ETF rebalancer de Microsoft Store.
+- Licencia Apache-2.0 sobre pesos y configuracion, sin certificar los terminos de redistribucion de los datasets de benchmark de terceros.
+- Estado de archivo de investigacion: no forma parte de ningun instalador en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tjarvis91/Q-RAG-50M-Sovereign
+- Hugging Face: https://huggingface.co/tjarvis91/Q-RAG-50M-Sovereign
 - Modelo base: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
-- Registro de superficies y autoridad del proyecto: https://jehorizon.com/status/
-- Aplicación Qovaryx (rebalanceador de ETF, sin relación con este checkpoint): https://jehorizon.com/qovaryx/
-- Metodología del rebalanceador: https://jehorizon.com/qovaryx/methodology/
-- Notas de investigación exploratoria: https://github.com/thron-j/qovaryx-ai-research
-- Información de la empresa JE Horizon: https://jehorizon.com/llms.txt
-- Discord de la comunidad (mejor esfuerzo, no soporte): https://discord.gg/PtuHZDv5ju
-- Soporte oficial: support@jehorizon.com
+- Paper de investigacion: https://jehorizon.com/research/q-rag/
+- Repositorio GitHub de investigacion: https://github.com/jarvist0254/research/tree/main/q-rag
+- Notas de investigacion exploratoria: https://github.com/thron-j/qovaryx-ai-research
+- Coleccion de Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Registro de estado y autoridad: https://jehorizon.com/status/
+- Producto Qovaryx ETF rebalancer: https://jehorizon.com/qovaryx/
+- Metodologia del producto: https://jehorizon.com/qovaryx/methodology/
+- Informacion de la empresa: https://jehorizon.com/llms.txt
+- Discord de la comunidad: https://jehorizon.com/discord (referenciado como "JE Horizon Discord" en la model card)
+- Soporte: support@jehorizon.com

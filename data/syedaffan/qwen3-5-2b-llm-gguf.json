@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "SyedAffan/qwen3.5-2b-llm-gguf",
+  "slug": "syedaffan-qwen3-5-2b-llm-gguf",
+  "author": "SyedAffan",
+  "url": "https://huggingface.co/SyedAffan/qwen3.5-2b-llm-gguf",
+  "created_at": "2026-04-14T19:02:05.000Z",
+  "updated_at": "2026-12-13T03:02:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "quantized",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:quantized:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 20,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 1274396512,
+  "storage_human": "1.3 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

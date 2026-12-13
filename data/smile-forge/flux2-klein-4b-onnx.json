@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Нейронавт | Нейросети в творчестве – Telegram",
-      "url": "https://t.me/s/GreenNeuralRobots?q=%23mossimage",
-      "snippet": "github.com/smile-forge/moss-image-onnx - MOSS-Image для ONNX Обучение и ... Помогает спец-VAE flux2-klein-alpha. Нативная до 1.2Mpx, выше декод тайлами"
-    }
-  ]
+  "sources": []
 }

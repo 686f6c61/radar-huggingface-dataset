@@ -2,50 +2,49 @@
 
 ## Resumen
 
-OMNIVERSE Design Studio SD 2.1 LoRA es un adaptador LoRA de estilo para Stable Diffusion 2.1 Base (variante 512), desarrollado por GALACTUS06 bajo el sello OMNIVERSE Labs. No se trata de un modelo generativo completo, sino de un conjunto de pesos de bajo rango que se cargan sobre el checkpoint base `sd2-community/stable-diffusion-2-1-base` para reproducir una estetica concreta de "laboratorio de diseno": estudios de fachadas arquitectonicas, fotografia de producto y composiciones de estudio con iluminacion controlada. La palabra de activacion es `omnilab`.
+OMNIVERSE Design Studio SD 2.1 LoRA es un adaptador de estilo (LoRA) para Stable Diffusion 2.1 Base, entrenado por OMNIVERSE Labs y publicado por el usuario GALACTUS06 en Hugging Face. No es un modelo generativo independiente: es un conjunto de pesos de bajo rango que se cargan sobre el checkpoint base `sd2-community/stable-diffusion-2-1-base` para inducir un estilo visual concreto orientado a diseño (arquitectura, producto, composición geométrica). Su función es reutilizar la capacidad text-to-image de SD 2.1 Base sin reentrenar el modelo completo, con un coste de almacenamiento mínimo.
 
-El adaptador se entrena con 116 imagenes a resolucion 512 x 512, rango 8 y 320 pasos, usando ComfyUI 0.46.0 TrainLoraNode sobre una RTX 4090 Laptop. Se distribuye en dos ficheros: una exportacion nativa de ComfyUI y una conversion a formato Diffusers compatible con `load_lora_weights`, que omite los diffs de bias y los adaptadores convolucionales del entrenador original. Es relevante para quien necesite un estilo coherente y reproducible de arquitectura y producto sin reentrenar un modelo completo, con un coste de inferencia marginal.
+El adaptador se distribuye en dos formatos: una conversión para Diffusers (solo capas Linear de atención, proyección y feed-forward) y el export original del entrenador TrainLoraNode de ComfyUI, que incluye además diferencias de bias y adaptadores convolucionales. Esta distinción es relevante en producción: la versión Diffusers es la que funciona con `load_lora_weights`, mientras que la versión ComfyUI reproduce con exactitud el aspecto del entrenamiento original.
 
-La licencia es CreativeML Open RAIL++-M, heredada del modelo base, y la model card lo describe como una release no comercial orientada a investigacion y docencia. Con 218 descargas y sin likes, es un adaptador de nicho, de tamano reducido (repo de 0,0 GB) y pensado para flujos de trabajo locales o en Colab.
+El entrenamiento fue ligero (116 imágenes, rango 8, 320 pasos, 512 × 512 sobre una RTX 4090 Laptop), lo que sitúa el modelo en la categoría de adaptadores de estilo pequeños y experimentales más que en la de un modelo de propósito general. La relevancia actual es acotada: sirve como ejemplo reproducible de un pipeline LoRA completo (entrenamiento en ComfyUI, conversión a Diffusers, publicación con notebook y Space de demostración) y como recurso didáctico para quienes quieran replicar el flujo con sus propios datasets.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre UNet de Stable Diffusion 2.1 Base; solo modulos Linear de atencion, proyeccion y feed-forward en la version Diffusers |
-| Parametros totales | No disponible (adaptador LoRA de rango 8; el modelo base SD 2.1 tiene ~865M en el UNet) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo text-to-image; el text encoder CLIP de SD 2.1 admite 77 tokens por prompt) |
-| Tipos de cuantizacion | No especificados por el autor; al ser LoRA en safetensors se puede combinar con bases en fp16, fp32 o cuantizadas (p. ej. GGUF para llama.cpp no aplica; en diffusers, fp16 es lo recomendado) |
-| Idiomas soportados | No disponibles (los prompts dependen del text encoder CLIP de SD 2.1, predominantemente ingles) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Stable Diffusion 2.1 Base, UNet con atención de difusión latente |
+| Parametros totales | No disponible (adaptador LoRA de rango 8; el recuento de parámetros del adaptador no se publica) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image; no hay ventana de contexto de tokens de texto) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors sin cuantización declarada; el base admite fp16/fp32) |
+| Idiomas soportados | No disponible (el prompt se procesa con el text encoder CLIP de SD 2.1, predominantemente inglés) |
 | Licencia | CreativeML Open RAIL++-M (openrail++) |
-| Formato de pesos | safetensors (dos variantes: `omniverse-expanded-style-sd21-diffusers.safetensors` y `omniverse-expanded-style-sd21-comfy.safetensors`) |
+| Formato de pesos | safetensors (dos variantes: Diffusers y ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 8 aplicado sobre el UNet de Stable Diffusion 2.1 Base. La version Diffusers contiene unicamente pesos LoRA en capas Linear de atencion, proyeccion y feed-forward; se han omitido los diffs de bias y los adaptadores convolucionales que genera el entrenador de ComfyUI, de modo que `load_lora_weights` funcione sin errores. Para obtener el aspecto exacto del entrenamiento original hay que usar el fichero `-comfy` dentro de ComfyUI, que conserva esos componentes adicionales.
+El adaptador se aplica sobre Stable Diffusion 2.1 Base, un modelo de difusión latente con UNet, VAE y text encoder CLIP. El LoRA inyecta matrices de bajo rango en las capas Linear de atención, proyección y feed-forward del UNet; el archivo para Diffusers omite deliberadamente las diferencias de bias y los adaptadores convolucionales presentes en el export de ComfyUI, de modo que la carga con `load_lora_weights` sea compatible. El archivo `-comfy` conserva esos componentes adicionales y es el que reproduce el resultado exacto del entrenamiento.
 
-El entrenamiento se realizo con ComfyUI 0.46.0 TrainLoraNode en una RTX 4090 Laptop, sobre 116 imagenes a 512 x 512, 320 pasos y rango 8, partiendo de un checkpoint que coincide con `v2-1_512-ema-pruned.safetensors`. No se documenta composicion del dataset, numero de tokens de texto, uso de RLHF/DPO ni tecnicas de aumento. El SHA-256 del fichero original de ComfyUI es `2e246cd207fc9d64a83af20cd328bc366261d965efc4129cdeaee86e3a66791c`. La configuracion recomendada por el autor es 512 x 512, 24 pasos, CFG 6.5, sampler DPM++ 2M Karras o Euler Ancestral y fuerza LoRA 0.85.
+El entrenamiento se realizó con ComfyUI 0.46.0 (nodo TrainLoraNode) sobre una RTX 4090 Laptop, con 116 imágenes de entrenamiento, rango 8, 320 pasos y resolución 512 × 512. El checkpoint de origen declarado es `v2-1_512-ema-pruned.safetensors`. No se documenta composición del dataset, uso de RLHF/DPO ni técnicas de decodificación especulativa; se trata de un ajuste supervisado de estilo sobre pares imagen-texto. La palabra de activación es `omnilab`.
 
 ## Capacidades
 
-- Generacion text-to-image de estilo arquitectonico y de producto: fachadas geometricas, estudios de iluminacion, fotografia de producto (anillos, objetos escultoricos).
-- Aplicacion de un estilo coherente mediante la palabra de activacion `omnilab`.
-- Compatible con el ecosistema Diffusers (`StableDiffusionPipeline` + `load_lora_weights`) y con ComfyUI (fichero `-comfy`).
-- Composicion con otros LoRA y con el checkpoint base, ya que es un adaptador y no un modelo completo.
-- Control fino de la intensidad del estilo mediante el parametro de fuerza LoRA (0.85 recomendado).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio: es exclusivamente un adaptador de difusion para imagen.
-- Capacidades multilingues: no documentadas; el text encoder CLIP de SD 2.1 esta entrenado principalmente en ingles.
+- Generación de imágenes text-to-image a 512 × 512 sobre SD 2.1 Base, con estilo de diseño (fachadas arquitectónicas, producto, composiciones geométricas).
+- Inducción de estilo consistente mediante la palabra de activación `omnilab` y una fuerza de LoRA recomendada de 0,85.
+- Composición con el prompt del usuario: el adaptador modula el estilo, no sustituye la semántica del texto.
+- Integración en Diffusers mediante `load_lora_weights` y en ComfyUI mediante el archivo de export original.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo de pensamiento: es exclusivamente un generador de imágenes.
+- Capacidades multilingües: no documentadas; el text encoder subyacente es CLIP, con mejor rendimiento esperado en inglés.
 
 ## Casos de uso
 
-- Moodboards de arquitectura: generar estudios de fachadas con paneles de piedra, huecos triangulares e iluminacion lateral calida para presentar variaciones de diseno antes de modelar en CAD.
-- Fotografia de producto simulada: crear imagenes de estudio de joyeria y objetos escultoricos (por ejemplo, un anillo de oro rosa) con iluminacion controlada, utiles para catalogos o pruebas de concepto.
-- Docencia de diseno generativo: usar el adaptador en talleres para explicar como un LoRA de rango 8 modifica el estilo de un modelo base sin reentrenarlo, con el notebook de Colab y la guia para principiantes.
-- Prototipado rapido de identidad visual: fijar una estetica "de laboratorio" coherente en series de imagenes para presentaciones, manteniendo el mismo estilo con la palabra `omnilab`.
-- Generacion local en ComfyUI: integrar el fichero `-comfy` en un flujo de Design Studio local para iterar sobre prompts con los ajustes exactos del entrenamiento.
-- Experimentacion en HF Spaces: desplegar el adaptador en el Space oficial `omniverse-design-studio` o en un Space propio para probar prompts sin infraestructura local.
-- Investigacion sobre adaptadores de bajo rango: comparar la version Diffusers (sin bias ni convoluciones) con la version ComfyUI para medir el impacto de esos componentes omitidos en la fidelidad del estilo.
+- Exploración de estilo arquitectónico: generar estudios de fachada y elevaciones con el estilo del adaptador usando prompts descriptivos y la palabra `omnilab`, útil en fases tempranas de diseño.
+- Moodboards de producto: producir variaciones de fotografía de producto (por ejemplo, anillos o piezas escultóricas) con iluminación y composición coherentes para presentaciones internas.
+- Docencia y talleres de difusión: el repositorio incluye guía para principiantes y notebook de Colab, lo que permite usar el LoRA como ejemplo práctico de entrenamiento y carga de adaptadores.
+- Prototipado en ComfyUI: cargar el archivo `-comfy` en un flujo local para reproducir el aspecto exacto del entrenamiento dentro de un pipeline de nodos.
+- Pruebas de integración en Diffusers: validar `load_lora_weights`, fuerza de LoRA y parámetros de muestreo (24 pasos, CFG 6,5, DPM++ 2M Karras o Euler Ancestral) antes de incorporar adaptadores propios.
+- Generación de material visual para investigación: al ser una release no comercial, encaja en experimentos académicos y comparativas de adaptadores de estilo sobre la misma base.
+- Despliegue en Spaces: el autor publica un Space de demostración, lo que facilita probar el adaptador sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +52,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base SD 2.1 en fp16 ocupa aproximadamente 4-5 GB en el UNet mas el VAE y el text encoder; el LoRA anade unos pocos MB. En la practica, inferencia a 512 x 512 en fp16 cabe en GPUs de 6-8 GB.
-- GPU recomendadas: RTX 4090 (la usada para entrenar), RTX 3090, A100 o H100 para lotes grandes; RTX 3060/4060 Ti de 8-12 GB suficientes para inferencia individual.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas en fp16 a 512 x 512; en fp32 se requiere mas memoria.
-- Opciones de despliegue: Diffusers (`StableDiffusionPipeline`), ComfyUI (fichero `-comfy`), Automatic1111/Forge con soporte LoRA, y HF Spaces.
-- Latencia y throughput: no disponibles; dependen de la GPU y del sampler. El autor recomienda 24 pasos con DPM++ 2M Karras o Euler Ancestral.
-- Entrenamiento: reproducible en una RTX 4090 Laptop segun el autor (116 imagenes, 320 pasos, rango 8).
+- El adaptador en sí ocupa muy poco (el repositorio declara 0,0 GB); el coste real lo determina el checkpoint base SD 2.1 Base.
+- Inferencia del base en fp16: aproximadamente 4-6 GB de VRAM para 512 × 512, según implementación y optimizaciones.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 4090) para 512 × 512; A100/H100 no son necesarias para este tamaño.
+- El entrenamiento documentado se hizo en una RTX 4090 Laptop, lo que indica que el flujo es viable en hardware consumer.
+- Opciones de despliegue: Diffusers (Python), ComfyUI, y por extensión llama.cpp/Ollama no aplican (no es un modelo de lenguaje); para servir imágenes, un Space de Gradio o un endpoint con Diffusers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Base | Tipo | Contexto/resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OMNIVERSE Design Studio SD 2.1 LoRA | LoRA de estilo | SD 2.1 Base (512) | 512 x 512; 77 tokens de prompt | OpenRAIL++-M | Hugging Face (218 descargas) |
-| OMNIVERSE Design Studio SD 1.5 LoRA | LoRA de estilo | SD 1.5 | 512 x 512; 77 tokens de prompt | OpenRAIL++-M (segun repo) | Hugging Face (mismo autor) |
-| OMNIVERSE Design Studio SD3 LoRA | LoRA de estilo | SD3 | No disponible | No disponible | Hugging Face (mismo autor) |
+| OMNIVERSE Design SD 2.1 LoRA | SD 2.1 Base | LoRA de estilo, rango 8 | 512 × 512 | OpenRAIL++-M | Hugging Face, 260 descargas |
+| OMNIVERSE Design SD 1.5 LoRA (mismo autor) | SD 1.5 | LoRA de estilo | 512 × 512 | No disponible en la información | Hugging Face |
+| OMNIVERSE Design SD3 LoRA (mismo autor) | SD3 | LoRA de estilo | No disponible | No disponible en la información | Hugging Face |
+| SD 2.1 Base (modelo base) | — | Modelo completo text-to-image | 512 × 512 | OpenRAIL++-M | Hugging Face (mirror comunitario) |
 
-No se dispone de datos de benchmarks ni de comparativas de rendimiento frente a otros LoRA de estilo de la comunidad; la comparacion se limita a la familia del mismo autor y al modelo base.
+No se dispone de datos de rendimiento comparado entre estos adaptadores; la comparación se limita a base, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Licencia OpenRAIL++-M: permite uso comercial con restricciones de uso (Attachment A); es obligatorio conservar esas restricciones al redistribuir o alojar el modelo.
-- La model card lo describe como release no comercial / de investigacion y docencia, lo que puede entrar en tension con la licencia OpenRAIL++-M; conviene aclarar el regimen antes de un uso comercial.
-- Las imagenes de entrenamiento no se redistribuyen, lo que limita la auditabilidad del dataset y de posibles sesgos.
-- La version Diffusers omite bias y adaptadores convolucionales; el estilo puede diferir del original de ComfyUI. Para fidelidad exacta, usar el fichero `-comfy`.
-- Es un adaptador de nicho (116 imagenes, 320 pasos): puede sobreajustar al estilo y degradar la diversidad de composiciones fuera del dominio arquitectonico o de producto.
-- Sin datos de sesgos, tasas de alucinacion visual ni evaluaciones de calidad; no hay benchmarks publicados.
-- El text encoder CLIP de SD 2.1 esta orientado al ingles; el rendimiento con prompts en castellano no esta documentado.
-- Resolucion nativa 512 x 512; generar a resoluciones mayores puede requerir upscaling y producir artefactos.
-- Repo de 0,0 GB y sin likes: proyecto de nicho con poca validacion de la comunidad.
+- Entrenamiento muy pequeño (116 imágenes, 320 pasos): el estilo puede ser frágil y poco generalizable fuera de los motivos del dataset.
+- Riesgo de sobreajuste y de reproducción de sesgos presentes en las imágenes de entrenamiento, que no se redistribuyen ni se documentan.
+- Resolución fija de 512 × 512; no está pensado para resoluciones mayores sin upscaling posterior.
+- El archivo Diffusers omite bias y adaptadores convolucionales, por lo que el resultado puede diferir del export de ComfyUI; para fidelidad exacta debe usarse el archivo `-comfy`.
+- Licencia OpenRAIL++-M: permite uso comercial con restricciones de uso (Attachment A) que deben conservarse al redistribuir o alojar; la model card indica además que es una release no comercial/de investigación, lo que conviene verificar antes de un uso productivo.
+- Idiomas no documentados; el prompt en inglés es la vía esperada.
+- Sin garantías de calidad ni benchmarks publicados; no debe asumirse un rendimiento comparable a adaptadores con datasets mayores.
+- Riesgo de alucinación visual (artefactos, geometrías incoherentes) inherente a los modelos de difusión de esta escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GALACTUS06/omniverse-design-sd21-lora
 - Modelo base: https://huggingface.co/sd2-community/stable-diffusion-2-1-base
-- Guia para principiantes (ingles): https://huggingface.co/GALACTUS06/omniverse-design-sd15-lora/blob/main/BEGINNER_GUIDE_EN.md
+- Guía para principiantes: https://huggingface.co/GALACTUS06/omniverse-design-sd15-lora/blob/main/BEGINNER_GUIDE_EN.md
 - Notebook de Colab: https://huggingface.co/GALACTUS06/omniverse-design-sd15-lora/blob/main/OMNIVERSE_Design_Studio.ipynb
-- Space de demostracion: https://huggingface.co/spaces/GALACTUS06/omniverse-design-studio
-- LoRA para SD 1.5: https://huggingface.co/GALACTUS06/omniverse-design-sd15-lora
+- Ejecución local: https://huggingface.co/GALACTUS06/omniverse-design-studio-local
+- Space de demostración: https://huggingface.co/spaces/GALACTUS06/omniverse-design-studio
+- LoRAs para SD 1.5: https://huggingface.co/GALACTUS06/omniverse-design-sd15-lora
 - LoRA para SD3: https://huggingface.co/GALACTUS06/omniverse-design-sd3-lora
-- Texto de licencia: https://huggingface.co/GALACTUS06/omniverse-design-sd21-lora/blob/main/licenses/Stable-Diffusion-2-OpenRAIL-plus-plus-M.txt
+- Licencia: https://huggingface.co/GALACTUS06/omniverse-design-sd21-lora/blob/main/licenses/Stable-Diffusion-2-OpenRAIL-plus-plus-M.txt

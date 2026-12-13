@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Autoprior/doc-search-v1 es un modelo encoder compacto de clasificación documental y extracción de evidencia, construido sobre el backbone `answerdotai/ModernBERT-large` (28 capas, dimensión oculta 1024, 16 cabezas de atención, contexto de 2048 tokens). Lo desarrolla la organización Autoprior y está diseñado para realizar triaje estructurado de documentos sobre corpus legislativos federales, informes de asignaciones presupuestarias del Congreso, avisos de contratación de SAM.gov, entradas del Federal Register y convocatorias de financiación de NSF/NIH.
+Autoprior/doc-search-v1 es un modelo encoder compacto de clasificación documental y extracción de evidencia, desarrollado por la organización Autoprior. Se construye mediante fine-tuning de answerdotai/ModernBERT-large (28 capas, dimensión oculta 1024, 16 cabezas de atención, contexto de 2048 tokens) y está diseñado para el triaje estructurado de documentos legislativos y administrativos: legislación federal, informes de apropiaciones del Congreso, avisos de contratación de SAM.gov, entradas del Federal Register y convocatorias de financiación de NSF/NIH.
 
-El modelo resuelve el problema de filtrar miles de secciones legislativas o administrativas sin recurrir a APIs de LLM frontera, ejecutando una pasada única del encoder que produce simultáneamente cinco clasificaciones estructuradas (acción primaria de triaje, mecanismo, urgencia, entidad y carril) y una selección de frases evidenciales a nivel de oración. Según la model card, mejora la puntuación compuesta de selección un +68,4 % en Frozen Test (2,0870 frente a 1,2390) y un +69,3 % en Frozen Gold (2,6410 frente a 1,5600) respecto a la línea base inicial.
+El modelo resuelve un problema de coste y latencia: en lugar de enviar miles de secciones legislativas a APIs de LLM frontera, realiza en una sola pasada de encoder una clasificación estructurada de cinco cabezas más la señalización de evidencia a nivel de frase, ejecutándose localmente en un portátil Apple Silicon. La arquitectura combina un backbone híbrido de atención local/global con cabezas MLP en cascada condicionadas por acción y un puntero de evidencia basado en prefix-sum.
 
-Su relevancia práctica radica en que está optimizado para inferencia local en Apple Silicon: mantiene paridad exacta de decisiones en FP16 sobre MPS (0 decisiones cambiadas, delta de puntuación 0,0000), con una aceleración de 1,53× y 452 ms por sección. La ficha se redacta a partir de la información disponible en la model card; no se publican datos sobre el volumen o composición del corpus de entrenamiento.
+Con 394.781.696 parámetros y licencia Apache 2.0, es relevante para pipelines de retrieval y triaje documental que requieren inferencia offline, determinista y de baja latencia. El autor reporta una mejora del +68,4% en la puntuación compuesta de selección sobre Frozen Test y paridad exacta de decisiones en FP16 sobre Apple MPS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-large): 28 capas, hidden_size 1024, intermediate_size 2624, 16 cabezas, atención local de 128, atención global cada 3 capas, global_rope_theta 160000 |
-| Parametros totales | no disponible (hereda el tamaño de ModernBERT-large; la model card no lo explicita) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer encoder (ModernBERT-large), atención local/global híbrida, con cabezas MLP en cascada y puntero de evidencia por prefix-sum |
+| Parametros totales | 394.781.696 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible (la model card solo documenta FP16 en Apple MPS) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor reporta FP16 en Apple MPS) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 0.0 GB en el momento de la consulta) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ModernBERT-large y añade una cabeza de clasificación multi-tarea en cascada condicionada por acción. La etapa 1 predice la acción primaria de triaje (5 clases) mediante un MLP `2048 -> 512 -> GELU -> 5`. La etapa 2 concatena esos logits de acción al vector de documento normalizado (`2048 + 5 = 2053` dimensiones) para condicionar las cuatro cabezas restantes (mecanismo, urgencia, entidad y carril), lo que evita combinaciones contradictorias entre acción y metadatos. El pooling de documento es un `cls_mean` de 2048 dimensiones calculado con una reducción `torch.bmm(mask, hidden) / count` sin copia intermedia, seguido de LayerNorm y Dropout 0.1.
+El backbone es ModernBERT-large: 28 capas, hidden_size 1024, intermediate_size 2624, 16 cabezas de atención, atención local de 128 tokens con atención global cada 3 capas, global_rope_theta 160.000 y longitud máxima de 2048 tokens. El pooling documental (`cls_mean`, 2048-d) calcula la media enmascarada de tokens mediante una única reducción `torch.bmm(mask, hidden) / count` sin materializar copia enmascarada, la concatena con el token [CLS] y aplica LayerNorm(2048) más Dropout(0.1).
 
-La extracción de evidencia usa un puntero de frases con prefix-sum en FP32 (`hidden.cumsum(dim=1)`) que permite calcular medias de cualquier span de oración en O(1) sin materializar máscaras por oración. Cada oración se puntúa con características de interacción `[sentence_mean, cls, sentence_mean ⊙ cls]` (`3072 -> 1024 -> GELU -> 1`). El calibrado incluye temperature scaling post-hoc (`T = 1.5`) y offsets de log-prior por clase ajustados solo en dev (`n=1258`, `best_epoch=3`, `dev_selection_score=2.4620`), además de umbrales calibrados por etiqueta y un umbral de puntero de 0,30. No se detalla en la model card el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+Sobre ese vector se montan cabezas MLP en cascada condicionadas por acción: la etapa 1 predice la acción primaria de triaje (5 clases) con un MLP 2048 → 512 → GELU → 5; la etapa 2 concatena los logits de acción al vector normalizado (2053-d) para condicionar las cuatro cabezas restantes (mechanism, urgency, entity, lane), evitando combinaciones contradictorias entre acción y metadatos. La extracción de evidencia usa un puntero de frases O(1) en FP32: suma acumulada sobre la secuencia para obtener medias de span sin máscaras por frase, y puntuación con características de interacción [sentence_mean, cls, sentence_mean ⊙ cls] (3072 → 1024 → GELU → 1). La calibración incluye temperature scaling post-hoc (T = 1.5) y offsets de log-prior por clase ajustados solo en dev (n=1.258, best_epoch=3). No se detalla en la información disponible el volumen ni la composición exacta del dataset de entrenamiento, ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Clasificación documental de 5 vías (acción primaria de triaje) en una sola pasada del encoder.
-- Clasificación multi-etiqueta de mecanismo, urgencia, entidad y carril, condicionada por la acción predicha.
-- Extracción de evidencia a nivel de oración mediante puntero de spans verbatim.
-- Procesamiento de contexto largo de hasta 2048 tokens, adecuado para secciones legislativas y avisos administrativos.
-- Inferencia local offline en Apple Silicon con paridad exacta FP16 sobre MPS.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles según la información proporcionada.
+- Clasificación documental multi-cabeza: acción primaria de triaje (5 clases) más cuatro cabezas downstream (mechanism, urgency, entity, lane).
+- Extracción de evidencia a nivel de frase: devuelve las frases textuales salientes que justifican la clasificación.
+- Clasificación multi-etiqueta con umbrales calibrados independientes por etiqueta.
+- Procesamiento de documentos largos hasta 2048 tokens por sección.
+- Inferencia offline local en Apple Silicon con paridad exacta FP16 en MPS.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües ni modos especiales (thinking, visión, audio).
 
 ## Casos de uso
 
-- Triaje de secciones legislativas: el modelo clasifica cada sección de un proyecto de ley federal en una de cinco acciones de triaje y extrae la frase exacta que justifica la decisión, lo que permite a un equipo legal priorizar revisión sin enviar miles de secciones a una API externa.
-- Filtrado de avisos de contratación de SAM.gov: dado el volumen diario de publicaciones, el modelo etiqueta urgencia y entidad responsable en una pasada y señala el párrafo relevante para el equipo de procurement.
-- Seguimiento de convocatorias NSF/NIH: clasifica cada entrada de financiación por mecanismo y carril, y apunta la oración con los requisitos clave, facilitando alertas internas de oportunidades.
-- Revisión de informes de asignaciones del Congreso: detecta secciones con mandato u obligación presupuestaria y extrae la evidencia textual, reduciendo el trabajo manual de analistas políticos.
-- Indexación del Federal Register: genera metadatos estructurados (acción, mecanismo, urgencia, entidad, carril) más evidencia verbatim para alimentar un motor de búsqueda o un pipeline RAG documental.
-- Despliegue en portátil para análisis sensible: al ejecutarse offline en Apple Silicon con 452 ms por sección, permite procesar corpus confidenciales sin salida de datos a servicios cloud.
-- Pre-filtrado antes de un LLM: selecciona las secciones y frases candidatas, de modo que un modelo generativo posterior solo procese el subconjunto relevante y se reduzca el coste de inferencia.
+- Triaje de legislación federal: clasificar secciones de proyectos de ley por acción, urgencia y entidad afectada antes de derivarlas a revisión humana, aprovechando el contexto de 2048 tokens por sección.
+- Monitorización de avisos de contratación (SAM.gov): detectar oportunidades relevantes y extraer la frase concreta que justifica la relevancia, con inferencia local sin coste por token.
+- Seguimiento de convocatorias NSF/NIH: filtrar feeds de financiación por lane y entidad, reduciendo el volumen que llega a analistas.
+- Procesamiento de informes de apropiaciones del Congreso: extraer mecanismos y entidades de secciones presupuestarias para construir índices estructurados.
+- Clasificación de entradas del Federal Register: asignar etiquetas multi-etiqueta calibradas y señalar evidencia verificable para auditoría.
+- Pipelines de retrieval documental: usar las salidas estructuradas y los spans de evidencia como capa de filtrado previa a un LLM generativo, reduciendo coste de API.
+- Despliegue en portátil para analistas: ejecución offline en Apple Silicon con latencia reportada de 452 ms/sección.
 
 ## Benchmarks y rendimiento
 
-La model card reporta puntuaciones compuestas de selección (no benchmarks estándar como MMLU o HumanEval) sobre divisiones bloqueadas:
+El autor reporta una puntuación compuesta de selección (selection_score) sobre splits bloqueados. No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Division | n | Baseline inicial | Iteracion previa | Release v1.0 | Ganancia relativa |
+| Split | Secciones (n) | Baseline inicial | Iteración previa | v1.0 | Ganancia relativa |
 |---|---|---|---|---|---|
-| Holdout | 374 | no disponible | 1,2447 | 1,8486 | +48,5 % vs. previa |
-| Frozen Test | 453 | 1,2390 | 1,6760 | 2,0870 | +68,4 % vs. baseline |
-| Frozen Gold | 100 | 1,5600 | 2,1490 | 2,6410 | +69,3 % vs. baseline |
+| Holdout | 374 | no disponible | 1.2447 | 1.8486 | +48,5% vs. previa |
+| Frozen Test | 453 | 1.2390 | 1.6760 | 2.0870 | +68,4% vs. baseline |
+| Frozen Gold | 100 | 1.5600 | 2.1490 | 2.6410 | +69,3% vs. baseline |
 
-Desglose por cabeza en Frozen Gold (n=100): macro 0,6040; Outreach 0,8750; Mandate 0,8205; Pitch 0,6154; el resto de valores por cabeza no aparece completo en la información disponible.
-
-Rendimiento de serving en Apple MPS FP16: 452 ms por sección, aceleración de 1,53× y paridad exacta de decisiones (0 flips, delta de puntuación 0,0000). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Métricas por cabeza en Frozen Gold (n=100): Macro 0.6040, Outreach 0.8750, Mandate 0.8205, Pitch 0.6154. El resto de valores por cabeza no está disponible en la información proporcionada. El autor reporta paridad exacta de decisiones en FP16 sobre Apple MPS (0 decisiones cambiadas, delta de selection_score = 0.0000) con una aceleración de 1,53× y 452 ms/sección.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al derivar de ModernBERT-large (28 capas, d=1024) y ejecutarse en FP16, el peso del modelo debería caber holgadamente en GPUs de consumo, pero la model card no publica cifras.
-- GPU recomendadas: la model card valida Apple Silicon (MPS) en FP16; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: probable por tamaño de backbone, aunque no confirmado en la información disponible.
-- Opciones de despliegue: inferencia local en Apple Silicon vía MPS; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 452 ms por sección en Apple MPS FP16; no se publican cifras para otras plataformas.
+- VRAM estimada: no disponible de forma explícita; con 394,8 M de parámetros, en FP16 los pesos ocupan aproximadamente 0,79 GB, y en FP32 unos 1,58 GB, a lo que hay que sumar activaciones para contexto de 2048 tokens.
+- GPU recomendadas: el autor valida Apple Silicon con MPS en FP16; por tamaño, cabe en GPUs consumer (RTX 4090, RTX 3090, RTX 4060 Ti) y en A100/H100 sin problema.
+- Cabe en GPU consumer: sí, por el reducido número de parámetros.
+- Opciones de despliegue: no se documentan explícitamente; al ser un encoder con safetensors es compatible con librerías estándar de transformers, y el autor menciona inferencia local en Apple Silicon.
+- Latencia y throughput: 452 ms/sección reportados en Apple MPS FP16 con aceleración de 1,53× respecto a la configuración de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Autoprior/doc-search-v1 | no disponible (ModernBERT-large, 28 capas) | 2048 | Clasificación multi-cabeza + extracción de spans | Apache 2.0 | Hugging Face (repo vacío en la consulta) |
-| answerdotai/ModernBERT-large | no disponible en la información | 8192 (según el modelo base original) | Encoder de propósito general | Apache 2.0 | Hugging Face |
-| Alternativas de clasificación documental | no disponible | no disponible | Clasificación | no disponible | no disponible |
+No se dispone de datos de benchmarks comparables publicados en la información proporcionada para enfrentar este modelo con alternativas de la misma categoría. Como referencia estructural, el modelo base ModernBERT-large (answerdotai) es el punto de partida del fine-tuning y comparte arquitectura y contexto de 2048 tokens. No se dispone de datos de rendimiento de terceros para una comparación cuantitativa.
 
-No se dispone de datos de benchmarks comparables con otros modelos de clasificación documental en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Autoprior/doc-search-v1 | 394,8 M | 2048 | Apache 2.0 | Hugging Face |
+| answerdotai/ModernBERT-large (base) | no disponible en la información | 2048 | no disponible en la información | Hugging Face |
+| Alternativas de clasificación documental | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repo aparece con tamaño 0.0 GB y 0 descargas en el momento de la consulta, por lo que la disponibilidad real de pesos no está confirmada.
-- El modelo está especializado en dominios concretos (legislación federal, SAM.gov, Federal Register, NSF/NIH); su rendimiento fuera de esos dominios no está documentado.
-- El contexto máximo es de 2048 tokens, inferior al de encoders de propósito general más recientes; secciones más largas requieren truncado o segmentación.
-- No se documentan idiomas soportados; se desconoce si funciona fuera del inglés.
-- No se detalla la composición del dataset de entrenamiento, lo que impide evaluar sesgos de dominio o de etiquetado.
-- Riesgo de alucinación en el puntero de evidencia: aunque extrae spans verbatim, la selección de oración puede fallar en secciones ambiguas; el umbral de 0,30 está calibrado sobre dev.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base ModernBERT-large.
-- Las métricas publicadas son puntuaciones compuestas internas, no benchmarks estándar, lo que dificulta la comparación externa.
-- No hay información sobre cuantizaciones ni formatos de pesos alternativos, lo que limita el despliegue en entornos no Apple.
+- El modelo está especializado en dominios legislativos y administrativos estadounidenses (legislación federal, SAM.gov, Federal Register, NSF/NIH); su rendimiento fuera de esos dominios no está documentado.
+- No se documentan los idiomas soportados; no hay evidencia de capacidades multilingües.
+- Contexto limitado a 2048 tokens por sección, lo que obliga a segmentar documentos largos.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos o negativos en clasificación y en la selección de frases de evidencia; los umbrales están calibrados sobre dev y pueden no transferir a otras distribuciones.
+- Las métricas reportadas son del propio autor y sobre splits propios; no hay validación independiente.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base ModernBERT-large.
+- El modelo no genera texto libre ni soporta tool calling; no debe emplearse como sustituto de un LLM generativo.
+- Solo 19 descargas y 0 likes en el momento de la ficha: ecosistema de validación muy reducido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Autoprior/doc-search-v1
+- Hugging Face: https://huggingface.co/Autoprior/doc-search-v1
 - Organización Autoprior: https://huggingface.co/Autoprior
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-large
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

@@ -2,9 +2,11 @@
 
 ## Resumen
 
-El modelo `xianghe-ai/trader-cot` es un repositorio publicado en Hugging Face por el usuario `xianghe-ai` bajo licencia MIT. El nombre sugiere una posible orientación hacia tareas de trading o análisis financiero, con la abreviatura "cot" que podría referirse a "chain of thought" (cadena de pensamiento), aunque no se confirma en la documentación disponible. El repositorio tiene un tamaño de 631.5 GB, lo que indica que se trata de un modelo de gran escala, probablemente con decenas de miles de millones de parámetros, pero no se proporcionan especificaciones técnicas detalladas.
+`trader-cot` es un modelo publicado en Hugging Face por el usuario `xianghe-ai`, con licencia MIT y un repositorio de 730,2 GB. La model card asociada es practicamente vacia: unicamente declara la licencia MIT, sin especificar arquitectura, tamano de parametros, contexto, datos de entrenamiento ni capacidades. El nombre sugiere un modelo orientado a tareas de trading con razonamiento encadenado (chain-of-thought), pero esta interpretacion no esta confirmada por ninguna documentacion oficial.
 
-La model card es prácticamente vacía: solo incluye la licencia MIT. No hay descripción, arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso. A fecha de creación (marzo de 2025) y última actualización (agosto de 2026), el modelo no ha recibido descargas ni "likes", lo que sugiere que es un proyecto reciente o poco difundido. Dada la ausencia total de información técnica, esta ficha se limita a documentar los datos disponibles y a señalar las carencias, sin especular sobre capacidades o rendimiento.
+El modelo no registra descargas ni likes en el momento de la consulta, y su pipeline no esta declarado, por lo que no es posible clasificarlo como modelo de generacion de texto, vision u otra tarea. El tamano del repositorio (730,2 GB) es el unico dato cuantitativo relevante y resulta coherente con pesos en precision completa de un modelo de gran escala, aunque no permite inferir el numero de parametros sin conocer el formato y la cuantizacion.
+
+Dada la ausencia de informacion tecnica verificable, esta ficha se limita a recoger los datos disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de rendimiento, calidad o idoneidad para produccion requeriria acceso a los pesos y a documentacion adicional.
 
 ## Especificaciones tecnicas
 
@@ -17,41 +19,58 @@ La model card es prácticamente vacía: solo incluye la licencia MIT. No hay des
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (tamaño del repo: 631.5 GB) |
+| Formato de pesos | no disponible (repositorio de 730,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura del modelo (si es transformer, MoE, SSM u otro tipo), ni sobre el proceso de entrenamiento (número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO). El tamaño del repositorio (631.5 GB) sugiere que los pesos están almacenados en un formato de alta precisión (posiblemente FP16 o BF16), pero no se puede confirmar. Tampoco se conocen innovaciones técnicas específicas.
+No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no incluye ningun detalle al respecto.
+
+El unico indicio es el nombre del repositorio, `trader-cot`, que apunta a un posible uso de razonamiento encadenado en el dominio financiero, pero no existe documentacion que confirme esta hipotesis ni que describa innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-No se dispone de información sobre las capacidades del modelo. No se puede confirmar si es capaz de generar texto, razonar, escribir código, realizar cálculos matemáticos, procesar imágenes, soportar tool calling o funcionar como agente. El nombre "trader-cot" podría indicar un enfoque en tareas de trading o análisis financiero con razonamiento encadenado, pero es una especulación sin base documental.
+- No se han documentado capacidades especificas en la informacion disponible.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No consta capacidad multilingue declarada.
+- No consta modo de pensamiento, vision ni audio.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos sin información verificada sobre las capacidades del modelo. Cualquier aplicación práctica sería una suposición sin fundamento. Se recomienda consultar el repositorio original o contactar con el autor para obtener documentación adicional antes de considerar su uso en producción.
+- Evaluacion exploratoria de modelos de razonamiento financiero: el nombre del repositorio sugiere un posible uso en analisis de mercados, pero sin model card ni benchmarks no es posible confirmar su idoneidad; requeriria validacion manual con los pesos descargados.
+- Investigacion sobre chain-of-thought en dominios especializados: podria servir como objeto de estudio comparativo, siempre que se verifique primero la arquitectura y el formato de pesos.
+- Prototipado interno con licencia permisiva: la licencia MIT facilita su uso y modificacion en entornos corporativos, aunque la falta de documentacion obliga a un analisis previo del repositorio.
+- Fine-tuning experimental: si los pesos son accesibles en safetensors, podria emplearse como base para ajuste supervisado en tareas de analisis cuantitativo, previa inspeccion de la estructura del modelo.
+- Despliegue en laboratorio: con 730,2 GB de repositorio, el despliegue exigiria infraestructura de gran capacidad y una fase de descubrimiento para determinar el formato real de los pesos.
+- Auditoria de modelos publicados sin documentacion: el caso resulta util como ejemplo de buenas practicas ausentes en la publicacion de modelos, para equipos que evaluan riesgos de cadena de suministro de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación estándar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Dado que no se conoce el número de parámetros ni la arquitectura, no es posible estimar con precisión los requisitos de hardware. El tamaño del repositorio (631.5 GB) indica que, incluso en cuantización de 8 bits, el modelo requeriría al menos 60-80 GB de VRAM, lo que supera la capacidad de cualquier GPU de consumo actual (por ejemplo, RTX 4090 con 24 GB). Sería necesario un clúster de GPUs profesionales (A100, H100) o el uso de técnicas de offloading a CPU. Sin embargo, estos son cálculos orientativos basados únicamente en el peso del archivo, no en especificaciones confirmadas.
+- VRAM estimada: no disponible; depende de la arquitectura y el formato de pesos, que no se han documentado.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el numero de parametros y la cuantizacion.
+- Opciones de despliegue: no disponible; no consta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
+- Nota operativa: el repositorio ocupa 730,2 GB, por lo que la descarga y el almacenamiento requieren planificacion de infraestructura independientemente del formato final.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamaño ni el rendimiento del modelo, no es posible compararlo con alternativas de la misma categoría.
+No disponible. La ausencia de especificaciones tecnicas impide establecer una comparacion rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se puede evaluar la calidad, seguridad o idoneidad del modelo para ningún caso de uso.
-- Riesgo de alucinación y sesgos: desconocido, al no haber información sobre datos de entrenamiento ni evaluación.
-- Licencia MIT: permite uso comercial y modificación, pero sin garantías ni responsabilidad por parte del autor.
-- Tamaño del repositorio (631.5 GB): implica costes de almacenamiento y computación significativos para cualquier despliegue.
-- Sin comunidad ni soporte: el modelo no tiene descargas ni "likes", lo que sugiere que no ha sido probado ni validado por terceros.
-- No se recomienda su uso en producción sin una evaluación exhaustiva previa.
+- Model card practicamente vacia: no hay informacion sobre arquitectura, entrenamiento ni evaluacion, lo que impide auditar sesgos o calidad.
+- Riesgo de alucinacion: no evaluable sin benchmarks ni documentacion.
+- Idiomas y contexto: no declarados, por lo que no se puede garantizar soporte multilingue ni ventanas largas.
+- Licencia MIT: permite uso comercial y modificacion, pero no exime de verificar el origen de los datos de entrenamiento y posibles reclamaciones de terceros.
+- Dominio financiero: si el modelo esta orientado a trading, cualquier uso en produccion exigiria validacion regulatoria y controles de riesgo adicionales.
+- Repositorio de gran tamano: 730,2 GB implican costes de almacenamiento y transferencia significativos antes de cualquier prueba.
+- Cero descargas y cero likes: no existe evidencia de uso comunitario ni de validacion independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/xianghe-ai/trader-cot
+- Hugging Face: https://huggingface.co/xianghe-ai/trader-cot

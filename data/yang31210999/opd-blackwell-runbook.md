@@ -2,85 +2,89 @@
 
 ## Resumen
 
-`yang31210999/opd-blackwell-runbook` no es un modelo de lenguaje, sino un repositorio de infraestructura distribuida publicado en Hugging Face. Contiene el manual operativo (v3.0, en chino) y los scripts de un sistema llamado OPD que convierte una maquina ajena de 8 GPU en un nodo remoto controlado por el autor del proyecto. La persona fisica junto a la maquina solo pega una linea de comandos e introduce dos tokens; a partir de ahi, la instalacion, el diagnostico, la reparacion y la ejecucion de tareas se orquestan de forma remota mediante ficheros de control versionados en Git.
+`opd-blackwell-runbook` es un repositorio alojado en Hugging Face por el usuario `yang31210999` que, segun su model card, no contiene un modelo de lenguaje entrenado, sino un **manual operativo y conjunto de scripts** para convertir una maquina ajena de 8 GPU en un "nodo remoto" de un proyecto de entrenamiento distribuido. El repositorio describe un canal de control basado en `git pull` sobre ficheros YAML con instrucciones firmadas y numeradas (`seq`), una cola de tareas con nombres en lista blanca y un mecanismo de latido (heartbeat) hacia un repositorio privado de GitHub cuando Hugging Face no esta disponible.
 
-El diseno evita el acceso shell arbitrario: las acciones estan limitadas por una lista blanca (`scripts/control_rules.py`), los parametros con metacaracteres de shell se rechazan y cada instruccion lleva un `seq` que garantiza ejecucion unica y ordenada, con caducidad de 2 o 24 horas. Los nodos se identifican por los primeros 8 caracteres del sha256 del hostname, de modo que el repositorio publico no expone nombres de maquina, rutas ni usuarios.
+El documento esta escrito en chino y describe la version v3.13 del sistema, con secciones sobre arranque en frio, orden de comandos para nodos nuevos, formato de cola, gestion de entornos virtuales, copia de pesos, escaneo de directorios historicos, tolerancia a fallos y una variante "FAST_START" pensada para maquinas prestadas que pueden ser recuperadas en dos horas. No se trata de un modelo con pesos publicados ni de una arquitectura de red neuronal; es infraestructura de orquestacion para entrenamiento de modelos (menciona vLLM, verl, SFT de parametros completos, LoRA, flash-attn y GPUs Blackwell y Hopper).
 
-Es relevante ahora porque documenta un patron concreto de computacion oportunista sobre hardware prestado, con reglas de utilizacion de GPU (minimo del 85 % por tarjeta), contabilidad de uso cada 10 segundos y un mecanismo de relleno (`gpu_fill.sh`) que mantiene las tarjetas ocupadas con procesos del propietario cuando no hay tareas del proyecto. No incluye pesos, tokenizador ni pipeline de inferencia.
+Dado que no hay pesos, configuracion de transformer, tokenizador ni resultados de evaluacion, esta ficha documenta el repositorio como artefacto tecnico, indicando explicitamente "no disponible" en todos los campos propios de un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de infraestructura, no contiene un modelo) |
+| Arquitectura | no disponible (no es un modelo de lenguaje; es un runbook de orquestacion) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (la documentacion esta redactada en chino) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene scripts `.py` y `.sh`, ficheros de cola y perfiles `.env`) |
+| Formato de pesos | no disponible (el repositorio contiene scripts y documentacion, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no define una red neuronal ni un proceso de entrenamiento. Su "arquitectura" es un sistema de orquestacion con tres planos. El plano de control descendente usa exclusivamente `git pull` cada 60 segundos sobre ficheros `control/<nodo>.yaml`; el plano de tareas se define en `tasks/queue_<nombre>.txt` con un formato versionado (version 2) que declara fases (`open`, `auto`, `locked`), dependencias entre tareas, numero de GPU por tarea (`#gpus`), pesos a precargar (`#fetch`), lecturas de evaluacion (`#eval`, `#pair`, `#budget`) y tiempos de paso esperados (`#steptime`). El plano de telemetria sube resultados a un repositorio publico de Hugging Face (pesos, lecturas, pulso) y a uno privado (estado, logs, recibos), con un repositorio Git privado como respaldo cuando HF no esta disponible.
+El repositorio no describe un modelo entrenado, sino un sistema de control distribuido. Segun la model card, el canal de bajada es exclusivamente `git`: el proyecto empuja ficheros `control/<nodo>.yaml` con un campo `seq`, cada instruccion se ejecuta una sola vez, en orden, y caduca por defecto a las 2 o 24 horas; cada instruccion genera un recibo de vuelta. No existe shell arbitrario: las acciones pertenecen a una lista blanca definida en `scripts/control_rules.py`, se rechazan parametros con metacaracteres de shell y cualquier cambio en las reglas exige una linea `rules <version>` en `control/CHANGES.md`, so pena de que el nodo revierta al commit anterior y reporte `rules_refused`.
 
-El ciclo de vida de un nodo nuevo sigue siete pasos remotos secuenciados: `env-probe`, `queue <nombre>`, `setenv K=V`, `setup all`, `run FETCH-all`, `run PROBE-TAIL` (canario de 3 pasos) y `dispatch on`, que solo se acepta si el entorno principal esta operativo y el canario ha pasado en la propia maquina. Los objetivos declarados son: estado visible en 5 minutos, descarga de pesos iniciada en 10 minutos y primera ejecucion de entrenamiento en 2,5 horas. La validacion se hace en CPU mediante `scripts/test_preflight_enum.py`, que ejecuta cada tarea multi-GPU hasta el punto de lanzamiento, y con suites de pytest y scripts de test con duraciones declaradas de 6 y 14 minutos respectivamente.
+El sistema incluye un identificador de nodo derivado de los primeros 8 caracteres del sha256 del hostname (para no exponer nombres de maquina, rutas ni usuarios), una cola por nodo en `tasks/queue_<nombre>.txt` con fases `open`, `auto` y `locked`, y un mecanismo de latido con un repositorio privado de GitHub como respaldo cuando Hugging Face no responde. La version v3.13 anade soporte para maquinas sin GPU (nodo derivado como `<nombre>-cpu`) y reglas de colocacion de datos: en maquinas sin GPU se instala primero en disco compartido, en maquinas con GPU se instala en disco local. La variante `FAST_START` comprime el arranque eliminando comprobaciones de `verify`, la deteccion de vLLM en tarjetas Hopper y el canario `PROBE-TAIL`, dejando como unica verificacion real la puerta de 3K (`PROBE-E12B-P0THINK-3K`). El entrenamiento mencionado (SFT de parametros completos sobre la base, con fallback automatico a LoRA si un proceso falla) se ejecuta con `verl` y `vLLM` sobre GPUs de 130 GB por tarjeta en el modo de parametros completos.
 
 ## Capacidades
 
-- Orquestacion remota de nodos GPU mediante ficheros de control versionados, con ejecucion unica por `seq` y caducidad configurable.
-- Lista blanca de acciones agrupadas en cinco categorias: programacion (`queue`, `dispatch`, `pause`, `resume`, `prio`, `run`, `rerun`, `kill`, `cancel`), inspeccion (`ps`, `logs`, `tail`, `snapshot`, `du`, `mounts`, `inventory`, `env-probe`, `heartbeat`), entorno (`set`, `setenv`, `setup`, `verify`, `fa-build`, `update`, `restart-loops`), procesos (`signal`, `kill-pgid`, `reap`) y datos (`eval`, `upload`, `restore`, `publish`, `pend-weight`, `move-ckpt`, `rm-ours`).
-- Gestion de procesos con verificacion de identidad: solo actua sobre PID presentes en la tabla de procesos publicada recientemente y con coincidencia de hora de arranque y hash de linea de comandos.
-- Relleno de GPU ociosa con procesos del propietario de la maquina, con limpieza selectiva por tarjeta (TERM, espera de 20 s, KILL -9) y sin usar `fuser -k /dev/nvidia*`.
-- Contabilidad de utilizacion por GPU con medias de 1, 10, 30 minutos y 2 horas, porcentaje de tiempo sobre umbral y eventos `gpu_util_warn` (aviso 90 minutos antes) y `gpu_util_low`.
-- Prebusqueda de pesos con 32 conexiones durante la fase congelada, sin ocupar GPU.
-- Recuperacion ante desastres en clusters con almacenamiento compartido: `dr-keep`, `persist-env`, `rebuild-drill`, `leakscan`, `scrubdiff`.
-- Publicacion con redaccion (`publish-redacted`) para evitar filtrar datos sensibles en el repositorio publico.
+- Orquestacion remota de nodos de entrenamiento mediante instrucciones versionadas en Git, sin acceso SSH.
+- Lista blanca de acciones (`env-probe`, `queue`, `setenv`, `setup`, `run`, `dispatch`, `store`, `tail`, `kill`, `restart-loops`, `verify`) con validacion de parametros.
+- Gestion de colas por nodo con fases y dependencias entre tareas.
+- Aprovisionamiento de entornos virtuales con `uv`, con reutilizacion de entornos historicos encontrados en disco y modo "in-place" mediante fichero `.pth`.
+- Verificacion de integridad de pesos mediante sha256 contra el manifiesto del Hub.
+- Escaneo de directorios historicos con limites (4 niveles, 6000 directorios, 60 segundos) y resultados almacenados solo localmente con permisos 600.
+- Tolerancia a fallos: puntos de control de reanudacion cada `DR_EVERY` pasos, espejo a `<repositorio>/dr/<tarea>/` y restauracion automatica en una maquina nueva.
+- Soporte para tarjetas Blackwell y Hopper con deteccion de perfil.
+- Modo sin GPU para preparar y almacenar pesos y entornos en disco compartido.
+- No soporta: inferencia de un modelo de lenguaje concreto, tool calling, agentes conversacionales ni capacidades multimodales, al no ser un modelo.
 
 ## Casos de uso
 
-- Aprovechamiento de hardware prestado en laboratorio: una maquina de 8 GPU propiedad de un tercero se integra como nodo sin ceder credenciales ni acceso interactivo; el propietario solo ejecuta la linea de `COLDSTART.md` y el sistema se encarga del resto.
-- Cumplimiento de politicas de utilizacion minima: en entornos donde las tarjetas deben mantenerse por encima del 85 %, `gpu_fill.sh` mantiene ocupacion con procesos del propietario y `gpu_monitor.py` genera evidencia de cumplimiento con medias moviles cada 10 segundos.
-- Gestion de colas de experimentos heterogeneas: el formato `queue_<nombre>.txt` permite asignar colas distintas por nodo, con fases `open`/`auto`/`locked` y dependencias, lo que evita lanzar trabajos antes de que sus precondiciones esten listas.
-- Reparacion remota sin acceso shell: ante un fallo de instalacion, el operador usa `tail <log>`, `setup <paso>` o `restart-loops`, y cada accion queda registrada con recibo, incluidas las rechazadas.
-- Auditoria de seguridad en infraestructura compartida: la lista blanca de acciones, el rechazo de parametros con metacaracteres y la prohibicion explicita de tocar procesos de otros usuarios, `pid 1`, `sshd`, shells de login o ficheros con apariencia de token permiten revisar el comportamiento antes de desplegar.
-- Recuperacion tras perdida de nodo en cluster con almacenamiento compartido: los comandos de la categoria de contingencia permiten reconstruir el entorno y verificar la reconstruccion (`rebuild-drill`) sin intervencion manual en la maquina.
-- Validacion continua de recetas de entrenamiento: `test_preflight_enum.py` recorre cada tarea multi-GPU hasta el punto de lanzamiento en CPU, de modo que los errores de configuracion aparecen en integracion continua y no en la maquina remota.
+- Aprovisionamiento de maquinas prestadas de 8 GPU: el operador local pega una linea de `COLDSTART.md`, introduce dos tokens y el resto del ciclo (instalacion, verificacion, lanzamiento de tareas) lo ejecuta el equipo remoto mediante ficheros de control versionados en Git, sin acceso SSH ni credenciales de shell.
+- Entrenamiento supervisado de parametros completos mientras se prepara el entorno principal: `SFT-WARM` ocupa las tarjetas 1 a 7 al arrancar, sin esperar a que termine la instalacion, y cede las tarjetas automaticamente (`sft_yield`) cuando llega una tarea registrada.
+- Recuperacion tras perdida de una maquina efimera: los puntos de control se replican cada 5 pasos a un repositorio de larga duracion y la siguiente maquina restaura el estado con `dr_restore` al lanzar una tarea con el mismo nombre.
+- Preparacion anticipada de artefactos en una maquina sin GPU: se ejecuta `env-probe`, `queue h2a`, `setup 2`, `run FETCH-all` y `store` para dejar pesos base, pesos propios y paquetes de entorno en disco compartido antes de que llegue la maquina de entrenamiento.
+- Reutilizacion de instalaciones previas en discos compartidos: el escaneo historico localiza entornos y modelos de ejecuciones anteriores, copia el modelo base al disco local con verificacion sha256 y enlaza el entorno con `.pth` para evitar descargas por una red externa lenta.
+- Auditoria y trazabilidad de operaciones: cada instruccion deja recibo (incluidas las rechazadas), los cambios de reglas exigen registro en `control/CHANGES.md` y el estado del nodo se publica periodicamente, lo que permite reconstruir la secuencia de acciones sobre una maquina.
+- Gestion de espacio en disco de larga duracion: `store_sync.sh` prioriza estados de reanudacion, reserva 100 GB y ordena el resto por coste de reobtencion (paquetes flash-attn, entornos, pesos propios, modelos base ausentes).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye definiciones de lecturas de evaluacion (`#eval`, `#pair`, `#budget`) para los modelos que entrena, pero no se proporcionan cifras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Nodo objetivo: maquina de 8 GPU (el manual cita perfiles para H200 en `profiles/h200.env`; el nombre del repositorio alude a Blackwell). No se detallan modelos concretos de tarjeta ni VRAM por GPU.
-- Almacenamiento: se mencionan `$OPD_ROOT` y `$CKPT_ROOT` como unicos arboles de escritura permitidos, y se contempla el caso de disco lleno (el bucle de relleno sobrevive porque su estado vive en `/dev/shm`).
-- Red: 32 conexiones paralelas para la prebusqueda de pesos; canal de control por `git pull` cada 60 segundos; latencia declarada de 1 a 1,5 minutos entre el envio de una instruccion y su recibo.
-- Despliegue: scripts de shell y Python (`bootstrap.sh`, `cold_start.sh`, `overnight.sh`, `run_tasks.sh`, `heartbeat.sh`, `loops.sh`, `watchdog.sh`, `uploader.sh`); se detecta y prueba vLLM durante `setup`, pero no se especifican versiones ni configuracion de servicio.
-- Throughput y latencia de inferencia: no disponibles.
-- No cabe en GPU de consumo: el diseno presupone un nodo de 8 tarjetas y no contempla ejecucion monousuario.
+- El repositorio no define requisitos de inferencia porque no contiene un modelo. Los requisitos que menciona son para entrenamiento y orquestacion.
+- GPUs objetivo: tarjetas Blackwell (deteccion de perfil propia) y Hopper (las tarjetas con capacidad de computo inferior a 10 usan directamente el perfil A).
+- Memoria por tarjeta en SFT de parametros completos: aproximadamente 130 GB por GPU, segun la model card.
+- Nodos descritos: maquinas de 8 GPU; `SFT_WARM_GPUS` por defecto ocupa las tarjetas 1 a 7 y deja la 0 para instalacion y canario.
+- Maquinas sin GPU: soportadas como nodos de preparacion (`setup 2`, `FETCH-all`, `store`) con identificador `<nombre>-cpu`.
+- Almacenamiento: se exige un minimo de 50 GB en el disco candidato; disco compartido para nodos sin GPU y disco local para nodos con GPU.
+- Red: se menciona que el ancho de banda externo es muy limitado y que la prefetch usa 32 conexiones.
+- Opciones de despliegue: no aplica (no hay modelo que servir); el sistema usa `uv`, `verl` y `vLLM` como dependencias del entorno de entrenamiento.
+- Latencia del canal de control: entre 1 y 1,5 minutos desde el push de una instruccion hasta el recibo.
+- Objetivos declarados de arranque: estado en 5 minutos, inicio de descarga de pesos en 10 minutos, primera ejecucion de entrenamiento en 2,5 horas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada proyectos comparables de orquestacion remota de nodos GPU con lista blanca de acciones y contabilidad de utilizacion; el repositorio tampoco cita alternativas.
+No disponible. El repositorio no es un modelo de lenguaje y no existen alternativas comparables en la misma categoria dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador, configuracion de arquitectura ni pipeline de inferencia. Cualquier uso como modelo de lenguaje es inviable.
-- Licencia no declarada: no hay terminos de uso, lo que impide determinar si el uso comercial esta permitido. Antes de reutilizar los scripts hay que contactar con el autor.
-- Documentacion integramente en chino: la ficha y el manual asumen lectores capaces de leer `COLDSTART.md` y las secciones de cola y control en ese idioma.
-- Riesgo operativo alto por diseno: el sistema ejecuta acciones sobre una maquina de terceros. Aunque la lista blanca y la validacion de PID reducen la superficie, un error en `control_rules.py` o en `task.sh` afecta directamente al hardware y a los procesos del propietario.
-- Dependencia de GitHub y Hugging Face como canales de control y telemetria; el respaldo por repositorio Git privado solo cubre el pulso, no la totalidad del plano de control.
-- Trazabilidad limitada: el repositorio publico no expone nombres de host ni rutas, lo que dificulta la auditoria externa de que acciones concretas se ejecutaron en cada nodo.
-- Fechas de creacion y actualizacion poco habituales (noviembre de 2026) y cero descargas o interacciones: no hay evidencia de uso en produccion ni de validacion por terceros.
-- El manual advierte de que no se deben tocar procesos de otros usuarios, servicios de contenedor, shells de login, `tmux` o `jupyter`, y de que no se ejecutan comandos con metacaracteres de shell; cualquier extension del sistema debe respetar esas restricciones.
-- Sin datos de rendimiento, latencia ni consumo energetico, no es posible estimar el coste operativo del nodo.
+- No es un modelo: no genera texto, no razona, no soporta tool calling ni dispone de pesos, tokenizador o configuracion de arquitectura.
+- La documentacion esta integramente en chino, lo que limita su uso por equipos no sinohablantes.
+- Licencia no declarada: no hay autorizacion explicita de uso, modificacion ni redistribucion; el uso comercial queda sin marco legal claro.
+- El diseno asume confianza en el repositorio remoto: aunque hay lista blanca de acciones y validacion de parametros, un cambio malicioso en `control_rules.py` o en los scripts de tarea podria ampliar la superficie de ejecucion en la maquina anfitriona.
+- El nodo ejecuta `git pull` cada 60 segundos contra un repositorio externo; requiere conectividad saliente y expone el patron de trafico.
+- El escaneo de directorios historicos toca rutas del anfitrion (incluidos directorios de otros usuarios en discos compartidos); aunque los resultados se guardan localmente con permisos 600, el proceso puede leer metadatos de instalaciones ajenas.
+- La variante `FAST_START` desactiva comprobaciones (`verify`, canario `PROBE-TAIL`, deteccion de vLLM en Hopper) y reduce la confianza en que el entorno este correctamente instalado antes de lanzar entrenamiento.
+- Los objetivos de tiempo (5 minutos, 10 minutos, 2,5 horas) son metas declaradas, no garantias medidas; no se aportan datos de cumplimiento.
+- No hay evidencia de uso, descargas ni validacion por terceros: el repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+- Riesgo de alucinacion y sesgos: no aplica, al no existir un modelo generativo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/yang31210999/opd-blackwell-runbook
-- Referencia interna al manual de arranque: `COLDSTART.md` (incluido en el repositorio)
-- Referencia interna al procedimiento de reconstruccion: `REBUILD.md` (incluido en el repositorio)
-- Referencia interna al registro de cambios de reglas: `control/CHANGES.md` (incluido en el repositorio)
-- Etiqueta con la documentacion larga de la version 2: `record-z172` (incluida en el repositorio)
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este repositorio.

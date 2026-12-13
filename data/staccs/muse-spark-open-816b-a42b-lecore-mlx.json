@@ -53,5 +53,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Bank Accounts for Teens: How to Open a Teen Checking Account",
+      "url": "https://www.yakimafed.com/bank-accounts-for-teens-a-guide-to-checking-accounts-for-minors/",
+      "snippet": "Aug 12, 2026 · Learn how bank accounts for teens work, including age requirements, debit cards, parental involvement, mobile …"
+    },
+    {
+      "title": "How to Open a Teen Checking Account - Miami Herald",
+      "url": "https://www.miamiherald.com/banks/banking/teen-checking-account/",
+      "snippet": "Jul 26, 2024 · This guide will explore how to open a teen checking account, features to keep, and other key details to consider."
+    },
+    {
+      "title": "Teen Banking: Opening a First Checking Account",
+      "url": "https://moneyinstructor.com/money/kids-money/teen-banking-first-checking-account/",
+      "snippet": "May 28, 2026 · A practical guide to opening a teen's first checking account: when to do it, joint accounts vs custodial vs kids' debit …"
+    },
+    {
+      "title": "Student and Teen Checking - Wells Fargo",
+      "url": "https://www.wellsfargo.com/checking/student/",
+      "snippet": "Our teen checking account, Clear Access Banking, can be opened as an individual account for older teens (17 years old and up) or …"
+    }
+  ]
 }

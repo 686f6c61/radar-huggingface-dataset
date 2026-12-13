@@ -2,77 +2,78 @@
 
 ## Resumen
 
-Stitches es un modelo publicado en Hugging Face por el grupo de investigacion umass-lass (Universidad de Massachusetts Amherst, laboratorio LASS). El repositorio tiene un tamano de 0.2 GB, lo que sugiere un modelo de pequena escala o un checkpoint parcial, aunque la model card no proporciona informacion sobre arquitectura, numero de parametros ni datos de entrenamiento. La licencia declarada es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+Stitches es un modelo publicado en Hugging Face por la organización umass-lass bajo licencia Apache 2.0. La model card asociada al repositorio no contiene más información que la declaración de licencia, por lo que no se dispone de datos sobre arquitectura, tamaño, contexto, datos de entrenamiento ni capacidades. El repositorio ocupa 1,0 GB, lo que sugiere un modelo de tamaño pequeño o mediano, pero este dato no permite determinar con fiabilidad el número de parámetros ni el tipo de pesos almacenados.
 
-La relevancia de este modelo es limitada por la ausencia casi total de documentacion tecnica: no se especifican capacidades, idiomas soportados, contexto ni resultados de evaluacion. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que se trata de una publicacion reciente o de un artefacto de investigacion no promocionado.
+El modelo se creó el 30 de octubre de 2026 y se actualizó por última vez el 15 de noviembre de 2026. No registra descargas ni likes en el momento de la consulta, y no tiene pipeline declarado en la plataforma. La ausencia de etiquetas de idioma, de pipeline y de documentación técnica limita cualquier evaluación rigurosa.
 
-Dado que la model card solo contiene la declaracion de licencia, cualquier evaluacion de sus capacidades requeriria inspeccionar directamente los pesos y la configuracion del repositorio. Esta ficha refleja exclusivamente la informacion disponible y marca como "no disponible" todo aquello que el autor no ha documentado.
+Dado que la información disponible es mínima, esta ficha recoge los datos verificables del repositorio e indica explícitamente "no disponible" en todos aquellos campos que la model card no cubre. No se han inventado especificaciones, resultados de benchmarks ni capacidades.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 0.2 GB; el formato no se especifica en la model card) |
+| Formato de pesos | no disponible (el repositorio ocupa 1,0 GB; no se especifica el formato) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido. Tampoco hay datos sobre el numero de parametros, la longitud de contexto nativa ni las tecnicas de atencion empleadas.
+No se ha publicado información sobre la arquitectura del modelo en la model card disponible. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura híbrida o cualquier otra variante. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
 
-Respecto al entrenamiento, no se documentan el volumen de tokens, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El tamano del repositorio (0.2 GB) es compatible con un modelo de pocos cientos de millones de parametros en precision reducida, pero esta es una inferencia basada en el tamano del fichero y no un dato confirmado por el autor.
+El único dato estructural verificable es el tamaño del repositorio, 1,0 GB, que es compatible con pesos en precisión reducida de un modelo de pocos miles de millones de parámetros, pero esta inferencia no está confirmada por el autor y no debe tomarse como especificación.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se mencionan modos especiales como thinking mode, vision o audio.
+- No se ha documentado ninguna capacidad específica en la model card.
+- No hay información sobre generación de texto, razonamiento, código, matemáticas o visión.
+- No se indica soporte de tool calling ni de function calling.
+- No se indica soporte de agentes ni de razonamiento multi-paso.
+- No se especifican capacidades multilingües ni idiomas cubiertos.
+- No se mencionan modos especiales como modo de razonamiento, visión o audio.
 
 ## Casos de uso
 
-- Evaluacion experimental en investigacion: el modelo puede emplearse como artefacto de estudio dentro del grupo umass-lass, dado que no hay documentacion que respalde su uso en produccion.
-- Reproduccion de experimentos academicos: util si el paper asociado describe la configuracion exacta de entrenamiento e inferencia.
-- Analisis de pesos y configuracion: el repositorio permite inspeccionar directamente la arquitectura y los tensores para determinar sus caracteristicas reales.
-- Fine-tuning exploratorio: la licencia Apache 2.0 permite adaptar los pesos, aunque sin benchmarks no es posible anticipar el rendimiento resultante.
-- Prototipado interno de bajo riesgo: adecuado solo en entornos donde la ausencia de garantias de calidad sea aceptable.
-- Comparacion de tecnicas de entrenamiento: si el grupo publica documentacion adicional, el checkpoint puede servir como referencia en estudios comparativos.
+No es posible recomendar casos de uso concretos sin información sobre las capacidades, el contexto y el rendimiento del modelo. Los siguientes escenarios son genéricos y quedan condicionados a una evaluación previa por parte del equipo que quiera adoptar el modelo:
 
-No se recomienda su uso en aplicaciones orientadas a usuarios finales, atencion al cliente, generacion de codigo en produccion ni pipelines automatizados, dada la falta de informacion sobre su comportamiento, sesgos y calidad.
+- Evaluación experimental en investigación: el modelo puede servir como punto de partida para reproducir experimentos del grupo umass-lass, siempre que se consulte el repositorio para obtener documentación adicional.
+- Pruebas de integración en pipelines propios: antes de usarlo en producción, sería necesario validar el formato de pesos, el tokenizador y el comportamiento en tareas concretas.
+- Fine-tuning supervisado: la licencia Apache 2.0 permite modificar y redistribuir el modelo, lo que facilita su uso como base para ajuste fino, aunque se desconoce su calidad inicial.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 es adecuada para uso comercial sin las restricciones de licencias copyleft.
+- Investigación académica comparativa: puede emplearse como referencia en estudios que comparen modelos de la misma organización o familia.
+- Prototipado interno: dado su tamaño de repositorio moderado (1,0 GB), es viable probarlo en estaciones de trabajo con GPU de gama alta, aunque no hay garantías sobre latencia ni calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0.2 GB) sugiere que el modelo podria caber en GPUs de consumo, pero no se confirma el numero de parametros ni la precision de los pesos.
+- VRAM estimada para inferencia: no disponible; depende del número de parámetros y del tipo de cuantización, datos que no se han publicado.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente si el modelo es de pequena escala, pero sin datos oficiales.
-- Opciones de despliegue: no documentadas. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio (1,0 GB) sugiere que podría caber en GPU de consumo con suficiente VRAM, pero no es un dato verificado.
+- Opciones de despliegue: no disponibles; no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otras herramientas.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre parametros, contexto y rendimiento impide establecer una comparacion fundamentada con otros modelos de la misma categoria.
+No disponible. No se dispone de información suficiente sobre Stitches (parámetros, contexto, rendimiento) para establecer una comparación rigurosa con modelos alternativos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al no especificarse la composicion del dataset de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Riesgo de alucinacion: no evaluado. Sin benchmarks ni ejemplos de uso, no hay evidencia sobre la fiabilidad de las respuestas.
-- Limitaciones de contexto e idioma: no documentadas.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la model card.
-- Caveat para produccion: la ausencia de documentacion tecnica, benchmarks y ejemplos de uso desaconseja su implementacion en entornos productivos sin una evaluacion previa exhaustiva por parte del equipo integrador.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
+- La model card no documenta sesgos conocidos, pero todo modelo de lenguaje puede presentar sesgos presentes en sus datos de entrenamiento, que aquí se desconocen.
+- Riesgo de alucinación: no evaluado; sin benchmarks ni documentación, no es posible estimar la fiabilidad factual del modelo.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificación y redistribución, con obligación de incluir el aviso de licencia y la atribución correspondiente.
+- Ausencia de pipeline declarado y de etiquetas de idioma: dificulta la integración automática en herramientas que dependen de estos metadatos.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
+- Para producción, es imprescindible contactar con el autor o consultar documentación adicional antes de adoptar el modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/umass-lass/stitches
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/umass-lass/stitches
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

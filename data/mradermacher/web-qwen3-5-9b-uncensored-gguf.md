@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Web-Qwen3.5-9B-Uncensored-GGUF es la version cuantizada en formato GGUF del modelo Web-Qwen3.5-9B-Uncensored, un modelo de lenguaje de aproximadamente 8.950 millones de parametros desarrollado por master-is-six y cuantizado por mradermacher. El modelo base se presenta como un derivado de la familia Qwen3.5 orientado a tareas de desarrollo web, frontend, WebGL y Three.js, con un proceso de post-entrenamiento que combina SFT y RL, y con capacidades multimodales segun los tags del repositorio.
+Web-Qwen3.5-9B-Uncensored-GGUF es la versión cuantizada en formato GGUF del modelo Web-Qwen3.5-9B-Uncensored, publicado por el usuario master-is-six y convertido a GGUF por mradermacher. Se trata de un modelo multimodal (VLM) de aproximadamente 8.950 millones de parámetros, construido sobre la arquitectura de la familia Qwen 3.5, y especializado según sus etiquetas en desarrollo web, frontend, WebGL y three.js. La versión que nos ocupa es una variante "abliterated" o "uncensored", es decir, con las capas de rechazo mitigadas mediante técnicas de abliteration, orientada a un comportamiento de "zero-refusal" o "dual-mode-uncensored".
 
-La relevancia de esta publicacion radica en que ofrece el modelo en multiples niveles de cuantizacion GGUF (desde Q2_K hasta f16, incluyendo variantes IQ), lo que permite desplegarlo en hardware de consumo con llama.cpp u Ollama. El repositorio incluye ademas los ficheros mmproj necesarios para el procesamiento multimodal, lo que sugiere soporte de entrada de imagenes.
+El modelo resuelve el problema de generar código y contenido web sin las restricciones de rechazo típicas de los modelos alineados de forma convencional, lo que resulta útil en entornos de desarrollo donde las negativas del modelo interrumpen flujos de trabajo legítimos. El repositorio GGUF incluye tanto los pesos del modelo de lenguaje en múltiples cuantizaciones (desde Q2_K hasta f16) como los ficheros mmproj necesarios para el procesamiento multimodal (visión), lo que permite desplegarlo en llama.cpp y entornos compatibles.
 
-La informacion publica disponible es limitada: la model card del cuantizador es principalmente un listado de ficheros y no detalla arquitectura, contexto, datos de entrenamiento ni benchmarks. Los datos que se presentan a continuacion proceden de los metadatos del repositorio y de la model card; cualquier aspecto no documentado se indica como no disponible.
+La relevancia de esta ficha radica en que combina tres factores poco habituales en un mismo paquete: un tamaño de 9B apto para hardware de consumo, capacidades multimodales y una licencia Apache 2.0 permisiva. No obstante, conviene señalar que la información pública disponible es escasa y proviene mayoritariamente de las etiquetas y metadatos del repositorio, no de una model card técnica detallada del autor original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetada como qwen3.5; transformer presumiblemente, sin confirmar) |
-| Parametros totales | 8.953.803.264 (dato real de safetensors) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (VLM) basado en la familia Qwen 3.5; detalles internos no disponibles |
+| Parámetros totales | 8.953.803.264 (≈8,95B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en f16 y Q8_0 |
-| Idiomas soportados | en, zh (segun model card); metadatos de HF indican solo en |
+| Tipos de cuantización | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en f16 y Q8_0 |
+| Idiomas soportados | en, zh (según model card y metadatos) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repositorio de cuantizacion); modelo base en safetensors |
+| Formato de pesos | GGUF (cuantizado); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base. Los tags indican "qwen3.5", lo que sugiere que deriva de la familia Qwen 3.5, y el modelo se describe como "multimodal" y "post-trained" con etapas de SFT y RL. El repositorio incluye ficheros mmproj, lo que confirma la existencia de un componente de proyeccion multimodal para entrada de imagenes, aunque no se detalla que codificador visual utiliza ni como se integra.
+La información disponible no detalla la arquitectura interna más allá de su pertenencia a la familia Qwen 3.5 y su naturaleza multimodal (etiquetas "multimodal" y "vlm", más la presencia de ficheros mmproj que confirman un codificador visual acoplado al modelo de lenguaje). El número de parámetros (8,95B) es coherente con un modelo denso de tamaño 9B, aunque no se confirma si emplea mezcla de expertos. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni las fases de alineación (RLHF/DPO).
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). El calificativo "Uncensored" en el nombre indica que el modelo base ha sido sometido a un proceso de eliminacion o reduccion de los filtros de rechazo, pero no se aporta metodologia. Toda esta informacion debe considerarse no disponible.
+La innovación técnica destacable es el proceso de abliteration aplicado por el autor original, que elimina o atenúa la dirección de rechazo en el espacio de activaciones, dando lugar a un modelo "uncensored" con comportamiento de "zero-refusal". Las etiquetas "dual-mode-uncensored" y "post-trained" sugieren un post-entrenamiento específico para mantener capacidades tras la abliteration. No se dispone de más detalle técnico sobre dicho procedimiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino, segun los idiomas declarados.
-- Capacidades multimodales: presencia de ficheros mmproj sugiere procesamiento de imagenes como entrada, aunque no se detalla el alcance.
-- Especializacion declarada en desarrollo web, frontend, WebGL y Three.js, segun los tags del repositorio.
-- Post-entrenamiento con SFT y RL, lo que indica ajuste para seguir instrucciones.
-- Comportamiento "uncensored": menor tendencia a rechazar peticiones, segun la denominacion del modelo base.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking: no disponible.
-- Capacidades de audio: no disponibles.
+- Generación de texto conversacional en inglés y chino.
+- Generación de código, con especial énfasis en desarrollo web, frontend, WebGL y three.js según las etiquetas del repositorio.
+- Procesamiento multimodal de imágenes (visión) mediante los ficheros mmproj incluidos.
+- Comportamiento "uncensored" / "zero-refusal": menor probabilidad de rechazar peticiones que los modelos alineados convencionalmente.
+- Modo dual de respuesta según la etiqueta "dual-mode-uncensored" (los detalles concretos del modo no están documentados).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
 
 ## Casos de uso
 
-- Asistencia en desarrollo frontend: el modelo esta etiquetado especificamente para webdev y frontend, por lo que puede emplearse para generar y revisar componentes HTML, CSS y JavaScript en editores o asistentes integrados.
-- Generacion de escenas WebGL y Three.js: los tags indican especializacion en estas tecnologias, lo que lo hace adecuado para producir codigo de graficos 3D en navegador y shaders.
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (5,8 GB) y Q5_K_M (6,6 GB) permiten ejecutarlo en GPU de consumo con llama.cpp u Ollama para tareas de desarrollo sin depender de la nube.
-- Prototipado de asistentes conversacionales: al ser un modelo de 9B con licencia Apache 2.0, puede integrarse en aplicaciones de chat multi-turno en ingles o chino.
-- Analisis de capturas de interfaz: la presencia de mmproj permite, en principio, pasar imagenes al modelo para describir o razonar sobre maquetas y capturas de pantalla, aunque la calidad no esta documentada.
-- Entornos de investigacion sobre alineacion: al ser una variante "uncensored", puede usarse para estudiar el comportamiento de modelos sin filtros de rechazo, siempre con las precauciones eticas correspondientes.
-- Generacion de codigo en pipelines locales: con la cuantizacion Q8_0 (9,6 GB) se obtiene la mejor calidad dentro del formato GGUF para tareas de autocompletado o generacion de snippets en herramientas de CI/CD locales.
+- Desarrollo de frontend y componentes web: el modelo puede generar HTML, CSS y JavaScript para interfaces, aprovechando su especialización declarada en frontend y su tamaño de 9B, que permite iterar rápido en local.
+- Prototipado de escenas 3D con three.js y WebGL: dado el etiquetado específico del modelo, es adecuado para generar código de escenas, shaders y lógica de renderizado en el navegador.
+- Asistencia de código sin interrupciones por rechazo: en pipelines de generación automática de código donde las negativas del modelo rompen el flujo, la variante uncensored reduce las interrupciones en tareas legítimas.
+- Análisis de capturas de pantalla o maquetas: gracias al componente multimodal (mmproj), puede recibir imágenes de diseños y generar código de interfaz correspondiente.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (5,8 GB) y Q5_K_M (6,6 GB) permiten ejecutarlo en GPUs de consumo con 8-12 GB de VRAM mediante llama.cpp.
+- Experimentación en investigación sobre alineación y abliteration: sirve como caso de estudio de cómo el post-entrenamiento y la eliminación de la dirección de rechazo afectan al comportamiento del modelo.
+- Generación de documentación técnica bilingüe inglés-chino para proyectos web.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card del cuantizador ni los metadatos del repositorio incluyen datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun tamano de fichero GGUF mas overhead de contexto):
-  - Q2_K: ~4,0 GB de pesos; ~5-6 GB en total.
-  - Q4_K_M: ~5,8 GB de pesos; ~7-8 GB en total.
-  - Q6_K: ~7,5 GB de pesos; ~9-10 GB en total.
-  - Q8_0: ~9,6 GB de pesos; ~11-12 GB en total.
-  - f16: ~18,0 GB de pesos; ~20 GB en total.
-- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para cuantizaciones Q4-Q8; RTX 4090 24 GB para f16 o Q8_0 con contexto amplio; A100/H100 no necesarias para este tamano.
-- Cabe en GPU de consumo: si, practicamente todas las cuantizaciones hasta Q8_0 caben en GPUs con 12-16 GB de VRAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, transformers o vLLM (no confirmado para esta variante).
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~4,0 GB
+  - Q3_K_M: ~4,8 GB
+  - Q4_K_M: ~5,8 GB
+  - Q5_K_M: ~6,6 GB
+  - Q6_K: ~7,5 GB
+  - Q8_0: ~9,6 GB
+  - f16: ~18,0 GB
+- Componente multimodal adicional: mmproj-Q8_0 (~0,7 GB) o mmproj-f16 (~1,0 GB).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090 para cuantizaciones altas; A100/H100 para f16 o despliegues con mucho contexto.
+- Cabe en GPU de consumo: sí, con cuantizaciones Q4_K_M o Q5_K_M en tarjetas de 8-12 GB; Q8_0 requiere ~10-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), servidores compatibles con la API de endpoints (etiqueta "endpoints_compatible"); vLLM y TGI no soportan GGUF de forma nativa generalizada.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Notas |
 |---|---|---|---|---|---|
-| Web-Qwen3.5-9B-Uncensored (este) | ~8,95B | no disponible | Apache 2.0 | GGUF (cuantizado), safetensors (base) | Especializado en webdev, multimodal, uncensored |
-| Qwen2.5-Coder-7B | 7,6B | 32K (128K con RoPE) | Apache 2.0 | safetensors, GGUF | Referencia en generacion de codigo; sin capacidades multimodales |
-| Llama 3.1 8B | 8,0B | 128K | Llama 3.1 Community | safetensors, GGUF | Modelo generalista; contexto amplio; restricciones de licencia |
-| Mistral 7B v0.3 | 7,2B | 32K | Apache 2.0 | safetensors, GGUF | Generalista; sin especializacion web ni vision |
+| Web-Qwen3.5-9B-Uncensored (este) | ~8,95B | no disponible | Sí (mmproj) | Apache 2.0 | Uncensored/abliterated, especializado en web |
+| Qwen2.5-Coder-7B | ~7,6B | 32K (típico) | No | Apache 2.0 | Referencia en código, sin componente visual |
+| Llama-3.1-8B-Instruct | ~8B | 128K | No | Llama 3.1 Community | Alineado, multilingüe amplio, sin visión |
+| Qwen2-VL-7B | ~8,3B | no disponible | Sí | Apache 2.0 | VLM oficial de referencia, alineado |
 
-La comparativa de rendimiento real no esta disponible al no existir benchmarks publicados para este modelo.
+La comparación se ofrece a título orientativo: los datos de contexto y benchmarks del modelo objeto de esta ficha no están disponibles, por lo que no es posible una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no es posible evaluar su calidad frente a alternativas de forma objetiva.
-- La model card del cuantizador no documenta arquitectura, contexto, datos de entrenamiento ni proceso de alineacion; la informacion sobre el modelo base es escasa.
-- Al ser una variante "uncensored", es previsible que genere contenido que otros modelos rechazarian; requiere moderacion adicional en produccion y revision de cumplimiento legal.
-- Riesgo de alucinacion no cuantificado; al no haber evaluaciones, debe validarse en el dominio de uso antes de desplegarlo.
-- Idiomas declarados en, zh; el castellano no figura como idioma soportado, por lo que su calidad en espanol es incierta.
-- La licencia Apache 2.0 permite uso comercial, pero el origen y la trazabilidad del modelo base (master-is-six/Web-Qwen3.5-9B-Uncensored) no estan documentados en detalle.
-- El tag "qwen3.5" sugiere derivacion de Qwen, pero no se confirma oficialmente la relacion con Alibaba; conviene verificar antes de asumir compatibilidad con herramientas del ecosistema Qwen.
-- La especializacion en webdev/WebGL/Three.js procede unicamente de los tags; no hay evaluaciones que la respalden.
-- El repositorio ocupa 83,5 GB por incluir todas las cuantizaciones; la descarga debe hacerse fichero a fichero.
+- La información técnica publicada es escasa: no hay model card detallada del autor original ni datos de entrenamiento, contexto o benchmarks.
+- El proceso de abliteration puede degradar capacidades generales y aumentar la probabilidad de contenido inapropiado; no se recomienda su uso en producción orientada al público sin filtros adicionales.
+- Riesgo de alucinación inherente a modelos de 9B, especialmente en tareas de razonamiento complejo o datos factuales.
+- Idiomas limitados a inglés y chino según los metadatos; el rendimiento en castellano no está garantizado.
+- Aunque la licencia es Apache 2.0, el modelo base y sus datos de entrenamiento pueden arrastrar obligaciones adicionales no documentadas; conviene revisar la licencia del modelo original antes de un uso comercial.
+- El comportamiento "uncensored" puede entrar en conflicto con políticas de uso aceptable en plataformas cloud y con requisitos regulatorios.
+- Al ser una cuantización GGUF, existe pérdida de calidad respecto a f16, más acusada en Q2_K y Q3_K_S.
+- No se dispone de información sobre tool calling ni soporte de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Web-Qwen3.5-9B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/master-is-six/Web-Qwen3.5-9B-Uncensored
-- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Web-Qwen3.5-9B-Uncensored-i1-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Web-Qwen3.5-9B-Uncensored-GGUF
-- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Web-Qwen3.5-9B-Uncensored-i1-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Web-Qwen3.5-9B-Uncensored-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfica de perplejidad por cuantización: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

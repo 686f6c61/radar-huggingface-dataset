@@ -2,11 +2,11 @@
 
 ## Resumen
 
-PLM (Panorama-Language Model) es un modelo publicado en Hugging Face por el usuario wakinghours bajo licencia Apache 2.0. La informacion disponible se limita a los metadatos del repositorio: la model card no incluye descripcion, arquitectura, tamano ni datos de entrenamiento, y el repositorio registra 0 descargas y 0 "likes" en el momento de la consulta. El identificador del modelo y la etiqueta "Panorama-Language Models" apuntan a un modelo de lenguaje orientado a panoramas (imagenes equirectangulares de 360 grados), pero se trata de una inferencia a partir de las etiquetas, no de un dato confirmado por el autor.
+PLM (Panorama-Language Model) es un modelo multimodal desarrollado por el usuario wakinghours, orientado a la comprensión conjunta de panoramas e instrucciones en lenguaje natural. El modelo se presenta bajo la etiqueta "Panorama-Language Models" y está entrenado sobre el dataset PanoVQA, lo que sugiere una especialización en tareas de pregunta-respuesta sobre imágenes panorámicas de 360 grados. Es, por tanto, un modelo de nicho dentro del ecosistema de visión-lenguaje, no un LLM de propósito general.
 
-El unico vinculo tecnico explicito es el dataset asociado, `wakinghours/PanoVQA`, referenciado en las etiquetas y en el campo `datasets` de la model card. Esto sugiere un posible entrenamiento o ajuste fino sobre datos de pregunta-respuesta visual (VQA) con imagenes panoramicas, aunque no se especifica si PLM es un modelo base, un modelo ajustado o un adaptador.
+La información pública disponible es extremadamente limitada: la model card únicamente declara la licencia Apache 2.0, el idioma inglés y el dataset de entrenamiento, sin especificar arquitectura, número de parámetros, longitud de contexto ni detalles de entrenamiento. El repositorio ocupa 1074,5 GB, un tamaño que apunta a pesos de gran magnitud o a múltiples checkpoints, pero no permite inferir de forma fiable el número de parámetros. No consta pipeline declarado en Hugging Face.
 
-No se ha publicado informacion sobre arquitectura, numero de parametros, longitud de contexto, proceso de entrenamiento, resultados de benchmarks ni requisitos de hardware. Cualquier evaluacion en produccion requeriria inspeccionar directamente los archivos del repositorio (aun no listados en la informacion facilitada) y contactar con el autor.
+Su relevancia actual es acotada y experimental: resulta interesante para investigadores que trabajen con VQA panorámico y necesiten un punto de partida con licencia permisiva, pero carece de la documentación mínima exigible para una evaluación rigurosa o un despliegue en producción. Cualquier uso debería ir precedido de una inspección directa de los pesos y de la configuración del repositorio.
 
 ## Especificaciones tecnicas
 
@@ -14,91 +14,66 @@ No se ha publicado informacion sobre arquitectura, numero de parametros, longitu
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles, segun metadatos) |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-
-Otros metadatos confirmados:
-
-| Parametro | Valor |
-|---|---|
-| ID del repositorio | wakinghours/PLM |
-| Autor | wakinghours |
-| Etiquetas | Panorama-Language Models, en, dataset:wakinghours/PanoVQA, license:apache-2.0, region:us |
-| Dataset asociado | wakinghours/PanoVQA |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-09-25 |
-| Ultima actualizacion | 2026-09-25 |
-| Descargas | 0 |
-| Likes | 0 |
+| Formato de pesos | no disponible (repositorio de 1074,5 GB; formato no declarado) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card publicada no contiene ninguna seccion descriptiva: unicamente incluye el bloque de frontmatter YAML con la licencia (`apache-2.0`), el dataset (`wakinghours/PanoVQA`), el idioma (`en`) y la etiqueta `Panorama-Language Models`. No se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un adaptador sobre otro modelo base.
+No se ha publicado información sobre la arquitectura del modelo. La etiqueta "Panorama-Language Models" y el dataset PanoVQA indican una orientación multimodal hacia imágenes panorámicas, pero no se especifica si se trata de un transformer con adaptador visual, de un modelo híbrido o de otra aproximación. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset más allá de su nombre, ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-Tampoco hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo fases de ajuste por instrucciones (SFT), RLHF o DPO, ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, codificacion posicional especifica para panoramas, etc.). El unico indicio indirecto es el propio dataset `PanoVQA`, que sugiere un enfoque de pregunta-respuesta visual sobre imagenes panoramicas, pero no se dispone de su model card ni de su composicion en la informacion proporcionada.
+El único dato verificable sobre el entrenamiento es el uso del dataset wakinghours/PanoVQA, presumiblemente un conjunto de pares pregunta-respuesta sobre panoramas. No hay información sobre resolución de entrada, estrategia de tokenización visual, congelación de componentes o innovaciones técnicas como atención lineal o decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto en ingles: no confirmada explicitamente, pero coherente con la etiqueta de idioma `en`.
-- Comprension de panoramas y respuesta a preguntas visuales: inferido del nombre "Panorama-Language Models" y del dataset `PanoVQA`; no confirmado por el autor.
-- Soporte de tool calling / function calling: no disponible.
+- Procesamiento de imágenes panorámicas (360 grados) combinado con lenguaje natural, según la etiqueta del modelo y el dataset de entrenamiento.
+- Respuesta a preguntas visuales (VQA) sobre escenas panorámicas, presumiblemente en inglés.
+- Generación de texto condicionada a entrada visual, aunque el alcance exacto no está documentado.
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo se declara ingles (`en`); no se documentan otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible, salvo el posible componente de vision panoramica inferido de las etiquetas.
-- Modo de razonamiento explicito, salidas estructuradas o plantillas de chat: no disponible.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo de razonamiento explícito, visión estándar no panorámica, audio: no disponible.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades verificadas, los siguientes casos son hipotesis de trabajo que requeririan validacion previa contra el repositorio y una evaluacion propia:
-
-- Analisis de imagenes panoramicas en inmobiliaria: si el modelo implementa comprension de panoramas de 360 grados, podria responder consultas sobre estancias, distribucion o mobiliario a partir de tours virtuales.
-- Inspeccion tecnica de entornos capturados en 360 grados: revision asistida de obra, mantenimiento industrial o auditoria de espacios mediante preguntas en lenguaje natural sobre la imagen equirectangular.
-- Robotica y navegacion con vision omnidireccional: integracion en pipelines donde el agente necesita interpretar el entorno completo y no un unico campo de vision.
-- Anotacion y generacion de datos VQA panoramicos: uso para pre-anotar nuevos conjuntos de entrenamiento similares a PanoVQA antes de revision humana.
-- Investigacion academica en vision-lenguaje panoramica: linea base reproducible (licencia Apache 2.0) para comparar metodos de comprension de escenas 360.
-- Turismo y realidad virtual: descripciones automaticas o respuestas a preguntas sobre destinos presentados como panoramas.
-- Accesibilidad: generacion de descripciones textuales de entornos panoramicos para usuarios con discapacidad visual.
-
-Ninguno de estos casos puede darse por soportado sin una evaluacion directa del modelo, dado que el autor no publica documentacion funcional.
+- Investigación en VQA panorámico: serviría como referencia o baseline para comparar nuevos métodos de comprensión de escenas de 360 grados sobre el dataset PanoVQA, dado que comparte dominio con dicho conjunto.
+- Anotación asistida de panoramas: un sistema podría generar descripciones o respuestas preliminares sobre imágenes equirectangulares para que un humano las revise, reduciendo el coste de etiquetado en proyectos de datos panorámicos.
+- Prototipos de navegación asistida: en un entorno controlado, el modelo podría responder preguntas sobre el entorno capturado en 360 grados, útil para experimentos de asistencia a personas con discapacidad visual, siempre con validación humana.
+- Evaluación de robustez multimodal: investigadores podrían emplearlo para estudiar cómo se comportan los modelos visión-lenguaje ante distorsiones propias de la proyección equirectangular.
+- Docencia y experimentación académica: su licencia Apache 2.0 permite usarlo en cursos y laboratorios sin restricciones comerciales, aunque la falta de documentación obliga a inspeccionar los pesos antes de utilizarlo.
+- Generación de metadatos para archivos panorámicos: en un pipeline interno de catalogación de imágenes 360, el modelo podría producir etiquetas o descripciones iniciales sujetas a revisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K, VQA ni ninguna otra metrica, y los resultados de busqueda web devueltos no guardan relacion con este repositorio (corresponden a leaderboards genericos, un modelo de analisis de sueno y un calendario de lanzamientos).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (1074,5 GB) impide estimar la huella real sin conocer el número de parámetros y el formato de los pesos.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se documentan formatos de pesos ni se ha confirmado la existencia de cuantizaciones GGUF/AWQ/GPTQ.
-- Latencia y throughput estimados: no disponible.
-
-Sin el numero de parametros ni el formato de pesos no es posible ofrecer una estimacion fiable. Como orientacion generica, cualquier modelo denso de 7B en FP16 requiere aproximadamente 14 GB de VRAM solo para pesos, y 70B en FP16 ronda los 140 GB, pero esto no debe tomarse como una cifra aplicable a PLM.
+- Viabilidad en GPU de consumo: no determinable con los datos actuales; un repositorio de más de 1 TB sugiere que la inferencia podría requerir hardware de centro de datos o carga por capas.
+- Opciones de despliegue: no documentadas; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre PLM (parametros, contexto, tarea exacta, rendimiento) para establecer una comparacion con alternativas de la misma categoria. Tampoco se identifican en la informacion proporcionada otros modelos etiquetados como "Panorama-Language Models" que puedan servir de referencia directa.
+No disponible. No se conocen modelos comparables documentados en la información proporcionada, y la ausencia de especificaciones técnicas impide establecer una comparación rigurosa con alternativas de visión-lenguaje.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, datos ni uso previsto, lo que impide evaluar el modelo con criterios tecnicos.
-- Riesgo elevado de alucinacion: no se documentan fases de alineacion (RLHF, DPO) ni evaluaciones de fidelidad.
-- Sesgos conocidos: no disponibles; al no documentarse la composicion del dataset `PanoVQA`, no puede estimarse el sesgo geografico, demografico o de dominio.
-- Limitacion de idioma: solo se declara ingles (`en`); no hay evidencia de soporte para castellano u otros idiomas.
-- Contexto limitado: se desconoce la ventana de contexto, por lo que no puede garantizarse el manejo de conversaciones largas o entradas extensas.
-- Trazabilidad y mantenimiento: 0 descargas y 0 likes, repositorio creado y actualizado el mismo dia (2026-09-25), sin historial de versiones ni comunidad que lo respalde.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni asume responsabilidad; conviene conservar el aviso de licencia y verificar que los pesos realmente publicados estan cubiertos por ella.
-- Uso en produccion: desaconsejado sin una evaluacion previa propia, dado que no existe informacion sobre robustez, seguridad, latencia ni coste.
-- Posible confusion con otros significados de la sigla "PLM" (protein language model, pretrained language model); conviene usar siempre el ID completo `wakinghours/PLM`.
+- Documentación prácticamente inexistente: no hay arquitectura, parámetros, contexto ni instrucciones de uso, lo que impide evaluar su calidad o reproducibilidad.
+- Riesgo elevado de alucinación y de respuestas incorrectas en tareas visuales, sin datos de evaluación que lo cuantifiquen.
+- Idioma limitado al inglés; no se declara soporte de castellano ni de otras lenguas.
+- Dominio restringido a panoramas y VQA; no debe asumirse un comportamiento correcto en imágenes convencionales o tareas generales.
+- El tamaño del repositorio (1074,5 GB) implica costes de almacenamiento y descarga considerables, y posibles problemas de integridad si la subida está incompleta.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero sin garantías del autor; conviene verificar la procedencia de los datos de entrenamiento antes de un uso en producción.
+- Cero descargas y cero likes en Hugging Face: no hay evidencia de validación por parte de la comunidad.
+- Fecha de creación y actualización en 2026, posterior a la mayoría de referencias conocidas; conviene confirmar que el repositorio es estable y no un artefacto en construcción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wakinghours/PLM
-- Dataset asociado (referenciado en la model card): https://huggingface.co/datasets/wakinghours/PanoVQA
-- Perfil del autor: https://huggingface.co/wakinghours
-- Paper, blog o repositorio de codigo: no disponible en la informacion proporcionada
-- Demo o espacio asociado: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/wakinghours/PLM
+- Dataset PanoVQA: https://huggingface.co/datasets/wakinghours/PanoVQA

@@ -2,103 +2,106 @@
 
 ## Resumen
 
-kai-decider-31b-gemma4-MLX-4bit es una conversión a formato MLX y cuantización a 4 bits del modelo kroonen-ai/kai-decider-31b-gemma4, un modelo de decisión construido sobre la arquitectura Gemma 4. Lo publica el usuario rob-x-ai y está pensado para ejecutarse en Apple Silicon mediante la librería mlx-lm. No es un modelo generativo de propósito general: su función es leer un estado estructurado y un conjunto de preguntas tipadas (elección entre criterios, verdadero/falso y puntuación por niveles) y devolver una distribución de probabilidad sobre las opciones leyendo los logits del siguiente token correspondientes a las etiquetas de cada opción.
+kai-decider-31b-gemma4-MLX-4bit es una conversion a MLX (Apple silicon) del modelo kroonen-ai/kai-decider-31b-gemma4, cuantizada a 4 bits (afina, group size 64) con mlx-lm en el commit `3c5fda5`. No es un modelo generativo al uso: es un modelo de decision que lee un estado estructurado y preguntas tipadas (`choice`, `noul`, `score`), y devuelve una probabilidad para cada opcion leyendo la distribucion del siguiente token sobre las etiquetas de las opciones. Sobre un backbone Gemma de aproximadamente 30.700 millones de parametros (30.697.345.280 segun safetensors), el modelo resuelve el problema de convertir juicios cualitativos en probabilidades calibradas y accionables para sistemas de automatizacion.
 
-El modelo cuenta con 30.697.345.280 parámetros totales en safetensors y un repositorio de 17,3 GB tras la cuantización afina de 4 bits con tamaño de grupo 64. La conversión se realizó con mlx-lm en el commit 3c5fda5 mediante el comando de cuantización estándar. El autor verificó el resultado contra el modelo bf16 original en transformers usando el backend CUDA de MLX, obteniendo una coincidencia total en la opción superior en OpenDecisions (40 preguntas) y JevBench (40 preguntas), con una brecha media de probabilidad de 0,010 y 0,012 respectivamente, y una coincidencia del 94,0 % en 200 preguntas de Typed Decisions con una precisión de 0,670 frente a 0,675 del original.
+El modelo esta disenado para integrarse en pipelines de decision automatizada (facturacion, triaje, alertas) y se distribuye bajo la licencia propietaria muse-spark-open, con solo ingles como idioma declarado. La relevancia actual radica en su enfoque: en lugar de generar texto libre y parsearlo, expone directamente probabilidades por opcion calibradas con temperaturas por tipo de pregunta (`choice` 1.02, `noul` 0.938, `score` 0.88), lo que facilita la integracion en sistemas que necesitan umbrales y valores esperados.
 
-La relevancia de esta ficha radica en que ejemplifica una categoría emergente: modelos de decisión que sustituyen la generación libre de texto por la evaluación calibrada de opciones discretas, con temperaturas por tipo de pregunta definidas en el propio repositorio (choice 1,02, noul 0,938, score 0,88). La licencia muse-spark-open y el hecho de que solo se declare inglés limitan su adopción fuera de ese ecosistema.
+Esta variante concreta esta pensada para ejecucion en Apple silicon con MLX, aunque la validacion reportada por el autor se hizo con el backend CUDA de MLX sobre una RTX PRO 6000, no en hardware Apple. El repo pesa 17,3 GB y acumula 54 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Gemma 4 (modelo base kroonen-ai/kai-decider-31b-gemma4) |
-| Parametros totales | 30.697.345.280 |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | Transformer (derivado de Gemma 4, segun tags del modelo base); modelo de decision sobre distribucion next-token |
+| Parametros totales | 30.697.345.280 (30,7 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afina, tamaño de grupo 64 (MLX); existe conversión MLX 8 bits y GGUF en repositorios hermanos |
-| Idiomas soportados | en (inglés) |
-| Licencia | muse-spark-open (other) |
-| Formato de pesos | safetensors (MLX), librería mlx |
+| Tipos de cuantizacion | 4 bits afina, group size 64 (MLX); existe tambien version 8-bit MLX y GGUF |
+| Idiomas soportados | en (ingles) |
+| Licencia | muse-spark-open (propietaria, license: other) |
+| Formato de pesos | safetensors (MLX); repo de 17,3 GB |
+| Libreria | mlx-lm (commit `3c5fda5`) |
 | Pipeline | text-classification |
-| Tamaño del repositorio | 17,3 GB |
 | Modelo base | kroonen-ai/kai-decider-31b-gemma4 |
-| Relación con el base | quantized |
-| Commit de conversión | mlx-lm 3c5fda5 |
-| Temperaturas de calibración | choice 1,02; noul 0,938; score 0,88 |
+| Fecha de creacion | 2026-12-09 |
+| Ultima actualizacion | 2026-12-12 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base kroonen-ai/kai-decider-31b-gemma4, un transformer Gemma 4 de aproximadamente 30,7 mil millones de parámetros. La conversión a MLX no altera la topología: solo transforma los pesos a un formato compatible con Apple Silicon y los cuantiza a 4 bits con cuantización afina y tamaño de grupo 64, lo que reduce el repositorio a 17,3 GB. La particularidad funcional es que el modelo no genera texto libre, sino que se evalúa la distribución del siguiente token sobre los identificadores de token de las etiquetas de cada opción; el repositorio incluye decision.json y decision_template.jinja, que construyen las peticiones y calibran las probabilidades con temperaturas específicas por tipo de pregunta.
+La arquitectura subyacente es un transformer derivado de Gemma 4, segun los tags del modelo base. La innovacion principal no esta en el backbone sino en la cabeza de decision: el modelo no genera texto, sino que ejecuta un forward pass y lee los logits en la posicion del token previo a cada marca (`mark`), restringiendolos a los token IDs de las etiquetas de cada opcion. Esos logits se procesan con `process_scores` de transformers y se convierten en probabilidades mediante softmax con temperatura por tipo de pregunta. Los prompts se construyen a partir de `decision.json` y `decision_template.jinja` incluidos en el repo.
 
-Sobre el entrenamiento, la model card remite explícitamente a la del modelo base y no aporta detalles propios de número de tokens, composición del dataset ni si hubo RLHF o DPO. Sí documenta con rigor la exposición a benchmarks: antes del entrenamiento se comprobó cada fila de entrenamiento contra todos los ítems de los benchmarks públicos declarados (Typed Decisions, OpenDecisions, JevBench en sus niveles públicos, DecisionPivot, BEV y toda la suite pública Decision Index edición 0.3), mediante hash exacto, MinHash de near-duplicates con 5-gramas de caracteres y umbral 0,7, y cualquier secuencia compartida de 13 palabras. Se descartaron 45.385 filas, contabilizadas por fuente en el lock del dataset. Persiste solapamiento a nivel de fuente: la mezcla de entrenamiento contiene otros ejemplos de datasets públicos de los que se construyen esos benchmarks, como ARC, Aegis 2.0, Amazon ESCI, Amazon reviews, BANKING77 y CLINC150, entre otros.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento ni la composicion exacta del dataset en la informacion proporcionada; la model card remite a la del modelo base para esos datos. Si se documenta el proceso de descontaminacion: antes del entrenamiento, cada fila se comparo contra todos los items de los benchmarks publicos (Typed Decisions, OpenDecisions, JevBench public tiers, DecisionPivot, BEV y la suite Decision Index 0.3) mediante hash exacto, MinHash de near-duplicates (5-gramas de caracteres, umbral 0,7) y cualquier secuencia compartida de 13 palabras. Se descartaron 45.385 filas. Se advierte de solapamiento a nivel de fuente con datasets publicos como ARC o Aegis 2.0. No se menciona RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Evaluación de decisiones tipadas: responde preguntas de tipo choice (probabilidad por criterio), noul (probabilidad de verdadero) y score (probabilidad por nivel y valor esperado).
-- Lectura de estados estructurados: procesa estados en formato JSON con campos anidados, como facturas con proveedor, importe, estado de pago y fecha de vencimiento.
-- Probabilidades calibradas: aplica temperaturas por tipo de pregunta definidas en decision.json para ajustar la confianza de las respuestas.
-- Integración con transformers.decision: utiliza DecisionConfig, label_token_ids y process_scores del ecosistema transformers para construir peticiones e interpretar respuestas.
-- Inferencia en Apple Silicon mediante mlx-lm, con forward pass directo sobre los logits de las etiquetas.
-- No se declaran capacidades de generación de texto libre, código, matemáticas, visión, tool calling, agentes ni audio en la información disponible.
-- Multilingüe: solo inglés declarado.
+- Clasificacion de decision tipada: responde preguntas de tipo `choice` (probabilidad por criterio), `noul` (probabilidad de verdadero) y `score` (probabilidad por nivel y valor esperado).
+- Lectura de estado estructurado: acepta objetos JSON (por ejemplo, facturas con campos vendor, total, paid, due) como entrada del estado.
+- Probabilidades calibradas: aplica temperaturas por tipo de pregunta para calibrar las salidas.
+- Integracion con transformers: usa `DecisionConfig`, `label_token_ids` y `process_scores` del modulo `transformers.decision`.
+- Ejecucion en Apple silicon via MLX (aunque la validacion reportada se hizo en CUDA).
+- No se documentan capacidades de generacion de texto libre, codigo, matematicas, vision, tool calling ni agentes multi-paso en la informacion disponible.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Clasificación de estado de facturas en un flujo de cuentas por pagar: el modelo recibe el estado JSON de la factura (proveedor, total, pagado, vencimiento) y devuelve la probabilidad de cada estado (pagada, vencida, borrador) junto con una alerta booleana y una puntuación de urgencia, tal como muestra el ejemplo de la model card.
-- Enrutamiento de tickets de soporte: con preguntas de tipo choice sobre criterios de categoría e intención, se obtiene una distribución de probabilidad que permite dirigir cada ticket al equipo adecuado y priorizar según la puntuación de urgencia.
-- Triaje de alertas operativas: la pregunta noul devuelve la probabilidad de que sea necesario alertar a un equipo humano, lo que permite fijar umbrales de escalado calibrados en lugar de depender de reglas fijas.
-- Puntuación de riesgo en procesos de revisión: la pregunta score con niveles ordenados (por ejemplo, puede esperar, esta semana, hoy, ahora) proporciona un valor esperado que ordena la cola de revisión de forma numérica.
-- Validación de decisiones en pipelines automatizados: al devolver probabilidades en lugar de texto libre, la salida es directamente parseable y apta para integrarse en sistemas de decisión existentes sin postprocesado de lenguaje natural.
-- Evaluación comparativa de modelos de decisión: sirve como referencia cuantizada para reproducir los resultados del modelo bf16 en entornos con recursos limitados, comparando la coincidencia de opción superior y la brecha media de probabilidad documentadas por el autor.
+- Triaje de facturas y cobros: el modelo lee un estado JSON con datos de la factura y responde preguntas `choice` (pagada, vencida, borrador), `noul` (alertar a finanzas) y `score` (urgencia en cuatro niveles), devolviendo probabilidades que se pueden umbralizar en un flujo de cuentas a pagar.
+- Enrutamiento de tickets de soporte: dado un estado con el contenido del ticket y metadatos, clasificar la categoria y la prioridad con probabilidades calibradas, lo que permite derivar a colas distintas segun el umbral configurado.
+- Motor de reglas probabilisticas: sustituir arboles de decision rigidos por un modelo que devuelve valor esperado en preguntas `score`, integrable en sistemas de scoring de riesgo.
+- Validacion de formularios y datos: comprobar si un estado cumple criterios definidos (por ejemplo, si un registro esta completo) mediante preguntas `noul` con probabilidad de verdadero.
+- Moderacion o clasificacion binaria con umbral: usar la salida `noul` como probabilidad de verdadero para decidir si se escala un caso a revision humana.
+- Evaluacion de politicas internas: plantear criterios como opciones `choice` para medir si un estado cumple cada politica y con que confianza.
+- Prototipado local en Mac: al ser MLX 4-bit, permite probar el flujo de decision en Apple silicon sin GPU dedicada, aunque con las reservas de validacion indicadas.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados absolutos de benchmarks del modelo, pero sí una comparación de fidelidad de la cuantización frente al modelo bf16 original, evaluada con mlx-lm sobre el backend CUDA de MLX (MLX 0.32.5, una RTX PRO 6000), no en Apple Silicon:
+El autor compara la version MLX 4-bit contra el modelo bf16 evaluado en transformers, con las mismas preguntas:
 
-| Benchmark | Preguntas | Coincidencia en opción superior | Brecha media de probabilidad | Precisión 4-bit | Precisión bf16 |
-|---|---|---|---|---|---|
-| OpenDecisions | 40 | 100 % | 0,010 | no disponible | no disponible |
-| JevBench | 40 | 100 % | 0,012 | no disponible | no disponible |
-| Typed Decisions | 200 | 94,0 % | 0,064 (máxima 0,37) | 0,670 | 0,675 |
+| Benchmark | Preguntas | Coincidencia en opcion top | Brecha media de probabilidad | Precision 4-bit vs bf16 |
+|---|---|---|---|---|
+| OpenDecisions | 40 | 100% | 0,010 | no disponible |
+| JevBench | 40 | 100% | 0,012 | no disponible |
+| Typed Decisions | 200 | 94,0% | 0,064 (maxima 0,37) | 0,670 vs 0,675 |
 
-No se han publicado resultados de benchmarks absolutos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Ademas, el modelo bf16 base obtiene una puntuacion de decision de 84,04 en el conjunto de test reservado, frente a 78,82 de su modelo base. La model card remite a la del modelo base para resultados por familia y benchmarks publicos. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 17,3 GB en 4 bits, por lo que se necesita al menos esa cantidad de memoria unificada o VRAM, más overhead de activaciones y contexto; una estimación prudente ronda los 20-24 GB.
-- GPU recomendadas: el modelo está pensado para Apple Silicon con memoria unificada suficiente (configuraciones de 24 GB o más). El autor lo validó en una RTX PRO 6000 mediante el backend CUDA de MLX, no en Apple Silicon.
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más de VRAM (por ejemplo, RTX 4090) usando MLX con backend CUDA, y en Mac con memoria unificada de 24 GB o superior.
-- Opciones de despliegue: mlx-lm (commit 3c5fda5 o posterior), transformers >= 5.26 con el módulo transformers.decision, y torch. Existen formatos alternativos: GGUF para Ollama y llama.cpp en rob-x-ai/kai-decider-31b-gemma4-GGUF, y MLX 8 bits en rob-x-ai/kai-decider-31b-gemma4-MLX-8bit.
-- Latencia y throughput: no disponibles en la información proporcionada. El autor advierte que ningún servidor MLX responde a peticiones de decisión, por lo que el forward pass debe ejecutarse manualmente en mlx-lm.
+- VRAM/espacio: el repo pesa 17,3 GB en 4 bits, por lo que se necesita al menos ese espacio de memoria unificada o VRAM, mas overhead.
+- Validado por el autor en una RTX PRO 6000 con el backend CUDA de MLX (MLX 0.32.5), no en Apple silicon.
+- En Apple silicon, encaja en equipos con 24-32 GB de memoria unificada o superior; no se especifica el minimo exacto.
+- Opciones de despliegue: mlx-lm (commit `3c5fda5`) para MLX; existen variantes GGUF para Ollama y llama.cpp y una version 8-bit MLX.
+- No hay servidor MLX que responda peticiones de decision segun el autor; el codigo de ejemplo ejecuta el forward pass en mlx-lm y delega el resto en el codigo de decision de transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kai-decider-31b-gemma4-MLX-4bit (este) | 30,7 B | no disponible | safetensors MLX 4 bits | muse-spark-open | Hugging Face, 0 descargas |
-| kroonen-ai/kai-decider-31b-gemma4 (base) | 30,7 B | no disponible | safetensors bf16 | no disponible en la información | Hugging Face |
-| rob-x-ai/kai-decider-31b-gemma4-MLX-8bit | 30,7 B | no disponible | safetensors MLX 8 bits | muse-spark-open | Hugging Face |
-| rob-x-ai/kai-decider-31b-gemma4-GGUF | 30,7 B | no disponible | GGUF | muse-spark-open | Hugging Face |
+| kai-decider-31b-gemma4-MLX-4bit | 30,7B | no disponible | Decision tipada, 4-bit MLX | muse-spark-open | HF (MLX) |
+| kroonen-ai/kai-decider-31b-gemma4 | 30,7B | no disponible | Decision tipada, bf16 | muse-spark-open | HF (safetensors) |
+| rob-x-ai/kai-decider-31b-gemma4-MLX-8bit | 30,7B | no disponible | Decision tipada, 8-bit MLX | muse-spark-open | HF (MLX) |
+| rob-x-ai/kai-decider-31b-gemma4-GGUF | 30,7B | no disponible | Decision tipada, GGUF | muse-spark-open | HF (GGUF) |
 
-No se dispone de datos de rendimiento de modelos comparables de otras familias en la información proporcionada; la comparación se limita a las variantes del mismo modelo base.
+No se dispone de informacion sobre modelos de decision comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo admite inglés; no se declaran otros idiomas.
-- No es un modelo generativo: no produce texto libre ni código, y su uso requiere el código de decisión de transformers y los ficheros decision.json y decision_template.jinja del repositorio.
-- La validación de la cuantización se realizó en el backend CUDA de MLX sobre una RTX PRO 6000, no en Apple Silicon, por lo que el comportamiento en Mac no está verificado por el autor.
-- En Typed Decisions la coincidencia con el bf16 es del 94,0 %, con una brecha máxima de probabilidad de 0,37, lo que implica divergencias puntuales en la confianza de las respuestas.
-- Persiste solapamiento a nivel de fuente con datasets públicos usados por los benchmarks (ARC, Aegis 2.0, Amazon ESCI, Amazon reviews, BANKING77, CLINC150, entre otros), aunque no haya ítems exactos de benchmark en el entrenamiento.
-- Licencia muse-spark-open: es necesario revisar el fichero LICENSE-MUSE-SPARK-OPEN.md antes de cualquier uso comercial, ya que no es una licencia estándar.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al tratarse de un modelo de clasificación probabilística, el riesgo se manifiesta como calibración deficiente en estados o preguntas fuera de distribución.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema muy reducido, sin soporte comunitario verificado.
+- Licencia propietaria muse-spark-open: revisar los terminos antes de cualquier uso comercial; no es una licencia open source estandar.
+- Solo ingles declarado; no se garantiza comportamiento en castellano ni otros idiomas.
+- Modelo de decision, no generativo: no debe usarse para generar texto libre, codigo ni conversacion.
+- Riesgo de calibracion imperfecta: la brecha media de 0,064 en Typed Decisions y una maxima de 0,37 indican que algunas probabilidades pueden desviarse respecto al bf16.
+- Precision en Typed Decisions de 0,670 en 4-bit frente a 0,675 en bf16: la cuantizacion apenas degrada, pero la precision absoluta es moderada.
+- Validacion realizada en CUDA, no en Apple silicon: el rendimiento en Mac no esta verificado por el autor.
+- Solapamiento a nivel de fuente con datasets publicos de los benchmarks (ARC, Aegis 2.0, etc.), aunque se descartaron 45.385 filas duplicadas.
+- No hay servidor MLX para peticiones de decision; requiere integrar codigo de transformers, lo que anade complejidad de despliegue.
+- No se documentan sesgos especificos en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rob-x-ai/kai-decider-31b-gemma4-MLX-4bit
+- Hugging Face: https://huggingface.co/rob-x-ai/kai-decider-31b-gemma4-MLX-4bit
 - Modelo base: https://huggingface.co/kroonen-ai/kai-decider-31b-gemma4
-- Conversión GGUF: https://huggingface.co/rob-x-ai/kai-decider-31b-gemma4-GGUF
-- Conversión MLX 8 bits: https://huggingface.co/rob-x-ai/kai-decider-31b-gemma4-MLX-8bit
-- Licencia muse-spark-open: https://huggingface.co/rob-x-ai/kai-decider-31b-gemma4-MLX-4bit/blob/main/LICENSE-MUSE-SPARK-OPEN.md
-- Repositorio mlx-lm (commit de conversión): https://github.com/ml-explore/mlx-lm
+- Version GGUF: https://huggingface.co/rob-x-ai/kai-decider-31b-gemma4-GGUF
+- Version MLX 8-bit: https://huggingface.co/rob-x-ai/kai-decider-31b-gemma4-MLX-8bit
+- Licencia: https://huggingface.co/rob-x-ai/kai-decider-31b-gemma4-MLX-4bit/blob/main/LICENSE-MUSE-SPARK-OPEN.md
+- Resultados del modelo base: https://huggingface.co/kroonen-ai/kai-decider-31b-gemma4#results
+- mlx-lm (commit usado): https://github.com/ml-explore/mlx-lm/tree/3c5fda5c25b7a0822fbd5db7d4b9223a6f9a18ca

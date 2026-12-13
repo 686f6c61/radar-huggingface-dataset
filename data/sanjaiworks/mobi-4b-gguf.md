@@ -2,93 +2,98 @@
 
 ## Resumen
 
-Mobi-4B es un modelo de lenguaje de 4.205.751.296 parametros (aproximadamente 4,2 mil millones) publicado por SanjAIWorks y desarrollado por ELDAEON, derivado del modelo base Qwen/Qwen3.5-4B mediante un ajuste fino con LoRA. Su objetivo declarado es la inferencia en dispositivo (on-device), especificamente en iPhone, y el entrenamiento esta orientado a tareas de agente conversacional. Se distribuye en formato GGUF cuantizado Q5_K_M, compatible con llama.cpp y con la aplicacion Mobi AI para iPhone.
+Mobi-4B es un modelo de lenguaje de 4.205.751.296 parámetros (aproximadamente 4,2 mil millones) desarrollado por SanjAIWorks (el equipo de investigación que la model card atribuye a ELDAEON) y distribuido en formato GGUF para ejecución local en iPhone. Se trata de un destilado del modelo base Qwen/Qwen3.5-4B, afinado específicamente para tareas agénticas en dispositivos móviles, con un foco declarado en PhoneAgentBench v1.2, matemáticas (GSM8K) y conocimiento general (MMLU). El modelo se publica bajo licencia Apache-2.0 y el repositorio ocupa 6,7 GB.
 
-El modelo resuelve el problema de ejecutar un asistente conversacional con capacidad de agente en hardware movil, donde la memoria y el ancho de banda son limitados. Frente a su base Qwen3.5-4B, el autor reporta una mejora sustancial en tareas de agente (Mobi-Bench held-out: 65,5 % a 86,7 %) y una mejora moderada en matematicas (GSM8K: 92,5 % a 95,0 %). La licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
+La propuesta de valor es la inferencia totalmente on-device en hardware Apple: la model card indica que funciona en iPhone con 8 GB de memoria (cuantización Q4_K_M) y con 12 GB (Q5_K_M), usando llama.cpp. Arquitectónicamente combina atención lineal Gated DeltaNet con atención completa con gating en un patrón 3:1, sobre 32 capas, con una ventana de contexto declarada de 262.000 tokens y un vocabulario de 248.000 tokens.
 
-La relevancia del modelo radica en su enfoque en despliegue local en movil con un adaptador LoRA separado, lo que permite reproducir el comportamiento ajustado sobre el modelo base original. No obstante, la informacion publica disponible es escasa: no se detallan idiomas, arquitectura interna, datos de entrenamiento ni resultados de benchmarks mas alla de los dos reportados por el autor.
+Es relevante ahora porque empuja el paradigma de agentes locales hacia el móvil: el modelo se acompaña de un arnés agéntico nativo (aplicación Mobi AI en la App Store), un proyector de visión en F16 y un adaptador LoRA que, según el autor, es el que produce las puntuaciones reportadas al aplicarse sobre Qwen3.5-4B en Q5_K_M. No obstante, la información pública disponible es escasa y procede casi exclusivamente de la model card del autor, sin validación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de Qwen/Qwen3.5-4B) |
+| Arquitectura | Híbrida: Gated DeltaNet (atención lineal) y atención completa con gating en patrón 3:1; 32 capas |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_K_M (GGUF); adaptador LoRA en f16 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.000 tokens |
+| Tipos de cuantizacion | Q5_K_M (5 bits) y Q4_K_M (4 bits); proyector de visión en F16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (modelo y adaptador LoRA) |
+| Formato de pesos | GGUF (incluye LoRA en GGUF y mmproj en GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Al derivar de Qwen/Qwen3.5-4B, hereda la arquitectura del modelo base, pero la model card no especifica si se trata de un transformer denso, un modelo con atencion lineal o una variante hibrida, ni detalla la longitud de contexto nativa.
+El modelo se basa en Qwen3.5-4B y conserva su arquitectura híbrida: 32 capas que alternan Gated DeltaNet (atención lineal con estado recurrente) y atención completa con gating en una proporción 3:1. Esta combinación busca reducir el coste computacional y de memoria de la atención cuadrática manteniendo la capacidad de recuperación de contexto largo, lo que explica la ventana declarada de 262.000 tokens y un vocabulario de 248.000 tokens, coherente con la familia Qwen.
 
-El entrenamiento consistio en un ajuste fino con LoRA sobre Qwen3.5-4B, orientado a tareas de agente y conversacion en dispositivo. El autor publica el adaptador LoRA en f16 (`adapter/mobi-4b-lora-f16.gguf`), que debe aplicarse sobre el modelo base Qwen3.5-4B cuantizado en Q5_K_M para reproducir los resultados reportados. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o modos de razonamiento extendido.
+El entrenamiento se describe como una destilación desde un "frontier teacher model" sobre tareas agénticas de iPhone, realizada por el equipo de investigación de ELDAEON. La model card no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. El artefacto publicado como adaptador LoRA (`adapter/mobi-4b-lora-f16.gguf`) es, según el autor, el que aplicado sobre Qwen3.5-4B en Q5_K_M produce las puntuaciones reportadas, lo que sugiere que el ajuste fino se realizó mediante LoRA y se fusionó o distribuye por separado. No se documentan innovaciones adicionales como decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun la orientacion "conversational" del modelo.
-- Razonamiento orientado a tareas de agente (el benchmark propio Mobi-Bench evalua tareas de agente held-out).
-- Razonamiento matematico, con resultados reportados en GSM8K (95,0 %).
-- Capacidad de agente y razonamiento multi-paso, segun la etiqueta "agent" y el benchmark Mobi-Bench.
-- Compatibilidad con endpoints, segun la etiqueta "endpoints_compatible".
-- Despliegue on-device en iPhone mediante la aplicacion Mobi AI y llama.cpp.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno, orientada a asistentes en dispositivo.
+- Razonamiento matemático y resolución de problemas tipo GSM8K.
+- Conocimiento general y respuesta a preguntas tipo MMLU.
+- Comportamiento agéntico en tareas de teléfono (PhoneAgentBench v1.2), presumiblemente con uso de herramientas y acciones sobre la interfaz.
+- Soporte de visión mediante el proyector `mmproj-F16.gguf` (capacidad multimodal imagen-texto).
+- Ejecución local en iPhone mediante llama.cpp, sin dependencia de servidores.
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se documenta modo de razonamiento explícito ni etiquetas think en la model card.
 
 ## Casos de uso
 
-- Asistente conversacional local en iPhone: el modelo se ejecuta en el dispositivo mediante llama.cpp y la app Mobi AI, sin depender de la nube, lo que reduce latencia y preserva la privacidad de las conversaciones.
-- Automatizacion de tareas de agente en movil: gracias a su orientacion a tareas de agente (86,7 % en Mobi-Bench held-out), puede gestionar flujos multi-paso como consultas encadenadas o ejecucion de acciones sobre datos locales.
-- Resolucion de problemas matematicos paso a paso: con un 95,0 % en GSM8K, es adecuado para asistentes educativos o calculos cotidianos embebidos en una aplicacion movil.
-- Prototipado rapido de aplicaciones iOS con IA local: el formato GGUF y la licencia Apache-2.0 permiten integrar el modelo en proyectos comerciales sin coste de licencia ni infraestructura de servidores.
-- Atencion al cliente en dispositivos sin conectividad: al ejecutarse en local, puede ofrecer respuestas conversacionales en entornos con red intermitente o restricciones de privacidad.
-- Reproduccion y ajuste adicional: el adaptador LoRA en f16 permite aplicar el comportamiento ajustado sobre Qwen3.5-4B y experimentar con variantes de cuantizacion o combinaciones de adaptadores.
+- Asistente personal en iPhone sin conexión: el modelo se ejecuta íntegramente en el dispositivo con cuantización Q4_K_M en equipos de 8 GB, lo que permite conversaciones privadas sin enviar datos a la nube.
+- Automatización de tareas en la interfaz del teléfono: gracias a su ajuste en PhoneAgentBench v1.2, puede encadenar acciones multi-paso (abrir apps, rellenar formularios, navegar menús) dentro del arnés agéntico nativo.
+- Resolución de dudas matemáticas y cálculo cotidiano: con un 95,0 % declarado en GSM8K, es adecuado para asistencia educativa o verificación de cálculos en movilidad.
+- Respuesta a preguntas de cultura general y consultas informativas: el 96,7 % declarado en MMLU (respuestas completadas) lo sitúa como asistente de conocimiento general offline.
+- Descripción y análisis de imágenes en el dispositivo: el proyector de visión F16 permite tareas de accesibilidad (lectura de documentos, identificación de objetos) sin salir del teléfono.
+- Integración en pipelines de desarrollo con llama.cpp: al ser GGUF y Apache-2.0, puede embeberse en aplicaciones iOS o prototipos de escritorio para pruebas de agentes locales.
+- Prototipado de agentes con contexto largo: la ventana de 262.000 tokens permite arrastrar historiales extensos o documentos completos en una sola sesión local.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen3.5-4B (base) | Mobi-4B |
-|---|---|---|
-| Mobi-Bench (held-out agent tasks) | 65,5 % | 86,7 % |
-| Math (GSM8K) | 92,5 % | 95,0 % |
+Datos reportados por el autor en la model card (no verificados de forma independiente):
 
-Los resultados proceden de los ficheros `results/mobibench_heldout.jsonl` y `results/math_gsm8k.jsonl` publicados por el autor. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, etc.) en la informacion disponible.
+| Benchmark | Qwen3.5-4B | Mobi-4B |
+|---|---|---|
+| PhoneAgentBench v1.2 | 65,5 % | 86,7 % |
+| Math (GSM8K) | 92,5 % | 95,0 % |
+| MMLU (respuestas completadas) | 87,9 % | 96,7 % |
+
+El autor enlaza los ficheros de resultados (`results/phoneagentbench.jsonl`, `results/math_gsm8k.jsonl`, `results/mmlu_sample.jsonl`) como evidencia. No se han publicado resultados adicionales ni evaluaciones de terceros en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q5_K_M ocupa aproximadamente 3 GB (el repositorio completo es de 6,0 GB e incluye el adaptador LoRA en f16); se estima un consumo de memoria en torno a 3,5-4,5 GB durante la inferencia, aunque no se dispone de cifras oficiales.
-- GPU recomendadas: no disponible. El modelo esta orientado a iPhone y a inferencia en CPU/GPU integrada mediante llama.cpp.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 6 GB o mas de VRAM (por ejemplo, RTX 3060, RTX 4060), aunque no se confirma en la documentacion.
-- Opciones de despliegue: llama.cpp y la aplicacion Mobi AI para iPhone; compatibilidad con endpoints segun las etiquetas. No se confirma soporte de vLLM, TGI u Ollama.
-- Latencia y throughput estimados: no disponible.
+- VRAM/memoria estimada: Q4_K_M para iPhone con 8 GB de memoria; Q5_K_M para iPhone con 12 GB. El repositorio completo ocupa 6,7 GB, pero cada cuantización individual es menor.
+- GPU recomendadas: no se especifican; el objetivo declarado es Apple Silicon en iPhone mediante llama.cpp. Para escritorio, cualquier GPU con suficiente VRAM para la cuantización elegida (orientativamente, más de 4 GB para Q4_K_M y más de 5 GB para Q5_K_M, sin contar el proyector de visión).
+- ¿Cabe en GPU de consumo? Sí, previsiblemente en RTX 3060/4060 y superiores por el tamaño de 4,2 B parámetros, aunque el autor no lo documenta.
+- Opciones de despliegue: llama.cpp (mencionado explícitamente); otros runners compatibles con GGUF como Ollama o LM Studio son plausibles pero no confirmados por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmarks reportados | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Mobi-4B | 4.205.751.296 | no disponible | Mobi-Bench 86,7 %; GSM8K 95,0 % | Apache-2.0 | GGUF en Hugging Face |
-| Qwen3.5-4B (base) | 4B (aproximado) | no disponible | Mobi-Bench 65,5 %; GSM8K 92,5 % | Apache-2.0 | Hugging Face |
-| Alternativas de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Mobi-4B | 4,2 B | 262.000 | Apache-2.0 | Agente móvil on-device | GGUF en HF |
+| Qwen3.5-4B (base) | ~4 B | no disponible | Apache-2.0 | Propósito general | HF |
+| Modelos de 3-4 B para móvil (p. ej. Phi-3-mini, Gemma 2B) | 2-4 B | 4K-128K según modelo | Licencias variables | Propósito general on-device | Múltiples formatos |
 
-La unica comparacion documentada es con el modelo base Qwen3.5-4B. No se dispone de datos sobre otras alternativas de tamano similar en la informacion proporcionada.
+La comparación directa con alternativas concretas no está disponible en la información proporcionada; los datos de Qwen3.5-4B proceden únicamente de la tabla del autor.
 
 ## Limitaciones y advertencias
 
-- La informacion publica es muy limitada: no se documentan arquitectura, contexto, idiomas, datos de entrenamiento ni la mayoria de benchmarks.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de 4B; no se han publicado evaluaciones de fidelidad o robustez.
-- Sesgos conocidos: no disponible; al derivar de Qwen3.5-4B, podria heredar los sesgos del modelo base, pero no se documenta.
-- Limitaciones de contexto e idioma: no disponibles; no se especifica la ventana de contexto ni los idiomas soportados.
-- El rendimiento reportado en Mobi-Bench es un benchmark propio del autor, por lo que debe interpretarse con cautela y no es directamente comparable con benchmarks estandar.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero se debe conservar el aviso de licencia y la atribucion correspondiente.
-- El modelo esta disenado para inferencia en dispositivo; su uso en servidores de alta concurrencia no esta documentado y podria no ser optimo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Los benchmarks proceden exclusivamente del autor y no han sido verificados de forma independiente; deben tomarse con cautela.
+- No se documentan sesgos conocidos, composición del dataset de destilación ni procesos de alineación (RLHF/DPO), lo que dificulta evaluar riesgos de sesgo.
+- Riesgo de alucinación inherente a modelos de 4 B; el 96,7 % en MMLU reportado es llamativamente alto para ese tamaño y conviene contrastarlo.
+- Idiomas soportados no disponibles: no hay garantía de calidad fuera del inglés (o de los idiomas del dataset de destilación, no especificado).
+- La ventana de 262.000 tokens es una especificación heredada del base; su eficacia real en un modelo de 4 B y en cuantización de 4-5 bits no está validada.
+- La licencia Apache-2.0 permite uso comercial, pero la model card incluye promociones de una app de pago y códigos de descuento, lo que conviene separar de la licencia del modelo.
+- El rendimiento agéntico está medido en un arnés propietario (PhoneAgentBench v1.2) y una app concreta; la reproducibilidad fuera de ese entorno no está garantizada.
+- El adaptador LoRA se distribuye por separado; quien use solo el GGUF cuantizado debe asumir que las puntuaciones reportadas corresponden a la combinación LoRA + Q5_K_M.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SanjAIWorks/Mobi-4B-GGUF
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Resultados Mobi-Bench: `results/mobibench_heldout.jsonl` (en el repositorio)
-- Resultados GSM8K: `results/math_gsm8k.jsonl` (en el repositorio)
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- App Mobi AI (App Store): https://apps.apple.com/app/id6841709510
+- Ficheros de resultados citados: `results/phoneagentbench.jsonl`, `results/math_gsm8k.jsonl`, `results/mmlu_sample.jsonl` (en el repositorio)
+- llama.cpp: https://github.com/ggml-org/llama.cpp

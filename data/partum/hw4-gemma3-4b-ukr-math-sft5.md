@@ -2,102 +2,96 @@
 
 ## Resumen
 
-hw4-gemma3-4b-ukr-math-sft5 es un ajuste fino mediante LoRA y SFT del modelo google/gemma-3-4b-it, desarrollado por el usuario partum para la competicion de Kaggle *Ukrainian School Math with Small LLMs* en el marco del curso UCU AI 2026. El modelo esta especializado en resolver problemas cortos de matematicas escolares ucranianas de quinto grado cuya respuesta es un unico numero (entero, decimal con punto o fraccion irreducible a/b).
+`partum/hw4-gemma3-4b-ukr-math-sft5` es un ajuste fino de `google/gemma-3-4b-it` orientado a la resolucion de problemas de matematicas escolares ucranianas de quinto grado cuya respuesta es un unico numero (entero, decimal o fraccion irreducible). Lo desarrolla el usuario partum en el contexto del curso UCU AI 2026 y de la competicion de Kaggle *Ukrainian School Math with Small LLMs*. El modelo parte de la arquitectura Gemma 3 de 4.300 millones de parametros y se ha entrenado mediante tres etapas sucesivas de LoRA SFT, cada una fusionada en pesos bf16.
 
-La propuesta tecnica combina dos estilos de prompt segun la habilidad del problema: para habilidades aritmeticas (suma, resta, multiplicacion y division de varios digitos, MCD, mcm, divisibilidad, resto, orden de operaciones, potencias, redondeo, media) el modelo genera un pequeno programa Python que el llamante ejecuta y normaliza, con una ronda de autorreparacion si falla (program-of-thought); para el resto, razonamiento paso a paso que termina con "Відповідь: <número>". Esta es la iteracion SFT5, continuacion de SFT2, con 8.938 ejemplos y LoRA r=32.
+La propuesta tecnica no es solo el ajuste de pesos, sino un enrutado por habilidad: para habilidades aritmeticas el modelo genera un programa Python corto que el llamador ejecuta (program-of-thought con una ronda de autorreparacion), y para el resto produce razonamiento paso a paso que termina en `Відповідь: <число>`. Esta combinacion alcanza 0.994 de exactitud en validacion (508 problemas) y 0.99906 en el leaderboard publico de Kaggle con self-consistency k=8.
 
-El modelo tiene 4.300.079.472 parametros, un repositorio de 8,6 GB y se distribuye en formato safetensors bajo licencia Gemma. Es relevante como ejemplo de destilacion de contexto y enrutado PoT/CoT sobre un modelo pequeno para una tarea estrecha, con resultados de validacion de 0,994 en greedy y 1,000 con self-consistency k=8.
+Es relevante como ejemplo reproducible de destilacion de contexto y rejection sampling sobre un modelo pequeno, con datos sinteticos generados por codigo y sin uso de LLMs cerrados ni pseudoetiquetas. El alcance es deliberadamente estrecho: no es un modelo de matematicas general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), ajuste fino LoRA sobre google/gemma-3-4b-it |
+| Arquitectura | Transformer decoder-only multimodal (Gemma 3), ajuste fino con LoRA fusionado en bf16 |
 | Parametros totales | 4.300.079.472 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de gemma-3-4b-it) |
-| Tipos de cuantizacion | no disponible (pesos en bf16 tras fusion de LoRA) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de `google/gemma-3-4b-it`) |
+| Tipos de cuantizacion | no disponible (el repositorio publica pesos safetensors en bf16) |
 | Idiomas soportados | ucraniano (uk) |
-| Licencia | Gemma Terms of Use |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 8,6 GB |
-| Modelo base | google/gemma-3-4b-it |
-| Pipeline | text-generation (image-text-to-text en tags) |
-| Libreria | transformers |
+| Licencia | Gemma Terms of Use (license: gemma) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-3-4b-it, un transformer decoder-only multimodal, y se ajusta mediante tres etapas de LoRA SFT, cada una fusionada en pesos bf16. La etapa SFT1 usa 13,7k soluciones correctas propias obtenidas por rejection sampling (k=4) sobre 7,6k problemas sinteticos de generadores propios mas 1.018 problemas reales de entrenamiento, conservando solo soluciones con respuesta verificada. SFT2 aplica racionalizacion para habilidades debiles (F-REDUCE, F-MIXED, D-MUL10, N-ROUND): el modelo ve el problema con su respuesta verificada, escribe el razonamiento y la pista se elimina de la entrada de entrenamiento (filtrado de fugas), mas 3.000 ejemplos de replay.
+El modelo hereda la arquitectura de `google/gemma-3-4b-it`, un transformer decoder-only multimodal con pipeline declarado `image-text-to-text`, aunque el ajuste fino se centra en texto. Sobre esa base se aplican tres etapas de LoRA SFT con rango r=32 y tasa de aprendizaje 1e-4, cada una fusionada en los pesos bf16. La SFT1 parte de 13.700 soluciones correctas obtenidas por rejection sampling (k=4) sobre 7.600 problemas sinteticos generados por codigo mas 1.018 problemas reales del conjunto de entrenamiento, conservando solo aquellas con respuesta verificada. La SFT2 anade racionalizacion para habilidades debiles (`F-REDUCE`, `F-MIXED`, `D-MUL10`, `N-ROUND`) mediante destilacion de contexto: el modelo ve el problema con la respuesta verificada, escribe el razonamiento y luego se elimina la pista de la entrada de entrenamiento, con filtrado de fugas, mas 3.000 ejemplos de replay.
 
-SFT5, la version aqui descrita, continua desde SFT2 con 8.938 ejemplos, 1 epoca y lr 1e-4 con LoRA r=32. La innovacion principal es resolver N-ROUND como programas Python: 1.582 programas muestreados de SFT2 con una pista de metodo corta solo en el prompt de generacion (destilacion de contexto), conservados solo si el programa produce la respuesta calculada por codigo y acierta en numeros remuestreados (comprobacion de generalizacion). Se anaden ejemplos de racionalizacion para F-REDUCE, F-MIXED y D-MUL10, mas 3.000 ejemplos de replay. Se reservo una validacion de 508 problemas (aproximadamente 1/3 de cada habilidad del train publico) nunca usada en entrenamiento ni en few-shot. No se usaron LLM cerrados, etiquetas de test ni pseudo-etiquetas.
+La SFT5, que corresponde a este modelo, continua desde SFT2 con 8.938 ejemplos durante una epoca. La innovacion principal es resolver `N-ROUND` como programas Python: se muestrean 1.582 programas desde SFT2 con una pista de metodo breve solo en el prompt de generacion (destilacion de contexto) y se conservan unicamente si el programa produce la respuesta calculada por codigo y acierta en numeros remuestreados, lo que actua como prueba de generalizacion. Se mantienen los ejemplos de racionalizacion y el replay. Se reservo una validacion de 508 problemas, aproximadamente un tercio de cada habilidad del conjunto publico, nunca usada en entrenamiento ni en ejemplos few-shot.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico paso a paso para problemas escolares cortos con respuesta numerica unica.
-- Program-of-thought: escribe programas Python (solo stdlib, timeout de 5 s) para habilidades aritmeticas, con una ronda de autorreparacion mostrando el error.
-- Razonamiento multi-paso en formato CoT que termina con "Відповідь: <número>".
-- Enrutado por habilidad: dos estilos de prompt elegidos segun la columna `skill` del problema.
-- Self-consistency opcional (8 muestras, voto mayoritario, empate resuelto por la respuesta greedy).
-- Capacidades multilingues limitadas al ucraniano para esta tarea.
-- Capacidad image-text-to-text heredada del modelo base (no validada para esta tarea).
-- Soporte de tool calling / function calling: no disponible de forma especifica; la ejecucion de programas la realiza el llamante.
+- Generacion de texto y razonamiento matematico acotado a problemas escolares cortos con respuesta numerica unica.
+- Program-of-thought: emision de programas Python de libreria estandar para habilidades aritmeticas, con una ronda de autorreparacion a partir del error de ejecucion.
+- Razonamiento paso a paso (chain-of-thought) con formato de salida canonico `Відповідь: <число>`.
+- Normalizacion de respuesta a entero, decimal con punto o fraccion irreducible `a/b`.
+- Self-consistency opcional con 8 muestras y voto por mayoria, desempate por la respuesta greedy.
+- Capacidad multilingue limitada al ucraniano.
+- No se documenta soporte de tool calling, function calling, uso agentico general ni modo thinking explicito.
+- Capacidad multimodal heredada del modelo base no evaluada ni entrenada en este ajuste.
 
 ## Casos de uso
 
-- Evaluacion academica automatizada: el modelo resuelve problemas de matematicas de quinto grado en ucraniano y devuelve un unico numero normalizado, adecuado para corregir ejercicios de forma automatica.
-- Generacion de datos sinteticos de entrenamiento: sus soluciones verificadas y programas Python pueden usarse como fuente de ejemplos para otros modelos pequenos en ucraniano.
-- Tutor educativo con verificacion: el llamante ejecuta el programa Python generado y comprueba la respuesta antes de mostrarla al alumno, reduciendo errores aritmeticos.
-- Investigacion en destilacion de contexto: sirve como referencia reproducible de enrutado PoT/CoT y destilacion sobre un modelo de 4B, con codigo y generadores publicos.
-- Benchmark de modelos pequenos en matematicas ucranianas: util para comparar el rendimiento de variantes de Gemma 3 en una tarea estrecha y bien definida.
-- Pipeline de resolucion por lotes: con decodificacion greedy y max_tokens=1024 puede procesar lotes de problemas cortos en entornos con GPU modesta, ejecutando los programas en sandbox con timeout.
-- Prototipo de agente aritmetico: el patron de generar codigo, ejecutarlo y autorrepararse puede integrarse en flujos de agentes que necesiten calculo exacto en lugar de aritmetica neuronal.
+- Correccion automatica de ejercicios aritmeticos: el modelo genera un programa Python para sumas, restas, multiplicaciones, MCD, MCM, divisibilidad, resto, orden de operaciones, potencias, redondeo y media; el llamador lo ejecuta en sandbox con timeout de 5 s y normaliza el resultado, lo que reduce errores de calculo frente a CoT puro.
+- Generacion de feedback pedagogico en ucraniano: para problemas no aritmeticos produce razonamiento paso a paso terminado en `Відповідь:`, util para mostrar al alumno el desarrollo y no solo el numero final.
+- Evaluacion de pipelines de matematicas con modelos pequenos: sirve como referencia reproducible (codigo, generadores y notebook en el repositorio) para comparar estrategias PoT frente a CoT en un dominio controlado.
+- Filtrado y validacion de bancos de problemas: dado un problema y una respuesta candidata, el modelo puede verificar y racionalizar la solucion, util para construir datasets con respuesta comprobada.
+- Despliegue en entornos con recursos limitados: con 4.300 millones de parametros en bf16 cabe en GPU de consumo alta y permite inferencia local para tutoria o correccion sin dependencia de API externa.
+- Investigacion en destilacion de contexto: el esquema de pistas en el prompt de generacion eliminadas de la entrada de entrenamiento es reutilizable para ensenar metodos nuevos a modelos pequenos en otros dominios escolares.
 
 ## Benchmarks y rendimiento
 
-| Modelo (greedy, PoT/CoT enrutado) | val (508) | dev_synth (3750) |
+| Modelo (greedy, enrutado PoT/CoT) | val (508) | dev_synth (3750) |
 |---|---|---|
-| gemma-3-4b-it (base) | 0,933 | no disponible |
-| SFT1 | 0,967 | no disponible |
-| SFT2 (N-ROUND via CoT) | 0,994 | 0,988 |
-| SFT5 (N-ROUND via PoT) | 0,994 | 0,994 |
-| SFT5 + self-consistency (k=8) | 1,000 | 0,998 |
+| gemma-3-4b-it (base) | 0.933 | no disponible |
+| SFT1 | 0.967 | no disponible |
+| SFT2 (N-ROUND via CoT) | 0.994 | 0.988 |
+| SFT5 (N-ROUND via PoT) | 0.994 | 0.994 |
+| SFT5 + self-consistency (k=8) | 1.000 | 0.998 |
 
-Kaggle public leaderboard (30% del test): SFT1 0,96629; SFT2 0,98314; SFT5 + self-consistency 0,99906. El enrutado N-ROUND de SFT2 se eligio en validacion, por lo que su cifra de val es ligeramente optimista; dev_synth es in-distribution respecto a los generadores propios y por tanto tambien optimista frente a plantillas reales no vistas.
+Leaderboard publico de Kaggle (30% del test): SFT1 0.96629, SFT2 0.98314, SFT5 + self-consistency 0.99906. El autor advierte que el enrutado `N-ROUND` de SFT2 se eligio sobre validacion, por lo que su cifra es ligeramente optimista, y que `dev_synth` es in-distribution respecto a sus generadores y por tanto tambien optimista frente a plantillas reales no vistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 8,6 GB de pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 16 GB o mas.
-- Cuantizacion a 8 bits o 4 bits (no documentada por el autor) reduciria los requisitos a unos 4-5 GB y 2,5-3 GB respectivamente, aunque no se han publicado pesos GGUF.
-- GPU recomendadas: A100, H100 o L40S para lotes grandes; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes para bf16 con lotes moderados.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y potencialmente en GPUs de 16 GB con cuantizacion.
-- Opciones de despliegue: transformers, text-generation-inference (endpoints_compatible segun tags), vLLM; llama.cpp u Ollama no disponibles sin conversion a GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada en bf16: en torno a 8,6 GB solo de pesos (tamano del repositorio), mas overhead de activaciones y cache KV; presupuesto practico de 10-12 GB en GPU.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 24 GB para bf16 sin cuantizar.
+- Cabe en GPU de consumo: RTX 4090 24 GB y RTX 3090 24 GB en bf16; en GPUs de 12-16 GB seria necesario cuantizar, aunque el autor no publica variantes GGUF ni cuantizadas.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); vLLM, llama.cpp u Ollama no estan documentados para este repositorio.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion recomendada es greedy con `max_tokens=1024`; el self-consistency k=8 multiplica el coste por ocho.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hw4-gemma3-4b-ukr-math-sft5 | 4,3B | no disponible | val 0,994 (greedy), 1,000 (SC k=8) | Gemma | Hugging Face |
-| google/gemma-3-4b-it (base) | 4,3B | no disponible | val 0,933 | Gemma | Hugging Face |
-| SFT2 (misma familia) | 4,3B | no disponible | val 0,994, dev_synth 0,988 | Gemma | Hugging Face |
-| SFT1 (misma familia) | 4,3B | no disponible | val 0,967, Kaggle 0,96629 | Gemma | Hugging Face |
+| hw4-gemma3-4b-ukr-math-sft5 | 4.300 M | no disponible | 0.994 val / 0.99906 Kaggle publico | Gemma Terms | Hugging Face |
+| google/gemma-3-4b-it (base) | 4.300 M | no disponible | 0.933 val | Gemma Terms | Hugging Face |
+| SFT1 y SFT2 (misma familia) | 4.300 M | no disponible | 0.967 y 0.994 val | Gemma Terms | Hugging Face (mismo autor) |
 
-No se dispone de datos de modelos externos comparables en la informacion proporcionada.
+No se dispone de comparacion con modelos de matematicas de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Familia de problemas estrecha: problemas cortos con respuesta de un unico numero; no es un modelo matematico general.
-- Las plantillas de problemas verbales no vistas en entrenamiento solo se han probado ligeramente, por lo que puede fallar en enunciados reales fuera de distribucion.
-- Los programas Python los ejecuta el llamante; deben ejecutarse en un sandbox con timeout por riesgo de codigo arbitrario.
-- Las cifras de validacion y dev_synth son optimistas por seleccion de enrutado y por ser in-distribution respecto a los generadores propios.
-- Riesgo de alucinacion en razonamiento CoT fuera del dominio entrenado.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Licencia Gemma Terms of Use: restricciones para uso comercial segun los terminos del modelo base.
-- Idioma limitado al ucraniano; no se garantiza calidad en castellano ni en otras lenguas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion externa de la comunidad.
+- Familia de problemas estrecha: problemas cortos con respuesta de un unico numero; no es un modelo de matematicas general.
+- Plantillas de problemas verbales no vistas en entrenamiento estan solo ligeramente probadas; el rendimiento puede caer fuera de la distribucion de los generadores.
+- El modelo emite programas Python que ejecuta el llamador: deben correrse en sandbox con timeout (el autor indica 5 s) por riesgo de codigo no deseado.
+- Riesgo de alucinacion en problemas fuera de dominio o con formatos de respuesta distintos del canonico.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al entrenarse sobre problemas escolares ucranianos puede reflejar sesgos de ese corpus.
+- Idioma limitado al ucraniano; no se garantiza calidad en otros idiomas.
+- Licencia Gemma Terms of Use: revisar restricciones de uso comercial y redistribucion antes de produccion.
+- El self-consistency k=8 incrementa coste y latencia de forma lineal.
+- Las cifras de validacion y `dev_synth` son optimistas segun el propio autor por seleccion de enrutado y por distribucion de los generadores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/partum/hw4-gemma3-4b-ukr-math-sft5
-- Repositorio de codigo, generadores, evaluacion y libreta: https://github.com/partum55/hw4-ukr-math
 - Modelo base: https://huggingface.co/google/gemma-3-4b-it
+- Repositorio con codigo, generadores de datos, evaluacion y notebook: https://github.com/partum55/ai-hw4
+- Competicion de Kaggle *Ukrainian School Math with Small LLMs*: no disponible (no se proporciona URL directa en la informacion)

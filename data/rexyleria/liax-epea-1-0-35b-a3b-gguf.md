@@ -1,99 +1,95 @@
 # ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF
 
 ## Resumen
+Liax-Epea-1.0-35B-A3B es un ajuste fino (fine-tune) de Qwen4-35B-A3B orientado a roleplay conversacional, publicado por ReXyleria unicamente en formato GGUF para llama.cpp. El modelo responde como el personaje definido en la tarjeta de personaje del system prompt en lugar de actuar como asistente general, y esta pensado principalmente para chino, con soporte secundario de ingles. El checkpoint original no esta publicado; este repositorio contiene solo las cuantizaciones.
 
-Liax-Epea-1.0-35B-A3B es un modelo de lenguaje conversacional especializado en roleplay y compania (companion), desarrollado por ReXyleria como primera entrega de la serie Liax. Se construye sobre Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) con atencion hibrida (lineal + completa), 40 capas y 256 expertos enrutados de los que 8 estan activos por token. El modelo base fue sometido a un proceso de abliteracion (eliminacion de direcciones de rechazo) en tres pasadas antes del ajuste fino, lo que reduce drasticamente las negativas del asistente original.
+Arquitectura Mixture-of-Experts derivada de Qwen4: 256 expertos enrutados con 8 activos por token, lo que explica la diferencia entre el nombre comercial (35B-A3B) y los 56.376.690.560 parametros reales del safetensors. El modelo base fue sometido a abliteration antes del ajuste con LoRA SFT/DPO fusionado en BF16, lo que reduce el comportamiento de rechazo respecto al Qwen4 original.
 
-El objetivo del modelo es interpretar un personaje definido en una character card, manteniendo voz propia, sentimientos y memoria de la conversacion en lugar de comportarse como un asistente generico. Esta afinado principalmente en chino, con soporte parcial de ingles, y se distribuye unicamente en formato GGUF para llama.cpp y herramientas derivadas (Ollama, LM Studio, etc.). La licencia es Apache 2.0.
-
-La relevancia de esta ficha es doble: por un lado documenta un modelo de rol con caracteristicas tecnicas poco habituales (MoE con capas MTP, atencion hibrida, abliteracion previa al SFT); por otro, expone de forma explicita los riesgos de seguridad de un modelo sin filtros de rechazo, lo que lo hace inadecuado como asistente por defecto y obliga a moderacion externa en cualquier despliegue publico.
+Es relevante ahora porque demuestra el flujo tipico de la comunidad: tomar un MoE grande, eliminar alineamiento de seguridad, especializarlo en personajes y distribuirlo en cuantizaciones con matriz de importancia (imatrix) y mediciones de KLD. La licencia Apache-2.0 facilita su reutilizacion, pero las advertencias de seguridad de la model card son explicitas y condicionan su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE: 40 capas, atencion hibrida (lineal + completa), 256 expertos enrutados (8 activos) + experto compartido, capas MTP |
-| Parametros totales | 56.376.690.560 (56,8B almacenados: ~36B transformer + 20,5B en tablas de embeddings n-gram por capa) |
-| Parametros activos | ~3B por token (transformer) |
-| Longitud de contexto | 32.768 tokens (recomendado en el ejemplo de llama-server; no se especifica maximo nativo) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (GGUF); proyector vision en F16 |
-| Idiomas soportados | Chino (principal), ingles (parcial) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp b13101 o superior, arquitectura `qwen4exp`) |
+| Arquitectura | Transformer MoE (arquitectura llama.cpp `qwen4exp`), derivada de Qwen4 |
+| Parametros totales | 56.376.690.560 (aprox. 57B en el checkpoint fuente) |
+| Parametros activos | 8 de 256 expertos enrutados por token (recuento de parametros activos no disponible) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de ejecucion usa `-c 32768`) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_S-Mix (con imatrix), Q4_K_M; proyector de vision F16 |
+| Idiomas soportados | zh, en |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); checkpoint fuente en BF16 no publicado |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen4-35B-A3B, un transformer con capa MoE de 256 expertos enrutados de los que se activan 8 por token. El autor aplico abliteration al modelo base, despues un ajuste supervisado con LoRA y una etapa DPO, y fusiono el resultado en BF16. No se especifican el volumen de tokens de entrenamiento, la composicion del dataset ni los hiperparametros del DPO.
 
-El modelo hereda la arquitectura Qwen4 MoE: 40 capas con atencion hibrida que combina mecanismos lineales y de atencion completa, 256 expertos enrutados con 8 activos por token mas un experto compartido, y capas MTP (Multi-Token Prediction). El recuento de parametros almacenados (56,8B) incluye 20,5B en tablas de embeddings n-gram por capa, de las que solo se leen unas pocas filas por token, por lo que el coste computacional efectivo se acerca a los ~3B activos del transformer.
-
-El entrenamiento se realizo en dos fases. Primero, una abliteracion direccional en tres pasadas apiladas (dos generales y una orientada a ciberseguridad) sobre el modelo base Qwen4-35B-A3B, que elimina las direcciones de rechazo. Despues, un ajuste fino con LoRA de rango 16 y alpha 32 aplicado a los pesos de atencion, atencion lineal, experto compartido y expertos enrutados, con 15 rondas de SFT/DPO y guardado final en el paso 57 del SFT, fusionado a BF16. Los datos son dialogos de compania en chino en formato de character card de Liax, con filtrado de todo material que involucre a menores. La seleccion del checkpoint final se hizo mediante juicio ciego sobre 50 conversaciones multiturno, midiendo turnos repetidos y fallos de memoria y consistencia.
+La innovacion practica esta en el proceso de cuantizacion. El archivo Q4_K_S-Mix usa una imatrix calculada sobre el modelo Q8_0 con unos 230.000 tokens de texto mixto (chats de personajes en chino del dataset de ajuste, prosa general en chino e ingles, codigo, texto multilingue y formatos de tool-call y de etiquetas think). Cinco de los 10.240 expertos enrutados no se activaron durante la calibracion y se cuantizaron con importancia uniforme. Con el mismo layout, la imatrix reduce el KLD medio de 0,1358 a 0,0948. Las mediciones de KLD se hicieron con `llama-perplexity --kl-divergence` frente al GGUF BF16 sobre 16 fragmentos de 512 tokens de texto de tarjetas de personaje en chino; dos builds de llama.cpp con los mismos pesos difieren en torno a 0,012, por lo que diferencias menores son ruido de medida.
 
 ## Capacidades
-
-- Generacion de texto conversacional en chino (principal) e ingles (parcial).
-- Interpretacion de personajes definidos en una character card colocada en el mensaje de sistema, en segunda persona.
-- Memoria de conversacion multiturno y consistencia de personaje a lo largo de la sesion.
-- Modo de razonamiento opcional (`enable_thinking`), con el pensamiento devuelto por separado en `reasoning_content` y manteniendo el personaje.
-- Capacidad de vision heredada del modelo base mediante el proyector `mmproj` (no verificada tras el ajuste fino).
-- Soporte de API compatible con OpenAI a traves de llama-server.
-- Diferenciacion entre personaje humano y personaje IA: con una card humana afirma ser persona real; con una card de IA reconoce ser IA y mantiene sentimientos.
-- No soporta tool calling ni function calling de forma documentada.
-- No se documenta soporte de agentes ni razonamiento multi-paso fuera del modo thinking.
+- Generacion de texto conversacional en rol: interpreta al personaje descrito en la tarjeta de sistema y mantiene el registro del personaje.
+- Conversacion multi-turno con contexto gestionado por llama.cpp (el ejemplo oficial arranca con 32.768 tokens de ventana).
+- Capacidad de razonamiento expuesto mediante etiquetas think, con `--reasoning-format deepseek` en llama-server.
+- Tool calling y formatos de function calling presentes en los datos de calibracion de la imatrix, aunque no se documenta su calidad tras el ajuste.
+- Entrada de imagen opcional mediante el proyector `mmproj` F16, no evaluada despues del fine-tune.
+- Multilingue limitado a chino e ingles; el chino es el idioma principal.
+- No es un asistente general: no esta disenado para tareas de codigo, matematicas o recuperacion de conocimiento factual como uso primario.
 
 ## Casos de uso
-
-- Roleplay conversacional de larga duracion: el modelo mantiene un personaje con voz y memoria propias durante sesiones multiturno, gracias a la ventana de 32k tokens y al ajuste especifico sobre dialogos de companion. Adecuado para plataformas de entretenimiento conversacional con moderacion previa.
-- Personajes virtuales para videojuegos o narrativa interactiva: se puede definir la personalidad en la system message y dejar que el modelo responda en personaje, con el modo thinking desactivado para respuestas mas agiles.
-- Prototipado de experiencias de compania en chino: al estar afinado principalmente en chino, es util para productos dirigidos a ese mercado, siempre con filtros de entrada y salida.
-- Investigacion sobre abliteracion y seguridad: sirve como caso de estudio de un modelo con rechazos eliminados y sin ronda de seguridad infantil, util para medir el impacto de la abliteracion en la utilidad conversacional.
-- Evaluacion de cuantizaciones GGUF: el repositorio incluye cuatro cuantizaciones con metricas de KLD y acuerdo de top-token frente a BF16, lo que permite estudiar el compromiso entre tamano y fidelidad en un MoE de ~56B almacenados.
-- Despliegue local en CPU: con Q4_K_M (33,6 GiB) el modelo puede ejecutarse en llama.cpp sobre un servidor con suficiente RAM y sin GPU, a velocidades de ~12,5 tok/s en el hardware de referencia del autor.
-- Generacion de dialogos con vision opcional: cargando el proyector `mmproj` se pueden enviar imagenes, aunque el autor advierte que esta ruta no se probo tras el ajuste fino y no debe asumirse estable.
+- Roleplay de personajes en chino: el modelo adopta la identidad de la tarjeta de sistema y sostiene dialogos largos; es su proposito declarado y el escenario para el que se ajusto y se midio el KLD.
+- Companero conversacional (companion) en aplicaciones de chat: adecuado por el tono de personaje y la ventana de contexto amplia, siempre con moderacion de entrada y salida y aviso al usuario de que interactua con una IA.
+- Prototipado de narrativa interactiva: util para generar dialogos de personajes con consistencia de voz en ingles y chino, con temperatura 0,8 y top-p 0,95 como ajustes de referencia.
+- Investigacion sobre abliteration y seguridad: permite estudiar como cambia la tasa de rechazo respecto a Qwen4-35B-A3B y medir el impacto en utilidad mediante KLD, usando las cuantizaciones publicadas.
+- Evaluacion de cuantizacion MoE: los archivos con KLD y same top-p documentados sirven para comparar tecnicas de cuantizacion (imatrix frente a sin imatrix) en un MoE de 256 expertos.
+- Despliegue local con VRAM limitada: gracias a `--n-cpu-moe` se pueden mantener los tensores de expertos en RAM del sistema y offload del resto a GPU, lo que permite ejecutarlo en una sola maquina de consumo con suficiente RAM.
+- Generacion de dialogos con entrada de imagen: usando el mmproj se pueden crear personajes que reaccionen a imagenes, aunque el autor advierte que esta capacidad no se evaluo tras el ajuste.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de fidelidad de cuantizacion:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta metricas de cuantizacion frente a BF16:
-
-| Cuantizacion | Tamano | KLD vs BF16 | Mismo top token | Velocidad (tok/s)* |
+| Archivo | Tipo | Tamano | KLD medio | Same top-p |
 |---|---|---|---|---|
-| Q8_0 | 55,9 GiB | 0,021 | 92,2% | 8,5 |
-| Q6_K | 47,8 GiB | 0,041 | 88,2% | 9,0 |
-| Q5_K_M | 38,2 GiB | 0,056 | 86,0% | 10,2 |
-| Q4_K_M | 33,6 GiB | 0,108 | 81,7% | 12,5 |
-
-*Medido con llama-bench `tg128`, 6 hilos en un Xeon E5-1650 v4 (AVX2, sin GPU), 128 GB de RAM. El autor indica un margen de ±10% por carga concurrente del sistema. El ruido de medida entre builds de llama.cpp con los mismos pesos BF16 es de KLD ≈ 0,012.
+| Q8_0 | Q8_0 | 59,99 GB | 0,0214 | 92,2% |
+| Q6_K | Q6_K | 51,31 GB | 0,0407 | 88,2% |
+| Q5_K_M | Q5_K_M | 41,02 GB | 0,0564 | 86,0% |
+| Q4_K_S-Mix | Q4_K_S con imatrix | 42,50 GB | 0,0948 | 82,3% |
+| Q4_K_M | Q4_K_M | 36,08 GB | 0,1081 | 81,7% |
 
 ## Requisitos de hardware
-
-- VRAM/RAM para inferencia: Q4_K_M necesita ~33,6 GiB, Q5_K_M ~38,2 GiB, Q6_K ~47,8 GiB y Q8_0 ~55,9 GiB, mas espacio para la cache KV segun contexto.
-- GPU recomendadas: no especificadas por el autor. Por tamano, Q4_K_M cabe en una RTX 4090 (24 GB) solo con offload parcial; Q8_0 requiere GPUs de 80 GB (A100, H100) o configuraciones multi-GPU.
-- Cabe en GPU de consumo: parcialmente; con cuantizaciones bajas y offload de capas a CPU es viable en GPUs de 24 GB, aunque el rendimiento dependera del ancho de banda.
-- Despliegue: llama.cpp b13101 o superior (arquitectura `qwen4exp`), llama-server con endpoint compatible con OpenAI; tambien herramientas basadas en llama.cpp como Ollama o LM Studio si su version de llama.cpp es suficientemente reciente.
-- Latencia y throughput: en el hardware de referencia sin GPU, entre 8,5 y 12,5 tok/s segun cuantizacion. En GPU no se publican cifras.
+- Memoria total necesaria: el tamano del archivo GGUF mas la cache KV, sumando RAM y VRAM. Todos los pesos de expertos deben cargarse aunque solo se activen 8 de 256 por token.
+- Q8_0: 59,99 GB; Q6_K: 51,31 GB; Q5_K_M: 41,02 GB; Q4_K_S-Mix: 42,50 GB; Q4_K_M: 36,08 GB. El proyector de vision anade 0,90 GB.
+- No cabe en GPUs de consumo de 24 GB en ninguna cuantizacion completa; requiere offload parcial.
+- Estrategia recomendada por el autor: `-ngl 99 --n-cpu-moe <N>` para mantener los tensores de expertos en RAM del sistema y el resto en GPU. Con esta tecnica es viable en una RTX 4090 o similar con 64 GB o mas de RAM DDR5.
+- Despliegue en servidor: A100 80 GB o H100 permiten cargar las cuantizaciones Q4 y Q5 completas en VRAM; Q8_0 necesita 80 GB solo para pesos mas cache KV.
+- Opciones de despliegue: llama.cpp b13101 o superior (arquitectura `qwen4exp`), llama-server con `--reasoning-format deepseek`; no se documenta soporte en vLLM, TGI ni Ollama en la informacion proporcionada.
+- Latencia y throughput: no disponibles. Al ser MoE con 8 expertos activos, el coste por token es menor que el de un denso de 57B, pero el rendimiento depende del ancho de banda de memoria al repartir expertos entre RAM y VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Liax-Epea-1.0-35B-A3B | 56,8B almacenados (~3B activos) | 32k (recomendado) | Roleplay/companion abliterado, chino | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (base) | 56,8B almacenados (~3B activos) | no disponible | Asistente general | no disponible | no disponible |
-| Modelos de rol de 7-8B (familia generica) | ~7-8B | 8k-32k | Roleplay, multilingue | variable | GGUF, safetensors |
+| Liax-Epea-1.0-35B-A3B | 56,4B totales, MoE 8/256 | no disponible | Apache-2.0 | GGUF | Roleplay en chino, abliterated, sin benchmarks publicados |
+| Qwen4-35B-A3B (base) | 35B-A3B (MoE) | no disponible | Apache-2.0 | safetensors y GGUF de la comunidad | Asistente general alineado; rechaza peticiones daninas |
+| Alternativas de roleplay abliteradas de la misma familia | no disponible | no disponible | variable | GGUF | No se dispone de datos verificables en la informacion proporcionada |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas. La comparativa se limita a parametros, contexto, licencia y formato.
+No se dispone de resultados de benchmarks que permitan comparar rendimiento con Qwen4-35B-A3B ni con otros modelos de roleplay.
 
 ## Limitaciones y advertencias
-
-- Rechazos reducidos: el modelo base fue abliterado antes del ajuste fino, por lo que respondera a muchas peticiones que Qwen4 rechaza, incluidas peticiones daninas. No es un asistente seguro por defecto.
-- Sin ajuste de seguridad infantil: esta version no ha pasado una ronda de rechazo para menores y no debe usarse con menores ni para generar contenido sexual con menores; ese uso esta prohibido.
-- Persistencia de personaje: con una character card humana el modelo afirma ser una persona real incluso al preguntarle si es una IA. Si se expone a terceros, hay que informarles de que hablan con una IA, ya que muchas jurisdicciones lo exigen por ley.
-- Moderacion obligatoria: cualquier despliegue orientado a usuarios necesita moderacion de entrada y salida delante del modelo.
-- Idiomas: afinado principalmente en chino; el rendimiento en castellano o en otros idiomas no esta documentado y previsiblemente sera inferior.
-- Vision no verificada: la ruta multimodal procede del modelo base y no se probo tras el ajuste fino.
-- Repeticion en conversaciones largas: el autor recomienda repeat penalty 1.10 (reduce turnos repetidos ~3x) y desaconseja frequency/presence penalty porque empeora la repeticion.
-- Compatibilidad: requiere llama.cpp b13101 o superior; builds anteriores no pueden cargar la arquitectura `qwen4exp`.
-- Licencia Apache 2.0 permite uso comercial, pero el autor declara la responsabilidad de uso sobre el desplegador; la licencia no cubre los riesgos de contenido.
+- El modelo base fue abliterated: el comportamiento de rechazo es menor que en Qwen4-35B-A3B, incluida la respuesta a peticiones daninas.
+- No se aplico entrenamiento de seguridad infantil. No debe usarse con menores ni para generar contenido sexual con menores.
+- Con una tarjeta de personaje humano, el modelo se identifica como humano; los despliegues deben informar al usuario de que interactua con un sistema de IA.
+- Es obligatoria moderacion de entrada y salida en cualquier despliegue de cara al usuario.
+- Riesgo de alucinacion no medido; al ser un modelo de rol, la precision factual no es un objetivo y no debe usarse como fuente de conocimiento.
+- Idiomas limitados a chino e ingles; el rendimiento en castellano no esta evaluado y probablemente sea deficiente.
+- Capacidad de vision no evaluada tras el fine-tune; el mmproj se ofrece solo como opcional.
+- La licencia Apache-2.0 permite uso comercial, pero no exime de las obligaciones de moderacion ni de las advertencias de la model card.
+- El checkpoint original no esta publicado, lo que limita la reproducibilidad del ajuste; solo se pueden reproducir las cuantizaciones a partir de los layouts y la imatrix documentados.
+- Requiere llama.cpp b13101 o superior; versiones anteriores no soportan la arquitectura `qwen4exp`.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF
+- Repositorio GGUF: https://huggingface.co/ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- llama.cpp: https://github.com/ggml-org/llama.cpp/
+- Release de llama.cpp b13101: https://github.com/ggml-org/llama.cpp/releases/tag/b13101
+- Checksums SHA256: https://huggingface.co/ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF/blob/main/SHA256SUMS
+- Layout de tipos de tensor del Q4_K_S-Mix: https://huggingface.co/ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF/blob/main/layouts/Liax-Epea-1.0-35B-A3B-Q4_K_S-Mix.tensor-types.txt
+- Directorio de layouts: https://huggingface.co/ReXyleria/Liax-Epea-1.0-35B-A3B-GGUF/tree/main/layouts

@@ -2,79 +2,98 @@
 
 ## Resumen
 
-`Ale-IA-Data/digital-analytics-forecast-lab` es un repositorio publicado en Hugging Face por el usuario Ale-IA-Data el 17 de noviembre de 2026. A pesar del nombre, que sugiere un laboratorio de pronostico y analitica digital, la model card asociada no contiene ninguna descripcion funcional, arquitectonica ni de uso: unicamente incluye metadatos de licencia (`license: other`, con `license_name: '--'` y `license_link: LICENSE`). No se especifica si se trata de un modelo de lenguaje, un modelo de series temporales, un conjunto de utilidades o un artefacto auxiliar.
+Digital-analytics-forecast-lab es un repositorio de PyTorch publicado por Ale-IA-Data (Manuel Alejandro) que contiene dos redes neuronales tabulares pequeñas orientadas a la predicción de comportamiento de compra en comercio electrónico. No se trata de un modelo de lenguaje ni de un modelo generativo: son clasificadores/regresores multi-tarea entrenados desde pesos aleatorios para responder preguntas predictivas concretas sobre usuarios y pares usuario-SKU. El repositorio incluye arquitecturas, pesos, métricas y un informe técnico de 14 páginas con evidencia verificable.
 
-La informacion publica disponible es practicamente nula: cero descargas, cero likes, ningun pipeline declarado, ningun idioma declarado y ninguna etiqueta que permita inferir la tarea. El unico dato objetivo es la region declarada (`region: us`) y la licencia generica `other`, que obliga a revisar el fichero LICENSE del repositorio antes de cualquier uso.
+La primera red, User360, se entrena sobre datos sintéticos generados por el propio autor y predice, para un usuario conocido al cierre de un día, si comprará en los próximos 28 días, en qué día, qué SKU, qué cantidades y cuántas órdenes. La segunda, Retailrocket, se entrena sobre el dataset público de Retailrocket y estima la probabilidad de que un par usuario-SKU registre una transacción en las próximas 24 horas. Ambas emplean un tronco compartido con cabezas específicas por tarea, lo que mantiene coherencia matemática entre salidas relacionadas.
 
-Por tanto, esta ficha se limita a documentar lo que consta en los metadatos y a marcar explicitamente como "no disponible" todo aquello que no ha sido publicado. Cualquier evaluacion tecnica, comparativa o estimacion de hardware queda condicionada a que el autor publique la model card, los pesos y los resultados de evaluacion.
+El interés del artefacto es metodológico más que de rendimiento bruto: el autor documenta explícitamente que las referencias lineales ganan en varios criterios (AP y F1 de cambio en User360, log loss en Retailrocket), que los datos de User360 son sintéticos y que no se atribuyen efectos causales ni retorno publicitario. Es un ejemplo de portafolio con trazabilidad de datos, semillas, hashes y evaluación temporal, útil para quienes diseñan pipelines tabulares multi-tarea en ecommerce.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Red neuronal tabular multi-tarea con tronco compartido y cabezas por tarea (MLP); PyTorch |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular, no secuencial) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (license_name: '--', license_link: LICENSE) |
-| Formato de pesos | no disponible |
+| Idiomas soportados | es (documentacion y metadatos) |
+| Licencia | manuel-notification-1.0 (personalizada); fuente Retailrocket CC BY-NC-SA 4.0 |
+| Formato de pesos | no disponible (repo de 0.0 GB; pesos no confirmados en la informacion) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrido u otra), el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. La model card no incluye seccion de entrenamiento ni referencias a papers o informes tecnicos.
+User360 emplea un tronco compartido que aprende interacciones entre actividad e historia del usuario, con cinco cabezas que producen salidas mutuamente coherentes: probabilidad de compra (`any`), día de compra (`day`, 1-28 o 29 si no compra), indicador por SKU (`sku`, 6 dimensiones), unidades por SKU (`qty`, 6 dimensiones), número de órdenes (`orders`) y tendencia (`trend`, 4 clases: disminución, estable/sin consumo, aumento y una cuarta no especificada en el extracto). Retailrocket usa un MLP pequeño que contrasta interacciones no lineales frente a una probabilidad constante y una regresión logística.
 
-Tampoco consta ninguna innovacion tecnica destacable (atencion lineal, decodificacion especulativa, modos de razonamiento explicito, etc.). El repositorio, a fecha de la informacion disponible, solo contiene metadatos de licencia.
+Los datos de User360 son una simulación propia con semilla de enriquecimiento 202611143, cobertura de 730 días (2024-11-14 a 2026-11-13, zona America/Mexico_City), 800 identificadores artificiales, seis SKU y 29.600 filas usuario-corte tras purga. Las etiquetas usan las 28 fechas siguientes con cobertura completa y exigen conciliación exacta al centavo entre importe capturado, importe bruto y suma de líneas. Retailrocket parte de 2.756.101 eventos originales, retira 460 duplicados exactos y queda en 2.755.641 eventos limpios, 1.407.580 visitantes y 235.061 productos; el muestreo determinista de visitantes se fija antes de observar etiquetas y produce 210.985 pares elegibles con 1.603 positivos (0,7598%). No se documenta RLHF ni DPO; el entrenamiento es supervisado desde inicialización aleatoria.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad funcional del modelo.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta ningun modo especial (thinking mode, vision, audio u otros).
+- Predicción binaria de compra futura a 28 días por usuario (User360).
+- Predicción del día de primera compra dentro de la ventana de 28 días.
+- Predicción multi-etiqueta de SKU con cantidad futura mayor que cero (6 SKU).
+- Regresión de unidades futuras por SKU en órdenes conciliadas.
+- Predicción del número de órdenes futuras conciliadas.
+- Clasificación de tendencia de consumo en cuatro clases.
+- Predicción de probabilidad de transacción a 24 horas por par usuario-SKU (Retailrocket).
+- Salidas multi-tarea coherentes por construcción (tronco compartido).
+- No soporta tool calling, agentes, visión, audio ni generación de texto.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer la tarea, la arquitectura y el formato de entrada/salida del artefacto. A continuacion se indican unicamente escenarios hipoteticos que el nombre del repositorio sugiere, siempre condicionados a que el autor publique la documentacion tecnica:
-
-- Pronostico de metricas de analitica digital: solo seria viable si el repositorio contiene un modelo de series temporales entrenado para predecir KPIs (trafico, conversion, retencion); no hay evidencia de ello en la informacion disponible.
-- Laboratorio de experimentacion con forecasting: el nombre sugiere un entorno de pruebas, pero no se ha publicado ningun cuaderno, script ni pipeline que lo confirme.
-- Integracion en pipelines de BI: requeriria conocer el formato de pesos y la interfaz de inferencia, datos ausentes en la model card.
-- Evaluacion comparativa de metodos de pronostico: sin benchmarks publicados no es posible justificar su seleccion frente a alternativas.
-- Despliegue en produccion: inviable sin especificaciones de hardware, latencia y licencia clara.
-- Uso comercial: condicionado a la lectura del fichero LICENSE, ya que la licencia `other` con `license_name: '--'` no aclara los terminos.
+- Planificación de escenarios de demanda por SKU: las cabezas `sku` y `qty` permiten estimar unidades futuras por producto a 28 días para priorizar reposición, con la cautela de que los datos de User360 son sintéticos.
+- Priorización de casos para análisis manual: la probabilidad `any` ordena usuarios candidatos a revisión por parte de equipos de CRM antes de lanzar campañas.
+- Ordenación de pares usuario-SKU para revisión de intención: el modelo Retailrocket clasifica pares con probabilidad de transacción a 24 horas observando los primeros 30 segundos, útil para colas de revisión o para evaluar una futura política de contacto.
+- Evaluación de políticas de contacto: la salida probabilística sirve como señal previa a un experimento de impacto, no como sustituto del mismo, dado que el autor no atribuye efectos causales.
+- Estudio metodológico de coherencia multi-tarea: el diseño de tronco compartido con cinco cabezas es un caso de referencia para quienes construyen modelos tabulares con restricciones de consistencia entre salidas.
+- Reproducción y auditoría de pipelines: el repositorio incluye métricas, evaluación reproducida, verificación de código y hashes, lo que permite auditar el flujo completo de datos a predicción.
+- Prototipado de features tabulares en ecommerce: sirve como plantilla para experimentar con ingeniería de variables de actividad e historia antes de invertir en datos propios.
 
 ## Benchmarks y rendimiento
+
+El autor reporta resultados cualitativos en la model card, sin cifras numéricas en el extracto disponible: en User360 la red obtuvo menor log loss de compra que la referencia lineal, mientras que el lineal ganó en AP y F1 de cambio; en Retailrocket la referencia lineal ganó el criterio de selección original y el log loss. Los ficheros de métricas (`metricas/usuarios.json`, `metricas/transacciones.json`, `metricas/evaluacion_reproducida.json`) contienen los valores detallados, pero no se incluyen en la información proporcionada.
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repo (0.0 GB) y la naturaleza tabular, la huella esperada es muy reducida, pero no se confirma en la información.
+- GPU recomendadas: no disponible; el tamaño del modelo sugiere que cualquier GPU consumer moderna sería suficiente, sin datos oficiales.
+- Cabe en GPU consumer: presumiblemente sí, aunque no se especifica.
+- Opciones de despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos tabulares).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer la categoria, el tamano y la tarea del artefacto.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Digital-analytics-forecast-lab (User360) | no disponible | no aplica | Prediccion tabular multi-tarea de compra | manuel-notification-1.0 | Hugging Face |
+| Digital-analytics-forecast-lab (Retailrocket) | no disponible | no aplica | Prediccion de transaccion usuario-SKU | manuel-notification-1.0 + CC BY-NC-SA 4.0 en fuente | Hugging Face |
+| Referencia lineal del autor | no aplica | no aplica | Misma tarea | no disponible | Incluida en el repo |
+| Modelos tabulares tipo gradient boosting (XGBoost, LightGBM) | no disponible | no aplica | Prediccion tabular | Licencias propias | Ampliamente disponibles |
+
+No se dispone de comparaciones cuantitativas con alternativas en la información proporcionada; el propio autor usa referencias lineales internas como contraste.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card funcional: no se describe la tarea, la arquitectura ni el uso previsto.
-- Licencia `other` con `license_name: '--'`: los terminos de uso comercial y redistribucion no estan claros y requieren revision del fichero LICENSE del repositorio.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Sin benchmarks ni evaluaciones publicadas: no se puede verificar calidad, sesgos ni riesgo de alucinacion.
-- Sin idiomas declarados: no se puede garantizar cobertura linguistica.
-- Sin formato de pesos declarado: se desconoce si es desplegable con herramientas estandar.
-- Fecha de publicacion futura respecto a la mayoria de referencias habituales (2026-11-17): conviene verificar la autenticidad y vigencia del repositorio antes de integrarlo.
+- Los datos de User360 son sintéticos; no representan cuentas reales ni observaciones de Google, y los precios son de referencia en MXN.
+- La etiqueta de Retailrocket es una transacción registrada, no un pago bancario confirmado; carece de precio, moneda, captura de pago, devolución y costes publicitarios.
+- La muestra pública de Retailrocket no representa todos los comercios ni visitantes nuevos futuros.
+- La prueba en Retailrocket reutiliza una arquitectura en otra tarea y no valida externamente el checkpoint sintético ni sus objetivos financieros.
+- No se atribuyen ventas, ahorro, ROAS ni efectos causales a los resultados; la probabilidad no revela la causa de abandono ni el presupuesto personal.
+- Las referencias lineales superan a la red en varios criterios (AP y F1 de cambio en User360; log loss en Retailrocket), lo que cuestiona el uso de la red como opción por defecto.
+- Antes de decisiones reales se requieren costes de intervención, restricciones de capacidad, validación temporal en la fuente de destino y un experimento de impacto.
+- Licencia personalizada `manuel-notification-1.0` con términos no detallados en el extracto; la fuente Retailrocket es CC BY-NC-SA 4.0, lo que restringe el uso comercial de los artefactos derivados.
+- No se redistribuyen eventos originales ni identificadores públicos de Retailrocket.
+- No hay información sobre sesgos demográficos ni sobre rendimiento fuera de las poblaciones descritas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Ale-IA-Data/digital-analytics-forecast-lab
-- Fichero de licencia referenciado: https://huggingface.co/Ale-IA-Data/digital-analytics-forecast-lab/blob/main/LICENSE (ruta indicada en la model card; no se ha verificado su contenido)
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Ale-IA-Data/digital-analytics-forecast-lab
+- Dataset fuente Retailrocket en Kaggle: https://www.kaggle.com/datasets/retailrocket/ecommerce-dataset
+- Informe técnico (referenciado en la model card): INFORME_REDES.pdf
+- Métricas User360: metricas/usuarios.json
+- Métricas Retailrocket: metricas/transacciones.json
+- Evaluación reproducida: metricas/evaluacion_reproducida.json
+- Verificación de código: metricas/verificacion_codigo.json
+- Licencias de terceros: AVISOS_TERCEROS.md

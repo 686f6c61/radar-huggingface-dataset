@@ -2,104 +2,98 @@
 
 ## Resumen
 
-naam-rerank es un modelo de 2.274 millones de parametros (2B) desarrollado por el usuario theundisputedgoat para una tarea muy concreta: el reranking de candidatos en resolucion de entidades indicas romanizadas. Dado un nombre tal y como lo escribe un usuario en alfabeto latino (por ejemplo, "sachan", "vaaranasi" o "zomato"), el modelo recibe una lista corta de seis entidades de Wikidata y devuelve el numero de la opcion correcta o, implicitamente, se abstiene. No es un linker de entidades autonomo, sino la segunda etapa de un pipeline cuyo recall depende de un retriever determinista previo.
+naam-rerank es un modelo de reranking de entidades para resolución de entidades en nombres indios romanizados. Lo desarrolla el usuario theundisputedgoat (apexxx01 en GitHub) como parte de su participación en la Adaptive Intelligence Challenge, y se construye sobre el modelo base Qwen/Qwen3.5-2B mediante un adaptador LoRA que se ha fusionado aritméticamente en los pesos fp16 del modelo base, de modo que se distribuye como un `Qwen3_5ForConditionalGeneration` estándar sin necesidad de infraestructura de adaptadores.
 
-El modelo parte de Qwen/Qwen3.5-2B y se ha afinado mediante LoRA (r=32, alpha=64) sobre 10.632 filas de prompt/completion derivadas de 1.329 consultas de entidades de entrenamiento por ocho listas cortas cada una. El adaptador se ha fusionado aritmeticamente en los pesos fp16 del modelo base, de modo que se carga como un `Qwen3_5ForConditionalGeneration` estandar sin necesidad de infraestructura de adaptadores. La libreria de referencia es MLX, lo que orienta el despliegue hacia hardware Apple Silicon.
+El modelo resuelve un problema concreto: dado un nombre tal y como lo escribe un usuario real (por ejemplo `sachan`, `vaaranasi` o `zomato`), debe seleccionar la entidad de Wikidata correcta entre una lista corta de seis candidatos o abstenerse. No es un sistema de recuperación (recall) sino de desambiguación sobre una shortlist ya construida por un retriever determinista, lo que evita que el modelo invente identificadores QID fuera de las opciones presentadas.
 
-Su relevancia es doble: por un lado, aborda un problema practico poco cubierto como es la resolucion de entidades en idiomas indicos con entrada romanizada; por otro, destaca por una documentacion metodologica inusualmente honesta, que reporta el resultado principal como un empate estadistico (p=0.1006 en McNemar) en lugar de presentar una mejora como consolidada. La licencia es Apache-2.0 y los pesos heredan los terminos del modelo base.
+Es relevante porque aborda la resolución de entidades en un contexto multilingüe y con transliteración, un problema poco cubierto por los modelos generalistas. Cubre cuatro idiomas índicos (hindi, tamil, bengalí y maratí) con una licencia Apache 2.0 y un tamaño de 2.274 millones de parámetros que permite ejecución en portátiles con Apple Silicon mediante `mlx_lm` en unos cinco segundos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5), adaptacion LoRA fusionada |
+| Arquitectura | Transformer decoder-only (Qwen3.5-2B) con adaptador LoRA fusionado |
 | Parametros totales | 2.274.069.824 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en fp16) |
-| Idiomas soportados | hi, ta, bn, mr (consultas en alfabeto latino romanizado) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (fp16, fusionados), config.json, tokenizer, chat_template.jinja |
+| Idiomas soportados | hi (hindi), ta (tamil), bn (bengalí), mr (maratí) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (fp16), compatible con MLX y transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen3.5-2B, un transformer decoder-only de 2B parametros. La adaptacion se realizo mediante LoRA con rango 32, alpha 64 y dropout 0.05, aplicada exclusivamente a la torre de texto (los bloques de vision quedan excluidos). Los modulos objetivo son las proyecciones `q`, `k`, `v`, `o`, `gate`, `up` y `down`. El adaptador se entreno contra `togethercomputer/Qwen3.5-2B` y posteriormente se fusiono aritmeticamente en los shards fp16 del modelo base, de forma que el checkpoint publicado se carga como un modelo plano.
+El modelo parte de Qwen3.5-2B, un transformer decoder-only de 2.274 millones de parámetros. Sobre esa base se entrenó un adaptador LoRA en formato PEFT que posteriormente se fusionó aritméticamente en los pesos fp16 del modelo base. El resultado es un checkpoint que se carga como un modelo causal estándar, sin necesidad de gestionar adaptadores en tiempo de inferencia, tanto en `mlx_lm` como en `transformers`.
 
-El entrenamiento uso 10.632 filas de prompt/completion generadas a partir de 1.329 consultas de entidades de entrenamiento multiplicadas por ocho listas cortas. Las filas derivan unicamente de consultas reales unidas: etiquetas y alias de Wikidata (CC0) emparejados con pares de Aksharantar auditados en licencia. No se emplearon filas generadas ni aumentadas. El schedule fue de 4 epocas y 84 pasos con un objetivo de win rate de 0.70, alcanzando un maximo de 0.6537. La perdida final de entrenamiento fue 0.0082 sin lotes con NaN. La tarea se formula como seleccion de una opcion entre seis, con respuesta consistente en un unico entero del 1 al 6.
-
-Una innovacion metodologica destacable es el protocolo de evaluacion: el holdout se sello con SHA-256 antes de cualquier ejecucion de entrenamiento y cada scorer verifica el sello antes de leer el fichero. Ademas, la evaluacion se ejecuta con la plantilla de chat y el modo de razonamiento desactivado; si se deja el modo por defecto, el modelo escribe un "Thinking Process:" numerado y un presupuesto de 8 tokens lee el primer punto del plan como respuesta, lo que produce una puntuacion de 0.1935, exactamente la tasa a la que la opcion 1 es la correcta.
+El entrenamiento se realizó sobre el dataset `theundisputedgoat/naam-indic-entity-resolution`, orientado a resolución de entidades en nombres indios romanizados con transliteración. El modelo se entrena para responder con el número de opción de una shortlist de seis candidatos (distractores del retriever más la entidad correcta). No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. Una innovación destacable es el requisito de desactivar el modo de razonamiento (`enable_thinking=False`): con el modo thinking activado y un presupuesto de 8 tokens, el modelo escribe un plan numerado y el primer elemento se interpreta erróneamente como respuesta, degradando la precisión de 0,7976 a 0,1935.
 
 ## Capacidades
 
-- Reranking de candidatos: recibe una lista de seis entidades y devuelve el numero de la opcion correcta.
-- Abstención implicita: cualquier respuesta no parseable se trata como abandono del reranker y se recurre al top-1 del retriever.
-- Resolucion de entidades indicas romanizadas: maneja nombres en alfabeto latino tal y como los escriben los usuarios.
-- Cobertura multilingue de entrada: consultas asociadas a hindi, tamil, bengali y marathi (siempre en su renderizacion latina).
-- Sin alucinacion de entidades: el modelo no puede inventar un QID fuera de la lista corta proporcionada.
-- Generacion de texto conversacional: hereda la capacidad de `text-generation` del modelo base, aunque el uso previsto es la seleccion de opciones.
+- Reranking de entidades: selecciona la entidad de Wikidata correcta entre una shortlist de seis candidatos a partir de un nombre romanizado.
+- Manejo de transliteración y errores tipográficos: resuelve variantes como `vaaranasi` o `swigy` que no aparecen literalmente en el entrenamiento.
+- Respuesta restringida a un número de opción (1..N), lo que evita la invención de QID fuera de la shortlist.
+- Capacidades multilingües limitadas a hindi, tamil, bengalí y maratí.
 - No soporta tool calling ni function calling de forma documentada.
-- No soporta agentes ni razonamiento multi-paso en el uso previsto; de hecho, el modo de razonamiento debe desactivarse.
+- No soporta razonamiento multi-paso ni modo agente; de hecho, el modo thinking debe desactivarse explícitamente.
+- No dispone de capacidades de visión ni audio.
+- No implementa abstención: siempre devuelve una opción, por lo que la abstención debe gestionarse externamente (cualquier respuesta fuera de `1..N` se trata como abstención).
 
 ## Casos de uso
 
-- Desambiguacion en buscadores de personas: en un buscador interno de politicos, actores o deportistas, el usuario teclea "sachan" y el sistema recupera seis candidatos con un retriever determinista; naam-rerank elige el correcto y reduce los falsos positivos del top-1.
-- Normalizacion de entidades en pipelines de datos: al ingestar registros con nombres de empresas o ciudades escritos de forma variable ("zomato", "vaaranasi"), el modelo rerankea contra una tabla de 16.246 entidades y permite consolidar duplicados antes de la carga.
-- Enriquecimiento de bases de datos de contacto: dado un nombre romanizado en un CRM, el sistema propone la entidad de Wikidata correspondiente entre seis opciones, con abstención cuando la confianza del retriever es baja (umbral 0.69, cobertura 0.866).
-- Verificacion de citas y referencias: en un sistema de gestion bibliografica o periodistica, el modelo comprueba si un nombre mencionado corresponde a la entidad esperada entre un conjunto de candidatos plausibles.
-- Preprocesamiento para motores de busqueda en idiomas indicos: como etapa de reranking sobre los resultados de un retriever lexico, mejora la precision de la primera posicion en consultas de entidades.
-- Moderacion y deduplicacion de listas: al consolidar listados de entidades (por ejemplo, universidades o distritos) con variantes ortograficas, el modelo selecciona la coincidencia correcta dentro de la lista corta suministrada.
-- Evaluacion de pipelines de entity resolution: sirve como brazo de comparacion frente a heuristicas deterministas (transliterar y emparejar exacto), que en el holdout sellado rinden muy por debajo (0.3482 frente a 0.7976).
+- Desambiguación de nombres en bases de datos de clientes: dado un nombre romanizado introducido por un usuario y una shortlist de entidades candidatas generada por un retriever, el modelo selecciona la entidad correcta para normalizar registros duplicados o mal escritos.
+- Enriquecimiento de entidades en pipelines de datos: integrado tras un retriever determinista (recall@10 = 0,902), el modelo actúa como segunda etapa de reranking para mejorar la precisión final en la vinculación con Wikidata.
+- Búsqueda en catálogos de lugares y organizaciones: para consultas como `vaaranasi` o `swigy`, el modelo elige entre candidatos como Varanasi, Varanasi district o Swiggy, resolviendo ambigüedades entre entidades de distinto tipo (ciudades, distritos, películas).
+- Normalización de nombres en aplicaciones de atención al cliente: cuando un usuario escribe el nombre de una empresa o servicio con errores de transliteración, el modelo rerankea las opciones del catálogo interno para identificar la entidad correcta.
+- Procesamiento de formularios y registros históricos: para digitalizar y vincular nombres propios romanizados de personas, lugares u organizaciones con identificadores canónicos en bases de conocimiento.
+- Evaluación de calidad de retrievers: el modelo sirve como componente de reranking medible sobre holdouts sellados, permitiendo comparar la calidad de distintas estrategias de recuperación con una métrica de precisión reproducible.
+- Despliegue en entornos con recursos limitados: gracias a sus 2.274 millones de parámetros y su ejecución en unos cinco segundos en portátiles Apple Silicon, puede integrarse en herramientas de escritorio o procesos batch sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el holdout sellado de 336 filas, con las mismas listas de seis opciones para todos los brazos:
+| Metrica | Resultado |
+|---|---|
+| Precisión en holdout sellado (thinking off) | 0,7976 |
+| Precisión en holdout sellado (thinking on, 8 tokens) | 0,1935 |
+| Recall@10 del retriever determinista (no del modelo) | 0,902 |
 
-| Brazo | Descripcion | top-1 | Delta pareado vs brazo 2 | IC 95 % |
-|---|---|---|---|---|
-| 1 | modelo base, zero-shot | 0.5982 | −0.1548 | −0.2173…−0.0923 |
-| 2 | retriever determinista (baseline) | 0.7530 | — | — |
-| 3 | transliterar y emparejar, exacto | 0.3482 | −0.4048 | −0.4583…−0.3542 |
-| 4 | este checkpoint | 0.7976 | +0.0446 | −0.0060…0.0982 |
-
-El delta de +4.5 puntos es una estimacion puntual: el intervalo de confianza bootstrap cruza cero y el test exacto de McNemar sobre las 73 filas discordantes (44 victorias del modelo, 29 del retriever) arroja p = 0.1006. Con este tamano de efecto serian necesarias aproximadamente 848 filas selladas para una potencia del 80 %; con n = 336 la potencia es de aproximadamente 0.42. La abstención se mide sobre el retriever determinista con umbral 0.69 elegido solo con entidades de entrenamiento: cobertura 0.866 y precision sobre respondidas 0.814 en el holdout sellado (con umbral 0.60, 0.963 y 0.756).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son la precisión sobre el holdout del desafío y el recall del retriever asociado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 4,5 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 6 y 8 GB.
-- El repo ocupa 4,6 GB, coherente con pesos fp16 de 2B parametros.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16; A100, H100 o RTX 4090 sobran para este tamano. En consumer, cabe en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o superiores.
-- Libreria de referencia: MLX (`mlx_lm`), orientada a Apple Silicon (M1/M2/M3/M4 con memoria unificada de 8 GB o mas).
-- Opciones de despliegue adicionales: al ser un checkpoint safetensors plano de Qwen3.5-2B, es susceptible de cargarse con vLLM, TGI o transformers; no se documenta soporte GGUF ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp16: aproximadamente 4,5 GB para los pesos, más overhead de activaciones y KV cache (el repositorio ocupa 4,6 GB).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM, como T4, RTX 3060, RTX 4060 o superiores; también A100 y H100 para despliegues de mayor volumen.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM (RTX 3060/4060/4070, entre otras).
+- Ejecución en CPU y Apple Silicon: soportada mediante `mlx_lm` en portátiles M-series (unos 5 segundos por inferencia tras cachear los pesos) y mediante `transformers` en CPU.
+- Opciones de despliegue: `mlx_lm` (macOS), `transformers` con `AutoModelForCausalLM` (Linux, CUDA o CPU). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 5 segundos por consulta en portátil M-series en fp16; no se dispone de datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| naam-rerank | 2,27B | no disponible | Reranking de entidades indicas (6 opciones) | Apache-2.0 | Hugging Face (MLX) |
-| Qwen/Qwen3.5-2B (base) | 2B | no disponible | Generacion de texto general | Apache-2.0 | Hugging Face |
-| Retriever determinista (baseline naam) | no aplica | no aplica | Recall de entidades | no disponible | Codigo del harness naam (MIT) |
-| Brazo transliterar y emparejar | no aplica | no aplica | Matching exacto | no disponible | Codigo del harness naam (MIT) |
+| naam-rerank | 2.274 M | no disponible | Reranking de entidades indic | Apache 2.0 | Hugging Face, Kaggle |
+| Qwen3.5-2B (base) | 2.274 M | no disponible | Generación de texto general | no disponible en la información | Hugging Face |
+| Modelos de entity linking generalistas | no disponible | no disponible | Vinculación de entidades | variable | no disponible |
 
-No se dispone de datos de benchmarks de otros modelos de reranking de entidades indicas en la informacion proporcionada para establecer una comparacion cuantitativa adicional.
+No se dispone de información sobre modelos comparables específicos de reranking de entidades para nombres indios romanizados. La comparación más directa es con el modelo base Qwen3.5-2B, del que naam-rerank hereda arquitectura y tamaño pero al que añade la especialización mediante LoRA fusionado.
 
 ## Limitaciones y advertencias
 
-- Solo romanizacion: las consultas deben estar en alfabeto latino; la entrada en escritura nativa corresponde al brazo de transliterar y emparejar, no a este modelo.
-- Cobertura de entidades limitada: la tabla contiene 16.246 entidades de peliculas, politicos, jugadores de cricket, empresas, universidades, distritos y ciudades, limitada por numero de paginas y no exhaustiva.
-- El conjunto de datos es un 93 % mas pequeno de lo que aparenta: la mayoria de pares de Aksharantar se excluyen por licencia de la fuente, y el conjunto de consultas es de 1.665 consultas sobre 834 entidades.
-- El resultado principal es un empate estadistico: +4,5 puntos con p = 0.10, no un umbral superado; el campo `beats_arm2` es `false`.
-- No es un modelo de link prediction ni de desambiguacion sobre todas las entidades: solo rerankea una lista corta que se le entrega.
-- Riesgo de alucinacion de entidad nulo por diseno (no puede inventar un QID), pero si de respuestas no parseables, que se contabilizan como fallo.
-- El modo de razonamiento debe desactivarse explicitamente; dejarlo activado degrada la puntuacion a 0.1935 por el efecto del presupuesto de tokens sobre el plan numerado.
-- Licencia Apache-2.0 heredada de Qwen3.5-2B; el codigo del harness naam es MIT. El uso comercial esta permitido bajo los terminos de Apache-2.0.
-- Sesgos conocidos: no documentados en la informacion disponible; la seleccion de entidades depende de la cobertura y sesgos de Wikidata.
+- El modelo no se abstiene nunca: siempre devuelve una opción, incluso cuando la entidad correcta no está en la shortlist (por ejemplo, `sarnath` devuelve una opción incorrecta en lugar de abstenerse). La abstención debe implementarse externamente tratando cualquier respuesta fuera de `1..N` como fallo.
+- No es un sistema de recuperación: no debe usarse como entity linker autónomo sobre un vocabulario de 16.000 entidades; el recall es responsabilidad del retriever determinista.
+- El modo thinking debe permanecer desactivado (`enable_thinking=False`); de lo contrario, la precisión cae de 0,7976 a 0,1935 con presupuestos de generación cortos.
+- Cualquier respuesta que no sea un entero en el rango `1..N` se considera inutilizable y debe puntuarse como fallo.
+- Se observó no determinismo numérico entre backends en fp16: una misma consulta sin respuesta correcta produjo opciones distintas en MLX y en transformers (opción 1 frente a opción 4). Las filas con opción correcta coincidieron en ambos entornos.
+- Idiomas limitados a hindi, tamil, bengalí y maratí; no se documenta soporte para otras lenguas índicas ni para inglés.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación fuera del dominio de la shortlist ni restricciones adicionales de la licencia Apache 2.0 para uso comercial.
+- El modelo está especializado en una tarea muy concreta; su uso fuera del reranking de entidades indic no está validado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/theundisputedgoat/naam-rerank
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Modelo base del adaptador: https://huggingface.co/togethercomputer/Qwen3.5-2B
 - Dataset: https://huggingface.co/datasets/theundisputedgoat/naam-indic-entity-resolution
-- Repositorio del harness naam: no disponible como enlace directo en la informacion proporcionada
-- Fichero REPRODUCE.md: incluido en el repositorio del modelo
+- Repositorio de código: https://github.com/apexxx01/naam
+- Script de ejemplo: https://github.com/apexxx01/naam/blob/main/examples/rerank_one.py
+- Modelo en Kaggle: https://www.kaggle.com/models/apex001/naam-rerank
+- Notebook de demostración: https://www.kaggle.com/code/apex001/naam-rerank-demo
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

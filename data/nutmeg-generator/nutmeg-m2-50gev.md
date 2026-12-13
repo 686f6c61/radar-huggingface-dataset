@@ -2,109 +2,115 @@
 
 ## Resumen
 
-NUTMEG M2 (50 GeV) es un generador neuronal de eventos neutrino-núcleo desarrollado por la organización NUTMEG-Generator. No es un modelo de lenguaje: es un modelo generativo especializado en física de partículas que produce estados finales completos de interacciones entre neutrinos y núcleos, con cierre exacto de cuadrimomento. Cubre el rango de energías de 0,11 a 50,0 GeV a través de 18 canales de reacción, incluyendo neutrinos muónicos y electrónicos (y sus antineutrinos) sobre argón-40, carbono-12, oxígeno-16, protón y neutrón.
+NUTMEG M2 (50 GeV) es un generador neuronal de eventos neutrino-núcleo desarrollado por la organización NUTMEG-Generator. No es un modelo de lenguaje: es un modelo generativo específico de física de partículas que produce estados finales exclusivos (cuatro-momentos de todas las partículas resultantes) para colisiones neutrino-núcleo, con cierre exacto de energía-momento por construcción. Cubre el rango de 0,11 a 50 GeV en 18 canales de reacción, incluyendo neutrinos muónicos y electrónicos (y sus antipartículas) sobre argón-40, carbono-12, oxígeno-16, protón y neutrón.
 
-El modelo resuelve un problema clásico en física de neutrinos: la discrepancia entre generadores de eventos tradicionales (GENIE, NEUT, NuWro, GiBUU) que produce incertidumbres sistemáticas significativas en experimentos como DUNE o Hyper-Kamiokande. NUTMEG aprende una variedad latente continua de 16 dimensiones sobre 16 configuraciones de generadores previos, permitiendo generar eventos que interpolan entre ellos de forma coherente y con conservación exacta de energía-momento.
+El modelo resuelve un problema clásico de la física de neutrinos: los generadores de Monte Carlo tradicionales (GENIE, NEUT, NuWro, GiBUU) discrepan entre sí y son costosos computacionalmente. NUTMEG M2 aprende una variedad latente continua de 16 dimensiones sobre 16 priors de generadores distintos, lo que permite muestrear eventos coherentes con cualquiera de esas familias mediante condicionamiento latente, además de ofrecer una cabeza nativa de sección eficaz total.
 
-La arquitectura NUTMEG M2 combina una composición factorizada (C + K) con una cinemática de cierre exacto, un backbone de aproximadamente 21,5 millones de parámetros y una cabeza nativa de sección eficaz total (RateHeadM2). El checkpoint publicado corresponde al paso 80.000 con pesos EMA, en formato PyTorch, con licencia MIT y un tamaño de repositorio de 0,1 GB.
+La relevancia actual radica en que los experimentos de oscilación de neutrinos (DUNE, Hyper-Kamiokande, SBND) necesitan simulaciones rápidas y precisas de interacciones neutrino-núcleo para reducir incertidumbres sistemáticas. El backbone cinemático tiene aproximadamente 21,5 millones de parámetros, con capacidad de hasta 119 partículas de estado final más un remanente nuclear sin restricción, y un techo de momento en centro de masas de 60 GeV/c.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | NUTMEG M2 (composición factorizada C + K con cinemática de cierre exacto) |
-| Parametros totales | ~21,5 M (backbone de cinemática base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de contexto textual; condicionado por energía 0,11–50,0 GeV) |
-| Tipos de cuantizacion | No disponible (pesos en precisión completa para cierre relativista en float64) |
-| Idiomas soportados | Inglés (documentación y CLI) |
+| Parámetros totales | ~21,5 M (backbone cinemático base) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; condicionamiento latente de 16D) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (modelo de física, no lingüístico; metadata declara en) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`model.pt`), más `worlds.json` y `config.json` |
-| Checkpoint | Paso 80.000 (pesos EMA) |
-| Capacidad de estado final | `slot_cap = 120` partículas ordinarias + remanente nuclear sin restricción |
-| Techo de momento en CM | `qmax = 60,0 GeV/c` |
-| Registro de partículas | `nutmeg_particle_registry_v2` (545 especies PDG) |
+| Formato de pesos | PyTorch (`model.pt`, pesos EMA) + `worlds.json` + `config.json` |
+| Checkpoint de entrenamiento | step = 80.000 (pesos EMA) |
+| Rango de energía | 0,11–50 GeV |
 | Canales de reacción | 18 |
-| Cabeza de sección eficaz | `RateHeadM2` (`direct_log_sigma_over_e`, 16 nudos en [0,11, 50,0] GeV) |
-| Condicionamiento latente | Embedding latente continuo de 16D (calibrado con métrica de Fisher) |
-| Formato NUTMEG | `m2_multichan_v1` |
+| Capacidad de estado final | slot_cap = 120 (hasta 119 partículas + remanente nuclear) |
+| Techo de momento CM | qmax = 60,0 GeV/c |
+| Registro de partículas | nutmeg_particle_registry_v2 (545 especies PDG) |
+| Cabeza de sección eficaz | RateHeadM2 (rate_knots = 16 en [0,11, 50,0] GeV) |
+| Latente de condicionamiento | embedding continuo 16D calibrado con métrica de Fisher |
+| Tamaño del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-NUTMEG M2 emplea una arquitectura propia denominada NUTMEG M2, que combina una composición factorizada (C + K) con un mecanismo de cierre cinemático exacto. El backbone de cinemática `base` tiene aproximadamente 21,5 millones de parámetros y genera estados finales exclusivos con hasta 120 partículas ordinarias más un remanente nuclear sin restricción. La conservación exacta de energía-momento se impone por construcción, con residuales máximos del orden de 10^-14 GeV en momento y 10^-12 GeV² en la condición on-shell.
+NUTMEG M2 emplea una arquitectura propietaria denominada M2, descrita como composición factorizada C + K con cinemática de cierre exacto. El backbone cinemático base tiene unos 21,5 millones de parámetros y genera estados finales exclusivos con cuatro-momentos, almacenando el retroceso coherente del blanco en `diagnostics/target_recoil_*`. El cierre evento a evento de energía-momento se impone por construcción, no como penalización blanda, lo que garantiza conservación exacta (residuales del orden de 1e-14 GeV en momento y 1e-12 GeV² en on-shell).
 
-El entrenamiento se realiza sobre 16 configuraciones de generadores de eventos previos convertidos a shards HDF5 estandarizados (NUTMEG v2): 9 variantes de GENIE (incluyendo G18_10a_02_11a, AR23_20i_00_000, G21_11a_00_000 y varias tunes NUISANCE y CRPA), 3 de NEUT (5.8.0 default, 5.8.0 DCC, 5.4.0 Pittsburgh2019), 3 de NuWro (19.02.2 LFG_RPA, 25.3.1 default, 19.02.2 SF) y 1 de GiBUU (2025p1 default, solo canal CC, usado como holdout de Fisher). El modelo aprende una variedad latente continua de 16 dimensiones calibrada con métrica de Fisher entre familias de generadores. Se aplica regularización teórica con consistencia analítica de scattering a nivel Born (modo T1, `--theory-penalty-mode t1`). Los benchmarks fuera de distribución (G18_10a_hf_qel, NEUT 5.9.2, NuWro 25.11.1) nunca se ven durante el entrenamiento.
+El entrenamiento se realizó sobre 16 priors de generadores de neutrinos convertidos a shards HDF5 estandarizados NUTMEG v2: nueve configuraciones de GENIE (incluyendo G18_10a_02_11a, AR23_20i_00_000, G21_11a_00_000 y varias tunes NUISANCE), tres de NEUT (5.8.0 default, 5.8.0 DCC, 5.4.0 Pittsburgh2019), tres de NuWro (19.02.2 LFG_RPA, 25.3.1 default, 19.02.2 SF) y una de GiBUU (2025p1 default, solo CC, usada como holdout de Fisher). El modelo aprende una variedad latente continua 16D calibrada con métrica de Fisher entre familias de generadores. Se aplica regularización teórica con consistencia analítica de dispersión a nivel Born (modo T1, `--theory-penalty-mode t1`). Los benchmarks fuera de distribución (G18_10a_hf_qel, NEUT 5.9.2, NuWro 25.11.1) se excluyeron estrictamente del entrenamiento.
 
 ## Capacidades
 
-- Generación de eventos neutrino-núcleo en 18 canales de reacción: ν_μ, anti-ν_μ, ν_e y anti-ν_e sobre Ar-40, C-12, O-16, protón y neutrón.
-- Cobertura energética continua de 0,11 a 50,0 GeV (con banda de transición 9–10 GeV excluida de los bancos de entrenamiento).
-- Cierre exacto de cuadrimomento evento a evento (residual máximo ≤ 9,95e-14 GeV en momento y ≤ 4,09e-12 GeV² on-shell).
-- Generación de remanentes nucleares sin restricción de estado final.
-- Predicción nativa de sección eficaz total mediante la cabeza RateHeadM2 (16 nudos en el rango de energía).
-- Interpolación continua entre 16 generadores previos a través del espacio latente de 16 dimensiones.
-- Muestreo condicionado por canal, energía e identificador de mundo (generador de referencia).
-- Interfaz de línea de comandos (`nutmeg sample`, `nutmeg download`) y API de Python.
-- Soporte de pesos EMA para inferencia estable.
-- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso: es un modelo generativo específico de dominio físico.
+- Generación de eventos neutrino-núcleo con cuatro-momentos exclusivos y cierre exacto de energía-momento.
+- Cobertura de 18 canales de reacción: neutrinos muónicos y electrónicos (y antineutrinos) sobre Ar40, C12, O16, protón y neutrón.
+- Muestreo condicionado por energía en el rango 0,11–50 GeV.
+- Selección de "mundo" (generador prior) mediante el registro `worlds.json`, permitiendo reproducir el comportamiento de GENIE, NEUT, NuWro o GiBUU.
+- Cabeza nativa de sección eficaz total (`RateHeadM2`) con 16 knots en el rango completo de energía.
+- Generación de remanentes nucleares sin restricción de número de partículas.
+- Interpolación continua en el espacio latente 16D entre familias de generadores.
+- CLI (`nutmeg sample`, `nutmeg download`) y API Python (`resolve_model_checkpoint`).
+- Soporte de GPU CUDA y CPU; MPS de Apple Silicon no soportado por requerir float64.
 
 ## Casos de uso
 
-- Análisis de oscilación de neutrinos en DUNE: generar muestras de eventos ν_μ–Ar40 y ν_e–Ar40 en el rango 0,2–10 GeV con el CLI para estimar sistemáticas de generador en la señal de aparición de ν_e, aprovechando la interpolación latente entre GENIE, NEUT, NuWro y GiBUU.
-- Evaluación de incertidumbres sistemáticas: usar el espacio latente de 16 dimensiones para producir ensembles de eventos que cubren la dispersión entre generadores, cuantificando la incertidumbre teórica en análisis de sección eficaz.
-- Validación cruzada de generadores tradicionales: comparar las predicciones de NUTMEG contra GENIE o NuWro en canales y rangos energéticos específicos mediante los tests KS reportados (E_lep, Q2, multiplicidad) para detectar discrepancias.
-- Generación rápida de muestras para estudios de reconstrucción: producir 25.000 eventos ν_μ–Ar40 en segundos para entrenar y validar algoritmos de reconstrucción de energía y dirección en detectores de argón líquido.
-- Predicción de secciones eficaces totales: usar RateHeadM2 para obtener σ(E) con error relativo RMS del 0,51% frente a G18_10a NUISANCE en 0,25–4,875 GeV, útil en ajustes de flujo y normalización.
-- Estudios de física más allá del Modelo Estándar: generar estados finales con remanentes nucleares sin restricción para analizar señales de interacciones coherentes o búsquedas de neutrinos estériles en rangos de alta energía (9–50 GeV).
-- Docencia y formación: emplear el modelo como generador didáctico de eventos con conservación exacta de cuadrimomento verificable, útil para enseñar cinemática relativista y análisis de datos en física de partículas.
+- Simulación para análisis de oscilación de neutrinos: generar muestras de eventos nu_mu-Ar40 en el rango de DUNE (0,2–9 GeV) para estimar fondos y señales, sustituyendo generadores Monte Carlo lentos por inferencia neuronal con cierre exacto de conservación.
+- Estudios de incertidumbre sistemática: muestrear el mismo canal bajo distintos "mundos" (GENIE, NEUT, NuWro) para cuantificar la dispersión entre generadores y propagarla a los ajustes de oscilación.
+- Validación cruzada de generadores: comparar las predicciones de un generador tradicional con la salida de NUTMEG condicionada a otro mundo, identificando discrepancias en distribuciones de E_lep, Q2 y multiplicidad.
+- Generación rápida de grandes muestras estadísticas: producir 25.000 eventos o más por canal en minutos, útil para entrenar clasificadores de señal/fondo o para pruebas de reconstrucción.
+- Cálculo de secciones eficaces totales: usar `RateHeadM2` para obtener σ(E) con error relativo RMS del 0,51 % frente a G18_10a en el rango 0,25–4,875 GeV, evitando integraciones Monte Carlo costosas.
+- Desarrollo de análisis en experimentos de alta energía: generar eventos en el rango 9–50 GeV para estudios de interacciones de neutrinos de alta energía y validación de modelos de dispersión profunda inelástica.
+- Docencia y prototipado: la instalación vía pip y la CLI permiten integrar el generador en cuadernos de análisis sin infraestructura de simulación dedicada.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Métrica | Valor |
 |---|---|---|
-| Validación 6 canales (`physics_validation_step80k`) | Fracción de eventos válidos | 66.391 / 66.391 (100,00%) |
-| Conservación exacta (`physics_validation_step80k`) | Máx. ‖ΔP_lab‖ / residual on-shell | ≤ 9,95e-14 GeV / ≤ 4,09e-12 GeV² (100% ledger exacto) |
-| Cinemática broadband (`physics_validation_step80k`) | KS de E_lep / Q2 (νμ–Ar40, νμ–C12, anti-νμ–Ar40, νe–Ar40, anti-νe–O16) | 0,0084–0,0186 (E_lep), 0,0115–0,0131 (Q2), topo_tvd = 0,0044–0,0141 |
-| RateHeadM2 sección eficaz total | Error relativo RMS vs G18_10a NUISANCE (0,25–4,875 GeV) | 0,51% (máx. 1,07%; 0,22%–0,81% vs curvas truth en Ar40/C12) |
-| Matriz 6 canales alta estadística (`headline_6ch_131k`, [0,11, 50) GeV) | Conservación y KS lepton/multiplicidad nativos | valid_frac = 1,0000 en Ar/C/O; KS lepton_p = 0,002–0,021; KS multiplicidad = 0,001–0,016 |
-| Alta energía (`high_e_9to50gev_131k`, 1/E [9, 50) GeV) | νμ–C12 (AR23_20i / G18_10a, 131k) | KS E_lep = 0,0044 / 0,0062; KS Q2 = 0,0041 / 0,0045; KS remanente = 0,014 / 0,022 |
-| Alta energía (`high_e_9to50gev_131k`, 1/E [9, 50) GeV) | νμ–Ar40 (AR23_20i / G18_10a, 131k) | KS E_lep = 0,0279 / 0,0136; KS Q2 = 0,0140 / 0,0104; KS multiplicidad = 0,0 (truncado en la información disponible) |
+| Validación 6 canales (step 80k) | Fracción de eventos válidos | 66.391 / 66.391 (100,00 %) |
+| Conservación exacta | Máx. ‖ΔP_lab‖ / residual on-shell | ≤ 9,95e-14 GeV / ≤ 4,09e-12 GeV² |
+| Cinemática broadband | KS de E_lep (5 canales) | 0,0084–0,0186 |
+| Cinemática broadband | KS de Q2 (5 canales) | 0,0115–0,0131 |
+| Cinemática broadband | TVD topológico | 0,0044–0,0141 |
+| RateHeadM2 (σ total) | Error relativo RMS vs G18_10a (0,25–4,875 GeV) | 0,51 % (máx. 1,07 %) |
+| Matriz 6 canales alta estadística (131k) | valid_frac en Ar/C/O | 1,0000 |
+| Matriz 6 canales alta estadística | KS de p_leptón / multiplicidad | 0,002–0,021 / 0,001–0,016 |
+| Alta energía (9–50 GeV, nu14_C12) | KS de E_lep (AR23_20i / G18_10a) | 0,0044 / 0,0062 |
+| Alta energía (9–50 GeV, nu14_C12) | KS de Q2 (AR23_20i / G18_10a) | 0,0041 / 0,0045 |
+| Alta energía (9–50 GeV, nu14_Ar40) | KS de E_lep (AR23_20i / G18_10a) | 0,0045 / 0,0028 |
+| Alta energía (9–50 GeV, nu14_Ar40) | KS de Q2 (AR23_20i / G18_10a) | 0,0045 / 0,0036 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 0,1 GB, por lo que el modelo es muy ligero (backbone de ~21,5 M de parámetros).
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; el CLI selecciona `cuda` automáticamente con `--device auto`. En Apple Silicon se ejecuta en CPU porque MPS no soporta float64.
-- Cabe en GPU de consumo: sí, dado el tamaño reducido del checkpoint (0,1 GB) y los ~21,5 M de parámetros; no se especifican modelos concretos en la información disponible.
-- Opciones de despliegue: instalación vía `pip install git+https://github.com/NUTMEG-Generator/nutmeg.git`; uso mediante CLI (`nutmeg download`, `nutmeg sample`) o API de Python (`resolve_model_checkpoint`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este dominio).
-- Latencia y throughput: no disponibles en la información proporcionada. El ejemplo del CLI genera 25.000 eventos ν_μ–Ar40 en el rango 0,2–10 GeV, pero no se indica el tiempo de ejecución.
-- Nota importante: el cierre relativista exacto requiere float64; en macOS Apple Silicon se fuerza CPU.
+- VRAM estimada: no disponible de forma explícita; con un backbone de ~21,5 M de parámetros y pesos en float64 para el cierre relativista, la huella es modesta (del orden de cientos de MB a pocos GB según lote).
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; el modelo selecciona `cuda` automáticamente con `--device auto`.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier RTX con suficiente VRAM para el lote; el repositorio pesa 0,1 GB.
+- Apple Silicon: MPS no soporta float64, por lo que en macOS se ejecuta en CPU.
+- Opciones de despliegue: CLI `nutmeg` y API Python; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / cobertura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NUTMEG M2 50 GeV | Generador neuronal de eventos neutrino-núcleo | ~21,5 M | 0,11–50,0 GeV, 18 canales | MIT | Hugging Face + GitHub |
-| GENIE | Generador Monte Carlo tradicional | No aplica (código Fortran/C++) | Amplio rango, múltiples tunes | GPL / acuerdo académico | Distribución propia |
-| NEUT | Generador Monte Carlo tradicional | No aplica | Amplio rango, usado en Super-K/T2K | Acuerdo académico | Distribución propia |
-| NuWro | Generador Monte Carlo tradicional | No aplica | Amplio rango, múltiples modelos | GPL | Distribución propia |
-| GiBUU | Generador Monte Carlo tradicional | No aplica | Amplio rango, transporte hadrónico | Acuerdo académico | Distribución propia |
+| Modelo | Tipo | Cobertura | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NUTMEG M2 (50 GeV) | Generador neuronal neutrino-núcleo | 0,11–50 GeV, 18 canales | MIT | Hugging Face + GitHub |
+| GENIE | Generador Monte Carlo tradicional | Amplia, tuneable | GPL y otras | Distribución propia |
+| NEUT | Generador Monte Carlo tradicional | Amplia | Licencia propia | Distribución propia |
+| NuWro | Generador Monte Carlo tradicional | Amplia | GPL | Distribución propia |
+| GiBUU | Generador Monte Carlo tradicional | Amplia | Licencia propia | Distribución propia |
 
-NUTMEG M2 se distingue de los generadores tradicionales por ser un modelo neuronal que interpola entre ellos y garantiza cierre exacto de cuadrimomento, mientras que GENIE, NEUT, NuWro y GiBUU son simuladores Monte Carlo basados en modelos físicos explícitos. No se dispone de comparativas de rendimiento directas entre NUTMEG y estos generadores en la información proporcionada más allá de los tests KS reportados.
+NUTMEG M2 se distingue de los generadores tradicionales por ser un modelo neuronal que aprende de todos ellos simultáneamente y permite interpolación latente, frente a la naturaleza determinista y costosa de los Monte Carlo. No se dispone de comparativas cuantitativas de velocidad frente a estos generadores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo aprende de 16 configuraciones de generadores previos, por lo que hereda sus sesgos teóricos y no puede predecir física fuera de la cobertura de esos generadores.
-- Riesgo de alucinación: como modelo generativo, puede producir eventos plausibles pero no físicamente correctos en regiones poco representadas del espacio de fases; los tests KS reportados mitigan pero no eliminan este riesgo.
-- Limitaciones de contexto o idioma: la banda de transición 9–10 GeV está excluida de los bancos de entrenamiento; el modelo está documentado solo en inglés y no procesa texto libre.
-- Restricciones de licencia: licencia MIT, permite uso comercial con atribución; sin embargo, el uso en producción científica debe citar el modelo y validar contra datos experimentales.
-- Caveat de precisión: el cierre exacto requiere float64, lo que impide ejecución en MPS de Apple Silicon y puede limitar el despliegue en algunos aceleradores.
-- Dependencia de generadores: la calidad de la interpolación latente depende de la cobertura y calidad de los 16 generadores de entrenamiento; los benchmarks OOD (G18_10a_hf_qel, NEUT 5.9.2, NuWro 25.11.1) no se han visto en entrenamiento y su rendimiento no está garantizado.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta; modelo recién publicado (diciembre de 2026) sin validación independiente por la comunidad.
-- No apto para: tareas de lenguaje natural, visión, audio, agentes o tool calling.
+- Modelo específico de física de partículas: no es un modelo de lenguaje y no debe evaluarse con benchmarks de NLP.
+- Rango de energía limitado a 0,11–50 GeV; fuera de ese intervalo la validez no está garantizada.
+- Canales limitados a los 18 documentados (Ar40, C12, O16, p, n); otros núcleos o canales no están soportados.
+- El mundo GiBUU se entrenó solo con enmascaramiento CC y se excluyó de la calibración del prior de incertidumbre de Fisher, por lo que su fidelidad es menor.
+- Requiere float64 para el cierre relativista exacto, lo que impide su uso en MPS de Apple Silicon y puede limitar el rendimiento en algunas GPU.
+- La fidelidad depende de los generadores prior: si estos tienen sesgos, NUTMEG los hereda.
+- Riesgo de extrapolación incorrecta fuera de la variedad latente entrenada; no se documentan garantías de calibración de incertidumbre más allá de la métrica de Fisher.
+- Licencia MIT permite uso comercial, pero la responsabilidad científica del uso en análisis de física recae en el usuario.
+- No se proporcionan datos de benchmarks frente a generadores tradicionales en términos de velocidad o throughput.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NUTMEG-Generator/nutmeg-m2-50gev
 - Organización en Hugging Face: https://huggingface.co/NUTMEG-Generator
-- Repositorio de código y CLI: https://github.com/NUTMEG-Generator/nutmeg
-- No se han encontrado papers, blogs, demos ni otros enlaces en la información disponible.
+- Repositorio GitHub: https://github.com/NUTMEG-Generator/nutmeg
+- Los resultados de búsqueda web proporcionados no contienen enlaces relevantes al modelo (corresponden a la especia nutmeg y a servicios financieros homónimos).

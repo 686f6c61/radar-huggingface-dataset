@@ -2,98 +2,112 @@
 
 ## Resumen
 
-Molmo3-8B-MXFP4 es una cuantización de 4 bits en formato OCP MXFP4 del modelo multimodal allenai/Molmo3-8B, publicada por IteraCompute. El modelo base, desarrollado por el Allen Institute for AI (AllenAI), es un modelo de imagen-a-texto de 8.695 millones de parámetros orientado a tareas de conversación multimodal, incluyendo grounding visual y localización espacial. La cuantización reduce el peso del checkpoint de 32,39 GiB a 9,95 GiB, un 69,3% menos, manteniendo intactas las cabezas de visión, conector y localización.
+Molmo3-8B-MXFP4 es una cuantización de precisión mixta en formato OCP MXFP4 del modelo multimodal allenai/Molmo3-8B, desarrollada por IteraCompute. El modelo base, obra de AllenAI, es un VLM (vision-language model) especializado en grounding espacial 2D y 3D y segmentación, capaz de localizar objetos en imágenes y razonar sobre geometría tridimensional. Esta versión comprimida reduce el checkpoint original de 32,39 GiB a 9,95 GiB (una reducción del 69,3%), lo que permite desplegarlo en una única GPU de 12-16 GB.
 
-La relevancia de esta ficha radica en que permite desplegar un modelo multimodal de 8B en hardware de consumo y aceleradores con soporte de FP4, como Blackwell, Hopper/Ampere vía Marlin y AMD ROCm. El formato OCP MXFP4 con group_size=32 y escalas E8M0 es un estándar abierto, lo que facilita la portabilidad entre proveedores de hardware. La licencia Apache-2.0 del modelo base se mantiene.
+La cuantización afecta únicamente a las 144 matrices lineales del backbone del transformer (3,44 GiB), que se almacenan en FP4 con escalas de bloque E8M0 y group_size=32. Los componentes críticos para la precisión espacial —el Vision Transformer completo (6,52 GiB, 403 tensores), el conector, las cabezas de grounding 2D/3D, los embeddings y la cabeza de lenguaje— se mantienen en precisión nativa. El SQNR medio medido es de 18,920 dB.
 
-El resultado es un checkpoint de 10,7 GB en safetensors con 877 tensores distribuidos en 3 shards, verificado con SHA256SUMS, que conserva precisión nativa en los subsistemas críticos de visión y grounding mientras comprime solo las 144 matrices del backbone del transformer.
+El modelo resulta relevante para quienes necesitan desplegar un VLM de grounding espacial en hardware de consumo o en GPUs de gama media, manteniendo intacta la precisión de localización y segmentación. Está pensado para su uso con vLLM, incluyendo soporte Marlin en RTX 30/40 y Hopper, Blackwell nativo y ROCm en AMD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision encoder + conector + LLM backbone) |
-| Parametros totales | 8.695.178.240 |
+| Arquitectura | Transformer multimodal (ViT + conector + LLM backbone con cabezas de grounding 2D/3D); detalles completos del backbone no disponibles |
+| Parametros totales | 8.695.178.240 (~8,7 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | OCP MXFP4, group_size=32, escalas E8M0 con seleccion MSE entre 3 candidatas; pesos empaquetados mxfp4-pack-quantized |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Tipos de cuantizacion | OCP MXFP4 (group_size=32, escalas de bloque E8M0 uint8, búsqueda MSE de 3 candidatos); tensores protegidos en precisión nativa |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (compressed-tensors), 3 shards, 877 tensores |
+| Tamano del checkpoint | 9,95 GiB (10,69 GB) |
+| SQNR medio | 18,920 dB (mínimo 17,99 dB, ~11,32% RMSE relativo) |
+| Commit base | b00d957bc9516a4483c7ee83d63718c25a53c108 de allenai/Molmo3-8B |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Molmo3-8B es un sistema multimodal compuesto por un codificador de visión (model.vit.*), un conector (model.connector.*) y un backbone de transformer de lenguaje (model.transformer.blocks.*). Incluye cabezas especializadas de grounding, subpatch, máscara y localización espacial, además de embeddings de tokens (wte) y cabeza de salida (lm_head). La cuantización MXFP4 actúa únicamente sobre las 144 matrices lineales del backbone, que ocupan 3,44 GiB, mientras que los 6,52 GiB restantes corresponden a subsistemas protegidos que se mantienen en precisión nativa.
+El modelo base Molmo3-8B es un VLM que combina un Vision Transformer (ViT) con un conector y un backbone de lenguaje, al que se añaden cabezas especializadas para grounding espacial 2D y 3D, máscaras de subparche y localización. En esta cuantización, los 403 tensores del ViT (6,52 GiB), el conector, las cabezas de grounding, los embeddings de entrada (wte), la cabeza de lenguaje (lm_head) y las capas de normalización se conservan en precisión nativa para evitar cualquier deriva en las coordenadas de localización.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La innovación técnica destacable de esta publicación es la cuantización MXFP4 con escalas E8M0 seleccionadas por error cuadrático medio entre tres candidatas, que logra un SQNR medio de reconstrucción lineal de 18,920 dB (mínimo 17,99 dB, RMSE relativo aproximado del 11,32%). El checkpoint es compatible con decodificación Marlin en Blackwell, Hopper y Ampere, y con ROCm en AMD.
+Solo las 144 matrices lineales del backbone (3,44 GiB) se cuantizan a MXFP4 mediante `compressed-tensors` con el esquema `mxfp4-pack-quantized`. Cada bloque de 32 elementos usa una escala E8M0 en uint8 seleccionada por búsqueda de mínima MSE entre tres candidatos. El proceso de cuantización es reproducible: parte de un commit fijado del modelo base, incluye validación estructural previa (`scripts/validate_artifact.py`) y publica sumas SHA256. No se dispone de información sobre el dataset de entrenamiento original del modelo base, el número de tokens ni si se aplicaron técnicas de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto e imagen-a-texto en formato conversacional multi-turno.
-- Comprensión visual: descripción de imágenes, respuesta a preguntas sobre contenido visual.
-- Grounding visual y localización espacial mediante cabezas dedicadas de subpatch, máscara y localización.
-- Razonamiento multimodal combinando contexto visual y textual.
+- Generación de texto y razonamiento multimodal sobre imágenes.
+- Grounding espacial 2D: localización de objetos mediante coordenadas en la imagen.
+- Grounding espacial 3D: razonamiento sobre posición y geometría tridimensional.
+- Segmentación de imágenes mediante cabezas de máscara dedicadas.
+- Localización de subparches y puntos.
+- Conversación multi-turno image-text-to-text.
+- Capacidades multilingües limitadas al inglés según la model card.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, audio): no disponible en la información proporcionada.
+- Modo thinking, visión o audio adicionales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia visual conversacional: el modelo puede mantener diálogos multi-turno sobre imágenes, respondiendo preguntas de seguimiento y manteniendo el contexto visual entre turnos, gracias a su pipeline image-text-to-text.
-- Grounding y localización de objetos: las cabezas de subpatch y localización, conservadas en precisión nativa, permiten señalar regiones concretas de una imagen, útil en anotación automática de datasets y verificación de contenido.
-- Despliegue en hardware de consumo: con 9,95 GiB de pesos cuantizados, el modelo cabe en GPUs consumer con 12-16 GB de VRAM, lo que habilita prototipado local de aplicaciones multimodales sin infraestructura de centro de datos.
-- Inferencia en aceleradores AMD: la compatibilidad con ROCm permite ejecutar el modelo en GPUs AMD, ampliando las opciones de despliegue frente a alternativas dependientes de CUDA.
-- Procesamiento de documentos con imágenes: extracción de información de capturas, formularios o diagramas combinando el codificador de visión con el backbone de lenguaje.
-- Evaluación comparativa de cuantizaciones: al existir una versión gemela NVFP4, este checkpoint sirve para medir el impacto de MXFP4 frente a NVFP4 en tareas multimodales sobre el mismo modelo base.
-- Servicio de inferencia con vLLM: el formato compressed-tensors y el soporte Marlin permiten desplegar el modelo en servidores vLLM con kernels optimizados para FP4.
+- Robótica de manipulación: el modelo puede localizar objetos en 3D dentro de la escena captada por una cámara y proporcionar coordenadas de agarre, aprovechando las cabezas de grounding 3D que se conservan en precisión nativa.
+- Análisis de imágenes médicas o industriales con segmentación: las cabezas de máscara permiten delimitar regiones de interés, y el footprint reducido facilita el despliegue en equipos con GPU de 16 GB en el borde.
+- Asistentes de accesibilidad visual: describir y localizar objetos en imágenes para usuarios con discapacidad visual, con inferencia en una RTX 5080 o 5090 de consumo.
+- Etiquetado y anotación automática de datasets: generar bounding boxes y máscaras de segmentación para pipelines de anotación, reduciendo el coste manual en proyectos de visión por computador.
+- Inspección de calidad en manufactura: detectar y localizar defectos o componentes en imágenes de línea de producción, con despliegue en GPU AMD vía ROCm o en GPUs NVIDIA de gama media con Marlin.
+- Sistemas de realidad aumentada: anclar objetos virtuales a posiciones físicas reales mediante el grounding 3D, ejecutando el modelo en hardware de consumo.
+- Prototipado e investigación en VLMs: servir como referencia cuantizada de un modelo de grounding espacial para experimentos que requieran bajo consumo de VRAM y comparación con la versión NVFP4.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento reportado es la métrica de reconstrucción de la cuantización:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento publicados son métricas de fidelidad de cuantización:
 
 | Metrica | Valor |
 |---|---|
-| SQNR medio de reconstruccion lineal | 18,920 dB |
-| SQNR minimo | 17,99 dB |
-| RMSE relativo aproximado | 11,32% |
-| Reduccion de tamano del checkpoint | 69,3% (32,39 GiB a 9,95 GiB) |
-| Matrices cuantizadas | 144 (backbone del transformer) |
-| Subsistemas en precision nativa | vit, connector, cabezas de grounding, wte, lm_head, norms |
+| SQNR medio (144 matrices lineales) | 18,920 dB |
+| SQNR mínimo | 17,99 dB |
+| RMSE relativo | ~11,32% |
+| Reducción de tamano vs base | -69,3% (32,39 GiB → 9,95 GiB) |
+| Tensores en precisión nativa | 6,52 GiB (ViT, conector, cabezas, wte, lm_head, norms) |
+| Tensores cuantizados | 3,44 GiB (144 matrices lineales) |
+
+Comparación de fidelidad entre variantes de cuantización del mismo autor:
+
+| Checkpoint | Tamano | SQNR medio |
+|---|---|---|
+| Molmo3-8B (base) | 32,39 GiB | Referencia |
+| Molmo3-8B-NVFP4 | 10,16 GiB | 20,466 dB |
+| Molmo3-8B-MXFP4 | 9,95 GiB | 18,920 dB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10 GiB solo para pesos; con overhead de activaciones y contexto, se recomienda 12-16 GB para uso práctico.
-- GPUs recomendadas: NVIDIA Blackwell (soporte nativo FP4), Hopper y Ampere vía kernels Marlin (A100, H100), y GPUs AMD con ROCm.
-- Cabe en GPU consumer: sí, en tarjetas con 12 GB o más de VRAM, como RTX 3060 12GB, RTX 4070, RTX 4080 y RTX 4090.
-- Opciones de despliegue: vLLM con soporte compressed-tensors y Marlin; llama.cpp y Ollama no están confirmados en la información disponible.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: el checkpoint ocupa 9,95 GiB; se recomienda al menos 12-16 GB de VRAM para acomodar el checkpoint más activaciones y caché KV.
+- GPU recomendadas: NVIDIA Blackwell (RTX 5080, 5090, B200) de forma nativa; RTX 30/40 y Hopper mediante kernels Marlin; AMD mediante ROCm.
+- Cabe en GPU de consumo: sí, en tarjetas de 12-16 GB o superiores (RTX 3080/4080/5080 y superiores).
+- Opciones de despliegue: vLLM con el paquete `molmo3-vllm` de Ai2, y Transformers con `compressed-tensors`. Otros motores (llama.cpp, Ollama, TGI) no están documentados en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Tamano checkpoint | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IteraCompute/Molmo3-8B-MXFP4 | 8,695B | no disponible | MXFP4 (4 bits) | Apache-2.0 | Hugging Face |
-| IteraCompute/Molmo3-8B-NVFP4 | 8,695B (base) | no disponible | NVFP4 (4 bits) | Apache-2.0 | Hugging Face |
-| allenai/Molmo3-8B | 8,695B | no disponible | BF16/FP16 nativo | Apache-2.0 | Hugging Face |
+| IteraCompute/Molmo3-8B-MXFP4 | ~8,7 B | 9,95 GiB | no disponible | Apache 2.0 | Hugging Face |
+| IteraCompute/Molmo3-8B-NVFP4 | ~8,7 B | 10,16 GiB | no disponible | Apache 2.0 | Hugging Face |
+| allenai/Molmo3-8B (base) | ~8,7 B | 32,39 GiB | no disponible | Apache 2.0 | Hugging Face |
 
-La comparación se limita a las variantes del mismo modelo base, ya que la información proporcionada no incluye datos de rendimiento frente a otros modelos multimodales de tamaño similar. La diferencia principal entre MXFP4 y NVFP4 es el formato de cuantización: MXFP4 es un estándar abierto OCP con escalas E8M0 por grupo de 32, mientras que NVFP4 es el formato de NVIDIA.
+La elección entre MXFP4 y NVFP4 depende del hardware: NVFP4 ofrece mayor fidelidad (20,466 dB frente a 18,920 dB) pero requiere Blackwell; MXFP4 es más compacto y compatible con RTX 30/40, Hopper y ROCm. No se dispone de información sobre otros modelos comparables de grounding espacial 2D/3D en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits introduce pérdida de precisión en el backbone: SQNR medio de 18,920 dB y RMSE relativo del 11,32%, que puede degradar tareas sensibles a matices finos del lenguaje.
-- Riesgo de alucinación inherente al modelo base; la cuantización puede amplificarlo en generaciones largas o razonamientos complejos.
-- No se dispone de información sobre sesgos conocidos, cobertura idiomática ni limitaciones de contexto del modelo base en la documentación proporcionada.
-- El soporte de tool calling, agentes y modo thinking no está confirmado; no asumir estas capacidades en producción sin validación.
-- Aunque la licencia es Apache-2.0, conviene verificar las condiciones del modelo base allenai/Molmo3-8B antes de uso comercial.
-- El despliegue óptimo requiere kernels específicos (Marlin, ROCm); en hardware sin soporte FP4 la inferencia puede recurrir a de-cuantización con penalización de rendimiento.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que carece de validación comunitaria independiente.
+- La cuantización introduce una pérdida de fidelidad medible (SQNR 18,920 dB, ~11,32% RMSE relativo) en las capas lineales del backbone; aunque las cabezas de grounding se conservan en precisión nativa, el razonamiento lingüístico puede degradarse ligeramente frente al modelo base.
+- Riesgo de alucinación inherente a los VLM: el modelo puede generar descripciones o coordenadas incorrectas, especialmente en imágenes ambiguas o fuera de distribución.
+- Idioma limitado al inglés según la model card; el rendimiento en castellano no está documentado.
+- No se dispone de información sobre sesgos conocidos del modelo base.
+- Requiere el paquete `molmo3-vllm` de Ai2 o Transformers con `compressed-tensors`; la compatibilidad con otros motores de inferencia no está garantizada.
+- El soporte de kernels Marlin y ROCm depende de la versión del runtime y del hardware; conviene validar el despliegue antes de producción.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base allenai/Molmo3-8B para uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/IteraCompute/Molmo3-8B-MXFP4
 - Modelo base: https://huggingface.co/allenai/Molmo3-8B
-- Version gemela NVFP4: https://huggingface.co/IteraCompute/Molmo3-8B-NVFP4
-- Coleccion HF de cuantizaciones: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Repositorio del toolkit de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Sitio de IteraCompute: https://iteracompute.com/
+- Variante NVFP4: https://huggingface.co/IteraCompute/Molmo3-8B-NVFP4
+- Colección de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Repositorio de scripts de cuantización y verificación: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Página de modelos de IteraCompute: https://iteracompute.com/models/
+- IteraBot Desktop: https://iteracompute.com/harness/

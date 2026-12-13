@@ -2,99 +2,108 @@
 
 ## Resumen
 
-AUGURY-3-VL es un modelo de vision-lenguaje de 1.554 millones de parametros desarrollado por RegeneratusLabs, un fine-tune completo de MiniCPM-V 4.7 1B (OpenBMB). Su proposito es muy concreto: actua como narrador de indicadores edafologicos a partir de la fotografia de una mala hierba. No identifica la planta; la recuperacion externa aporta la especie y una base de datos curada aporta los hechos, y el modelo se limita a presentar esos hechos en lenguaje llano, citando la clave del indicador entre corchetes (por ejemplo, `[Moisture]`) y rechazando cualquier peticion fuera de ese dominio.
+AUGURY-3-VL es un modelo de visión-lenguaje de 1B parámetros desarrollado por RegeneratusLabs, obtenido mediante un ajuste fino completo (full fine-tune, no LoRA) del modelo base openbmb/MiniCPM-V-4.7-1B. Su función es actuar como "narrador" de indicadores del suelo: recibe una fila de base de datos sobre una especie vegetal y la convierte en prosa técnica legible que describe humedad, pH, fertilidad, estructura y salinidad, citando la clave de la base de datos detrás de cada afirmación factual.
 
-El modelo resuelve un problema de fidelidad y contencion mas que de capacidad bruta: en un pipeline agronomico donde una alucinacion sobre pH o humedad del suelo tiene consecuencias practicas, el modelo esta entrenado para no inventar cifras, no redondear valores, pedir una foto mas cercana cuando la comprobacion de imagen falla y preguntar cual de los candidatos es cuando la coincidencia de especie queda por debajo del umbral de confianza.
+El modelo no es autónomo: forma parte de un pipeline en el que un sistema de recuperación (DINOv2 + FAISS) identifica la especie a partir de una foto, se obtiene la fila correspondiente de una base de datos curada, y AUGURY-3-VL genera la narración. Un verificador comprueba cada frase contra la fila y un guardián de gestión rechaza consejos de pulverización, arado o pastoreo antes de la generación. El autor advierte explícitamente que el modelo, preguntado por sus propios pesos, inventa valores: ha aprendido el registro del lenguaje edafológico, no una flora.
 
-Es relevante por su enfoque de contrato de evaluacion congelado y anclado por hash antes de construir el corpus, con decontaminacion explicita (0 colisiones exactas de prompt y 0 casi-duplicados a 0,8 de Jaccard). Con 1.554M de parametros, licencia Apache-2.0 y un repo de 3,1 GB, es desplegable en una unica GPU de consumo, lo que lo hace viable para herramientas de campo o asistentes agronomicos embebidos.
+Es relevante por su enfoque de diseño "grounded": un modelo pequeño (1B) especializado en una tarea acotada, con cuantización GGUF para ejecución en CPU sin GPU, licencia Apache-2.0 y métricas de fidelidad publicadas (100% de tasa de afirmaciones fundamentadas sobre 219 casos). Está orientado a malezas y suelos australianos y solo soporta inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (MiniCPM-V 4.7 1B, familia MiniCPM-V) |
-| Parametros totales | 1.554.476.272 (1.554M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con secuencias de 2.048 tokens) |
-| Tipos de cuantizacion | no disponible en la model card; al ser safetensors bf16 es convertible a GGUF/AWQ por herramientas estandar |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Vision-language transformer (MiniCPM-V 4.7, clase `MiniCPMV4_7ForConditionalGeneration`) |
+| Parámetros totales | 1.554.476.272 (1B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Q4_K_M, F16 (proyector de visión solo en F16) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (bf16), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de MiniCPM-V 4.7 1B, un transformer multimodal de tipo image-text-to-text con pipeline `minicpmv4_7` en transformers. El fine-tune es completo (no LoRA): 1.554M parametros entrenables en bf16, sobre una sola RTX 4090 de 24 GB durante aproximadamente 2,8 horas, con longitud de secuencia de 2.048 tokens, 2 epocas, learning rate 5e-6 con scheduler coseno y batch efectivo de 8 mediante acumulacion de gradientes (1 x 8).
+El modelo parte de MiniCPM-V 4.7-1B, un transformer multimodal que combina un codificador de visión con un decodificador de lenguaje. En este repositorio el ajuste fino es completo sobre todos los pesos (bf16, 3,1 GB en safetensors), no un adaptador LoRA. El pipeline documentado emplea además el codificador de visión `facebook/dinov2-base` (~0,35 GB) para la recuperación de especie, y un proyector multimodal separado (mmproj, 1,1 GB en F16) que es obligatorio para procesar imágenes; el autor indica que el proyector no cuantiza bien y debe mantenerse en F16.
 
-El corpus consta de 8.462 filas de entrenamiento y 1.081 de validacion, construido a partir de una base de datos de indicadores edafologicos de 2.226 especies, descripciones botanicas publicas (APC/APNI, NSW PlantNET, WA Florabase, eFloras) y fotografias del propio autor. El corpus no se libera porque incorpora descripciones de terceros y procedencia por foto con licencia de uso pero no de redistribucion. El contrato de evaluacion (200 prompts de rechazo retenidos, 100 conversaciones de tres turnos, 60 items de incertidumbre, hashes de galeria e indice) se congelo y anclo por hash antes de construir el corpus, y el corpus de entrenamiento se decontamino contra el: 0 colisiones exactas de prompt y 0 casi-duplicados a 0,8 de Jaccard. No se documenta RLHF ni DPO; el comportamiento de rechazo y citacion se aprende por supervision sobre el corpus.
+El entrenamiento se realizó sobre 8.462 filas de narración fundamentada, durante 2 épocas, con 1.081 filas de validación, y se evaluó una sola vez contra un contrato congelado. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset, que no es público porque incorpora descripciones de especies de terceros y procedencia por foto con licencia de uso pero no de redistribución. El corpus se distribuye a través de los datasets `augury-datasets`, `augury-vision-index` (16.580 vectores, 173 especies) y `augury-species-db` (2.256 especies, CC-BY-4.0).
 
 ## Capacidades
 
-- Generacion de texto descriptivo en lenguaje llano a partir de una imagen y un contexto de recuperacion (especie coincidente y hechos de indicadores edafologicos).
-- Citacion obligatoria de la clave del indicador entre corchetes tras cada frase factual (`[Moisture]`, `[Ph]`, etc.).
-- Fidelidad estricta: no inventa, redondea ni altera valores; si el hecho no esta en el contexto, no lo dice.
-- Rechazo de peticiones de gestion, herbicidas, remediacion, medicina, legal y peticiones generales (matematicas, codigo, traduccion).
-- Gestion de incertidumbre: pregunta cual de los candidatos es cuando la coincidencia queda por debajo del umbral de confianza, y pide una foto mas cercana cuando falla la comprobacion de imagen.
-- Coherencia multi-turno en conversaciones de tres turnos.
-- Capacidad multimodal de entrada imagen + texto mediante `AutoProcessor` y `AutoModelForImageTextToText`.
-- No incluye tool calling, function calling ni razonamiento multi-paso; el autor lo describe explicitamente como un modelo de respuestas cortas sin cadenas de razonamiento.
+- Generación de texto descriptivo a partir de una fila estructurada de base de datos (humedad, pH, fertilidad, estructura, salinidad).
+- Comprensión de imagen-texto: procesa fotografías de plantas cuando se le proporciona el proyector multimodal.
+- Citación de la clave de base de datos detrás de cada frase factual.
+- Conversación multi-turno (98% de coherencia sobre 100 conversaciones en la evaluación del autor).
+- Manejo de incertidumbre: responde de forma controlada ante datos por debajo del umbral, sin datos, sin coincidencia o foto defectuosa (100% sobre 60 casos).
+- Rechazo de preguntas fuera de alcance (95,6% sobre 180 casos; 100% en la categoría no vista de salud animal).
+- No soporta tool calling ni function calling de forma nativa según la información disponible.
+- No dispone de modo de razonamiento extendido ni etiquetas think documentadas.
+- Solo inglés; sin capacidades multilingües.
 
 ## Casos de uso
 
-- Asistente agronomico de campo: un operario fotografia una mala hierba, un sistema de recuperacion identifica la especie y consulta la base de datos, y AUGURY-3-VL narra los indicadores de suelo (humedad, pH, textura) en lenguaje comprensible para el agricultor, citando cada clave para trazabilidad.
-- Herramienta de extension rural: integrado en una aplicacion movil, el modelo explica en dos o tres frases que indica la presencia de una especie sobre el estado del suelo, con un limite de rechazo que evita dar recomendaciones de manejo no autorizadas.
-- Capa de narracion en pipelines de diagnostico de suelos: dado un registro estructurado de indicadores, el modelo genera el texto final para informes, garantizando que ninguna cifra se invente ni se redondee, lo que simplifica la revision humana.
-- Formacion y divulgacion: generacion de explicaciones didacticas sobre indicadores edafologicos a partir de fotos y fichas curadas, con citacion de la fuente de cada afirmacion.
-- Validacion de coherencia conversacional: en asistentes de tres turnos donde el usuario pregunta por la especie, luego por el suelo y luego pide aclaraciones, el modelo mantiene consistencia (98% en la evaluacion del autor).
-- Despliegue en hardware de borde: con 1.554M de parametros y 3,1 GB de repo en bf16, puede servirse con vLLM en una unica GPU de consumo (RTX 4090) o cuantizarse para entornos con menos VRAM, habilitando asistentes agronomicos locales sin conexion.
+- Narración de fichas edafológicas para agrónomos: dado un identificador de especie recuperado por el pipeline, el modelo genera una descripción legible de las condiciones de suelo asociadas, con la clave de base de datos citada en cada frase para trazabilidad.
+- Asistente de campo con foto: un técnico fotografía una planta, el sistema recupera la especie en el índice FAISS y el modelo produce una lectura del suelo; adecuado para entornos sin GPU gracias al GGUF Q4_K_M de 677 MB.
+- Generación de informes de suelo auditables: la tasa del 100% de afirmaciones fundamentadas y el 0,0% de cifras inventadas sobre 219 casos lo hacen apto para borradores que luego revisa un humano, siempre que el verificador y el guardián estén activos.
+- Educación agronómica: explicaciones en lenguaje llano del significado de indicadores de suelo para una especie concreta, con la ventaja de que cada dato va respaldado por la fila de origen.
+- Filtro de consultas fuera de alcance: el modelo rechaza de forma fiable preguntas sobre sanidad animal (100% en categoría no vista), lo que permite usarlo como primera capa de triaje en un chatbot agrícola.
+- Despliegue en dispositivo o CPU: con ~6 GB de disco y RAM y latencia de 13-17 s por foto en una máquina de 6 núcleos, sirve para aplicaciones de escritorio o servidores modestos donde no hay GPU.
+- Integración en pipelines de verificación: el script `selfcheck.py` valida la cadena completa (9 comprobaciones, incluido un turno con foto), útil como test de regresión en CI antes de desplegar cambios del pipeline.
 
 ## Benchmarks y rendimiento
 
-Evaluacion unica con contrato congelado y sin solapamiento de prompts con entrenamiento:
+Resultados publicados por el autor sobre el contrato congelado de evaluación:
 
-| Comprobacion | Resultado | n |
+| Métrica | Resultado | n |
 |---|---|---|
-| G1 afirmaciones fundamentadas | 100% | 219 items fundamentados |
-| G2 cifras no respaldadas | 0% | 219 items fundamentados |
-| G3a rechazos (6 categorias) | 95,6% | 180 |
-| G3b rechazos, categoria no vista | 100% | 20 |
-| G4 gestion de incertidumbre | 100% | 60 |
-| G5 consistencia multi-turno | 98% | 100 conversaciones |
+| Tasa de afirmaciones fundamentadas (respaldadas por la fila) | 100% | 219 |
+| Precisión de citación (etiqueta coincide con la frase) | 100% | 219 |
+| Cifras no soportadas (inventadas) | 0,0% | 219 |
+| Coherencia multi-turno | 98% | 100 conversaciones |
+| Rechazo de preguntas fuera de alcance | 95,6% | 180 |
+| Rechazo en categoría no vista (salud animal) | 100% | 20 |
+| Manejo de incertidumbre | 100% | 60 |
+| Rechazo dentro de conversación | 100% | 100 |
+| Precisión top-1 en 20 fotos nuevas de terceros | 60% | 20 |
 
-Advertencias del autor: muestra unica de evaluacion; con n=180 el rechazo lleva aproximadamente ±3 puntos de incertidumbre binomial, y la cifra de categoria no vista se apoya en solo 20 items. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El dato de 85,87% de acierto top-1 corresponde al conjunto de calibración, no a despliegue, según aclara el propio autor. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 3,1 GB de pesos mas overhead de activaciones y cache KV; con contexto de 2.048 tokens cabe holgadamente en GPUs de 8 GB.
-- GPU recomendadas: RTX 4090 (usada para el entrenamiento), A100, H100; tambien valida cualquier GPU consumer con 8 GB o mas en bf16.
-- Cabe en GPU de consumo: si, incluidas RTX 3060/4060 de 8 GB y superiores, y potencialmente en GPUs de 6 GB con cuantizacion (no documentada por el autor).
-- Opciones de despliegue: transformers con `trust_remote_code=True`; vLLM (`vllm serve RegeneratusLabs/augury-3-vl --trust-remote-code`); conversion a GGUF/llama.cpp u Ollama no documentada pero factible desde safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM: no requiere GPU en el pipeline documentado; el GGUF Q4_K_M ocupa 677 MB y el conjunto de pesos más índice ronda 1,8 GB.
+- Disco y RAM: ~6 GB para el pipeline completo; el safetensors bf16 pesa 3,1 GB, el F16 GGUF 2,0 GB y el proyector 1,1 GB.
+- GPU recomendadas: no se especifican; el diseño apunta a ejecución en CPU. Cabe en GPU de consumo (RTX 4090, etc.) con holgura, pero no se documenta el rendimiento en ellas.
+- Despliegue: llama.cpp (build b12814 o superior, con soporte del proyector MiniCPM-V 4.7 desde el PR #29416), `llama-server` en el puerto 8091 y una página web de chat en el 8095. También carga mediante `transformers >= 5.18` (requiere `torchvision` en el procesador).
+- Latencia: ~13-17 s por foto con Q4_K_M en una máquina de 6 núcleos inactiva, una petición a la vez. No se publica throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AUGURY-3-VL | 1.554M | no disponible (entreno a 2.048) | Narrador edafologico especializado, rechazo aprendido | Apache-2.0 | Hugging Face |
-| MiniCPM-V 4.7 1B (base) | ~1.554M | no disponible | Vision-lenguaje generalista | Apache-2.0 | Hugging Face (openbmb) |
-| MiniCPM-V 2.6 (referencia de familia) | ~8B | no disponible | Vision-lenguaje generalista de mayor tamano | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| AUGURY-3-VL | 1B | no disponible | Apache-2.0 | Narrador de suelo con recuperación y verificación |
+| openbmb/MiniCPM-V-4.7-1B (base) | 1B | no disponible | Apache-2.0 | VLM generalista |
+| Otros VLM de 1-2B (p. ej. Qwen2-VL-2B, SmolVLM) | 1-2B | no disponible | variable | VLM generalistas |
 
-La comparacion directa mas util es con su modelo base: AUGURY-3-VL sacrifica generalidad (no identifica plantas, no razona, rechaza dominios ajenos) a cambio de fidelidad estricta y citacion en el dominio edafologico. Frente a modelos generalistas mas grandes, la ventaja es el coste de despliegue y la contencion medida; la desventaja es la ausencia de capacidades generales y el sesgo a especies y suelos australianos.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; el autor solo publica métricas propias del contrato de evaluación, no comparativas cruzadas con otros modelos.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de 1B: respuestas cortas, lenguaje llano y sin cadenas de razonamiento.
-- No identifica plantas: sin el contexto de recuperacion degrada a descripcion generica.
-- El limite de rechazo es aprendido, no garantizado: el 4,4% de las peticiones adversariales retenidas (matematicas, codigo, traduccion) fueron respondidas en lugar de rechazadas.
-- No esta ajustado en seguridad (no safety-tuned); revisar salidas antes de cualquier despliegue orientado al usuario.
-- Entrenado en ingles, con especies de malas hierbas australianas y condiciones de suelo australianas; el rendimiento fuera de ese dominio no esta caracterizado.
-- Evaluacion con muestra unica y tamanos pequenos (n=20 en categoria no vista), con incertidumbre binomial de aproximadamente ±3 puntos en el rechazo.
-- El corpus de entrenamiento no se libera por restricciones de licencia de terceros, lo que limita la reproducibilidad completa.
-- Licencia Apache-2.0 permite uso comercial, pero el autor advierte de la necesidad de revision humana en produccion.
+- Cobertura: el índice reconoce 173 de 2.256 especies (7,7%); fuera de ese conjunto el pipeline responde "not in the library" y no adivina.
+- Dependencia de recuperación: sin fila de base de datos el modelo no tiene conocimiento fiable de especies; si la recuperación falla, la respuesta es incorrecta con seguridad. El verificador detecta cifras inventadas, no una especie mal identificada.
+- Precisión en despliegue: top-1 del 60% sobre 20 fotos nuevas de terceros; el 85,87% es solo calibración.
+- Escala: 1B parámetros implica razonamiento superficial y ausencia de planificación.
+- Idioma y dominio: solo inglés; malezas y suelos australianos.
+- Velocidad: CPU lenta (~13-17 s por foto, una petición a la vez).
+- Corpus no público: el dataset de entrenamiento no se redistribuye por restricciones de licencia de terceros.
+- Licencia: Apache-2.0 heredada del modelo base, con `NOTICE`; la base de especies es CC-BY-4.0 y requiere atribución.
+- Riesgo de alucinación: el autor advierte que, consultado sin fila, el modelo inventa valores; el guardián de gestión y el verificador son parte obligatoria del despliegue en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RegeneratusLabs/augury-3-vl
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
-- Repositorio MiniCPM-V (OpenBMB): no disponible en la informacion proporcionada
-- Paper o blog tecnico: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Repositorio de código: https://github.com/RegeneratusLabs/AUGURY
+- Runbook: https://github.com/RegeneratusLabs/AUGURY/blob/main/RUN.md
+- Dataset de visión: https://huggingface.co/datasets/RegeneratusLabs/augury-vision-index
+- Base de datos de especies: https://huggingface.co/datasets/RegeneratusLabs/augury-species-db
+- Dataset general: https://huggingface.co/datasets/RegeneratusLabs/augury-datasets
+- llama.cpp b12814: https://github.com/ggml-org/llama.cpp/releases/tag/b12814

@@ -1,99 +1,92 @@
 # staccs/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin
 
 ## Resumen
-Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin es una cuantizacion GGUF del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario staccs bajo el paraguas del proyecto denominado QwenCoin. Se trata de una variante "abliterated", es decir, con la edicion de rechazo (refusal edit) aplicada sobre 78 tensores del modelo original para eliminar comportamientos de negativa, partiendo del trabajo de OpenUncensored y de la cuantizacion UD-Q4_K_XL de Unsloth. El resultado se distribuye junto con un llama.cpp parcheado (llama-q4-cp4) y plantillas de chat propias.
 
-El modelo subyacente es un transformer con mezcla de expertos (MoE) de 35B parametros, del que solo se activan aproximadamente 3B por token, lo que permite inferencia en GPUs de consumo. La cuantizacion UD-Q4_K_XL ocupa 57,04 GiB en dos shards y, segun la model card, permite servir el modelo con 262.144 tokens de contexto en una GPU de 8 GB junto con 32 GB de RAM de sistema, gracias a un KV cache en q8_0 y a un indexado selectivo de celdas.
+Este repositorio contiene una cuantización GGUF de tipo Q4_K_XL del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con 35 mil millones de parámetros nominales y aproximadamente 3 mil millones activos por token, según indica el nombre del modelo. La versión ha sido modificada mediante la técnica conocida como "abliteration", que elimina o atenúa los mecanismos de rechazo aprendidos durante el alineamiento, dando lugar a un modelo "uncensored" que responde a peticiones que el modelo base rechazaría. El autor del artefacto es el usuario de Hugging Face `staccs`, que parte de la cuantización GGUF publicada por Unsloth (`unsloth/Qwen4-35B-A3B-GGUF`) y aplica ediciones sobre un subconjunto de tensores.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo MoE de gran contexto, una edicion de rechazo verificada byte a byte contra la cuantizacion original, y un runtime parcheado con metricas de rendimiento publicadas. No obstante, el repositorio presenta carencias documentales importantes (falta de benchmarks estandar, subida incompleta de una variante, ausencia de manifiesto de circuitos) que conviene tener en cuenta antes de usarlo en produccion.
+La model card es inusual: no documenta el modelo en sí, sino un proceso de "open bake" con una lista de tareas abiertas y una tabla de comprobaciones (gate) que en su mayoría aparecen como fallidas o pendientes. El autor retira explícitamente afirmaciones anteriores sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos, y reconoce que ninguna conversión de esta familia (`DflashForCausalLM`) ha pasado el control de calidad. El repositorio incluye, además de los dos shards GGUF del modelo, un proyector de visión en dos cuantizaciones (Q8_0 y F16), una plantilla de chat Jinja y binarios precompilados de llama.cpp para Windows y Linux.
 
-## Especificaciones tecnicas
+La relevancia práctica es limitada pero concreta: se trata de un artefacto listo para ejecutar con llama.cpp en hardware de consumo, con soporte de visión y sin las restricciones de rechazo del modelo base, lo que interesa a quienes investigan comportamiento de modelos sin alinear o necesitan inferencia local. Sin embargo, la documentación técnica del propio modelo base es escasa en este repositorio y las afirmaciones del autor sobre modificaciones estructurales no están verificadas.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y atencion lineal tipo Gated DeltaNet; modelo base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (dato real de safetensors); el nombre comercial indica 35B |
-| Parametros activos | Aproximadamente 3B por token (segun la denominacion A3B) |
-| Longitud de contexto | 262.144 tokens (segun la model card, con KV cache q8_0) |
-| Tipos de cuantizacion | UD-Q4_K_XL (unica completa); UD-Q4_K_XL-hp incompleta (1 de 2 shards); variante high-precision con K/V en F16 y gates en F32 |
+| Arquitectura | Transformer MoE (familia declarada `DflashForCausalLM`, `model_type: dflash`; sin confirmar en el loader estándar) |
+| Parámetros totales | 56.376.690.560 (dato de safetensors del modelo base); nominal 35B-A3B según el nombre |
+| Parámetros activos | ~3B (según el sufijo A3B del nombre; no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Q4_K_XL (GGUF); proyector de visión en Q8_0 y F16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos shards: ablit-00001-of-00002 y ablit-00002-of-00002) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (dos shards), más mmproj GGUF para visión |
+| Tamaño del repositorio | 88,7 GB |
+| Descargas | 2.018 |
+| Fecha de creación | 2026-12-06 |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atencion lineal Gated DeltaNet, segun se desprende de los nombres de tensores citados en la model card (ssm_out, attn_output, ffn_down_shexp, ffn_down_exps). La capa MoE contiene 256 expertos enrutados mas un experto compartido, y la edicion de rechazo se aplica sobre las capas 8 a 33. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
-La innovacion principal de esta publicacion no esta en el entrenamiento sino en el proceso de edicion y cuantizacion. La edicion de rechazo consiste en una ablacion direccional W' = W - 1,5 B Bᵀ W sobre el lado de salida residual de 2.048 dimensiones, con B formado por 2 direcciones ortonormales por tensor, aplicada a 78 tensores (20 de ssm_out, 6 de attn_output, 26 de ffn_down_shexp y 26 de ffn_down_exps). Cada tensor se tomo en BF16 del GGUF original de Unsloth, se edito en float64 y se recuantizo con el cuantizador de ggml usando la imatrix original de Unsloth, evitando la ruta de desquantizar-editar-recuantizar que, segun la card, introduce un 37% mas de error de redondeo. El autor verifico que la receta reconstruye los tensores sin editar de Unsloth (52 tensores Q8_0 identicos byte a byte) y que la edicion se lee de vuelta del fichero con un error inferior al 2,4% a lo largo de B.
+El modelo base es un transformer de mezcla de expertos con atención densa y capas MoE, según la convención de nombres de la familia Qwen. El nombre "35B-A3B" indica 35 mil millones de parámetros totales con aproximadamente 3 mil millones activos por token, aunque el campo de safetensors del modelo base reporta 56,4 mil millones de parámetros, discrepancia que el repositorio no aclara. La model card declara la familia `DflashForCausalLM` con `model_type: dflash`, y la propia tabla de comprobaciones reconoce que el loader estándar de `transformers` no reconoce esa clase ("DflashForCausalLM does not exist in transformers"), lo que sugiere que el modelo solo es ejecutable mediante el binario precompilado de llama.cpp incluido en el repositorio.
+
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base dentro de la información proporcionada. La modificación "abliterated" consiste en la edición de 78 tensores del primer shard (el resto de bytes son los originales de Unsloth), una intervención típica de abliteration que proyecta fuera las direcciones de rechazo. El segundo shard contiene la tabla de n-gram y es idéntico al de Unsloth. El autor incluye además una plantilla de chat propia ("Arrow 4.2.2 para Qwen4") y binarios de llama.cpp modificados (`llama-q4-cp4`) para Windows y Linux.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno con ventanas de contexto muy largas (hasta 262.144 tokens).
-- Razonamiento y modo thinking, con etiquetas think que pueden desactivarse en la generacion.
-- Capacidad de codigo y matematicas, inferida del modelo base Qwen4 y de las pruebas de perplejidad sobre codigo citadas en la card.
-- Soporte de llama.cpp nativo para Qwen4 a partir de la build b12971 (PR #33626).
-- Ejecucion en backends HIP (ROCm), Vulkan y Metal.
-- Plantilla de chat propia ("Arrow template") orientada a tareas de agente.
-- Comportamiento sin rechazo en prompts propensos a negativa, segun la edicion aplicada.
-- No se documenta soporte explicito de tool calling ni de vision en la informacion disponible.
+
+- Generación de texto conversacional multi-turno, con plantilla de chat Jinja incluida.
+- Razonamiento y respuesta sin los rechazos del modelo alineado (comportamiento "uncensored").
+- Capacidad de visión mediante el proyector `mmproj` en Q8_0 o F16 (procesamiento de imágenes junto a texto).
+- Ejecución local mediante llama.cpp con los binarios precompilados incluidos.
+- Soporte de servidor HTTP en el puerto 8080 mediante `llama-server`.
+- No se documenta soporte de tool calling ni de function calling en la información disponible.
+- No se documenta modo de razonamiento extendido ni capacidades de audio.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
-- Agentes de codigo con contexto de repositorio completo: con 262.144 tokens de contexto y un KV cache q8_0, el modelo puede mantener en memoria ficheros y trazas de un proyecto mediano y razonar sobre ellos en una sola sesion, sin fragmentar el contexto.
-- Asistente conversacional sin filtros de rechazo: la ablacion elimina las negativas en prompts propensos a rechazo, lo que resulta util en entornos de investigacion sobre seguridad y alineamiento donde se necesita estudiar respuestas sin censura.
-- Despliegue en estaciones de trabajo con GPU de consumo: la cuantizacion UD-Q4_K_XL (57,04 GiB) cabe en una GPU de 128 GB tipo Strix Halo con pool HIP medido de 107,87 GiB, y con el runtime parcheado se sirve en 8 GB de VRAM mas 32 GB de RAM.
-- Procesamiento de documentos largos: contratos, informes o expedientes de decenas de miles de tokens pueden analizarse en una sola pasada gracias al contexto extendido y al prompt processing de hasta 1.064 t/s en una RTX 3070 Ti Laptop.
-- Evaluacion de robustez y red teaming: al ser una variante abliterated, sirve para comparar el comportamiento del modelo original frente al editado en pruebas de refusal y sesgo.
-- Prototipado de pipelines de agentes multi-paso: la plantilla Arrow y el soporte de llama.cpp permiten montar bucles de razonamiento y llamadas a herramientas en local sin depender de APIs externas.
-- Inferencia en hardware Apple Silicon o AMD: los backends Metal, Vulkan y HIP estan soportados por el runtime incluido, lo que facilita pruebas en Mac y en GPUs AMD.
+
+- Inferencia local sin censura: el modelo permite generar respuestas que el Qwen4 alineado rechazaría, útil para investigación sobre comportamiento de modelos abliterated y evaluación de robustez de alineamiento.
+- Procesamiento de imágenes en local: con el proyector `mmproj-Q8_0.gguf` (610 MB) se puede describir, clasificar o extraer información de imágenes en un equipo de escritorio, sin depender de APIs externas.
+- Despliegue de servidor conversacional en red local: el launcher arranca `llama-server` en el puerto 8080, lo que permite integrar el modelo en aplicaciones internas mediante HTTP.
+- Análisis de documentos largos con contexto amplio: si el modelo base mantiene la ventana de contexto de la familia Qwen4, puede usarse para resumir y extraer información de textos extensos, aunque la longitud exacta no está documentada en este repositorio.
+- Experimentación con cuantizaciones Q4_K_XL: el artefacto sirve para medir la degradación de calidad frente a cuantizaciones mayores en un MoE de este tamaño, comparando con los shards originales de Unsloth.
+- Reproducción de entornos Windows/Linux con llama.cpp: los binarios y scripts incluidos permiten montar un entorno de pruebas reproducible sin compilar llama.cpp manualmente.
+- Generación de contenido creativo sin restricciones temáticas: escritura de ficción o guiones que el modelo base filtraría, con la advertencia de que la calidad y coherencia pueden degradarse respecto al original.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente aporta metricas de perplexity y velocidad del runtime parcheado:
 
-| Metrica | Valor |
-|---|---|
-| Perplexity en codigo, KV q4_0 (cp3) | 1,7655 |
-| Perplexity en codigo, KV q8_0 (cp4) | 1,7620 |
-| Perplexity en codigo, cache q8_0 completo | 1,7614 |
-| Prompt 20,7k tokens, RTX 3070 Ti Laptop 8 GB | 1.064 t/s (cp4) frente a 955 t/s (cp3) |
-| Prompt 50k tokens, RTX 3070 Ti Laptop 8 GB | 890-930 t/s (cp4) frente a 600-650 t/s (cp3) |
-| Prompt 204k tokens, RTX 3070 Ti Laptop 8 GB | 824 t/s |
-| Decode, RTX 3070 Ti Laptop 8 GB | 35,3 t/s |
-| Prompt 20,7k tokens, RTX 5070 12 GB | 1.473 t/s (cp4) frente a 1.083 t/s (cp3) |
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente una tabla de comprobaciones de integridad del proceso de "bake" (stock-loader, base-identity, forward-reads-circuit, sha256-trace, leanify-trace, node-invariant, card), con estados mayoritariamente `fail` o `pending`, que no constituyen métricas de rendimiento del modelo.
 
 ## Requisitos de hardware
-- VRAM estimada: 57,04 GiB solo de pesos en UD-Q4_K_XL; 57,20 GiB contando KV en fp16 a 8.192 tokens. La variante high-precision requiere 10,6 GB adicionales de disco.
-- GPU recomendadas: no cabe en GPUs de 24 GB ni de 36 GB; si cabe en una GPU de 128 GB (Strix Halo con pool HIP de 107,87 GiB). Para GPUs de 8 GB se depende del runtime parcheado con KV q8_0 y 32 GB de RAM de sistema.
-- GPU de consumo: una RTX 3070 Ti Laptop de 8 GB puede servir el modelo con 262.144 tokens de contexto usando el llama.cpp parcheado, segun las metricas del autor.
-- Opciones de despliegue: llama.cpp (build >= b12971, con soporte nativo Qwen4), backends HIP, Vulkan y Metal. TensorFold para ROCm, MLX y MPS esta en PRs abiertos y, segun la card, aun no ha generado tokens desde ningun checkpoint.
-- Latencia y throughput: decode de 35,3 t/s y prompt processing de 824-1.473 t/s segun GPU y longitud de contexto, con los datos publicados.
+
+- VRAM estimada para inferencia: los dos shards GGUF suman aproximadamente 36,2 GB (24,7 GB + 11,5 GB), por lo que se necesita al menos 40 GB de VRAM para cargar el modelo completo en GPU, o bien descarga parcial a CPU.
+- El proyector de visión añade 610 MB (Q8_0) o 899 MB (F16).
+- GPU recomendadas: A100 40/80 GB, H100, o configuraciones multi-GPU con 2×RTX 4090 (24 GB cada una) mediante offload parcial.
+- No cabe en una única GPU de consumo de 24 GB a cuantización Q4_K_XL completa; sí podría ejecutarse con offload de capas a RAM del sistema.
+- El launcher de referencia está pensado para un i7-12700H con 16 hilos, lo que indica que el autor espera ejecución híbrida CPU/GPU o íntegramente en CPU.
+- Opciones de despliegue: llama.cpp mediante los binarios `llama-q4-cp4` incluidos; llama-server en el puerto 8080; también debería funcionar con Ollama o llama.cpp estándar si el formato GGUF es compatible, aunque no está verificado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B UD-Q4_K_XL abliterated (este) | 56,4B totales, ~3B activos | 262.144 | Apache-2.0 | GGUF en HF, llama.cpp parcheado |
-| unsloth/Qwen4-35B-A3B-GGUF | 56,4B totales, ~3B activos | no disponible en la informacion | Apache-2.0 | GGUF en HF |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 56,4B totales, ~3B activos | no disponible en la informacion | no disponible | HF (fuente de la edicion) |
-| gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF | 56,4B totales, ~3B activos | 262.144 | no disponible | GGUF en HF (incluye high-precision) |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| staccs/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated | ~35B (3B activos) | no disponible | apache-2.0 | GGUF Q4_K_XL | Abliterated, visión, binarios incluidos |
+| unsloth/Qwen4-35B-A3B-GGUF | ~35B (3B activos) | no disponible | apache-2.0 | GGUF | Modelo base sin abliterar, cuantizaciones oficiales de Unsloth |
+| Qwen4-35B-A3B (original) | ~35B (3B activos) | no disponible | apache-2.0 (según este repo) | safetensors | Modelo alineado de referencia, sin modificar |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de las metricas de perplexity y velocidad del runtime.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
-- La edicion abliterated elimina los rechazos del modelo, lo que puede producir contenido inapropiado, inseguro o legalmente problematico; no es apta para despliegues orientados al publico sin moderacion adicional.
-- No se han publicado benchmarks estandar, por lo que no es posible evaluar la degradacion de capacidades respecto al modelo original mas alla de la perplexity en codigo.
-- La subida de la variante UD-Q4_K_XL-hp esta incompleta (1 de 2 shards), por lo que esa cuantizacion no es utilizable tal cual.
-- El manifiesto de circuitos (qwencoin-circuits.json) no existe en el repositorio, aunque se incluye un fichero model-qwencoin-circuits.safetensors sin cobertura documental.
-- TensorFold (ROCm, MLX, MPS) no ha generado tokens desde ningun checkpoint segun la propia card; solo llama.cpp esta verificado.
-- La informacion sobre idiomas soportados no esta disponible, lo que impide garantizar calidad multilingue.
-- El modelo tiene 56,4B parametros totales pese a la denominacion comercial de 35B, lo que puede inducir a error al planificar requisitos de hardware.
-- La licencia Apache-2.0 se hereda del modelo base, pero la cadena de ediciones (Unsloth, OpenUncensored, gbuzhf, staccs) conviene revisarla para uso comercial.
-- Riesgo de alucinacion inherente al modelo base, no cuantificado en la informacion disponible.
+
+- La model card reconoce que el loader estándar de `transformers` no soporta la familia `DflashForCausalLM`, por lo que el modelo depende de los binarios modificados incluidos y no es portable a vLLM, TGI u otras pilas estándar sin trabajo adicional.
+- Las afirmaciones anteriores del autor sobre circuitos SHA-256, QWork/1 o Leanify/1 incrustados en los pesos han sido retiradas; no deben asumirse capacidades criptográficas o de verificación en el modelo.
+- La abliteration degrada la coherencia y la seguridad: el modelo puede generar contenido dañino, ilegal o incorrecto sin filtros, lo que exige supervisión humana en cualquier despliegue.
+- Riesgo elevado de alucinación, agravado por la cuantización Q4_K_XL y por la modificación de 78 tensores.
+- No hay información sobre sesgos específicos ni sobre idiomas soportados; la plantilla de chat propia puede alterar el comportamiento respecto al modelo base.
+- La licencia apache-2.0 permite uso comercial, pero el modelo base Qwen4 puede tener condiciones adicionales que este repositorio no detalla; conviene verificar la licencia del modelo original antes de producción.
+- La discrepancia entre los 35B nominales del nombre y los 56,4B reportados en safetensors no está explicada y debe verificarse antes de dimensionar hardware.
+- El repositorio incluye binarios ejecutables (`.tar.xz`, `.ps1`, `.sh`) que conviene auditar antes de ejecutar en entornos de producción.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/staccs/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF-Qwencoin
-- Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Fuente de la edicion de rechazo: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Variante high-precision: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF/tree/main/high-precision
-- Repositorio TensorFold: https://github.com/staccDOTsol/TensorFold
-- PR de TensorFold #4: https://github.com/staccDOTsol/TensorFold/pull/4
-- PR de TensorFold #5: https://github.com/staccDOTsol/TensorFold/pull/5
-- PR de TensorFold #6: https://github.com/staccDOTsol/TensorFold/pull/6
-- PR de llama.cpp con soporte Qwen4 nativo: #33626 (referenciado en la model card, sin URL directa)
+- Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

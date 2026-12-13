@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "MercuriusDream/foundation005-native-gguf",
+  "slug": "mercuriusdream-foundation005-native-gguf",
+  "author": "MercuriusDream",
+  "url": "https://huggingface.co/MercuriusDream/foundation005-native-gguf",
+  "created_at": "2026-12-13T02:41:00.000Z",
+  "updated_at": "2026-12-13T02:41:06.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "foundation005",
+    "custom_code",
+    "pytorch",
+    "en",
+    "base_model:MercuriusDream/reasoning_extraction",
+    "base_model:quantized:MercuriusDream/reasoning_extraction",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 97573632,
+  "parameters_human": "97.6M",
+  "storage_bytes": 391455040,
+  "storage_human": "391 MB",
+  "context_length": 256,
+  "base_model": "MercuriusDream/reasoning_extraction",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

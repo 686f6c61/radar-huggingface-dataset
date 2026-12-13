@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "NewEden/V7-Plan-A",
+  "slug": "neweden-v7-plan-a",
+  "author": "NewEden",
+  "url": "https://huggingface.co/NewEden/V7-Plan-A",
+  "created_at": "2026-12-12T21:59:17.000Z",
+  "updated_at": "2026-12-12T21:59:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "inkling2_loop",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26070385152,
+  "parameters_human": "26.07B",
+  "storage_bytes": 52167513486,
+  "storage_human": "52.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

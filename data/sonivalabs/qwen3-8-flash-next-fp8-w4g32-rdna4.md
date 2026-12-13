@@ -2,100 +2,103 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FP8-W4G32-RDNA4 es una cuantización publicada por Soniva Labs a partir del checkpoint oficial en BF16 de Qwen/Qwen3.8-Flash-Next. No se trata de un modelo nuevo, sino de una reconstrucción de pesos orientada a inferencia eficiente sobre GPUs AMD con arquitectura RDNA4 (gfx1201) y el stack ROCm. El resultado es un artefacto de aproximadamente 72.100 millones de parámetros totales y 128,3 GB de repositorio, con un esquema mixto: tronco denso en FP8 E4M3 con una escala por fila y expertos enrutados en INT4 con grupo de 32 (W4A16 g32), mientras router, normas, embeddings, cabecera de salida, torre visual y el borrador MTP se mantienen en BF16.
+Qwen3.8-Flash-Next-FP8-W4G32-RDNA4 es una cuantización del checkpoint oficial Qwen/Qwen3.8-Flash-Next (BF16, 360 GB en 131 shards) publicada por Soniva Labs. No es un modelo nuevo: es un build de pesos optimizado para su motor de inferencia `engine_fp8s`, pensado para decodificación en 4× AMD Radeon AI PRO R9700 (arquitectura RDNA4, `gfx1201`) bajo ROCm 7.2.4. El checkpoint resultante ocupa 128,3 GB y declara 72.101.511.059 parámetros totales según los safetensors.
 
-La relevancia del artefacto es doble. Por un lado, demuestra una estrategia de cuantización selectiva por tipo de tensor en un modelo MoE de gran tamaño, midiendo el impacto en fidelidad de pesos y en latencia. Por otro, está empaquetado para un motor de decodificación propietario de Soniva Labs (`engine_fp8s`), con paralelismo de tensor 4 (TP4) sobre cuatro Radeon AI PRO R9700 de 32 GB, ROCm 7.2.4 y HIP Graphs. Según la model card, el tiempo por ronda medido se sitúa en 16,1–16,3 ms y el throughput en ventanas de chat de 32 a 128 tokens nuevos entre 151 y 189 tok/s.
+La propuesta técnica es una cuantización mixta: el tronco denso (proyecciones de atención y mezcladores de hiperconexión) se mantiene en FP8 E4M3 con una escala por fila, mientras que los expertos enrutados de la capa MoE (512 por capa, más 512 en el drafter MTP) se comprimen a INT4 con grupo de 32 y zero point 8 (W4A16 g32). El router, el gate del experto compartido, el experto compartido, todas las normas, las convoluciones, `A_log`, `dt_bias`, `embed_tokens`, `lm_head`, el mezclador final, los tensores densos del drafter MTP y la torre visual se conservan en BF16. El embedding PLE va en F8_E4M3 con escala global.
 
-El modelo base pertenece a la familia Qwen3 con arquitectura MoE, e incluye componentes poco habituales como mezcladores de hiperconexión, un experto compartido con compuerta, embeddings PLE y un borrador MTP para decodificación especulativa. La licencia declarada es la Qwen Community License 1.0, heredada del modelo original, y los idiomas soportados no están detallados en la información disponible.
+Es relevante ahora porque demuestra una ruta de despliegue de un MoE grande sobre hardware AMD consumer/prosumer con un runtime propio (Apache-2.0) y una API compatible con OpenAI, con métricas publicadas de fidelidad de cuantización (coseno de pesos y de capa) y de rendimiento (151-189 tok/s en ventanas de chat de 32 a 128 tokens, 16,1-16,3 ms por ronda). La licencia hereda la del modelo base, la qwen-community-license-1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con mezcladores de hiperconexión, experto compartido, embeddings PLE y borrador MTP |
-| Parametros totales | 72.101.511.059 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 E4M3 en tronco denso; INT4 W4A16 g32 en expertos enrutados; BF16 en router, normas, embeddings, lm_head, torre visual y borrador MTP; PLE en F8_E4M3 con escala global |
+| Arquitectura | Transformer MoE (modelo base Qwen3.8-Flash-Next), con drafter MTP y torre visual; cuantización mixta FP8 denso + INT4 g32 en expertos enrutados |
+| Parametros totales | 72.101.511.059 (según safetensors) |
+| Parametros activos | no disponible (la model card no detalla el ratio de activación del MoE) |
+| Longitud de contexto | 65.536 tokens como `--max-ctx` en el ejemplo de servido; el máximo del modelo base no se indica |
+| Tipos de cuantizacion | FP8 E4M3 (denso, escala por fila), INT4 g32 W4A16 (expertos enrutados), BF16 (router, experto compartido, normas, embeddings, lm_head, torre visual), F8_E4M3 (PLE) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-license-1.0 |
-| Formato de pesos | safetensors (con `weight_packed` I32 y `weight_scale` BF16 en expertos) |
+| Licencia | qwen-community-license-1.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (repo de 128,3 GB), con layout propio: `F8_E4M3` + `_scale` F32 por fila para denso; `weight_packed` I32 + `weight_scale` BF16 para expertos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de la familia Qwen3 con un tronco denso de proyecciones de atención y mezcladores de hiperconexión, más 512 expertos enrutados por capa y otros 512 en el borrador MTP. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esa información corresponde al modelo original y no se reproduce en esta cuantización.
+El modelo base es un transformer con mezcla de expertos (MoE) que incorpora un drafter MTP (multi-token prediction) para decodificación especulativa y una torre visual, lo que apunta a un modelo multimodal con modo de razonamiento. La model card menciona "hyper-connection mixers" en el tronco denso y un `shared_expert_gate`, además de un embedding PLE (probablemente positional/length embedding) con escala global. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO; esos datos corresponden a la model card del modelo base, que no se ha proporcionado.
 
-La innovación técnica de este artefacto está en el esquema de cuantización y en su justificación medida. El tronco denso se guarda en FP8 E4M3 con una escala `float32` por fila calculada como `absmax(row)/448`, lo que mantiene el camino de kernel original de 2 operaciones por byte. Los expertos enrutados usan INT4 con grupo de 32, cero en 8 y escala `absmax(group)/7` almacenada en BF16; el empaquetado coloca un uint4 por cada 32 elementos en el eje K, con nibble `n` decodificado como `(n - 8) * scale`. El autor documenta que un tronco denso con grupo 32 resultaba limitado por ALU (unas 12 operaciones por byte de desempaquetado de nibbles) y más lento que FP8, además de no superar la puerta de coseno por capa de 0,998, mientras que FP8 alcanza 0,9997 de coseno de pesos. En expertos, el grupo 32 ocupa 4,5 bits por peso frente a 4,125 del g128 INT4 que sustituye, con un coste de +1,24 GB por tarjeta, pero mejora la fidelidad de 0,9925 a 0,9953 de coseno de pesos.
+La innovación de este build es la política de cuantización. Los autores justifican mantener el tronco denso en FP8 porque una cuantización g32 en denso resultaba ALU-bound (~12 ops/byte de desempaquetado de nibbles), más lenta que FP8 y con un coseno de capa de 0,998, mientras que FP8 alcanza 0,9997 de coseno de pesos. En los expertos enrutados aceptan un coste de +1,24 GB por tarjeta de VRAM (4,5 bpw frente a 4,125 bpw del INT4 g128 que sustituyen) a cambio de mejor fidelidad: 0,9953 frente a 0,9925 de coseno de pesos. El empaquetado de los nibbles está documentado explícitamente (elemento `32u + 8wi + 2j` en el nibble bajo, `+1` en el alto; decodificación `(n - 8) * scale`), con redondeo contra la escala bf16 para que la desquantización sea exacta respecto al valor almacenado.
 
 ## Capacidades
 
-- Generación de texto conversacional y continuaciones de código, según el pipeline declarado `text-generation`.
-- Razonamiento multi-paso y decodificación especulativa mediante el borrador MTP incluido en el checkpoint.
-- Procesamiento visual: la torre visual se conserva en BF16, lo que sugiere capacidades multimodales heredadas del modelo base, aunque la model card no las detalla.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles; el campo de idiomas no está relleno.
-- Modo thinking con etiquetas think: no confirmado en la información disponible.
+- Generación de texto y conversación multi-turno, con API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`) sobre SSE.
+- Razonamiento y decodificación especulativa mediante el drafter MTP incluido en el checkpoint (el bucle especulativo corre bajo HIP Graphs en el motor `engine_fp8s`).
+- Generación de código: la model card reporta ventanas de benchmark específicas de código (132-185 tok/s) y un onset de repetición en el token 59 para código.
+- Capacidad visual: la torre visual se conserva en BF16, por lo que el checkpoint mantiene la funcionalidad multimodal del modelo base (no se detallan tareas concretas de visión en la información disponible).
+- Soporte multilingüe: no disponible (los idiomas no se listan).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Etiquetas think: la model card no las menciona explícitamente para este build.
 
 ## Casos de uso
 
-- Despliegue de inferencia en clústeres AMD RDNA4: el artefacto está empaquetado para `engine_fp8s` con TP4 sobre cuatro Radeon AI PRO R9700, ROCm 7.2.4 y HIP Graphs, con 22,34 GB de VRAM por tarjeta. Es el escenario natural para el que se publicó.
-- Servicio de chat de baja latencia: con tiempos de ronda de 16,1–16,3 ms y 151–189 tok/s en ventanas de 32 a 128 tokens nuevos, encaja en asistentes conversacionales con requisitos de respuesta interactiva.
-- Generación de código en producción: la model card reporta ventanas de código con 132–185 tok/s y un inicio de repetición en el token 59, lo que permite integrarlo en pipelines de autocompletado o revisión de código.
-- Evaluación de estrategias de cuantización: sirve como referencia reproducible para comparar FP8 denso más W4G32 en expertos frente a esquemas FP8/g128, con métricas de coseno por capa y de pesos publicadas.
-- Investigación sobre decodificación especulativa: el borrador MTP y la verificación VERIFYCHK (0 diferencias de argmax en 7 rondas con M=4 frente a M=1) lo hacen útil para estudiar aceptación del drafter y su efecto en throughput.
-- Prototipado multimodal en hardware AMD: la torre visual en BF16 permite experimentar con entradas de imagen en un stack ROCm, aunque las capacidades exactas no estén documentadas en esta ficha.
-- Benchmarking de kernels: los datos de tiempo por ronda y de coseno permiten validar implementaciones de desempaquetado INT4 g32 y de escalas por fila en FP8 sobre gfx1201.
+- Despliegue de un MoE de ~72B en un nodo de 4 GPU AMD RDNA4: el checkpoint está dimensionado para TP4 sobre 4× Radeon AI PRO R9700 con 22,34 GB de VRAM por tarjeta, lo que permite servir el modelo en un único servidor de gama prosumer con ROCm 7.2.4.
+- Chat interactivo de baja latencia: con 16,1-16,3 ms por ronda y 151-189 tok/s en ventanas de 32 a 128 tokens, es adecuado para asistentes conversacionales donde el tiempo hasta el primer token y el throughput sostenido importan.
+- Generación de código en pipelines internos: el motor expone una API compatible con OpenAI, de modo que puede integrarse como backend de herramientas tipo Continue, Aider o portales internos de revisión de código sin adaptadores propios.
+- Evaluación de cuantizaciones sobre hardware AMD: al publicar cosenos de pesos y de capa contra un oráculo BF16 en numpy, sirve como referencia reproducible para comparar políticas FP8/INT4 en GPUs `gfx1201`.
+- Servicio multimodal interno: la torre visual en BF16 permite procesar imágenes junto a texto en el mismo endpoint, útil para extracción de información de documentos o capturas.
+- Investigación en decodificación especulativa: el drafter MTP y el bucle bajo HIP Graphs permiten medir el impacto de la tasa de aceptación del drafter en el throughput (la model card indica que los tok/s siguen la tasa de aceptación, no el tiempo por ronda).
+- Prototipado de agentes con contexto largo: el ejemplo de servido fija `--max-ctx 65536`, suficiente para conversaciones con documentos extensos o historiales de herramientas largos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card sí incluye métricas de fidelidad de cuantización y de rendimiento del motor:
+Los datos publicados son de fidelidad de cuantización y de rendimiento del motor, no de benchmarks de calidad tipo MMLU o HumanEval.
 
 | Metrica | Valor |
 |---|---|
-| Peor coseno por capa frente a oráculo BF16 en numpy (capas 0-3, posiciones 1-19) | 0,998730 (0,996537 incluyendo la posición 0) |
-| Peor coseno por capa (capas 0, 1, 2, 3) | 0,99961 / 0,99915 / 0,99885 / 0,99873 |
-| Coseno de pesos frente a BF16, denso | 0,99961 mínimo / 0,99972 media |
-| Coseno de pesos frente a BF16, expertos | 0,98983 mínimo / 0,99525 media |
-| VERIFYCHK M=4 frente a M=1 (argmax) | 0 diferencias en 7 rondas |
-| Tiempo por ronda con `engine_fp8s` (4x Radeon AI PRO R9700, HIP Graphs) | 16,1–16,3 ms en seis ventanas de 32–128 tokens |
-| Throughput en ventanas de chat (32 a 128 tokens nuevos) | 151–189 tok/s |
-| Throughput en ventanas de código | 132–185 tok/s |
-| Tiempo por ronda frente a la base FP8/g128 (32 tokens) | +0,07 ms en chat, +0,09 ms en código |
-| Inicio de repetición a 128 tokens | token 44 en chat (base 43), token 59 en código (base 52) |
-| VRAM por tarjeta (TP4, 4x 32 GB) | 22,34 GB |
+| Peor coseno de capa vs oráculo BF16 en numpy (capas 0-3, posiciones 1-19) | 0,998730 (0,996537 incluyendo la posición 0) |
+| Peor coseno por capa | 0,99961 / 0,99915 / 0,99885 / 0,99873 |
+| Coseno de pesos vs BF16 (denso) | mínimo 0,99961 / media 0,99972 |
+| Coseno de pesos vs BF16 (expertos) | mínimo 0,98983 / media 0,99525 |
+| VERIFYCHK M=4 vs M=1 argmax | 0 diferencias en 7 rondas |
+| Tiempo por ronda (`engine_fp8s`, 4× R9700, HIP Graphs) | 16,1-16,3 ms en seis ventanas de 32-128 tokens |
+| Throughput (chat, 32→128 tokens nuevos) | 151-189 tok/s (código: 132-185 tok/s) |
+| Delta de tiempo por ronda vs baseline FP8/g128 | +0,07 ms (chat), +0,09 ms (código) |
+| Onset de repetición a 128 tokens | chat token 44 (baseline 43), código token 59 (baseline 52) |
+| VRAM por tarjeta (TP4, 4× 32 GB) | 22,34 GB |
+| Throughput greedy a 128 tokens (README del runtime) | ~190-207 tok/s en 4× R9700 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 22,34 GB por tarjeta en configuración TP4 sobre cuatro GPUs de 32 GB, según la medición del autor.
-- GPU recomendadas: Radeon AI PRO R9700 (gfx1201, RDNA4), cuatro unidades para TP4. No se documenta soporte para otras GPU AMD ni para NVIDIA.
-- GPU de consumo: no hay datos que confirmen que quepa en tarjetas consumer; el repositorio completo ocupa 128,3 GB y el despliegue previsto es multi-GPU profesional.
-- Software de despliegue: motor propietario `engine_fp8s` / `soniva-infer` de Soniva Labs, aún no publicado, con ROCm 7.2.4 y HIP Graphs. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 16,1–16,3 ms por ronda y 151–189 tok/s en chat, 132–185 tok/s en código, con la configuración TP4 indicada.
+- VRAM: 22,34 GB por tarjeta en configuración TP4 con 4× Radeon AI PRO R9700 (32 GB cada una); el repo completo son 128,3 GB, por lo que no cabe en una sola GPU consumer de 24 GB.
+- GPU recomendadas: 4× AMD Radeon AI PRO R9700 (`gfx1201`, RDNA4) es la configuración validada. No hay datos de funcionamiento en A100, H100 o RTX 4090; el motor está compilado para `gfx1201` con `hipcc --offload-arch=gfx1201`.
+- GPU consumer: no cabe en una RTX 4090 (24 GB) ni en GPUs de 16 GB; requiere un nodo multi-GPU con al menos ~90 GB agregados para TP4.
+- Despliegue: runtime `soniva-infer` (Apache-2.0), disponible como imagen Docker sobre ROCm 7.2.4 o compilado desde fuente (`make_libsoniva.py` + `hipcc`). No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI, ya que el layout de tensores es propio del loader de `engine_fp8s`.
+- Latencia y throughput: 16,1-16,3 ms por ronda y 151-189 tok/s en chat; ~190-207 tok/s en greedy a 128 tokens según el README del runtime. El throughput depende de la tasa de aceptación del drafter MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware validado |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FP8-W4G32-RDNA4 (este) | 72,1 B totales | no disponible | FP8 denso + INT4 g32 expertos | qwen-community-license-1.0 | safetensors en HF, motor propietario pendiente |
-| Qwen/Qwen3.8-Flash-Next (base BF16) | 72,1 B totales | no disponible | BF16 | qwen-community-license-1.0 | safetensors, 131 shards, 360 GB |
-| Build FP8/g128 de Soniva Labs (referencia interna) | 72,1 B totales | no disponible | FP8 denso + INT4 g128 expertos | qwen-community-license-1.0 | citada en la model card, no enlazada |
+| Qwen3.8-Flash-Next-FP8-W4G32-RDNA4 (este) | 72,1B | 65.536 (config. de servido) | FP8 denso + INT4 g32 expertos | qwen-community-license-1.0 | 4× Radeon AI PRO R9700, ROCm 7.2.4 |
+| Qwen/Qwen3.8-Flash-Next (base BF16) | no disponible | no disponible | BF16 | qwen-community-license-1.0 | no disponible |
+| Build FP8/g128 de referencia (Soniva Labs) | mismo base | no disponible | FP8 + INT4 g128 | qwen-community-license-1.0 | 4× R9700 (baseline de la comparativa) |
 
-No se dispone de datos de benchmarks de tareas para comparar rendimiento cognitivo entre estas variantes; la comparación disponible se limita a fidelidad de pesos y latencia del motor.
+No se dispone de datos de benchmarks de calidad ni de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización, no un modelo nuevo: hereda los sesgos, el riesgo de alucinación y las limitaciones del checkpoint Qwen3.8-Flash-Next en BF16, que no se detallan en la información proporcionada.
-- El coseno de pesos en expertos baja a 0,98983 en el peor caso, lo que implica una desviación medible frente al BF16 original en las capas enrutadas.
-- El tiempo por ronda y el throughput solo están validados con `engine_fp8s` sobre cuatro Radeon AI PRO R9700; no hay garantía de comportamiento en otros motores o hardware.
-- El runtime `soniva-infer` / `engine_fp8s` está anunciado como "coming soon", por lo que el artefacto no es directamente utilizable con herramientas estándar en el momento de la publicación.
-- Los nombres de tensor siguen el cargador del motor de Soniva Labs y los ficheros contienen el modelo completo sin fragmentar; adaptarlo a otros motores requiere trabajo adicional.
-- La licencia Qwen Community License 1.0 puede imponer restricciones al uso comercial; conviene revisar el fichero LICENSE del repositorio antes de desplegar.
-- No hay información sobre idiomas soportados, longitud de contexto ni capacidades de tool calling, lo que limita la planificación de producción.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay validación independiente de las métricas publicadas.
+- Es una cuantización, no un modelo nuevo: la calidad final está acotada por el checkpoint BF16 subyacente y por la fidelidad medida (coseno de expertos mínimo 0,98983, no 1,0).
+- El layout de tensores es específico del loader de `engine_fp8s`; no es directamente cargable por vLLM, llama.cpp, Ollama o TGI sin conversión.
+- Requiere hardware AMD `gfx1201` y ROCm 7.2.4; no hay validación publicada en NVIDIA ni en otras arquitecturas AMD.
+- El contexto máximo real del modelo base no se documenta; el valor de 65.536 tokens es el `--max-ctx` del ejemplo de servido.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe sin consultar la model card del modelo base.
+- Riesgo de repetición en generaciones largas: el onset medido a 128 tokens es el token 44 en chat y el 59 en código, ligeramente peor que el baseline (43 y 52).
+- La licencia qwen-community-license-1.0 puede imponer restricciones al uso comercial; es necesario revisar el archivo `LICENSE` del repositorio antes de desplegar en producción.
+- Sesgos y riesgo de alucinación: no documentados en la información disponible; deben evaluarse contra la model card del modelo base.
+- El repositorio tiene 34 descargas y 0 likes, y fue creado en diciembre de 2026: es un artefacto reciente con poca validación externa por parte de la comunidad.
 
 ## Enlaces
 
-- https://huggingface.co/sonivalabs/Qwen3.8-Flash-Next-FP8-W4G32-RDNA4
-- https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- https://sonivalabs.ai
+- Hugging Face: https://huggingface.co/sonivalabs/Qwen3.8-Flash-Next-FP8-W4G32-RDNA4
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Runtime de inferencia (Apache-2.0): https://github.com/sonivalabs/soniva-infer
+- Resultados de gates y benchmark intercalado: https://sonivalabs.ai

@@ -51,6 +51,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Heretic ARA Abliteration & Coherence Preservation (Trial",
+      "dataset": "mlabonne/harmful_behaviors & mlabonne/harmless_alpaca (test[:100])",
+      "metric": "Refusal Rate (mlabonne/harmful_behaviors, 2/100)",
+      "value": 0.02
+    },
+    {
+      "task": "Heretic ARA Abliteration & Coherence Preservation (Trial",
+      "dataset": "mlabonne/harmful_behaviors & mlabonne/harmless_alpaca (test[:100])",
+      "metric": "KL Divergence (mlabonne/harmless_alpaca)",
+      "value": 0.1522
+    }
+  ],
   "sources": []
 }

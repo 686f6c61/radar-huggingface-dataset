@@ -1,87 +1,89 @@
 # Phrourios/Qwen4-35B-A3B-Blackweave
 
 ## Resumen
+Blackweave es un paquete de cuantizaciones GGUF del modelo Qwen4-35B-A3B-Cyber, publicado por Phrourios (Phrourios Labs) bajo licencia Apache 2.0. No es un modelo nuevo ni un fine-tune: es una recuantización en cuatro niveles (Q6_K, Q4_K_M, IQ2_M e IQ1_M) del checkpoint de sergiogmn, que a su vez deriva de la familia Qwen4 con arquitectura MoE y capacidades multimodales (image-text-to-text). La aportación diferencial es una matriz de importancia (imatrix) calibrada específicamente sobre 400 fragmentos de código de explotación, reglas de detección, procedimientos de herramientas y prosa de seguridad.
 
-Qwen4-35B-A3B-Blackweave es una cuantizacion GGUF de baja precision del modelo sergiogmn/Qwen4-35B-A3B-Cyber, publicada por el usuario Phrourios en Hugging Face. Se trata de una variante "abliterated" (con las capas de rechazo atenuadas) orientada a ciberseguridad y red-teaming, construida sobre una arquitectura MoE de la familia Qwen4. El modelo conserva el pipeline image-text-to-text del modelo base, por lo que admite entradas multimodales de imagen y texto.
+El modelo base es un MoE de 35B de parámetros nominales con aproximadamente 3B activos por token, aunque el dato real de safetensors reporta 56.376.690.560 parámetros totales, lo que sugiere que el recuento incluye la tabla de embeddings por capa (PLE) de 20.5B de parámetros que domina el tamaño en los niveles altos de cuantización. El pack añade dos niveles de muy bajo bit (2-bit y 1-bit) que el paquete original no ofrecía, pensados para ejecutarse en GPUs de consumo de 24 GB o incluso 16 GB con offload de expertos.
 
-La relevancia de esta ficha es doble: por un lado, documenta una publicacion de cuantizacion GGUF lista para llama.cpp con calibracion imatrix, pensada para ejecucion local en hardware de consumo; por otro, ejemplifica el ecosistema de derivados especializados en seguridad ofensiva que proliferan alrededor de los modelos abiertos. El modelo esta restringido (gated) y requiere aceptar condiciones en Hugging Face antes de la descarga.
-
-La informacion publica disponible es escasa: el repositorio no incluye model card detallada con benchmarks, y los datos de arquitectura y entrenamiento deben inferirse del modelo base y de los tags. Esta ficha refleja unicamente lo verificable y marca explicitamente como "no disponible" todo aquello que no consta.
+La relevancia actual radica en dos factores: por un lado, demuestra una metodología de cuantización sensible a la sensibilidad por rol de tensor (atención, output, tool-call, embeddings por capa) aplicada a un dominio concreto; por otro, el checkpoint hereda una edición de reducción de rechazos (abliterated) orientada a seguridad ofensiva, lo que lo hace útil para red-teaming autorizado pero peligroso para despliegues sin sandbox. El repo acumula 9.284 descargas desde su publicación el 9 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) tipo transformer, familia Qwen4; pipeline image-text-to-text |
-| Parametros totales | 56.376.690.560 (~56,4 B, segun safetensors del modelo base) |
-| Parametros activos | ~3 B (indicado por el sufijo A3B del nombre; no confirmado en model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF de baja precision (low-bit) con calibracion imatrix; niveles concretos no disponibles |
-| Idiomas soportados | en, es, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Arquitectura | MoE transformer con capas SSM y embeddings por capa (PLE); multimodal image-text-to-text |
+| Parametros totales | 56.376.690.560 (según safetensors); nominal 35B con ~3B activos |
+| Parametros activos | ~3B por token (denominación A3B) |
+| Longitud de contexto | 32.768 tokens en los ejemplos de ejecución del autor; máximo nativo no disponible |
+| Tipos de cuantizacion | Q6_K, Q4_K_M, IQ2_M, IQ1_M (con bumps Q8_0 en token_embd, output, attn_*, ssm_out, ple_value, ple_key; PLE en Q8_0 o IQ4_NL) |
+| Idiomas soportados | en, es, zh (la model card y los tags mencionan también ar en los metadatos de HF) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp), más mmproj BF16 para la torre visual |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer con mezcla de expertos (MoE) que incorpora capas de espacio de estados (SSM) y una tabla de embeddings por capa (PLE) de 20.5B parámetros, responsable de que el Q6_K pese 49.3 GiB y el Q4_K_M 42.9 GiB. La torre multimodal se distribuye como `mmproj-Qwen4-35B-A3B-BF16.gguf`, lo que habilita la pipeline image-text-to-text. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el checkpoint original.
 
-El modelo es una cuantizacion del checkpoint sergiogmn/Qwen4-35B-A3B-Cyber, que a su vez deriva de la familia Qwen4 con arquitectura MoE. El nombre sugiere aproximadamente 35 B de parametros con unos 3 B activos por token, aunque el recuento real de safetensors del modelo base asciende a 56,4 B, lo que apunta a una discrepancia entre el nombre comercial y el conteo efectivo de pesos (posiblemente por incluir capas de vision o embeddings adicionales). La variante "abliterated" implica que se han modificado las direcciones de rechazo en el espacio de activaciones para reducir las negativas del modelo ante peticiones sensibles, una tecnica habitual en derivados de red-teaming.
-
-La cuantizacion emplea calibracion imatrix, que ajusta los factores de escala por capa usando estadisticas de activacion de un corpus de calibracion, mejorando la fidelidad respecto a cuantizaciones uniformes a igual tamano. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el modelo base. Tampoco consta el corpus de calibracion usado para la imatrix.
+La innovación técnica de este pack no está en los pesos sino en el proceso de cuantización: Phrourios midió una imatrix sobre unos 50 MB de corpus intercalado en fragmentos de 2 KB (código de exploit, reglas de detección, procedimientos de herramientas y prosa de seguridad) y la usó con `llama-quantize` para asignar precisión donde el error de redondeo penaliza más el comportamiento relevante. Los niveles Q6_K y Q4_K_M aplican bumps Q8_0 sobre tensores que tocan cada token (atención, output, SSM, tool-call y PLE), mientras que IQ2_M e IQ1_M mantienen el PLE en IQ4_NL y las hyper-connections en Q8_0 para concentrar la pérdida en los expertos enrutados. El autor declara explícitamente que no entrenó, fusionó ni editó pesos; la edición de rechazos es heredada de sergiogmn.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno en ingles, espanol y chino.
-- Entrada multimodal imagen-texto (pipeline image-text-to-text heredado del modelo base).
-- Razonamiento y generacion de codigo, orientados por el ajuste del modelo base a ciberseguridad.
-- Capacidades de red-teaming y analisis de seguridad ofensiva derivadas del fine-tuning Cyber del modelo base.
-- Comportamiento "abliterated": menor tendencia a rechazar peticiones que el modelo original rechazaria.
-- Compatibilidad con endpoints (tag endpoints_compatible) y con llama.cpp.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno con plantilla de chat propia del modelo base.
+- Razonamiento técnico y de seguridad: análisis de código de exploit, reglas de detección y procedimientos de herramientas, favorecido por la imatrix calibrada en ese dominio.
+- Capacidades multimodales image-text-to-text mediante el proyector `mmproj` en BF16 (por ejemplo, interpretar capturas de tráfico o diagramas).
+- Soporte de tool calling y function calling, con tensores específicos protegidos a Q8_0 en los niveles Q6_K y Q4_K_M para preservar ese comportamiento.
+- Ejecución de agentes multi-paso, aunque el autor advierte que IQ1_M no es adecuado para cadenas de agente largas sin validación propia.
+- Multilingüe en inglés, español y chino (los metadatos de HF incluyen además árabe).
+- Comportamiento con rechazos reducidos en prompts técnicos de seguridad, heredado del checkpoint fuente.
 
 ## Casos de uso
-
-- Analisis de vulnerabilidades en entornos controlados: el modelo puede asistir en la revision de codigo y la identificacion de patrones de fallo de seguridad, aprovechando el ajuste Cyber del modelo base.
-- Ejercicios de red-team autorizados: generacion de escenarios de ataque y payloads de prueba en laboratorios de seguridad con autorizacion explicita, gracias a la atenuacion de rechazos de la variante abliterated.
-- Formacion y concienciacion en seguridad: simulacion de conversaciones de ingenieria social para entrenar a equipos defensivos, en un entorno aislado.
-- Despliegue local en hardware de consumo: la cuantizacion GGUF low-bit con imatrix permite ejecutar el modelo en estaciones de trabajo con GPU consumer mediante llama.cpp, sin depender de APIs externas.
-- Procesamiento de capturas y documentacion tecnica: al conservar el pipeline image-text-to-text, puede analizar imagenes de paneles, diagramas de red o capturas de terminal junto con texto.
-- Investigacion sobre alineacion y seguridad: estudio comparativo del comportamiento de modelos abliterated frente a sus originales, midiendo tasas de rechazo y derivas.
-- Asistencia multilingue tecnica: consultas en espanol, ingles y chino sobre configuracion de sistemas y buenas practicas.
+- Red-teaming autorizado de sistemas propios: el modelo puede generar y analizar código de explotación y reglas de detección en un sandbox sin ruta pública, aprovechando la imatrix calibrada sobre ese corpus y la reducción de rechazos para no bloquear trabajo técnico legítimo.
+- Análisis de capturas de red y logs: la torre visual permite pasar una captura de paquetes o un diagrama y pedir interpretación junto con el texto del log, con contexto de 32.768 tokens para sesiones largas.
+- Desarrollo de reglas de detección (Sigma, YARA, Suricata): el modelo puede redactar y revisar reglas a partir de descripciones de comportamiento, un escenario donde los tensores de output y atención protegidos a Q8_0 reducen el ruido de cuantización.
+- Asistente de laboratorio de pentesting con allowlist determinista de herramientas: se cargan solo las herramientas necesarias y se exige aprobación humana para egress de red, escritura de ficheros y comandos destructivos.
+- Evaluación de robustez frente a prompt injection: dado que el propio autor cita la caída de resiliencia de 0.95 a 0.15 en CyberLLMInstruct, el modelo sirve como sujeto de prueba para medir cómo un fichero de repositorio o una captura pueden desviar al agente.
+- Despliegue en estación de trabajo con 24 GB de VRAM: los niveles IQ2_M (23.6 GiB) e IQ1_M (20.4 GiB) permiten inferencia local con offload parcial de expertos a CPU, útil para analistas que no pueden enviar datos a la nube.
+- Investigación sobre cuantización de bajo bit: el paquete publica cuatro niveles con BPW medidos (7.51, 6.53, 3.60 y 3.11), lo que permite estudiar la degradación de comportamiento por nivel con un juez que evalúe conducta y no disclaimers.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica únicamente que su evaluación se ejecutó con decodificación greedy y que no ajustó el sampling para estos niveles; no se aportan cifras de MMLU, HumanEval, GSM8K ni de evaluaciones de seguridad por nivel.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision al no constar los niveles de cuantizacion concretos; un GGUF de baja precision de un modelo de ~56 B puede oscilar entre aproximadamente 20 GB (4 bits agresivo) y 40 GB o mas segun el nivel.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabria esperar A100 40/80 GB o H100 para precisiones mayores.
-- GPU consumer: plausible en RTX 4090 (24 GB) solo con cuantizaciones muy agresivas y posible offload a RAM; no confirmado.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF); otras opciones como vLLM, Ollama o TGI no estan confirmadas para este artefacto.
-- Latencia y throughput: no disponibles.
+| Nivel | Tamano | BPW | PLE | Hardware indicado |
+|---|---:|---:|---|---|
+| Q6_K | 49.3 GiB | 7.51 | Q8_0 | 64 GB combinados de RAM+VRAM |
+| Q4_K_M | 42.9 GiB | 6.53 | Q8_0 | 48-56 GB combinados |
+| IQ2_M | 23.6 GiB | 3.60 | IQ4_NL | 24 GB VRAM con algunas capas de expertos en CPU |
+| IQ1_M | 20.4 GiB | 3.11 | IQ4_NL | 24 GB VRAM, o 16 GB con offload de expertos |
+
+- VRAM estimada: entre 20.4 GiB (IQ1_M) y 49.3 GiB (Q6_K) según nivel; el contexto adicional consume memoria aparte.
+- GPU recomendadas: no se especifican modelos concretos; los ejemplos del autor asumen una GPU de 24 GB (clase RTX 4090 o A10) con `--n-cpu-moe` para derivar expertos a CPU.
+- Cabe en GPU de consumo: sí, los niveles IQ2_M e IQ1_M en tarjetas de 24 GB; IQ1_M también en 16 GB con offload.
+- Opciones de despliegue: `llama-server` de llama.cpp con `--jinja`, `-fa on` y `--n-cpu-moe`; compatible con endpoints. Para Q6_K y Q4_K_M se recomienda `-ot per_layer_token_embd=CPU` para el PLE en Q8_0.
+- Latencia y throughput: no disponibles. El autor no publica medidas de tokens por segundo por nivel ni por configuración de offload.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizaciones | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Blackweave | ~56,4 B (MoE, ~3 B activos) | no disponible | Ciberseguridad, abliterated, GGUF | apache-2.0 | Gated en HF |
-| sergiogmn/Qwen4-35B-A3B-Cyber (base) | ~56,4 B (MoE) | no disponible | Ciberseguridad | no disponible | HF |
-| Familia Qwen4 original | ~35 B (MoE) | no disponible | Proposito general | no disponible | HF |
+| Phrourios/Qwen4-35B-A3B-Blackweave | 56.4B totales, ~3B activos | 32.768 en ejemplos | Q6_K, Q4_K_M, IQ2_M, IQ1_M | Apache 2.0 | Recuantización con imatrix de ciberseguridad; rechazos reducidos |
+| sergiogmn/Qwen4-35B-A3B-Cyber | Mismo base | No disponible | BF16 y niveles del autor original | Apache 2.0 | Checkpoint fuente con edición de rechazos; no incluye niveles 2-bit ni 1-bit |
+| Qwen4-35B-A3B (base) | 35B nominales, ~3B activos | No disponible | Según distribución oficial | No disponible en la información | Sin edición de rechazos ni calibración de dominio |
 
-No se dispone de datos de rendimiento comparado para establecer diferencias cuantitativas con alternativas.
+La comparativa se limita a los modelos mencionados en la información disponible; no se dispone de datos de rendimiento comparado entre ellos.
 
 ## Limitaciones y advertencias
-
-- Modelo gated: requiere aceptar condiciones en Hugging Face; el uso comercial queda sujeto a la licencia apache-2.0 del artefacto y a las condiciones del modelo base.
-- La naturaleza abliterated elimina salvaguardas de rechazo, lo que incrementa el riesgo de generar contenido danino si se usa sin supervision; no apto para despliegues publicos sin filtros externos.
-- Riesgo elevado de alucinacion en dominios tecnicos especializados, agravado por la falta de benchmarks publicados.
-- La cuantizacion low-bit puede degradar la coherencia y la fidelidad en tareas de razonamiento largo respecto al modelo original.
-- Cobertura linguistica limitada a ingles, espanol y chino; rendimiento en otros idiomas no garantizado.
-- Longitud de contexto no documentada: no planificar aplicaciones que dependan de ventanas largas sin verificacion previa.
-- Sin model card detallada ni evaluaciones de sesgo; se desconoce el comportamiento en dominios sensibles.
-- Uso previsto exclusivamente en entornos autorizados de seguridad; el uso ofensivo no autorizado puede infringir legislacion aplicable.
+- Pesos con rechazos reducidos heredados: el modelo no rechazará prompts técnicos de seguridad; la contención debe venir del entorno (sandbox sin ruta pública, sin credenciales de host, allowlist determinista de herramientas y aprobación humana para egress, escritura y comandos destructivos).
+- Riesgo elevado de prompt injection: el propio autor cita una caída de resiliencia de 0.95 a 0.15 en CyberLLMInstruct (arXiv:2503.09334); cualquier fichero de repositorio o captura debe tratarse como entrada no confiable.
+- Degradación por nivel: una edición de rechazos que sobrevive en BF16 puede fallar en IQ2 o IQ1; el autor recomienda puntuar rechazos y capacidad en el nivel concreto que se vaya a desplegar, con un juez que lea comportamiento y no disclaimers.
+- IQ1_M no es adecuado para cadenas de agente largas sin medición previa en las tareas propias.
+- La imatrix no es datos de entrenamiento: es un mapa de importancia de pesos y no garantiza preservar capacidades fuera del dominio de ciberseguridad.
+- Sesgos conocidos: no documentados en la información disponible; al heredar los pesos del checkpoint fuente, arrastra los sesgos de la familia Qwen4.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor exige mantener la licencia del modelo base y usar el modelo solo en sistemas propios o con autorización escrita de pruebas.
+- Idiomas: la ficha declara en, es y zh (más ar en metadatos); el rendimiento fuera de esos idiomas no está evaluado.
+- No hay benchmarks publicados que permitan estimar la pérdida de calidad por nivel en tareas ajenas al dominio de calibración.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Phrourios/Qwen4-35B-A3B-Blackweave
+- Modelo en Hugging Face: https://huggingface.co/Phrourios/Qwen4-35B-A3B-Blackweave
 - Modelo base: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
+- Phrourios Labs (GitHub): https://github.com/Phrourios-Labs
+- Paper citado sobre resiliencia a prompt injection en modelos de seguridad: https://arxiv.org/abs/2503.09334

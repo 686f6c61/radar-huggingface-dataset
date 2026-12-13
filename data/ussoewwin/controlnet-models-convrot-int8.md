@@ -2,92 +2,98 @@
 
 ## Resumen
 
-`ussoewwin/ControlNet-models-ConvRot-INT8` es un repositorio de pesos cuantizados en INT8 de una familia heterogenea de modelos ControlNet y parches de modelo, orientados al control estructural de pipelines de generacion de imagen (text-to-image, image-to-image e inpainting). No es un modelo fundacional unico, sino una coleccion de adaptadores que cubren varias arquitecturas base: Illustrious-XL/SDXL, SDXL 1.0, Z-Image-Turbo, Qwen-Image/Qwen-Image-2512 y FLUX.1-dev. Lo publica el usuario `ussoewwin`, y la innovacion tecnica reside en el metodo de cuantizacion ConvRot INT8, parte de su marco Hybrid-Sensitivity-Weighted Quantization (HSWQ).
+ControlNet-models-ConvRot-INT8 es una coleccion de pesos de ControlNet cuantizados a INT8 mediante la tecnica ConvRot, publicada por el usuario ussoewwin. No se trata de un modelo generativo autonomo, sino de un paquete de adaptadores de condicionamiento para diversos modelos de difusion: SD1.5, SDXL, Illustrious-XL, FLUX.1-dev, Qwen-Image y Qwen-Image-2512. El repositorio agrupa 15 ficheros safetensors con un total de 53,5 GB, cada uno correspondiente a un ControlNet especifico de su modelo base.
 
-El problema que resuelve es el coste de almacenamiento y de VRAM de los ControlNet de gran tamano: aplicar una rotacion ortogonal de Hadamard sobre cada matriz de pesos 2D antes de la cuantizacion per-channel en INT8 reduce a la mitad el espacio en disco y suprime la distorsion provocada por los valores atipicos en las activaciones, preservando la fidelidad del control estructural. Los ficheros van desde ~1,4 GB (ControlNet para SDXL) hasta ~2,7 GB (FLUX.1-dev Union Pro 2.0), dentro de un repositorio de 38,6 GB.
+El problema que resuelve es el coste de memoria de los ControlNet: estos adaptadores anaden un codificador de control paralelo al UNet o al transformer de difusion, y en precision FP16 pueden ocupar varios gigabytes. La cuantizacion ConvRot INT8 reduce el peso de cada fichero a entre 411 MB y 2,7 GB, lo que facilita su carga en GPUs de consumo y su uso conjunto con el modelo base en ComfyUI.
 
-Es relevante ahora porque permite ejecutar ControlNet de ultima generacion en GPUs de consumo con ComfyUI, a costa de depender de un loader propio: el repositorio mezcla dos tipos de objeto en tiempo de ejecucion (ControlNet y parche de modelo) que no son intercambiables y que fallan silenciosamente si se cargan con el nodo equivocado.
+La relevancia actual radica en la diversidad de arquitecturas cubiertas, incluyendo modelos recientes como FLUX.1-dev y la familia Qwen-Image, y en que el autor publica el framework de cuantizacion (HSWQ) y un loader especifico para ComfyUI. Es un recurso practico para flujos de trabajo de imagen controlada, no un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores ControlNet y parches de modelo sobre SDXL, Illustrious-XL, Z-Image-Turbo, Qwen-Image/Qwen-Image-2512 y FLUX.1-dev |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | INT8 per-channel con rotacion ortogonal de Hadamard (ConvRot); pesos en safetensors |
-| Idiomas soportados | no disponible (las indicaciones de texto dependen del modelo base) |
-| Licencia | other (varia por fichero: Fair AI / OpenRAIL++-M, OpenRAIL++-M / Apache-2.0, Other / Non-Commercial) |
+| Arquitectura | Adaptadores ControlNet (codificador de control paralelo) sobre UNet (SD1.5, SDXL, Illustrious-XL) o transformer de difusion (FLUX.1-dev, Qwen-Image) |
+| Parametros totales | No disponible (depende de cada fichero; no se declaran recuentos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | INT8 con tecnica ConvRot (HSWQ); solo se publican pesos INT8 |
+| Idiomas soportados | No disponible (los prompts dependen del modelo base; el text encoder no se incluye) |
+| Licencia | other (mezcla: OpenRAIL++-M, Apache-2.0, CreativeML Open RAIL-M, Fair AI, no comercial para FLUX.1-dev) |
 | Formato de pesos | safetensors (INT8 ConvRot) |
-| Tamano del repositorio | 38,6 GB |
-| Descargas / likes | 0 / 2 |
-| Fecha de creacion / actualizacion | 2026-08-26 / 2026-11-02 |
 
 ## Arquitectura y entrenamiento
 
-Cada fichero es un adaptador de control que se acopla a un modelo de difusion base y anade condicionamiento estructural (canny, profundidad, pose, lineart, tile, inpainting, etc.). El repositorio no entrena modelos nuevos: cuantiza pesos ya publicados por terceros, entre ellos `2vXpSwA7/iroiro-lora` (Anytest v4, variantes A y B), `xinsir/controlnet-union-sdxl-1.0`, `alibaba-pai` (Z-Image-Turbo Fun ControlNet Union y Tile, arquitectura lite de 8 pasos), `DiffSynth-Studio` (suite canny/depth/inpaint para Qwen-Image) y `Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0`.
+Cada fichero es un ControlNet independiente que replica la estructura del bloque de control del modelo base correspondiente. En SD1.5 y SDXL se trata de un codificador convolucional paralelo al UNet que inyecta mapas de condicion (Canny, profundidad, pose, lineart, etc.) en las capas intermedias mediante conexiones de suma. En FLUX.1-dev y Qwen-Image el adaptador se acopla a un transformer de difusion con atencion por bloques, y las condiciones soportadas incluyen Canny, profundidad, pose, desenfoque, escala de grises, bordes suaves y baja calidad (en el caso de FLUX) o Canny, HED, profundidad, pose, MLSD, scribble, gris e inpainting (en Qwen-Image-2512).
 
-La innovacion es el pipeline de cuantizacion HSWQ: se aplica una rotacion ortogonal de Hadamard a cada peso 2D antes de la cuantizacion INT8 por canal, lo que redistribuye los valores atipicos de las activaciones y reduce el error de cuantizacion. El resultado son ficheros de aproximadamente la mitad del tamano de los originales en precision completa (por ejemplo, 1425,1 MB para el ControlNet de Illustrious-XL). No se dispone de informacion sobre datos de entrenamiento, numero de tokens, ni uso de RLHF o DPO, ya que el autor no los documenta para estos adaptadores.
+No se documenta el proceso de entrenamiento de los ControlNet originales en esta model card; el autor solo publica la cuantizacion. La innovacion tecnica es ConvRot, un esquema de cuantizacion INT8 post-entrenamiento con rotacion de pesos y escalado ponderado por sensibilidad (HSWQ, Hybrid-Sensitivity-Weighted Quantization), que busca preservar la precision de las capas mas sensibles del adaptador. No se aportan datos sobre el dataset de calibracion, el numero de muestras ni la perdida de calidad medida respecto a los pesos originales en FP16.
 
 ## Capacidades
 
-- Control estructural multi-condicion: canny, profundidad, pose (OpenPose), lineart, anime lineart, scribble, soft edge, normal, segmentacion, tile e inpainting, segun el fichero.
-- ControlNet Union todo en uno: un solo fichero cubre 10 o mas condiciones (SDXL union-pro-max, Qwen-Image-2512 Union 2602, FLUX.1-dev Union Pro 2.0 con 7 en 1).
-- Superresolucion y mejora de detalle mediante los modelos Tile (Z-Image-Turbo Tile 2.1 lite, 8 pasos).
-- Edicion e inpainting guiados por mascara (Qwen-Image ControlNet Inpainting y suite DiffSynth inpaint).
-- Integracion con ComfyUI mediante loaders dedicados: `ControlNetLoader` estandar o el loader HSWQ para los ControlNet, y `HSWQ Model Patch Loader` (`HSWQModelPatchLoaderCustom`) para los parches de modelo.
-- Compatibilidad con pipelines text-to-image, image-to-image e inpainting de los modelos base correspondientes.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o video.
+- Condicionamiento de imagen a imagen mediante mapas de control: Canny, lineart, profundidad, pose (OpenPose), estructura, scribble, soft edge, normal, segmentacion, tile e inpainting.
+- Generacion texto-a-imagen guiada por estructura en los modelos base compatibles (SD1.5, SDXL, Illustrious-XL, FLUX.1-dev, Qwen-Image, Qwen-Image-2512).
+- Inpainting y edicion de imagen: variantes especificas para SD1.5, SDXL (union pro max), Qwen-Image y Qwen-Image-2512.
+- Superresolucion y mejora de detalle mediante el ControlNet tile de SD1.5.
+- Condicionamiento de identidad facial con InstantID para SDXL (dos ficheros: el ControlNet y el modulo de difusion de InstantID).
+- Recoloreado e iluminacion con la variante ioclab para SD1.5.
+- Instruccion imagen-a-imagen (Instruct Pix2Pix) y content shuffle en SD1.5.
+- Compatibilidad con ComfyUI mediante el loader HSWQ del autor.
+- No incluye capacidades de texto, razonamiento, codigo, tool calling ni agentes.
 
 ## Casos de uso
 
-- Ilustracion y anime con control de pose y lineart: los ControlNet Anytest v4 para Illustrious-XL permiten fijar la estructura de un boceto o de una referencia de pose manteniendo el estilo del modelo base, con un fichero de 1,4 GB que cabe en GPUs de 8-12 GB junto al UNet.
-- Produccion de imagen comercial con SDXL 1.0: `controlnet-union-pro-max-sdxl-1.0` sustituye a diez ControlNet separados por uno solo, lo que simplifica el despliegue en servidores de inferencia y reduce el cambio de modelo en memoria.
-- Superresolucion por tiles en flujos de restauracion: el modelo Tile de Z-Image-Turbo, destilado a 8 pasos, permite ampliar imagenes por regiones con pocos pasos de muestreo y menor latencia.
-- Edicion localizada de fotografias de producto: el ControlNet de inpainting de Qwen-Image permite sustituir objetos o fondos respetando la perspectiva y la iluminacion originales mediante mascara.
-- Control de composicion en FLUX.1-dev: el Union Pro 2.0 (7 en 1) aporta canny, profundidad, pose, blur, gray, soft edge y low quality en un unico fichero de 2,7 GB para pipelines de alta fidelidad fotografica.
-- Prototipado e investigacion en cuantizacion: al publicar los SHA256 de cada pack, sirve como referencia reproducible para medir la perdida de fidelidad de control entre FP16 e INT8 ConvRot en distintas arquitecturas.
-- Automatizacion por lotes en ComfyUI: los parches de modelo de Qwen-Image (canny, depth, inpaint) se aplican con nodos dedicados (`QwenImageDiffsynthControlnet`), lo que permite encadenar etapas de control dentro de un grafo sin recargar el modelo base.
+- Postproduccion fotografica con control de profundidad: cargar `control_v11f1p_sd15_depth` junto a un modelo SD1.5 para regenerar una escena manteniendo la geometria 3D original; el fichero de 607 MB cabe en GPUs de 8 GB junto al UNet.
+- Entrenamiento y prototipado de pipelines de imagen controlada: usar `controlnet-union-pro-max-sdxl-1.0` para cubrir once condiciones distintas con un solo adaptador de 1,4 GB, reduciendo el numero de ficheros a gestionar en produccion.
+- Generacion de ilustracion con lineart sobre Illustrious-XL: los dos ficheros `CN-anytest4_illustrious2_A/B` permiten condicionar por lineart y estructura en flujos de anime, con 1,4 GB por variante.
+- Edicion de imagen por instrucciones con SD1.5: `control_v11e_sd15_ip2p` permite modificar una imagen existente siguiendo una instruccion textual, util para retoque rapido en herramientas internas.
+- Inpainting de alta resolucion con Qwen-Image: `Qwen-Image-ControlNet-Inpainting` (2,1 GB) y `Qwen-Image-2512-Fun-Controlnet-Union` (1,7 GB) cubren relleno de regiones y edicion con mascara en pipelines de restauracion.
+- Control estructural en FLUX.1-dev: `FLUX.1-dev-ControlNet-Union-Pro-2.0` (2,7 GB) permite anadir Canny, profundidad o pose a generaciones con FLUX.1-dev, util para diseno de producto y arquitectura.
+- Superresolucion y mejora de detalle en lotes: `control_v11f1e_sd15_tile` (607 MB) aplicado sobre imagenes de baja resolucion para aumentar detalle sin cambiar la composicion.
+- Transferencia de identidad en retratos: `control_instant_id_sdxl` junto al modulo de difusion de InstantID para generar retratos consistentes de una misma persona en distintos estilos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo afirma que la cuantizacion ConvRot INT8 reduce el espacio en disco aproximadamente a la mitad y preserva la fidelidad del control estructural, sin cifras de FID, SSIM, CLIP score ni comparaciones numericas frente a FP16.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de FID, SSIM, LPIPS ni comparaciones de calidad entre los pesos INT8 y los originales en FP16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del modelo base, no solo del ControlNet. Los ficheros de SDXL/Illustrious (~1,4 GB) suman ese espacio al UNet y al VAE; los de FLUX.1-dev (~2,7 GB) se anaden a un modelo base mucho mayor.
-- GPU recomendadas: RTX 4090 (24 GB) o A100/H100 para FLUX.1-dev y Qwen-Image en precision completa; RTX 3060 12 GB o RTX 4070 para SDXL/Illustrious con el ControlNet INT8.
-- Cabe en GPU de consumo: si, en el caso de SDXL e Illustrious con cuantizacion del modelo base; para FLUX.1-dev y Qwen-Image se requiere cuantizar tambien el modelo principal.
-- Opciones de despliegue: ComfyUI con los loaders HSWQ (`ComfyUI-HSWQ-Loader-and-Tools`) y los nodos de aplicacion `ZImageFunControlnet` y `QwenImageDiffsynthControlnet`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- VRAM estimada para el adaptador: entre 0,4 GB (recolor SD1.5) y 2,7 GB (FLUX.1-dev Union Pro 2.0), a los que se suma el modelo base (SD1.5 ~2-4 GB en FP16, SDXL ~6-7 GB, FLUX.1-dev ~12-24 GB segun cuantizacion).
+- GPU recomendadas: RTX 3060 12 GB o superior para SD1.5 y SDXL con ControlNet; RTX 4090 24 GB o A100/H100 para FLUX.1-dev y Qwen-Image con ControlNet.
+- Cabe en GPU de consumo: si, los adaptadores SD1.5 (607 MB) y SDXL (1,4 GB) caben en GPUs de 8-12 GB junto al modelo base; FLUX.1-dev y Qwen-Image requieren 16-24 GB o cuantizacion adicional del modelo base.
+- Opciones de despliegue: ComfyUI con el loader HSWQ del autor (ComfyUI-HSWQ-Loader-and-Tools); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura base | Condiciones | Tamano | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Condiciones | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repositorio (ConvRot INT8) | SDXL, Illustrious-XL, Z-Image-Turbo, Qwen-Image, FLUX.1-dev | Multiples por fichero (hasta 10+) | 1,4-2,7 GB por fichero | other (variable) | Hugging Face, requiere loader HSWQ |
-| `xinsir/controlnet-union-sdxl-1.0` (original) | SDXL 1.0 | 10+ | no disponible en la informacion | OpenRAIL++-M / Apache-2.0 | Hugging Face |
-| `Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0` (original) | FLUX.1-dev | 7 en 1 | no disponible en la informacion | Other / Non-Commercial | Hugging Face |
-| `2vXpSwA7/iroiro-lora` (Anytest v4, original) | Illustrious-XL / SDXL | Multi-condicion | no disponible en la informacion | Fair AI / OpenRAIL++-M | Hugging Face |
+| ControlNet-models-ConvRot-INT8 (este) | No disponible | No aplica | Multiples por fichero | Mixta (other) | Hugging Face, 15 ficheros |
+| lllyasviel/ControlNet-v1-1 (original) | No disponible | No aplica | Una por fichero | CreativeML Open RAIL-M | Hugging Face, FP16 |
+| xinsir/controlnet-union-sdxl-1.0 (original) | No disponible | No aplica | 11 condiciones | Apache-2.0 | Hugging Face, FP16 |
+| Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0 (original) | No disponible | No aplica | 7 condiciones | No comercial | Hugging Face, FP16 |
 
-La ventaja de esta version es el menor tamano en disco y la compatibilidad con GPUs mas modestas; la desventaja es la dependencia de un loader no estandar y la ausencia de benchmarks publicados que cuantifiquen la perdida de calidad.
+La diferencia principal frente a los originales es el tamano (INT8 frente a FP16, aproximadamente la mitad) y la necesidad de un loader especifico para ComfyUI. No se dispone de datos de calidad comparativa.
 
 ## Limitaciones y advertencias
 
-- Carga incorrecta silenciosa: si un parche de modelo (Z-Image-Turbo Fun ControlNet, suite DiffSynth de Qwen-Image) se carga con el `ModelPatchLoader` estandar en lugar de `HSWQModelPatchLoaderCustom`, el fichero no se aplica y no se emite error claro.
-- Los parches de modelo no se aplican con `Apply ControlNet`, sino con los nodos `ZImageFunControlnet` y `QwenImageDiffsynthControlnet`.
-- Licencias heterogeneas: algunos ficheros son no comerciales (FLUX.1-dev Union Pro 2.0) y otros tienen condiciones Fair AI / OpenRAIL++-M; hay que verificar la licencia por fichero antes de un uso en produccion.
-- Riesgo de perdida de fidelidad por cuantizacion INT8, no cuantificada en la informacion disponible; conviene validar con el conjunto de imagenes propio antes de desplegar.
-- Repositorio con 0 descargas y 2 likes: no hay evidencia de uso comunitario ni validacion independiente.
-- No hay informacion sobre sesgos, alucinacion visual, idiomas soportados ni limites de resolucion; dependen del modelo base.
-- El repositorio mezcla modelos de cinco arquitecturas distintas; descargar el fichero equivocado para el modelo base produce fallos de compatibilidad.
+- La licencia es "other" y cada fichero hereda la licencia de su modelo base: FLUX.1-dev-ControlNet-Union-Pro-2.0 es no comercial; los ficheros SD1.5 y SDXL usan OpenRAIL/CreativeML; Qwen-Image usa Apache-2.0. Verificar la licencia por fichero antes de uso comercial.
+- La cuantizacion INT8 puede introducir degradacion de calidad respecto a los pesos FP16 originales; no se publican metricas que la cuantifiquen.
+- Requiere el loader HSWQ especifico para ComfyUI; no es compatible directamente con los nodos ControlNet estandar de ComfyUI ni con Automatic1111 sin conversion.
+- No incluye text encoder ni UNet: es necesario descargar por separado el modelo base y el VAE correspondiente.
+- El repositorio tiene 0 descargas y 3 likes, por lo que no hay validacion de la comunidad ni informes de errores.
+- Riesgo de alucinacion visual: los ControlNet pueden generar estructuras incoherentes si el mapa de control es ruidoso o de baja resolucion.
+- No se documentan sesgos del dataset de entrenamiento de los ControlNet originales.
+- El autor no publica informacion sobre el dataset de calibracion de la cuantizacion ni sobre reproducibilidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ussoewwin/ControlNet-models-ConvRot-INT8
-- Marco de cuantizacion HSWQ: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization
-- Loader y herramientas para ComfyUI: https://github.com/ussoewwin/ComfyUI-HSWQ-Loader-and-Tools
-- Modelo base Anytest v4 (2vXpSwA7): https://huggingface.co/2vXpSwA7/iroiro-lora
-- Modelo base SDXL Union (xinsir): https://huggingface.co/xinsir/controlnet-union-sdxl-1.0
-- Modelo base FLUX.1-dev Union Pro 2.0 (Shakker-Labs): https://huggingface.co/Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0
+- Framework de cuantizacion HSWQ: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization
+- Loader ComfyUI HSWQ: https://github.com/ussoewwin/ComfyUI-HSWQ-Loader-and-Tools
+- Illustrious-XL Anytest v4 (2vXpSwA7/iroiro-lora): https://huggingface.co/2vXpSwA7/iroiro-lora
+- xinsir/controlnet-union-sdxl-1.0: https://huggingface.co/xinsir/controlnet-union-sdxl-1.0
+- Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0: https://huggingface.co/Shakker-Labs/FLUX.1-dev-ControlNet-Union-Pro-2.0
+- alibaba-pai/Qwen-Image-2512-Fun-Controlnet-Union: https://huggingface.co/alibaba-pai/Qwen-Image-2512-Fun-Controlnet-Union
+- InstantX/Qwen-Image-ControlNet-Inpainting: https://huggingface.co/InstantX/Qwen-Image-ControlNet-Inpainting
+- lllyasviel/ControlNet-v1-1: https://huggingface.co/lllyasviel/ControlNet-v1-1
+- ioclab/control_v1p_sd15_brightness: https://huggingface.co/ioclab/control_v1p_sd15_brightness
+- InstantX/InstantID: https://huggingface.co/InstantX/InstantID

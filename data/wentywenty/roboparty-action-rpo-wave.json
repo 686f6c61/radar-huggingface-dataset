@@ -43,16 +43,5 @@
   "renamed_to": "wentywenty/robopoly-action-rpo-wave",
   "renamed_at": "2026-11-11T08:04:11.532Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "wentywenty/roboparty-action-rpo-wave · Hugging Face",
-      "url": "https://huggingface.co/wentywenty/roboparty-action-rpo-wave",
-      "snippet": "Robotics model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "wentywenty - GitHub",
-      "url": "https://github.com/wentywenty",
-      "snippet": "BTC bc1qdarhch9m4j93mayuflhpdsrqmv4mq58v4x546x. wentywenty has 126 repositories available. Follow their code on GitHub."
-    }
-  ]
+  "sources": []
 }

@@ -2,101 +2,102 @@
 
 ## Resumen
 
-turkactuary-embed-0.6b-GGUF es un modelo de embeddings especializado en recuperación de información (retrieval) sobre legislación turca de seguros y material actuarial. Lo desarrolla el usuario afsharid como componente del proyecto TurkActuary MCP, un servidor MCP orientado a consultas sobre normativa actuarial turca. Se trata de un fine-tuning del modelo Qwen3-Embedding-0.6B de Alibaba, orientado a mejorar la recuperación semántica en un dominio muy concreto: textos legales consolidados turcos y apuntes docentes del sector asegurador.
+TurkActuary Embed 0.6B es un modelo de embeddings especializado en recuperación de información (retrieval) sobre legislación turca de seguros y actuaría. Lo desarrolla el usuario afsharid como fine-tuning de Qwen/Qwen3-Embedding-0.6B, y se distribuye exclusivamente en formato GGUF cuantizado Q8_0. Su función es generar representaciones vectoriales de 1024 dimensiones para alimentar la búsqueda híbrida (BM25 + similitud coseno densa) del servidor MCP TurkActuary, una herramienta que expone calculadoras actuariales deterministas y acceso a normativa consolidada.
 
-El modelo parte de la arquitectura transformer de Qwen3-Embedding-0.6B (595.776.512 parámetros, embeddings de 1024 dimensiones) y se distribuye exclusivamente en formato GGUF con cuantización Q8_0, lo que reduce el peso a unos 610 MB. Su entrenamiento se realizó con la pérdida contrastiva MultipleNegativesRankingLoss sobre 1.329 pares filtrados por fuga de datos, restringidos a legislación oficial aprobada y sin texto de decisiones del Yargıtay (Tribunal de Casación turco).
+El modelo resuelve un problema muy concreto: la recuperación semántica de artículos y documentos normativos en turco, un dominio donde los embeddings genéricos multilingües rinden por debajo de lo deseable. Con 595.776.512 parámetros (aproximadamente 0,6B) y una licencia Apache 2.0, ofrece un equilibrio entre calidad de recuperación y huella de despliegue: el fichero Q8_0 ocupa 610 MB y puede ejecutarse en CPU o en GPU de consumo.
 
-Su relevancia radica en que demuestra que un modelo de 0,6B fine-tuneado puede superar a alternativas más grandes en un dominio vertical: en el corpus de evaluación de 896 fragmentos, alcanza un Recall@4 denso de 0,7250 frente al 0,5993 del modelo base y al 0,6936 de BAAI/bge-m3, acercándose al Qwen3-Embedding-4B (0,7744) con una séptima parte del tamaño. Está pensado para integrarse en pipelines de búsqueda aumentada (RAG) y en el servidor MCP TurkActuary.
+Es relevante ahora porque forma parte de un ecosistema local-first: el paquete turkactuary-mcp ya incluye los 896 vectores del corpus precalculados, de modo que el modelo solo se invoca en tiempo de consulta. El autor reporta mejoras medibles frente al modelo base y frente a BAAI/bge-m3 en Recall@4 sobre un conjunto de evaluación de 198 casos dorados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3-Embedding-0.6B), pooling de último token (`qwen3.pooling_type = 3`) |
+| Arquitectura | Transformer encoder (derivada de Qwen3-Embedding-0.6B), pooling de último token (`qwen3.pooling_type = 3`) |
 | Parametros totales | 595.776.512 |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8192 tokens (configuración de referencia en llama.cpp) |
-| Tipos de cuantizacion | Q8_0 (única publicada en el repo) |
-| Idiomas soportados | Turco (tr) e inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de despliegue usa `-c 8192`) |
+| Tipos de cuantizacion | Q8_0 (único fichero publicado) |
+| Idiomas soportados | Turco (tr), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (`turkactuary-embed-0.6b-Q8_0.gguf`, 639.150.784 bytes) |
 | Dimension de embedding | 1024 |
-| Tamano del repo | 0,6 GB (archivo GGUF Q8_0 de ~610 MB) |
+| Modelo base | Qwen/Qwen3-Embedding-0.6B (revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3) |
 | Pipeline | feature-extraction |
-| Modelo base | Qwen/Qwen3-Embedding-0.6B (commit 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen3-Embedding-0.6B, empleada aquí como extractor de características con pooling de último token (tipo 3 en la terminología de llama.cpp). Produce vectores densos de 1024 dimensiones. No se documenta en la información disponible ningún cambio estructural respecto al modelo base; la adaptación es exclusivamente mediante fine-tuning.
+El modelo parte de Qwen3-Embedding-0.6B, un encoder transformer de la familia Qwen3 orientado a representaciones densas, y conserva su configuración de pooling de último token. El fine-tuning se realizó con la función de pérdida contrastiva `MultipleNegativesRankingLoss`, un esquema estándar en recuperación densa que aprovecha los negativos del propio batch.
 
-El entrenamiento se realizó con la función de pérdida contrastiva MultipleNegativesRankingLoss sobre 1.329 pares de consulta-documento. El corpus de entrenamiento se restringió estrictamente a legislación oficial consolidada turca con `training_permission == "approved"` y a apuntes docentes, excluyendo por completo texto de decisiones del Yargıtay y aplicando una verificación de fuga de datos que garantiza 0 solapamiento de 5-gramas con las consultas de evaluación. El corpus de recuperación evaluado consta de 896 fragmentos. Los detalles sobre número total de tokens de entrenamiento, composición exacta del dataset y uso de RLHF/DPO no están disponibles en la información proporcionada.
+Los datos de entrenamiento son 1.329 pares construidos exclusivamente a partir de legislación oficial turca consolidada y apuntes docentes con la etiqueta `training_permission == "approved"`. El autor indica controles de fuga: cero textos de decisiones del Yargıtay (Tribunal de Casación turco) y cero solapamiento de 5-gramas con las consultas de evaluación. No se menciona en la información disponible el uso de RLHF, DPO ni datos sintéticos adicionales. El corpus de recuperación objetivo consta de 896 fragmentos.
 
 ## Capacidades
 
-- Generación de embeddings densos de 1024 dimensiones para búsqueda semántica y recuperación de documentos.
-- Recuperación especializada en legislación turca de seguros y material actuarial.
-- Soporte bilingüe turco-inglés para consultas y documentos.
-- Compatible con búsqueda híbrida (densa + léxica): el autor reporta métricas específicas para el modo híbrido v5 del servidor MCP.
-- Integración nativa con el servidor TurkActuary MCP (versión 0.2.0 o superior), que incluye 896 vectores precalculados que coinciden con el hash SHA256 del GGUF publicado.
-- Compatible con LM Studio (búsqueda por nombre del repo) y con llama.cpp mediante `llama-server --embedding`.
-- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso por sí mismo; su función es exclusivamente de feature-extraction.
+- Generación de embeddings de texto de 1024 dimensiones para búsqueda semántica y recuperación densa.
+- Recuperación especializada en terminología de seguros y actuaría en turco (mevzuat, pólizas, cálculos actuariales).
+- Soporte bilingüe turco-inglés, con foco declarado en el turco.
+- Integración con búsqueda híbrida BM25 + vectores (modo `v5` de TurkActuary MCP).
+- Compatible con servidores de embeddings de llama.cpp (`llama-server --embedding`) y con LM Studio.
+- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso por sí mismo; esas funciones recaen en el modelo companion `afsharid/turkactuary-caller-8b-GGUF`.
+- Endpoints compatibles según los tags del repositorio.
 
 ## Casos de uso
 
-- Búsqueda de normativa en un asistente actuarial: el modelo indexa los 896 fragmentos de legislación consolidada y devuelve los pasajes más relevantes para una consulta del usuario, con un Recall@4 denso de 0,7250 medido sobre 198 casos de oro. Es adecuado porque su fine-tuning está alineado con el vocabulario legal y actuarial turco.
-- RAG sobre seguros en producción: integrado en el servidor TurkActuary MCP, permite activar la recuperación híbrida v5 de forma inmediata gracias a los vectores precalculados, sin necesidad de reindexar el corpus.
-- Verificación de cobertura normativa: un analista formula una pregunta sobre requisitos de solvencia o cláusulas contractuales y el modelo recupera los artículos relevantes para su revisión manual contra mevzuat.gov.tr.
-- Asistencia a estudiantes de actuaría: recuperación de apuntes docentes y textos legales para responder dudas sobre terminología y obligaciones regulatorias en turco.
-- Despliegue local en estaciones de trabajo: con 610 MB en Q8_0 cabe en cualquier equipo y se sirve con LM Studio o llama.cpp sin GPU dedicada, lo que facilita prototipos y demos sin infraestructura en la nube.
-- Evaluación comparativa de embeddings verticales: sirve como referencia para medir cuánto gana un modelo pequeño fine-tuneado frente a alternativas genéricas más grandes (bge-m3, Qwen3-Embedding-4B) en un dominio jurídico concreto.
-- Filtrado previo en pipelines de compliance: recuperar pasajes normativos candidatos antes de pasarlos a un LLM generativo, reduciendo el contexto enviado y el coste por consulta.
+- Búsqueda normativa en seguros: indexar la legislación turca consolidada y recuperar los artículos relevantes para una consulta en lenguaje natural, usando la similitud coseno sobre los vectores de 1024 dimensiones.
+- Asistente actuarial con MCP: activar el modo híbrido `v5` de turkactuary-mcp para que un LLM local consulte la normativa antes de invocar las 19 calculadoras deterministas de `Decimal`.
+- Cumplimiento normativo interno: construir un motor de preguntas y respuestas sobre reglamentos y circulares de seguros, con recuperación previa y generación posterior por un modelo de chat.
+- Deduplicación y clustering de documentos regulatorios: agrupar circulares y apuntes docentes por similitud semántica para mantener un repositorio ordenado.
+- Enrutado de consultas: clasificar si una pregunta del usuario corresponde a normativa, a un cálculo actuarial o a documentación general, comparando el embedding de la consulta con centroides por categoría.
+- Despliegue en entornos sin conectividad: al ocupar 610 MB en Q8_0, puede ejecutarse íntegramente en local en una oficina o en un portátil, sin enviar textos legales a servicios externos.
+- Evaluación de recuperación: servir como referencia para medir Recall@4 en corpus turcos especializados frente a embeddings genéricos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor sobre un corpus de 896 fragmentos:
+Datos publicados por el autor sobre un corpus de 896 fragmentos. Recall@4 medido sobre 198 casos dorados (891 hechos) y sobre 12 consultas de nueva legislación:
 
-| Modelo | Dim | Recall@4 denso (198 casos de oro, 891 hechos) | Recall@4 híbrido v5 | Recall@4 denso (12 consultas de nueva legislación) | Tamano |
+| Modelo | Dim | Recall@4 denso (198 casos) | Recall@4 híbrido v5 (198 casos) | Recall@4 denso (12 consultas) | Tamano |
 |---|---:|---:|---:|---:|---:|
-| Qwen3-Embedding-4B-Q8_0 | 2560 | 0,7744 | 0,7980 | 0,9167 | ~4,3 GB |
-| turkactuary-embed-0.6b-Q8_0 | 1024 | 0,7250 | 0,7811 | 0,9167 | 610 MB |
-| BAAI/bge-m3 | 1024 | 0,6936 | 0,7710 | 0,8333 | ~1,1 GB |
-| Qwen3-Embedding-0.6B-Q8_0 (base) | 1024 | 0,5993 | 0,7609 | 0,6667 | 610 MB |
+| Qwen3-Embedding-4B-Q8_0 | 2560 | 0.7744 | 0.7980 | 0.9167 | ~4,3 GB |
+| turkactuary-embed-0.6b-Q8_0 | 1024 | 0.7250 | 0.7811 | 0.9167 | 610 MB |
+| BAAI/bge-m3 | 1024 | 0.6936 | 0.7710 | 0.8333 | ~1,1 GB |
+| Qwen3-Embedding-0.6B-Q8_0 (base) | 1024 | 0.5993 | 0.7609 | 0.6667 | 610 MB |
 
-El fine-tuning aporta una mejora de +0,1257 en Recall@4 denso sobre el modelo base y de +0,0314 sobre bge-m3, y empata con Qwen3-Embedding-4B en las 12 consultas de nueva legislación (0,9167). No se han publicado resultados de benchmarks estándar (MMLU, MTEB, etc.) en la información disponible.
+El fine-tuning mejora al modelo base en 12,6 puntos de Recall@4 denso (0,7250 frente a 0,5993) y en 25 puntos en las 12 consultas nuevas (0,9167 frente a 0,6667), con el mismo tamaño de fichero. No se han publicado resultados en benchmarks generales como MMLU o MTEB en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 0,6-0,8 GB para el GGUF Q8_0 en inferencia, más el espacio de activaciones para lotes de hasta 8192 tokens.
-- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM; funciona en RTX 3060, RTX 4090, A100 o H100 sin aprovechar su capacidad, ya que el modelo es muy pequeño.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna e incluso en CPU (inferencia viable en portátiles).
-- Opciones de despliegue: llama.cpp (`llama-server --embedding`), LM Studio (servidor local en `http://127.0.0.1:1234`), y el servidor TurkActuary MCP con `uvx turkactuary-mcp doctor`. No se documenta soporte explícito para vLLM o TGI en la información disponible.
+- VRAM estimada: en torno a 1 GB para el fichero Q8_0 en memoria, más el espacio de activaciones y la caché KV según el contexto configurado.
+- Cabe en cualquier GPU de consumo con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090); también funciona en CPU.
+- GPU recomendadas para producción con alto throughput: A10, L4, A100 o H100, aunque para un encoder de 0,6B suelen ser sobredimensionadas.
+- Despliegue: `llama-server` de llama.cpp con `--embedding`, LM Studio (Local Server en `http://127.0.0.1:1234`), y cualquier runtime compatible con GGUF. El autor no menciona soporte nativo en vLLM o TGI para este fichero.
+- Configuración de referencia del autor: `-c 8192 -b 8192 -ub 8192 -ngl 99`.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dim | Contexto | Recall@4 denso (dominio turco) | Licencia | Formato |
-|---|---|---:|---:|---:|---|---|
-| turkactuary-embed-0.6b | 595.776.512 | 1024 | 8192 | 0,7250 | Apache-2.0 | GGUF |
-| Qwen3-Embedding-0.6B (base) | 595.776.512 | 1024 | 8192 | 0,5993 | Apache-2.0 | safetensors, GGUF |
-| Qwen3-Embedding-4B | ~4B | 2560 | 8192 | 0,7744 | Apache-2.0 | safetensors, GGUF |
-| BAAI/bge-m3 | ~568M | 1024 | 8192 | 0,6936 | MIT | safetensors, GGUF |
+| Modelo | Parametros | Dimension | Contexto | Recall@4 denso (198 casos) | Licencia | Formato |
+|---|---|---:|---|---:|---|---|
+| turkactuary-embed-0.6b | ~0,6B | 1024 | no disponible | 0,7250 | Apache 2.0 | GGUF Q8_0 |
+| Qwen3-Embedding-0.6B (base) | ~0,6B | 1024 | no disponible | 0,5993 | Apache 2.0 | safetensors, GGUF |
+| BAAI/bge-m3 | ~0,57B | 1024 | no disponible | 0,6936 | MIT | safetensors |
+| Qwen3-Embedding-4B | ~4B | 2560 | no disponible | 0,7744 | Apache 2.0 | safetensors, GGUF |
 
-La comparativa se limita al dominio evaluado por el autor (legislación turca de seguros); las cifras no son extrapolables a benchmarks generales de retrieval. El contexto de 8192 tokens se deduce de la configuración de referencia de llama.cpp y no de una especificación explícita en la model card.
+Frente a bge-m3, el modelo especializado gana 3,1 puntos de Recall@4 denso con un fichero más pequeño. Frente a Qwen3-Embedding-4B pierde 4,9 puntos en denso, pero ocupa aproximadamente una séptima parte del espacio y logra el mismo resultado en las 12 consultas de nueva legislación. La comparación solo es válida en el dominio turco de seguros; en recuperación general no hay datos.
 
 ## Limitaciones y advertencias
 
-- Evaluación exclusivamente automatizada: el autor advierte que no ha habido revisión por expertos legales o actuariales humanos; el modelo es soporte a la decisión y el texto estatutario debe verificarse siempre contra fuentes oficiales (mevzuat.gov.tr).
-- Dominio muy restringido: entrenado solo con legislación turca consolidada y apuntes docentes; su rendimiento fuera de ese ámbito (otros países, otras ramas del derecho, texto general) no está medido y probablemente sea inferior al de modelos genéricos.
-- Cobertura limitada de jurisprudencia: el entrenamiento excluye explícitamente el texto de decisiones del Yargıtay, por lo que no debe usarse para recuperar jurisprudencia.
-- Idiomas: solo turco e inglés; no hay evidencia de calidad en castellano ni en otras lenguas.
-- Corpus pequeño: la evaluación se basa en 896 fragmentos y 198 casos de oro, lo que limita la significación estadística de las diferencias frente a otros modelos.
-- Única cuantización disponible (Q8_0); no se ofrecen variantes Q4 o Q5 para entornos con menos memoria.
-- Riesgo de alucinación en el pipeline completo: aunque el modelo de embeddings no genera texto, un LLM que consuma sus resultados puede producir afirmaciones no respaldadas por la normativa recuperada; conviene citar siempre el fragmento fuente.
-- Licencia Apache-2.0 permisiva para uso comercial, heredada del modelo base, sin restricciones adicionales documentadas.
+- Dominio muy restringido: el fine-tuning se hizo sobre 1.329 pares de normativa turca de seguros; su rendimiento fuera de ese ámbito no está evaluado y probablemente sea inferior al de un embedding generalista.
+- Corpus de evaluación pequeño: 896 fragmentos y 198 casos dorados, más 12 consultas nuevas. Las diferencias de pocas centésimas pueden no ser estadísticamente significativas.
+- Sesgo de fuente: solo se usó material con permiso de entrenamiento aprobado y se excluyeron textos jurisprudenciales, por lo que la recuperación de decisiones judiciales puede ser deficiente.
+- Riesgo de alucinación: el modelo no genera texto, pero un LLM que consuma sus recuperaciones puede inventar si el fragmento recuperado no contiene la respuesta; conviene citar siempre la fuente.
+- Idioma: aunque declara tr y en, el entrenamiento es fundamentalmente turco; el rendimiento en inglés no está cuantificado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-Embedding-0.6B también es Apache 2.0; conviene verificar los términos de los datos normativos si se redistribuyen.
+- Solo se publica Q8_0: no hay variantes Q4_K_M ni F16, lo que limita el ajuste fino entre tamaño y calidad.
+- El checksum SHA256 indicado por el autor (`4ad4ea67...`) debe verificarse antes del despliegue para garantizar la correspondencia con la caché de vectores incluida en turkactuary-mcp.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/afsharid/turkactuary-embed-0.6b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Repositorio del servidor MCP: https://github.com/afsharid/turkactuary-mcp
-- Portal oficial de legislación turca: https://mevzuat.gov.tr
+- Repositorio TurkActuary MCP: https://github.com/afsharid/turkactuary-mcp
+- Paquete en PyPI: https://pypi.org/project/turkactuary-mcp/
+- Modelo companion de tool calling: https://huggingface.co/afsharid/turkactuary-caller-8b-GGUF

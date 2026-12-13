@@ -2,78 +2,90 @@
 
 ## Resumen
 
-PaperAvocado-9B-GGUF es la versión cuantizada en formato GGUF del modelo PaperAvocado-9B, publicado por el usuario mradermacher a partir del modelo original de 0xMarkQ. Se trata de una conversión estática de pesos a múltiples niveles de cuantización (desde F16 hasta Q2_K, incluyendo variantes IQ4_XS), pensada para su uso con llama.cpp y herramientas compatibles. El modelo base cuenta con 9.197.093.888 parámetros reales según los tensores en safetensors, lo que lo sitúa en la categoría de modelos de aproximadamente 9B.
+PaperAvocado-9B es un modelo de lenguaje especializado en la generacion de graficos vectoriales SVG, con enfasis en diagramas academicos e ilustracion cientifica. El modelo original ha sido desarrollado por 0xMarkQ y esta disponible bajo licencia Apache 2.0. Esta ficha describe la version cuantizada en formato GGUF publicada por mradermacher, que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de cuantización, no de un modelo con documentación técnica propia. La model card del repositorio es extremadamente escueta y solo indica el origen (PaperAvocado-9B de 0xMarkQ) y la lista de cuantizaciones generadas. No se dispone de información sobre arquitectura, datos de entrenamiento, licencia, idiomas ni benchmarks en la información proporcionada.
+El modelo parte de una base Qwen3.5, segun indica la model card, y cuenta con 9.197.093.888 parametros totales (aproximadamente 9,2 mil millones). Esta orientado a la tarea text-to-SVG: recibe una descripcion textual y produce codigo SVG estructurado, lo que lo hace util para generar diagramas de flujo, arboles de contenedores, esquemas cientificos e ilustraciones tecnicas de forma programatica.
 
-Por tanto, esta ficha describe lo que se puede verificar (tamaño, formatos de cuantización disponibles, tags de Hugging Face) y marca explícitamente como "no disponible" todo aquello que no consta. Cualquier evaluación de capacidades o rendimiento requeriría consultar el repositorio del modelo base, que no forma parte de la información suministrada.
+La relevancia actual del modelo radica en su especializacion: frente a modelos generalistas que generan SVG de forma aproximada, PaperAvocado-9B ha sido entrenado sobre el dataset Text2SVG de 0xMarkQ, lo que lo posiciona como una herramienta concreta para pipelines de publicacion academica, documentacion tecnica y generacion automatizada de figuras. La version GGUF de mradermacher ofrece 13 cuantizaciones distintas, desde Q2_K hasta f16, ademas de los suplementos multimodales mmproj.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base PaperAvocado-9B de 0xMarkQ; no se detalla en la información) |
-| Parametros totales | 9.197.093.888 (~9,2B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer (base Qwen3.5, segun tags de la model card) |
+| Parametros totales | 9.197.093.888 (aprox. 9,2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base estaría en safetensors según el dato de parámetros |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (version cuantizada); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base en la documentación proporcionada. El dato de parámetros (9.197.093.888) proviene de los tensores en safetensors del modelo original, lo que confirma que existe una versión con pesos completos, pero no se detalla si se trata de un transformer denso, un modelo híbrido o una arquitectura con atención lineal. Tampoco consta el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La model card identifica el modelo base como Qwen3.5, lo que sugiere una arquitectura transformer decoder-only derivada de la familia Qwen. No se especifican en la informacion disponible el numero de capas, dimensiones ocultas, mecanismo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa. El modelo cuenta con 9,2 mil millones de parametros, un tamano que lo situa en la gama media y permite cuantizaciones que caben en GPUs de consumo.
 
-Lo único verificable es el proceso de cuantización: la model card indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que sugiere una conversión desde formato Hugging Face a GGUF mediante la herramienta estándar de llama.cpp. Se han generado doce variantes de cuantización, incluyendo IQ4_XS (cuantización de importancia de 4 bits), lo que amplía las opciones de despliegue en hardware con distinta VRAM. No hay información sobre innovaciones técnicas del modelo base.
+El entrenamiento se ha realizado sobre el dataset Text2SVG de 0xMarkQ, orientado a la generacion de graficos vectoriales a partir de texto. La model card referencia el paper arXiv:2612.11037, que presumiblemente documenta el metodo de entrenamiento, aunque su contenido no se detalla en la informacion proporcionada. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La presencia de ficheros mmproj (suplementos multimodales) indica que el modelo base admite entrada multimodal, probablemente vision, aunque no se detalla su funcionamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` en Hugging Face indica que el modelo está orientado a diálogo, aunque no se detallan capacidades específicas.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede desplegarse en infraestructuras de inferencia compatibles con la API de Hugging Face.
-- Razonamiento, código, matemáticas, visión o audio: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Generacion de codigo SVG a partir de descripciones textuales, con enfasis en diagramas academicos e ilustracion cientifica.
+- Generacion de diagramas de tipo container-tree, utiles para representar jerarquias y estructuras.
+- Produccion de graficos vectoriales estructurados y editables, adecuados para publicaciones y documentacion.
+- Soporte multimodal: los ficheros mmproj sugieren capacidad de procesar entradas visuales ademas de texto, aunque no se detalla el alcance.
+- Conversacional: la etiqueta "conversational" indica que el modelo puede mantener dialogos multi-turno.
+- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que facilita su integracion en servicios de inferencia.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Despliegue en local con llama.cpp: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de ~9B en GPUs de consumo, útil para prototipado de asistentes conversacionales sin depender de servicios en la nube.
-- Evaluación comparativa de cuantizaciones: al ofrecer doce niveles distintos, el repositorio sirve para medir la degradación de calidad entre F16 y Q2_K en tareas conversacionales, un caso habitual en investigación de eficiencia de inferencia.
-- Integración en pipelines con Ollama o LM Studio: el formato GGUF es directamente consumible por estas herramientas, lo que facilita incorporar el modelo a flujos de trabajo de desarrollo sin conversión adicional.
-- Experimentación académica con modelos de ~9B: investigadores que necesiten un modelo conversacional de tamaño medio para estudios de sesgo, alucinación o calidad de diálogo pueden usar las variantes Q8_0 o F16 como referencia cercana al original.
-- Servicio de chat ligero en CPU: las variantes Q3_K_S y Q2_K reducen el peso lo suficiente para inferencia en CPU con RAM moderada, adecuado para demos o entornos con hardware limitado.
-- Base para fine-tuning posterior: aunque el repositorio es GGUF, el modelo base en safetensors (referenciado en la model card) podría servir como punto de partida para ajuste fino, siempre que se confirme la licencia del modelo original, actualmente no disponible.
+- Generacion automatizada de figuras para articulos academicos: el modelo recibe la descripcion de un diagrama (por ejemplo, un flujo de experimentos) y devuelve el SVG correspondiente, que el autor puede insertar directamente en LaTeX o en un procesador de textos.
+- Documentacion tecnica de software: a partir de la descripcion de la arquitectura de un sistema, el modelo genera diagramas de componentes o arboles de contenedores para incluir en manuales y wikis.
+- Creacion de ilustraciones cientificas: investigadores pueden describir un esquema biologico, fisico o quimico y obtener un SVG editable para ajustar detalles en Inkscape o Illustrator.
+- Pipelines de publicacion automatizada: integrado en un flujo de CI/CD documental, el modelo puede generar figuras a partir de metadatos o descripciones almacenadas en repositorios, reduciendo el trabajo manual.
+- Generacion de diagramas de flujo para documentacion de procesos: el modelo produce SVGs de flujos de trabajo que pueden embeberse en paginas web o documentacion interna.
+- Prototipado rapido de graficos vectoriales: disenadores y desarrolladores pueden obtener borradores SVG a partir de descripciones textuales y refinarlos posteriormente, acelerando el ciclo de diseno.
+- Educacion y material didactico: generacion de esquemas y diagramas para apuntes, presentaciones y material de clase a partir de descripciones textuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~9,2B en GGUF, F16 requeriría aproximadamente 18-19 GB, Q8_0 unos 10 GB, Q4_K_M unos 5,5-6 GB y Q2_K unos 3,5 GB, aunque estas cifras son estimaciones genéricas y no provienen de la documentación del modelo.
-- GPU recomendadas: no disponible en la información. Por tamaño, cabría esperar compatibilidad con RTX 3090/4090 (24 GB) en cuantizaciones altas y con GPUs de 8-12 GB en cuantizaciones Q4/Q5.
-- ¿Cabe en GPU de consumo?: probablemente sí en cuantizaciones Q4_K_M o inferiores, pero no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere también despliegue vía endpoints de Hugging Face.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K approx. 4,1 GB; Q3_K_S approx. 4,5 GB; Q3_K_M approx. 4,9 GB; Q3_K_L approx. 5,3 GB; IQ4_XS approx. 5,5 GB; Q4_K_S approx. 5,6 GB; Q4_K_M approx. 5,9 GB; Q5_K_S approx. 6,6 GB; Q5_K_M approx. 6,8 GB; Q6_K approx. 7,7 GB; Q8_0 approx. 9,9 GB; f16 approx. 18,5 GB. Los suplementos mmproj anaden 0,7 GB (Q8_0) o 1,0 GB (f16).
+- GPU recomendadas: para cuantizaciones Q4 y Q5, una RTX 3060 de 12 GB o superior es suficiente; para Q8_0, se recomienda una RTX 4070 Ti o superior con 12-16 GB; para f16, una RTX 4090 (24 GB) o una A100/H100.
+- Cabe en GPU de consumo: si, practicamente todas las cuantizaciones hasta Q8_0 caben en GPUs de consumo con 8-12 GB de VRAM. La version f16 requiere una GPU de gama alta o profesional.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Los ficheros mmproj permiten el uso multimodal en llama.cpp.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparación rigurosa con alternativas de la misma categoría (por ejemplo, otros modelos conversacionales de ~9B). Cualquier comparación sería especulativa.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| PaperAvocado-9B (este) | 9,2 B | no disponible | Text-to-SVG, diagramas academicos | Apache 2.0 | GGUF, safetensors |
+| Qwen2.5-Coder-7B | 7,6 B | 128 K | Codigo general | Apache 2.0 | safetensors, GGUF |
+| DeepSeek-Coder-V2-Lite | 16 B (2,4 B activos, MoE) | 128 K | Codigo general | DeepSeek License | safetensors, GGUF |
+| Llama-3.1-8B | 8 B | 128 K | Proposito general | Llama 3.1 Community | safetensors, GGUF |
+
+La comparativa es orientativa: no se dispone de datos de rendimiento de PaperAvocado-9B frente a estos modelos en tareas de generacion SVG, por lo que la comparacion se limita a parametros, contexto y licencia. PaperAvocado-9B se distingue por su especializacion en SVG, mientras que los alternativos son modelos generalistas o de codigo.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al no haber información sobre datos de entrenamiento ni alineación, no es posible descartar sesgos sistemáticos.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni model card detallada, no hay evidencia sobre la fiabilidad factual del modelo.
-- Limitaciones de contexto e idioma: desconocidas; no consta la ventana de contexto ni los idiomas soportados.
-- Licencia no disponible: esto es un caveat crítico para uso comercial. Sin licencia explícita, no se puede asumir permiso de uso en producción; debe consultarse el repositorio del modelo base (0xMarkQ/PaperAvocado-9B).
-- Artefacto de cuantización: este repositorio no es el modelo original, sino una conversión de terceros; la calidad y fidelidad dependen del proceso de cuantización y del modelo base.
-- Repositorio con 0 descargas y creado en diciembre de 2026: no hay evidencia de uso comunitario ni validación externa.
-- Las cuantizaciones Q2_K y Q3_K_S pueden degradar notablemente la calidad en modelos de este tamaño; se recomienda validar antes de usar en producción.
+- Sesgos conocidos: no se documentan en la informacion disponible; al entrenarse sobre un dataset especifico de SVG, puede reflejar sesgos de estilo o de contenido presentes en dicho dataset.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir SVG sintacticamente invalidos o graficos que no correspondan fielmente a la descripcion; se recomienda validacion automatica del SVG generado.
+- Limitaciones de contexto o idioma: el modelo esta orientado al ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior. La longitud de contexto no se especifica.
+- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial, modificacion y redistribucion con atribucion. No obstante, conviene verificar la licencia del modelo base y del dataset Text2SVG.
+- Caveats para produccion: la version GGUF es una cuantizacion; las cuantizaciones bajas (Q2_K, Q3_K_S) pueden degradar la calidad del SVG generado. Para produccion se recomienda Q4_K_M o superior. No se dispone de informacion sobre latencia ni throughput para dimensionar infraestructura.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/PaperAvocado-9B-GGUF
+- Modelo cuantizado en Hugging Face: https://huggingface.co/mradermacher/PaperAvocado-9B-GGUF
 - Modelo base: https://huggingface.co/0xMarkQ/PaperAvocado-9B
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información disponible.
+- Dataset Text2SVG: https://huggingface.co/datasets/0xMarkQ/Text2SVG
+- Paper de referencia: https://arxiv.org/abs/2612.11037
+- Pagina de resumen de cuantizaciones de mradermacher: https://hf.tst.eu/model#PaperAvocado-9B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,76 +2,95 @@
 
 ## Resumen
 
-Voxelshogi-transformer-s es un modelo transformer de pequeno tamano (5.021.064 parametros) desarrollado por el usuario voxelshogi y publicado en Hugging Face bajo licencia Apache 2.0. El modelo esta orientado a la investigacion en shogi tridimensional (three-dimensional-shogi), una variante del shogi japones jugada en un tablero 3D, y se distribuye en formatos ONNX y safetensors. El repositorio fue creado el 29 de octubre de 2026 y, en el momento de la consulta, no registra descargas ni likes.
+VoxelShogi Transformer-S es un modelo de aprendizaje supervisado desarrollado por VoxelShogi (autor `ayutaz`) para el juego del shogi en tres dimensiones sobre un tablero de 9×9×9. El modelo recibe una representacion del tablero (729 casillas × 43 caracteristicas) y produce dos salidas: una politica de movimiento (scores sobre un espacio de acciones de longitud fija) y una estimacion de valor de la posicion desde el punto de vista del jugador en turno. No es un modelo de lenguaje: es un modelo de dominio especifico para un juego de tablero.
 
-El modelo se presenta como una pieza de investigacion mas que como un modelo de proposito general: no tiene pipeline declarado, no especifica idiomas soportados y su acceso esta restringido (gated), requiriendo aceptar condiciones en Hugging Face antes de la descarga. El entrenamiento se asocia al dataset `voxelshogi/voxelshogi-synthetic-v1`, lo que sugiere un corpus sintetico generado especificamente para esta variante de shogi.
+Arquitectonicamente es un transformer de 6 capas con aproximadamente 5,02 millones de parametros (5.021.064 segun los pesos en safetensors), entrenado mediante imitacion de un motor de busqueda que actua como profesor. Se distribuye en formato ONNX en tres variantes (FP32, FP16 e INT8) para ejecucion en navegador mediante Web Workers, lo que permite jugar contra la IA sin instalacion ni registro. El repositorio ocupa 0,2 GB e incluye tanto pesos safetensors como ONNX.
 
-Por su tamano y su enfoque de dominio especifico, no es comparable a los LLM de proposito general, sino a modelos especializados en juegos de tablero o en tareas de razonamiento estructurado. La informacion publica disponible es muy limitada, por lo que muchos de los apartados de esta ficha se marcan como no disponibles.
+Su relevancia es acotada pero clara: es un ejemplo reproducible de destilacion de un motor de busqueda en un transformer pequeno desplegable en el cliente, con licencia Apache-2.0 y trazabilidad completa (commit del codigo generador, SHA-256 de cada fichero y condiciones de conversion en `manifest.json`). El autor advierte explicitamente de que la capacidad de imitar al profesor no se traduce en fuerza de juego demostrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (según tags; detalles no disponibles) |
+| Arquitectura | Transformer, 6 capas |
 | Parametros totales | 5.021.064 |
-| Parametros activos | no disponible (no es MoE según los datos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye ONNX y safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de 729 casillas × 43 caracteristicas; no es contexto textual) |
+| Tipos de cuantizacion | FP32, FP16 (pesos), INT8 (pesos); operaciones en FP32 en las tres variantes |
+| Idiomas soportados | no disponible (modelo de dominio, sin capacidades linguisticas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors y ONNX (`fp32.onnx`, `fp16.onnx`, `int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion publica solo indica que se trata de un transformer (tag `voxelshogi-transformer-s`) y que se distribuye en safetensors y ONNX. No se detalla el numero de capas, dimensiones ocultas, mecanismo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa. El sufijo "s" sugiere una variante pequena dentro de una posible familia de modelos del mismo autor, pero no hay confirmacion en la informacion disponible.
+El modelo es un transformer de 6 capas y unos 5 millones de parametros que trata la posicion como una rejilla tridimensional de 9×9×9 casillas, cada una descrita por 43 caracteristicas (729 × 43 valores de entrada). La salida es doble: una cabeza de politica que puntua un espacio de acciones de longitud fija y una cabeza de valor que estima la evaluacion de la posicion desde la perspectiva del jugador en turno. La politica requiere aplicar una mascara de movimientos legales generada por un motor de reglas externo antes de seleccionar jugada, tal como se documenta en el `manifest.json` del repositorio.
 
-El entrenamiento se vincula al dataset `voxelshogi/voxelshogi-synthetic-v1`, un conjunto sintetico. No se especifica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Tampoco se documenta el proceso de generacion de los datos sinteticos ni el objetivo exacto de la tarea (prediccion de movimientos, evaluacion de posiciones, etc.).
+El entrenamiento es supervisado por imitacion de un profesor de busqueda sobre el dataset VoxelShogi Synthetic v1 (CC-BY-4.0). Se emplearon 29.884 posiciones de entrenamiento, 3.421 de validacion y 3.589 de test, tras eliminar duplicados; el conjunto de test no se uso ni para entrenar ni para seleccionar el modelo. Se optimizo con AdamW durante 3 epocas, eligiendo el checkpoint por perdida de validacion. No se menciona RLHF, DPO ni ninguna fase de ajuste por refuerzo; el propio autor senala que la mejora de fuerza de juego no se ha verificado.
 
 ## Capacidades
 
-- Procesamiento de representaciones de shogi tridimensional, segun la tematica declarada por el autor.
-- Distribucion en ONNX, lo que permite inferencia en entornos con runtime ONNX (onnxruntime) sin dependencia de PyTorch.
-- Pesos en safetensors para carga segura y eficiente.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio ni tool calling.
-- No se documenta soporte multilingue.
-- No se documenta modo de razonamiento (thinking mode) ni capacidades de agente.
+- Prediccion de politica de movimiento sobre un espacio de acciones fijo para shogi 3D en tablero 9×9×9.
+- Estimacion de valor de posicion (evaluacion desde el punto de vista del jugador en turno), como aproximacion del valor del profesor de busqueda.
+- Inferencia en navegador mediante ONNX Runtime en Web Worker, sin backend ni instalacion.
+- Tres variantes de precision intercambiables con perdida de calidad practicamente nula en la cabeza de politica (ver benchmarks).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No dispone de modo de pensamiento, vision, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Investigacion en shogi tridimensional: el modelo puede emplearse como base para experimentar con representaciones 3D de tableros y evaluar estrategias en esta variante del juego, dado que fue entrenado con un dataset sintetico especifico del dominio.
-- Generacion de datos sinteticos para entrenamiento: al estar vinculado a un dataset sintetico, puede usarse como componente en pipelines de generacion o validacion de posiciones de shogi 3D.
-- Despliegue en entornos ligeros: con 5 millones de parametros y formato ONNX, es viable ejecutarlo en CPU o dispositivos de baja potencia para tareas de inferencia acotadas.
-- Educacion e investigacion academica: util como ejemplo de modelo transformer de dominio especifico para estudiar arquitecturas pequenas aplicadas a juegos de tablero.
-- Prototipado de motores de juego: puede integrarse como modulo de evaluacion en un motor de shogi 3D experimental.
-- Benchmarking de tecnicas de compresion y cuantizacion: su tamano reducido lo hace adecuado para probar flujos de exportacion ONNX y cuantizacion sin grandes requisitos de hardware.
+- Juego contra la IA en navegador: la variante INT8 (5,47 MB) permite descargar el modelo y ejecutar la inferencia en el cliente sin servidor, adecuada para una demo web publica sin registro.
+- Estudio de destilacion de motores de busqueda: el par profesor de busqueda / alumno transformer de 5 M de parametros sirve para medir cuanto de la politica del profesor se retiene en un modelo pequeno (75,6 % de coincidencia Top-1 en test).
+- Comparacion de formatos de despliegue: las tres variantes FP32/FP16/INT8 permiten estudiar el compromiso entre tamano (20,46 / 10,46 / 5,47 MB) y fidelidad de la politica (0,056 puntos de diferencia entre FP32 e INT8).
+- Entorno de ensenanza de ajedrez/shogi 3D: el modelo y su motor de reglas asociado pueden integrarse en materiales didacticos o talleres sobre representacion de tableros y mascaras de legalidad.
+- Referencia reproducible para investigacion: el `manifest.json` con commits y SHA-256 permite replicar el pipeline de entrenamiento y conversion en trabajos sobre juegos de tablero poco comunes.
+- Base para experimentos de autoaprendizaje: al ser un alumno supervisado con evaluacion de valor, puede servir como inicializacion en proyectos que quieran anadir busqueda o refuerzo sobre shogi 3D.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados son la coincidencia con el profesor (Top-1) sobre 3.589 posiciones de test. No es una medida de fuerza de juego.
+
+| Variante | Tamano | Coincidencia con el profesor (Top-1) |
+|---|---:|---:|
+| `fp32.onnx` | 20,46 MB | 75,592 % |
+| `fp16.onnx` | 10,46 MB | 75,592 % |
+| `int8.onnx` | 5,47 MB | 75,536 % |
+
+En evaluacion de partidas, segun la model card: 40 partidas contra una IA aleatoria se cortaron todas a 256 jugadas y 20 partidas contra el motor de busqueda no produjeron ninguna victoria, en las tres variantes. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks equivalentes, ya que el modelo no es linguistico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 (5 millones de parametros); aun menor en FP16 o cuantizacion INT8.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe en CPU sin problema.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de memoria, e incluso en CPU.
-- Opciones de despliegue: onnxruntime (formato ONNX), carga directa de safetensors con PyTorch, y potencialmente llama.cpp u Ollama solo si se convierte a GGUF (no se ofrece ese formato).
-- Latencia y throughput: no disponibles; por el tamano, se espera latencia muy baja en CPU.
+- VRAM estimada: inferior a 1 GB en todas las variantes; el modelo FP32 ocupa 20,46 MB de pesos y el INT8 5,47 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquiera; el caso de uso principal es CPU/navegador mediante ONNX Runtime Web. No se requiere A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, en cualquier modelo (incluidas iGPU), y tambien en CPU y en el navegador.
+- Opciones de despliegue: ONNX Runtime (nativo o Web), con Web Worker en el navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. El autor advierte de que la reduccion de tamano no garantiza menor latencia, ya que FP16 e INT8 solo comprimen pesos y las operaciones se ejecutan en FP32.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la informacion proporcionada modelos comparables de shogi tridimensional con los que establecer una comparacion fiable de parametros, contexto, rendimiento o licencia.
+No se dispone de informacion sobre modelos comparables de shogi 3D en la documentacion proporcionada. Como referencia de categoria (transformers pequenos para juegos de tablero), no se han encontrado datos publicados que permitan una comparacion rigurosa de parametros, contexto o rendimiento.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| VoxelShogi Transformer-S | 5.021.064 | no disponible | Apache-2.0 | Hugging Face + demo web |
+| Alternativas de shogi 3D | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Documentacion muy escasa: sin pipeline, idiomas, contexto ni detalles de entrenamiento, lo que dificulta evaluar su idoneidad para produccion.
-- Dominio muy especifico (shogi 3D): no es un modelo de proposito general y no debe usarse para tareas de NLP convencionales.
-- Riesgo de alucinacion y de comportamiento impredecible fuera de su dominio de entrenamiento.
-- Dataset sintetico: posible sesgo hacia las distribuciones generadas artificialmente, con riesgo de baja generalizacion a partidas reales.
-- Sin datos de benchmarks: no hay evidencia publica de su rendimiento.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el dataset sintetico y posibles restricciones del acceso gated deben revisarse antes de un uso en produccion.
+- Fuerza de juego no demostrada: el autor indica explicitamente que reproducir las jugadas del profesor no equivale a jugar bien, y que no se ha confirmado mejora de nivel.
+- Resultados de partidas pobres: cero victorias en 20 partidas contra el motor de busqueda y todas las partidas contra la IA aleatoria cortadas a 256 jugadas.
+- La evaluacion de valor es una aproximacion del valor de busqueda y no representa una probabilidad de victoria.
+- Requiere un motor de reglas externo que genere la mascara de movimientos legales; sin el, la salida de politica no es utilizable directamente.
+- Modelo de dominio cerrado: no procesa lenguaje natural, no tiene capacidades multilingues ni de codigo, y no admite tool calling ni agentes.
+- Sin datos publicados sobre sesgos, alucinacion o comportamiento fuera de la distribucion del dataset sintetico.
+- Licencia Apache-2.0 permisiva para uso comercial, pero el dataset de entrenamiento es CC-BY-4.0 y exige atribucion a ayutaz / VoxelShogi contributors.
+- Ecosistema minimo: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado; conviene validar el `manifest.json` antes de integrarlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/voxelshogi/voxelshogi-transformer-s
-- Dataset asociado: https://huggingface.co/datasets/voxelshogi/voxelshogi-synthetic-v1 (referenciado en los tags; no verificado)
+- Modelo en Hugging Face: https://huggingface.co/voxelshogi/voxelshogi-transformer-s
+- Especificacion de entrada/salida (`manifest.json`): https://huggingface.co/voxelshogi/voxelshogi-transformer-s/blob/main/manifest.json
+- Licencia: https://huggingface.co/voxelshogi/voxelshogi-transformer-s/blob/main/LICENSE
+- Dataset VoxelShogi Synthetic v1: https://huggingface.co/datasets/voxelshogi/voxelshogi-synthetic-v1/tree/6e7fb29d2469b56a895042fbb089d86e7b4d074f
+- Demo en navegador: https://voxelshogi.yousan-apps.workers.dev
+- Codigo fuente: https://github.com/ayutaz/voxelshogi
+- Documentacion de evaluacion: https://github.com/ayutaz/voxelshogi/blob/main/docs/M6_PORTABLE.md

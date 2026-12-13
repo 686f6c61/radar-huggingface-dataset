@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "Tonykip/parakeet-tdt-0.6b-kalenjin",
+  "slug": "tonykip-parakeet-tdt-0-6b-kalenjin",
+  "author": "Tonykip",
+  "url": "https://huggingface.co/Tonykip/parakeet-tdt-0.6b-kalenjin",
+  "created_at": "2026-06-19T07:41:29.000Z",
+  "updated_at": "2026-12-13T00:17:59.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "kln"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "parakeet_tdt",
+    "feature-extraction",
+    "automatic-speech-recognition",
+    "kalenjin",
+    "kipsigis",
+    "nandi",
+    "low-resource",
+    "african-languages",
+    "parakeet",
+    "fastconformer",
+    "tdt",
+    "fine-tune",
+    "kln",
+    "arxiv:2604.08448",
+    "base_model:nvidia/parakeet-tdt-0.6b-v3",
+    "base_model:finetune:nvidia/parakeet-tdt-0.6b-v3",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 37,
+  "trending_score": 0,
+  "parameters": 619189384,
+  "parameters_human": "619.2M",
+  "storage_bytes": 2476839504,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": "nvidia/parakeet-tdt-0.6b-v3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "KaleBench-ASR (held-out unscripted, n=198)",
+      "metric": "CER (greedy)",
+      "value": 0.2604
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "KaleBench-ASR (held-out unscripted, n=198)",
+      "metric": "WER (greedy)",
+      "value": 0.7563
+    }
+  ],
+  "sources": []
+}

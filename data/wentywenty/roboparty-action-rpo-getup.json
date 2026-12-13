@@ -43,16 +43,5 @@
   "renamed_to": "wentywenty/robopoly-action-rpo-getup",
   "renamed_at": "2026-11-11T08:04:10.746Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "wentywenty/roboparty-action-rpo-wave · Hugging Face",
-      "url": "https://huggingface.co/wentywenty/roboparty-action-rpo-wave",
-      "snippet": "Robotics model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "RoboParty Unveils RP1, a High-Performance Full-Stack Open-Source ...",
-      "url": "https://www.prnewswire.com/news-releases/roboparty-unveils-rp1-a-high-performance-full-stack-open-source-humanoid-robot-at-iros-302897662.html",
-      "snippet": "RP1 builds on RoboParty's broader full-stack open-source roadmap. RoboParty began with RPO, its fully open-source bipedal humanoid robotics project."
-    }
-  ]
+  "sources": []
 }

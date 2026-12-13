@@ -2,104 +2,97 @@
 
 ## Resumen
 
-Kanana-Korean-GroundedQA-3B es un modelo generativo especializado en respuesta fundamentada (grounded QA) en coreano, desarrollado por el usuario independiente orqan137 a partir de Kanana 2 3B Instruct de Kakao. Su tarea es concreta: dado un documento fuente y una pregunta en coreano, devuelve un objeto JSON con `{"answer": "fragmento literal del documento"}` o `{"answer": null}` cuando la respuesta no esta soportada por el texto. El modelo no recupera documentos; la aplicacion debe proporcionarlos.
+Kanana-Korean-GroundedQA-3B es un modelo de generacion de texto especializado en pregunta-respuesta fundamentada (grounded QA) sobre documentos en coreano. Lo publica el autor independiente orqan137 bajo la etiqueta "OR137 Docs", y se construye como un ajuste fino mediante LoRA sobre el modelo base kakaocorp/kanana-2-3b-instruct, desarrollado por Kakao. Su proposito es concreto: dada una pregunta y un pasaje de contexto en coreano, devolver una respuesta estructurada en JSON con el fragmento literal del documento que la sustenta, o abstenerse con `{"answer": null}` cuando la respuesta no esta soportada por el texto.
 
-Tecnicamente es un ajuste LoRA sobre la arquitectura Qwen3 de 3.180 millones de parametros (3B), con 54.001.664 parametros LoRA entrenados en las 32 capas del transformer y posteriormente fusionados en pesos BF16 independientes. Se carga con `AutoModelForCausalLM` estandar, sin codigo de modelo personalizado ni adaptador separado. El presupuesto de secuencia en entrenamiento es de 2.048 tokens y la generacion en evaluacion usa decodificacion greedy con un maximo de 192 tokens nuevos.
+El modelo resuelve un problema clasico en sistemas RAG y de atencion documental: forzar a un LLM a citar evidencia textual en lugar de generar respuestas plausibles pero no verificables. Al restringir la salida a un span literal del contexto, facilita la validacion automatica y reduce el riesgo de alucinacion en pipelines de extraccion de informacion. Es relevante para equipos que construyen asistentes documentales en coreano y necesitan trazabilidad de las respuestas.
 
-Su relevancia reside en el enfoque de contrato estricto: el modelo debe extraer un span literal o abstenerse, lo que lo hace adecuado para pipelines de extraccion de informacion con validacion estructural. La licencia es la Kanana Open License, no estandar, y el modelo es de autoria comunitaria independiente, no oficial de Kakao.
+Tecnicamente es un transformer denso de 3.180.636.672 parametros (unos 3,18 mil millones), con pesos BF16 fusionados tras el entrenamiento LoRA. El presupuesto de secuencia usado en entrenamiento es de 2.048 tokens incluyendo prompt y respuesta, y la evaluacion se realizo con decodificacion greedy y un maximo de 192 tokens nuevos. La licencia es la kanana-open-license, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3 (Qwen3ForCausalLM) con ajuste LoRA fusionado |
+| Arquitectura | Transformer denso (Qwen3ForCausalLM, familia Qwen3) |
 | Parametros totales | 3.180.636.672 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como contexto nativo declarado; presupuesto de entrenamiento de 2.048 tokens (prompt + respuesta); calidad en contexto largo no probada |
-| Tipos de cuantizacion | No disponible (pesos distribuidos en BF16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Coreano (ko) |
-| Licencia | Kanana Open License (license: other, license_name: kanana-open-license) |
-| Formato de pesos | Safetensors (BF16 fusionado), transformers |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible como limite declarado; presupuesto de entrenamiento de 2.048 tokens (prompt + respuesta), calidad en contexto largo no probada |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se listan GGUF ni otras variantes) |
+| Idiomas soportados | coreano (ko) |
+| Licencia | kanana-open-license (license: other) |
+| Formato de pesos | safetensors (BF16 fusionado, sin adaptador separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de kakaocorp/kanana-2-3b-instruct, que internamente usa la arquitectura Qwen3 con 3.180 millones de parametros. Sobre esa base se entreno un adaptador LoRA de 54.001.664 parametros en las 32 capas del transformer, que despues se fusiono en pesos BF16 independientes. El resultado es un checkpoint standalone que se carga con `AutoModelForCausalLM` sin codigo personalizado ni adaptador separado.
+El modelo parte de kakaocorp/kanana-2-3b-instruct, un transformer denso de la familia Qwen3 con unos 3,18 mil millones de parametros. Sobre esa base se entreno un adaptador LoRA de 54.001.664 parametros aplicado a las 32 capas del transformer, que posteriormente se fusiono en pesos BF16 independientes. El resultado se carga con `AutoModelForCausalLM` estandar sin codigo de modelo personalizado ni adaptador separado. La model card indica que se uso la plantilla de chat original sin modo de razonamiento (no-think) y un prompt de evaluacion especifico definido en `tasks.py`.
 
-El entrenamiento se realizo sobre el dataset KLUE (klue/klue), concretamente para la tarea de MRC (Machine Reading Comprehension). Se excluyeron 3.226 filas cuyo documento normalizado tambien aparecia en validacion, y la division de desarrollo se hizo por hash de documento para evitar fuga de datos. El presupuesto de secuencia fue de 2.048 tokens incluyendo prompt y respuesta. La model card menciona un "extended training" con un candidato que no supero todas las comprobaciones de reemplazo predefinidas, por lo que el repositorio conserva los pesos anteriores; los resultados del candidato son experimentales y no corresponden al checkpoint distribuido. No se documenta el uso de RLHF o DPO.
+El entrenamiento se orienta a una tarea unica: extraccion de spans. El dataset de referencia es klue/klue, en concreto la validacion publica de KLUE MRC, y el objetivo es que el modelo emita `{"answer": "span literal"}` o `{"answer": null}`. El presupuesto de secuencia es de 2.048 tokens incluyendo prompt y respuesta, y no se documentan tecnicas de RLHF o DPO especificas mas alla del ajuste supervisado sobre la base instruct. La innovacion principal no es arquitectonica sino de contrato de salida: la generacion se restringe a un span verificable del documento suministrado.
 
 ## Capacidades
 
-- Generacion de texto en coreano con formato JSON estructurado.
-- Respuesta fundamentada (grounded QA): extrae un span literal del documento fuente o se abstiene con `null`.
-- Abstención explicita cuando la respuesta no esta soportada por el documento.
-- Salida JSON con contrato fijo: `{"answer": "..."}` o `{"answer": null}`.
-- Validacion estructural mediante `output_guard.py`, que rechaza claves duplicadas, campos desconocidos, tipos incorrectos, salida sobredimensionada y texto generado que no sea un span literal del documento fuente.
-- No soporta tool calling ni function calling de forma nativa.
-- No se documentan capacidades de agentes ni razonamiento multi-paso.
-- No soporta vision ni audio.
-- Multilingue: solo coreano.
-- No se documenta modo thinking; la plantilla de chat original es no-think.
+- Generacion de respuestas extractivas en coreano a partir de un pasaje y una pregunta.
+- Salida estructurada en JSON con la forma `{"answer": "..."}` o abandono explicito `{"answer": null}`.
+- Abstención controlada cuando la respuesta no esta soportada por el contexto.
+- Extraccion de spans literales del documento fuente, lo que permite validacion automatica.
+- Integracion como herramienta (tool) en agentes y aplicaciones web mediante el paquete `or137` (`Tool`, `tool.schema`, `tool.invoke`, `tool.ainvoke`).
+- Validacion de salida mediante `output_guard.py`, que rechaza claves JSON duplicadas, campos o etiquetas desconocidas, tipos incorrectos, salidas sobredimensionadas y texto generado que no sea un span literal del contexto.
+- No realiza recuperacion: el documento lo aporta la aplicacion; el modelo no busca ni verifica hechos en vivo.
 
 ## Casos de uso
 
-- Extraccion de respuestas en atencion al cliente: dado un FAQ o manual de producto en coreano, el modelo devuelve el fragmento exacto que responde a la consulta del usuario, con abstención si la respuesta no esta en el documento. Adecuado por su contrato JSON y su validacion de span literal.
-- Procesamiento de documentacion legal o administrativa: extraer clausulas o datos concretos de contratos y formularios coreanos, con `output_guard.py` verificando que la respuesta sea un span literal del texto fuente antes de persistirla.
-- Pipelines de RAG (retrieval-augmented generation): el sistema de recuperacion aporta el documento y este modelo se encarga de la fase de extraccion de respuesta con abstención, evitando alucinaciones al limitar la salida a spans del contexto.
-- Validacion de formularios y extraccion de campos: el modelo puede responder preguntas puntuales sobre documentos estructurados (horarios, precios, condiciones) devolviendo el valor literal, integrable en flujos de automatizacion documental.
-- Moderacion de respuestas en sistemas de QA: usar la abstención (`null`) como senal para derivar a un humano cuando el documento no contiene la respuesta, reduciendo respuestas no fundamentadas en produccion.
-- Evaluacion y benchmarking de sistemas de comprension lectora en coreano: el modelo sirve como baseline especializado en KLUE MRC con metricas de EM y F1 reproducibles mediante el stack incluido en el repositorio.
-- Despliegue local sin API: al ser un modelo de 3B en BF16 (repo de 6,4 GB) y cargarse con transformers estandar, puede ejecutarse en entornos locales sin endpoint hospedado ni clave de API.
+- Atencion al cliente sobre base documental: el modelo recibe el pasaje relevante recuperado por el sistema RAG y devuelve la respuesta citando el fragmento exacto, lo que permite mostrar la fuente al usuario y auditar respuestas.
+- Extraccion de datos en formularios y contratos: dado un documento coreano y una pregunta concreta (por ejemplo, una fecha o un horario), devuelve el span literal que la responde o se abstiene si no aparece.
+- Verificacion de respuestas en pipelines de QA: al restringir la salida a spans del contexto, `output_guard.py` puede validar automaticamente que la respuesta existe en el documento, reduciendo la revision manual.
+- Asistentes documentales internos: integrado como tool en un agente, responde preguntas sobre manuales, politicas o normativa en coreano manteniendo trazabilidad de la evidencia.
+- Moderacion de contenido factual: el mecanismo de abandono (`null`) sirve para marcar preguntas no respondibles por la documentacion disponible, derivandolas a un humano.
+- Automatizacion de back-office: extraccion de campos desde correos o tickets en coreano con salida JSON lista para consumir por sistemas posteriores, sin necesidad de postprocesar texto libre.
+- Evaluacion de calidad de recuperacion: al medir cuantas preguntas obtienen un span valido frente a un `null`, se puede diagnosticar si el retriever esta aportando contexto suficiente.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados, `verified: false`):
+Datos declarados por el autor del modelo (no verificados de forma independiente, `verified: false`):
 
-| Metrica | Kanana original | Este modelo | Cambio (pp) |
-|---|---:|---:|---:|
-| KLUE-reference exact match | 51,98 | 79,49 | +27,51 |
-| KLUE-reference character ROUGE-W (generacion JSON) | no disponible en el extracto | 83,4072 | no disponible |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Grounded QA | KLUE MRC public validation (split validation) | Character ROUGE-W (referencia KLUE, generacion JSON) | 83,4072 |
 
-El benchmark se realizo sobre KLUE MRC validation oficial (5.841 ejemplos). Las metricas de EM y F1 se calculan con maximo acuerdo sobre las referencias; una respuesta nula solo coincide con items no respondibles. Son metricas de generacion personalizadas, no el evaluador oficial del leaderboard de KLUE.
+No se han publicado en la informacion disponible otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 6,4 GB solo para pesos, mas overhead de activaciones y KV cache; se recomienda al menos 8-10 GB de VRAM para contexto corto.
-- GPU recomendadas: A100, H100 para despliegue en produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia comoda en BF16.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en BF16 (con cuantizacion adicional podria reducirse, aunque no se documentan variantes cuantizadas).
-- Opciones de despliegue: transformers (`AutoModelForCausalLM`), text-generation-inference (tag `text-generation-inference`), endpoints compatibles. No se documentan variantes GGUF para llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: en torno a 6,4 GB solo para pesos (el tamano del repo es de 6,4 GB), mas memoria para KV cache y overhead del runtime; en la practica se recomienda disponer de 8 GB o mas en BF16.
+- Cuantizacion: no se publican variantes GGUF ni cuantizadas; el despliegue documentado es BF16 con transformers.
+- GPU consumer: con 3,18 mil millones de parametros, el modelo cabe en GPUs consumer de 8-12 GB de VRAM en BF16 (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080); en GPUs de 8 GB puede requerir cuantizacion no oficial o carga en precision reducida.
+- GPU profesionales: A100, H100 o L40S sobradas para inferencia; utiles para alto throughput por batching.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM` (documentado), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; el repo incluye un CLI (`run.py`) y un SDK propio (`or137`). No se documenta soporte oficial de llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor documenta un lock de dependencias para CPU (Linux x86-64, Python 3.12) orientado a inferencia local, pero sin cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kanana-Korean-GroundedQA-3B | 3,18B | 2.048 tokens de entrenamiento | Grounded QA coreano con JSON y abstención | Kanana Open License | Hugging Face |
-| kakaocorp/kanana-2-3b-instruct (base) | 3B | no disponible | Instruccion general en coreano | Kanana Open License | Hugging Face |
-| Qwen3 3B (familia base arquitectonica) | ~3B | no disponible | Generacion general multilingue | Apache 2.0 (segun variante) | Hugging Face |
+| Kanana-Korean-GroundedQA-3B | 3,18 B | entrenamiento 2.048 tokens | QA extractiva coreana con salida JSON y abandono | kanana-open-license | Hugging Face, pesos safetensors BF16 |
+| kakaocorp/kanana-2-3b-instruct (base) | ~3 B | no disponible | instruct general coreano | kanana-open-license | Hugging Face |
+| Otros modelos de grounded QA coreano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El modelo se distingue de su base por la especializacion en extraccion de spans con abstención y salida JSON estricta, a costa de perder generalidad y soporte multilingue. Frente a la familia Qwen3, la comparacion directa no es posible sin datos de benchmarks comunes; no se dispone de resultados comparativos adicionales.
+No se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada; la comparacion se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- Solo soporta coreano; no es util para otros idiomas.
-- Presupuesto de entrenamiento de 2.048 tokens: la calidad en contexto largo no esta probada y puede degradarse con documentos extensos.
-- Riesgo de alucinacion mitigado pero no eliminado: el modelo puede copiar un span literal que sea enganoso o contenga instrucciones maliciosas; un span valido no garantiza correccion semantica.
-- El validador `output_guard.py` comprueba estructura y literalidad, pero no autoriza la ejecucion de herramientas ni garantiza que la respuesta sea adecuada.
-- La licencia Kanana Open License no es estandar; revisar el archivo LICENSE antes de uso comercial.
-- El stack de reproduccion de benchmarks tiene avisos de dependencias upstream conocidos y no es una base de despliegue endurecida; mantener la reproduccion en entorno aislado y no cargar repositorios, codigo Python, pickle o artefactos PT2 no confiables.
-- El candidato de "extended training" no supero todas las comprobaciones de reemplazo; los pesos distribuidos son la version anterior y los resultados del candidato son experimentales.
-- Modelo de autoria comunitaria independiente, no oficial de Kakao; sin likes ni validacion de la comunidad en el momento de la ficha.
-- No se documentan capacidades de tool calling, agentes ni vision.
+- Ambito restringido: solo responde preguntas sobre un pasaje suministrado; no recupera documentos ni verifica hechos en vivo. La recuperacion y las citas son responsabilidad de la aplicacion.
+- Calidad en contexto largo no probada: el entrenamiento uso 2.048 tokens incluyendo prompt y respuesta, por lo que el comportamiento con documentos mas largos es incierto.
+- Riesgo de respuesta no soportada: la propia model card advierte que una coincidencia literal no garantiza correccion; es necesario validar el JSON y comprobar que el texto citado aparece en la fuente.
+- Solo coreano: el modelo esta entrenado y evaluado unicamente en ko; no se garantiza calidad en otros idiomas.
+- Sesgos: no se documentan evaluaciones de sesgo; al derivar de un modelo base coreano puede heredar sesgos de sus datos de entrenamiento.
+- Licencia: kanana-open-license (license: other); es necesario revisar el archivo LICENSE antes de uso comercial, ya que las condiciones no son las de una licencia permisiva estandar.
+- Dependencias de reproduccion: el stack de `requirements.txt` tiene avisos de seguridad conocidos y no es una base de despliegue endurecida; se recomienda entorno aislado y no cargar repositorios, codigo Python, pickle ni artefactos PT2 no confiables.
+- Metrica no verificada: el resultado ROUGE-W de 83,4072 es declarado por el autor y no ha sido verificado de forma independiente.
+- La validacion de salida (`output_guard.py`) es mas estricta que el benchmark historico; las metricas no se reasignan silenciosamente a nuevas dependencias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/orqan137/Kanana-Korean-GroundedQA-3B
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-3b-instruct
+- README en coreano: https://huggingface.co/orqan137/Kanana-Korean-GroundedQA-3B/blob/main/README_KO.md
+- Guia de integracion del SDK: https://huggingface.co/orqan137/Kanana-Korean-GroundedQA-3B/blob/main/sdk/README.md
+- Pagina del autor (todos los modelos OR137): https://huggingface.co/orqan137
 - Dataset KLUE: https://huggingface.co/datasets/klue/klue
-- README en coreano: README_KO.md (en el repositorio)
-- Notas de release: RELEASE_NOTES.md (en el repositorio)
-- Politica de seguridad: SECURITY.md (en el repositorio)
-- Guia de contribucion: CONTRIBUTING.md (en el repositorio)
-- Licencia: LICENSE (en el repositorio)
-- Ejemplos de salida: examples/outputs.json (en el repositorio)
-- Visor interactivo: examples/viewer.html (en el repositorio)

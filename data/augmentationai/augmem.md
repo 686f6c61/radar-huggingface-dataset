@@ -2,106 +2,99 @@
 
 ## Resumen
 
-augmem es un motor de memoria a largo plazo escrito en Rust, pensado para agentes de IA que necesitan recordar información entre sesiones sin depender de servicios en la nube. Lo desarrolla Augmentation AI (2821478 ALBERTA INC.) y se distribuye como un paquete Python (`augmem` en PyPI) más un binario nativo que expone un servidor MCP por stdio. Combina recuperación léxica BM25 con recuperación vectorial local y un almacén cifrado auxiliar llamado `augvault`. La versión publicada es la 0.3.0.
+augmem es un adaptador residual de pequeño tamaño (192,2 KiB) diseñado para complementar el modelo de embeddings `nomic-ai/nomic-embed-text-v1.5` en tareas de recuperación de memoria a largo plazo. Lo desarrolla Augmentation AI (2821478 ALBERTA INC.) y se distribuye como parte del ecosistema augmem, un motor de memoria local escrito en Rust que se publica por separado. El adaptador no es un modelo generativo: es un ajuste fino ligero que modifica las representaciones del encoder base para mejorar la recuperación de recuerdos conversacionales, temporales y de preferencias en contextos de agentes y asistentes.
 
-El artefacto alojado en Hugging Face no es un modelo generativo, sino un adaptador de recuperación de 192,2 KiB (`augmem-basic-v1.safetensors`) que se aplica sobre el encoder `nomic-ai/nomic-embed-text-v1.5`. El adaptador es una cabeza lineal de dos matrices (`head.a` de 32×768 y `head.b` de 768×32) con un factor de escala de 0,5, entrenada en CPU sin coste y con datos sintéticos. Su función es mejorar la precisión de recuperación de memorias conversacionales, temporales y de preferencias en el pipeline de augmem.
+El problema que aborda es la baja precisión de los embeddings genéricos cuando se usan como base de un sistema de memoria persistente: el modelo base acierta el documento relevante en primera posición en el 88,33 % de los casos, mientras que el adaptador eleva esa cifra al 95 % en la evaluación sintética declarada por el autor. El adaptador se entrena únicamente con tripletas contrastivas sintéticas generadas en CPU, sin dependencias de PyTorch ni de runtimes de ML externos, y se valida contra el runtime nativo en Rust del motor augmem.
 
-La relevancia actual del proyecto está en su enfoque *local-first*: memoria persistente para agentes que corre en la máquina del usuario, con licencia AGPL-3.0-or-later y un formato de adaptador abierto y reproducible. Conviene subrayar la separación explícita entre el código abierto y el adaptador propietario que Augmentation AI usa en su plataforma alojada para obtener las cifras de LongMemEval-S.
+La relevancia actual del proyecto reside en su enfoque local-first y en su integración con MCP (Model Context Protocol), que permite conectarlo a clientes de agentes. No obstante, conviene subrayar que el resultado estrella del proyecto (98,0 % en LongMemEval-S) corresponde al sistema alojado completo con un adaptador privado y un lector Claude, no a este adaptador descargable, cuya evaluación propia es la del estudio sintético de 60 consultas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador lineal de dos capas (head.a [32,768], head.b [768,32], scale 0.5) sobre `nomic-embed-text-v1.5`; motor de recuperación híbrido BM25 + vectorial en Rust |
-| Parametros totales | 49.152 parámetros en el adaptador (32×768 + 768×32); el encoder base no se incluye en el repo |
+| Arquitectura | Adaptador residual sobre encoder transformer `nomic-embed-text-v1.5` (cabezas `head.a [32,768]`, `head.b [768,32]`, `head.scale = 0.5`) |
+| Parametros totales | No disponible (el artefacto pesa 196.836 B; el encoder base se distribuye aparte) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del encoder base `nomic-embed-text-v1.5` y de la configuración de recuperación) |
-| Tipos de cuantizacion | No disponible; el adaptador se distribuye en float32 safetensors |
-| Idiomas soportados | Inglés (`en`) |
+| Longitud de contexto | No disponible (heredada del encoder base `nomic-embed-text-v1.5`) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | AGPL-3.0-or-later |
-| Formato de pesos | Safetensors (`adapters/augmem-basic-v1.safetensors`); cliente Python en sdist y wheel (`py3-none-any`, Python >=3.9) |
+| Formato de pesos | Safetensors (`adapters/augmem-basic-v1.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es una transformación lineal de rango bajo que se aplica sobre los embeddings de `nomic-embed-text-v1.5`. Concretamente, proyecta el vector de 768 dimensiones a 32 y de vuelta a 768, escalando el resultado por 0,5 y sumándolo (presumiblemente) al embedding original. Esta estructura es típica de los adaptadores de bajo rango para ajuste de recuperación: introduce pocos parámetros y preserva el espacio semántico del encoder base.
+El adaptador es un módulo residual de dos proyecciones lineales (`head.a` de 32×768 y `head.b` de 768×32) con un factor de escala de 0,5, aplicado sobre las representaciones del encoder `nomic-embed-text-v1.5`. No es un transformer completo ni un modelo generativo: su función es reorientar el espacio de embeddings del encoder base hacia la recuperación de memoria conversacional. El motor augmem, que ejecuta la recuperación, se distribuye de forma independiente y no forma parte de este repositorio.
 
-El entrenamiento se realizó íntegramente en CPU local, sin dependencias de PyTorch ni de otros runtimes de ML, usando exclusivamente el modelo público `nomic-embed-text-v1.5` y tripletas contrastivas 100 % sintéticas de tipo conversacional, temporal y de preferencias (semilla 20261208). La evaluación se verificó de extremo a extremo contra el runtime nativo en Rust `augmem_nomic::Runtime`, con una deriva máxima float32 entre Python y Rust de 9,74e-8. El script `eval/reproduce_basic_adapter_eval.py` permite reproducir la evaluación sin conexión. El motor augmem en sí combina BM25 con búsqueda vectorial y expone herramientas deterministas vía MCP.
+El entrenamiento se realizó íntegramente en CPU local con coste cero, usando exclusivamente el modelo base público y tripletas contrastivas 100 % sintéticas de tipo conversacional, temporal y de preferencias (semilla 20261208), sin dependencias de PyTorch ni de runtimes de ML externos. La validación se hizo a través del runtime nativo en Rust `augmem_nomic::Runtime`, con una deriva máxima float32 entre Python y Rust de 9,74e-8. El autor declara que el adaptador se entrenó sin ajustar sobre el conjunto de evaluación Fresh-267 del estudio LongMemEval-S.
 
 ## Capacidades
 
-- Recuperación de memoria a largo plazo para agentes: indexa y consulta documentos y turnos de conversación con una combinación de BM25 y similitud vectorial.
-- Mejora de la precisión de recuperación sobre `nomic-embed-text-v1.5` mediante el adaptador incluido (+6,67 pp en Recall@1 en la evaluación sintética del autor).
-- Servidor MCP por stdio, lo que permite integrarlo con clientes compatibles con Model Context Protocol.
-- Almacén cifrado auxiliar `augvault` para persistir la memoria de forma segura en local.
-- Herramientas deterministas (*scripted tools*) para operaciones de memoria reproducibles.
-- Cliente Python instalable desde PyPI (`pip install augmem`) y binario nativo para Linux, WSL y macOS, seguro sin privilegios de root.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No es un modelo generativo: no produce texto, no razona, no hace tool calling por sí mismo ni soporta visión o audio. Su función es exclusivamente de extracción de características y recuperación.
+- Extracción de características (feature-extraction) para recuperación de memoria a largo plazo sobre el encoder base.
+- Mejora de la recuperación de recuerdos conversacionales, temporales y de preferencias mediante tripletas contrastivas.
+- Integración con el motor augmem a través de MCP (Model Context Protocol) para clientes de agentes.
+- Ejecución local-first: el adaptador y el motor están pensados para correr en local sin servicios externos.
+- Verificación offline de evidencias mediante scripts incluidos (`verify.py`, `regrade.py`).
+- Proyección determinista en CPU para comprobar pesos y cómputo (`reproduce_basic_adapter_eval.py`).
+- No soporta generación de texto, tool calling, visión ni audio por sí mismo; esas capacidades dependen del lector y del motor externos.
 
 ## Casos de uso
 
-- Memoria persistente para asistentes de código: un agente integrado en el IDE puede recordar decisiones de arquitectura, convenciones del repositorio y preferencias del desarrollador entre sesiones, consultando el almacén local de augmem antes de responder.
-- Atención al cliente con continuidad entre sesiones: el motor recupera el historial relevante de cada usuario (BM25 para términos exactos como números de pedido y vectorial para paráfrasis) y lo inyecta en el contexto del LLM.
-- Agentes de investigación multi-paso: las herramientas deterministas y el servidor MCP permiten que un agente guarde hallazgos intermedios y los recupere en pasos posteriores sin salir de la máquina.
-- Cumplimiento y privacidad en entornos regulados: al ser local-first y con `augvault` cifrado, los datos de memoria no salen del equipo, lo que encaja en despliegues con requisitos de soberanía del dato.
-- Prototipado rápido de sistemas RAG personales: el adaptador incluido sirve como referencia reproducible (script de evaluación offline) para equipos que quieran validar su pipeline de recuperación antes de entrenar su propio adaptador.
-- Evaluación y *benchmarking* de recuperación: el formato de adaptador safetensors y el script de reproducción permiten comparar configuraciones sobre el mismo conjunto sintético de 60 consultas y 180 documentos.
+- Memoria persistente para agentes conversacionales: el adaptador mejora la recuperación de recuerdos previos en un almacén local gestionado por el motor augmem, lo que resulta adecuado para asistentes que necesitan recordar preferencias y contexto entre sesiones.
+- Recuperación aumentada en asistentes de soporte: al elevar el Recall@1 del encoder base del 88,33 % al 95 % en el estudio declarado, reduce la necesidad de reordenar manualmente los documentos recuperados en conversaciones multi-turno.
+- Despliegue local-first en entornos con requisitos de privacidad: al ejecutarse en CPU y sin servicios externos, encaja en escenarios donde los datos no pueden salir de la máquina.
+- Integración con clientes MCP: se arranca como proceso desde un cliente MCP (`--mcp --store memory.store`), lo que permite añadir memoria a largo plazo a herramientas compatibles con el protocolo.
+- Evaluación y auditoría de sistemas de memoria: los scripts de verificación offline permiten comprobar hashes y recuentos de etiquetas guardadas, útil para validar evidencias en pipelines de investigación.
+- Prototipado de sistemas de recuperación sobre `nomic-embed-text-v1.5`: al ser un adaptador de 192 KiB, se puede probar y comparar frente al baseline sin reentrenar el encoder completo.
+- Investigación en recuperación temporal: las tripletas sintéticas incluyen señales temporales, lo que permite experimentar con consultas que dependen de fechas y secuencias de eventos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) sobre la evaluación sintética *Clean-Room Synthetic Disjoint 60-Query / 180-Doc* (semilla 20261208) con `nomic-embed-text-v1.5`:
+Resultados declarados por el autor (no verificados, `verified: false` en el model-index):
 
-| Configuración | Recall@1 | Recall@3 | MRR |
+| Configuracion (60 consultas disjuntas / 180 documentos sobre `nomic-embed-text-v1.5`) | Recall@1 | Recall@3 | MRR |
 |---|---:|---:|---:|
 | Baseline (`nomic-embed-text-v1.5`, sin adaptador) | 88,33 % (53/60) | 100,00 % | 0,9417 |
 | Adaptado (`augmem-basic-v1.safetensors`, 192,2 KiB) | 95,00 % (57/60, +6,67 pp) | 100,00 % | 0,9722 (+0,0306) |
 
-Cifras adicionales de la plataforma alojada (no reproducibles con el adaptador abierto) en LongMemEval-S, 500 preguntas, juez `gpt-4o-2024-08-06`, top-50 candidatos:
-
-| Conjunto | Resultado |
-|---|---:|
-| Conjunto completo (500 preguntas) | 94,60 % (473/500; IC 95 % Wilson 92,26 %–96,26 %) |
-| Split held-out (267 preguntas no usadas en desarrollo) | 91,01 % (243/267) |
-| Split de desarrollo (233 preguntas) | 98,7 % |
-
-Estas cifras de LongMemEval-S corresponden al adaptador propietario de Augmentation AI, no al adaptador abierto incluido en este repositorio.
+Además, el autor declara un resultado de sistema alojado de 98,0 % (490/500) en LongMemEval-S, autodeclarado el 12 de diciembre de 2026, con recuperación y empaquetado de evidencias por parte de Augmentation AI y respuestas de Claude (`claude-opus-5-5`), calificado con el evaluador oficial `evaluate_qa.py` usando `gpt-4o-2024-08-06`. Este resultado corresponde al sistema alojado con un adaptador privado y un lector, no al adaptador descargable. El autor indica además 228/233 en Lab y 262/267 en Fresh, y que el lector anterior obtenía 473/500 (94,6 %).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el adaptador ocupa 192,2 KiB; el encoder base `nomic-embed-text-v1.5` requiere aproximadamente 0,5–1 GB en fp32 y menos de 0,5 GB en cuantizaciones de 8 bits, aunque estas últimas no están documentadas para este adaptador.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para el encoder base; también funciona en CPU, que es el modo en que se entrenó y evaluó el adaptador.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna (RTX 3060 o superior) e incluso en CPU.
-- Opciones de despliegue: binario nativo Rust de augmem (instalador HTTPS para Linux, WSL y macOS), cliente Python `augmem` >=3.9, servidor MCP por stdio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles. El autor solo reporta que la evaluación se ejecuta en CPU a coste cero y que la deriva numérica Python-Rust es de 9,74e-8.
+- VRAM estimada para inferencia: no disponible para el adaptador aislado; depende del encoder base `nomic-embed-text-v1.5` y del motor augmem.
+- GPU recomendadas: no disponible; el entrenamiento y la proyección determinista se ejecutaron en CPU.
+- Cabe en GPU de consumo: no disponible; el adaptador en sí ocupa 192,2 KiB, pero el encoder base y el motor determinan el requisito real.
+- Opciones de despliegue: motor augmem (binario Rust) arrancado desde un cliente MCP con `AUGMEM_NOMIC_ADAPTER` apuntando al safetensors; no se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| augmem-basic-v1 (este) | Adaptador de recuperación sobre nomic-embed-text-v1.5 | 49.152 | No disponible | AGPL-3.0-or-later | Hugging Face, PyPI |
-| nomic-ai/nomic-embed-text-v1.5 | Encoder de texto | 137 M | 8.192 tokens | Apache-2.0 | Hugging Face |
-| Adaptadores LoRA/lineales genéricos para retrieval | Adaptador | Variable | Depende del base | Variable | Hugging Face |
-| Sistemas de memoria para agentes propietarios (p. ej. servicios gestionados de memoria) | Plataforma | No disponible | No disponible | Propietaria | SaaS |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| augmem (adaptador basic) | Adaptador residual sobre encoder | 192,2 KiB (adaptador) | No disponible | Recall@1 95,00 % en eval sintética de 60 consultas | AGPL-3.0-or-later | Hugging Face |
+| `nomic-ai/nomic-embed-text-v1.5` (baseline) | Encoder de embeddings | No disponible en la informacion | No disponible | Recall@1 88,33 % en la misma eval | No disponible en la informacion | Hugging Face |
+| Sistemas de memoria con lector generativo (p. ej. el sistema alojado de augmem) | Pipeline retrieval + LLM | No disponible | No disponible | 98,0 % en LongMemEval-S (autodeclarado) | AGPL-3.0-or-later (proyecto) | Servicio alojado |
 
-La comparación directa con otros adaptadores de recuperación es limitada porque el autor no publica comparaciones frente a alternativas de la misma categoría. Frente al encoder base, la mejora reportada es de +6,67 pp en Recall@1 en el conjunto sintético del autor.
+No se dispone de datos de otros adaptadores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado solo con datos sintéticos y en inglés; su generalización a dominios reales (código, documentación técnica, conversaciones multilingües) no está validada.
-- Los benchmarks del adaptador abierto son de escala pequeña (60 consultas, 180 documentos) y declarados por el autor, no verificados de forma independiente.
-- Las cifras de LongMemEval-S (94,60 % / 91,01 %) corresponden al adaptador propietario de la plataforma alojada y no son reproducibles con este repositorio; no deben atribuirse al adaptador abierto.
-- Riesgo de alucinación y sesgos: al no ser un modelo generativo, no alucina texto, pero hereda los sesgos y limitaciones del encoder `nomic-embed-text-v1.5` y del corpus sintético de entrenamiento.
-- Restricciones de licencia: AGPL-3.0-or-later impone obligaciones de copyleft sobre el software que lo integre en red; para uso comercial propietario es necesario contactar con el autor (`augmentationaiadmin@gmail.com`).
-- El repositorio de Hugging Face tiene un tamaño de 0,0 GB y no incluye el encoder base ni el motor Rust; es necesario descargarlos por separado desde los canales del autor.
-- Dependencia de un instalador propietario vía HTTPS para el binario nativo; conviene auditar el script `install.sh` antes de ejecutarlo en producción.
-- Soporte de idiomas limitado al inglés según la model card.
+- El adaptador no es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-step por sí mismo; requiere el encoder base y el motor augmem.
+- Solo soporta inglés (`en`); no se declaran capacidades multilingües.
+- Los resultados de benchmarks están marcados como no verificados (`verified: false`) y proceden de una evaluación sintética de 60 consultas y 180 documentos, de tamaño reducido.
+- El resultado de 98,0 % en LongMemEval-S corresponde al sistema alojado con un adaptador privado y un lector Claude, no al adaptador descargable; no debe atribuirse a este artefacto.
+- El autor reconoce que se quedó por debajo de su objetivo del 98,8 % y que mantuvo dos problemas de etiquetado conocidos entre los diez fallos.
+- Licencia AGPL-3.0-or-later: impone obligaciones de copyleft para uso en red; el autor ofrece licencias comerciales por contacto (`admin@augmentationai.com`).
+- El motor se distribuye por separado y no está incluido en el repositorio de Hugging Face (tamaño del repo: 0,0 GB).
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un adaptador de recuperación, el riesgo recae en el lector y en los datos almacenados.
+- El repositorio tiene 35 descargas y 0 likes en el momento de la consulta, lo que indica adopción muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AugmentationAI/augmem
+- Repositorio del motor augmem: https://github.com/augmentation-ai/augmem#readme
+- Release v0.3.2 del motor: https://github.com/augmentation-ai/augmem/releases/tag/v0.3.2
+- Benchmarks y evidencias LongMemEval-S: https://github.com/augmentation-ai/augmem/tree/main/bench/longmemeval-s-20261212
+- Ficheros de prueba locales: eval/longmemeval-s-20261212/README.md (dentro del repositorio)
 - Descargas y archivos fuente: https://augmentationai.com/download/
 - Benchmarks y recibos: https://augmentationai.com/benchmarks/
-- Instalador: https://augmentationai.com/download/install.sh
 - Modelo base: https://huggingface.co/nomic-ai/nomic-embed-text-v1.5
-- Benchmark LongMemEval: https://github.com/xiaowu0162/LongMemEval
-- Contacto (licencias comerciales y seguridad): augmentationaiadmin@gmail.com

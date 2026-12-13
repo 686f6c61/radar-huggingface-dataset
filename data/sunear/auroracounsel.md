@@ -2,96 +2,89 @@
 
 ## Resumen
 
-AuroraCounsel es un sistema de asistencia en salud mental en chino publicado por el usuario sunear en Hugging Face. No se distribuye como un modelo único, sino como una arquitectura multiagente con tres componentes: AC-Sense (clasificador de emoción basado en `bert-base-chinese` más una capa MLP), AC-Reflect (modelo consejero que realiza análisis cognitivo profundo cuando detecta emoción negativa) y AC-Guide (modelo principal de diálogo que genera la respuesta). La lógica de intervención se apoya en la Terapia Racional Emotiva Conductual (REBT, Ellis).
+AuroraCounsel es un sistema de asistencia en salud mental en chino que combina un clasificador de sentimiento basado en bert-base-chinese con dos modelos Qwen2 de 7B parámetros organizados en una arquitectura multiagente de enrutamiento dinámico. Lo desarrolla el usuario sunear y se publica en Hugging Face como un repositorio de 29,8 GB que incluye pesos en safetensors, código de servicio (FastAPI en el puerto 6006) e interfaz Gradio. El sistema implementa la terapia racional emotiva conductual (REBT) como lógica de prompting y separa la generación en dos roles: un módulo consejero (AC-Reflect) que razona sobre emociones negativas y un módulo guía (AC-Guide) que produce la respuesta empática final.
 
-El problema que aborda es el enrutado adaptativo del esfuerzo de cómputo en atención psicológica conversacional: el sistema clasifica primero la emoción del usuario y solo activa el razonamiento profundo del módulo consejero ante emociones negativas, respondiendo de forma directa en caso contrario. Incluye una interfaz Gradio con salida en streaming, visualización del proceso de razonamiento y tres modos de ejecución (pensamiento completo, pensamiento adaptativo y salida directa).
+El problema que aborda es el de dar respuestas de acompañamiento psicológico con mayor control estructural que un chatbot monolítico: un clasificador detecta primero el tono emocional y, solo si es negativo, se activa el razonamiento profundo del consejero antes de responder. Esto reduce latencia y coste computacional en turnos positivos, donde el modelo principal contesta directamente. La arquitectura es un transformer decoder-only estándar (Qwen2) sin innovaciones de atención, con enrutamiento a nivel de sistema y no dentro del modelo.
 
-La relevancia es limitada por la escasez de información verificable: el repositorio declara 0 descargas y 2 likes, no especifica licencia, pipeline, idiomas ni arquitectura de los modelos generativos, y no publica benchmarks ni documentación técnica más allá de la model card en chino. El tamaño del repo (29,8 GB) indica pesos considerables, pero el autor no detalla parámetros ni contexto.
+La relevancia actual es limitada y debe interpretarse con cautela: el repositorio no declara licencia, no tiene descargas ni likes, no incluye datos de benchmarks y su model card advierte que es una herramienta auxiliar que no sustituye a un profesional sanitario. Es un proyecto de investigación aplicada más que un modelo listo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema multiagente de tres componentes: AC-Sense (BERT + MLP), AC-Reflect (modelo consejero) y AC-Guide (modelo de diálogo). Arquitectura interna de los dos modelos generativos: no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados sin indicar precisión ni variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible en los metadatos; la model card está redactada en chino y el sistema se presenta para usuarios en chino |
-| Licencia | no disponible (no se declara licencia en el repositorio) |
-| Formato de pesos | `safetensors` (tag del repo); el clasificador de emoción usa `new_mlp.bin` |
-| Componentes publicados | `AuroraCounsel-Sense/`, `AuroraCounsel-Reflect/`, `AuroraCounsel-Guide/` y `chat.py` |
-| Tamaño del repositorio | 29,8 GB |
-| Descargas / likes | 0 / 2 |
-| Fechas | creado 2026-10-19, actualizado 2026-10-19 |
+| Arquitectura | Transformer decoder-only (Qwen2) en dos instancias de 7B + clasificador BERT (bert-base-chinese + MLP) |
+| Parametros totales | Aproximadamente 14B en los dos modelos Qwen2 (2 x 7B) mas el clasificador BERT |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; los pesos publicados son bf16 |
+| Idiomas soportados | No disponible en metadatos; el contenido y los ejemplos de la model card estan en chino |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (router.bin para el clasificador de emociones) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline de enrutado dinámico. AC-Sense recibe el turno del usuario y lo clasifica como emoción negativa o positiva mediante `bert-base-chinese` seguido de una cabeza MLP; la interfaz muestra la etiqueta y la confianza. Si la emoción es negativa, el sistema deriva la consulta a AC-Reflect, que produce un análisis cognitivo estructurado; AC-Guide consume después ese análisis y genera la respuesta final aplicando los principios de REBT. Si la emoción es positiva, AC-Guide responde directamente, reduciendo latencia y coste. El autor describe este esquema como "enrutado dinámico multiagente con razonamiento profundo adaptativo a emociones negativas".
+El sistema se compone de tres módulos con enrutamiento dinámico. AC-Sense es un clasificador de sentimiento binario (negativo/positivo) construido sobre bert-base-chinese con una cabeza MLP, cuyos pesos se guardan en `router.bin`. AC-Reflect es un Qwen2 de 7B que actúa como consejero y genera un razonamiento estructurado sobre la situación emocional del usuario. AC-Guide es otro Qwen2 de 7B que produce la respuesta final siguiendo la lógica de la terapia racional emotiva conductual (REBT), con prompts de sistema predefinidos y sustituibles.
 
-No se dispone de información sobre el entrenamiento de los modelos generativos: no se indican tokens de entrenamiento, composición del dataset, ni si hubo ajuste por RLHF, DPO o SFT. La model card solo menciona "lógica REBT codificada de forma rígida" y "decisión de enrutado multiagente dinámico", sin detallar si esa lógica reside en el prompt de sistema, en reglas del orquestador o en datos de ajuste fino. Tampoco se especifica la innovación técnica de decodificación ni detalles de atención.
+El flujo es: el clasificador etiqueta el turno; si la emoción es negativa se invoca al consejero y su salida se inyecta como contexto de razonamiento en el modelo guía, que emite la respuesta con etiquetas think para exponer el proceso. Si la emoción es positiva, el modelo guía responde directamente. El entrenamiento no está documentado: la model card menciona un dataset de cadenas de pensamiento que no se ha abierto y que solo aparece como ejemplo en el repositorio, y no se especifican número de tokens, composición del corpus ni si hubo RLHF o DPO. La innovación técnica es de orquestación (enrutamiento por emoción y modos de ejecución: pensamiento completo, pensamiento adaptativo y salida directa), no de arquitectura del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a consejo psicológico con tono empático, según la model card.
-- Clasificación binaria de emoción (negativa/positiva) con visualización de la confianza mediante AC-Sense.
-- Razonamiento en dos etapas: análisis cognitivo estructurado (AC-Reflect) seguido de respuesta (AC-Guide).
-- Tres modos de operación conmutables: pensamiento completo, pensamiento adaptativo y salida directa.
-- Salida en streaming con etiquetas de "thinking" que permiten mostrar el proceso de razonamiento por separado.
-- Gestión de conversaciones multiturno con historial, exportación del chat a JSON y limpieza de contexto desde la interfaz.
-- Personalización de prompt de sistema y de temperatura de generación.
-- Detección de escenarios de crisis (autolesión, suicidio) con derivación a atención profesional presencial.
-- Ejecución local: el autor afirma que las conversaciones no se suben a ningún servicio externo.
-- No se documentan capacidades de tool calling, función de agente multi-paso, visión, audio, código o matemáticas.
+- Generación de texto conversacional en chino con estilo empático y estructura propia de la REBT.
+- Clasificación de sentimiento binaria en tiempo real con puntuación de confianza (ejemplo de la model card: etiqueta "negativo" con confianza 0,9631).
+- Razonamiento multi-paso explícito mediante etiquetas think, con el proceso de pensamiento devuelto en el campo `thinking` de la API.
+- Tres modos de operación: pensamiento completo, pensamiento adaptativo (activa el consejero solo con emoción negativa) y salida directa.
+- Gestión de sesiones multi-turno con historial consultable y borrable mediante API (`/session/{session_id}`).
+- Servicio HTTP con FastAPI y documentación interactiva en `/docs`, además de streaming por SSE en `/chat/stream`.
+- Interfaz Gradio con exportación de conversaciones a JSON.
+- Detección de escenarios de crisis (autolesión, ideación suicida) con derivación a ayuda profesional presencial, según la model card.
+- No se documentan capacidades de tool calling, visión, audio ni multilingüismo más allá del chino.
 
 ## Casos de uso
 
-- Triaje emocional en primera línea: AC-Sense clasifica el turno del usuario y decide si requiere análisis profundo; útil para prototipos de chatbots de apoyo emocional donde el coste por turno importa.
-- Diario emocional asistido: registro local de conversaciones con exportación a JSON, aprovechando que el sistema no envía datos a servicios externos.
-- Investigación en intervención basada en REBT: banco de pruebas para comparar respuestas con y sin la etapa de análisis cognitivo intermedio (modo completo frente a modo directo).
-- Formación de estudiantes de psicología: la visualización del proceso de razonamiento y del análisis estructurado permite revisar cómo se construye la reformulación cognitiva.
-- Prototipado de interfaces de salud mental en Gradio: el repositorio incluye `chat.py` con servidor listo, útil para validar UX antes de invertir en infraestructura propia.
-- Detección de riesgo con derivación: los disparadores de crisis permiten construir un flujo que, ante indicios de autolesión, interrumpa el diálogo generativo y muestre recursos de ayuda presencial.
-- Experimentación académica con enrutado multiagente: separación clara de responsabilidades (clasificador, analista, generador) que facilita medir el coste y la calidad de cada etapa por separado.
+- Triaje emocional en primera línea: el endpoint `/sentiment` permite clasificar mensajes entrantes y decidir si requieren intervención reforzada, con una latencia baja al usar solo BERT.
+- Acompañamiento conversacional con razonamiento explícito: en modo pensamiento adaptativo, el sistema solo activa el consejero de 7B ante emociones negativas, lo que ahorra cómputo en turnos neutros o positivos.
+- Prototipado de investigación en psicología computacional: la separación entre módulo de análisis y módulo de respuesta facilita estudiar por separado el razonamiento y la formulación empática.
+- Integración en aplicaciones de bienestar con API REST: el servicio FastAPI en el puerto 6006 con endpoints de sesión e historial se puede conectar a un frontend o a un bot de mensajería.
+- Formación y simulación de entrevistas clínicas: el modo de pensamiento completo expone la cadena de razonamiento REBT, útil como material didáctico supervisado.
+- Demostraciones interactivas con Gradio: la interfaz permite probar modos, temperatura y prompts de sistema sin escribir código, adecuada para validación con usuarios en fases tempranas.
+- Detección de crisis con derivación: el sistema incorpora reglas para redirigir a recursos profesionales cuando detecta riesgo, lo que sirve como capa de seguridad en despliegues de acompañamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni métricas específicas de salud mental (por ejemplo, precisión del clasificador de emoción, tasa de adherencia a REBT o evaluaciones con psicólogos). Tampoco se aportan latencias ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no confirmada por el autor. El repositorio ocupa 29,8 GB e incluye los tres componentes; si los pesos de los modelos generativos están en FP16/BF16, el conjunto requeriría del orden de 30 GB solo para pesos, más caché KV y el clasificador BERT. Cifra orientativa, no verificada.
-- GPU de datacenter: A100 40 GB u 80 GB y H100 son las opciones seguras para ejecutar los tres componentes en precisión nativa.
-- GPU de consumo: una RTX 4090 (24 GB) o RTX 3090 probablemente no basten en FP16 si el total real de pesos se acerca a los 30 GB; sería necesario cuantizar, y el autor no publica variantes cuantizadas.
-- Cuantización: no se ofrecen pesos GGUF, AWQ, GPTQ ni EXL2. Cualquier conversión a 8 o 4 bits tendría que hacerla el usuario, con la pérdida de calidad asociada y sin referencia de evaluación.
-- Despliegue: el repositorio incluye un único punto de entrada, `python chat.py`, que carga los modelos y levanta un servidor Gradio. No hay soporte documentado para vLLM, TGI, llama.cpp ni Ollama; TGI y vLLM requerirían adaptar el orquestador multiagente, ya que el sistema no es un modelo monolítico servible con una sola llamada.
-- Latencia y throughput: no disponibles. El modo adaptativo está pensado para reducir el coste computacional al evitar la etapa de razonamiento profundo en turnos positivos, pero el autor no publica mediciones.
+- VRAM estimada: al menos 32 GB para los pesos en bf16 de los dos modelos de 7B, según indica la propia model card; el clasificador BERT añade una fracción mínima.
+- GPU recomendadas: A100 de 40 u 80 GB, H100, o dos GPU de 24 GB con reparto mediante `device_map="auto"`.
+- No cabe en una GPU de consumo de 24 GB en bf16; requeriría cuantización a 8 o 4 bits (no documentada por el autor) para intentarlo en una RTX 4090, y aun así el margen sería ajustado.
+- Opciones de despliegue: el repositorio incluye FastAPI (`src/api.py`) y Gradio (`src/chat.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El enrutamiento por emoción reduce el coste en turnos positivos al evitar la segunda pasada del consejero.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables sobre modelos comparables en la información proporcionada. La categoría natural sería la de asistentes conversacionales de salud mental open source (a menudo construidos sobre LLM base de 7B a 14B con ajuste fino supervisado y datos de diálogo psicológico), pero sin parámetros, contexto, licencia ni benchmarks publicados por el autor no es posible establecer una comparación cuantitativa honesta.
-
-| Modelo | Parámetros | Contexto | Licencia | Benchmarks públicos | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AuroraCounsel | no disponible | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AuroraCounsel | ~14B (2 x 7B) + BERT | No disponible | Multiagente REBT con clasificador de emociones | No disponible | Hugging Face, 0 descargas |
+| Qwen2-7B-Instruct | 7B | 32K (según versión) | Chat generalista | Apache 2.0 (versión base) | Amplia, con benchmarks publicados |
+| ChatGLM3-6B | 6B | 8K | Chat bilingüe chino-inglés | Model license propia | Amplia, con benchmarks publicados |
+| Baichuan2-7B-Chat | 7B | 4K-8K | Chat en chino | Licencia propia con restricciones | Amplia |
+
+La comparación directa no es posible en rendimiento porque AuroraCounsel no publica evaluaciones; frente a los modelos base, su valor diferencial es la orquestación y el prompting REBT, no la calidad intrínseca del modelo de lenguaje.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks y de evaluación clínica: no hay evidencia publicada sobre calidad de las respuestas, adherencia a REBT ni seguridad.
-- Licencia no declarada: no puede asumirse permiso para uso comercial, modificación o redistribución. Es un bloqueo para cualquier despliegue en producción.
-- Riesgo de alucinación relevante por el dominio: un modelo generativo sin evaluation de seguridad puede emitir consejo psicológico incorrecto o potencialmente dañino, especialmente si el usuario describe sintomatología que no ha sido clasificada como negativa por AC-Sense.
-- Falsos negativos del clasificador: el enrutado depende de un BERT chino más MLP binario; una emoción negativa no detectada provoca que el sistema responda sin la etapa de análisis, degradando la calidad justo en los casos delicados.
-- Sesgo cultural y lingüístico: el sistema está diseñado y redactado para usuarios en chino, con supuestos culturales y de expresión emocional propios de ese contexto; no hay información sobre comportamiento en castellano.
-- Idiomas no declarados: no se puede asumir multilingüismo. El clasificador es específicamente `bert-base-chinese`.
-- Sin información sobre contexto: se desconoce cuántos tokens de historial admite; en conversaciones largas el truncado puede romper la coherencia terapéutica.
-- Dependencia de la "lógica REBT codificada de forma rígida": si esa lógica está implementada como reglas o prompt fijo, el sistema puede resultar repetitivo o incapaz de manejar casos que se salgan del guion.
-- Validación social mínima: 0 descargas y 2 likes, sin paper, sin repositorio de código independiente ni demo pública. La model card es una guía de instalación, no documentación técnica.
-- Trazabilidad de metadatos: las fechas registradas (creación y actualización en 2026-10-19) no permiten establecer el histórico real de desarrollo.
-- Advertencia del propio autor: la herramienta es un apoyo y no sustituye a un profesional sanitario; cualquier uso real debe incorporar supervisión clínica y protocolos de derivación.
-- La búsqueda web asociada a este modelo devolvió únicamente resultados no relacionados (contenido para adultos), por lo que no se ha podido localizar documentación adicional, paper ni repositorio.
+- No declara licencia, lo que impide determinar si el uso comercial está permitido; debe tratarse como no apto para producción hasta aclararlo.
+- No hay benchmarks ni evaluación clínica publicada; el rendimiento real en tareas de salud mental es desconocido.
+- Riesgo de alucinación relevante en un dominio sensible: respuestas plausibles pero incorrectas en materia psicológica pueden causar daño.
+- El sistema está orientado al chino; no se documenta soporte multilingüe ni calidad en castellano.
+- La model card advierte explícitamente que no sustituye a un profesional sanitario y que los casos de crisis deben derivarse a atención presencial.
+- El dataset de cadenas de pensamiento no está abierto, lo que impide auditar la composición de los datos de entrenamiento y sus posibles sesgos.
+- El repositorio tiene cero descargas y cero likes, sin validación comunitaria; es un proyecto incipiente.
+- Requiere al menos 32 GB de VRAM en bf16, lo que limita su despliegue a hardware de centro de datos o a configuraciones multi-GPU.
+- La privacidad se declara como local (sin subida de datos), pero el servicio HTTP expuesto en 0.0.0.0 no documenta autenticación ni cifrado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sunear/AuroraCounsel
-- No se han encontrado papers, blogs técnicos, repositorios de código ni demos en la búsqueda web realizada; los resultados obtenidos no guardan relación con el modelo.
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

@@ -37,12 +37,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",
-  "storage_bytes": 15271662336,
-  "storage_human": "15.3 GB",
+  "storage_bytes": 15231271768,
+  "storage_human": "15.2 GB",
   "context_length": null,
   "base_model": "Dream-org/Dream-Coder-v0-Instruct-7B",
   "formats": [

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ooguz/ozgur-v0",
+  "slug": "ooguz-ozgur-v0",
+  "author": "ooguz",
+  "url": "https://huggingface.co/ooguz/ozgur-v0",
+  "created_at": "2026-12-13T00:44:31.000Z",
+  "updated_at": "2026-12-13T00:44:44.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "turkish",
+    "from-scratch",
+    "reproducible",
+    "open-source-ai",
+    "gpt",
+    "text-generation",
+    "tr",
+    "dataset:ooguz/ozgur-yz-veri",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10844160,
+  "parameters_human": "10.8M",
+  "storage_bytes": 43383536,
+  "storage_human": "43 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

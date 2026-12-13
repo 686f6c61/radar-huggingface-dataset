@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Kotonoha-IME/Kotonoha",
+  "slug": "kotonoha-ime-kotonoha",
+  "author": "Kotonoha-IME",
+  "url": "https://huggingface.co/Kotonoha-IME/Kotonoha",
+  "created_at": "2026-12-12T21:18:48.000Z",
+  "updated_at": "2026-12-12T21:18:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "kkc",
+    "ime",
+    "quantized",
+    "ja",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15428939,
+  "storage_human": "15 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Kotonoha Katsura | School Days Wiki | Fandom",
+      "url": "https://overflow.fandom.com/wiki/Kotonoha_Katsura",
+      "snippet": "Kotonoha Katsura (桂 言葉, Katsura Kotonoha) is one of the two main heroines of School Days and a secondary character in …"
+    },
+    {
+      "title": "Kotonoha Katsura/Manga | School Days Wiki | Fandom",
+      "url": "https://overflow.fandom.com/wiki/Kotonoha_Katsura/Manga",
+      "snippet": "Kotonoha Katsura is the main character of the School Days Manga. She was the target of Makoto's affection and eventually started …"
+    },
+    {
+      "title": "Kotonoha Akane & Aoi | Vocal Synthesizer Wiki - Fandom",
+      "url": "https://vocalsynth.fandom.com/wiki/Kotonoha_Akane_%26_Aoi",
+      "snippet": "Kotonoha Akane & Aoi (琴(こと)葉(のは) 茜(あかね) ・ 葵(あおい)) are a pair of vocal synth characters developed by AI, Inc.. They have been released as ..."
+    },
+    {
+      "title": "Kotonoha - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Kotonoha",
+      "snippet": "This disambiguation page lists articles associated with the title Kotonoha. If an internal link incorrectly led you here, you may wish to …"
+    },
+    {
+      "title": "Kotonoha Akane/Aoi - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Kotonoha_Akane/Aoi",
+      "snippet": "Kotonoha Akane & Aoi are a pair of Japanese VOICEROID+ voicebanks released 25 April 2014. They were produced by AI, Inc. using AITalk [ja] and distributed ..."
+    }
+  ]
+}

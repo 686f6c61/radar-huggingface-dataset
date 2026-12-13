@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Startseite | Drachenblut2",
-      "url": "https://db2.opogame.com/",
-      "snippet": "Drachenblut 2 ist ein Spiel, das RPG und RTS kombiniert. Man kann darin schöne Grafik und vielfältige Gameplays genießen. Komm …"
-    },
-    {
-      "title": "Startseite | Drachenblut2 - Opogame",
-      "url": "https://db2.opogame.com/index?page=1",
-      "snippet": "Drachenblut 2 ist ein Spiel, das RPG und RTS kombiniert. Man kann darin schöne Grafik und vielfältige Gameplays genießen. Komm …"
-    },
-    {
-      "title": "Benutzerkonto | Drachenblut2",
-      "url": "https://db2.opogame.com/user/",
-      "snippet": "Drachenblut 2 ist ein Spiel, das RPG und RTS kombiniert. Man kann darin schöne Grafik und vielfältige Gameplays genießen. Komm …"
-    },
-    {
-      "title": "Drachenblut 2 - CreaGames",
-      "url": "https://www.creagames.com/de/game/dk2?popup=login",
-      "snippet": "Bilden Sie den besten Team und führen es zum Sieg. — PVP und PVE Aktivitäten: Dungeons, Arenas, Farm Zonen, Cross Server …"
-    },
-    {
-      "title": "Drachenblut 2 - mail-portal.creagames.ru",
-      "url": "https://mail-portal.creagames.ru/de/game/dk2?popup=login&redirect_url=%2Fde%2Fgame%2Fdk2%2Fauto",
-      "snippet": "Beschreibung Drachenblut 2 ist die unikale Hybride von RPG und RTS Genres. Die Welt ist in Gefahr. Elfen, Dwarven und Menschen …"
-    }
-  ]
+  "sources": []
 }

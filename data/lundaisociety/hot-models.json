@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LundAISociety (Lund AI Society) - Hugging Face",
-      "url": "https://huggingface.co/LundAISociety",
-      "snippet": "Org profile for Lund AI Society on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "Lund AI Society",
-      "url": "https://lundaisociety.com/",
-      "snippet": "Student-run nonprofit in Lund. Hackathons, a Fellowship building open-source AI for nonprofits, and thesis projects with LTH researchers."
-    }
-  ]
+  "sources": []
 }

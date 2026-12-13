@@ -2,112 +2,112 @@
 
 ## Resumen
 
-Inkling-2-Mini-QWP-Mixed-Fast es un paquete de pesos cuantizados del modelo multimodal `thinkingmachines/Inkling-2-Mini`, publicado por el usuario `qwegnai` para su uso exclusivo con el motor de inferencia Qwegn, un runtime escrito en Swift 6.2 y Metal 4 orientado a Apple Silicon. No se trata de un modelo nuevo, sino de una redistribucion empaquetada en el contenedor propietario `QWP1` que aplica cuantizacion vectorial esferica de Hadamard (SHVQ, descrita en `arXiv:2611.09501`) sobre el modelo base de 26.390 millones de parametros.
+Inkling-2-Mini-QWP-Mixed-Fast es un pack de pesos cuantizados del modelo multimodal Inkling-2-Mini de Thinking Machines, empaquetado por el usuario qwegnai para su uso exclusivo con el motor de inferencia Qwegn, un runtime escrito en Swift 6.2 y Metal 4 para Apple Silicon. No se trata de un modelo nuevo, sino de una distribucion optimizada del modelo base (26.390 millones de parametros) mediante la tecnica Spherical Hadamard Vector Quantization (SHVQ, arXiv:2611.09501), que reduce el peso total del pack a unos 10,20 GiB.
 
-El modelo base emplea una arquitectura `inkling2_loop` de tipo transformer con capas repetidas (looped transformer) y mezcla de expertos: 24 capas fisicas que recorren el bloque `[6..<18]` tres veces, lo que da 48 visitas efectivas de capa, con 128 expertos enrutados y 8 activos por token. Incluye ademas una torre de vision de 23 capas y una ventana de contexto nativa de 1.048.576 tokens, con atencion dispersa latente (LSA) y decodificacion especulativa mediante un drafter DSpark de 3 capas.
+El modelo base emplea una arquitectura denominada `inkling2_loop`: un transformer con capas fisicas que se recorren en bucle (24 capas fisicas que producen 48 visitas efectivas), mezcla de expertos enrutados (128 expertos, 8 activos por token), atencion dispersa latente (LSA) y una torre de vision de 23 capas. Soporta un contexto nativo de 1.048.576 tokens y un modo de decodificacion especulativa propio del motor (DSpark, DFlash 2).
 
-La relevancia de este paquete es fundamentalmente practica: reduce el peso total a 10,20 GiB (frente a los 15,15 GiB de la variante `Mixed` sin perdida) y disminuye el trafico de pesos activos por token a 2,089 GB/tok, un factor de 2,65x respecto a MXFP8/NVFP4. El coste es que solo carga en Qwegn v0.33.0 o superior y no es compatible con safetensors, GGUF ni MLX, lo que limita enormemente su portabilidad.
+La relevancia de este pack radica en que demuestra la viabilidad de ejecutar un modelo MoE multimodal de 26.000 millones de parametros en un unico Mac con memoria unificada de 128 GB, con velocidades de prefill superiores a 3.000 tokens por segundo y decodificacion de entre 70 y 155 tokens por segundo segun el modo. Es, por tanto, una pieza de interes para quienes trabajan con inferencia local en Apple Silicon, aunque su utilidad queda restringida al ecosistema Qwegn.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `inkling2_loop`: transformer con capas repetidas (looped) y MoE; 24 capas fisicas, 48 visitas efectivas; 2304 de hidden; 24Q / 8KV (head_dim 128); Sink+RelBias (4 full + 20 SWA-1024); AttnRes-6; SConv-4; torre de vision de 23 capas y 1024-d; drafter DSpark de 3 capas (Markov/Tree MTP) |
+| Arquitectura | `inkling2_loop`: transformer con bucle de capas, MoE, atencion dispersa latente (LSA), torre de vision de 23 capas |
 | Parametros totales | 26.388.641.280 (26,39 B) en 1.115 tensores, mas 317,90 M del drafter DSpark |
-| Parametros activos | 8 de 128 expertos enrutados por token (intermediate_size = 1152) |
-| Longitud de contexto | 1.048.576 tokens (1M) nativos; KV del drafter DSpark limitado a 16K |
-| Tipos de cuantizacion | SHVQ4_G32 en trunk/coda/head; SHVQ2_G64, SHVQ3_G64 y SHVQ4_G64 en MoE enrutado; BF16/F32 en algunas capas; KV cache en q4 |
+| Parametros activos | 8 de 128 expertos enrutados por token (intermediate_size 1152) |
+| Longitud de contexto | 1.048.576 tokens (1M) nativo; KV de DSpark limitada a 16K |
+| Tipos de cuantizacion | SHVQ4_G32 (tronco, coda y cabeza), SHVQ2_G64 / SHVQ3_G64 / SHVQ4_G64 (MoE enrutado), BF16 / F32 en algunas capas; KV en q4 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | QWP1 (`model.qwp`, `dspark.qwp`, `model.qlsa`); no es safetensors, GGUF ni MLX |
-| Tamano del paquete | 9,94 GiB (`model.qwp`, 10.670.358.889 bytes) + 247,4 MiB (`dspark.qwp`) + 6,0 MiB (`model.qlsa`); 10,20 GiB totales |
-| Vocabulario | BPE con `ignore_merges`, 201.024 entradas (200.058 sin padding) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base combina dos ideas poco habituales. Por un lado, un transformer con capas repetidas: solo hay 24 capas fisicas, pero el bloque central `[6..<18]` se recorre tres veces, dando 48 visitas efectivas (4 de trunk, 12x3 de loop y 4 de coda). Por otro, mezcla de expertos con 128 expertos enrutados y 8 activos por token, con `intermediate_size` de 1152. La atencion usa 24 cabezas de consulta y 8 de clave/valor con `head_dim` de 128, combinando 4 capas de atencion completa con 20 de ventana deslizante de 1024 tokens, mas mecanismos Sink+RelBias, AttnRes-6 y SConv-4. El modelo es multimodal: incorpora una torre de vision de 23 capas y dimension 1024.
+El modelo base Inkling-2-Mini se articula en torno a la arquitectura `inkling2_loop`, con 24 capas fisicas que recorren en bucle el tramo [6..<18] tres veces, dando lugar a 48 visitas efectivas de capa (4 de tronco, 12x3 en bucle y 4 de coda). La dimension oculta es 2304, con atencion de 24 cabezas de consulta y 8 de clave/valor (head_dim 128), mecanismo Sink+RelBias con 4 capas de atencion completa y 20 de ventana deslizante de 1024 tokens, mas AttnRes-6 y SConv-4. La mezcla de expertos consta de 128 expertos enrutados con 8 activos por token e intermediate_size de 1152. Incorpora una torre de vision de 23 capas y 1024 dimensiones, y un vocabulario BPE con ignore_merges de 201.024 entradas (200.058 sin padding).
 
-El paquete anade sobre el modelo base una cuantizacion SHVQ (Spherical Hadamard Vector Quantization) con bloques de 32 y 64 elementos y precisiones mixtas de 2, 3 y 4 bits segun la parte de la red, mas un drafter DSpark de 3 capas para decodificacion especulativa con arbol Markov. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original; la model card del paquete cuantizado no los detalla.
+Sobre el entrenamiento del modelo base no se dispone de datos en la informacion proporcionada (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si documenta la model card es el proceso de cuantizacion: SHVQ (Spherical Hadamard Vector Quantization) agrupa los pesos en bloques de 32 o 64 elementos y los proyecta sobre una base Hadamard esferica antes de cuantizar, lo que permite reducir el trafico activo de pesos por token a 2,089 GB/tok frente a los 5,544 GB/tok de MXFP8/NVFP4 (una mejora de 2,65x). El pack incorpora ademas un drafter DSpark de 3 capas basado en Markov/Tree MTP para decodificacion especulativa sin perdida.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con contexto de hasta 1M tokens.
-- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`, torre de vision de 23 capas).
-- Generacion de codigo: la model card reporta 75/100 en Code-100, 44/50 en HumanEval y 31/50 en MBPP.
-- Razonamiento multi-hop sobre contextos largos: recuperacion de aguja multi-salto con 12/12 aciertos entre 8K y 1M tokens.
-- Decodificacion especulativa integrada mediante DSpark (d=3), con modo sin perdida declarado por el autor.
-- Atencion dispersa latente (LSA) con ventana adaptativa k=2K a 16K para contextos rellenados.
-- Servicio concurrente mediante `QWServer` con batching por wavefront (B=3, B=4).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible.
+- Generacion de texto conversacional multi-turno con contexto de hasta 1M tokens.
+- Razonamiento de multiples pasos y modo de decodificacion especulativa (DSpark, DFlash 2) para acelerar la generacion.
+- Generacion de codigo: la model card reporta 9/10 en Code-10, 75/100 en Code-100 (44/50 HumanEval, 31/50 MBPP) y resultados EvalPlus de 76,8 %/73,8 % en HumanEval y 84,4 %/71,4 % en MBPP.
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text) gracias a la torre de vision de 23 capas.
+- Recuperacion de informacion en contexto largo (multi-hop needle recall 3/3, 12/12, entre 8K y 1M tokens).
+- Soporte de tool calling y function calling: la model card menciona conformidad de API del 100 % (292/292, 211/211 en v0.49.0) y 8/8 en pruebas agenticas v0.6.18.
+- Capacidades de agente y razonamiento multi-paso, con modos CLI `code` y `reason`.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de repositorios completos en local: con 1M tokens de contexto nativo y atencion LSA, el modelo puede ingerir arboles de codigo extensos y responder preguntas cruzadas entre ficheros sin trocear el contexto, todo sobre memoria unificada de un Mac de 128 GB.
-- Asistencia de programacion en estacion de trabajo Apple Silicon: el paquete cabe residente al 100% en 11,10 GiB planificados a 8K, con decodificacion de 86,18 tok/s en modo `code256` con `--moe-spec-budget 12`, adecuado para autocompletado interactivo en el editor.
-- Procesamiento de documentos largos con imagenes: al ser `image-text-to-text`, permite extraer y razonar sobre figuras, tablas escaneadas y texto en un mismo flujo, util para auditoria documental o analisis de informes tecnicos.
-- Servicio HTTP interno multiusuario: `QWServer` con batching por wavefront alcanza 100,56 tok/s con B=4 peticiones concurrentes, suficiente para un equipo pequeno que consulte el modelo a traves de una API interna.
-- Recuperacion de informacion sobre corpus masivos: la recall multi-hop del 100% entre 8K y 1M tokens lo hace apto para preguntas que requieren cruzar varios pasajes dispersos en un corpus largo.
-- Evaluacion de tecnicas de cuantizacion: el paquete sirve como referencia reproducible de SHVQ mixto frente a la variante `Mixed` sin perdida (15,15 GiB) y frente a `MLX-4-8bit`, para medir el impacto de la cuantizacion en calidad y velocidad.
-- Prototipado de agentes con contexto largo en hardware de consumo: al no requerir GPU dedicada, permite experimentar con flujos de razonamiento extendido en un unico equipo de sobremesa.
+- Asistencia de codigo en local sobre Mac: el modelo puede integrarse en un flujo de trabajo de edicion de codigo asistida en Apple Silicon, con decodificacion de 84,8 tok/s en modo CLI `code` y soporte de tool calling para invocar herramientas del entorno de desarrollo.
+- Analisis de repositorios completos: gracias a su ventana de 1M tokens y a la atencion dispersa latente, permite cargar grandes bases de codigo o documentacion y responder preguntas sobre ellas sin trocear el contexto.
+- Procesamiento de documentos con imagenes: al ser multimodal, puede extraer informacion de capturas, diagramas o PDF escaneados y combinarla con texto en una misma conversacion.
+- Servidor de inferencia concurrente: con QWServer y batching wavefront (B=3, B=4) alcanza 77,36 y 100,56 tok/s respectivamente, lo que lo hace apto para dar servicio a varios usuarios simultaneos en un unico equipo.
+- Agente autonomo con memoria de largo plazo: la recuperacion multi-hop en 1M tokens y la conformidad agentica permiten construir agentes que mantienen el hilo de tareas extensas sin perder informacion.
+- Analisis de conversaciones o registros extensos: con 1M de contexto y cache de prefijo exacto (49 ms en repeticion caliente), resulta adecuado para auditar transcripciones largas o registros de sistema.
+- Prototipado de asistentes multimodales en investigacion: al ser un pack Apache 2.0 ejecutable en un solo Mac de 128 GB, sirve para experimentar con modelos MoE multimodales sin infraestructura de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Medidos por el autor en un Apple M5 Max (18 nucleos de CPU, GPU Apple10 NAX de 40 nucleos, 128 GB de memoria unificada, 585 GB/s de DRAM) con `--kv-mode q4 --temperature 0`.
+Los datos disponibles son mediciones del motor Qwegn sobre un Apple M5 Max (18 nucleos de CPU, GPU Apple10 NAX de 40 nucleos, 128 GB de memoria unificada, 585 GB/s de DRAM) con `--kv-mode q4 --temperature 0 --no-profile`.
 
 | Metrica | Resultado |
 |---|---|
-| Prefill NAX a 2K / 8K / 16K / 32K / 128K | 3.507,4 / 3.637,9 / 3.430,3 / 3.217,9 / 3.200,0 tok/s |
-| Decodificacion serial (d=0) | 72,68–73,18 tok/s |
-| Decodificacion DSpark d=3 (2K / code256 / pico) | 60,34 / 76,38 / 99,89 tok/s |
-| MoE-Spec `--moe-spec-budget 12` (code256 / 2K / 16K) | 86,18 / 63,31 / 96,55 tok/s |
+| Prefill NAX (2K / 8K / 16K / 32K / 128K) | 3.507,4 / 3.637,9 / 3.430,3 / 3.217,9 / 3.200,0 tok/s |
+| Decodificacion DFlash 2 (predicha) | 154,9 tok/s (7,68 tok/paso) |
+| Decodificacion DFlash 2 en QWServer T=1.0 | 171,4 tok/s |
+| Decodificacion CLI `code` greedy | 90,7 tok/s |
+| Decodificacion CLI `reason` | 136,33 tok/s |
+| Decodificacion serie d=0 | 72,68-73,18 tok/s |
+| DSpark d=3 pico | 99,89 tok/s |
+| DSpark d=3 code256 | 76,38 tok/s |
+| MoE-Spec (budget 12) code256 / 16K | 86,18 / 96,55 tok/s |
 | Batching concurrente B=3 / B=4 | 77,36 / 100,56 tok/s |
-| LSA con contexto rellenado 8K / 256K / 512K / 1M | 3.164,8 / 2.338,6 / 2.298,4 / 2.016,5 tok/s (prefill); 55,73 / 43,40 / 42,32 / 33,92 tok/s (decode) |
-| DSpark d=3 sin perdida 8K / 32K / 128K / 256K / 512K | 84,32 / 78,92 / 64,84 / 60,21 / 54,96 tok/s |
-| Baseline denso sin LSA 256K / 512K / 1M | 1.495,2 / 936,8 / 539,3 tok/s (prefill); 23,43 / 13,38 / 7,52 tok/s (decode) |
-| Code-100 | 75/100 (HumanEval 44/50, MBPP 31/50) |
-| EvalPlus HumanEval / MBPP | 76,8% / 73,8%+ y 84,4% / 71,4%+ |
-| Recuperacion multi-hop | 12/12 (100%) entre 8K y 1M |
-| Conformidad de API | 292/292 (100%) |
+| Contexto lleno 8K / 256K / 512K / 1M (prefill/decode) | 3.164,8/55,73 · 2.338,6/43,40 · 2.298,4/42,32 · 2.016,5/33,92 tok/s |
+| Cache de prefijo caliente | 49 ms (frente a 490 ms en frio) |
+| Code-10 / Code-100 | 9/10 · 75/100 |
+| EvalPlus HumanEval / MBPP | 76,8 %/73,8 %+ · 84,4 %/71,4 %+ |
+| Recuperacion multi-hop needle | 3/3 (12/12) entre 8K y 1M |
 
-No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, MMLU-Pro) en la informacion disponible.
+No se han publicado resultados de benchmarks del modelo base en la informacion disponible; las cifras anteriores corresponden al pack cuantizado ejecutado en Qwegn.
 
 ## Requisitos de hardware
 
-- Plataforma exclusiva: Apple Silicon con Metal 4 y macOS 26.2 o superior; el motor Qwegn es Swift 6.2 y no existe version para CUDA, ROCm ni CPU x86.
-- Memoria unificada: 11,10 GiB planificados a 8K de contexto y 21,77 GiB de RSS con contexto rellenado a 1M; un Mac de 128 GB mantiene el paquete residente al 100% con cero asignaciones en regimen estable.
-- GPU recomendadas: el autor mide sobre un M5 Max con GPU de 40 nucleos; no se han publicado cifras para M1, M2, M3 o M4, por lo que el rendimiento en esos chips es no disponible.
-- No cabe en GPU de consumo NVIDIA ni AMD: el formato QWP1 solo lo carga Qwegn.
-- Opciones de despliegue: Qwegn v0.33.0 o superior (recomendado v0.42.0+), con `QWServer` para servicio HTTP. No es compatible con vLLM, llama.cpp, Ollama, TGI ni MLX.
-- Latencia: 29 ms de p50 en contexto rellenado a 1M y 8,60 minutos de TTFT en ese mismo escenario; 49 ms de warm prefix cache en repeticion exacta frente a 490 ms en frio.
-- Throughput: entre 33,92 y 99,89 tok/s en decodificacion segun contexto y configuracion; hasta 3.637,9 tok/s de prefill a 8K.
+- VRAM/memoria unificada: el pack ocupa 10,20 GiB en disco (9,94 GiB `model.qwp` + 247,4 MiB `dspark.qwp` + 6,0 MiB `model.qlsa`); en ejecucion, 11,10 GiB planificados a 8K y 21,77 GiB de RSS a 1M con contexto lleno.
+- GPU recomendadas: Apple Silicon con Metal 4; las mediciones se hicieron en un M5 Max de 40 nucleos. No hay soporte para GPU NVIDIA o AMD en este runtime.
+- Memoria del sistema: se recomienda un Mac con 128 GB de memoria unificada para explotar el contexto de 1M; con contextos menores y 64 GB podria ser viable, aunque no esta confirmado en la informacion disponible.
+- No cabe en GPUs de consumo tipo RTX 4090, ya que el runtime Qwegn solo funciona en Apple Silicon.
+- Opciones de despliegue: exclusivamente el motor Qwegn (v0.33.0+, recomendado v0.49.0+), con CLI y QWServer para HTTP. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de hasta 3.637,9 tok/s a 8K; decodificacion entre 72 y 171 tok/s segun modo; cache de prefijo caliente de 49 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano del paquete | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Inkling-2-Mini-QWP-Mixed-Fast (este) | 26,39 B + 317,9 M drafter | 1M | 10,20 GiB | Apache 2.0 | QWP1 | SHVQ mixto, DSpark d=3, maxima velocidad |
-| qwegnai/Inkling-2-Mini-QWP-Mixed | 26,39 B + drafter | 1M | 15,15 GiB | Apache 2.0 | QWP1 | Trunk SHVQ4_G32 + MoE NVFP4 sin perdida; 0,013170 KL medio, 97,92% Top-1, 13/13 HumanEval |
-| Inkling-2-Mini-MLX-4-8bit | 26,39 B | 1M | no disponible | Apache 2.0 (presumible, no confirmado) | MLX | Referencia de paridad: 12/12 en recuperacion entre 256K y 1M |
-| thinkingmachines/Inkling-2-Mini (base) | 26,39 B | 1M | no disponible | Apache 2.0 | safetensors (presumible) | Modelo original sin cuantizar; sin cifras de rendimiento en la informacion disponible |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+|---|---|---|---|---|---|
+| qwegnai/Inkling-2-Mini-QWP-Mixed-Fast | 26,39 B | 1M | QWP1 / Qwegn | Apache 2.0 | Pack SHVQ4 + SHVQ2/3 + DSpark, 10,20 GiB |
+| qwegnai/Inkling-2-Mini-QWP-Mixed | 26,39 B | 1M | QWP1 / Qwegn | Apache 2.0 | 15,15 GiB, SHVQ4_G32 + NVFP4 sin perdida, mayor fidelidad (KL 0,013170, Top-1 97,92 %) |
+| Inkling-2-Mini-MLX-4-8bit | 26,39 B | 1M | MLX | no disponible | Referencia de recall 12/12 entre 256K y 1M |
+| thinkingmachines/Inkling-2-Mini | 26,39 B | 1M | safetensors (base) | no disponible | Modelo original sin cuantizar |
+
+La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de modelos alternativos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Portabilidad nula: el contenedor QWP1 solo se carga en Qwegn v0.33.0+, un runtime para Apple Silicon. No sirve en servidores con GPU NVIDIA, AMD ni en CPU x86, lo que descarta su uso en la nube convencional.
-- Dependencia de un unico mantenedor: el paquete lo publica el usuario `qwegnai`, con 0 descargas y 0 likes en el momento de la consulta, y esta ligado a la version del motor; cambios de version pueden romper la compatibilidad.
-- Cuantizacion agresiva: el MoE enrutado usa SHVQ de 2 y 3 bits en algunos bloques, lo que introduce degradacion respecto al modelo base. El propio autor remite a la variante `Mixed` (15,15 GiB) para maxima fidelidad.
-- Idiomas soportados no documentados: no hay lista de lenguas ni evaluacion multilingue, por lo que el comportamiento en castellano no esta verificado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de calibracion; los benchmarks disponibles se limitan a codigo y recuperacion de agujas.
-- Sesgos: no disponible; la model card no documenta analisis de sesgo.
-- Contexto efectivo del drafter: el KV de DSpark esta limitado a 16K, de modo que la decodificacion especulativa puede no aportar la misma ganancia en contextos muy largos.
-- Coste de arranque en contextos extremos: 8,60 minutos de TTFT y 32,1 minutos en el baseline denso a 1M hacen inviable el uso interactivo con contextos completamente rellenados.
-- Licencia Apache 2.0 en el paquete, pero conviene verificar la licencia y las condiciones del modelo base `thinkingmachines/Inkling-2-Mini` antes de un despliegue comercial.
+- El pack solo carga en el motor Qwegn (v0.33.0+); no es un safetensors, GGUF ni MLX, por lo que no puede usarse con las herramientas habituales de inferencia.
+- Dependencia exclusiva de Apple Silicon con Metal 4; no hay soporte para otras plataformas.
+- La cuantizacion SHVQ2/3 en los expertos enrutados introduce perdida respecto al modelo base; la propia model card remite al pack `QWP-Mixed` (15,15 GiB) para maxima fidelidad.
+- La decodificacion especulativa DSpark limita su KV a 16K, por lo que el contexto efectivo de esa ruta es menor que el nativo de 1M.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad del modelo base.
+- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado tasas de alucinacion en la informacion disponible.
+- El rendimiento medido corresponde a un M5 Max con 128 GB; en equipos con menos memoria o GPU de menos nucleos las cifras seran inferiores.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de Thinking Machines y conviene verificar las condiciones del modelo original antes de desplegarlo en produccion.
+- El numero de descargas (19) y la ausencia de likes sugieren poca validacion externa del pack.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/qwegnai/Inkling-2-Mini-QWP-Mixed-Fast
-- Variante sin perdida: https://huggingface.co/qwegnai/Inkling-2-Mini-QWP-Mixed
+- Pack en Hugging Face: https://huggingface.co/qwegnai/Inkling-2-Mini-QWP-Mixed-Fast
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Pack de mayor fidelidad: https://huggingface.co/qwegnai/Inkling-2-Mini-QWP-Mixed
 - Motor de inferencia Qwegn: https://github.com/qwegnai/qwegn
-- Paper de SHVQ: `arXiv:2611.09501`
+- Paper SHVQ: arXiv:2611.09501

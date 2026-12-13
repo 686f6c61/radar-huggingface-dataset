@@ -2,79 +2,91 @@
 
 ## Resumen
 
-El modelo `ussoewwin/SAM3.1-ConvRot-INT8` es una cuantización INT8 del checkpoint SAM 3.1 Multiplex de Meta, adaptada para su uso nativo en ComfyUI mediante la técnica ConvRot. Esta técnica aplica una rotación ortogonal de Hadamard antes de la cuantización por canal, lo que elimina los outliers de activación y reduce drásticamente el footprint de VRAM y disco, manteniendo una fidelidad estructural alta en tareas de segmentación. El repositorio tiene un tamaño de 0,9 GB, lo que sugiere una versión compacta del modelo original, pensada para entornos con recursos limitados.
+SAM3.1-ConvRot-INT8 es una versión cuantizada a INT8 del modelo SAM 3.1 Multiplex (Segment Anything Model 3.1), la arquitectura de segmentación de imagen y vídeo desarrollada por el equipo Segment Anything de Meta. La cuantización la firma el usuario independiente ussoewwin mediante su framework HSWQ (Hybrid-Sensitivity-Weighted-Quantization), que aplica una selección de capas basada en sensibilidad y una transformación rotacional (ConvRot) antes de la cuantización tensorwise.
 
-El autor, `ussoewwin`, ha publicado también otros modelos cuantizados con la misma técnica (ControlNet, SDXL) y mantiene un repositorio de nodos ComfyUI para cargar estos pesos. La relevancia actual radica en la creciente demanda de modelos de segmentación eficientes que puedan ejecutarse en GPUs de consumo sin sacrificar demasiada precisión, especialmente en flujos de trabajo de generación y edición de imágenes.
+El modelo resuelve el problema del coste de memoria y cómputo en la inferencia de SAM 3.1, orientándose a su uso dentro de ComfyUI como nodo de segmentación de imagen y vídeo. Es relevante porque permite cargar los pesos con el `UNetLoader` estándar de ComfyUI y aprovechar operaciones INT8 en Tensor Cores sin necesidad de un runtime alternativo.
+
+Conviene subrayar que la reducción real de tamaño es marginal: el checkpoint pasa de unos 1.745,5 MB en FP16 a unos 1.738,2 MB, apenas un 0,4 %, porque solo 41 de las 221 capas Linear activas en tiempo de ejecución se cuantizan y el resto permanece en FP16. No es, por tanto, un modelo pensado para ahorrar VRAM de forma drástica, sino para acelerar selectivamente las capas más costosas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (SAM 3.1 Multiplex, segmentacion de imagenes) |
+| Arquitectura | SAM 3.1 Multiplex (Segment Anything Model 3.1), segmentación imagen/vídeo |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | INT8 con ConvRot (rotacion de Hadamard ortogonal) |
-| Idiomas soportados | no disponible (modelo de vision, sin texto) |
-| Licencia | apache-2.0 (declarada en el repo) |
-| Formato de pesos | no disponible (probablemente safetensors, no confirmado) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | INT8 tensorwise con ConvRot, aplicado a 41 de 221 capas Linear; resto en FP16 |
+| Idiomas soportados | no disponible (modelo de segmentación, sin interfaz de lenguaje) |
+| Licencia | SAM License (Meta); scripts de cuantización HSWQ bajo AGPL-3.0 |
+| Formato de pesos | safetensors (`sam3.1_multiplex_hswq_convrot_int8.safetensors`, ~1.738,2 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es SAM 3.1 Multiplex de Meta, un transformer diseñado para segmentacion de imagenes con capacidad de procesar multiples mascaras y prompts. La version cuantizada aplica ConvRot, un metodo que rota los pesos mediante una matriz de Hadamard ortogonal antes de cuantizar a INT8 por canal. Esta rotacion distribuye los outliers de activacion de forma mas uniforme, reduciendo el error de cuantizacion y preservando la calidad de la segmentacion. No se dispone de informacion sobre el dataset de entrenamiento ni sobre el proceso de cuantizacion especifico (si se uso calibracion, fine-tuning posterior, etc.). El tamaño del repositorio (0,9 GB) sugiere que se trata de una cuantizacion agresiva del checkpoint original, que en su forma completa supera varios gigabytes.
+La arquitectura subyacente es SAM 3.1 Multiplex, la evolución del modelo Segment Anything de Meta orientada a segmentación de imagen y vídeo con capacidad de seguimiento de múltiples objetos (multiplex). El checkpoint cuantizado no incorpora reentrenamiento: parte de los pesos de Comfy-Org/sam3.1 y facebook/sam3.1 y aplica una transformación de cuantización post-entrenamiento.
+
+La innovación técnica de esta versión es el pipeline HSWQ con ConvRot: se calcula la sensibilidad de cada capa Linear en tiempo de ejecución, se seleccionan las 41 más sensibles al error de cuantización y se les aplica una rotación de pesos (ConvRot) que reduce los valores atípicos antes de cuantizar a INT8 tensorwise. El resto del checkpoint se conserva en FP16 para preservar la fidelidad. El fichero incluye metadatos `comfy_quant` en la cabecera que ComfyUI detecta automáticamente para ejecutar las capas cuantizadas con operaciones INT8 nativas. No se dispone de información sobre el dataset de entrenamiento original de SAM 3.1 ni sobre procesos de RLHF o DPO, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Segmentacion de imagenes: genera mascaras de segmentacion a partir de prompts (puntos, cajas o mascaras previas), heredando las capacidades del modelo SAM 3.1.
-- Soporte nativo en ComfyUI: los pesos estan preparados para cargarse con nodos personalizados (HSWQ Checkpoint Loader) que permiten seleccionar precision INT8 o FP8.
-- Eficiencia de memoria: la cuantizacion INT8 con ConvRot reduce el uso de VRAM y el espacio en disco, permitiendo ejecutar el modelo en GPUs con menos memoria.
-- Compatibilidad con flujos de trabajo de edicion: puede integrarse en pipelines de inpainting, recorte de objetos, generacion de mascaras para ControlNet, etc.
-- No se han documentado capacidades de texto, tool calling ni agentes, al ser un modelo puramente visual.
+- Segmentación de imagen a partir de prompts (puntos, cajas, máscaras) mediante la arquitectura SAM.
+- Segmentación y seguimiento de vídeo con la variante Multiplex, que gestiona múltiples objetos simultáneamente.
+- Generación de máscaras de alta fidelidad en escenarios de segmentación abierta (zero-shot).
+- Integración nativa en ComfyUI mediante `UNetLoader`, `Load Diffusion Model` o el nodo `HSWQ SAM3 Loader`.
+- Ejecución de capas cuantizadas con Tensor Cores INT8 en GPU compatibles.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de lenguaje: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Segmentacion de objetos en ComfyUI: el modelo puede cargarse como checkpoint en un nodo HSWQ Loader y usarse para generar mascaras precisas de objetos en imagenes, facilitando tareas de inpainting o reemplazo de fondo.
-- Edicion de imagenes con prompts interactivos: al igual que SAM 3.1, permite indicar puntos o cajas sobre la imagen para segmentar el objeto deseado, ideal para flujos de trabajo de retoque fotografico.
-- Generacion de mascaras para ControlNet: las mascaras producidas pueden alimentar modelos de ControlNet para guiar la generacion de imagenes, aprovechando la baja huella de memoria del modelo cuantizado.
-- Automatizacion de pipelines de vision por computador: en entornos con GPUs limitadas (por ejemplo, RTX 3060 o inferiores), este modelo permite ejecutar segmentacion sin necesidad de hardware profesional.
-- Prototipado rapido de aplicaciones de segmentacion: al ser un checkpoint ligero, se puede integrar en aplicaciones de escritorio o servidores locales sin grandes requisitos de RAM.
-- Investigacion en cuantizacion de modelos de vision: el repositorio sirve como ejemplo de aplicacion de ConvRot a un modelo SAM, util para estudios comparativos de metodos de cuantizacion.
+- Segmentación interactiva en flujos de edición de imagen dentro de ComfyUI: el modelo permite seleccionar objetos con clics o cajas y generar máscaras precisas que alimentan nodos de inpainting o composición.
+- Rotoscopia y seguimiento de objetos en vídeo: la variante Multiplex mantiene la identidad de varios objetos a lo largo de fotogramas, útil para postproducción y efectos visuales.
+- Preprocesado para pipelines de generación aumentada: generar máscaras de sujeto para ControlNet o para sustitución de fondos en lotes de imágenes.
+- Anotación semiautomática de datasets de visión: el modelo acelera el etiquetado de máscaras de segmentación, que después se revisan manualmente.
+- Segmentación en herramientas de análisis médico o industrial (con validación adicional): separar regiones de interés en imágenes donde se requiere una máscara por instancia.
+- Automatización de recorte de producto en catálogos de e-commerce: extraer el objeto principal de cada fotografía con máscaras de alta calidad para fondos transparentes.
+- Experimentación con cuantización en investigación: sirve como caso de estudio para medir el impacto de INT8 selectivo en modelos de segmentación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de metricas como mIoU, Dice o comparaciones con el modelo original en tareas de segmentacion. Tampoco hay datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de IoU, mAP ni comparativas de calidad frente al modelo FP16 original; únicamente documenta el tamaño del fichero y el número de capas cuantizadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con un tamaño de 0,9 GB en INT8, el modelo deberia caber en GPUs con 4 GB de VRAM o menos, aunque el uso real depende del resto del pipeline (VAE, decodificador, etc.).
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 4 GB de VRAM (GTX 1650, RTX 2060, RTX 3060, etc.). Para flujos completos de ComfyUI, se recomienda 8 GB o mas.
-- Compatibilidad con consumer GPU: si, es uno de los objetivos de la cuantizacion ConvRot.
-- Opciones de despliegue: ComfyUI con los nodos HSWQ Loader (repositorio de ussoewwin). Tambien podria usarse con otras herramientas que soporten pesos INT8, aunque no se documenta.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: al conservar la mayor parte del checkpoint en FP16, el consumo es prácticamente idéntico al del SAM 3.1 original; el fichero ocupa ~1,74 GB, por lo que se necesita espacio de VRAM suficiente para cargar los pesos completos más las activaciones.
+- GPU recomendadas: cualquier GPU con soporte de Tensor Cores INT8 para aprovechar la aceleración (A100, H100, L40S, RTX 4090, RTX 4080, RTX 3090). En GPUs sin soporte INT8 el modelo funciona igualmente, pero sin la ventaja de rendimiento.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 4-6 GB de VRAM libres para el modelo y el margen de activaciones del pipeline de segmentación.
+- Opciones de despliegue: ComfyUI (soporte nativo mediante `UNetLoader`), nodo `HSWQ SAM3 Loader` del repositorio del autor. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La model card no publica mediciones comparativas frente a FP16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Tipo | Cuantizacion | Tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SAM 3.1 Multiplex (original) | no disponible | no aplica | FP16/FP32 | SAM license (Meta) | Hugging Face |
-| Sparknight/sam3.1-int8-int4-convrot | no disponible | no aplica | INT8 + INT4 ConvRot | sam-license | Hugging Face |
-| ussoewwin/SAM3.1-ConvRot-INT8 | no disponible | no aplica | INT8 ConvRot | apache-2.0 | Hugging Face |
+| ussoewwin/SAM3.1-ConvRot-INT8 | SAM 3.1 Multiplex | INT8 selectivo (41/221 capas) + FP16 | ~1,74 GB | SAM License | Hugging Face |
+| Comfy-Org/sam3.1 | SAM 3.1 Multiplex | FP16 | ~1,75 GB | SAM License | Hugging Face |
+| facebook/sam3.1 | SAM 3.1 Multiplex | FP32/FP16 original | no disponible | SAM License | Hugging Face |
+| SAM 2 (Meta) | Segmentación vídeo previa generación | FP16 | no disponible | Apache 2.0 / SAM License según versión | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo. La principal diferencia entre las versiones cuantizadas es el esquema de cuantizacion (INT8 puro vs INT8+INT4) y la licencia declarada. El modelo original de Meta tiene una licencia propia (SAM license) que puede restringir el uso comercial, mientras que este repo declara apache-2.0, aunque conviene verificar la legalidad de la redistribucion.
+La diferencia práctica frente al checkpoint FP16 de Comfy-Org es mínima en tamaño (0,4 %); la ventaja declarada es la ejecución acelerada de las capas cuantizadas en ComfyUI. No se dispone de datos de calidad comparada entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT8 puede introducir perdidas de precision en segmentaciones finas o en imagenes con mucho detalle, aunque ConvRot mitiga parcialmente este efecto.
-- No se ha verificado la compatibilidad total con todas las funcionalidades de SAM 3.1 (por ejemplo, prompts de texto si los tuviera, aunque SAM 3.1 es principalmente visual).
-- La licencia declarada es apache-2.0, pero el modelo base SAM 3.1 de Meta tiene su propia licencia (SAM license) que puede imponer restricciones adicionales. Se recomienda revisar los terminos antes de un uso comercial.
-- No hay informacion sobre el proceso de cuantizacion (calibracion, dataset usado), lo que dificulta evaluar la robustez del modelo en dominios especificos.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que es un modelo reciente o poco probado por la comunidad.
-- No se garantiza la ausencia de sesgos en la segmentacion, ya que el modelo base puede tener sesgos de genero, raza o contexto, aunque al ser un modelo de vision el riesgo es menor que en modelos de texto.
+- La reducción de tamaño es marginal (~0,4 %), por lo que no resuelve problemas de VRAM en GPUs limitadas.
+- Solo 41 de 221 capas Linear están cuantizadas; el resto sigue en FP16, lo que limita la ganancia de rendimiento global.
+- No hay benchmarks publicados que verifiquen la fidelidad de las máscaras frente al modelo original; el riesgo de degradación en casos límite (objetos pequeños, oclusiones, texturas finas) no está cuantificado.
+- El autor es un particular, no Meta ni Comfy-Org; la trazabilidad y el mantenimiento del repositorio no están garantizados.
+- La licencia SAM License de Meta impone restricciones de uso comercial y de redistribución; los scripts de cuantización HSWQ están bajo AGPL-3.0, lo que puede afectar a la integración en productos propietarios.
+- El modelo no procesa lenguaje ni instrucciones textuales; cualquier uso requiere un pipeline visual externo.
+- La auditoría de backdoors citada en la model card corresponde al framework del autor y no sustituye una validación independiente de los pesos.
+- No se documentan sesgos específicos, pero al ser un modelo de segmentación hereda los sesgos del dataset de entrenamiento original de SAM 3.1, no disponible en esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ussoewwin/SAM3.1-ConvRot-INT8
-- Repositorio de nodos ComfyUI (HSWQ Loader): https://github.com/ussoewwin/ComfyUI-HSWQ-Loader-and-Tools
-- Modelo similar de Sparknight: https://huggingface.co/Sparknight/sam3.1-int8-int4-convrot
-- Modelo ControlNet ConvRot del mismo autor: https://huggingface.co/ussoewwin/ControlNet-models-ConvRot-INT8
-- Pagina en Civitai: https://civitai.com/models/2823010/sam-31-int8-int4-native-convrot
+- Modelo en Hugging Face: https://huggingface.co/ussoewwin/SAM3.1-ConvRot-INT8
+- Modelo base Comfy-Org: https://huggingface.co/Comfy-Org/sam3.1
+- Modelo base Meta: https://huggingface.co/facebook/sam3.1
+- Framework HSWQ: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization
+- Loader para ComfyUI: https://github.com/ussoewwin/ComfyUI-HSWQ-Loader-and-Tools
+- Auditoría de backdoors: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/md/backdoor/Backdoor_Audit_Verdicts.md
+- Licencia SAM: https://github.com/facebookresearch/sam3/blob/main/LICENSE
+- Licencia del modelo base en HF: https://huggingface.co/Comfy-Org/sam3.1/blob/main/LICENSE

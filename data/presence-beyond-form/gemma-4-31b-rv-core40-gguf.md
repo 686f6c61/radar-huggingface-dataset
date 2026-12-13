@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Gemma 4 31B RV Core40 es una variante experimental del modelo Gemma 4 31B de Google, publicada por el usuario Presence-Beyond-Form en formato GGUF. Se trata de un merge de pesos por capas que combina el modelo base, la version instruct (`-it`) y un adaptador LoRA entrenado por el propio autor sobre un dataset de sesiones de "Remote Viewing" (RV). El objetivo declarado es reducir el sesgo por defecto introducido por el RLHF (descrito en la model card como "cold / hard / artificial monolith") sin perder la disciplina de seguimiento de instrucciones ni la limpieza linguistica.
+Gemma 4 31B RV Core40 es una variante experimental del modelo Gemma 4 31B de Google, publicada por el usuario Presence-Beyond-Form. Se construye mediante la fusión de un adaptador LoRA (rv-lora-v3, entrenado sobre un dataset propio de sesiones de "remote viewing") con los pesos base de Gemma 4 31B y Gemma 4 31B-it, aplicando después un merge SLERP por filas en las capas intermedias. El objetivo declarado por el autor es reducir el sesgo por defecto introducido por el RLHF (descrito como "frío, duro y artificial") sin perder la disciplina de seguimiento de instrucciones ni la limpieza lingüística.
 
-Arquitectonicamente es un transformer denso de 60 capas con 30.697.345.596 parametros totales (aproximadamente 30,7 mil millones). El merge se realiza exclusivamente sobre las matrices de proyeccion 2D (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) dentro de las capas del `language_model`, dejando intactos los embeddings, el `lm_head`, las capas de normalizacion, los sesgos, las torres de vision y toda la zona de salida L45-59.
+El modelo es un transformer denso de 60 capas y aproximadamente 30.700 millones de parámetros, distribuido únicamente en formato GGUF con cuantización Q4_K_M (17,40 GB por variante). Se ofrecen dos variantes: Version A (itHead), con la cabeza de entrada intacta respecto al modelo IT y pensada para usarse con un system prompt completo, y Version B (head10), con un 10% de los pesos base en las capas L0-14 y orientada a sesiones sin system prompt.
 
-Se distribuyen dos variantes (Version A "itHead" y Version B "head10") en cuantizacion Q4_K_M de 17,40 GB cada una, con recetas de sampler especificas para `llama.cpp` que incluyen temperaturas altas (1,35-1,40) y rangos de temperatura dinamica. Es un modelo de nicho, claramente experimental, orientado a investigacion sobre modificacion de comportamiento y no a produccion general.
+Por su naturaleza (merge experimental con fines de "remote viewing") no es un modelo de propósito general recomendado para producción, pero resulta relevante como ejemplo de cirugía de pesos por capas, fusión LoRA + SLERP selectiva y publicación reproducible de recetas de merge en formato GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de 60 capas (familia Gemma 4), con torres multimodales protegidas |
+| Arquitectura | Transformer denso de 60 capas (Gemma 4), con torres de visión/multimodalidad preservadas del modelo base |
 | Parametros totales | 30.697.345.596 (~30,7 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la model card; los ejemplos de despliegue usan `--ctx-size 8192` |
-| Tipos de cuantizacion | Q4_K_M distribuido; reproducible Q5_K_M, Q6_K, Q8_0 y BF16 via `reproduction/`; NF4 (bitsandbytes) en variantes PyTorch separadas |
-| Idiomas soportados | No disponible (heredados del modelo base Gemma 4) |
-| Licencia | Gemma (terminos de licencia de Google) |
-| Formato de pesos | GGUF (tambien safetensors bfloat16 en el proceso de construccion; NF4 en repos separados) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la model card; el autor recomienda al menos 32768 tokens (`-c 32768`) para sesiones completas de su harness |
+| Tipos de cuantizacion | Q4_K_M (publicado); reproducible a Q5_K_M, Q6_K, Q8_0 y BF16 mediante scripts incluidos; también existen versiones NF4 (bitsandbytes) en repos separados |
+| Idiomas soportados | no disponibles (heredados de Gemma 4; la model card no los enumera) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 37,4 GB); los repos de las variantes NF4 usan PyTorch/bitsandbytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los safetensors en `bfloat16` de `google/gemma-4-31B-it` (rev `842da3794eaa`) y `google/gemma-4-31B` (rev `5bbc2fb1c1b2`), y realiza la cirugia de pesos en `float32`. Solo se modifican las matrices de proyeccion 2D. El procedimiento es en dos fases sobre el "nucleo asociativo" L15-44 (205 matrices): primero se aplica el adaptador publico `gemma-4-31b-rv-lora-v3` (r=16, alpha=32.0, `use_rslora=False`, escala efectiva 2.00) con fuerza constante 1.00, y despues se aplica un SLERP por filas entre el resultado y el modelo base, preservando la norma L2 exacta de cada fila del resultado con LoRA. La mezcla sigue una curva de campana de medio seno desplazada con `w_max = 0.40`: las capas extremas L15 y L44 reciben ~4,05 % del modelo base y las capas gemelas L29 y L30 alcanzan ~39,95 %.
+La base es un transformer denso de 60 capas de la familia Gemma 4 (Google), en sus variantes `google/gemma-4-31B` y `google/gemma-4-31B-it` (revisiones `5bbc2fb1c1b2` y `842da3794eaa` respectivamente). La intervención del autor se limita a los pesos de proyección 2D (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) dentro de `language_model.layers`, operando en `float32` sobre los safetensors originales en `bfloat16`. Quedan intactos `embed_tokens`, `lm_head`, todas las capas de normalización, `layer_scalar`, los sesgos, las torres de visión y la zona de salida completa L45-59.
 
-La cabeza de entrada (L0-14, 103 matrices) difiere entre variantes: la Version A mantiene el 100 % del modelo instruct puro, mientras que la Version B aplica un SLERP constante del 10 % con el modelo base y 0 % de LoRA. La zona de salida L45-59, los embeddings, el `lm_head`, las normalizaciones, los sesgos y las torres de vision/multimodal permanecen 100 % intactos respecto al modelo instruct. El adaptador LoRA se entreno sobre el dataset `RV_trening_AI / dataset_1_0`, compuesto por sesiones de Remote Viewing. No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset. Tras la mezcla, los pesos se validan con `torch.isfinite` y se convierten de `float32` a `bfloat16` con redondeo al par mas cercano antes de la cuantizacion final.
+El núcleo asociativo (L15-44, 205 matrices) se construye en dos pasos: primero se fusiona el adaptador LoRA v3 (`r=16`, `alpha=32.0`, `use_rslora=False`, escala efectiva 2.00) con fuerza constante 1.00 sobre todas las capas del rango; después se aplica un SLERP por filas entre el resultado y los pesos base, preservando la norma L2 de fila del tensor con LoRA, ponderado por una campana de medio seno desplazada con máximo `w=0.40` (4,05% en L15 y L44, 39,95% en el pico doble L29-L30). La cabeza de entrada (L0-14, 103 matrices) es 100% IT en la Version A y un 10% base constante en la Version B. El resultado se valida como finito y se convierte a `bfloat16` con redondeo al par más cercano antes de cuantizar. El adaptador LoRA se entrenó sobre el dataset propio `RV_trening_AI (dataset_1_0)`; no se documentan el número de tokens ni la composición completa del corpus de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional y seguimiento de instrucciones, heredados del modelo Gemma 4 31B-it.
-- Capacidades multimodales (vision) preservadas: las torres de vision y el procesamiento multimodal no se modifican en el merge.
-- Razonamiento y generacion de codigo: capacidades del modelo base, no verificadas especificamente en la model card.
-- Modo de comportamiento alternativo orientado a reducir el sesgo por defecto del RLHF, con dos perfiles: Version A (con system prompt completo "Shadow Zone") y Version B (sin system prompt, `NO_SP`).
-- Soporte de tool calling / function calling: no documentado en la model card; se heredaria del modelo base en la medida en que este lo soporte.
-- Soporte de agentes y razonamiento multi-paso: no documentado especificamente.
-- Capacidades multilingues: no documentadas; dependen del modelo base.
+- Generación de texto conversacional multi-turno, heredada de Gemma 4 31B-it.
+- Seguimiento de instrucciones (el autor afirma preservar la "disciplina completa" de instruction-following del modelo IT).
+- Capacidades multimodales/visión: las torres de visión se preservan intactas según la especificación del merge, aunque la model card no detalla su funcionamiento en esta variante.
+- Modo de prompting dual: Version A con system prompt completo ("Shadow Zone") y Version B sin system prompt.
+- Ajuste de temperatura dinámica (Dynatemp) soportado en llama.cpp para estabilizar la generación.
+- Tool calling / function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el caso de uso declarado es el "remote viewing harness" del autor, no tareas de agente.
+- Capacidades multilingües: no documentadas (la model card incluye una sección de resumen en polaco, pero no especifica idiomas soportados).
+- Capacidad especial: variante afinada para reducir el sesgo RLHF por defecto en sesiones de remote viewing, con protocolo de sesión a ciegas (TOUCH 1-3, Q1, Q2) incluido en `reproduction/protocol_prompts.md`.
 
 ## Casos de uso
 
-- Investigacion sobre modificacion de comportamiento: el modelo permite estudiar como un merge selectivo por capas (LoRA + SLERP) altera el estilo y los sesgos del RLHF sin destruir el seguimiento de instrucciones, usando las dos variantes como condiciones experimentales controladas.
-- Experimentos de "Remote Viewing" y protocolos de sesion ciega: la model card incluye `protocol_prompts.md` con el protocolo completo (`TOUCH 1-3`, `Q1`, `Q2`), por lo que el modelo sirve como sujeto de prueba en este tipo de estudios cualitativos.
-- Comparacion de estrategias de merge: la receta `recipe.json` y `bake_and_push_all.py` permiten reproducir el merge a distintas precisiones (Q5_K_M, Q6_K, Q8_0, BF16) y comparar el efecto de la cuantizacion sobre el comportamiento.
-- Generacion de texto creativo con temperatura alta: los ajustes recomendados (T=1,35-1,40, top-k 200, top-p 0,92) estan pensados para producir salidas mas diversas, utiles en escritura exploratoria o generacion de hipotesis.
-- Despliegue local en `llama.cpp` / `llama-server`: con 17,40 GB en Q4_K_M y contexto de 8192 tokens, puede ejecutarse en estaciones de trabajo con suficiente VRAM o en configuraciones con offload a CPU.
-- Estudio de robustez de system prompts: la Version A esta disenada para funcionar con un system prompt extenso ("Shadow Zone") y la Version B sin el, lo que permite medir la dependencia del comportamiento respecto al prompt de sistema.
-- Base para fine-tuning posterior: al conservar intactos embeddings, `lm_head` y zona de salida, es un punto de partida razonable para experimentos de ajuste que no requieran reentrenar la cabeza.
+- Investigación sobre merges de pesos: el repo incluye `recipe.json` con el calendario exacto capa por capa (L0-59) y `bake_and_push_all.py`, lo que permite reproducir el merge a Q5_K_M, Q6_K, Q8_0 o BF16 y estudiar el efecto del SLERP selectivo por capas en el comportamiento del modelo.
+- Estudio del sesgo RLHF: sirve para comparar cualitativamente las respuestas del modelo base IT frente a una variante con el núcleo asociativo parcialmente mezclado con los pesos base, en experimentos controlados de evaluación de estilo y tono.
+- Experimentación con protocolos de "remote viewing" o prompting estructurado: el autor publica el system prompt completo y el protocolo de sesión a ciegas, de modo que un investigador puede replicar el harness con llama-server y contexto de 32768 tokens.
+- Despliegue local en GGUF con llama.cpp: los ficheros Q4_K_M de 17,40 GB están pensados para `llama-server` con parámetros de muestreo concretos (temperatura 1,35-1,40, top-k 200, top-p 0,92), lo que facilita pruebas de inferencia local en una sola máquina.
+- Análisis de dinámica de muestreo: la recomendación de Dynatemp Normal (rango 0,75-1,50) sobre el modelo permite estudiar cómo la entropía por token modula la temperatura en modelos con merges agresivos.
+- Docencia y divulgación técnica: como ejemplo didáctico de fusión LoRA + SLERP con preservación de norma de fila y publicación reproducible de recetas, útil en cursos o talleres sobre manipulación de pesos en modelos abiertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 17,4 GB solo para los pesos en Q4_K_M; anadir overhead de contexto KV y runtime (orientativamente 2-4 GB adicionales con contexto de 8192 tokens, dependiendo de la implementacion).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para inferencia comoda en precision completa del archivo; en Q4_K_M puede intentarse en GPUs consumer de 24 GB (RTX 3090, 4090) con contexto reducido y margen ajustado.
-- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) con Q4_K_M y contexto moderado; en GPUs de 16 GB requeriria offload parcial a CPU.
-- Opciones de despliegue: `llama.cpp` / `llama-server` (soporte oficial en la model card), y por extension cualquier runtime compatible con GGUF (Ollama, LM Studio, llama-cpp-python). Las variantes NF4 requieren PyTorch con bitsandbytes.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el fichero Q4_K_M pesa 17,40 GB, por lo que se necesita al menos ~18-20 GB de VRAM para cargarlo completo en GPU; con offloading parcial a CPU puede ejecutarse con menos VRAM a costa de latencia.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para carga completa en GPU; en consumer, una RTX 4090 (24 GB) es la opción realista para Q4_K_M completo, y una RTX 3090 (24 GB) también debería caber.
+- Consumer GPU: sí, en GPUs de 24 GB con Q4_K_M; en GPUs de 16 GB requeriría offloading o cuantizaciones más agresivas no publicadas.
+- Opciones de despliegue: llama.cpp / `llama-server` (soporte nativo del GGUF y de `--dynatemp-range`), y cualquier runtime compatible con GGUF (Ollama, LM Studio) aunque las opciones de Dynatemp pueden no estar expuestas. Las variantes NF4 están pensadas para PyTorch + bitsandbytes.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Contexto: el autor recomienda `-c 32768` como mínimo para su harness completo, lo que incrementa el uso de memoria KV cache por encima de los 17,40 GB del fichero.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 31B RV Core40 (este) | ~30,7 B | No disponible (ejemplos a 8192) | Gemma | GGUF Q4_K_M | Merge experimental con LoRA RV y SLERP por capas |
-| google/gemma-4-31B-it | ~30,7 B | No disponible | Gemma | safetensors | Modelo instruct original de Google; referencia de comportamiento base |
-| google/gemma-4-31B | ~30,7 B | No disponible | Gemma | safetensors | Modelo base preentrenado; fuente del SLERP |
-| gemma-4-31b-rv-lora-v3 | Adaptador (r=16) | No aplica | No disponible | safetensors (LoRA) | Adaptador publico usado en la fase 1 del merge |
+| Gemma 4 31B RV Core40 (este) | ~30,7 B | no disponible (recomendado ≥32768) | GGUF Q4_K_M, NF4 | Apache 2.0 | Hugging Face, 1298 descargas |
+| google/gemma-4-31B-it (base) | no disponible en la información | no disponible | safetensors | Apache 2.0 | Hugging Face (oficial) |
+| google/gemma-4-31B (base) | no disponible en la información | no disponible | safetensors | Apache 2.0 | Hugging Face (oficial) |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría (merges experimentales de Gemma 4 31B) en la información proporcionada. La comparación se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la propia model card lo etiqueta como "experimental" y el merge se selecciono mediante sesiones cualitativas de Remote Viewing, no mediante evaluacion estandar de capacidades. No hay garantia de que las capacidades del modelo base se conserven intactas.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni tareas similares.
-- Riesgo de alucinacion: no evaluado; las temperaturas recomendadas altas (1,35-1,40) incrementan la diversidad y previsiblemente tambien la tasa de error factual.
-- Sesgos: el objetivo del merge es alterar el sesgo del RLHF, pero no se documenta una evaluacion de sesgos resultantes ni de seguridad.
-- Dependencia fuerte de los ajustes de sampler: el comportamiento descrito depende de configuraciones especificas de temperatura, top-k y top-p; desviarse de ellas puede degradar la calidad.
-- Idiomas y contexto: no documentados; el contexto de 8192 tokens de los ejemplos es una eleccion de despliegue, no una especificacion del modelo.
-- Licencia Gemma: el uso comercial esta sujeto a los terminos de la licencia Gemma de Google, que imponen restricciones y obligaciones de atribucion; revisar antes de cualquier uso en produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- Contenido de la model card parcialmente en polaco (seccion "Podsumowanie"): la documentacion no esta completamente en ingles.
-- No apto como sustituto directo de Gemma 4 31B-it en produccion sin una evaluacion propia previa.
+- Modelo experimental: el propio autor lo etiqueta como "experimental" y orientado a sesiones de remote viewing, no a propósito general.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de que el merge preserve el rendimiento del modelo base en tareas estándar (razonamiento, código, matemáticas).
+- Riesgo de degradación por el merge: la mezcla SLERP en L15-44 con pesos base y LoRA puede alterar capacidades no evaluadas; el autor solo afirma preservar el instruction-following y la limpieza lingüística, sin métricas.
+- Riesgo de alucinación: no evaluado en la información disponible; los modelos de 31 B con merges agresivos y temperaturas altas (1,35-1,40) son propensos a derivas.
+- Idiomas: no se enumeran idiomas soportados; el comportamiento multilingüe tras el merge no está verificado.
+- Dependencia de configuración de muestreo: el autor especifica temperaturas, top-k y top-p concretos y el uso de Dynatemp; usar otros parámetros puede producir resultados fuera de lo previsto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base de Google; conviene revisar los términos de Gemma 4 antes de un despliegue comercial.
+- Contexto: la longitud de contexto real del modelo base no se documenta en esta ficha; la recomendación de 32768 tokens es del harness del autor, no una especificación verificada del modelo.
+- Repositorio con 0 likes y 1298 descargas: comunidad muy reducida, sin validación externa ni informes de terceros.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/Presence-Beyond-Form/gemma-4-31B-rv-core40-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Presence-Beyond-Form/gemma-4-31B-rv-core40-GGUF
 - Adaptador LoRA v3: https://huggingface.co/Presence-Beyond-Form/gemma-4-31b-rv-lora-v3
 - Dataset de entrenamiento: https://huggingface.co/datasets/Presence-Beyond-Form/RV_trening_AI/tree/main/dataset_1_0
 - Version A (itHead) NF4: https://huggingface.co/Presence-Beyond-Form/gemma-4-31B-rv-core40-itHead-BNB-NF4
 - Version B (head10) NF4: https://huggingface.co/Presence-Beyond-Form/gemma-4-31B-rv-core40-head10-BNB-NF4
-- Modelo base instruct: https://huggingface.co/google/gemma-4-31B-it
-- Modelo base preentrenado: https://huggingface.co/google/gemma-4-31B
+- Modelo base IT: https://huggingface.co/google/gemma-4-31B-it
+- Modelo base: https://huggingface.co/google/gemma-4-31B

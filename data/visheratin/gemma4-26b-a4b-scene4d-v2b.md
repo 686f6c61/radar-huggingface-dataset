@@ -2,55 +2,55 @@
 
 ## Resumen
 
-`gemma4-26b-a4b-scene4d-v2b` es un ajuste fino supervisado (SFT) del modelo multimodal `google/gemma-4-26B-A4B-it` de Google, desarrollado por el usuario visheratin en el marco de la competición White Circle Halo (pista `ft-gemma`). El modelo está especializado en comprensión de escenas 4D: a partir de imágenes y texto, genera representaciones estructuradas de escenas con componentes como `compile_4d`, `edit_4d` y `coverage_4d`. Se trata de un checkpoint intermedio de la etapa 1 (LoRA fusionado) que sirve como inicialización para la etapa 2 SMPO del mismo autor.
+`gemma4-26b-a4b-scene4d-v2b` es un ajuste fino (SFT) del modelo multimodal `google/gemma-4-26B-A4B-it`, desarrollado por el usuario visheratin en el marco de la competición White Circle Halo (pista `ft-gemma`). El modelo está especializado en comprensión de escenas 4D: a partir de imágenes y texto genera representaciones estructuradas de escenas (instrucciones de compilación, edición y cobertura de cámara en formato `compile_4d`, `edit_4d` y `coverage_4d`).
 
-Arquitectura basada en Gemma 4, con aproximadamente 25.800 millones de parámetros totales según los pesos en safetensors. El nombre "A4B" sugiere una variante con aproximadamente 4.000 millones de parámetros activos (mezcla de expertos), aunque la model card no detalla explícitamente la configuración MoE. El modelo parte del checkpoint instruct de Gemma 4 y hereda sus capacidades generales de razonamiento, matemáticas y conocimiento, que el autor evalúa como prácticamente intactas tras el ajuste (0,926 frente a 0,932 del base en el conjunto general de 500 ítems).
+Se trata del checkpoint intermedio de la etapa 1 (LoRA fusionado, torre de visión congelada), concebido como inicialización exacta para la etapa 2 de optimización SMPO. Con 25.805.936.206 parámetros reales (un modelo de mezcla de expertos con unos 4B activos, según la nomenclatura A4B del modelo base), el ajuste se realizó con White Circle Halo 1.3.0 sobre 14.899 filas de entrenamiento y una longitud máxima de 16.384 tokens.
 
-La relevancia de este modelo es doble: por un lado, demuestra que un ajuste LoRA selectivo (torre de visión congelada) sobre un VLM grande puede mejorar drásticamente tareas estructuradas específicas de dominio (de 0,2477 a 0,6045 en la métrica agregada `eval_v2`); por otro, sirve como referencia reproducible de un pipeline completo de SFT más optimización de preferencias (SMPO) para comprensión de escenas 4D, con datasets, configuración de entrenamiento y evaluación publicados.
+Su relevancia es doble: por un lado, demuestra una mejora sustancial sobre el modelo base en tareas de escenas 4D (de 0,2477 a 0,6045 en la métrica agregada `eval_v2`) manteniendo prácticamente intacto el rendimiento general (0,926 frente a 0,932); por otro, sirve como referencia reproducible de un pipeline SFT + SMPO sobre un VLM de gran tamaño con licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM) basada en Gemma 4, variante A4B (presumiblemente MoE con ~4B activos; no confirmado en la model card) |
-| Parametros totales | 25.805.936.206 (~25,8B) |
-| Parametros activos | no disponible (el sufijo A4B sugiere ~4B, sin confirmación oficial) |
-| Longitud de contexto | 16.384 tokens (max_length usado en entrenamiento y evaluación) |
-| Tipos de cuantizacion | no disponible (el repo contiene safetensors en precisión completa; no se publican GGUF ni cuantizaciones) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors (transformers) |
+| Arquitectura | Transformer multimodal (image-text-to-text) basado en Gemma 4, con mezcla de expertos (MoE) según nomenclatura A4B |
+| Parámetros totales | 25.805.936.206 |
+| Parámetros activos | aproximadamente 4B (según denominación A4B del modelo base; no confirmado en la información disponible) |
+| Longitud de contexto | 16.384 tokens (longitud máxima de entrenamiento; contexto nativo del modelo base no disponible) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del VLM `google/gemma-4-26B-A4B-it`. El entrenamiento se realizó con White Circle Halo 1.3.0 sobre el dataset `visheratin/halo-scene4d-v2` (14.899 filas de entrenamiento y 120 de test) más fragmentos de imagen en `visheratin/halo-scene4d-sft`. Se aplicó LoRA con r=64, alpha=128, dropout de 0,05 y objetivos en las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`; la torre de visión (`vision_tower`) y `embed_vision` permanecieron congeladas. El schedule fue de 3 épocas (2.793 pasos), coseno con lr=1e-4, batch efectivo de 16, `max_length=16384` y semilla 42, con un coste aproximado de 7,1 horas en una H200.
+El modelo parte de `google/gemma-4-26B-A4B-it`, un VLM de tipo image-text-to-text con arquitectura de mezcla de expertos. El ajuste se realizó mediante LoRA con rango 64, alpha 128 y dropout 0,05, aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, manteniendo congelados la torre de visión y el módulo `embed_vision`. Los adaptadores se fusionaron posteriormente en el checkpoint publicado.
 
-Una innovación técnica destacable es el arreglo de la función de pérdida: se aplicó pérdida promediada por token únicamente sobre la parte de completion mediante un hook (`scene4d/train/halo_hook/sitecustomize.py`, con `accepts_loss_kwargs = True`). El checkpoint resultante es el punto de inicialización exacto de la etapa 2 SMPO (`visheratin/gemma4-26b-a4b-scene4d-v2b-smpo`), que según el autor ofrece el mejor rendimiento global, especialmente en la dirección de cámara `coverage_4d`.
+El entrenamiento usó el dataset `visheratin/halo-scene4d-v2` (14.899 filas de entrenamiento y 120 de test) junto con los fragmentos de imagen de `visheratin/halo-scene4d-sft`. La programación fue de 3 épocas (2.793 pasos) con scheduler coseno, learning rate 1e-4, tamaño de lote efectivo 16, longitud máxima 16.384 y semilla 42, con un coste aproximado de 7,1 horas en una H200. Se aplicó una corrección de pérdida promediada por token restringida a la completación (completion-only loss) mediante un hook de entrenamiento (`accepts_loss_kwargs = True`). El checkpoint sirve como inicialización exacta de la etapa 2 SMPO, publicada como `visheratin/gemma4-26b-a4b-scene4d-v2b-smpo`.
 
 ## Capacidades
 
-- Comprensión de escenas 4D a partir de imágenes y texto, generando salidas estructuradas en los esquemas `compile_4d`, `edit_4d` y `coverage_4d`.
-- Generación de texto conversacional multimodal (pipeline `image-text-to-text`).
-- Razonamiento general, matemáticas y conocimiento preservados del modelo base (evaluado en GSM8K, MMLU y AI2D).
-- Capacidad de seguir formatos de salida estrictos: el 100 % de las 328 muestras de `eval_v2` produjeron esquema válido.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Modo thinking o etiquetas think: la model card no las menciona.
+- Comprensión de escenas 4D a partir de imágenes y texto: generación de representaciones estructuradas en los formatos `compile_4d`, `edit_4d` y `coverage_4d`.
+- Generación de texto conversacional multimodal (pipeline image-text-to-text).
+- Edición de escenas 4D: el modelo obtiene 0,8759 en la métrica `edit_4d`, la tarea en la que rinde mejor.
+- Dirección de cámara y cobertura (`coverage_4d`): capacidad mejorada respecto al base (0,4316 frente a 0,1523), aunque es la tarea más débil.
+- Razonamiento general y matemáticas preservados: 0,980 en GSM8K, 0,860 en MMLU y 0,950 en AI2D en la evaluación general.
+- Salida con esquema validado: el 100 % de las 328 respuestas de `eval_v2` cumplieron el esquema esperado.
+- Soporte de tool calling, agentes, modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado.
 
 ## Casos de uso
 
-- Reconstrucción estructurada de escenas 4D: dado un conjunto de imágenes de una escena, el modelo genera una representación `compile_4d` que un pipeline posterior puede parsear y renderizar; adecuado por su métrica de 0,5829 en esa tarea frente a 0,2271 del base.
-- Edición de escenas guiada por lenguaje natural: el modelo interpreta instrucciones de edición y produce especificaciones `edit_4d` (0,8759 en evaluación), útil para herramientas de autoría 3D/4D asistida.
-- Análisis de cobertura de cámara: evaluación de si las vistas capturadas cubren adecuadamente una escena, con salida `coverage_4d`; relevante en fotogrametría y captura volumétrica.
-- Prototipado en estudios interactivos: el autor publica un estudio Lovable y un Space estático que consumen este modelo para generar historias y tomas de escena, lo que sirve como referencia de integración.
-- Investigación en ajuste fino de VLMs: al publicarse dataset, configuración LoRA y script de pérdida, el modelo sirve como base reproducible para experimentos de SFT con torre de visión congelada en una sola H200.
-- Evaluación comparativa de técnicas de preferencias: el checkpoint es la inicialización exacta de la etapa SMPO, por lo que permite aislar la contribución del SFT frente a la optimización posterior en estudios de ablación.
-- Generación de datos sintéticos 4D: las salidas estructuradas validadas pueden usarse para aumentar datasets de entrenamiento de otros modelos de comprensión de escenas.
+- Reconstrucción estructurada de escenas 4D: dado un conjunto de imágenes de una escena, el modelo genera la especificación `compile_4d` correspondiente, útil en pipelines de creación de contenido 3D/4D y previsualización.
+- Edición asistida de escenas: con una imagen y una instrucción en lenguaje natural, produce la edición `edit_4d`; su métrica de 0,8759 en `edit_4d` lo hace adecuado para herramientas de postproducción semiautomática.
+- Planificación de cobertura de cámara: genera instrucciones `coverage_4d` para recorridos de cámara, aplicable en previsualización virtual y storyboarding, aunque con rendimiento más limitado (0,4316).
+- Generación de storyboards y guiones visuales: el estudio interactivo publicado (Scene Take Story Studio) demuestra su uso para convertir tomas en narrativas estructuradas.
+- Anotación y aumento de datasets 4D: el modelo puede etiquetar escenas de forma automática con esquema validado, reduciendo el trabajo manual en la construcción de corpus de investigación.
+- Investigación en ajuste fino de VLMs: al ser un checkpoint SFT intermedio con receta reproducible (LoRA, hiperparámetros y dataset públicos), sirve como base para experimentos de SMPO u otras optimizaciones de preferencia.
+- Evaluación comparativa de modelos multimodales: su conjunto de evaluación `eval_v2` (328 ítems) y la separación entre tareas 4D y generales permiten medir la degradación por especialización.
 
 ## Benchmarks y rendimiento
 
-Evaluación held-out `eval_v2` (328 ítems, 16k tokens máximos), según la model card:
+Evaluación retenida `eval_v2` (328 ítems, máximo 16k tokens), según la model card:
 
 | Split | Base (media de 3 semillas) | Stage 1 SFT v2b (semilla 0) | Stage 2 v2b-smpo (media de 3 semillas) |
 |---|---:|---:|---:|
@@ -62,41 +62,43 @@ Evaluación held-out `eval_v2` (328 ítems, 16k tokens máximos), según la mode
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 25,8B parámetros en safetensors, se requiere al menos ~52 GB en precisión de 16 bits solo para pesos, más overhead de activaciones y caché KV para 16k tokens; en la práctica, 80 GB o más para comodidad.
-- GPU recomendadas: H100 (80 GB) o H200 (usada en entrenamiento); A100 de 80 GB es viable; A100 de 40 GB requiere cuantización o sharding.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) sin cuantización agresiva no publicada; no se ofrecen pesos GGUF en el repo.
-- Opciones de despliegue: transformers (librería declarada); vLLM, TGI, llama.cpp u Ollama no están confirmados en la información disponible.
-- Latencia y throughput: no disponible; el entrenamiento consumió ~7,1 h en 1× H200 para 2.793 pasos con batch efectivo 16 y secuencias de hasta 16k tokens.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 25,8B parámetros totales, los pesos en safetensors ocupan aproximadamente 51,6 GB en el repositorio; en bf16 se necesitarían del orden de 52 GB solo para pesos, más caché KV y memoria para visión.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA H200; para inferencia en precisión completa se requieren GPU de数据中心 con 80 GB o más (H100, H200, A100 80 GB). No hay datos de despliegue en GPU de consumo.
+- ¿Cabe en GPU de consumo? No disponible; con cuantización agresiva podría ser posible en GPUs de 24 GB, pero no se ha verificado en la información proporcionada.
+- Opciones de despliegue: transformers (librería declarada); compatibilidad con endpoints. Soporte de vLLM, llama.cpp, Ollama o TGI no confirmado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento `eval_v2` | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| `visheratin/gemma4-26b-a4b-scene4d-v2b` (este) | ~25,8B | 16.384 | 0,6045 | apache-2.0 | Hugging Face |
-| `visheratin/gemma4-26b-a4b-scene4d-v2b-smpo` | ~25,8B (mismo base) | 16.384 | 0,6092 | apache-2.0 | Hugging Face |
-| `google/gemma-4-26B-A4B-it` (base) | ~25,8B | no disponible | 0,2477 | licencia Gemma 4 | Hugging Face |
+|---|---|---|---|---|---|
+| `visheratin/gemma4-26b-a4b-scene4d-v2b` (este) | 25,8B totales (≈4B activos) | 16.384 (entrenamiento) | 0,6045 | Apache 2.0 | Hugging Face |
+| `visheratin/gemma4-26b-a4b-scene4d-v2b-smpo` | 25,8B totales (≈4B activos) | 16.384 (entrenamiento) | 0,6092 | Apache 2.0 | Hugging Face |
+| `google/gemma-4-26B-A4B-it` (base) | 25,8B totales (≈4B activos) | no disponible | 0,2477 | licencia Gemma 4 | Hugging Face |
 
-No se dispone de datos de otros VLMs comparables en la misma tarea de comprensión de escenas 4D en la información proporcionada.
+No se dispone de datos de otros VLMs comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está entrenado para los esquemas `compile_4d`, `edit_4d` y `coverage_4d`; fuera de ese dominio su comportamiento no está caracterizado.
-- Idioma: solo inglés según la model card; el rendimiento en castellano no está evaluado.
-- Contexto limitado a 16.384 tokens en entrenamiento y evaluación; escenas con muchas imágenes o descripciones largas pueden truncarse.
-- Riesgo de alucinación en la generación de geometría o direcciones de cámara no observadas; la métrica `coverage_4d` (0,4316 en etapa 1) es la más baja y el propio autor recomienda la etapa 2 SMPO para esa tarea.
-- Licencia: aunque el repo declara apache-2.0, enlaza a la licencia de Gemma 4 de Google; conviene revisar los términos de uso comercial del modelo base antes de producción.
-- Es un checkpoint intermedio: el autor indica explícitamente que para mejor rendimiento global debe usarse el modelo final `v2b-smpo`.
-- Sin cuantizaciones publicadas (GGUF, AWQ, GPTQ), lo que dificulta el despliegue en hardware de consumo.
-- Sin datos de sesgos, robustez adversarial ni evaluación de seguridad en la información disponible.
+- Especialización estrecha: el modelo está ajustado para escenas 4D; fuera de ese dominio su comportamiento no está caracterizado más allá de las métricas generales reportadas.
+- Solo inglés declarado; no se garantiza un rendimiento multilingüe.
+- Riesgo de alucinación en la generación de especificaciones estructuradas: aunque el 100 % de las salidas de `eval_v2` cumplieron el esquema, la corrección semántica de los valores no está garantizada.
+- `coverage_4d` es la tarea más débil (0,4316), por lo que no se recomienda su uso autónomo en producción para planificación de cámara sin revisión humana.
+- Es un checkpoint intermedio: la model card recomienda usar la versión final SMPO para el mejor rendimiento global.
+- Licencia Apache 2.0 según los metadatos, pero con enlace a la licencia de Gemma 4 de Google; conviene revisar los términos del modelo base para uso comercial.
+- El modelo base usa mezcla de expertos; el número exacto de parámetros activos no se confirma en la información disponible.
+- Sin datos publicados de latencia, throughput ni requisitos de VRAM, lo que dificulta la planificación de despliegue.
+- Solo 35 descargas y 0 likes en el momento de la consulta: ecosistema de validación limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/visheratin/gemma4-26b-a4b-scene4d-v2b
-- Modelo final etapa 2 SMPO: https://huggingface.co/visheratin/gemma4-26b-a4b-scene4d-v2b-smpo
+- Modelo final Stage 2 SMPO: https://huggingface.co/visheratin/gemma4-26b-a4b-scene4d-v2b-smpo
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Dataset principal: https://huggingface.co/datasets/visheratin/halo-scene4d-v2
-- Dataset SFT (fragmentos de imagen): https://huggingface.co/datasets/visheratin/halo-scene4d-sft
+- Dataset de entrenamiento: https://huggingface.co/datasets/visheratin/halo-scene4d-v2
+- Dataset de imágenes SFT: https://huggingface.co/datasets/visheratin/halo-scene4d-sft
+- Writeup técnico: https://huggingface.co/spaces/visheratin/scene4d-writeup
 - Estudio interactivo (Lovable): https://scene-take-story-studio.lovable.app/
-- Space estático en Hugging Face: https://huggingface.co/spaces/visheratin/scene4d-studio
-- Repositorio White Circle Halo: https://github.com/whitecircle/halo
+- Espejo estático en HF Spaces: https://huggingface.co/spaces/visheratin/scene4d-studio
+- Repositorio de White Circle Halo: https://github.com/whitecircle/halo
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

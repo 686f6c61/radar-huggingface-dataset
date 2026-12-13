@@ -2,97 +2,103 @@
 
 ## Resumen
 
-Inkling2-v2b-merged es un checkpoint fusionado de pesos completos derivado de thinkingmachines/Inkling-2-Mini, un modelo multimodal de tipo image-text-to-text con arquitectura MoE. Lo publica el usuario ayushchinmay como resultado de un post-entrenamiento con LoRA restringido exclusivamente a las proyecciones de atención del text tower, aplicado en dos etapas de SFT sobre el modelo base. El checkpoint se presenta como la submission ganadora ("locked champion") de la pista ft-inkling de la competicion White Circle Halo.
+Inkling2-v2b-merged es un checkpoint de pesos completos resultante de fusionar (merge) un adaptador LoRA sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Lo publica el equipo After-Hours Team (Ayush Chinmay y Vigneshwer Ramamoorthi) como submission bloqueada para la competicion White Circle Halo, en la pista `ft-inkling`. No es un modelo entrenado desde cero, sino un ajuste fino supervisado (SFT) en dos etapas centrado exclusivamente en las proyecciones de atencion del text tower, orientado a mejorar capacidades de codificacion agentica y uso de herramientas.
 
-El modelo resuelve el problema de adaptar un MoE multimodal ya cuantizado (expertos en NVFP4/MXFP8) sin degradar sus pesos, mediante una tecnica de fusion en streaming que solo reescribe las proyecciones de atención en BF16. El interés técnico reside en la metodología de fusion verificable: el autor documenta un recibo de integridad basado en la norma de Frobenius de la diferencia de pesos, que distingue una fusion correcta con redondeo a par más cercano (RNE) de una fusion dañada por truncamiento sub-ULP.
+El modelo base Inkling-2-Mini es un transformer con arquitectura MoE (mezcla de expertos) y torre de texto con sesgo de posicion relativa, disenado para tareas image-text-to-text. El checkpoint pesa unos 26.400 millones de parametros totales (26.388.646.440 segun safetensors), ocupa 19,6 GB en el repositorio y se distribuye en safetensors con cuantizacion de 8 bits (modelopt). La licencia es Apache 2.0.
 
-El checkpoint tiene 26.388.646.440 parámetros totales, un repositorio de 19,6 GB y licencia Apache 2.0. La model card se centra en la reproducibilidad del recetario y en la auditoría de benchmarks, con advertencias explícitas sobre solapamiento de datos y sesgos del juez de evaluación.
+Su relevancia es acotada: se trata de un artefacto de competicion con un conjunto de datos de entrenamiento pequeno (576 filas) y un alcance de ajuste muy restringido (120 claves de atencion), pero documenta con detalle poco habitual la receta de entrenamiento, la integridad del merge y una tabla de benchmarks con comparacion frente al modelo base. Resulta util como referencia metodologica para quien quiera reproducir ajustes LoRA sobre modelos MoE cuantizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (image-text-to-text) con bloques de profundidad traducidos/bucleados; text tower transformer con atencion por proyecciones q_proj, k_proj, v_proj, relative_position_bias y o_proj en 24 capas |
-| Parametros totales | 26.388.646.440 |
+| Arquitectura | Transformer MoE (mezcla de expertos) con torre de texto y torre de vision (image-text-to-text); sesgo de posicion relativa en atencion |
+| Parametros totales | 26.388.646.440 (26,4 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos empaquetados en NVFP4/MXFP8 en el modelo base; atencion en BF16; tag 8-bit / modelopt |
+| Tipos de cuantizacion | 8 bits (modelopt); expertos empaquetados en NVFP4/MXFP8 segun la model card; pesos de atencion en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un MoE multimodal con pipeline image-text-to-text y bloques de profundidad traducidos y bucleados. El post-entrenamiento aplica LoRA únicamente sobre las cinco proyecciones de atención por capa (q_proj, k_proj, v_proj, relative_position_bias, o_proj) del text tower, lo que suma 120 claves sobre 24 capas. Los hiperparámetros son r=16, lora_alpha=32, lora_dropout=0.0, sin RS-LoRA, con 7,7M parámetros de adaptador por etapa y semilla 37.
+El modelo base es un transformer MoE con pipeline `image-text-to-text`, es decir, combina una torre de texto y una torre de vision. La atencion del text tower incorpora un sesgo de posicion relativa (`relative_position_bias`) ademas de las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj`. El checkpoint hereda del base los expertos empaquetados en NVFP4/MXFP8, que no se descomprimen ni reescriben durante el merge.
 
-El recetario consta de dos etapas SFT. La etapa 1 usa data-a1 (66 filas), 3 épocas, LR 1e-4 y 27 pasos, con pérdida de entrenamiento final de 0,3181. La etapa 2 continúa desde el checkpoint fusionado de la etapa 1, usa data-v2 (510 filas), 1 época, LR 3e-5 y 64 pasos, con pérdida final de 0,1148. Cada etapa se pliega en el modelo base mediante la fusión en streaming de Halo (merge_peft_adapters.py --streaming), de modo que los expertos cuantizados nunca se descomprimen ni se reescriben. La verificación de integridad reporta ok=true (CLEAN_RNE), 120/120 claves de atención interpoladas, cero cambios en pesos no de atención, 53,86% de elementos modificados y una norma de Frobenius total de 1,7221, por encima del suelo de truncamiento BF16 de 0,356.
+El ajuste fino se hizo en dos etapas de SFT con LoRA restringido a las cinco proyecciones de atencion por capa (24 capas x 5 = 120 claves). La etapa 1 uso 66 filas durante 3 epocas con LR 1e-4 (27 pasos, perdida final 0,3181); la etapa 2 arranco desde el checkpoint fusionado de la etapa 1 y uso 510 filas durante 1 epoca con LR 3e-5 (64 pasos, perdida final 0,1148). Los hiperparametros fueron `r=16`, `lora_alpha=32`, `lora_dropout=0.0`, sin RS-LoRA, con 7,7 millones de parametros de adaptador por etapa y semilla 37. Cada etapa se fusiono con el merge en streaming de Halo 1.3.0, que solo modifica las proyecciones de atencion en BF16 y deja intactos los expertos cuantizados. El merge se valido con una comprobacion de redondeo round-to-nearest-even (RNE): 120/120 claves interpoladas, 0 cambios en claves no de atencion, 53,86 % de elementos modificados y norma de Frobenius total de 1,7221, por encima del suelo de truncamiento BF16 de 0,356.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento con trazas de cadena de pensamiento (la model card advierte que eliminar las trazas colapsa el rendimiento en MultiChallenge).
-- Codificación agéntica y uso de herramientas (tool calling / function calling), etiquetado en la model card como agentic-coding y tool-use.
-- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text).
+- Generacion de texto conversacional multi-turno.
+- Codificacion agentica: resolucion de tareas de programacion y reparacion de codigo.
+- Uso de herramientas (tool calling / function calling).
 - Razonamiento multi-paso orientado a agentes.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text).
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento explicito (thinking mode): no disponible en la informacion.
 
 ## Casos de uso
 
-- Asistencia de codificación agéntica en IDE: el modelo está entrenado específicamente para tool-use y coding, y su salto en HumanEval+ (de 61,0% a 72,0%) lo hace adecuado para autocompletado y resolución de tareas con llamadas a herramientas en entornos de desarrollo.
-- Automatización de tareas sobre repositorios: la mejora en el conjunto Repo (de 22,0% a 70,0% en variantes de plantilla retenidas) sugiere utilidad para navegar y modificar código en repositorios reales con instrucciones en lenguaje natural.
-- Agentes conversacionales con seguimiento de instrucciones: el modelo mantiene un 97,2% en el panel de evaluación y un 48,4% estricto en MultiChallenge, lo que lo hace viable para asistentes que deben sostener contexto multi-turno y cumplir restricciones.
-- Evaluación y prototipado de pipelines de fusión de adaptadores: dado que el autor publica el recetario de reproducción y los scripts de evaluación, el checkpoint sirve como referencia para validar técnicas de merge en modelos MoE cuantizados.
-- Investigación sobre post-entrenamiento eficiente: con solo 7,7M parámetros de adaptador por etapa y una GPU RTX PRO 6000 para reproducir el recetario en unos 27 minutos, es un caso práctico para estudiar LoRA de atención sobre modelos multimodales grandes.
-- Tareas image-text-to-text: al heredar el pipeline multimodal del modelo base, puede emplearse en escenarios que combinen entrada de imagen y texto, aunque la model card no detalla evaluaciones específicas de visión.
+- Generacion de codigo en produccion: el modelo muestra mejoras sustanciales en MBPP+ (68,5 % frente a 56,9 % del base) y HumanEval+ (72,0 % frente a 56,7 %), lo que lo hace util para autocompletado y sintesis de funciones en pipelines de CI/CD.
+- Agentes de codificacion autonomos: la mejora en la suite Repo (70,0 % frente a 20,0 % del base) indica capacidad para resolver tareas sobre variantes de plantilla de repositorio, adecuada para agentes que navegan y editan codigo.
+- Evaluacion de expresiones y razonamiento sobre codigo: CRUXEval-O al 89,0 % y CRUXEval-I al 67,8 % lo hacen apto para tareas de prediccion de salida y entrada de fragmentos de codigo.
+- Asistentes con tool calling: el ajuste incluye datos de uso de herramientas, por lo que puede integrarse en orquestadores que requieran invocar funciones externas.
+- Revision de seguridad de codigo basica: la suite Basic Security sube al 78,9 % frente al 70,5 % del base, util para filtros preliminares de vulnerabilidades en revisiones automatizadas.
+- Tareas multimodales image-text-to-text: al heredar la torre de vision del base, puede emplearse en escenarios que combinen imagenes y texto, aunque el ajuste se centro en el text tower.
+- Prototipado e investigacion de ajuste fino: sirve como referencia reproducible (receta y dataset publicados) para estudiar el efecto de LoRA restringido a atencion sobre modelos MoE cuantizados.
 
 ## Benchmarks y rendimiento
 
-| Suite | Stock (base) | v2b (B200, champion) | v2b-repro (RTX PRO 6000) |
-|---|---|---|---|
-| Coding /24 (semillas 37/107/271) | 9/24 (37,5%) | 21/24 (87,5%) — 21/21/21 | 22,33/24 (93,1%) — 21/23/23 |
-| HumanEval+ /164 (T=0, 1024 tok) | 100/164 (61,0%) | 118/164 (72,0%) | 106/164 (64,6%) |
-| Panel /60 (semillas 37/107/271) | 60/60 (100%) | 58,33/60 (97,2%) — 59/58/58 | 56,67/60 (94,4%) — 58/56/56 |
-| Multi-IF /50 (laxo / estricto) | 70 / 68 | 56 / 54 | 54 / 52 |
-| MultiChallenge /266 (estricto) | 148/266 (55,6%) | 123/254 (48,4%) | 117/266 (44,0%) |
-| Repo /50 (variantes de plantilla retenidas) | 11/50 (22,0%) | 35/50 (70,0%) | 35,33/50 (70,7%) — 35/35/36 |
+Resultados de la model card. Stock = modelo base sin adaptador; v2b = este checkpoint (B200); repro = reproduccion en RTX PRO 6000.
 
-Notas de la model card: Coding, Panel, HumanEval+, Multi-IF, IFBench_test y MultiChallenge son conjuntos sin solapamiento con los datos de entrenamiento (auditoría exacta y de 13-gramas). Repo/50 son variantes de plantilla retenidas y no se mezclan con la cifra principal. MultiChallenge se puntúa en modo estricto con respuestas vacías como fallo; la tasa de corte es 8,27% para Stock, 15,35% para el champion y 20,68% para la reproducción. Tools/42 está en cuarentena por solapamiento de prompts y no se cita.
+| Suite | Stock | v2b (champion) | v2b-repro |
+|---|---|---|---|
+| Coding /24 (semillas 37/107/271) | 30,5 % ± 6,4 pp | 87,5 % (21/24) | 93,1 % (22,33/24) |
+| MBPP base /378 | 63,8 % | 78,6 % (297/378) | 80,2 % (303/378) |
+| MBPP+ /378 | 56,9 % | 68,5 % (259/378) | 70,1 % (265/378) |
+| HumanEval+ /164 | 56,7 % (93/164) | 72,0 % (118/164) | 64,6 % (106/164) |
+| CRUXEval-O /800 | 86,5 % (692/800) | 89,0 % (712/800) | 90,5 % (724/800) |
+| CRUXEval-I /800 | 61,4 % (491/800) | 67,8 % (542/800) | 67,2 % (538/800) |
+| Basic Security /95 | 70,5 % (67/95) | 78,9 % (75/95) | 84,2 % (80/95) |
+| Panel /60 | 99,4 % ± 1,0 pp | 97,2 % (58,33/60) | 94,4 % (56,67/60) |
+| Multi-IF /50 (loose/strict) | 66 / 62 | 56 / 54 | 54 / 52 |
+| MultiChallenge /266 (strict) | 55,6 % (148/266) | 46,2 % (123/266) | 44,0 % (117/266) |
+| Repo /50 (variantes de plantilla) | 20,0 % (10/50) | 70,0 % (35/50) | 70,7 % (35,33/50) |
+
+Notas de la model card: Coding, Panel, HumanEval+, Multi-IF, IFBench_test y MultiChallenge tienen cero solapamiento con los datos de entrenamiento (auditorias exacta y de 13-gramas). Repo/50 son variantes de plantilla retenidas. MultiChallenge se puntua en modo estricto (respuesta vacia cuenta como fallo); la tasa de corte es del 15,35 % en el champion frente al 8,27 % del base. El modelo empeora respecto al base en Panel, Multi-IF y MultiChallenge.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 19,6 GB en safetensors, por lo que la inferencia en BF16 requiere al menos esa cifra más overhead de activaciones y KV cache.
-- GPU recomendadas: el champion se evaluó en B200 y la reproducción del recetario se ejecutó en RTX PRO 6000 (unos 27 minutos para las dos etapas SFT y las dos fusiones en streaming).
-- ¿Cabe en GPU de consumo? No disponible; con 26,4B parámetros totales y expertos en NVFP4/MXFP8, el despliegue en GPUs de consumo requeriría cuantización adicional no documentada.
-- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles (tag endpoints_compatible); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: con 26,4 mil millones de parametros en 8 bits, el peso ronda los 26-27 GB; en BF16 completo serian unos 53 GB. La inferencia requiere margen adicional para KV cache y activaciones.
+- GPU recomendadas: el champion se entreno en B200; la reproduccion se hizo en RTX PRO 6000. Para inferencia, A100 80 GB o H100 son opciones holgadas; una RTX 4090 (24 GB) queda justa para 8 bits y probablemente requiera cuantizacion adicional o descarga por capas.
+- Cabe en GPU de consumo: con cuantizacion de 8 bits, una RTX 4090 de 24 GB puede no ser suficiente para el modelo completo; seria necesario 4 bits o particionado.
+- Opciones de despliegue: transformers (libreria declarada), con posible uso de vLLM o TGI para servir; llama.cpp/Ollama requeririan conversion a GGUF, no documentada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ayushchinmay/inkling2-v2b-merged | 26,4B | no disponible | HumanEval+ 72,0%; Coding 87,5% | apache-2.0 | Hugging Face |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | HumanEval+ 61,0%; Coding 37,5% | no disponible | Hugging Face |
-| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La información proporcionada solo permite comparar el checkpoint con su modelo base. No se dispone de datos de benchmarks ni especificaciones de terceros comparables en el material consultado.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Inkling2-v2b-merged (este) | 26,4 mil millones | no disponible | Apache 2.0 | Ajuste LoRA de competicion sobre Inkling-2-Mini; 528 descargas |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | Modelo base sin ajuste; referencia de los benchmarks Stock |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | No se dispone de informacion de modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La model card está truncada ("One continu..."), por lo que las limitaciones completas del autor no están disponibles.
-- Riesgo de alucinación no cuantificado; el modelo hereda el comportamiento del base y no se documentan evaluaciones de factualidad.
-- El rendimiento en MultiChallenge estricto cae respecto al base (48,4% frente a 55,6%), con una tasa de corte del 15,35%, lo que indica respuestas vacías o truncadas en una fracción relevante de casos.
-- El autor advierte que eliminar las trazas de razonamiento (CoT-drop) colapsa el rendimiento en MultiChallenge; el modelo depende de generar trazas para tareas de instrucción compleja.
-- La evaluación Tools/42 está en cuarentena por solapamiento de prompts y no debe citarse como evidencia de capacidad de tool calling.
-- Los conjuntos Repo/50 son variantes de plantilla retenidas con posible solapamiento parcial de instrucciones (256/510 filas de entrenamiento comparten plantilla), por lo que su cifra no equivale a generalización limpia.
-- La reproducibilidad de métricas no está garantizada: la columna repro reproduce el recetario, no los resultados del champion (por ejemplo, HumanEval+ 64,6% frente a 72,0%).
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base es de un tercero (thinkingmachines) y sus términos propios deben verificarse por separado.
-- Idiomas soportados no documentados; no hay garantías de calidad multilingüe.
-- Longitud de contexto no documentada, lo que impide planificar despliegues con ventanas largas.
+- El ajuste se limita a 120 claves de atencion; no modifica los expertos MoE ni la torre de vision, por lo que las mejoras se concentran en tareas de texto y codigo.
+- El conjunto de entrenamiento es muy pequeno (576 filas), lo que aumenta el riesgo de sobreajuste a las plantillas de tarea; la suite Repo/50 usa variantes de plantilla retenidas, no tareas completamente nuevas.
+- Empeora respecto al base en varias suites: Panel (97,2 % frente a 99,4 %), Multi-IF (56/54 frente a 66/62) y MultiChallenge (46,2 % frente a 55,6 %), con mayor tasa de corte en MultiChallenge (15,35 % frente a 8,27 %).
+- Riesgo de alucinacion y sesgos: no documentado en la model card.
+- Idiomas soportados: no disponibles; no hay garantia de rendimiento multilingue.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los expertos cuantizados pueden tener condiciones propias no detalladas.
+- Es un artefacto de competicion con 0 likes y 528 descargas; no hay evidencia de validacion en produccion.
+- La cuantizacion NVFP4/MXFP8 de los expertos puede requerir hardware compatible (B200, RTX PRO 6000) para un rendimiento optimo.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/ayushchinmay/inkling2-v2b-merged
+- Hugging Face: https://huggingface.co/ayushchinmay/inkling2-v2b-merged
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Dataset de SFT: https://huggingface.co/datasets/ayushchinmay/inkling2-v2b-sft-data
-- Reproducción del recetario: https://huggingface.co/ayushchinmay/inkling2-v2b-repro
+- Dataset de entrenamiento: https://huggingface.co/datasets/ayushchinmay/inkling2-v2b-sft-data
+- Reproduccion de la receta: https://huggingface.co/ayushchinmay/inkling2-v2b-repro
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Perfil del autor: https://github.com/ayushchinmay

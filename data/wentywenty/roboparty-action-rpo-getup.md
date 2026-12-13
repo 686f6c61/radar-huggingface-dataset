@@ -2,97 +2,88 @@
 
 ## Resumen
 
-RPO Getup es una política de control motriz para el robot humanoide RPO, desarrollada por el usuario wentywenty y publicada en Hugging Face bajo el paraguas del proyecto RoboParty. Su función concreta es la de levantarse tras una caída: el modelo recibe un vector de observaciones de 121 dimensiones y emite un vector de 23 acciones articulares, una por cada grado de libertad del robot. No es un modelo de lenguaje ni un modelo generativo de propósito general, sino una política de aprendizaje por refuerzo exportada a ONNX para su ejecución en el robot real mediante `onnxruntime`.
+RPO Getup es una política de control robótico entrenada para que un robot humanoide de la plataforma RPO se levante tras una caída. No es un modelo de lenguaje: es un artefacto de inferencia en formato ONNX que mapea observaciones (`obs`) a acciones motoras (`actions`) a una frecuencia de 250 Hz, pensado para ejecutarse en el bucle de control de un robot físico de 23 grados de libertad (DOF).
 
-El modelo se distribuye como un único artefacto de inferencia (`policy_getup.onnx`) dentro de un repositorio de tamaño prácticamente nulo (0.0 GB), lo que confirma que se trata de una red de política compacta y no de un transformer de gran escala. La model card declara un nivel de seguridad S2 y advierte explícitamente de que la instalación del modelo no equivale a la habilitación de los motores: antes de ejecutarlo deben verificarse el soporte físico del robot, la parada de emergencia, la limitación de corriente y la realimentación del bus.
+Lo publica el usuario wentywenty bajo el paraguas del ecosistema Roboparty, una infraestructura de distribución y verificación de acciones robóticas (instalación, verificación y rollback mediante el comando `robopoly action`). El modelo deriva del repositorio upstream `Roboparty/roboparty_inference`, en la ruta `robots/rpo/models/policy_getup.onnx`, con commit `ee9174c`.
 
-La relevancia del modelo es acotada pero específica: encaja en el ecosistema RoboParty de robótica humanoide de código abierto, cuyo proyecto RPO es un humanoide bípedo completamente abierto, y del que la empresa presentó posteriormente su plataforma RP1 en IROS. Para desarrolladores de robótica que trabajen con el RPO, esta política cubre una tarea crítica de recuperación (get-up) que suele requerir control fino y secuencias de movimiento coordinadas entre 23 articulaciones.
+Su relevancia es acotada pero concreta: las maniobras de recuperación tras caída son uno de los problemas más delicados en humanoides, porque exigen control dinámico fiable y tienen riesgo físico real. El autor clasifica la acción con nivel de seguridad `S2`, lo que implica que solo debe ejecutarse con el entorno despejado y confirmación humana. El repositorio está marcado como piloto público de Hugging Face y la licencia de los pesos está pendiente de confirmar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política de control exportada a ONNX para robótica) |
+| Arquitectura | no disponible (política de control entrenada, exportada a ONNX; no se detalla la red subyacente) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada fija `obs` de 121 dimensiones) |
-| Tipos de cuantizacion | no disponible (artefacto ONNX listo para `onnxruntime`) |
-| Idiomas soportados | no aplica (modelo de control motriz, no lingüístico) |
-| Licencia | other |
-| Formato de pesos | ONNX (`policy_getup.onnx`) |
-
-Otros datos declarados en la model card:
-
-| Parametro | Valor |
-|---|---|
-| Robot | `rpo` |
-| Grados de libertad (DOF) | 23 |
+| Longitud de contexto | no disponible (no aplica; entrada de observaciones, no texto) |
+| Tipos de cuantizacion | no disponible (se distribuye directamente como ONNX) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | código GPL-3.0-only; pesos `other` (pendiente de confirmar) |
+| Formato de pesos | ONNX (`models/policy_getup.onnx`) |
+| Entrada / salida | `obs` → `actions` |
+| Frecuencia de inferencia | 250 Hz |
+| Robot objetivo | RPO, 23 DOF |
 | Nivel de seguridad | S2 |
-| Entrada | `obs` `[1, 121]` |
-| Salida | `actions` `[1, 23]` |
-| Librería de inferencia | onnxruntime |
-| Origen del artefacto | `Roboparty/roboparty_inference` @ `ee9174c` |
+| Runtime | onnxruntime |
+| Tamaño del repo | 0.0 GB (según Hugging Face) |
+| SHA256 de pesos | `4327d9400e38952e31b62df4db241bbe16bc3cfc36832998aae631d15375dfcd` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna de la red (número de capas, tipo de capas, función de activación ni tamaño de los pesos). Por el formato de entrada y salida —un vector de observaciones de 121 valores y un vector de acciones de 23 valores— se trata de una política de control que mapea estado a acción, típica de los pipelines de aprendizaje por refuerzo para locomoción y manipulación en robótica humanoide. El nombre del repositorio incluye el sufijo `rpo`, coherente con el proyecto RPO de RoboParty, y el prefijo `action` indica que es un artefacto de acción dentro de una familia de políticas del mismo autor.
+La información disponible no describe la arquitectura interna de la política: no se especifica si es un MLP, una red recurrente o un transformer ligero, ni el número de parámetros. Lo que sí se conoce es el contrato de despliegue: un grafo ONNX con entrada de observaciones y salida de acciones, ejecutado a 250 Hz, lo que fija un presupuesto de cómputo por paso de 4 ms. Esa frecuencia es coherente con políticas de control entrenadas mediante aprendizaje por refuerzo (RL) y destiladas o exportadas para inferencia en tiempo real, aunque el autor no confirma el algoritmo.
 
-Tampoco se han publicado datos sobre el proceso de entrenamiento: no se indica el número de pasos, el simulador empleado, la composición del dataset ni si hubo fases de ajuste fino o de dominio. La model card menciona que el GIF de previsualización se renderizó a partir de datos de `RoboOS motion` y advierte de que dicho vídeo solo muestra la forma del movimiento y no representa el comportamiento en el robot real. El artefacto se exportó desde el repositorio `Roboparty/roboparty_inference` en el commit `ee9174c`, lo que sugiere un flujo de trabajo de entrenamiento en simulación seguido de exportación a ONNX para despliegue en hardware.
+Tampoco se detallan los datos de entrenamiento, el número de pasos de simulación, la composición del dataset ni si hubo ajuste fino sobre hardware real. El repositorio incluye un fichero de movimientos (`motions/getup.npz`) y un fichero de configuración de inferencia (`configs/getup.yaml`), que presumiblemente contienen la trayectoria de referencia y los parámetros de observación/acción (escalados, filtros, límites articulares), pero su contenido no está disponible en la información proporcionada. El tag `rpo` en el nombre sugiere que el entrenamiento se realizó específicamente para la morfología y la dinámica de la plataforma RPO.
 
 ## Capacidades
 
-- Generación de acciones de control articular: produce 23 valores de acción a partir de 121 observaciones, correspondientes a los grados de libertad del humanoide RPO.
-- Ejecución de la maniobra de levantarse tras una caída (get-up), que es la tarea específica para la que se publica la política.
-- Inferencia en tiempo de ejecución mediante `onnxruntime`, lo que permite desplegarla en el propio robot o en un equipo conectado.
-- Integración en un pipeline de robótica real: el artefacto está pensado para ejecutarse junto con el resto del stack de control del robot, no de forma aislada.
-- No dispone de capacidades de lenguaje, visión, tool calling, agentes ni razonamiento multi-paso; es un modelo puramente motor.
-- No se declaran capacidades multilingües ni de otro tipo.
+- Ejecución de una política de levantamiento tras caída para el robot humanoide RPO de 23 DOF.
+- Inferencia en tiempo real a 250 Hz mediante ONNX Runtime.
+- Mapeo directo de observaciones a acciones articulares (control de posición o torque, no especificado).
+- Integración con el ecosistema Roboparty para instalación, verificación y rollback versionado (`@v1.0.0`).
+- Reproducción de una secuencia de movimiento de referencia almacenada en `motions/getup.npz`.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es exclusivamente una política motora.
 
 ## Casos de uso
 
-- Recuperación autónoma tras caída en el humanoide RPO: la política recibe el estado del robot y emite la secuencia de acciones articulares necesarias para incorporarse, lo que permite al robot volver a una postura operativa sin intervención manual.
-- Pruebas de laboratorio de control de cuerpo completo: sirve como referencia para validar el bus de comunicaciones, la limitación de corriente y la respuesta de los 23 actuadores antes de desplegar políticas más complejas.
-- Integración en el stack `roboparty_inference`: al proceder del commit `ee9174c` de ese repositorio, puede cargarse directamente en el pipeline de inferencia existente del proyecto sin conversiones adicionales.
-- Validación de simulación a realidad: al estar exportado a ONNX, permite comparar el comportamiento de la política en simulador y en el robot físico para detectar divergencias de dinámica.
-- Formación y demostraciones de robótica humanoide: el modelo y su previsualización sirven para ilustrar el funcionamiento de políticas de movimiento en el proyecto RPO de código abierto.
-- Investigación en políticas de acción para humanoides: como artefacto aislado y de pequeño tamaño, es útil para estudiar el formato de observación de 121 dimensiones y la interfaz de acción de 23 dimensiones del RPO.
-- Pruebas de seguridad y parada de emergencia: con nivel S2 declarado, puede emplearse para verificar los protocolos de parada y limitación de corriente durante maniobras de recuperación.
+- Recuperación autónoma tras caída en laboratorio: el robot ejecuta la política de levantamiento cuando el operador confirma el entorno despejado, reduciendo la intervención manual en sesiones de prueba repetidas.
+- Validación de pipelines de control: sirve como caso de prueba end-to-end para verificar que la cadena de observación, inferencia ONNX a 250 Hz y envío de comandos por CAN funciona con latencias aceptables.
+- Pruebas de seguridad y procedimientos de parada: al estar clasificado como S2, se usa para entrenar al equipo en protocolos de habilitación, límite de corriente y acceso a parada de emergencia antes de desplegar políticas de mayor riesgo.
+- Benchmark interno de políticas de getup: comparar esta política frente a otras variantes del mismo robot en métricas de tiempo de levantamiento, consumo de par y estabilidad.
+- Integración en simulación: cargar el ONNX en un simulador del modelo RPO para comprobar la reproducibilidad de la maniobra antes de pasarla a hardware real.
+- Base para ajuste fino: partir de esta política como inicialización para entrenar variantes adaptadas a distintas condiciones de suelo o carga útil, siempre que la licencia de los pesos se aclare.
+- Docencia e investigación en robótica humanoide: ejemplo reproducible de política de recuperación distribuida con verificación criptográfica de pesos (SHA256) y control de versiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de éxito, tiempos de incorporación, métricas de recompensa ni comparaciones con otras políticas.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de tasa de éxito, tiempo de levantamiento, consumo energético ni comparaciones con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB y el artefacto es un único archivo ONNX, por lo que la huella de memoria es muy reducida.
-- GPU recomendadas: no disponibles. Al ejecutarse con `onnxruntime`, puede correr en CPU o en GPU compatibles con ONNX Runtime, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del artefacto es plausible que quepa en GPU de consumo, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: `onnxruntime` es la librería declarada. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. Al tratarse de una política de control en tiempo real, la latencia vendrá determinada por el bucle de control del robot y no se documenta en la ficha.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 0.0 GB y el grafo ONNX es presumiblemente muy pequeño, pero no se confirma.
+- GPU recomendadas: no disponibles. Por la frecuencia de 250 Hz y el reducido tamaño aparente, es probable que la inferencia en CPU sea suficiente, pero el autor no lo especifica.
+- ¿Cabe en GPU de consumo? No disponible como dato confirmado; por el tamaño del artefacto es plausible, pero no verificable con la información dada.
+- Opciones de despliegue: ONNX Runtime (runtime declarado), integrado en la pila Roboparty mediante `robopoly action install` y `robopoly action verify`.
+- Latencia y throughput: la única cifra publicada es la frecuencia de operación de 250 Hz (periodo de 4 ms por paso); no se detallan latencias medidas ni throughput en hardware concreto.
+- Requisitos de plataforma física: robot RPO de 23 DOF, bus CAN operativo con realimentación correcta, soporte fiable, parada de emergencia accesible y limitación de corriente en la fuente de alimentación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada / salida | Robot | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| wentywenty/roboparty-action-rpo-getup | Política de acción (ONNX) | `obs` [1,121] / `actions` [1,23] | rpo | other | Hugging Face |
-| wentywenty/roboparty-action-rpo-wave | Política de acción (ONNX) | no disponible | rpo | no disponible | Hugging Face |
-
-El único modelo comparable identificado en la búsqueda es la política `roboparty-action-rpo-wave` del mismo autor, que cubre otra tarea de movimiento (saludar) sobre el mismo robot. No se dispone de datos de arquitectura, parámetros ni rendimiento de ninguno de los dos que permitan una comparación cuantitativa. No se han identificado alternativas de terceros con información verificable.
+No disponible. La información proporcionada no incluye otras políticas de levantamiento comparables ni datos de rendimiento que permitan una comparación rigurosa. Como referencia de categoría, existirían políticas de getup para otros humanoides (por ejemplo, plataformas tipo Unitree o Boston Dynamics), pero no se dispone de sus especificaciones en esta búsqueda y no se deben inferir cifras.
 
 ## Limitaciones y advertencias
 
-- Modelo específico de una única tarea (levantarse) y de un único robot (RPO, 23 DOF); no es transferible a otras plataformas sin reentrenamiento.
-- La model card advierte de que el vídeo de previsualización se generó a partir de datos de simulación y no representa el comportamiento en el robot real.
-- Antes de ejecutar el modelo deben verificarse el soporte físico del robot, la parada de emergencia, la limitación de corriente y la realimentación del bus; instalar la acción no equivale a habilitar los motores.
-- Nivel de seguridad declarado S2: implica requisitos de operación supervisada que no se detallan en la información disponible.
-- Licencia `other`: no se especifican los términos exactos, por lo que el uso comercial no está confirmado y requiere consultar las condiciones del proyecto.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas por tratarse de un modelo de control motriz sin componentes lingüísticos.
-- No se dispone de información sobre robustez ante perturbaciones, terreno irregular o fallos de actuadores.
-- El repositorio no tiene descargas ni likes en el momento de la consulta, lo que limita la evidencia de uso en producción.
+- Licencia de pesos pendiente de confirmación: el autor indica explícitamente que la licencia de los pesos está por determinar y que el uso actual es solo para validación pública. No debe asumirse uso comercial permitido.
+- El código se declara GPL-3.0-only, lo que impone obligaciones de copyleft si se integra en un producto.
+- Solo se garantiza compatibilidad con el modelo de robot RPO y 23 DOF; usarla en otra morfología o configuración de articulaciones no está soportado.
+- Clasificación de seguridad S2: maniobra de riesgo que requiere entorno despejado y confirmación humana antes de ejecutarse. Instalar no equivale a habilitar.
+- Las previsualizaciones, si existen, pueden corresponder a simulación y no representan el comportamiento en hardware real.
+- No hay datos publicados sobre tasa de éxito, robustez ante distintas superficies, tolerancia a perturbaciones ni comportamiento ante fallos de sensores.
+- Riesgo de daño físico y material si se ejecuta sin soporte adecuado, sin parada de emergencia accesible o con realimentación CAN defectuosa.
+- No es un modelo de lenguaje: no admite prompts, instrucciones en lenguaje natural ni razonamiento; cualquier expectativa en ese sentido es un error de categoría.
+- Al ser un piloto público con 0 descargas y 0 likes en el momento del registro, carece de validación comunitaria independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wentywenty/roboparty-action-rpo-getup
-- Modelo relacionado (wave): https://huggingface.co/wentywenty/roboparty-action-rpo-wave
-- Nota de prensa de RoboParty sobre RP1 en IROS: https://www.prnewswire.com/news-releases/roboparty-unveils-rp1-a-high-performance-full-stack-open-source-humanoid-robot-at-iros-302897662.html
-- Repositorio de inferencia de origen: `Roboparty/roboparty_inference` @ `ee9174c` (referenciado en la model card; no se proporciona URL directa)
+- Repositorio upstream citado: `Roboparty/roboparty_inference` (ruta `robots/rpo/models/policy_getup.onnx`, commit `ee9174c`); no se proporciona URL directa en la información disponible.
+- Documentación de Roboparty / comandos `robopoly action`: no disponible en la información proporcionada.

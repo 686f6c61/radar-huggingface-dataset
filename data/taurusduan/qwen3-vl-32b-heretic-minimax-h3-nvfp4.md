@@ -2,84 +2,96 @@
 
 ## Resumen
 
-Este modelo es una cuantización mixta NVFP4 del text encoder Qwen3-VL-32B adaptado para la generación de vídeo con MiniMax-H3, en su variante "Heretic" (sin censura, abliterada). El autor, taurusduan (del grupo Lna-Lab), parte del trabajo de ethanfel, que ya había producido una versión INT8 con rotación ConvRot de 26,4 GB, y lo re-cuantiza a NVFP4 para reducir el tamaño a 15,7 GB, lo que permite ejecutarlo en una GPU de 16 GB sin necesidad de offload. El resultado es un drop-in replacement del encoder oficial de Comfy-Org, con la misma huella de memoria pero sin las restricciones de contenido del modelo original.
+Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4 es una recuantizacion en precision mixta NVFP4 del text encoder sin censura (abliterated) para el generador de video MiniMax-H3. Lo publica el usuario taurusduan a partir del trabajo previo de ethanfel, que a su vez parte de Qwen3-VL-32B de Alibaba y de la adaptacion de MiniMaxAI para su pipeline de generacion de video. No es un modelo de proposito general: es un componente de inferencia que traduce prompts de texto (y potencialmente imagen) en el condicionamiento que consume el modelo de difusion de MiniMax-H3.
 
-La relevancia de este modelo radica en democratizar la generación de vídeo con MiniMax-H3: antes se necesitaban tarjetas de 80 GB o bien recurrir a offload lento; ahora un RTX PRO 2000 Blackwell de 16 GB puede ejecutar el encoder completo en VRAM, con un pico medido de ~9,9 GB durante la generación. El proceso de re-cuantización incluye un paso crítico de desrotación Hadamard (ConvRot) para evitar que la salida sea completamente incoherente con el prompt, un fallo silencioso que no genera errores pero produce vídeo sin relación con el texto.
+El problema que resuelve es de despliegue: la version INT8-ConvRot del encoder Heretic ocupa 26,4 GB y no cabe en tarjetas de 16 GB sin offload a RAM del sistema. Esta build reduce el peso a 15,7 GB, exactamente el mismo tamano que el encoder NVFP4 oficial de Comfy-Org, por lo que actua como sustituto directo en flujos de ComfyUI: basta con apuntar el nodo `CLIPLoader` a este fichero. La diferencia frente al oficial es que conserva el trabajo de "abliteration" (eliminacion de rechazos y sesgos de alineamiento) del linaje Heretic.
+
+La relevancia es acotada pero concreta: permite ejecutar generacion de video MiniMax-H3 con un encoder de 32B sin censura en una sola GPU consumer de 16 GB, con un pico de VRAM medido de aproximadamente 9,9 GB durante la generacion. La licencia declarada es Apache 2.0, aunque los pesos de MiniMax-H3 subyacentes quedan sujetos a la MiniMax H3 Community License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-VL-32B (text encoder) adaptado para MiniMax-H3, con rotacion ConvRot y cuantizacion mixta NVFP4/INT8 |
-| Parametros totales | 32 000 millones (aprox., segun el modelo base Qwen3-VL-32B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no se especifica en la informacion proporcionada) |
-| Tipos de cuantizacion | NVFP4 (350 capas lineales, grupo 16) + INT8 (embedding, 778 M params) |
-| Idiomas soportados | no disponibles (hereda los de Qwen3-VL, pero no se documentan) |
-| Licencia | Apache-2.0 (con restricciones adicionales de la MiniMax-H3 Community License para los pesos del modelo base) |
-| Formato de pesos | safetensors (un unico archivo de 15,7 GB, compatible con ComfyUI) |
+| Arquitectura | Transformer (Qwen3-VL-32B adaptado como text encoder de MiniMax-H3), cuantizacion mixta NVFP4/INT8 |
+| Parametros totales | 32B (heredados de Qwen3-VL-32B; no se detalla el recuento exacto en la model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | NVFP4 (350 capas lineales, `TensorCoreNVFP4Layout`, group size 16) + INT8 para `model.embed_tokens` (151936 x 5120 = 778 M parametros) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 (pesos MiniMax-H3 sujetos a MiniMax H3 Community License) |
+| Formato de pesos | safetensors (`qwen3vl_32b_heretic_minimax_h3_nvfp4.safetensors`, 15,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un text encoder basado en Qwen3-VL-32B, un transformer multimodal de 32 000 millones de parametros, adaptado por la comunidad para servir como encoder de texto en el pipeline de generacion de video de MiniMax-H3. La variante "Heretic" ha sido sometida a un proceso de abliteration (eliminacion de capas de censura) para permitir la generacion de contenido sin restricciones tematicas. El trabajo de ethanfel anadio una cuantizacion INT8 con rotacion ConvRot (Hadamard por grupos de 256), que es el punto de partida de este repositorio.
+El modelo es un text encoder basado en Qwen3-VL-32B, adaptado por MiniMaxAI para su pipeline de generacion de video MiniMax-H3 y posteriormente modificado por ethanfel mediante tecnicas de abliteration para eliminar el comportamiento de rechazo. Sobre esa base, esta build aplica una recuantizacion de INT8-ConvRot a NVFP4 en precision mixta: 350 capas lineales se almacenan en NVFP4 con group size 16, mientras que la capa de embeddings (`model.embed_tokens`, 778 M parametros) se mantiene en INT8, replicando la decision de Comfy-Org en su build oficial NVFP4 para evitar OOM durante el proceso de cuantizacion en GPUs de 16 GB.
 
-La re-cuantizacion a NVFP4 se realizo sobre los pesos ya rotados, por lo que fue necesario deshacer la rotacion multiplicando por la matriz Hadamard antes de volver a cuantizar. El autor mantiene la capa de embeddings en INT8 (151 936 × 5120 = 778 M parametros) porque cuantizarla a NVFP4 aporta poco ahorro y puede provocar OOM en GPUs de 16 GB durante el proceso de horneado. El resultado es un archivo mixto con metadatos `comfy_quant` por capa, que ComfyUI lee sin necesidad de configuracion especial. No se proporcionan datos sobre el entrenamiento original del encoder, ya que es un modelo preentrenado reutilizado.
+La innovacion tecnica destacable no esta en el entrenamiento (no se aportan datos sobre tokens, composicion del dataset ni etapas de RLHF/DPO) sino en el procedimiento de recuantizacion. Los pesos upstream estan "rotados" mediante ConvRot: cada peso se almacena como `W_stored = W @ H^T`, donde H es una matriz de Hadamard normalizada por grupos de 256 columnas, y las activaciones se rotan en tiempo de ejecucion para compensar. Recuantizar directamente sin deshacer esa rotacion produce un fichero que carga y ejecuta sin errores pero genera condicionamiento sin sentido (el autor documenta un caso en el que un prompt de una calle en guerra produjo un barco rapido en aguas abiertas). La correccion consiste en multiplicar por H de nuevo antes de recuantizar, aprovechando la ortogonalidad de la matriz. El proceso de "bake" completo se ejecuta en una sola GPU de 16 GB en unos dos minutos.
 
 ## Capacidades
 
-- Generacion de texto a video: actua como encoder de texto para el modelo de difusion MiniMax-H3, transformando prompts en embeddings de condicionamiento.
-- Sin censura (Heretic/abliterated): permite prompts que el modelo oficial rechazaria o filtraria.
-- Compatibilidad con ComfyUI: se carga mediante `CLIPLoader` con tipo `minimax` y funciona como sustituto directo del encoder NVFP4 oficial de Comfy-Org.
-- Soporte de vision (heredado de Qwen3-VL): aunque se usa principalmente como encoder de texto, la arquitectura base es multimodal y podria admitir condicionamiento por imagen si el flujo de trabajo lo requiere (no documentado en este repositorio).
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un componente de un pipeline de generacion, no un modelo conversacional.
+- Codificacion de texto e imagen a condicionamiento para el pipeline de generacion de video MiniMax-H3 (rol de text encoder, no de modelo generativo autonomo).
+- Generacion de video con audio a partir de prompts de texto, integrada en flujos de ComfyUI mediante el nodo `CLIPLoader` con tipo `minimax`.
+- Capacidades heredadas de Qwen3-VL-32B: comprension de lenguaje natural y vision-lenguaje (no se detallan en la model card mas alla de la arquitectura base).
+- Comportamiento "uncensored"/abliterated: sin rechazos ante prompts creativos o sensibles, objetivo declarado del linaje Heretic.
+- Compatibilidad directa con el ecosistema ComfyUI y con los metadatos `comfy_quant` por capa, que permiten cargar el fichero mixto NVFP4/INT8 sin manejo especial.
+- Soporte de tool calling, agentes, modo thinking o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de video vertical para redes sociales: el autor midio la generacion de 6 segundos de video 480×864 con audio en una RTX PRO 2000 Blackwell, lo que lo hace apto para creadores que producen contenido para TikTok, Reels o Shorts sin necesidad de hardware de datacenter.
-- Sustitucion del encoder oficial en flujos ComfyUI existentes: al ser un drop-in replacement, cualquier workflow de MiniMax-H3 que use el NVFP4 de Comfy-Org puede apuntar a este archivo y mantener el resto de nodos intactos, ganando la capacidad de generar contenido sin censura.
-- Prototipado rapido de videos conceptuales: estudios de diseno o agencias pueden usar este encoder para explorar ideas visuales sin restricciones de contenido, validando conceptos antes de pasar a produccion con modelos censurados.
-- Investigacion sobre cuantizacion y rotacion de pesos: el proceso documentado de desrotacion Hadamard y re-cuantizacion mixta es un caso de estudio util para quienes trabajan con ConvRot y NVFP4 en otros modelos.
-- Generacion de contenido para fines artisticos o educativos: artistas que trabajan con temas controvertidos o historicos pueden usar el encoder sin que el modelo imponga filtros morales, aunque deben respetar la licencia de MiniMax-H3.
-- Desarrollo de herramientas de video generativo en entornos con recursos limitados: el hecho de que quepa en 16 GB permite integrarlo en estaciones de trabajo con una sola GPU consumer (RTX 4090, RTX PRO 2000, etc.) para aplicaciones de edicion de video asistida por IA.
+- Generacion de video vertical para redes sociales en hardware consumer: con 9,9 GB de pico de VRAM medidos en una RTX PRO 2000 Blackwell de 16 GB, un creador individual puede producir clips de 6 s a 480x864 con audio sin alquilar GPUs de 80 GB.
+- Sustitucion directa en flujos ComfyUI existentes: al tener el mismo tamano (15,7 GB) que el encoder NVFP4 oficial de Comfy-Org, se cambia la ruta en `CLIPLoader` y el resto del grafo (modelo de difusion `fl2va` pruned INT8, VAEs, sampler `res_multistep` a 20 pasos) permanece intacto.
+- Prototipado creativo sin restricciones de alineamiento: el caracter abliterated permite explorar prompts que los encoders censurados rechazan o suavizan, util en preproduccion audiovisual y experimentacion artistica.
+- Investigacion sobre cuantizacion de modelos grandes: el repositorio documenta el fallo de rotacion ConvRot y el script de correccion, lo que lo convierte en material de referencia para quien recuantice otros encoders con el mismo esquema.
+- Despliegue en estaciones de trabajo con una sola GPU: el uso de RAM del sistema medido (~36 GB para el proceso ComfyUI) es asumible en workstations convencionales, lo que permite montar un puesto de generacion de video local sin infraestructura de datacenter.
+- Evaluacion comparativa de calidad de cuantizacion: el autor verifico equivalencia visual frente a la build INT8-ConvRot upstream con el mismo prompt y semilla, lo que sirve como caso de estudio de hasta donde degrada NVFP4 la fidelidad del condicionamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es una comparacion visual: el autor genero el mismo prompt y semilla con el upstream INT8-ConvRot (26,4 GB) y con esta version NVFP4, y afirma que ambas salidas son "visualmente equivalentes", es decir, la cuantizacion no altera la descripcion que el encoder produce del prompt. No hay metricas objetivas como CLIP score, FID o similitud de embeddings.
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni metricas de calidad de video cuantificadas). La unica medicion aportada es operativa:
+
+| Metrica | Valor |
+|---|---|
+| GPU de prueba | 1x RTX PRO 2000 Blackwell (16 GB, sm_120) |
+| Pico de VRAM durante generacion | ~9,9 GB |
+| Encoder cargado en VRAM | 14,9 GB (carga dinamica) |
+| RAM del sistema usada por ComfyUI | ~36 GB |
+| Salida de prueba | 6 s, 480x864 vertical, con audio, `res_multistep` 20 pasos, Sage Attention, ComfyUI 0.30.0 |
+| Tiempo de bake (recuantizacion) | ~2 minutos en una GPU de 16 GB |
 
 ## Requisitos de hardware
 
-- VRAM minima: 16 GB (medido en una RTX PRO 2000 Blackwell con pico de ~9,9 GB durante la generacion; el encoder completo ocupa 14,9 GB en VRAM con carga dinamica).
-- GPU recomendadas: cualquier GPU Blackwell con soporte NVFP4 (sm_120 o superior). El autor uso una RTX PRO 2000 Blackwell de 16 GB. No hay garantia de funcionamiento en GPUs Ampere o anteriores, ya que NVFP4 requiere hardware Blackwell.
-- RAM del sistema: ~36 GB utilizados por el proceso de ComfyUI durante la generacion.
-- Opciones de despliegue: ComfyUI (version 0.30.0 o superior) con Sage Attention para el atencion del modelo de difusion. No se menciona compatibilidad con vLLM, llama.cpp u otros servidores de inferencia.
-- Latencia y throughput: no disponibles. El autor solo reporta la generacion de 6 segundos de video, pero sin indicar el tiempo total.
+- VRAM para inferencia: ~9,9 GB de pico en el escenario medido; el encoder necesita 14,9 GB si se mantiene completamente en VRAM.
+- GPU recomendadas: RTX PRO 2000 Blackwell (16 GB, sm_120) validada por el autor; cualquier GPU Blackwell con soporte nativo de NVFP4. Las arquitecturas anteriores no tienen soporte de hardware para NVFP4.
+- Cabe en GPU consumer: si, en tarjetas de 16 GB con soporte NVFP4 (la build existe precisamente para ese segmento); no cabe en GPUs de 8-12 GB.
+- Opciones de despliegue: ComfyUI 0.30.0 o superior con el nodo `CLIPLoader` (tipo `minimax`); requiere ademas el modelo de difusion y los VAEs de Comfy-Org/MiniMax-H3. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, dado que es un componente de ComfyUI.
+- Latencia y throughput: no disponibles; solo se documenta el pico de VRAM y el tiempo de bake.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Cuantizacion | VRAM necesaria | Censura | Licencia |
+| Modelo | Tamano | Cabe en 16 GB | Censura | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-VL-32B Heretic MiniMax-H3 NVFP4 (este) | 15,7 GB | NVFP4 mixto + INT8 | 16 GB | No (Heretic) | Apache-2.0 + MiniMax-H3 Community License |
-| ethanfel/Qwen3-VL-32B-Ultra-Heretic-MiniMax-H3-ComfyUI-INT8-ConvRot (upstream) | 26,4 GB | INT8 + ConvRot | >16 GB (necesita offload) | No (Heretic) | Apache-2.0 + MiniMax-H3 Community License |
-| Comfy-Org NVFP4 (oficial, censurado) | 15,7 GB | NVFP4 mixto + INT8 | 16 GB | Si | Apache-2.0 + MiniMax-H3 Community License |
-| Abiray/Qwen3-VL-32B-Heretic-MiniMax-H3-nvfp4-ComfyUI (variante directa desde BF16) | ~15,7 GB (estimado) | NVFP4 puro desde BF16 | 16 GB | No (Heretic) | Apache-2.0 + MiniMax-H3 Community License |
+| Heretic NVFP4 (este repo) | 15,7 GB | Si | No (abliterated) | apache-2.0 | Recuantizado desde INT8-ConvRot |
+| Heretic INT8-ConvRot (upstream, ethanfel) | 26,4 GB | No (requiere offload) | No (abliterated) | apache-2.0 | Build de referencia con mayor fidelidad teorica |
+| Comfy-Org NVFP4 (oficial) | 15,7 GB | Si | Si | segun Comfy-Org / MiniMax H3 Community License | Mismo tamano, sin abliteration |
 
-La diferencia clave con la variante de Abiray es que esta ultima se horneo directamente desde los pesos BF16 originales, evitando la doble cuantizacion (INT8 → NVFP4) que introduce este repositorio. El autor de este modelo reconoce que un horneado directo desde BF16 seria marginalmente mas limpio, pero no tenia acceso a esos pesos.
+No se dispone de datos de benchmarks para comparar calidad entre estas tres builds; la unica comparacion cualitativa es la del autor, que afirma equivalencia visual entre esta build y la INT8-ConvRot upstream con prompt y semilla identicos.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware Blackwell (sm_120) para NVFP4; en GPUs anteriores el archivo no se cargara o dara errores.
-- Doble cuantizacion: al partir de un modelo ya cuantizado a INT8, esta version arrastra el redondeo del INT8 y luego anade el de NVFP4, lo que puede introducir una perdida de precision acumulada frente a un horneado directo desde BF16.
-- Riesgo de rotacion mal aplicada: si alguien reutiliza los pesos sin deshacer la rotacion ConvRot, el encoder producira condicionamientos sin relacion con el prompt, sin errores visibles. El autor advierte explicitamente de este fallo.
-- Licencia MiniMax-H3 Community License: aunque el repositorio esta bajo Apache-2.0, los pesos del modelo base estan sujetos a la licencia comunitaria de MiniMax-H3, que puede imponer restricciones de uso comercial o de redistribucion. Hay que revisarla antes de usarlo en produccion.
-- Contenido sin censura: al ser abliterated, el modelo puede generar descripciones para contenido explicito, violento o ilegal. El usuario es responsable del uso que haga de el.
-- No hay garantia de calidad de video: la equivalencia visual con el upstream se basa en una unica prueba; no se han realizado evaluaciones sistematicas de fidelidad o coherencia.
-- Sin soporte para otros frameworks: esta pensado exclusivamente para ComfyUI; no se documentan integraciones con otros sistemas de inferencia.
+- Solo funciona en hardware con soporte NVFP4 (Blackwell, sm_120); en GPUs anteriores el fichero no es utilizable.
+- Hereda el redondeo de la cuantizacion INT8 intermedia: el autor senala que un bake directo desde BF16 seria marginalmente mas limpio, pero no disponia de esos pesos.
+- Riesgo de fallo silencioso en recuantizaciones: si se manipulan los pesos sin deshacer la rotacion ConvRot, el modelo carga y ejecuta pero produce condicionamiento sin relacion con el prompt, sin lanzar errores. Cualquier derivado debe verificar este punto.
+- El caracter abliterated elimina los mecanismos de rechazo, lo que implica ausencia de salvaguardas ante contenido sensible; no es adecuado para aplicaciones con requisitos de moderacion.
+- Licencia mixta: el repositorio declara Apache 2.0, pero los pesos de MiniMax-H3 subyacentes estan sujetos a la MiniMax H3 Community License, con posibles restricciones de uso comercial que deben revisarse antes de produccion.
+- No es un modelo de proposito general: no debe usarse para chat, codigo o razonamiento autonomo; su unica funcion es la codificacion de condicionamiento para MiniMax-H3.
+- Sin datos publicados sobre sesgos, idiomas soportados, longitud de contexto efectiva ni tasas de alucinacion en el rol de encoder.
+- Repositorio sin descargas ni likes en el momento de la consulta y creado en noviembre de 2026: no hay validacion independiente de la comunidad.
+- El consumo de ~36 GB de RAM del sistema debe tenerse en cuenta al planificar el despliegue.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/taurusduan/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4
-- Upstream (ethanfel): https://huggingface.co/ethanfel/Qwen3-VL-32B-Ultra-Heretic-MiniMax-H3-ComfyUI-INT8-ConvRot
-- MiniMax-H3 (oficial): https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Comfy-Org MiniMax-H3 (oficial): https://huggingface.co/Comfy-Org/MiniMax-H3
-- Variante directa desde BF16 (Abiray): https://huggingface.co/Abiray/Qwen3-VL-32B-Heretic-MiniMax-H3-nvfp4-ComfyUI
-- Articulo en aiany.app: https://aiany.app/item/qwen3-vl-32b-heretic-minimax-h3-text-encoder-nvfp4
+- Modelo base (INT8-ConvRot): https://huggingface.co/ethanfel/Qwen3-VL-32B-Ultra-Heretic-MiniMax-H3-ComfyUI-INT8-ConvRot
+- MiniMax-H3 (MiniMaxAI): https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Componentes oficiales de Comfy-Org para MiniMax-H3: https://huggingface.co/Comfy-Org/MiniMax-H3
+- Perfil del autor de la recuantizacion (Lna-Lab): https://x.com/Tono_Ken3

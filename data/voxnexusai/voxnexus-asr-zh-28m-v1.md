@@ -2,50 +2,53 @@
 
 ## Resumen
 
-VoxNexus-ASR-zh-28M-v1 es un modelo de reconocimiento automatico del habla (ASR) en mandarin (zh) desarrollado por voxnexusai, con aproximadamente 28 millones de parametros y disenado para inferencia en streaming. Se distribuye en formatos ONNX y MNN, con integracion especifica para el runtime sherpa-onnx, lo que lo orienta a despliegues en produccion de baja latencia y en dispositivos con recursos limitados.
+VoxNexus-ASR-zh-28M-v1 es un modelo de reconocimiento automatico del habla (ASR) en streaming, desarrollado por voxnexusai y publicado en Hugging Face bajo acceso restringido. Con solo 28 millones de parametros, esta disenado especificamente para transcripcion de voz en chino (zh) con latencia baja, lo que lo situa en la categoria de modelos ultracompactos orientados a despliegue en dispositivos y entornos con recursos limitados.
 
-El modelo emplea una arquitectura Zipformer, un diseno basado en transformers con atencion lineal y conexiones de tipo U-Net que ha demostrado buena relacion calidad/coste en tareas de reconocimiento de voz, especialmente en configuraciones de streaming. Su tamano compacto (28M) y el repositorio de 0,4 GB lo hacen adecuado para entornos edge, moviles o servidores modestos donde un modelo grande de ASR no seria viable.
+El modelo emplea la arquitectura Zipformer, una variante eficiente de transformer con atencion por bloques y conexiones U-Net que se ha consolidado como referencia en ASR streaming dentro del ecosistema k2/icefall. Se distribuye en formato ONNX y MNN, con soporte explicito para sherpa-onnx, lo que facilita su integracion en aplicaciones moviles, navegadores y sistemas embebidos sin necesidad de infraestructura GPU dedicada.
 
-La relevancia actual del modelo radica en su combinacion de streaming nativo, empaquetado en formatos ligeros (ONNX/MNN) y compatibilidad con sherpa-onnx, un ecosistema ampliamente usado para ASR embebido. El acceso esta restringido (gated) y la licencia es una licencia propia de la comunidad (voxnexus-asr-community-1.0), lo que condiciona su uso comercial y requiere aceptar terminos en Hugging Face.
+Su relevancia actual radica en la demanda creciente de transcripcion en tiempo real en chino para asistentes de voz, subtitulado y aplicaciones de accesibilidad, donde los modelos grandes de ASR resultan inviables por coste y latencia. El modelo esta referenciado con el identificador arXiv 2612.14803 y su licencia es la voxnexus-asr-community-1.0, con restricciones que conviene revisar antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer (transformer con atencion lineal, streaming) |
-| Parametros totales | ~28M |
+| Arquitectura | Zipformer (transformer eficiente con atencion por bloques) |
+| Parametros totales | 28 millones |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX y MNN; cuantizaciones concretas no detalladas) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX y MNN; cuantizaciones int8 tipicas del ecosistema sherpa-onnx no confirmadas en la informacion) |
 | Idiomas soportados | chino (zh) |
-| Licencia | voxnexus-asr-community-1.0 (acceso gated) |
-| Formato de pesos | ONNX, MNN (compatible con sherpa-onnx) |
+| Licencia | voxnexus-asr-community-1.0 (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | ONNX, MNN |
+| Tamano del repositorio | 0,4 GB |
+| Modo de ejecucion | streaming (reconocimiento en linea) |
+| Framework de despliegue | sherpa-onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Zipformer, una arquitectura de transformer para ASR que combina atencion lineal con una estructura de codificador multi-resolucion inspirada en U-Net, lo que reduce el coste computacional frente a transformers convencionales y facilita la inferencia en streaming. El tag "streaming" indica que el modelo esta disenado para procesar audio de forma incremental, con latencia controlada, en lugar de requerir la frase completa antes de emitir transcripcion.
+El modelo se basa en Zipformer, una arquitectura presentada originalmente en el ecosistema k2/icefall que reorganiza el transformer convencional para reducir coste computacional manteniendo precision en tareas de ASR. Zipformer combina atencion por bloques con resoluciones temporales variables a lo largo de las capas, aplica conexiones de tipo U-Net entre codificadores y utiliza un mecanismo de atencion con sesgo relativo que favorece el reconocimiento en streaming. Con 28 millones de parametros, el modelo esta optimizado para inferencia en tiempo real en CPU y dispositivos de bajos recursos.
 
-No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de aumento de datos, ni si se aplicaron fases de ajuste fino supervisado o tecnicas de destilacion. Tampoco se detallan innovaciones adicionales mas alla del propio diseno Zipformer y su empaquetado para sherpa-onnx. Todos estos datos deben considerarse "no disponibles" en la informacion proporcionada.
+No se dispone en la informacion proporcionada de detalles sobre el volumen de datos de entrenamiento, la composicion del corpus, el uso de tecnicas de aumento de datos ni si se aplicaron etapas de ajuste fino supervisado o con refuerzo. El tag `arxiv:2612.14803` sugiere la existencia de un articulo tecnico asociado, pero su contenido no se ha facilitado. El modelo se exporta a ONNX y MNN, lo que indica un flujo de despliegue orientado a portabilidad y ejecucion en entornos sin dependencias de PyTorch.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en mandarin (zh) con salida de transcripcion de texto.
-- Inferencia en streaming: procesa audio de forma incremental, adecuado para reconocimiento en tiempo real.
-- Compatibilidad con sherpa-onnx, lo que permite integracion en aplicaciones de escritorio, moviles y embebidas.
-- Formatos ONNX y MNN, orientados a despliegue en CPU y entornos con aceleracion limitada.
-- Modelo unicamente de ASR: no se documentan capacidades de traduccion, diarizacion, puntuacion automatica ni tool calling.
-- No se documentan capacidades de agentes, razonamiento multi-paso ni function calling.
-- Capacidad multilingue limitada al chino (zh) segun los metadatos.
+- Reconocimiento automatico del habla en chino (zh) en modo streaming, con salida incremental de transcripciones.
+- Transcripcion de audio en tiempo real con latencia baja, adecuada para dictado, subtitulado y asistentes de voz.
+- Despliegue en dispositivos mediante ONNX Runtime y MNN, sin requerir GPU.
+- Integracion con sherpa-onnx para pipelines de ASR en movil, escritorio y web.
+- Modelo unicamente de ASR: no soporta generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente.
+- Soporte multilingue limitado al chino; no se documentan otros idiomas.
+- No se documentan modos especiales como thinking, vision o audio mas alla del propio ASR.
 
 ## Casos de uso
 
-- Transcripcion en tiempo real de reuniones y llamadas en mandarin: el modo streaming permite emitir texto parcial mientras se habla, util para subtitulado en vivo o actas automaticas con latencia baja.
-- Subtitulado de video y retransmisiones: al ser un modelo compacto y compatible con sherpa-onnx, puede ejecutarse en un servidor modesto para generar subtitulos en chino con bajo coste por hora de audio.
-- Asistentes de voz en dispositivos edge: su tamano de 28M y los formatos ONNX/MNN permiten desplegarlo en moviles, raspberry pi o dispositivos IoT con recursos limitados, sin depender de la nube.
-- Dictado y entrada de voz en aplicaciones de productividad: integracion en editores de texto o apps de notas para convertir voz en texto en chino, con inferencia local.
-- Transcripcion de archivos de audio en pipelines por lotes: uso con sherpa-onnx para procesar grabaciones de centros de llamadas o archivos multimedia en mandarin de forma automatizada.
-- Sistemas de atencion al cliente con IVR: reconocimiento de las respuestas del usuario en chino para enrutar llamadas o activar comandos por voz, aprovechando la baja latencia del modo streaming.
-- Investigacion en ASR de bajo recursos: modelo ligero util como linea base para experimentos de adaptacion, cuantizacion o despliegue en entornos embebidos.
+- Subtitulado en tiempo real en chino: el modelo puede generar transcripciones incrementales mientras se reproduce el audio, gracias a su modo streaming y su tamano reducido, lo que permite incrustarlo en reproductores y plataformas de video.
+- Asistentes de voz en aplicaciones moviles: al ejecutarse via MNN u ONNX en el dispositivo, permite dictado y comandos de voz sin enviar audio a la nube, reduciendo latencia y mejorando la privacidad.
+- Transcripcion de reuniones y notas de voz: integrado en aplicaciones de productividad, convierte grabaciones en texto en chino con un consumo de recursos minimo.
+- Atencion al cliente telefonica: puede alimentar sistemas de IVR y analitica de llamadas en chino, transcribiendo en linea para enrutamiento y busqueda de palabras clave.
+- Accesibilidad para personas con discapacidad auditiva: genera subtitulos en vivo en eventos y videollamadas en chino con un modelo ligero que cabe en hardware de bajo coste.
+- Sistemas embebidos y IoT: al ocupar 0,4 GB y ejecutarse en CPU, es viable en dispositivos de borde como altavoces inteligentes, camaras con voz y terminales de punto de venta con interfaz hablada.
+- Investigacion en ASR eficiente: sirve como referencia compacta de Zipformer para experimentos de destilacion, cuantizacion y comparativas de latencia en chino.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un modelo de ~28M de parametros, la huella de memoria es muy reducida; en FP32 rondaria los 110-120 MB de pesos, y en cuantizaciones de 8 bits o menores seria inferior a 50 MB. No se dispone de cifras oficiales de VRAM.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. En caso de usar GPU, cualquier tarjeta moderna (RTX 3060 o superior, A100, H100) es sobredimensionada para este modelo.
-- Cabe en cualquier GPU consumer e incluso en CPU y dispositivos embebidos; el cuello de botella sera la velocidad de procesamiento de audio, no la memoria.
-- Opciones de despliegue: sherpa-onnx (runtime principal), ONNX Runtime, MNN. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el diseno streaming sugiere latencia baja, pero no se aportan cifras.
+- VRAM estimada para inferencia: no aplica en el caso general; el modelo esta pensado para CPU. En GPU, el peso en ONNX/MNN de 28M de parametros ocupa del orden de decenas de MB en fp32 y menos en int8, aunque no se confirman cuantizaciones en la informacion.
+- GPU recomendadas: no necesarias; cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo con holgura, pero el objetivo es CPU.
+- Cabe en GPU de consumo: si, en cualquier GPU de consumo actual, aunque su ventaja es funcionar sin GPU.
+- Opciones de despliegue: sherpa-onnx (soporte explicito), ONNX Runtime y MNN; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de ASR.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por su naturaleza streaming y su tamano, se espera latencia de decenas de milisegundos por fragmento, pero no se confirma con datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| VoxNexus-ASR-zh-28M-v1 | ~28M | no disponible | zh | voxnexus-asr-community-1.0 (gated) | ONNX, MNN |
-| Whisper tiny | ~39M | 30 s de audio | multilingue | MIT | PyTorch, ONNX, GGML |
-| Zipformer (variantes de k2/icefall) | variable (decenas de M) | streaming | segun entrenamiento | Apache 2.0 (habitual) | ONNX, PyTorch |
-| Paraformer (FunASR) | ~220M (variantes) | no streaming nativo | zh | Apache 2.0 (habitual) | PyTorch, ONNX |
+| Modelo | Parametros | Idioma | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| VoxNexus-ASR-zh-28M-v1 | 28M | chino | no disponible | ONNX, MNN | voxnexus-asr-community-1.0 (gated) | Hugging Face, acceso restringido |
+| Whisper tiny | 39M | multilingue | 30 s de audio | PyTorch, ONNX, GGML | MIT | Abierto |
+| Whisper small | 244M | multilingue | 30 s de audio | PyTorch, ONNX, GGML | MIT | Abierto |
+| Zipformer streaming (icefall) | variable (decenas de M) | multilingue | streaming | PyTorch, ONNX | Apache 2.0 (tipico) | Abierto |
 
-La comparativa es orientativa: no se dispone de datos de rendimiento del modelo VoxNexus que permitan una comparacion cuantitativa con Whisper, Zipformer de k2/icefall o Paraformer. Las cifras de parametros y licencias de los modelos alternativos son aproximadas y deben verificarse en sus respectivas fichas.
+La comparativa se limita a caracteristicas estructurales; no se dispone de resultados de benchmarks del modelo VoxNexus que permitan una comparacion cuantitativa de WER. Frente a Whisper, la diferencia clave es el modo streaming nativo y el enfoque monoingue en chino, mientras que Whisper ofrece multilingue pero con ventanas de 30 segundos y mayor coste por su arquitectura encoder-decoder.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta chino (zh); no se documenta soporte para otros idiomas ni code-switching.
-- No se dispone de informacion sobre sesgos, datos de entrenamiento ni evaluacion de robustez ante acentos, ruido o habla espontanea.
-- Riesgo de alucinacion y errores de transcripcion inherente a todo modelo ASR, especialmente en audio ruidoso o dominios no vistos.
-- Licencia propia (voxnexus-asr-community-1.0) y acceso restringido: es necesario aceptar condiciones en Hugging Face y revisar los terminos antes de cualquier uso comercial.
-- Al ser un modelo de 28M, su precision sera previsiblemente inferior a la de modelos ASR de mayor tamano en condiciones dificiles; no se aportan metricas que lo confirmen.
-- No se documentan mecanismos de puntuacion, normalizacion de texto ni diarizacion; podrian requerir componentes adicionales en produccion.
-- El repo tiene pocas descargas (23) y likes (3), lo que sugiere poca validacion externa; conviene evaluarlo en el dominio objetivo antes de desplegarlo.
+- Solo soporta chino (zh); no es util para otros idiomas sin reentrenamiento.
+- Es un modelo exclusivamente de ASR; no genera texto libre, no razona ni soporta tool calling.
+- No se dispone de datos publicos de WER ni de benchmarks que permitan estimar su precision real frente a alternativas.
+- El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
+- La licencia voxnexus-asr-community-1.0 es de tipo "other" y no se han detallado en la informacion las restricciones para uso comercial; debe revisarse el texto completo antes de desplegarlo en produccion.
+- Riesgo de alucinacion y errores en audio con ruido, acentos o vocabulario tecnico, comun en modelos ASR compactos; no se documenta el comportamiento en estos escenarios.
+- No se documentan sesgos especificos, pero al entrenarse presumiblemente con corpus en chino puede presentar sesgos dialectales o de dominio.
+- El modelo tiene solo 65 descargas y 18 likes, por lo que su validacion por la comunidad es limitada.
+- No se confirman cuantizaciones oficiales ni tamanos de ventana de contexto, lo que dificulta planificar el despliegue con precision.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/voxnexusai/VoxNexus-ASR-zh-28M-v1
-- sherpa-onnx (runtime compatible): https://github.com/k2-fsa/sherpa-onnx
-- Zipformer (paper de referencia): https://arxiv.org/abs/2310.11230
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repos o demos especificos del modelo.
+- Articulo referenciado (arXiv 2612.14803): https://arxiv.org/abs/2612.14803
+- sherpa-onnx (framework de despliegue): https://github.com/k2-fsa/sherpa-onnx
+- icefall (ecosistema Zipformer): https://github.com/k2-fsa/icefall
+- MNN (motor de inferencia): https://github.com/alibaba/MNN

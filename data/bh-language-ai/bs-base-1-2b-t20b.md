@@ -2,98 +2,97 @@
 
 ## Resumen
 
-bs-base-1.2b-t20b es un modelo de lenguaje de tipo base (sin ajuste por instrucciones) desarrollado por BH-Language-AI, entrenado desde cero sobre un corpus de 20.000 millones de tokens con predominio del serbocroata en variante ekavica. Se trata de un transformer decoder-only de 1.384.987.392 parámetros totales (1,234B según la model card, 1,083B excluyendo embeddings), con 17 capas, dimensión de modelo 2304, 18 cabezas de atención, feed-forward de 6144 y longitud de secuencia de 1024 tokens. Emplea embeddings atados y un tokenizador ByteLevel BPE propio de 65.536 entradas (bs-65k).
+bs-base-1.2b-t20b es un modelo de lenguaje de tipo base (sin ajuste fino por instrucciones) desarrollado por BH-Language-AI, entrenado desde cero para el idioma bosnio. Se trata de un transformer decoder-only de 1.234 millones de parametros (1.385 millones contando embeddings segun los pesos en safetensors) con 17 capas, dimension de modelo 2304 y una ventana de contexto de 1024 tokens. Fue preentrenado sobre 20.000 millones de tokens durante 305.175 pasos, con un coste de 97,9 horas en 8 GPU NVIDIA L40S.
 
-El modelo no es compatible con la librería Transformers: implementa una arquitectura personalizada en `modeling_bs.py` y debe cargarse mediante `load_model.py`, no con `AutoModel`. Esta circunstancia limita su integración con el ecosistema estándar (vLLM, TGI, llama.cpp) y lo orienta a experimentación e investigación más que a despliegue en producción.
+El modelo es relevante como ejemplo de entrenamiento from-scratch en un idioma de bajos recursos como el bosnio, con tokenizer propio (bs-65k, ByteLevel BPE de 65.536 entradas). No obstante, su propia model card documenta limitaciones severas: el corpus de entrenamiento es un 93 por ciento ekavica (variante serbia), por lo que el modelo rinde mejor en serbio que en bosnio, y al no haber pasado por SFT no sigue instrucciones.
 
-Su relevancia es acotada pero concreta: es uno de los pocos intentos documentados de entrenar un modelo base desde cero para el espacio lingüístico bosnio/serbocroata, con métricas publicadas en un benchmark propio (BosnianBench v3, 2.704 ítems) y con una advertencia explícita del autor sobre el desequilibrio dialectal del corpus (93 % ekavica, ratio ijekavica/ekavica de 0,14 medido sobre 20.000 párrafos). El modelo no sigue instrucciones: obtiene 3,89 de puntuación global sin SFT.
+En la actualidad el modelo se distribuye en formato estandar de Hugging Face con config.json, tokenizer.json y auto_map, lo que permite cargarlo con transformers, vLLM o cualquier cliente HF mediante trust_remote_code=True. Esta pensado como punto de partida para ajuste fino supervisado (SFT) posterior, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only personalizada (`modeling_bs.py`), 17 capas, d_model 2304, 18 cabezas, FF 6144, embeddings atados |
-| Parametros totales | 1.384.987.392 (1,234B según model card; 1,083B sin embeddings) |
+| Arquitectura | Transformer decoder-only (custom architecture, bs_llm), 17 capas, d_model 2304, 18 cabezas, FFN 6144, embeddings atados (tied embeddings) |
+| Parametros totales | 1.234 millones (1.384.987.392 segun safetensors, incluyendo embeddings); 1.083 millones sin embeddings |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | bosnio (bs); el corpus es 93 % ekavica, por lo que el dominio real se inclina hacia el serbio |
+| Longitud de contexto | 1024 tokens (seq 1024) |
+| Tipos de cuantizacion | no disponible (el repo distribuye pesos en bfloat16; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | bosnio (bs); el corpus es 93 por ciento ekavica, con mejor rendimiento observado en serbio |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 2,8 GB) |
+| Formato de pesos | safetensors, con config.json, tokenizer.json y auto_map para carga estandar |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de 17 capas con dimensión 2304, 18 cabezas de atención, feed-forward de 6144 y embeddings atados, con una ventana de secuencia de 1024 tokens. No emplea mezcla de expertos ni mecanismos híbridos SSM: es un transformer denso convencional, pero con una implementación propia que no sigue la interfaz de Transformers, lo que exige el cargador específico `load_model.py`. El tokenizador es un ByteLevel BPE entrenado para el modelo con 65.536 entradas (bs-65k).
+El modelo es un transformer decoder-only de arquitectura propia (tag custom-architecture, modulo bs_llm) con 17 capas, dimension de modelo 2304, 18 cabezas de atencion, capa feed-forward de 6144 y embeddings atados, con una longitud de secuencia de 1024 tokens. El tokenizer es propio (bs-65k), un ByteLevel BPE con vocabulario de 65.536 entradas entrenado especificamente para bosnio.
 
-El preentrenamiento se realizó sobre 20.000 millones de tokens durante 305.175 pasos, con un coste de 97,9 horas en 8 GPU NVIDIA L40S, alcanzando un `val_bpb` final de 0,9323. No se aplicó SFT ni RLHF/DPO: el modelo es estrictamente base. La model card documenta que el corpus es un 93 % ekavica, con un ratio ijekavica/ekavica de 0,14 medido sobre 20.000 párrafos, lo que explica el bajo rendimiento en la tarea `ijekavica` del benchmark y que el modelo se exprese mejor en serbio que en bosnio estándar.
+El preentrenamiento cubre 20.000 millones de tokens en 305.175 pasos, completados en 97,9 horas sobre 8 GPU L40S, con un valor final de val_bpb de 0,9323. No se ha aplicado SFT ni RLHF/DPO: es un modelo estrictamente base. La model card advierte que el corpus de entrenamiento es un 93 por ciento ekavica (medido como ratio ijekavica/ekavica de 0,14 sobre 20.000 parrafos), lo que sesga el modelo hacia el serbio y penaliza la variante ijekavica del bosnio.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en serbocroata, con sesgo hacia la variante ekavica.
-- Modelado de lenguaje base: continuación de texto y predicción de siguiente token; no sigue instrucciones.
-- Clasificación de texto limitada: 14,0 en la tarea `classification` de BosnianBench v3, por debajo de un clasificador trivial.
-- Conocimiento de temas restringido: 0,0 en `topic_sib200`, lo que indica incapacidad de asociar texto con categorías temáticas del corpus SIB-200.
-- Diacríticos: 0,3 en la tarea `diacritics`, prácticamente nulo.
-- Comprensión lectora: 0,2 en `reading`, sin capacidad útil para preguntas sobre pasajes.
-- Tool calling / function calling: no soportado de forma nativa; el 0,0 en `tool_call` del modelo base confirma que la capacidad solo aparece tras SFT específico.
-- Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingües: no disponibles más allá del serbocroata.
-- Modo thinking, visión o audio: no disponibles.
+- Generacion de texto autoregresiva en bosnio/serbio (continuacion de texto, no instrucciones).
+- Prediccion de siguiente token y modelado de lenguaje puro.
+- Cobertura lexica del bosnio y del serbio ekavico gracias al tokenizer bs-65k.
+- Capacidad limitada de clasificacion de texto (14,0 en el subtest de classification de BosnianBench v3, practicamente a nivel de azar).
+- No soporta tool calling de forma fiable en estado base (0,0 en tool_call sin SFT).
+- No soporta agentes, razonamiento multi-paso ni thinking mode.
+- No dispone de vision, audio ni capacidades multimodales.
+- No sigue instrucciones: requiere SFT para uso conversacional.
 
 ## Casos de uso
 
-- Investigación en lingüística computacional del serbocroata: sirve como punto de partida reproducible para estudiar el efecto del desequilibrio dialectal (ekavica frente a ijekavica) en modelos entrenados desde cero, dado que el autor publica el ratio medido y las predicciones por ítem.
-- Base para SFT supervisado: el modelo está pensado como inicialización para ajuste fino; los resultados del autor con `bs-sft-1.2b-v4` (50,52 global, 81,7 en tool_call) demuestran que el base admite un pipeline de SFT que lo lleva a un rendimiento útil.
-- Generación de texto de dominio general en serbio/bosnio para experimentos de continuación: adecuado en tareas de baja exigencia donde no se requiera seguir instrucciones, como aumentar corpus sintético o generar variantes léxicas.
-- Estudio de tokenizadores de bajo recurso: el tokenizador bs-65k permite analizar decisiones de vocabulario para una lengua con escasa representación, comparando con tokenizadores multilingües de referencia.
-- Reproducción de entrenamiento a pequeña escala: con 97,9 horas en 8 L40S y 20B tokens, es un caso de referencia para calibrar presupuestos de cómputo en modelos de ~1,2B para lenguas de bajos recursos.
-- Evaluación de benchmarks propios: el modelo y el BosnianBench v3 permiten validar la sensibilidad de un benchmark dialectal, aunque el propio autor advierte que no es un benchmark limpio para modelos de terceros por usar su tokenizador y su mezcla de SFT.
+- Punto de partida para SFT en bosnio: el modelo sirve como base para ajuste fino supervisado; la propia model card documenta que un SFT de 1.2B alcanza 50,52 en BosnianBench v3 frente al 3,89 del base, lo que lo convierte en la razon principal de su publicacion.
+- Investigacion en entrenamiento from-scratch de idiomas de bajos recursos: permite reproducir y estudiar el pipeline de preentrenamiento (20B tokens, tokenizer propio, 8xL40S) como referencia metodologica.
+- Generacion de texto y completado en corpus bosnios/serbios: util para tareas de continuacion de texto o aumento de datos donde no se requiere seguir instrucciones.
+- Experimentos de tokenizacion: el tokenizer bs-65k puede evaluarse de forma aislada para medir eficiencia de compresion en bosnio frente a tokenizers multilingues.
+- Baseline academico: sirve como referencia de comparacion para modelos bosnios de tamano similar en trabajos de evaluacion linguistica.
+- Fine-tuning para tareas especificas de clasificacion o etiquetado: partiendo del base y con un dataset supervisado, puede adaptarse a clasificacion de texto o etiquetado morfologico, dado que el base por si solo rinde a nivel de azar en esa tarea.
+- Estudio de sesgo dialectal: el desequilibrio ekavica/ijekavica documentado lo hace util para investigar el impacto del sesgo de corpus en modelos de idiomas con variantes dialectales.
 
 ## Benchmarks y rendimiento
 
-Resultados en BosnianBench v3 (2.704 ítems, decodificación greedy, `max_new=128`), según la model card:
+Resultados en BosnianBench v3 (2.704 items, greedy, max_new=128), segun la model card:
 
-| Modelo | Overall | tool_call | classification | ijekavica | reading | topic_sib200 | diacritics |
+| Modelo | overall | tool_call | classification | ijekavica | reading | topic_sib200 | diacritics |
 |---|---|---|---|---|---|---|---|
 | bs-sft-375m-v4 | 48,32 | 53,7 | 89,6 | 74,8 | 0,4 | 77,0 | 34,1 |
-| bs-sft-1.2b-v4 (1 época) | 50,52 | 81,7 | 79,4 | 56,5 | 0,8 | 77,0 | 48,0 |
-| bs-sft-1.2b-v4-4ep (4 épocas) | 48,56 | 81,7 | 75,4 | 55,8 | 3,5 | 83,8 | 39,4 |
+| bs-sft-1.2b-v4 (1 epoca) | 50,52 | 81,7 | 79,4 | 56,5 | 0,8 | 77,0 | 48,0 |
+| bs-sft-1.2b-v4-4ep (4 epocas, solo predicciones) | 48,56 | 81,7 | 75,4 | 55,8 | 3,5 | 83,8 | 39,4 |
 | bs-base-1.2b-t20b (sin SFT) | 3,89 | 0,0 | 14,0 | 8,0 | 0,2 | 0,0 | 0,3 |
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card advierte que no es un benchmark limpio para modelos de terceros: usa su propio tokenizer y su propio mix de SFT. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 2,8 GB de pesos más overhead de activaciones y caché KV para 1024 tokens; en la práctica, entre 4 y 6 GB.
-- Cuantización a 8 bits: en torno a 1,4 GB de pesos; a 4 bits, en torno a 0,7 GB, aunque no se documentan formatos de cuantización soportados.
-- GPU recomendadas: el modelo cabe con holgura en cualquier GPU consumer con 8 GB o más (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090). Para entrenamiento o SFT se usaron 8 L40S en el preentrenamiento original.
-- Despliegue: no es compatible con vLLM, TGI, llama.cpp ni Ollama de forma directa, al no ser un modelo Transformers estándar; requiere el cargador `load_model.py` y ejecución con PyTorch.
-- Latencia y throughput: no disponibles en la información proporcionada; con 17 capas y 1,2B de parámetros se espera una latencia baja en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 2,8 GB de pesos, mas overhead de activaciones y cache KV; en la practica unos 4-6 GB para contexto de 1024 tokens.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas (RTX 3060 8GB, RTX 4060, RTX 4070, RTX 4090). En cuantizacion de 8 bits o 4 bits cabria en GPUs de 4-6 GB, aunque no se distribuyen pesos GGUF oficiales.
+- GPU recomendadas para produccion: L40S (la usada en entrenamiento), A100, H100 para mayor throughput; para desarrollo, cualquier RTX con 8 GB o mas.
+- Opciones de despliegue: transformers (con trust_remote_code=True), vLLM (soportado segun la model card), cualquier cliente HF compatible con auto_map. No se documenta soporte oficial de llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bs-base-1.2b-t20b | 1,38B | 1024 | Apache 2.0 | Hugging Face, carga custom | Base, sin SFT, solo serbocroata |
-| bs-sft-1.2b-v4 | ~1,2B | 1024 | no disponible | Hugging Face (BH-Language-AI) | Mismo autor, con SFT; 50,52 en BosnianBench v3 |
-| bs-sft-375m-v4 | ~375M | no disponible | no disponible | Hugging Face (BH-Language-AI) | Versión menor del mismo autor; 48,32 global |
+| bs-base-1.2b-t20b | 1,23B | 1024 | Base from-scratch en bosnio | Apache 2.0 | Hugging Face |
+| bs-sft-1.2b-v4 | 1,2B (misma base) | 1024 | SFT sobre esta misma base | no disponible | Hugging Face (BH-Language-AI) |
+| bs-sft-375m-v4 | 375M | no disponible | SFT, modelo mas pequeno de la misma familia | no disponible | Hugging Face (BH-Language-AI) |
 
-No se dispone de comparación con modelos multilingües de tamaño similar (por ejemplo, de la familia Qwen o Llama) en la información proporcionada; el autor advierte además que BosnianBench no es un benchmark limpio para modelos de terceros.
+No se dispone de datos de benchmarks de modelos externos comparables en la informacion proporcionada, por lo que la comparativa con alternativas de otros desarrolladores queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El corpus es 93 % ekavica (ratio ijekavica/ekavica de 0,14 sobre 20.000 párrafos), por lo que el modelo se desvía hacia el serbio y rinde mal en bosnio ijekavico (8,0 en la tarea `ijekavica`).
-- No sigue instrucciones: 3,89 de puntuación global y 14,0 en clasificación, por debajo de un clasificador trivial; requiere SFT antes de cualquier uso interactivo.
-- El rendimiento en `tool_call` tras SFT (81,7) se atribuye a la presencia masiva de ese formato en la mezcla de SFT, no a una generalización real de la capacidad.
-- Comprensión lectora prácticamente nula (0,2), probablemente por limitación de tamaño del modelo; el autor lo señala como tarea demasiado exigente para 1,2B.
-- Riesgo alto de alucinación y de texto incoherente en usos fuera de continuación simple, al ser un modelo base de 20B tokens de entrenamiento.
-- No es compatible con la interfaz estándar de Transformers, lo que complica el despliegue en infraestructuras existentes basadas en AutoModel, vLLM o TGI.
-- El benchmark empleado usa el tokenizador y la mezcla de SFT del propio autor, por lo que sus cifras no son directamente comparables con las de modelos de terceros.
-- Licencia Apache 2.0 permite uso comercial, pero las limitaciones técnicas hacen desaconsejable su uso en producción sin un SFT previo y una evaluación propia.
-- Solo cubre bosnio/serbocroata; no hay soporte multilingüe documentado.
+- El corpus es un 93 por ciento ekavica: el modelo habla mejor serbio que bosnio, y la variante ijekavica es su tarea mas debil (8,0 frente a 74,8 de un SFT de 375M).
+- Es un modelo base sin SFT: no sigue instrucciones y obtiene 3,89 overall en BosnianBench v3, por debajo de modelos SFT mucho mas pequenos.
+- Riesgo alto de alucinacion y de generacion incoherente en tareas de instruccion o razonamiento.
+- El subtest de reading rinde entre 0 y 3 por ciento, probablemente por ser demasiado dificil para este tamano.
+- El buen resultado en tool_call de los modelos SFT de la familia no generaliza necesariamente: depende del mix de SFT.
+- El benchmark BosnianBench v3 no es limpio para modelos de terceros (tokenizer y mix de SFT propios).
+- Ventana de contexto corta (1024 tokens), insuficiente para tareas de contexto largo.
+- Licencia Apache 2.0 permite uso comercial, pero el estado base hace necesario un SFT previo para cualquier aplicacion en produccion.
+- Requiere trust_remote_code=True, lo que implica ejecutar codigo del autor del modelo; conviene auditar el codigo antes de desplegarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bs-base-1.2b-t20b
-- Dataset del benchmark: https://huggingface.co/datasets/BH-Language-AI/bosnianbench-retrieval
-- Predicciones por ítem del modelo base: https://huggingface.co/datasets/BH-Language-AI/bosnianbench-retrieval/blob/main/predictions/1p2b-base.jsonl
+- Benchmark BosnianBench (dataset): https://huggingface.co/datasets/BH-Language-AI/bosnianbench-retrieval
+- Predicciones del modelo base: https://huggingface.co/datasets/BH-Language-AI/bosnianbench-retrieval/blob/main/predictions/1p2b-base.jsonl

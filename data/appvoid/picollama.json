@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "appvoid/picollama",
+  "slug": "appvoid-picollama",
+  "author": "appvoid",
+  "url": "https://huggingface.co/appvoid/picollama",
+  "created_at": "2026-09-03T00:41:52.000Z",
+  "updated_at": "2026-12-13T03:58:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "tensorboard",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:CEAMFA/rewrite",
+    "dataset:openbmb/Ultra-FineWeb-L3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 50,
+  "trending_score": 0,
+  "parameters": 35155584,
+  "parameters_human": "35.2M",
+  "storage_bytes": 49243640110,
+  "storage_human": "49.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

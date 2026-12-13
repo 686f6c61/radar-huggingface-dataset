@@ -2,97 +2,98 @@
 
 ## Resumen
 
-`bob-s1-0.8b` es un modelo ligero de decisión multimodal y generación de embeddings de estado, desarrollado por SergeyMelekhin sobre `Qwen/Qwen3.5-0.8B-Base` y el adaptador `jaredpalmer/kev-0.8b`. Forma parte del agente autónomo de programación e investigación Bob y está diseñado para resolver dos tareas concretas dentro de un bucle agéntico: producir embeddings multimodales de estado (texto e imagen+texto) con dimensiones Matryoshka y clasificar estados mediante una cabeza de punteros de cardinalidad variable.
+`bob-s1-0.8b` es un modelo ligero de decisión multimodal y generación de embeddings de estado con estructura Matryoshka, desarrollado por SergeyMelekhin sobre el modelo base `Qwen/Qwen3.5-0.8B-Base` y el adaptador `jaredpalmer/kev-0.8b`. Está diseñado específicamente como componente de control del agente autónomo de programación e investigación Bob (repositorio `C-Pro/bob`), no como un modelo conversacional de propósito general. Su función es doble: producir embeddings multimodales (texto e imagen+texto) y resolver clasificaciones de cardinalidad variable sobre estados de un agente.
 
-El modelo no es un generador de texto generalista, sino un componente de infraestructura para control de agentes. En una única pasada causal sobre un prefijo compartido (hasta 4096 tokens de calibración, escalable elásticamente hasta 262144) calcula simultáneamente embeddings L2-normalizados de 128, 256 y 384 dimensiones y múltiples decisiones aisladas mediante clonación de caché DeltaNet/KV. Esto permite tareas como decidir si compactar el contexto, predecir el desenlace de una trayectoria o detectar bucles repetitivos.
+El modelo opera en una única pasada de prefijo causal y devuelve, de forma conjunta, embeddings L2-normalizados a 128, 256 o 384 dimensiones y varias decisiones aisladas mediante una `PointerHead` que puntúa conjuntos arbitrarios de candidatos `(option_id, description)`. Esta arquitectura de "inferencia conjunta en una pasada" reduce el coste de ejecutar múltiples clasificaciones sobre el mismo contexto, algo relevante en bucles de agente donde se toman decisiones repetidas (compactar contexto, detectar bucles, predecir resultado de trayectoria).
 
-Con 752.393.024 parámetros totales (según safetensors) y un checkpoint de solo 45 MiB de deltas LoRA más la superposición `W_emb` y `PointerHead`, el modelo está pensado para desplegarse en local con requisitos de hardware modestos. Su licencia MIT y su compatibilidad con un sidecar HTTP compatible con OpenAI facilitan su integración en pipelines existentes.
+Con 752.393.024 parámetros reales en safetensors y un repositorio de 2,3 GB, se distribuye bajo licencia MIT y con cuantización GGUF. Su relevancia actual radica en el auge de los agentes autónomos que necesitan señales de control baratas y calibradas, en lugar de depender de un LLM grande para cada decisión de orquestación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (base Qwen3.5-0.8B) con deltas LoRA, `W_emb` FP32 y `PointerHead`; atención híbrida con DeltaNet/KV cache |
+| Arquitectura | Transformer causal (derivado de Qwen3.5, con DeltaNet/KV prefix cache cloning) |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (calibración); escalable elásticamente hasta 262144 |
-| Tipos de cuantizacion | GGUF Q4_K_M; checkpoint FP32 para `W_emb` |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens de calibración; escalable hasta 262144 |
+| Tipos de cuantizacion | GGUF (ficheros GGUF publicados); checkpoint principal en FP32 para `W_emb` |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors, `model.pt` (checkpoint PyTorch), GGUF |
-| Dimensiones de embedding | 128, 256, 384 (Matryoshka, L2-normalizadas de forma independiente) |
-| Tamaño del repo | 2.3 GB |
+| Formato de pesos | safetensors, PyTorch (`model.pt`), GGUF |
 | Modelo base | Qwen/Qwen3.5-0.8B-Base |
-| Librería | bob-s1 |
-| Pipeline | feature-extraction |
+| Adaptador base | jaredpalmer/kev-0.8b |
+| Dimensiones de embedding | 128, 256, 384 (Matryoshka) |
+| Tamano del repositorio | 2,3 GB |
+| Checkpoint entrenado | `model.pt` (~45 MiB, LoRA deltas + `W_emb` FP32 + `PointerHead`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `Qwen/Qwen3.5-0.8B-Base`, un transformer causal de aproximadamente 0.8B parámetros, y añade un adaptador LoRA entrenado junto con `jaredpalmer/kev-0.8b`. La superposición incluye una matriz `W_emb` en FP32 para generar embeddings multimodales y una `PointerHead` que puntúa conjuntos arbitrarios de candidatos `(option_id, description)`. La innovación principal es la clonación aislada de la caché DeltaNet/KV por cada decisión, lo que permite evaluar múltiples opciones de clasificación desde un mismo prefijo codificado sin recalcular la pasada completa.
+El modelo parte de `Qwen/Qwen3.5-0.8B-Base` con un adaptador sobre `jaredpalmer/kev-0.8b` y añade dos cabeceras entrenadas: una matriz `W_emb` en FP32 para embeddings multimodales Matryoshka y una `PointerHead` para clasificación de cardinalidad variable. La `PointerHead` puntúa conjuntos arbitrarios de opciones `(option_id, description)` mediante clonación aislada de la caché de prefijo DeltaNet/KV, lo que permite evaluar varias decisiones independientes sobre un mismo prefijo compartido sin recalcular la codificación.
 
-El entrenamiento se orienta a tareas de control de agentes: compactación de contexto, predicción de desenlace de trayectoria y detección de bucles. Se emplean perfiles de calibración afín (`cal_v3_jev114_4k`) ajustados sobre un conjunto `train_calibration` con contexto de 4096 tokens. No se dispone de información sobre el número total de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El checkpoint distribuido contiene únicamente los deltas LoRA, `W_emb` y la superposición `PointerHead`, lo que explica su reducido tamaño de 45 MiB frente a los 2.3 GB del repositorio completo.
+El entrenamiento se organiza en torno a perfiles de calibración a 4096 tokens (`calibration_profiles.json`), con tareas calibradas específicas: `compaction` (mediante `calibrated_affine`), `outcome_prefix` (predicción de resultado de trayectoria) y `loop_guard` (clasificación de tres clases con `calibrated_temperature` y un umbral `p_stall` ajustado a un 5 % de FPR sobre `train_calibration`). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+
+La innovación técnica principal es la inferencia conjunta en una sola pasada: un único encode de prefijo produce tanto el embedding como múltiples decisiones aisladas, con calibración elástica del contexto desde 4096 hasta 262144 tokens.
 
 ## Capacidades
 
-- Generación de embeddings de texto con dimensiones seleccionables de 128, 256 o 384, normalizados L2 de forma independiente (Matryoshka).
-- Generación de embeddings multimodales que combinan texto e imagen (PIL.Image, ruta de archivo o URI `data:image/...`).
-- Clasificación de cardinalidad variable mediante `PointerHead`: puntúa cualquier conjunto de opciones `(option_id, description)` con calibración afín opcional.
-- Tareas de clasificación integradas y calibradas: `compaction` (decidir si compactar contexto), `outcome_prefix` (predecir desenlace de trayectoria) y `loop_guard` (detectar bucles repetitivos).
-- Clasificación zero-shot personalizada con pregunta y opciones arbitrarias, en modalidad texto o multimodal.
-- Inferencia conjunta en una sola pasada: embeddings y múltiples decisiones aisladas desde un prefijo compartido.
+- Generación de embeddings de texto con dimensiones seleccionables (128, 256, 384), L2-normalizados de forma independiente.
+- Generación de embeddings multimodales a partir de texto más imagen (PIL.Image, ruta de fichero o URI `data:image/...`).
+- Clasificación de cardinalidad variable mediante `PointerHead` sobre conjuntos arbitrarios de opciones con descripción.
+- Tareas de clasificación calibradas integradas: `compaction`, `outcome_prefix` y `loop_guard` (tres clases).
+- Clasificación zero-shot personalizada con pregunta y opciones definidas por el usuario, en modalidad texto o multimodal.
+- Inferencia conjunta de embedding y múltiples decisiones en una sola pasada (`classify_and_embed`).
 - Servidor HTTP compatible con OpenAI (`/v1/embeddings`, `/v1/chat/completions`, `/healthz`) mediante `bob-s1-sidecar`.
-- Soporte de tool calling y agentes: el modelo está diseñado como componente de control dentro del bucle del agente Bob, no como generador de texto conversacional general.
-- Capacidades multilingües: no disponibles.
+- Soporte de protocolo estructurado `bob-s1.decision.v1` con salida JSON.
+- No se documentan capacidades de generación de texto libre, razonamiento general, código, matemáticas ni tool calling en el sentido habitual; el modelo está orientado a extracción de características y decisión.
 
 ## Casos de uso
 
-- **Compactación de contexto en agentes autónomos**: el modelo clasifica el estado de la trayectoria con la tarea `compaction` para decidir cuándo resumir o truncar el historial. Es adecuado porque la decisión se calibra sobre contexto de 4096 tokens y se ejecuta en una sola pasada sobre el prefijo compartido.
-- **Detección de bucles en pipelines de agentes**: con la tarea `loop_guard`, identifica comandos o acciones repetidas con salida idéntica (por ejemplo, `grep` ejecutado cuatro veces con el mismo resultado), permitiendo abortar o redirigir la ejecución.
-- **Predicción de desenlace de trayectoria**: la tarea `outcome_prefix` estima si una secuencia de iteraciones terminará en éxito o fallo, lo que permite priorizar o descartar ramas de razonamiento antes de completarlas.
-- **Enrutamiento zero-shot de acciones**: dado un log de build con un `SyntaxError`, el modelo puntúa opciones como `fix_syntax` frente a `run_full_suite` y elige la más probable, integrándose en un planificador de agente.
-- **Búsqueda semántica de estados de agente**: los embeddings de 128/256/384 dimensiones permiten indexar y recuperar trayectorias similares (por ejemplo, "iteraciones con tests en rojo por imports no resueltos") en una base vectorial, con coste de almacenamiento reducido gracias a Matryoshka.
-- **Análisis multimodal de capturas de terminal**: el modelo acepta una imagen de la salida de terminal junto con texto descriptivo y genera un embedding de 256 dimensiones, útil para clasificar errores de build a partir de capturas.
-- **Servicio local compatible con OpenAI**: el sidecar `bob-s1-sidecar` expone `/v1/embeddings` y `/v1/chat/completions` en `127.0.0.1:8090`, lo que permite sustituir llamadas a APIs externas en herramientas que ya hablan el protocolo OpenAI.
-- **Clasificación de estados en CI/CD**: integrado como paso previo a la ejecución de tests, el modelo puede etiquetar el estado de un pipeline (éxito, fallo localizado, fallo de importación) y disparar acciones correctivas.
+- Control de compactación de contexto en agentes: el modelo evalúa el estado de la trayectoria con la tarea `compaction` y decide si conviene compactar el historial, usando la calibración `cal_v3_jev114_4k` a 4096 tokens.
+- Detección de bucles en agentes autónomos: la tarea `loop_guard` clasifica en tres clases y expone `p_stall` con umbral calibrado a 5 % de FPR (0,6562), permitiendo abortar o redirigir trayectorias estancadas.
+- Predicción de resultado de trayectoria: `outcome_prefix` estima el desenlace de una secuencia de iteraciones, útil para priorizar o descartar ramas de un agente de investigación.
+- Enrutado de acciones en pipelines de CI/CD: con clasificación zero-shot personalizada, el modelo puede mapear un log de fallo a la acción de reparación más probable (por ejemplo, corregir sintaxis frente a ejecutar la suite completa).
+- Indexación y búsqueda semántica de estados de agente: los embeddings Matryoshka a 128/256/384 dimensiones permiten almacenar y recuperar estados de trayectoria con coste de almacenamiento ajustable.
+- Análisis multimodal de capturas de terminal: el embedding imagen+texto permite asociar capturas de salida de build con estados textuales para búsqueda o clasificación.
+- Servicio local de embeddings y decisiones: el sidecar compatible con OpenAI permite integrar el modelo en aplicaciones existentes que ya consumen la API de OpenAI, sin cambiar el cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: el checkpoint entrenado (`model.pt`) ocupa 47.072.335 bytes (~45 MiB) y contiene solo deltas LoRA, `W_emb` FP32 y `PointerHead`; el GGUF Q4_K_M ocupa 529.297.184 bytes (~505 MiB). La carga completa requiere además el modelo base Qwen3.5-0.8B, por lo que la VRAM total depende del peso base y del contexto utilizado; no se dispone de cifra oficial.
-- **GPU recomendadas**: no disponible en la información proporcionada. Por el tamaño del modelo base (0.8B), es plausible su ejecución en GPUs consumer, pero no se confirma en la documentación.
-- **Compatibilidad con GPU consumer**: no confirmada oficialmente; el formato GGUF Q4_K_M sugiere viabilidad en hardware modesto, pero sin datos de VRAM verificados.
-- **Opciones de despliegue**: paquete Python `bob-s1` (`BobS1.from_pretrained`), sidecar HTTP compatible con OpenAI (`bob-s1-sidecar`), y artefacto GGUF Q4_K_M. No se mencionan vLLM, TGI, llama.cpp ni Ollama de forma explícita.
-- **Latencia y throughput**: no disponibles. El modelo está optimizado para una sola pasada causal (`batch=1`) con clonación de caché DeltaNet/KV para decisiones múltiples, pero no se publican métricas.
+- VRAM estimada para inferencia: el checkpoint entrenado `model.pt` ocupa unos 45 MiB, pero requiere cargar el modelo base Qwen3.5-0.8B y el adaptador `kev-0.8b`; con 752 millones de parámetros, la inferencia en FP16 ronda los 1,5 GB y en cuantización de 8 bits alrededor de 0,8 GB (estimación a partir del recuento de parámetros, no confirmada en la información).
+- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU con al menos 2-4 GB de VRAM libre debería ser suficiente para el modelo base.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores, dado el tamaño del modelo base.
+- Opciones de despliegue: librería `bob-s1` (PyPI) con PyTorch CPU/CUDA/ROCm, y `bob-s1-sidecar` como servidor HTTP compatible con OpenAI. Se publican ficheros GGUF, lo que abre la puerta a llama.cpp u otros runners GGUF, aunque la información no detalla su uso.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| bob-s1-0.8b | 752.393.024 | 4096 (hasta 262144) | Embeddings Matryoshka + clasificación de estados de agente | MIT | Hugging Face |
-| Qwen3.5-0.8B-Base | ~0.8B | no disponible | Generación de texto general | no disponible | Hugging Face |
-| kev-0.8b (jaredpalmer) | ~0.8B | no disponible | Adaptador base para Bob | no disponible | Hugging Face |
+No se dispone de datos de rendimiento ni de modelos comparables documentados en la información proporcionada. Como referencia estructural, se compara con su modelo base y con alternativas genéricas de embeddings, sin cifras de benchmark.
 
-No se dispone de información sobre benchmarks comparativos ni de otros modelos especializados en control de agentes con características equivalentes (embeddings Matryoshka multimodales más clasificación de cardinalidad variable en una sola pasada). La comparativa se limita a los modelos citados en la documentación del propio autor.
+| Modelo | Parametros | Contexto | Tipo | Licencia |
+|---|---|---|---|---|
+| bob-s1-0.8b | 752 M | 4096 calibrado, hasta 262144 | Embeddings + clasificación de estado | MIT |
+| Qwen/Qwen3.5-0.8B-Base | ~0,8 B | no disponible | LLM causal base | no disponible |
+| jaredpalmer/kev-0.8b | no disponible | no disponible | Adaptador base | no disponible |
 
 ## Limitaciones y advertencias
 
-- **No es un generador de texto general**: el modelo está especializado en embeddings y clasificación de estados; no debe emplearse como chatbot o modelo conversacional pese a exponer `/v1/chat/completions` en el sidecar.
-- **Riesgo de alucinación en clasificación**: la `PointerHead` puntúa opciones candidatas, pero no se han publicado métricas de precisión ni de calibración fuera del conjunto `train_calibration`, por lo que el comportamiento en dominios distintos es incierto.
-- **Contexto de calibración limitado**: los perfiles afines se ajustan a 4096 tokens; la extensión elástica hasta 262144 no está validada con datos publicados.
-- **Idiomas no especificados**: no se documenta qué idiomas soporta, lo que impide garantizar un rendimiento adecuado en castellano u otros idiomas distintos del inglés.
-- **Sesgos**: no se documentan sesgos conocidos ni evaluación de sesgo; al derivar de Qwen3.5-0.8B-Base, puede heredar los sesgos del modelo base.
-- **Dependencia del ecosistema Bob**: la integración principal es mediante el paquete `bob-s1` y el monorepo `C-Pro/bob`; el soporte fuera de ese ecosistema se limita al sidecar compatible con OpenAI y al GGUF.
-- **Licencia MIT**: permite uso comercial, pero el modelo base Qwen3.5-0.8B-Base puede tener sus propias condiciones que deben verificarse por separado.
-- **Madurez**: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el paquete aún no está publicado en PyPI (pendiente del tag `bob-s1-v*`), lo que indica un estado temprano de adopción.
+- El modelo está diseñado como componente de control del agente Bob, no como LLM conversacional; su uso fuera de ese contexto (generación de texto libre, razonamiento general) no está documentado ni garantizado.
+- Los umbrales de calibración (`p_stall` a 5 % de FPR, perfiles a 4096 tokens) están ajustados a ese contexto; usarlos fuera de él puede degradar la fiabilidad de las decisiones.
+- La ventana de calibración es de 4096 tokens; el escalado hasta 262144 es elástico y no está calibrado, por lo que la calidad de las decisiones en contextos largos no está garantizada.
+- Riesgo de alucinación en clasificación zero-shot con opciones mal definidas o estados ambiguos; la `PointerHead` puntúa candidatos, pero la calidad depende de las descripciones proporcionadas.
+- No se documentan sesgos conocidos ni cobertura de idiomas; la ficha indica "no disponible" en idiomas soportados.
+- Licencia MIT: permite uso comercial y modificación, pero conviene verificar las licencias del modelo base Qwen3.5-0.8B-Base y del adaptador `kev-0.8b`, que pueden imponer condiciones adicionales.
+- El repositorio incluye un `model.pt` pequeño (45 MiB) que requiere descargar el modelo base y el adaptador fijados; la verificación SHA-256 del checkpoint está integrada en la carga.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SergeyMelekhin/bob-s1-0.8b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Adaptador base: https://huggingface.co/jaredpalmer/kev-0.8b
 - Repositorio Bob: https://github.com/C-Pro/bob
-- Paquete bob-s1: https://github.com/C-Pro/bob/tree/main/services/bob_s1
-- README del paquete: https://github.com/C-Pro/bob/tree/main/services/bob_s1#readme
+- README del servicio bob_s1: https://github.com/C-Pro/bob/tree/main/services/bob_s1#readme
+- Paquete PyPI: https://pypi.org/project/bob-s1/
+- Modelo base Qwen3.5-0.8B-Base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
+- Adaptador kev-0.8b: https://huggingface.co/jaredpalmer/kev-0.8b

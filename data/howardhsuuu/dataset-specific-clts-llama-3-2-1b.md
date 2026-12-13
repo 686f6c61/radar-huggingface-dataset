@@ -2,99 +2,106 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo generativo al uso, sino un conjunto de checkpoints de Cross-Layer Transcoders (CLT) entrenados con la librería CLT-Forge sobre el modelo base `meta-llama/Llama-3.2-1B`. Los CLT son artefactos de interpretabilidad mecanicista: descomponen las activaciones internas de un transformer en características latentes dispersas y permiten construir grafos de atribución que explican qué circuitos internos contribuyen a una predicción concreta. El autor, HowardHsuuu, los publica como experimento piloto sobre recuerdo factual en NaturalQuestions.
+Este repositorio no contiene un modelo de lenguaje generativo al uso, sino un conjunto de transcoders entre capas (cross-layer transcoders, CLT) adaptados a dominios concretos sobre Llama 3.2 1B. Los CLT son herramientas de interpretabilidad mecanicista: aproximan la computación de un transformer mediante un autoencoder disperso que lee una activación residual intermedia y reconstruye la salida de la MLP, de modo que cada característica aprendida puede rastrearse a través de las 16 capas del modelo base. El autor, HowardHsuuu, parte del CLT genérico `mntss/clt-llama-3.2-1b-524k` y lo especializa en el dominio de completado de hechos extraído de Natural Questions.
 
-El objetivo del experimento es comparar si un CLT entrenado con datos específicos de la tarea (preguntas factuales de NaturalQuestions) produce circuitos más interpretables y compactos que uno entrenado con el mismo presupuesto de tokens pero sobre texto genérico (wikitext-103). Se publican tres checkpoints: `factoid` (desde cero con 1M de tokens de NaturalQuestions), `generic` (desde cero con 1M de tokens de wikitext) y `factoid_finetuned` (el genérico afinado con 250k tokens adicionales de NaturalQuestions), además de 256 grafos de atribución precalculados.
+El interés técnico reside en que ofrece dos estrategias de especialización comparables bajo un protocolo de evaluación bloqueado: un adaptador residual de 1.024 características plegado sobre el CLT original y un ajuste fino de todos los parámetros. Ambos se exportan en formato circuit-tracer (bfloat16, un fichero safetensors de encoder y otro de decoder por capa) y en el formato nativo de CLT-Forge para reentrenamiento. El repositorio pesa 188,2 GB y la licencia figura como "other", sujeta a los términos de Llama 3.2.
 
-Es relevante ahora porque la interpretabilidad mecanicista basada en transcoders y grafos de atribución está ganando tracción como herramienta de auditoría de modelos, y este repositorio hace inspeccionable y reutilizable una comparación controlada por presupuesto de entrenamiento. No es un modelo para producción: es material de investigación reproducible, con resultados preliminares sobre 32 prompts cribados.
+Es relevante ahora porque proporciona artefactos reproducibles para estudiar cómo cambia la estructura de características de un modelo cuando se especializa, con métricas de reconstrucción, acuerdo top-1 y sustitución de modelo medidas sobre 2.048 ejemplos de test, además de comparaciones de grafos de atribución sobre 200 prompts emparejados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-Layer Transcoders (CLT) sobre Llama-3.2-1B; `d_latent=4096` |
-| Parametros totales | no disponible (el CLT tiene anchura latente de 4096 características; el número total de parámetros no se declara) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Llama-3.2-1B, no declarada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en bf16 para entrenamiento y float32 para evaluación de atribución) |
-| Idiomas soportados | no disponible |
-| Licencia | other (licencia no especificada; el modelo base Llama-3.2-1B tiene su propia licencia comunitaria) |
-| Formato de pesos | safetensors (`clt_weights.safetensors`) más configuración JSON (`clt_cfg.json`); grafos de atribución en `.pt` de PyTorch |
+| Arquitectura | Cross-layer transcoder (CLT) con activaciones JumpReLU sobre Llama 3.2 1B; lee `hook_resid_mid` y reconstruye `hook_mlp_out` en 16 capas |
+| Parametros totales | No disponible (el CLT no es un modelo generativo; el base es Llama 3.2 1B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en bfloat16 |
+| Idiomas soportados | No disponible (el corpus de especialización es Natural Questions, mayoritariamente inglés) |
+| Licencia | other (sujeta a los términos de Llama 3.2 y del checkpoint upstream) |
+| Formato de pesos | safetensors (export circuit-tracer: `config.yaml`, `export.json`, encoder y decoder por capa); formato nativo CLT-Forge en subcarpetas `forge` y `forge_4way` |
+| Caracteristicas por capa | 33.792 (residual) / 32.768 (full) |
+| Posiciones de entrenamiento | 4.718.592 en ambos casos |
+| Libreria | clt-forge |
+| Tamano del repositorio | 188,2 GB |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint es un Cross-Layer Transcoder entrenado con CLT-Forge sobre las activaciones de `meta-llama/Llama-3.2-1B`. Un CLT aprende un diccionario disperso de características latentes (aquí `d_latent=4096`) que reconstruyen las activaciones de varias capas simultáneamente, lo que permite rastrear contribuciones a través de capas y construir grafos de atribución. El entrenamiento se hizo en bf16 y la evaluación de atribución en float32.
+El CLT base es un transcoder entre capas que sustituye la computación de la MLP en cada una de las 16 capas de Llama 3.2 1B: toma la activación residual de la capa correspondiente, la proyecta a un espacio disperso de características con activación JumpReLU y reconstruye la salida de la MLP. Al abarcar todas las capas simultáneamente, permite construir grafos de atribución que conectan características de entrada con características de salida a través del modelo, lo que es la base del análisis de circuitos.
 
-La comparación está controlada por presupuesto: `factoid` y `generic` se entrenaron ambos desde cero con aproximadamente 1M de tokens, el primero sobre NaturalQuestions (vía `lighteval/natural_questions_clean`) y el segundo sobre `Salesforce/wikitext` (`wikitext-103-raw-v1`). El tercer checkpoint, `factoid_finetuned`, parte del `generic` y se afina con unos 250k tokens adicionales de NaturalQuestions. El baseline de referencia del informe es el CLT open source de circuit-tracer `mntss/clt-llama-3.2-1b-524k`, que no se incluye en el repositorio y no constituye un control de presupuesto equiparable. El autor declara explícitamente que no se incluye la condición "open source + finetune factoid" porque el formato público de circuit-tracer no es directamente un checkpoint de entrenamiento de CLT-Forge y el ajuste denso del modelo de 524k características requeriría un entorno multi-GPU mayor.
+La especialización se realizó sobre un corpus de completado de hechos derivado de `lighteval/natural_questions_clean`, con ejemplos en el formato `Question: <question>\nAnswer: <short answer>`; validación y test conservan un hecho por fila. Se comparan dos métodos: (a) un adaptador residual de 1.024 características plegado en el CLT base, que da 33.792 características por capa, y (b) un ajuste fino de todos los parámetros con 32.768 características por capa. Los puntos de operación se seleccionaron únicamente sobre el split de validación igualando el L0 total del CLT original sumado sobre las 16 capas, y se bloquearon antes de evaluar en test y fuera de dominio. Los umbrales globales de escala positiva son 1,4669679095979213 para el residual y 0,943084792237925 para el full; estos valores son controles de evaluación y no están incorporados en los pesos.
 
 ## Capacidades
 
-- No genera texto ni responde prompts: es un artefacto de interpretabilidad, no un modelo de lenguaje desplegable.
-- Descomposición de activaciones de Llama-3.2-1B en características latentes dispersas para análisis de circuitos.
-- Construcción y guardado de grafos de atribución sobre prompts concretos mediante CLT-Forge.
-- Soporte de reapertura de grafos precalculados sin recomputar la atribución completa.
-- Evaluación cuantitativa de recuerdo factual mediante métricas de *replacement* y *completeness*.
-- Carga programática vía `CLT.load_from_pretrained("factoid", device="cuda")` con la librería CLT-Forge.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento.
+- Reconstrucción de activaciones: aproxima la salida de la MLP de Llama 3.2 1B a partir de la activación residual intermedia, con EV-F de 0,7641 (residual) y 0,7940 (full) sobre el test de completado de hechos.
+- Interpretabilidad mecanicista: permite extraer características dispersas por capa y construir grafos de atribución entre capas para analizar circuitos.
+- Análisis de sustitución de modelo: reproduce el comportamiento del modelo base en el dominio de especialización con una tasa de sustitución de 0,889 (residual) y 0,929 (full).
+- Exportación interoperable: los checkpoints se cargan directamente en circuit-tracer y en CLT-Forge para entrenamiento continuado o reproducción del paso de exportación.
+- Verificación de integridad: `manifest.json` incluye valores SHA-256 para ambos formatos.
+- No soporta generación de texto, tool calling, agentes, visión ni audio: es un artefacto de análisis, no un modelo desplegable.
 
 ## Casos de uso
 
-- Auditoría de circuitos factuales: cargar el checkpoint `factoid` y analizar qué características latentes sostienen el recuerdo de hechos en Llama-3.2-1B, usando los grafos guardados en `graph_artifacts/factual_recall/graphs/` como punto de partida sin recalcular atribuciones.
-- Investigación en interpretabilidad comparada: replicar el contraste entre `factoid` y `generic` para estudiar si el entrenamiento específico de dominio mejora la fidelidad de la reconstrucción (0,5033 frente a 0,3355 de *mean replacement* en el piloto).
-- Análisis de compacidad de circuitos: medir cuántas características se necesitan para cubrir el 80 % de la atribución objetivo (733,1 en `factoid` frente a 810,5 en `generic`) y estudiar la relación entre especialización y dispersión.
-- Ablación de estrategias de entrenamiento: usar `factoid_finetuned` para comparar entrenamiento desde cero frente a afinado sobre dominio, aceptando su menor compacidad (921,7 características para el 80 %).
-- Desarrollo de metodología de evaluación: reutilizar los 32 prompts cribados de recuerdo factual y los 128 grafos de control de siguiente token genérico como banco de pruebas para nuevas métricas de atribución.
-- Docencia y divulgación técnica: emplear los checkpoints como ejemplo práctico y reproducible de transcoders entre capas y grafos de atribución en cursos o talleres de interpretabilidad mecanicista.
+- Investigación en interpretabilidad de Llama 3.2 1B: cargar el subconjunto `factual_completion/full/circuit_tracer` y extraer características por capa para estudiar qué direcciones del espacio residual codifican hechos concretos de Natural Questions.
+- Análisis de circuitos con grafos de atribución: usar las exportaciones circuit-tracer para generar grafos sobre prompts emparejados y comparar la superposición top-10 con el CLT original (90 % en residual, 84 % en full).
+- Estudio de especialización de dominios: comparar el adaptador residual frente al ajuste fino completo para medir el coste en comportamiento fuera de dominio de cada estrategia, usando los artefactos completos de la ejecución en lugar de la tabla in-domain.
+- Auditoría de fidelidad de reconstrucción: emplear las métricas EV-F, MSE, KL y acuerdo top-1 sobre el split de test de 2.048 ejemplos como referencia para validar nuevos CLT entrenados con la misma receta.
+- Reproducción de experimentos: reentrenar desde las subcarpetas `forge` y `forge_4way` con el launcher del repositorio `clt-training` (rama `howard/organized-pipeline`) y verificar los SHA-256 del manifiesto.
+- Diagnóstico de intervenciones causales: ejecutar las intervenciones sobre los 10 prompts del directorio de ejecución como comprobación cualitativa del efecto de características individuales, sin tratarlas como estimación poblacional.
+- Docencia y divulgación: ilustrar con un modelo pequeño (1B) y artefactos públicos cómo se descompone la MLP de un transformer en características dispersas interpretables.
 
 ## Benchmarks y rendimiento
 
-Resultados del piloto sobre 32 prompts cribados de recuerdo factual (*held-out*), tal como los publica el autor:
+Resultados sobre el split de test de completado de hechos (2.048 ejemplos), con L0 total emparejado:
 
-| Checkpoint | Mean replacement | Mean completeness | Características para el 80 % de atribución objetivo |
-|---|---:|---:|---:|
-| `factoid` | 0,5033 | 0,8322 | 733,1 |
-| `generic` | 0,3355 | 0,7570 | 810,5 |
-| `factoid_finetuned` | 0,5083 | 0,8343 | 921,7 |
-| Baseline open source (`mntss/clt-llama-3.2-1b-524k`) | 0,6445 | 0,8915 | 528,2 |
+| CLT | Total L0 | EV-F | MSE | KL | Acuerdo top-1 | Sustitución de modelo |
+|---|---:|---:|---:|---:|---:|---:|
+| original | 233,286 | 0,6430 | 0,003529 | 2,121 | 0,346 | 0,852 |
+| residual | 233,354 | 0,7641 | 0,002476 | 1,312 | 0,605 | 0,889 |
+| full | 233,486 | 0,7940 | 0,002066 | 0,996 | 0,646 | 0,929 |
 
-Lectura del autor: el entrenamiento específico de dominio mejora *replacement* y *completeness* frente a un CLT genérico con el mismo presupuesto, pero el CLT de circuit-tracer sigue siendo un baseline amplio más fuerte, aunque no es un control de presupuesto equiparable. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el artefacto no es un modelo generativo.
+Comparación de grafos de atribución sobre 200 prompts emparejados (mismos documentos, posiciones y objetivos):
+
+| CLT | Sustitución en grafo | Proporción de error directo | Solapamiento top-10 con el original | Proporción de características nuevas |
+|---|---:|---:|---:|---:|
+| original | 0,671 | 27,4 % | 100 % | 0,0 % |
+| residual | 0,773 | 20,0 % | 90 % | 11,4 % |
+| full | 0,786 | 18,4 % | 84 % | 0,0 % |
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 45,4 GB, dominado por los 256 grafos `.pt` y los pesos de los tres checkpoints; el espacio en disco es el primer requisito práctico.
-- VRAM de inferencia: no disponible de forma explícita; depende del tamaño del CLT (anchura latente 4096) y del modelo base Llama-3.2-1B cuyas activaciones se analizan.
-- La carga se documenta con `device="cuda"`, lo que implica GPU; el autor no especifica modelos de GPU concretos ni mínimos de VRAM.
-- Los grafos se guardaron en float32, lo que incrementa el espacio en memoria durante el análisis respecto a los pesos en bf16.
-- Opciones de despliegue: exclusivamente la librería CLT-Forge; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de generación de texto.
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 188,2 GB, pero basta descargar una única subcarpeta. Los pesos se distribuyen en bfloat16, por lo que la inferencia de un CLT requiere cargar encoder y decoder de las 16 capas.
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del artefacto y el uso de bfloat16, se requiere una GPU con soporte de bfloat16 (A100, H100, L40S o RTX 4090 en adelante) para cargar los checkpoints completos.
+- GPU de consumo: no confirmado; el modelo base Llama 3.2 1B cabe holgadamente en GPUs de consumo, pero el CLT añade 32.768 a 33.792 características por capa en 16 capas, lo que incrementa sustancialmente el uso de memoria frente al modelo base.
+- Despliegue: circuit-tracer para carga e inferencia de los CLT; CLT-Forge para entrenamiento continuado; descarga selectiva mediante `snapshot_download` con `allow_patterns`. No aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Base | Enfoque | Mean replacement | Mean completeness | Características para 80 % | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---:|---|---|
-| `factoid` (este repo) | Llama-3.2-1B | CLT entrenado desde cero en NaturalQuestions, 1M tokens | 0,5033 | 0,8322 | 733,1 | other | Hugging Face, 0 descargas |
-| `generic` (este repo) | Llama-3.2-1B | CLT entrenado desde cero en wikitext, 1M tokens | 0,3355 | 0,7570 | 810,5 | other | Hugging Face |
-| `factoid_finetuned` (este repo) | Llama-3.2-1B | CLT genérico afinado con 250k tokens de NaturalQuestions | 0,5083 | 0,8343 | 921,7 | other | Hugging Face |
-| `mntss/clt-llama-3.2-1b-524k` | Llama-3.2-1B | CLT de circuit-tracer, 524k características | 0,6445 | 0,8915 | 528,2 | no disponible | Hugging Face (repo original) |
+| Artefacto | Base | Características por capa | Enfoque | EV-F (test) | Licencia |
+|---|---|---:|---|---:|---|
+| Este repo (residual) | Llama 3.2 1B | 33.792 | Adaptador residual de 1.024 características | 0,7641 | other |
+| Este repo (full) | Llama 3.2 1B | 32.768 | Ajuste fino completo | 0,7940 | other |
+| `mntss/clt-llama-3.2-1b-524k` | Llama 3.2 1B | No disponible | CLT genérico de partida | 0,6430 | No disponible |
+
+No se dispone de datos comparativos con CLT de otros tamaños o de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación, no un modelo de producción: no genera texto ni debe usarse como asistente.
-- Resultados preliminares y de escala piloto: solo 32 prompts cribados de recuerdo factual, sin intervalos de confianza ni tests de significación publicados.
-- El baseline open source no es un control de presupuesto equiparable, por lo que la comparación con 0,6445 de *replacement* no aísla el efecto de los datos.
-- La condición "open source + finetune factoid" no se evaluó, de modo que la conclusión sobre afinado se limita a una ablación.
-- `factoid_finetuned` es menos compacto (921,7 características para el 80 %) pese a mejorar ligeramente en *replacement* y *completeness*; el autor advierte de no interpretarlo como evidencia general de que el afinado sea mejor.
-- Licencia "other" sin texto de licencia en la información disponible: es imprescindible verificar las condiciones antes de cualquier uso, y además hereda las restricciones de la licencia comunitaria de Llama-3.2-1B.
-- Idiomas soportados no declarados; el entrenamiento se hizo sobre NaturalQuestions y wikitext, predominantemente en inglés.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero los grafos de atribución son aproximaciones: la fidelidad depende de la dispersión y del método de atribución, y las métricas de *replacement* y *completeness* son proxies.
-- Dependencia fuerte de la librería CLT-Forge y de su formato de checkpoint; no hay interoperabilidad declarada con otras herramientas de interpretabilidad.
-- Repositorio de 45,4 GB y sin descargas ni *likes*: no hay evidencia de validación por terceros.
+- Los datos de entrenamiento e hiperparámetros del CLT original no están documentados en su model card, lo que limita la reproducibilidad completa de la línea base.
+- El ajuste fino completo mejora la reconstrucción in-domain más que el adaptador residual, pero también altera más el comportamiento fuera de dominio; la tabla in-domain no debe interpretarse como un ranking general de calidad.
+- Los resultados de intervención causal sobre 10 prompts son diagnósticos, no una estimación poblacional.
+- El piloto histórico Natural Questions 1M (etiqueta `nq-1m-pilot`) usó otra representación de datos y otro protocolo de evaluación, por lo que no es comparable con las tablas anteriores.
+- El corpus de especialización es de completado de hechos en inglés; no hay evidencia de comportamiento en otros idiomas o dominios.
+- Uso comercial restringido por los términos aplicables de Llama 3.2 y del checkpoint upstream; la licencia figura como "other" y debe verificarse antes de cualquier despliegue.
+- No es un modelo para generar texto ni para tareas de producción de NLP: usarlo como tal produciría resultados sin sentido.
+- Riesgo de alucinación y sesgos: no aplica directamente al CLT, pero las características aprendidas heredan los sesgos del modelo base y del corpus de Natural Questions.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/HowardHsuuu/dataset-specific-clts-llama-3.2-1b
-- Código, scripts de preprocesamiento e informe completo del piloto: https://github.com/HowardHsuuu/dataset-specific-clt-training
-- Baseline open source de circuit-tracer: https://huggingface.co/mntss/clt-llama-3.2-1b-524k
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
-- Dataset de preguntas factuales: `lighteval/natural_questions_clean`
-- Dataset de control genérico: `Salesforce/wikitext` (`wikitext-103-raw-v1`)
+- CLT de partida: https://huggingface.co/mntss/clt-llama-3.2-1b-524k
+- Dataset de especialización: https://huggingface.co/datasets/lighteval/natural_questions_clean
+- Rama del pipeline de entrenamiento: https://github.com/leonardofhy/clt-training/tree/howard/organized-pipeline
+- Revisión exacta de la ejecución: https://github.com/leonardofhy/clt-training/tree/factual-completion-20261108-source (commit `09b091bfe39f462bf126053c3cea78740e9977a4`)

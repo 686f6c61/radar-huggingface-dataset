@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - OpenAI API",
-      "url": "https://developers.openai.com/api/docs/models",
-      "snippet": "Models Choosing a model If you&#x27;re not sure where to start, use GPT-6 Astra, our flagship model for complex reasoning and coding. Choose GPT-6 Sol to balance intelligence and cost, or GPT-6 Luna for cost-sensitive, high-volume workloads. All latest OpenAI models support text and image input, text output, multilingual capabilities, and vision."
-    },
-    {
-      "title": "All models | OpenAI API",
-      "url": "https://developers.openai.com/api/docs/models/all",
-      "snippet": "GPT-6 Astra Our most capable model, built for the hardest end-to-end work GPT-6 Sol"
-    },
-    {
-      "title": "ChatGPT: Chat, Work, Create & Code with AI",
-      "url": "https://chatgpt.com/",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or download the app."
-    },
-    {
-      "title": "Explore Text Models - NanoGPT",
-      "url": "https://nano-gpt.com/models/text",
-      "snippet": "Explore Text Models Browse and discover the best AI language models for conversations, coding, and creative writing."
-    },
-    {
-      "title": "Why I Made a Custom GPT ── To Handle Inquiries About Music ... - Medium",
-      "url": "https://medium.com/@chinoyoshio/why-i-made-a-custom-gpt-to-handle-inquiries-about-music-licensing-and-collaboration-requests-e9ac73b88451",
-      "snippet": "Hello. My name is Chino Yoshio, and I quietly compose music in Kyotanabe, Kyoto. Today, I&#x27;d like to explain why I created a custom GPT (AI assistant) using ChatGPT."
-    }
-  ]
+  "sources": []
 }

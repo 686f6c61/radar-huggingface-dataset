@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "zhouxzh/smart-album-ascend310",
+  "slug": "zhouxzh-smart-album-ascend310",
+  "author": "zhouxzh",
+  "url": "https://huggingface.co/zhouxzh/smart-album-ascend310",
+  "created_at": "2026-12-13T03:43:32.000Z",
+  "updated_at": "2026-12-13T03:49:02.000Z",
+  "license": "mixed-research-only",
+  "license_family": "unknown",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "ascend",
+    "feature-extraction",
+    "image-text-retrieval",
+    "zh",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1432666851,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,103 +2,93 @@
 
 ## Resumen
 
-Sori-1B-MCQ es un modelo multimodal de audio y texto publicado en Hugging Face por el usuario snkii. Está orientado a tareas de elección múltiple sobre contenido de audio con salida de probabilidades calibradas: su pipeline declarado es `audio-text-to-text` y sus etiquetas incluyen `audio-question-answering`, `decision-model`, `calibrated-probabilities` y `feature-extraction`. Cuenta con 1.033.301.889 parámetros (aproximadamente 1,03 mil millones) en pesos safetensors, y el repositorio ocupa 13,8 GB.
+Sori-1B-MCQ es un modelo de decisión multimodal de audio desarrollado por el usuario snkii. No es un modelo generativo al uso: su función es la extracción de características y la clasificación mediante elección múltiple (multiple-choice), devolviendo probabilidades calibradas sobre un conjunto de opciones dado. Está construido a partir de una fusión de dos modelos base: el encoder LiquidAI/LFM2.5-Encoder-350M y el modelo de audio nvidia/audio-flamingo-next-hf, lo que da lugar a un total de 1.051.659.137 parámetros.
 
-Según los metadatos del repositorio, el modelo se construye mediante fusión (merge) de dos modelos base: `LiquidAI/LFM2.5-Embedding-350M` y `nvidia/audio-flamingo-next-hf`. Esto apunta a una arquitectura compuesta por un codificador de audio acoplado a un backbone de lenguaje de la familia LFM2.5, aunque la información disponible no detalla la composición interna ni la estrategia exacta de fusión.
+El modelo se distribuye bajo la licencia propietaria "sori-academic-license", con acceso restringido (gated) que exige aceptar condiciones en Hugging Face. Está etiquetado con el pipeline audio-text-to-text y soporta únicamente el idioma inglés. Su enfoque en probabilidades calibradas y tareas de elección múltiple lo orienta a evaluación automatizada, clasificación de respuestas y sistemas de decisión sobre contenido de audio.
 
-El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargarlo, y la licencia es `sori-academic-license` (etiquetada como `license:other`). Su interés práctico es acotado pero específico: los modelos de decisión que devuelven distribuciones de probabilidad calibradas sobre entradas de audio son poco frecuentes, y resultan útiles para enrutado, evaluación automática y clasificación con umbrales de confianza.
+La relevancia de este modelo radica en su especialización: frente a los modelos de audio generativos, Sori-1B-MCQ ofrece una interfaz de decisión determinista y calibrada, útil para pipelines de evaluación, moderación o selección de respuestas donde se necesita una puntuación fiable por opción en lugar de texto libre.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Fusión (merge) de `LiquidAI/LFM2.5-Embedding-350M` y `nvidia/audio-flamingo-next-hf`; detalles internos no disponibles |
-| Parámetros totales | 1.033.301.889 (≈1,03 B), según safetensors |
-| Parámetros activos | No aplica (no hay indicios de que sea un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible; el repositorio solo declara pesos en safetensors, sin variantes GGUF, AWQ ni GPTQ |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | `sori-academic-license` (etiqueta `license:other`); texto completo no disponible |
+| Arquitectura | Fusión de encoder de audio (LFM2.5-Encoder-350M) y modelo de audio (audio-flamingo-next-hf); no se detalla la arquitectura interna exacta |
+| Parametros totales | 1.051.659.137 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | sori-academic-license (otra, propietaria; acceso restringido) |
 | Formato de pesos | safetensors |
 | Pipeline | audio-text-to-text |
-| Modalidades de entrada | Audio y texto |
-| Código personalizado | Sí (`custom_code`), requiere `trust_remote_code=True` en transformers |
-| Acceso | Restringido (gated) |
-| Tamaño del repositorio | 13,8 GB |
-| Descargas / likes | 0 descargas, 2 likes |
-| Fecha de creación / actualización | 18/09/2026 / 19/09/2026 |
+| Tarea | feature-extraction, audio-question-answering, multiple-choice |
+| Modelos base | LiquidAI/LFM2.5-Encoder-350M, nvidia/audio-flamingo-next-hf |
+| Tamano del repositorio | 2.9 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no incluye una descripción técnica de la arquitectura, del proceso de entrenamiento ni del volumen o composición del dataset. Los únicos datos estructurales son los modelos base declarados: `LiquidAI/LFM2.5-Embedding-350M`, un modelo de embeddings de la familia LFM2.5 de Liquid AI (el nombre sugiere 350 millones de parámetros), y `nvidia/audio-flamingo-next-hf`, un modelo de audio de NVIDIA. La etiqueta `merge` indica que Sori-1B-MCQ se ha construido combinando ambos, probablemente acoplando la torre de audio al backbone de lenguaje, pero no se especifica la técnica de fusión, el congelamiento de capas ni si hubo entrenamiento posterior.
+El modelo se construye mediante la combinación de un encoder de audio (LiquidAI/LFM2.5-Encoder-350M) y un modelo de audio de NVIDIA (audio-flamingo-next-hf). La información disponible no detalla el mecanismo exacto de fusión ni la arquitectura resultante, más allá de la etiqueta "merge" en los modelos base y la presencia de código personalizado (custom_code) en la librería transformers. El resultado es un modelo de aproximadamente 1.050 millones de parámetros orientado a la extracción de características de audio y a la clasificación por elección múltiple.
 
-Tampoco se documentan fases de ajuste como SFT, RLHF o DPO, ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Las etiquetas sí delimitan el propósito del modelo: `sori_mcq`, `multiple-choice`, `decision-model` y `calibrated-probabilities` sugieren que la cabeza de salida está diseñada para puntuar opciones discretas y devolver probabilidades calibradas, en lugar de generar texto libre. Dado que el repositorio incluye `custom_code`, la implementación efectiva del modelo (clase de configuración, cabezas y preprocesado de audio) reside en el propio repositorio y debe revisarse antes de usarlo.
+No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. La etiqueta "calibrated-probabilities" sugiere que el entrenamiento o el post-procesado incluye un mecanismo de calibración de las puntuaciones de salida, aunque no se detalla su implementación.
 
 ## Capacidades
 
-- Comprensión de audio: el modelo acepta entradas de audio y las procesa junto con texto, según el pipeline `audio-text-to-text` y las etiquetas `audio-understanding` y `audio-language-model`.
-- Respuesta a preguntas sobre audio (audio question answering): formular preguntas sobre un clip y obtener una respuesta.
-- Elección múltiple sobre audio (`sori_mcq`, `multiple-choice`): puntuar un conjunto de opciones predefinidas a partir de una entrada acústica.
-- Decisión con probabilidades calibradas (`calibrated-probabilities`, `decision-model`): la salida esperada es una distribución de probabilidad sobre opciones, apta para umbrales de confianza y enrutado.
-- Extracción de características (`feature-extraction`): uso del modelo como extractor de representaciones, aprovechando su componente de embeddings.
-- Generación de texto condicionada por audio, dado el pipeline declarado.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma `en`.
-- Tool calling, function calling, razonamiento multi-paso y modo de pensamiento explícito: no disponibles en la información proporcionada.
-- Visión, vídeo o audio generativo: no disponibles en la información proporcionada.
+- Comprensión de audio: procesa entradas de audio junto con texto para tareas de audio-question-answering.
+- Clasificación por elección múltiple: devuelve probabilidades calibradas sobre un conjunto de opciones, adecuado para sistemas de decisión.
+- Extracción de características: puede utilizarse como extractor de representaciones de audio y texto.
+- Audio-text-to-text: genera salidas textuales a partir de audio y texto de entrada.
+- Probabilidades calibradas: las puntuaciones de salida están calibradas, lo que facilita su uso en umbrales y decisiones automatizadas.
+- Soporte multilingüe: limitado al inglés.
+- Tool calling / function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Modo thinking, visión o audio generativo: no disponible.
 
 ## Casos de uso
 
-- Evaluación automática de respuestas en benchmarks de audio: el modelo puede recibir un clip y varias opciones de respuesta y devolver una distribución de probabilidad, lo que permite calcular exactitud y calibrar umbrales sin intervención humana.
-- Enrutado de decisiones en asistentes de voz: dada una consulta hablada y un conjunto cerrado de intenciones, el modelo puntúa cada intención y el sistema deriva la conversación al flujo correspondiente aprovechando las probabilidades calibradas.
-- Clasificación de contenido sonoro con nivel de confianza: catalogar clips (tipo de evento, idioma, tono) y descartar automáticamente los casos con baja confianza para revisión manual.
-- Búsqueda semántica audio-texto: emplear el modelo como extractor de características para indexar audio y recuperar clips a partir de consultas de texto, gracias a su componente de embeddings.
-- Investigación académica en modelos de decisión multimodal: servir de referencia reproducible para estudiar calibración y comportamiento de modelos de audio de ~1 B de parámetros en tareas de elección múltiple.
-- Moderación asistida de audio en pipelines de contenido: clasificar fragmentos con opciones predefinidas y priorizar la revisión humana según la probabilidad asignada a las categorías sensibles.
-- Preprocesado en pipelines de accesibilidad: generar respuestas y etiquetas sobre audio para alimentar sistemas de subtitulado o descripción, siempre que el contenido esté en inglés.
+- Evaluación automatizada de respuestas: el modelo puede puntuar opciones de respuesta sobre contenido de audio, usando sus probabilidades calibradas para seleccionar la opción más probable en benchmarks de comprensión auditiva.
+- Moderación de contenido audio: clasificar clips o transcripciones en categorías predefinidas (por ejemplo, apto/no apto) aprovechando la interfaz de elección múltiple y las probabilidades calibradas.
+- Sistemas de decisión en atención al cliente: seleccionar entre respuestas candidatas a partir de una consulta de audio, usando la puntuación calibrada para elegir la opción más fiable.
+- Anotación asistida de datasets de audio: extraer características y generar etiquetas de elección múltiple para pre-anotar grandes corpus de audio en inglés.
+- Enrutamiento de consultas de voz: clasificar una consulta de audio en una de varias categorías (soporte técnico, ventas, incidencias) mediante la salida de probabilidades.
+- Investigación en evaluación de modelos de audio: utilizar el modelo como juez o clasificador calibrado en experimentos de comparación de sistemas de comprensión auditiva.
+- Filtrado de calidad en pipelines de ASR: decidir entre hipótesis alternativas de transcripción puntuando cada una con el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso de los parámetros (1.033.301.889), calculado a partir del recuento real: aproximadamente 4,13 GB en FP32, 2,07 GB en FP16/BF16, 1,03 GB en INT8 y 0,52 GB en INT4. A estas cifras hay que sumar el codificador de audio, el búfer de audio y el overhead del runtime.
-- El repositorio ocupa 13,8 GB, muy por encima del peso teórico del modelo; conviene verificar si contiene varias copias de pesos, estados de optimizador o activos adicionales antes de planificar el almacenamiento.
-- GPU consumer: el modelo debería caber en GPUs de 8 GB o más (RTX 3060 Ti, RTX 3070, RTX 4060, RTX 4070) en FP16, y con margen amplio en 12-16 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB) o 24 GB (RTX 3090, RTX 4090). Estas estimaciones son teóricas: no se han publicado requisitos oficiales.
-- GPU de datacenter: A100 (40/80 GB), H100 y L40S son suficientes con holgura para una sola instancia; no se documenta soporte multi-GPU.
-- CPU: la inferencia en CPU es viable en términos de memoria (≈4 GB en FP32), pero no hay datos publicados de latencia.
-- Despliegue: el repositorio declara la librería transformers y requiere cargar código personalizado (`trust_remote_code=True`), por lo que ese es el único camino confirmado. No se confirma compatibilidad con vLLM, TGI, llama.cpp, Ollama ni LM Studio, y al no existir variantes GGUF no es posible el despliegue directo en llama.cpp u Ollama.
-- Latencia y throughput: no disponibles. El rendimiento dependerá en gran medida de la duración del audio de entrada y del coste del codificador acústico.
+- VRAM estimada para inferencia: con 1.051 millones de parámetros, en precisión completa (fp32) se requieren aproximadamente 4,2 GB; en fp16/bf16, unos 2,1 GB; en cuantización de 8 bits, alrededor de 1,1 GB; en 4 bits, unos 0,6 GB (estimaciones teóricas, no confirmadas por el autor).
+- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores en fp16, y en GPUs de datacenter (A100, H100) para despliegues de mayor throughput.
+- GPU de consumo: sí, previsiblemente en modelos con 8 GB de VRAM o más en fp16.
+- Opciones de despliegue: transformers (librería indicada, con custom_code); no se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer una comparativa de rendimiento. La siguiente tabla recoge únicamente lo que consta en la información del repositorio y en los nombres de sus modelos base; el resto de campos figuran como no disponibles.
-
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Uso principal |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Acceso |
 |---|---|---|---|---|---|
-| snkii/Sori-1B-MCQ | 1,03 B | No disponible | `sori-academic-license` (académica) | Restringido (gated) | Elección múltiple y decisión sobre audio |
-| LiquidAI/LFM2.5-Embedding-350M | ≈350 M (según nombre) | No disponible | No disponible | No disponible | Embeddings de texto |
-| nvidia/audio-flamingo-next-hf | No disponible | No disponible | No disponible | No disponible | Comprensión de audio |
-| Alternativas de audio-LLM de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Sori-1B-MCQ | 1.051.659.137 | no disponible | audio-text-to-text, MCQ | sori-academic-license | restringido (gated) |
+| LiquidAI/LFM2.5-Encoder-350M | 350M (encoder) | no disponible | encoder de audio | no disponible | no disponible |
+| nvidia/audio-flamingo-next-hf | no disponible | no disponible | audio-text-to-text | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `sori-academic-license`: el uso comercial parece restringido por el propio nombre de la licencia. Es imprescindible leer el texto completo (no incluido en la información disponible) antes de cualquier despliegue en producción.
-- Acceso restringido: la descarga requiere aceptar condiciones en Hugging Face, lo que puede impedir su uso en entornos automatizados o en organizaciones que no acepten dichos términos.
-- Idiomas: solo se declara inglés (`en`). El rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- Código personalizado: la etiqueta `custom_code` implica ejecutar código del repositorio al cargar el modelo, lo que supone un riesgo de seguridad y complica la auditoría y el despliegue en infraestructuras gestionadas.
-- Riesgo de alucinación: no hay información sobre evaluación de fidelidad. En modelos de elección múltiple el fallo típico no es inventar texto, sino asignar probabilidades altas a opciones incorrectas, por lo que la calibración debe validarse en el dominio propio.
-- Sesgos: no se documenta ninguna evaluación de sesgos demográficos, acústicos o de acento. La representación de voces no nativas o de audio con ruido es una incógnita.
-- Longitud de contexto: desconocida. No es posible garantizar el procesamiento de audios largos ni de conversaciones multi-turno extensas.
-- Madurez del proyecto: 0 descargas y 2 likes en el momento de la consulta, con fechas de creación y actualización de septiembre de 2026. Se trata de una publicación reciente y sin validación comunitaria.
-- Cuantización: al no existir variantes GGUF, AWQ o GPTQ, no hay una ruta sencilla para reducir memoria o acelerar la inferencia.
-- Trazabilidad: no se publican detalles del dataset de entrenamiento ni de la técnica de fusión, lo que dificulta reproducir resultados o auditar el modelo.
-- Los resultados de la búsqueda web realizada no contienen información relacionada con este modelo: todas las referencias encontradas tratan sobre YouTube y son irrelevantes para esta ficha.
+- Idioma: el modelo solo soporta inglés, lo que limita su uso en entornos en castellano u otros idiomas.
+- Licencia: "sori-academic-license" es una licencia propietaria y restrictiva; es necesario revisar sus términos antes de cualquier uso comercial.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede dificultar la reproducibilidad y la integración automatizada.
+- Sesgos: no se documentan sesgos conocidos, pero al entrenarse presumiblemente con datos en inglés puede heredar sesgos culturales y lingüísticos de esos corpus.
+- Alucinación: al ser un modelo de clasificación y extracción de características, el riesgo de alucinación es menor que en modelos generativos, pero no se documenta su comportamiento fuera de distribución.
+- Contexto: se desconoce la longitud máxima de contexto, lo que impide planificar su uso con audios largos o conversaciones multi-turno extensas.
+- Documentación escasa: no hay información sobre datos de entrenamiento, calibración ni evaluación, lo que dificulta valorar su fiabilidad en producción.
+- Sin soporte confirmado de tool calling ni agentes: no apto para pipelines agénticos complejos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/snkii/Sori-1B-MCQ
-- Modelo base declarado: https://huggingface.co/LiquidAI/LFM2.5-Embedding-350M
-- Modelo base declarado: https://huggingface.co/nvidia/audio-flamingo-next-hf
-- Paper, blog, repositorio o demo del modelo: no disponible
-- Resultados de búsqueda web relevantes: no disponible (las referencias recuperadas no guardan relación con el modelo)
+- Hugging Face: https://huggingface.co/snkii/Sori-1B-MCQ
+- Modelo base LiquidAI/LFM2.5-Encoder-350M: https://huggingface.co/LiquidAI/LFM2.5-Encoder-350M
+- Modelo base nvidia/audio-flamingo-next-hf: https://huggingface.co/nvidia/audio-flamingo-next-hf

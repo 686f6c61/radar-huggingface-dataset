@@ -2,49 +2,51 @@
 
 ## Resumen
 
-CoMem-Mistral-7B es un repositorio de adaptadores LoRA publicados por el usuario ssxada sobre el modelo base mistralai/Mistral-7B-Instruct-v0.2. No se trata de un modelo completo con pesos fusionados, sino de un conjunto de checkpoints organizados en dos etapas (`stage1` y `stage2`) parametrizados por una tasa de compresion (`cr`, rate). La etapa 2 congela el adaptador del encoder entrenado en la etapa 1 y entrena el adaptador del decoder, lo que sugiere una arquitectura de compresion de memoria o contexto (CoMem) acoplada a un transformer Mistral.
+CoMem-Mistral-7B es un conjunto de checkpoints de adaptadores publicado por el usuario ssxada sobre el modelo base mistralai/Mistral-7B-Instruct-v0.2. No se trata de un modelo completo, sino de los adaptadores CoMem (encoder y decoder) junto con las capas de embedding de entrada y de salida necesarias para un tokenizador expandido. El objetivo del proyecto CoMem es la compresion de contexto: los adaptadores permiten comprimir la memoria o el contexto de entrada a distintas tasas (4, 8, 16, 64 y 128), de modo que el modelo puede operar sobre representaciones reducidas en lugar del contexto completo.
 
-El modelo hereda la arquitectura Mistral 7B: transformer decoder-only de 7.000 millones de parametros con sliding window attention de 4.096 tokens y licencia Apache 2.0. Sin embargo, el repositorio no incluye los pesos base, que deben descargarse por separado, ni tampoco el fichero `decoder_first_last_layers.pth` con los pesos de embedding y lm_head usados para la expansion del tokenizer, lo que limita la reproducibilidad completa de la inferencia.
+El repositorio se organiza en dos etapas de entrenamiento. En `stage1` se entrenan los adaptadores de encoder y decoder; en `stage2` se congela el adaptador de encoder y se entrena unicamente el de decoder. Cada checkpoint vive en una ruta `stage{numero}/cr{tasa}` y contiene `config.json`, `adapters.pth`, `decoder_first_last_layers.pth` y los ficheros del tokenizador. Los adaptadores no son intercambiables entre tasas de compresion: hay que emparejar la etapa y la tasa correctas.
 
-La relevancia actual es limitada: se trata de un experimento de investigacion con cero descargas y cero likes en el momento de la consulta, sin model card detallada, sin benchmarks publicados y sin pipeline declarado. Resulta util unicamente como referencia para quienes investiguen tecnicas de compresion de contexto o memoria sobre Mistral, no como modelo listo para produccion.
+La relevancia de esta publicacion es acotada y experimental: no incluye los pesos del modelo base Mistral, no declara pipeline ni idiomas soportados, y cuenta con cero descargas y cero likes en el momento de la consulta. Es material de investigacion para quien quiera reproducir o evaluar el metodo CoMem, no un modelo listo para produccion. El tamano del repositorio (12,2 GB) sugiere que los checkpoints incluyen bastante mas que adaptadores ligeros, probablemente por las capas de embedding expandidas y los pesos auxiliares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral 7B) con adaptadores LoRA CoMem en dos etapas |
-| Parametros totales | 7.000 millones (modelo base); tamano de los adaptadores no disponible |
+| Arquitectura | Transformer decoder-only (Mistral-7B-Instruct-v0.2) con adaptadores CoMem de compresion de contexto |
+| Parametros totales | 7B en el modelo base; parametros de los adaptadores no disponibles |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens en el base Mistral 7B (sliding window de 4.096); contexto efectivo de CoMem no disponible |
-| Tipos de cuantizacion | no disponible (el repo solo contiene adaptadores LoRA, no pesos cuantizados) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Adaptadores LoRA (checkpoints `.pth`/configuracion) sobre base Mistral; requiere pesos base en safetensors aparte |
+| Longitud de contexto | no disponible (heredada de Mistral-7B-Instruct-v0.2, no confirmada en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | comem-mixed-source-terms (terminos mixtos; ver LICENSE del repositorio CoMem) |
+| Formato de pesos | `.pth` (adapters.pth, decoder_first_last_layers.pth), config.json, ficheros de tokenizador |
+| Etapas de entrenamiento | stage1 (encoder y decoder), stage2 (encoder congelado, decoder entrenado) |
+| Tasas de compresion | 4, 8, 16, 64, 128 |
+| Modelo base | mistralai/Mistral-7B-Instruct-v0.2 (pesos no incluidos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Mistral 7B-Instruct-v0.2 es un transformer decoder-only de 7.000 millones de parametros que emplea sliding window attention (SWA) con ventana de 4.096 tokens, lo que reduce el coste computacional a O(ventana · longitud de secuencia) y permite extender el contexto hasta 32.768 tokens. Sobre esta base, el autor anade adaptadores LoRA organizados en dos etapas: la etapa 1 entrena un adaptador de encoder y la etapa 2, con ese encoder congelado, entrena el adaptador del decoder. Los checkpoints se almacenan bajo rutas `stage1/cr{rate}` y `stage2/cr{rate}`, donde `rate` es una tasa de compresion no documentada.
+El modelo base es Mistral-7B-Instruct-v0.2, un transformer decoder-only de 7 mil millones de parametros. Sobre el se anaden adaptadores CoMem que implementan un mecanismo de compresion de contexto: el encoder transforma la entrada en una representacion comprimida a una tasa configurable (4, 8, 16, 64 o 128), y el decoder reconstruye o procesa a partir de esa representacion. El tokenizador esta expandido, lo que obliga a incluir capas de embedding de entrada y salida propias (`decoder_first_last_layers.pth`) para que el vocabulario ampliado funcione correctamente.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones adicionales mas alla del esquema de dos etapas. El repositorio excluye intencionadamente el fichero `decoder_first_last_layers.pth`, que contiene pesos de embedding y lm_head guardados para la expansion del tokenizer, por lo que ciertas rutas de inferencia requieren aportar ese artefacto localmente. La carga se realiza mediante `CoMem.from_pretrained(..., trust_remote_code=True)`, lo que implica ejecutar codigo remoto del autor.
+El entrenamiento se divide en dos etapas. En `stage1` se entrenan conjuntamente los adaptadores de encoder y decoder para cada tasa de compresion. En `stage2` se congela el adaptador de encoder ya entrenado y se entrena solo el adaptador de decoder, presumiblemente para refinar la reconstruccion sin alterar la representacion comprimida. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El codigo de implementacion incluye porciones derivadas del codigo de investigacion de Apple (ml-clara), cuyos avisos de copyright se mantienen en los ficheros afectados.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional heredados de Mistral-7B-Instruct-v0.2.
-- Instrucciones multi-turno propias del modelo instruct base.
-- Capacidad de compresion de contexto/memoria segun el diseno CoMem (no documentada en detalle).
-- Soporte de tool calling: no confirmado para este fine-tune; el base Mistral 7B no lo tiene de forma nativa.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas; el base Mistral 7B esta orientado principalmente a ingles.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Compresion de contexto configurable a tasas de 4, 8, 16, 64 y 128, lo que permite reducir el coste computacional y de memoria asociado a contextos largos.
+- Generacion de texto y razonamiento heredados del modelo base Mistral-7B-Instruct-v0.2, aunque condicionados por la representacion comprimida.
+- Inferencia en modo `pure_inference=True` a traves de la clase `CoMem` del paquete openrlhf.
+- Soporte de tokenizador expandido con capas de embedding de entrada y salida propias.
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Capacidades multilingues no declaradas; dependen del modelo base y no estan confirmadas para los adaptadores.
 
 ## Casos de uso
 
-- Investigacion en compresion de contexto: el modelo sirve para reproducir y evaluar el esquema CoMem de dos etapas sobre Mistral, comparando tasas de compresion (`cr`) en tareas de lenguaje.
-- Experimentos academicos de LoRA por etapas: util para estudiar el efecto de congelar el encoder en la etapa 2 y entrenar solo el decoder.
-- Prototipado de memorizacion eficiente en chat: permite probar si la compresion de contexto reduce el coste de atencion en conversaciones largas frente al base Mistral.
-- Base para ablaciones de tasa de compresion: los distintos checkpoints `cr{rate}` permiten comparar calidad frente a compresion en un mismo pipeline.
-- Reproduccion de resultados: como artefacto de referencia para validar implementaciones propias de CoMem con `modeling_comem.py`.
-- Fine-tuning posterior sobre dominio especifico: los adaptadores pueden servir como punto de partida para tareas concretas, siempre que se disponga de los pesos base y del fichero de embedding/lm_head omitido.
+- Investigacion sobre compresion de contexto: el modelo permite experimentar con distintas tasas (4 a 128) y medir el compromiso entre fidelidad de reconstruccion y ahorro de memoria en tareas de lenguaje.
+- Evaluacion comparativa de metodos de compresion: al estar construido sobre Mistral-7B-Instruct-v0.2, sirve como banco de pruebas frente a otras tecnicas de compresion de contexto sobre el mismo modelo base.
+- Reproduccion de experimentos academicos: los checkpoints por etapa y tasa permiten reproducir los resultados del repositorio CoMem sin reentrenar desde cero.
+- Procesamiento de documentos largos en entornos con VRAM limitada: la compresion a tasas altas (64, 128) reduce la huella de memoria del contexto, lo que puede interesar en despliegues con GPUs de gama media.
+- Desarrollo de pipelines de resumen o recuperacion sobre contextos extensos: el encoder comprimido puede actuar como cuello de botella que fuerza al modelo a retener informacion relevante.
+- Base para fine-tuning posterior: los adaptadores de `stage2` pueden servir como punto de partida para tareas especificas que requieran contexto comprimido, aunque no se documenta el procedimiento.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del base Mistral 7B: ~14-16 GB en FP16, ~8-10 GB en 8 bits, ~4-6 GB en 4 bits (estimacion estandar para 7B; no confirmada para este fine-tune).
-- GPU recomendadas: A100 40/80 GB, H100 para servicio; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes en FP16; RTX 4080/4070 Ti (16 GB) viables en 8 bits.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 en FP16 y en GPUs de 8-12 GB con cuantizacion 4 bits.
-- Opciones de despliegue: al ser adaptadores LoRA sobre Mistral, requiere cargar el base con vLLM, TGI, llama.cpp u Ollama y aplicar el adaptador; la carga con `trust_remote_code` y `modeling_comem.py` exige un entorno Python personalizado, no compatible directamente con servidores estandar sin adaptacion.
-- Latencia y throughput estimados: no disponibles para este fine-tune; los del base Mistral 7B en A100 rondan decenas de tokens por segundo por peticion, sin cifras confirmadas aqui.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, el modelo base Mistral-7B-Instruct-v0.2 requiere aproximadamente 14-16 GB en FP16, 8-10 GB en cuantizacion de 8 bits y 4-6 GB en 4 bits, pero los adaptadores CoMem anaden capas de embedding expandidas cuyo coste adicional no esta cuantificado.
+- GPU recomendadas: no disponibles. Por el tamano del modelo base, serian adecuadas A100, H100, L40S o RTX 4090 para FP16; GPUs consumer con 8-12 GB podrian servir solo con cuantizacion, que no esta documentada para estos checkpoints.
+- Compatibilidad con GPU consumer: no confirmada; depende de si el codigo de CoMem soporta cuantizacion y de la huella real de los adaptadores.
+- Opciones de despliegue: la unica via documentada es la clase `CoMem` del paquete `openrlhf.models.modeling_comem` con `pure_inference=True`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y es improbable que funcionen sin adaptaciones por el tokenizador expandido y los adaptadores en `.pth`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CoMem-Mistral-7B (ssxada) | 7B + LoRA | base 32k (SWA 4k) | Apache 2.0 | Adaptadores en HF, requiere base | Experimental, sin benchmarks |
-| Mistral-7B-Instruct-v0.2 | 7B | 32k | Apache 2.0 | Pesos completos en HF | Modelo base de referencia |
-| Mistral-7B-v0.1 | 7B | 32k | Apache 2.0 | Pesos completos en HF | Version base sin instrucciones |
-| Llama 3 8B Instruct | 8B | 8k | Llama 3 Community License | Pesos en HF/Meta | Alternativa con licencia restrictiva |
+| CoMem-Mistral-7B (ssxada) | 7B base + adaptadores | no disponible | Compresion de contexto con adaptadores | comem-mixed-source-terms | Checkpoints de adaptadores, sin pesos base |
+| mistralai/Mistral-7B-Instruct-v0.2 | 7B | 32k (segun model card oficial) | Transformer decoder-only estandar | Apache 2.0 | Pesos completos en Hugging Face |
+| Mistral-7B-Instruct-v0.3 | 7B | 32k | Transformer decoder-only con tokenizador ampliado | Apache 2.0 | Pesos completos en Hugging Face |
+
+La comparacion con otros metodos de compresion de contexto (por ejemplo, variantes de resumen jerarquico o memoria comprimida en modelos tipo Longformer) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No incluye pesos base: hay que descargar Mistral-7B-Instruct-v0.2 por separado.
-- Falta `decoder_first_last_layers.pth`: algunas rutas de inferencia no funcionan sin aportar ese artefacto localmente.
-- Requiere `trust_remote_code=True`: ejecuta codigo del autor, con riesgo de seguridad en produccion.
-- Sin model card detallada, sin benchmarks y sin pipeline declarado: no hay evidencia de calidad.
-- Cero descargas y cero likes: sin validacion por la comunidad.
-- Idiomas no declarados: probable sesgo hacia ingles por el base.
-- Riesgo de alucinacion inherente al base Mistral 7B, no mitigado especificamente.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion desaconseja produccion sin validacion propia.
-- Compatibilidad limitada con servidores de inferencia estandar (vLLM, TGI) por el codigo personalizado de carga.
+- No incluye los pesos del modelo base Mistral; es imprescindible descargar mistralai/Mistral-7B-Instruct-v0.2 por separado y respetar su licencia.
+- Los adaptadores no son intercambiables entre tasas de compresion: usar una etapa y tasa incorrectas produce resultados invalidos.
+- La licencia `comem-mixed-source-terms` combina terminos propios con porciones derivadas de codigo de Apple (ml-clara); es necesario revisar LICENSE y ACKNOWLEDGEMENTS antes de cualquier uso, especialmente comercial.
+- No se declaran idiomas soportados ni se han publicado evaluaciones de sesgo o alucinacion para estos checkpoints.
+- El pipeline no esta definido y el modelo no es cargable con las herramientas estandar de Hugging Face (`transformers`, `vLLM`); requiere el codigo de `openrlhf` y el repositorio CoMem.
+- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion independiente.
+- Las tasas de compresion altas (64, 128) implican una perdida de informacion considerable; no se documenta la degradacion esperada en tareas de razonamiento o recuperacion exacta.
+- El repositorio ocupa 12,2 GB, lo que sugiere pesos auxiliares voluminosos; conviene verificar el contenido antes de descargarlo en entornos con almacenamiento limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ssxada/CoMem-Mistral-7B
+- Repositorio CoMem: https://github.com/scar-on/CoMem
+- Licencia CoMem: https://github.com/scar-on/CoMem/blob/master/LICENSE
+- Acknowledgements CoMem: https://github.com/scar-on/CoMem/blob/master/ACKNOWLEDGEMENTS
+- Codigo de investigacion de Apple (ml-clara): https://github.com/apple/ml-clara
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2
-- Mistral 7B v0.1: https://huggingface.co/mistralai/Mistral-7B-v0.1
-- Anuncio Mistral 7B: https://mistral.ai/news/announcing-mistral-7b/

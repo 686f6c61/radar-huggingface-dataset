@@ -2,49 +2,52 @@
 
 ## Resumen
 
-Ornith1.5-9b-Qwn38FlNxt-MCFT-GGUF es una conversión al formato GGUF del modelo Ornith-1.5-9B, publicada por el usuario bdubxdev. Se trata de un modelo de lenguaje de aproximadamente 9.200 millones de parámetros (9.197.093.888 según los pesos en safetensors del repositorio), derivado de la familia Qwen 3.5 y ajustado mediante un proceso que el autor denomina MCFT, sobre el conjunto de datos Qwen3.8-Flash-Next-Distill de Jackrong. La model card lo etiqueta además como modelo de visión y lenguaje, e incluye un fichero de proyección multimodal (mmproj), lo que indica soporte de entrada de imágenes.
+Ornith1.5-9b-Qwn38FlNxt-MCFT-GGUF es una distribucion en formato GGUF del modelo Ornith-1.5-9B, publicada por el usuario bdubxdev a partir del modelo original de ornith-ai. Se trata de un fine-tune denominado "MotorClaw FineTune" (MCFT) entrenado sobre el dataset Qwen3.8-Flash-Next-Distill, y posteriormente convertido a GGUF mediante Unsloth para su uso con llama.cpp. El modelo se presenta como vision-language y esta etiquetado con la familia qwen3_5, lo que sugiere una base derivada de la arquitectura Qwen.
 
-El interés práctico del modelo reside en su formato: al distribuirse como GGUF con cuantizaciones listas para usar, puede ejecutarse con llama.cpp y sus derivados (llama-cli, llama-mtmd-cli) sin necesidad de infraestructura de GPU de datacenter. El repositorio ocupa 34,9 GB e incluye variantes BF16, F16, Q4_K_M y Q8_0, además del proyector multimodal.
+El modelo cuenta con 9.197.093.888 parametros (aproximadamente 9,2 mil millones) y declara un contexto de 262.144 tokens, una ventana muy amplia para su tamano. El repositorio incluye cuantizaciones desde F16 hasta Q4_K_M, ademas de un proyector de vision separado en BF16, lo que permite despliegue multimodal con llama-mtmd-cli. Su relevancia practica radica en ofrecer una ventana de contexto grande en un modelo de ~9B ejecutable en GPUs de consumo de 8-16 GB.
 
-La información pública disponible es escasa: el autor no detalla la licencia, los idiomas soportados ni los resultados de evaluación, y el modelo no registra likes pese a superar el millar de descargas. Por tanto, esta ficha se limita a lo verificable en los metadatos y la model card, y marca como no disponible todo aquello que el autor no documenta.
+La informacion publica disponible es escasa: no se detallan la licencia, los idiomas soportados ni resultados de benchmarks. La model card se limita a describir los ficheros de cuantizacion, el contexto y ejemplos de uso con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen 3.5 (tag `qwen3_5`), con módulo de proyección multimodal para visión; detalles internos no disponibles |
-| Parametros totales | 9.197.093.888 |
+| Arquitectura | Transformer (familia qwen3_5, segun tags); vision-language con proyector multimodal |
+| Parametros totales | 9.197.093.888 (~9,2B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (mmproj), F16, Q4_K_M, Q8_0 |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | F16, BF16 (mmproj), Q8_0, Q4_K_M |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (generado con Unsloth); safetensors en el modelo original |
+| Formato de pesos | GGUF (safetensors para el modelo original) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Ornith-1.5-9B, de ornith-ai, construido sobre la arquitectura Qwen 3.5 según el tag del repositorio. La model card no describe la arquitectura interna (número de capas, atención, cabezas, uso de atención lineal o decodificación especulativa), por lo que estos detalles deben considerarse no disponibles. La presencia del fichero `Ornith-1.5-9B.BF16-mmproj.gguf` confirma que el modelo incorpora un proyector multimodal para procesar imágenes junto con texto.
+La model card no detalla la arquitectura interna mas alla de las etiquetas, que apuntan a la familia qwen3_5 y a un modelo vision-language con un proyector multimodal independiente (mmproj en BF16). El modelo es un fine-tune "MotorClaw" (MCFT) sobre el dataset Qwen3.8-Flash-Next-Distill, partiendo del modelo original Ornith-1.5-9B de ornith-ai. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-El ajuste se realizó sobre el dataset Jackrong/Qwen3.8-Flash-Next-Distill, un conjunto de destilación, mediante un procedimiento que el autor llama MCFT y que no documenta. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. La conversión a GGUF se hizo con Unsloth, que genera los ficheros cuantizados y el proyector multimodal en un formato compatible con llama.cpp.
+La innovacion principal documentada es la conversion a GGUF mediante Unsloth y el soporte de ventana completa de 262.144 tokens "verificada" en tarjetas de 16 GB, ademas del soporte multimodal a traves de llama-mtmd-cli con el proyector BF16. No se aportan detalles sobre atencion lineal, decodificacion especulativa u otras optimizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según la etiqueta `conversational` del repositorio.
-- Procesamiento de imágenes: el repositorio incluye proyector multimodal y la model card indica el uso de `llama-mtmd-cli` para modelos multimodales.
-- Razonamiento y generación de código: no documentado explícitamente, pero plausible por su base Qwen 3.5; no confirmado por el autor.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento explícito (etiquetas think): no disponible.
+- Generacion de texto conversacional (etiqueta "conversational").
+- Capacidades de vision-language: procesamiento de imagenes mediante el proyector mmproj y llama-mtmd-cli.
+- Ventana de contexto larga de 262.144 tokens para conversaciones y documentos extensos.
+- Compatibilidad con llama.cpp y llama-cpp, incluyendo plantillas Jinja (--jinja).
+- Etiqueta "endpoints_compatible", que sugiere compatibilidad con endpoints de inferencia tipo API.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Modo thinking u otras capacidades especiales: no disponible en la informacion.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: al distribuirse en GGUF Q4_K_M, puede ejecutarse en un portátil con GPU de consumo mediante llama.cpp u Ollama, lo que permite iterar sobre prompts sin coste de API.
-- Análisis de imágenes con descripción textual: el proyector multimodal permite pasar una imagen y obtener una descripción o responder preguntas sobre ella usando `llama-mtmd-cli`, útil para tareas de accesibilidad o catalogación de imágenes.
-- Extracción de información de documentos escaneados: combinando la entrada visual con generación de texto, puede transcribir y resumir contenido de capturas o páginas digitalizadas en un flujo local.
-- Evaluación de modelos destilados para investigación: al estar ajustado sobre Qwen3.8-Flash-Next-Distill, sirve como banco de pruebas para estudiar el efecto de la destilación en un modelo de 9B dentro de un pipeline de llama.cpp.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, es adecuado para procesar datos sensibles sin enviarlos a servicios externos.
-- Integración en herramientas de escritorio: el formato GGUF y la compatibilidad con llama.cpp permiten incrustarlo en aplicaciones de escritorio o plugins que ya usan esta librería, con la opción de elegir Q4_K_M para equipos modestos o Q8_0 para mayor fidelidad.
+- Analisis de documentos largos: con 262.144 tokens de contexto, el modelo puede ingerir informes, contratos o bases de codigo extensas en una sola pasada sin fragmentacion, lo que resulta util para resumen y extraccion de entidades.
+- Asistente conversacional local: desplegado con llama.cpp en una GPU de consumo, permite mantener conversaciones multi-turno con memoria de contexto amplia sin depender de servicios en la nube.
+- Procesamiento de imagenes con descripcion textual: mediante el proyector mmproj y llama-mtmd-cli, puede emplearse para captioning, respuesta a preguntas sobre imagenes o extraccion de informacion de capturas y documentos escaneados.
+- Prototipado de pipelines de vision-lenguaje: al estar disponible en GGUF, facilita pruebas en entornos de desarrollo con recursos limitados antes de escalar a modelos mayores.
+- Despliegue en hardware modesto: la cuantizacion Q4_K_M (5,8 GB) permite ejecutar el modelo en tarjetas de 8-12 GB, adecuado para estaciones de trabajo personales o portatiles con GPU.
+- Integracion en herramientas de linea de comandos: el uso documentado con llama-cli y llama-mtmd-cli permite incorporarlo a scripts y flujos automatizados de procesamiento de texto e imagen.
+- Evaluacion de fine-tunes especializados: al ser un MCFT sobre un dataset concreto, sirve como banco de pruebas para comparar el efecto del fine-tuning frente al modelo base Ornith-1.5-9B.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M requiere aproximadamente 5-6 GB; Q8_0 en torno a 9-10 GB; F16 alrededor de 18-19 GB; el proyector multimodal añade una cantidad pequeña adicional (no cuantificada en la información disponible).
-- GPU recomendadas: RTX 4090 (24 GB) para F16 y Q8_0 con comodidad; RTX 3060/4060 Ti (12-16 GB) para Q8_0; GPUs de 8 GB para Q4_K_M.
-- Cabe en GPU de consumo: sí, en Q4_K_M en GPUs de 8 GB o más; Q8_0 en GPUs de 12 GB o más.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), Ollama y cualquier frontend compatible con GGUF; también es posible usar el servidor de llama.cpp con la API compatible con OpenAI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: ~19 GB en F16, ~9,5 GB en Q8_0, ~5,8 GB en Q4_K_M (mas el proyector mmproj en BF16 para uso multimodal).
+- GPU recomendadas: A100 o H100 para F16 sin restricciones; RTX 4090 (24 GB) para F16 o Q8_0 con comodidad; RTX 4080/4070 Ti (16 GB) para Q8_0 o Q4_K_M con contexto completo segun el autor.
+- Cabe en GPU de consumo: si, en tarjetas de 8-12 GB con Q4_K_M y en 16 GB con Q8_0; el autor afirma que el contexto completo de 262.144 tokens carga y ejecuta en tarjetas de 16 GB.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-mtmd-cli), llama-cpp y, por la etiqueta "endpoints_compatible", servidores de inferencia compatibles con endpoints. No se documenta soporte explicito de vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles en la informacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Ornith1.5-9b-Qwn38FlNxt-MCFT-GGUF | 9,2B | no disponible | no disponible | GGUF | Este modelo; multimodal |
-| Qwen2.5-7B-Instruct (GGUF) | 7,6B | 32K (modelo base) | Apache 2.0 (modelo base) | GGUF | Alternativa consolidada de tamaño similar, solo texto |
-| Llama-3.1-8B-Instruct (GGUF) | 8B | 128K (modelo base) | Llama 3.1 Community License | GGUF | Alternativa de tamaño similar, solo texto |
-| Gemma-2-9B-it (GGUF) | 9B | 8K (modelo base) | Gemma Terms of Use | GGUF | Alternativa de tamaño similar, solo texto |
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a parametros y contexto declarados.
 
-La comparación con los modelos de la tabla se basa en el tamaño y el formato de distribución, no en resultados medidos, ya que no hay benchmarks publicados para Ornith1.5-9b. La principal diferencia es su carácter multimodal y su origen en un ajuste destilado no documentado, frente a las licencias y contextos conocidos de las alternativas.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Ornith1.5-9b-Qwn38FlNxt-MCFT (este) | ~9,2B | 262.144 | no disponible | GGUF |
+| Ornith-1.5-9B (base) | ~9B (no confirmado) | no disponible | no disponible | safetensors (original) |
+| Alternativas de ~9B de la familia Qwen | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen con detalle alternativas comparables a partir de la informacion proporcionada; los datos de la familia Qwen base no se incluyen en la model card.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de usarlo en producción.
-- Idiomas soportados no documentados: el rendimiento en castellano no está verificado.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a modelos comparables.
-- Origen del ajuste poco transparente: el proceso MCFT y el dataset de destilación no están descritos, lo que dificulta evaluar sesgos y calidad.
-- Riesgo de alucinación: inherente a los modelos de 9B, especialmente en tareas de razonamiento largo o datos factuales.
-- Longitud de contexto desconocida: no se puede planificar su uso en conversaciones o documentos largos sin probarlo empíricamente.
-- Repositorio con pocas señales de validación: cero likes y sin discusión pública; el modelo no ha sido revisado por la comunidad.
-- Fecha de creación futura en los metadatos (2026): conviene verificar la procedencia del repositorio antes de confiar en él.
+- La licencia no esta declarada, lo que impide confirmar si se permite el uso comercial; debe verificarse con el autor antes de usarlo en produccion.
+- No se documentan los idiomas soportados; el rendimiento fuera del ingles o del chino (segun la base qwen3_5) es incierto.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Riesgo de alucinacion inherente a los modelos generativos; no se aportan metricas de fiabilidad.
+- Al ser un fine-tune comunitario sobre un dataset de destilacion, puede heredar sesgos o artefactos del dataset y del modelo base.
+- La afirmacion de contexto completo en 16 GB procede del autor y no esta verificada de forma independiente; el consumo real de memoria dependera del backend y de la implementacion de atencion.
+- El soporte de tool calling, agentes y modo thinking no esta confirmado en la informacion disponible.
+- El repositorio ocupa 69 GB, lo que requiere espacio en disco considerable para descargar todas las cuantizaciones.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/bdubxdev/Ornith1.5-9b-Qwn38FlNxt-MCFT-GGUF
 - Modelo original: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Dataset de ajuste: https://huggingface.co/datasets/Jackrong/Qwen3.8-Flash-Next-Distill
-- Unsloth (herramienta de conversión): https://github.com/unslothai/unsloth
+- Dataset de fine-tune: https://huggingface.co/datasets/Jackrong/Qwen3.8-Flash-Next-Distill
+- Unsloth (conversion a GGUF): https://github.com/unslothai/unsloth

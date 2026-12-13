@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Dinamus | v3 | PromptHero",
-      "url": "https://prompthero.com/ai-models/dinamus-2171758-download/dinamus-v3",
-      "snippet": "Dinamus Vibrant anime-focused model designed to produce energetic illustrations with a balanced neon palette and smooth, expressive linework. It excels at delivering bold color harmony without over-saturation, making it ideal for creators who want lively, modern aesthetics with a softer finish than hyper-sharp comic styles. This blend is more of the basic in comparison to my other merges."
-    },
-    {
-      "title": "Dinamus - v3 | Illustrious Checkpoint | Civitai",
-      "url": "https://civitai.com/models/2171758/dinamus?modelVersionId=2795535",
-      "snippet": "Dinamus Vibrant anime-focused model designed to produce energetic illustrations with a balanced neon palette and smooth, expressive linework. It excels at delivering bold color harmony without over-saturation, making it ideal for creators who want lively, modern aesthetics with a softer finish than hyper-sharp comic styles. This blend is more of the basic in comparison to my other merges."
-    },
-    {
-      "title": "Dinamus (Samir Mohammed) - Hugging Face",
-      "url": "https://huggingface.co/Dinamus/models",
-      "snippet": "AI & ML interests ... Recent Activity liked a model 6 days ago ... updated a model 7 days ago"
-    },
-    {
-      "title": "Best Dinamus Models | PromptHero",
-      "url": "https://prompthero.com/ai-models/dinamus-download",
-      "snippet": "Dinamus Vibrant anime-focused model designed to produce energetic illustrations with a balanced neon palette and smooth, expressive linework. It excels at deliv"
-    },
-    {
-      "title": "Dinamus - CivArchive (CivitAI Archive)",
-      "url": "https://civarchive.com/models/2171758?modelVersionId=2795535",
-      "snippet": "Dinamus Vibrant anime-focused model designed to produce energetic illustrations with a balanced neon palette and smooth, expressive linework. It excels at delivering bold color harmony without over-saturation, making it ideal for creators who want lively, modern aesthetics with a softer finish than hyper-sharp comic styles. This blend is more of the basic in comparison to my other merges."
-    }
-  ]
+  "sources": []
 }

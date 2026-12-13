@@ -2,102 +2,111 @@
 
 ## Resumen
 
-SOV-Omni-1-Mini-MXFP4 es una cuantizacion en formato OCP MXFP4 del modelo SOV-Omni-1-Mini, un agente de voz nativo de audio de 31.400 millones de parametros desarrollado originalmente por Salesforce Sovereign Intelligence y empaquetado por IteraCompute. El modelo base combina una torre de audio basada en Whisper large-v3-turbo con un modelo de lenguaje Gemma 4 de 31B, siguiendo la arquitectura Ultravox, lo que le permite procesar audio y texto de forma conjunta y emitir respuestas habladas o textuales dentro de flujos de agente con tool calling.
+SOV-Omni-1-Mini-MXFP4 es una cuantización de precisión mixta en formato OCP MXFP4 (mediante `compressed-tensors`) del modelo SOV-Omni-1-Mini de Salesforce Sovereign Intelligence, un agente de voz nativo de audio de 31.400 millones de parámetros que combina un codificador de audio Whisper large-v3-turbo con un backbone de lenguaje Gemma 4 de 31B. La build la publica IteraCompute y reduce el peso de los safetensors de 58,46 GiB en BF16 a 18,40 GiB, un 68,5 % menos, manteniendo íntegras en BF16 nativo las capas críticas de percepción de audio, el proyector multimodal y los embeddings.
 
-El problema que resuelve esta version concreta es el de la huella de memoria: el checkpoint original en BF16 ocupa 58,46 GiB, lo que exige una GPU de 80 GB (H100 o H200) para inferencia. La cuantizacion MXFP4 reduce el peso a 18,40 GiB, una rebaja del 68,5%, manteniendo intactos en BF16 la torre de audio, el proyector multimodal, los embeddings y todas las normalizaciones. Esto permite desplegar el modelo en tarjetas consumer de 24 y 32 GB como la RTX 3090, RTX 4090, RTX 5090 o L40S, ademas de servidores Ampere, Hopper y aceleradores AMD via ROCm.
+El modelo resuelve el problema de desplegar un agente de voz multimodal de gran tamaño en hardware asequible: pasa de requerir una GPU de 80 GB (H100/H200) a caber en tarjetas de 24 GB y 32 GB como RTX 3090, RTX 4090, RTX 5090 o L40S, además de servidores Hopper/Ampere mediante el kernel Marlin W4A16 de vLLM y GPUs AMD Instinct con ROCm. La cuantización aplica una búsqueda por bloques de 32 elementos de exponentes E8M0 de potencia de dos para minimizar el error cuadrático de reconstrucción, alcanzando un SQNR medio de 18,938 dB (mínimo 18,53 dB) sobre las 410 matrices lineales cuantizadas.
 
-La relevancia actual del artefacto es doble: por un lado, es la primera build publica en MXFP4 de este agente de voz; por otro, emplea un esquema de cuantizacion con busqueda de escala E8M0 por bloque que alcanza un SQNR medio de 18,938 dB, lo que permite evaluar el coste real de precision de una cuantizacion de 4 bits en un modelo multimodal de audio sin necesidad de hardware de gama alta.
+Es relevante ahora porque demuestra que un agente de voz de primer nivel en benchmarks (VoiceBench 90,60, τ-Voice 72,9 %, Big Bench Audio 97,0 %) puede ejecutarse en estaciones de trabajo consumer y en clústeres AMD, sin sacrificar la fidelidad de la percepción de audio ni el router de razonamiento. La licencia Apache 2.0 y la disponibilidad de scripts de validación, SHA256SUMS y un cuaderno de Colab facilitan su verificación y reproducción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ultravox sobre Gemma 4 31B (transformer denso) con torre de audio Whisper large-v3-turbo y proyector multimodal SwiGLU |
+| Arquitectura | Multimodal audio-texto: torre de audio Whisper large-v3-turbo (32 capas) + proyector SwiGLU 8x + backbone de lenguaje Gemma 4 31B (transformer) |
 | Parametros totales | 31.387.279.676 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MXFP4 (OCP) W4A16 con escalas E8M0 por bloque de 32 elementos; tensores protegidos en BF16 |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 (OCP MX, `compressed-tensors`), W4A16, kernel Marlin; pesos en BF16 para capas críticas |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con compressed-tensors, 5 shards, 1.733 tensores |
+| Formato de pesos | safetensors (cuantizado MXFP4 con `compressed-tensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue el patron Ultravox: una torre de audio Whisper large-v3-turbo de 32 capas (1,20 GiB en BF16) extrae representaciones del audio, un proyector multimodal SwiGLU con apilamiento 8x (101 MiB) las alinea con el espacio del modelo de lenguaje, y Gemma 4 31B actua como decodificador. Los embeddings estan atados (tied) y suman 262K entradas (2,625 GiB). El checkpoint incluye ademas un router de razonamiento auxiliar (`router/`, `head.safetensors`) y archivos de cookbook para agentes de voz.
+La arquitectura es un pipeline multimodal de audio a texto: un codificador de audio Whisper large-v3-turbo de 32 capas (`audio_tower.*`, 1,20 GiB) procesa la señal de voz, un proyector SwiGLU con apilamiento 8x (`multi_modal_projector.*`, 101 MiB) alinea las representaciones acústicas con el espacio del lenguaje, y un backbone Gemma 4 de 31B genera la respuesta. Los embeddings atados de 262K (`language_model.model.embed_tokens.weight`, 2,625 GiB), las normalizaciones `q_norm`/`k_norm`/`layer_scalar` y todas las RMSNorm se conservan en BF16 nativo (3,91 GiB en total) para preservar la fidelidad de percepción y calibración de identidad de voz.
 
-Esta version concreta no reentrena el modelo: cuantiza las 410 matrices lineales de Gemma 4 31B a MXFP4 mientras preserva byte a byte en BF16 la torre de audio, el proyector, los embeddings, las normas `q_norm`/`k_norm`, los `layer_scalar` y todas las RMSNorm (3,91 GiB en total). La innovacion tecnica esta en el esquema de escalas: cada bloque de 32 elementos evalua tres candidatos de exponente E8M0 (`floor(log2(amax/6)) + {-1, 0, +1}`) y elige el que minimiza el error cuadratico de reconstruccion, lo que produce un SQNR medio de 18,938 dB y un minimo de 18,53 dB. El proceso se construyo desde el commit fijado `7afe5258479f60e3a1f00d44070fd8ced82f3bb4` del modelo base, con validacion estructural previa y sumas SHA256 publicadas. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre el uso de RLHF o DPO.
+El proceso de cuantización de IteraCompute cuantiza las 410 matrices lineales del backbone Gemma 4 31B en bloques de 32 elementos, evaluando tres candidatos de exponente E8M0 (`floor(log2(amax/6)) + {-1, 0, +1}`) por bloque para minimizar el error cuadrático de reconstrucción de pesos. El artefacto se construye desde el commit fijado `7afe5258479f60e3a1f00d44070fd8ced82f3bb4` del modelo base, con validación estructural previa (`scripts/validate_artifact.py`), `SHA256SUMS` y `quantization-run.json`. No se especifican en la información disponible los detalles del entrenamiento original (número de tokens, composición del dataset, RLHF/DPO) del modelo base, más allá de que es un agente de voz nativo con soporte de tool calling.
 
 ## Capacidades
 
-- Comprension de audio nativa: transcripcion, comprension de habla y respuesta a entradas de voz gracias a la torre Whisper large-v3-turbo.
-- Generacion de texto y razonamiento sobre contenido hablado, con un router de razonamiento dedicado incluido en el repositorio.
-- Tool calling y function calling, orientado a flujos de agente de voz.
-- Razonamiento multi-paso dentro de conversaciones de agente.
-- Procesamiento audio-text-to-text en una sola pasada, sin pipeline ASR separado.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- Inferencia servida mediante vLLM con kernels Marlin W4A16 en Ampere y Hopper, y soporte Blackwell y ROCm.
+- Generación de texto y razonamiento sobre entradas de audio y texto (pipeline `audio-text-to-text`).
+- Comprensión de voz: transcripción y comprensión semántica de audio mediante la torre Whisper large-v3-turbo.
+- Agentes de voz multi-turno: pensado para `voice-agents` con calibración de identidad hablada.
+- Tool calling / function calling: etiquetado explícitamente en la model card.
+- Razonamiento multi-paso mediante un router de razonamiento complementario (`router/`, `head.safetensors`).
+- Capacidades multimodales audio-texto con proyector dedicado.
+- Idiomas: únicamente inglés según la metadata del modelo.
+- Modo de razonamiento: router de razonamiento dedicado (no se documenta un modo thinking explícito con etiquetas think en la información disponible).
 
 ## Casos de uso
 
-- Agentes de voz para atencion al cliente: el modelo recibe audio del usuario y responde dentro de un flujo de tool calling, lo que permite consultar sistemas internos y devolver respuestas habladas sin un pipeline ASR-LLM-TTS separado.
-- Despliegue en estaciones de trabajo con RTX 4090 o RTX 5090: al ocupar 18,40 GiB, cabe en GPUs consumer de 24 y 32 GB, lo que habilita prototipos de agentes de voz en local sin acceso a clústeres de 80 GB.
-- Evaluacion de calidad de cuantizacion en produccion: equipos que quieran medir el impacto real de MXFP4 frente a BF16 en tareas de habla pueden comparar ambos checkpoints con el mismo codigo de vLLM.
-- Asistentes telefonicos y kioscos interactivos: la combinacion de audio nativo y tool calling permite gestionar reservas, consultas de estado o soporte tecnico por voz con latencia controlada en hardware de gama media.
-- Investigacion en modelos de voz: la preservacion en BF16 de la torre de audio y el proyector facilita experimentos que aíslen el efecto de la cuantizacion del LLM frente al front-end de audio.
-- Despliegue en servidores AMD Instinct: el soporte ROCm permite ejecutar el agente en infraestructura no NVIDIA, util en entornos con requisitos de proveedor.
-- Servicio de transcripcion y resumen de reuniones: el modelo puede procesar audio largo y generar resumenes o acciones, aunque la longitud de contexto no esta documentada.
+- Atención al cliente por voz: el modelo puede gestionar conversaciones habladas multi-turno combinando la percepción de audio de Whisper con la generación de Gemma 4, y su reducción a 18,40 GiB permite desplegarlo en una sola RTX 4090 o L40S en lugar de un nodo H100.
+- Agentes de voz para automatización telefónica: con soporte de tool calling, puede invocar APIs de reservas, consultas de estado o transferencias durante una llamada, integrándose en pipelines de vLLM con kernel Marlin W4A16.
+- Asistentes de escritorio con IA: la build encaja en el ecosistema IteraBot Desktop y en GPUs consumer de 24 GB, lo que habilita asistentes locales con entrada de voz sin depender de la nube.
+- Transcripción y análisis de reuniones: la torre de audio en BF16 nativo preserva la fidelidad acústica, útil para diarización y resumen de audio en entornos con requisitos de privacidad.
+- Evaluación de agentes de voz en investigación: los benchmarks VoiceBench, τ-Voice y Big Bench Audio permiten comparar variantes cuantizadas frente al BF16 en el mismo hardware, con SQNR medido de 18,938 dB.
+- Despliegue en clústeres AMD: la compatibilidad con ROCm permite ejecutar el agente de voz en GPUs Instinct, ampliando las opciones de infraestructura frente a la dependencia de NVIDIA.
+- Prototipado rápido en Colab: el cuaderno de un clic del toolkit permite validar el artefacto y ejecutar inferencias de prueba sin aprovisionar hardware dedicado.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son metricas del modelo base y del proceso de cuantizacion, no resultados medidos sobre esta build cuantizada.
+Resultados del modelo base reportados en la model card (no son mediciones de la build cuantizada):
 
-| Metrica | Valor | Contexto |
+| Benchmark | Resultado | Nota |
 |---|---|---|
-| VoiceBench (modelo base) | 90,60 (#1) | Segun la model card del autor de la cuantizacion |
-| τ-Voice (modelo base) | 72,9% (#1 open-weight) | Segun la model card |
-| Big Bench Audio (modelo base) | 97,0% | Segun la model card |
-| SQNR medio de las lineales cuantizadas | 18,938 dB | Esta build MXFP4 |
-| SQNR minimo de las lineales cuantizadas | 18,53 dB | Esta build MXFP4 |
-| SQNR medio de la build NVFP4 hermana | 20,472 dB | Build NVFP4 de IteraCompute |
+| VoiceBench | 90,60 | Posición #1 según la model card |
+| τ-Voice | 72,9 % | #1 entre modelos open-weight según la model card |
+| Big Bench Audio | 97,0 % | — |
 
-No se han publicado resultados de benchmarks de la build MXFP4 sobre VoiceBench, τ-Voice o Big Bench Audio en la informacion disponible.
+Métricas de fidelidad de la cuantización:
+
+| Métrica | Valor |
+|---|---|
+| SQNR medio (lineal) | 18,938 dB |
+| SQNR mínimo | 18,53 dB |
+| Matrices lineales cuantizadas | 410 |
+| Tamaño safetensors | 18,40 GiB (frente a 58,46 GiB en BF16) |
+| Reducción de VRAM | 68,5 % |
+
+No se han publicado resultados de benchmarks del modelo cuantizado frente al BF16 en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 18,40 GiB de pesos en MXFP4; con cache KV y overhead de vLLM, el consumo real sera superior y dependera de la longitud de contexto, que no esta documentada.
-- GPU consumer compatibles: RTX 3090 (24 GB), RTX 4090 (24 GB), RTX 5090 (32 GB) y L40S (48 GB).
-- Servidores: A100 y H100 mediante kernels Marlin W4A16 de vLLM; Blackwell de forma nativa.
-- AMD: aceleradores Instinct con ROCm.
-- El checkpoint BF16 original requeria una unica GPU de 80 GB (H100 o H200); esta build elimina esa restriccion.
-- Despliegue recomendado: vLLM, que es la libreria declarada del repositorio y la que soporta los kernels Marlin y MXFP4.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: 18,40 GiB de pesos, por lo que se recomienda al menos 24 GB de VRAM para margen de activaciones y caché KV.
+- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090, L40S (24-32 GB); A100 y H100 mediante vLLM con kernel Marlin W4A16; AMD Instinct con ROCm.
+- Cabe en GPU consumer: sí, en RTX 3090, RTX 4090 y RTX 5090; también en Blackwell con soporte MXFP4 nativo.
+- Opciones de despliegue: vLLM (librería declarada, con Marlin W4A16), `compressed-tensors`; no se documentan en la información disponible otras opciones como llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponible.
+- La build NVFP4 hermana ocupa 19,26 GiB y ofrece 20,472 dB de SQNR, orientada a Blackwell con `group_size=16`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y tamano | Calidad de cuantizacion | Licencia | Hardware |
-|---|---|---|---|---|---|---|
-| SOV-Omni-1-Mini (BF16) | 31,4B | No disponible | BF16, 58,46 GiB | Referencia | Apache 2.0 | 1x H100/H200 80 GB |
-| SOV-Omni-1-Mini-NVFP4 | 31,4B | No disponible | NVFP4, 19,26 GiB | SQNR 20,472 dB | Apache 2.0 | Blackwell |
-| SOV-Omni-1-Mini-MXFP4 (esta ficha) | 31,4B | No disponible | MXFP4, 18,40 GiB | SQNR 18,938 dB | Apache 2.0 | Blackwell, Ampere/Hopper Marlin, ROCm |
+| Modelo | Parámetros | Contexto | Formato / memoria | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SOV-Omni-1-Mini-MXFP4 (esta build) | 31,4B | no disponible | MXFP4, 18,40 GiB | Apache 2.0 | Hugging Face, vLLM |
+| SOV-Omni-1-Mini-NVFP4 (build hermana) | 31,4B | no disponible | NVFP4, 19,26 GiB | Apache 2.0 | Hugging Face, Blackwell |
+| SOV-Omni-1-Mini (BF16) | 31,4B | no disponible | BF16, 58,46 GiB | Apache 2.0 | Hugging Face, 1× H100/H200 |
 
-No se dispone de informacion sobre otros agentes de voz open weight comparables en la documentacion proporcionada.
+No se dispone en la información proporcionada de otros modelos comparables de la misma categoría (agentes de voz nativos de audio) con parámetros, contexto y licencia verificables.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun la model card; el rendimiento en castellano no esta documentado.
-- La cuantizacion MXFP4 introduce un SQNR de 18,938 dB, inferior al de la build NVFP4 (20,472 dB); en tareas sensibles a la precision conviene validar la degradacion con evaluaciones propias.
-- La longitud de contexto no esta disponible, lo que dificulta dimensionar la cache KV y planificar conversaciones largas.
-- Riesgo de alucinacion inherente a un modelo de lenguaje de 31B, especialmente en transcripcion de audio con ruido o acentos no ingleses.
-- Los benchmarks citados (VoiceBench, τ-Voice, Big Bench Audio) corresponden al modelo base en BF16 y no a esta build cuantizada.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
-- Aunque la licencia es Apache 2.0, conviene revisar los terminos del modelo base y de los componentes (Whisper, Gemma 4) antes de un uso comercial.
-- El modelo depende de kernels especificos (Marlin W4A16, MXFP4) y de vLLM; otros runtimes como llama.cpp u Ollama no estan soportados segun la informacion disponible.
+- Solo soporta inglés según la metadata del modelo; no se declaran otros idiomas.
+- La cuantización introduce pérdida de fidelidad: SQNR medio de 18,938 dB y mínimo de 18,53 dB, lo que puede degradar tareas sensibles frente al BF16.
+- No se han publicado benchmarks del modelo cuantizado frente al BF16; el rendimiento en VoiceBench, τ-Voice y Big Bench Audio corresponde al modelo base.
+- Riesgo de alucinación inherente a los modelos de lenguaje generativos, no cuantificado en la información disponible.
+- Sesgos conocidos: no documentados en la información disponible.
+- Longitud de contexto no especificada; conviene verificarla antes de desplegar conversaciones largas.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base de Salesforce.
+- El despliegue óptimo depende del kernel Marlin W4A16 en vLLM y de hardware compatible (Blackwell, RTX 30/40, Hopper, ROCm); otras combinaciones pueden no aprovechar la cuantización.
+- El número de descargas (51) y likes (0) es bajo, por lo que la validación comunitaria es limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/IteraCompute/SOV-Omni-1-Mini-MXFP4
+- Modelo en Hugging Face: https://huggingface.co/IteraCompute/SOV-Omni-1-Mini-MXFP4
 - Modelo base: https://huggingface.co/salesforce-sovereign-intelligence/SOV-Omni-1-Mini
 - Build NVFP4 hermana: https://huggingface.co/IteraCompute/SOV-Omni-1-Mini-NVFP4
-- Coleccion de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Toolkit de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Sitio del autor: https://iteracompute.com/
+- Colección de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Toolkit de cuantización en GitHub: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Sitio de IteraCompute: https://iteracompute.com/models/
+- IteraBot Desktop: https://iteracompute.com/harness/

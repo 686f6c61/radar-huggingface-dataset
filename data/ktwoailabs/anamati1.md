@@ -2,92 +2,105 @@
 
 ## Resumen
 
-ANAMATI1 es un modelo multimodal de generación de texto e imagen-texto desarrollado por Ktwoailabs, con un total de 119.401.317.952 parámetros según los pesos en safetensors. Se trata de un Mixture-of-Experts (MoE) disperso de 36 capas con 128 expertos enrutados (4 activos por token) más expertos compartidos, atención multi-cabeza latente (MLA) y un codificador visual nativo. El modelo está orientado específicamente al húngaro, el inglés y el razonamiento multilingüe, con especial énfasis en gramática y literatura húngaras.
+ANAMATI ONE (`ANAMATI1`) es un modelo multimodal de generación de texto e imagen-texto desarrollado por KTwo AI Labs, con 119.401.317.952 parámetros totales (aproximadamente 119,4B) según los pesos en safetensors. Se trata de un Mixture-of-Experts (MoE) disperso con 36 capas de decoder, 128 expertos enrutados (4 activos por token) más un experto compartido, atención Multi-head Latent Attention (MLA) y una ventana de contexto nativa de 256K tokens. Está especialmente orientado al húngaro, inglés y razonamiento multilingüe, con énfasis en gramática, literatura e instrucciones.
 
-La relevancia de ANAMATI1 reside en su enfoque en un idioma de recursos limitados como el húngaro dentro de una arquitectura MoE multimodal de gran escala. Incorpora innovaciones técnicas poco habituales, como un puente residual SwiGLU paralelo (`Anamati1SwiGLUBridge`) integrado en cada capa del decodificador y una compuerta de salida residual aprendible (`Anamati1OutputGate`) antes del `lm_head`. Los pesos se distribuyen en FP8 nativo, con precisión BF16 completa en el codificador visual, la cabeza de salida y los módulos de puente y compuerta.
+La arquitectura incorpora un componente propietario denominado `Anamati1SwiGLUBridge`, un puente residual paralelo con RMSNorm y compuerta SwiGLU (`bridge_dim=256`, unos 113,4M de parámetros dedicados en BF16) integrado en cada capa del decoder, además de una compuerta de salida aprendible (`Anamati1OutputGate`) antes del `lm_head`. Los pesos se distribuyen en FP8 nativo, manteniendo BF16 en visión, cabeza de salida y módulos del puente y la compuerta.
 
-El modelo se publica bajo licencia Apache 2.0 y está disponible en Hugging Face con `trust_remote_code=True`, lo que implica que requiere código personalizado para su carga. Su tamaño de repositorio es de 121,2 GB, coherente con los 119B parámetros en FP8. El contexto máximo no está especificado en la información disponible.
+El modelo es relevante por su enfoque en un idioma poco cubierto (húngaro) combinado con un diseño MoE de gran escala y huella activa reducida (unos 6,5B de parámetros enrutados activos más 113,4M del puente), lo que teóricamente permite despliegues más económicos. La licencia Apache 2.0 y la publicación de pesos abiertos facilitan su evaluación y uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `Anamati1ForConditionalGeneration` (MoE disperso + puente residual SwiGLU paralelo + MLA + codificador visual) |
-| Parametros totales | 119.401.317.952 (~119B) |
-| Parametros activos | ~6,5B enrutados por token + subred de puente dedicada (~113,4M en BF16) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 nativo (pesos); BF16 en visión, cabeza de salida, puente y compuerta |
-| Idiomas soportados | húngaro (hu), inglés (en), multilingüe |
+| Arquitectura | `Anamati1ForConditionalGeneration` (`model_type: anamati1`), transformer MoE disperso con MLA y puente SwiGLU residual paralelo |
+| Parámetros totales | 119.401.317.952 (~119,4B) |
+| Parámetros activos | ~6,5B enrutados + 113,4M del puente (~6,6B activos por token) |
+| Longitud de contexto | 256K tokens |
+| Tipos de cuantización | FP8 nativo (pesos); preview evaluado en Int4; BF16 en visión, cabeza de salida y módulos puente/compuerta |
+| Idiomas soportados | Húngaro (hu), inglés (en), multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers, `custom_code`, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-ANAMATI1 emplea un backbone transformer MoE disperso de 36 capas de decodificador con 128 expertos enrutados, de los cuales 4 se activan por token, además de expertos compartidos. Utiliza atención multi-cabeza latente (MLA), una variante de atención con compresión de claves y valores que reduce el coste de memoria del KV cache. Sobre cada capa del decodificador se integra un `Anamati1SwiGLUBridge` de 36 capas: un puente residual con gating SwiGLU y RMSNorm paralelo de dimensión 256, con aproximadamente 113,4M de parámetros dedicados en BF16. Antes del `lm_head` se sitúa un `Anamati1OutputGate`, una compuerta de escalado residual aprendible por canal. El modelo incorpora además un codificador visual nativo para entrada de imagen y texto.
+El backbone es un transformer decoder de 36 capas con 128 expertos enrutados (4 activos por token) más un experto compartido, y atención Multi-head Latent Attention (MLA). Incluye un codificador de visión nativo para entrada multimodal texto-imagen. Sobre cada capa del decoder se integra el `Anamati1SwiGLUBridge`, un subnetwork residual paralelo de 256 dimensiones con RMSNorm y compuerta SwiGLU, y antes del `lm_head` se aplica un `Anamati1OutputGate` de escalado residual aprendible por canal. Los pesos son FP8 nativos, con BF16 en visión, salida y módulos del puente/compuerta.
 
-El entrenamiento se realizó sobre una mezcla curada de datos húngaros, literarios y multilingües: `saillab/alpaca-hungarian-cleaned` y `MarkSikos2000/hunGECsmall` para instrucciones y gramática húngara, libros clásicos húngaros de la Biblioteca Electrónica Húngara (MEK, mek.oszk.hu) para literatura, y `HuggingFaceH4/ultrachat_200k` para chat multilingüe general. La pérdida de entrenamiento descendió de 1,8891 a 1,1307 en 65 pasos de optimización, un dato que sugiere un ajuste muy breve y no un preentrenamiento a gran escala. No se especifica el número total de tokens de entrenamiento ni si se aplicaron RLHF o DPO.
+El entrenamiento se realizó sobre una mezcla curada de datos húngaros, literarios y multilingües: `saillab/alpaca-hungarian-cleaned` y `MarkSikos2000/hunGECsmall` para instrucción y gramática húngara, clásicos de la literatura húngara de MEK (`mek.oszk.hu`) y `HuggingFaceH4/ultrachat_200k` para chat multilingüe general. La pérdida de entrenamiento pasó de 1,8891 a 1,1307 en 65 pasos de optimización. No se detalla en la información disponible el número total de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno en húngaro, inglés y otros idiomas.
-- Razonamiento e instrucciones generales, con énfasis declarado en gramática y literatura húngaras.
-- Entrada multimodal imagen-texto mediante codificador visual nativo (pipeline `image-text-to-text`).
-- Capacidades multilingües, con especial cobertura del húngaro.
-- No se documenta soporte explícito de tool calling ni function calling.
-- No se documenta soporte explícito de agentes o razonamiento multi-paso.
-- No se documenta modo de razonamiento (thinking), audio ni otras capacidades especiales.
-- Corrección gramatical húngara implícita por el uso de `hunGECsmall` en el entrenamiento.
+- Razonamiento e instrucciones: orientado a seguimiento de instrucciones y gramática.
+- Comprensión de imagen-texto (pipeline `image-text-to-text`) mediante codificador de visión nativo.
+- Corrección gramatical y ortográfica en húngaro (evaluado en GEC fuera de dominio).
+- Conocimiento literario en húngaro a partir de corpus de MEK.
+- Capacidades multilingües generales (etiqueta `multilingual`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte explícito de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento (reasoning mode): mencionado como pendiente de evaluación en el harness completo; los benchmarks presentados son en modo no-razonamiento.
 
 ## Casos de uso
 
-- Asistencia conversacional en húngaro: el modelo puede mantener diálogos multi-turno en húngaro con calidad superior a la media para un idioma de recursos limitados, gracias a su entrenamiento específico con `alpaca-hungarian-cleaned` y datos literarios.
-- Corrección y revisión gramatical húngara: adecuado para tareas de GEC (grammatical error correction) por su exposición a `hunGECsmall`, integrable en editores o correctores.
-- Procesamiento de literatura húngara: análisis, resumen o generación asistida sobre textos clásicos de MEK, aprovechando el corpus literario de entrenamiento.
-- Descripción de imágenes en húngaro o inglés: el codificador visual permite generar descripciones, responder preguntas sobre imágenes o extraer texto de documentos escaneados.
-- Atención al cliente bilingüe húngaro-inglés: despliegue conversacional con contexto multilingüe para mercados centroeuropeos.
-- Investigación en MoE multimodales para lenguas de bajos recursos: el modelo sirve como base de estudio por su combinación de MLA, puente SwiGLU paralelo y FP8 nativo.
-- Prototipado de asistentes con entrada visual: al ser `image-text-to-text`, permite construir demos de VQA o asistentes con imagen en Hugging Face Spaces.
+- Corrección gramatical y ortográfica en húngaro: el modelo se entrenó con `hunGECsmall` y se evaluó en GEC fuera de dominio, por lo que encaja en pipelines de revisión de textos húngaros (documentos, prensa, publicaciones).
+- Atención al cliente en húngaro e inglés: su ventana de 256K tokens permite gestionar conversaciones multi-turno con historial largo y contexto documental extenso.
+- Procesamiento de documentos con imagen: al ser `image-text-to-text`, puede extraer y razonar sobre contenido de capturas, escaneos o figuras en flujos documentales.
+- Generación y análisis literario en húngaro: el entrenamiento con clásicos de MEK lo hace adecuado para tareas de resumen, análisis estilístico o generación asistida en literatura húngara.
+- Asistentes multilingües con foco en húngaro: útil para organizaciones que necesitan cobertura de un idioma poco atendido por modelos generalistas.
+- Procesamiento por lotes de alto volumen: la tarifa de batch del autor (descuento del 50%) y la huella activa de ~6,6B lo orientan a pipelines asíncronos de GEC y documentos.
+- Despliegue autoalojado con pesos abiertos: la licencia Apache 2.0 y el formato FP8/Int4 permiten integrarlo en infraestructura propia (según el autor, cabe en una H100/A100 de 80GB en Int4, 62,3 GiB, o en 2×80GB en FP8).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la pérdida de entrenamiento (1,8891 → 1,1307 en 65 pasos), que no constituye una evaluación de capacidades.
+Los resultados publicados corresponden a una preview en Int4 sobre ZeroGPU, en chat plano sin system prompt y modo no-razonamiento (`n=81` llamadas). El autor advierte que el harness estandarizado completo (FP8 nativo, plantillas oficiales y modo razonamiento) está pendiente.
+
+| Benchmark | Métrica | ANAMATI ONE (Int4 preview) | Mistral Small 4 (no-R) | Mistral Small 4 (reasoning) |
+|---|---|---|---|---|
+| AA Intelligence Index v5.0.2 | Compuesto (estimado) | 1,76 (muestra 2) | no disponible | 4,30 (muestra 4) |
+| AA-Omniscience v1.1 | Precisión (`n=42`) | 14,3% | no disponible | 21,4% |
+| MMLU-Pro | No truncado (`n=10`) | 40,0% | no disponible | 78,0% |
+| MMLU-Pro | Estricto all-14 (`n=14`, `max_tokens=256`) | 28,6% | no disponible | 78,0% |
+| IFBench | Estricto por regla (`n=12`) | 25,0% | no disponible | no disponible |
+| IFBench | Loose / estricto (`n=10`) | 20,0% / 10,0% | 32,8% | 48,2% |
+| Hungarian GEC (OOD) | Gramática y puntuación | 4/5 fuerte | no disponible | no disponible |
+| Latencia de inferencia | Media respuesta corta (ZeroGPU Int4) | 11,0 s | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos FP8 nativos, ~119 GB solo para pesos, más overhead de activaciones, KV cache y el codificador visual; en la práctica se requiere un nodo multi-GPU.
-- GPU recomendadas: múltiples A100 80GB o H100 80GB (2-4 unidades según cuantización y longitud de contexto), o GPUs con suficiente memoria agregada.
-- No cabe en GPU de consumo (RTX 4090 24GB, RTX 3090 24GB) sin cuantización agresiva adicional a 4 bits y offloading, no documentada por el autor.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `device_map="auto"`; no se documenta soporte verificado de vLLM, llama.cpp, Ollama o TGI, y el código personalizado (`custom_code`) puede limitar la compatibilidad con estos motores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: según el autor, 62,3 GiB en Int4 (cabe en una GPU de 80GB) y 2×80GB para FP8 nativo.
+- GPU recomendadas: H100 o A100 de 80GB para Int4 en una sola tarjeta; 2×80GB para FP8.
+- GPU de consumo: no disponible; el tamaño total (~119,4B) y el repo de 121,2 GB hacen improbable su ejecución en GPUs de consumo sin cuantización agresiva no documentada.
+- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` y `trust_remote_code=True`; el autor menciona despliegue autoalojado y tiers de API. No se confirman integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: latencia media de 11,0 s para respuestas cortas en la preview Int4 sobre ZeroGPU; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Multimodal | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ANAMATI1 (Ktwoailabs) | ~119B (MoE, ~6,5B activos) | no disponible | Apache 2.0 | Sí (imagen-texto) | Enfoque húngaro, FP8 nativo, código personalizado |
-| Mixtral 8x7B (Mistral AI) | 46,7B (MoE, ~12,9B activos) | 32K | Apache 2.0 | No | MoE solo texto, sin especialización húngara |
-| Qwen2-VL-72B (Alibaba) | ~72B | 32K+ | Apache 2.0 (variantes) | Sí | Multimodal de referencia, sin foco húngaro |
-| Llama 3.1 70B (Meta) | 70B | 128K | Llama 3.1 Community | No | Solo texto, sin especialización lingüística húngara |
+| ANAMATI ONE | ~119,4B totales, ~6,6B activos (MoE) | 256K | MMLU-Pro 40,0% (Int4 preview); IFBench 20,0%/10,0% | Apache 2.0 | Pesos abiertos en HF |
+| Mistral Small 4 | no disponible | no disponible | MMLU-Pro 78,0% (reasoning); IFBench 32,8% (no-R) / 48,2% (R) | no disponible | no disponible |
+| Alternativas de mismo tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación es aproximada: no hay datos de benchmarks de ANAMATI1 que permitan contrastar rendimiento real frente a estas alternativas. La principal diferencia cualitativa es su especialización en húngaro y su arquitectura MoE con puente residual, frente a modelos generalistas sin foco en lenguas de bajos recursos.
+La comparación directa con Mistral Small 4 aparece en la model card del autor, pero las cifras de ANAMATI ONE corresponden a una preview Int4 sin harness completo, por lo que no son directamente equiparables a las del modelo de referencia.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento muy breve (65 pasos de optimización): la pérdida reportada sugiere un ajuste limitado, no un preentrenamiento completo; el rendimiento real puede ser muy inferior al esperado para 119B parámetros.
-- Riesgo elevado de alucinación y de respuestas inconsistentes por la escasez de datos de ajuste y la falta de evaluaciones publicadas.
-- Sesgos desconocidos: no se documenta composición demográfica del dataset ni mitigaciones; los corpus literarios clásicos pueden introducir sesgos históricos y de estilo.
-- Cobertura lingüística limitada fuera de húngaro e inglés; el resto de idiomas multilingües depende de `ultrachat_200k` y puede ser débil.
-- Longitud de contexto no especificada, lo que dificulta planificar despliegues con ventanas largas.
-- Requiere `trust_remote_code=True` y código personalizado (`custom_code`), con implicaciones de seguridad y compatibilidad con motores de inferencia estándar.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de benchmarks y de garantías de calidad desaconseja su uso en producción sin evaluación previa.
-- Tamaño de 121,2 GB y FP8 nativo exigen infraestructura multi-GPU; no apto para entornos de consumo.
-- No se documenta soporte de tool calling, agentes ni modo de razonamiento, lo que limita su uso en pipelines agénticos.
+- Los benchmarks publicados son preliminares, en Int4, sin system prompt y en modo no-razonamiento; el harness completo aún no está disponible.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de factualidad más allá de AA-Omniscience (14,3% de precisión en la preview).
+- Rendimiento inferior a Mistral Small 4 en MMLU-Pro e IFBench según los datos del propio autor.
+- Cobertura lingüística centrada en húngaro e inglés; el resto de idiomas multilingües no está cuantificado.
+- Requiere `trust_remote_code=True` por el código personalizado (`custom_code`), lo que implica ejecutar código del autor.
+- El entrenamiento reportado es muy corto (65 pasos de optimización), lo que puede limitar la robustez general.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias y el código personalizado antes de producción.
+- Huella de hardware elevada: 121,2 GB de repo y necesidad de GPU de 80GB o superior en FP8.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ktwoailabs/ANAMATI1
-- Demo interactiva en Hugging Face Spaces: https://huggingface.co/spaces/Ktwoailabs/ANAMATI1-demo
-- Dataset de instrucciones húngaras: https://huggingface.co/datasets/saillab/alpaca-hungarian-cleaned
-- Dataset de corrección gramatical húngara: https://huggingface.co/datasets/MarkSikos2000/hunGECsmall
-- Dataset de chat multilingüe: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Biblioteca Electrónica Húngara (MEK): https://mek.oszk.hu
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Ktwoailabs/ANAMATI1-demo
+- Sitio web del autor: https://ktwo.dev
+- Tipografía Summit Sans (SIL OFL 1.1): https://github.com/tczollie/summit-sans
+- Corpus literario húngaro MEK: https://mek.oszk.hu
+- Dataset `saillab/alpaca-hungarian-cleaned`: https://huggingface.co/datasets/saillab/alpaca-hungarian-cleaned
+- Dataset `MarkSikos2000/hunGECsmall`: https://huggingface.co/datasets/MarkSikos2000/hunGECsmall
+- Dataset `HuggingFaceH4/ultrachat_200k`: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k

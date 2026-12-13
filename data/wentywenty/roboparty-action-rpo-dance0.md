@@ -2,94 +2,84 @@
 
 ## Resumen
 
-RPO Dance 0 es una política de control motriz para el robot humanoide `rpo` de RoboParty, distribuida como un artefacto ONNX de inferencia. No se trata de un modelo de lenguaje ni de un modelo fundacional generativo: es una policy de robótica que mapea un vector de observación de 121 dimensiones a un vector de 23 acciones articulares, correspondientes a los 23 grados de libertad (DOF) del robot. El modelo lo publica el usuario `wentywenty` en Hugging Face bajo la librería `onnxruntime`, con fecha de creación en noviembre de 2026.
+RPO Dance 0 es una política de control motriz para el robot humanoide `rpo` (23 grados de libertad), empaquetada como un modelo ONNX que mapea observaciones (`obs`) a acciones (`actions`) a una frecuencia de 250 Hz. Lo publica el usuario wentywenty bajo el paraguas del ecosistema Robopoly, un formato de distribución de "acciones" o habilidades para robots que se instala, verifica y revierte mediante una CLI (`robopoly action install/verify/rollback`). No es un modelo de lenguaje ni un modelo fundacional generativo: es un controlador específico para ejecutar una coreografía de baile (`dance0`).
 
-El modelo resuelve un problema muy acotado: ejecutar una secuencia de baile predefinida ("dance 0") sobre el humanoide `rpo`. La model card indica que la animación de previsualización proviene de datos de movimiento de RoboOS y se renderizó en simulación, sin garantía de que el comportamiento en hardware real coincida. El artefacto se etiqueta con nivel de seguridad `S2` y se acompaña de advertencias explícitas sobre soporte físico, parada de emergencia, limitación de corriente y realimentación del bus antes de su ejecución.
+El modelo se distribuye como un único artefacto ONNX (`models/policy_dance0.onnx`) acompañado de una configuración de inferencia (`configs/dance0.yaml`) y los datos de movimiento de referencia (`motions/dance0.npz`). Su relevancia es acotada pero interesante para quien trabaje en robótica humanoide: muestra el patrón de empaquetado y versionado de políticas de control como artefactos reproducibles, con metadatos de seguridad (`S2`), trazabilidad de origen (commit `ee9174c` del repositorio `Roboparty/roboparty_inference`) y verificación por hash SHA256 del peso.
 
-Por su naturaleza, la ficha debe leerse como la de un componente de control embebido y no como la de un LLM: no hay pesos en safetensors, no hay tokenizador, no hay contexto textual y no se publican benchmarks de razonamiento. La relevancia es la de un ejemplo reproducible de política de movimiento para robótica humanoide open source, empaquetada en un formato portable (ONNX) que puede ejecutarse con `onnxruntime` en el ordenador de a bordo del robot.
+Se trata de un artefacto en fase de pilotaje público: el repositorio pesa 0.0 GB según los metadatos de Hugging Face, no tiene descargas ni likes, y la propia model card advierte de que la licencia de los pesos está pendiente de confirmación y de que cualquier previsualización disponible corresponde a simulación, no a comportamiento real en hardware. Cualquier evaluación debe hacerse con esa cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política de control motriz empaquetada como grafo ONNX; la model card no describe la red interna) |
-| Parametros totales | no disponible (el repositorio ocupa 0.0 GB según Hugging Face) |
+| Arquitectura | no disponible (política de control motriz exportada a ONNX; no se detalla la red subyacente) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; la entrada es un vector de observación fijo de 121 dimensiones) |
-| Tipos de cuantizacion | no disponible (se distribuye como ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
-| Licencia | other (licencia no estándar; consultar términos del autor antes de uso comercial) |
-| Formato de pesos | ONNX (`policy_dance0.onnx`), ejecutable con `onnxruntime` |
-| Robot objetivo | `rpo` (humanoide RoboParty) |
-| Grados de libertad (DOF) | 23 |
-| Entrada | `obs` con forma `[1, 121]` |
-| Salida | `actions` con forma `[1, 23]` |
-| Nivel de seguridad declarado | `S2` |
-| Origen del artefacto | `Roboparty/roboparty_inference` @ commit `ee9174c` |
+| Longitud de contexto | no aplica (modelo de control, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (artefacto ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Licencia | other (código GPL-3.0-only; pesos con licencia pendiente de confirmación) |
+| Formato de pesos | ONNX (`models/policy_dance0.onnx`) |
+| Robot objetivo | `rpo`, 23 DOF |
+| Frecuencia de inferencia | 250 Hz |
+| Entrada / salida | `obs` → `actions` |
+| Nivel de seguridad declarado | S2 |
+| Hash SHA256 del peso | a7ecbeeaa8484faf3e169fecfcd1d8c4d64afa88fc43610bd544a70c6e3d30ea |
+| Libreria | onnxruntime |
+| Pipeline declarado | robotics |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna de la red. Lo único verificable es la interfaz del grafo ONNX: una entrada `obs` de forma `[1, 121]` y una salida `actions` de forma `[1, 23]`, coherente con una política de control por paso que recibe el estado observado del robot (probablemente concatenación de posiciones articulares, velocidades, orientación y consignas de fase) y emite consignas articulares para los 23 DOF. No se especifica si se trata de un MLP, una red recurrente, un transformer pequeño o una política entrenada por imitación o por refuerzo; tampoco se documentan el número de tokens, la composición del dataset ni si hubo RLHF, DPO o fases de ajuste equivalentes.
+No se dispone de información sobre la arquitectura interna de la política. La model card no describe el tipo de red (MLP, transformer, política recurrente, etc.), el número de parámetros, el algoritmo de entrenamiento ni el volumen o composición de los datos de entrenamiento. El nombre del artefacto incluye el término "rpo", que coincide con el identificador de la familia de robots (`rpo`) y con el prefijo del repositorio de origen (`Roboparty/roboparty_inference`); no hay información adicional que permita confirmar si se refiere a un algoritmo concreto de optimización de políticas.
 
-El único dato de procedencia es que el artefacto deriva del repositorio `Roboparty/roboparty_inference` en el commit `ee9174c`, y que la previsualización se renderizó a partir de datos de movimiento de RoboOS en simulación. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o destilación. Cualquier afirmación sobre el proceso de entrenamiento más allá de esto sería especulativa y no debe asumirse.
+Lo que sí está documentado es el contrato de ejecución: la política consume un vector de observaciones y produce un vector de acciones a 250 Hz, con los datos de movimiento de referencia almacenados en `motions/dance0.npz` y la configuración de inferencia en `configs/dance0.yaml`. La trazabilidad del artefacto está garantizada mediante el commit de origen y el hash SHA256 del peso, lo que permite reproducibilidad y auditoría del binario distribuido. No hay información sobre innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos equivalentes, que por otra parte no aplican a este tipo de controlador.
 
 ## Capacidades
 
-- Generación de consignas articulares para los 23 DOF del humanoide `rpo` a partir de una observación de 121 dimensiones.
-- Reproducción de una secuencia de baile concreta ("dance 0") sobre el robot objetivo.
-- Inferencia portable mediante `onnxruntime`, sin dependencia de frameworks de deep learning pesados.
-- Ejecución paso a paso compatible con bucles de control en el ordenador de a bordo del robot.
-- Integración potencial en el stack de inferencia de RoboParty (`roboparty_inference`), del que procede el artefacto.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No se documentan modos especiales (thinking, visión, audio) ni variantes multimodales.
+- Ejecución de una coreografía de baile predefinida (`dance0`) sobre el robot humanoide `rpo` de 23 DOF.
+- Generación de acciones motrices a partir de observaciones a 250 Hz, adecuada para bucles de control en tiempo real.
+- Integración con el ecosistema Robopoly mediante instalación, verificación y rollback versionados (`@v1.0.0`).
+- Verificación de integridad del artefacto por hash SHA256.
+- Clasificación de seguridad `S2`, que exige confirmación humana y condiciones de entorno controladas antes de la ejecución.
+- No soporta tool calling, function calling, razonamiento multi-paso, capacidades multilingües, visión, audio ni modos de pensamiento: es un controlador específico de una tarea.
 
 ## Casos de uso
 
-- Demostración de baile en el humanoide `rpo`: la política se carga con `onnxruntime` y se ejecuta en bucle cerrado sobre el robot para reproducir la secuencia "dance 0" durante exhibiciones o vídeos de producto.
-- Validación en simulación antes de despliegue: al ser un grafo ONNX con interfaz fija, puede integrarse en un simulador que reproduzca la observación de 121 dimensiones y comparar la salida de 23 acciones con la animación de referencia de RoboOS.
-- Prueba de regresión del stack de inferencia: sirve como caso de prueba reproducible del pipeline `roboparty_inference` en el commit `ee9174c`, verificando formas de entrada y salida y latencia del grafo.
-- Base para experimentos de imitación: investigadores pueden usar la política como referencia o punto de partida para entrenar variantes con distintas secuencias de movimiento sobre el mismo robot y la misma interfaz.
-- Benchmark de despliegue en hardware embebido: permite medir el coste de inferencia de un grafo ONNX pequeño en la CPU del robot y compararlo con alternativas de tiempo real.
-- Docencia en robótica humanoide: ejemplo mínimo y autocontenido de política de control con observación y acción bien definidas, útil para explicar el ciclo percepción-acción en un humanoide de 23 DOF.
-- Integración en herramientas de RoboParty: al estar publicado en Hugging Face y derivar de su repositorio de inferencia, puede incorporarse a flujos de descarga y despliegue automatizados de la plataforma.
+- Demostraciones de robótica humanoide en ferias y eventos: la política reproduce una coreografía de baile pregrabada sobre el robot `rpo`, lo que permite mostrar capacidades de coordinación motriz sin desarrollo adicional de control.
+- Validación de la cadena de herramientas Robopoly: sirve como artefacto de referencia para probar el flujo `install` → `verify` → `rollback` en un entorno de integración continua de habilidades robóticas.
+- Pruebas de banco de un robot `rpo` antes de desplegar políticas propias: al ser una política conocida y versionada, permite comprobar que el bus CAN, la alimentación y la realimentación de sensores funcionan correctamente.
+- Investigación en reproducción de movimientos: los datos en `motions/dance0.npz` y la configuración `dance0.yaml` permiten estudiar cómo se mapea una referencia de movimiento a acciones ejecutables a 250 Hz.
+- Formación y documentación interna de equipos de robótica: el artefacto ilustra el patrón de empaquetado de políticas con metadatos de seguridad, licencia y trazabilidad, útil como plantilla para políticas propias.
+- Evaluación comparativa de controladores en simulación: al ser un ONNX ejecutable con onnxruntime, puede cargarse en un simulador del robot `rpo` para comparar su comportamiento con otras políticas antes de pasar a hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de éxito de la tarea, tasas de caída, error de seguimiento articular, latencia de inferencia ni comparaciones con otras políticas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB según Hugging Face, lo que sugiere un grafo ONNX de tamaño muy reducido, pero no se confirma el número de parámetros.
-- GPU recomendadas: no aplica necesariamente; al ejecutarse con `onnxruntime`, el grafo puede correr en CPU. No se documentan requisitos de GPU.
-- Compatibilidad con GPU de consumo: no disponible. Por el tamaño aparente del artefacto, es plausible que quepa en cualquier GPU de consumo, pero no hay dato oficial que lo confirme.
-- Opciones de despliegue: `onnxruntime` (librería declarada). No se documentan exportaciones a TensorRT, OpenVINO, vLLM, llama.cpp, Ollama ni TGI, que además no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
-- Requisitos de seguridad en hardware: la model card exige confirmar soporte del robot, parada de emergencia, limitación de corriente de la fuente y realimentación del bus antes de ejecutar. Instalar la acción no equivale a habilitar los motores.
+- VRAM estimada: no disponible; el tamaño del repositorio figura como 0.0 GB y no se documenta el número de parámetros de la política, por lo que no puede estimarse con rigor.
+- GPU recomendadas: no disponibles. Al ser un controlador a 250 Hz, la latencia del bucle de control es el requisito dominante, no el rendimiento en cómputo masivo; una política de este tipo suele ejecutarse en CPU o en GPUs de gama baja, pero no hay datos que lo confirmen.
+- Compatibilidad con GPU de consumo: no confirmada. No se especifica si el artefacto ONNX requiere aceleración por GPU o si está pensado para ejecución en la CPU del propio robot.
+- Opciones de despliegue: onnxruntime (librería declarada) y la CLI de Robopoly (`robopoly action install/verify/rollback`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: la frecuencia de operación declarada es de 250 Hz (periodo de 4 ms por ciclo de control); no se publican mediciones de latencia real ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Robot / DOF | Entrada / salida | Formato | Licencia |
-|---|---|---|---|---|---|
-| wentywenty/roboparty-action-rpo-dance0 | Política de movimiento (baile) | `rpo` / 23 | `[1, 121]` / `[1, 23]` | ONNX | other |
-| wentywenty/roboparty-action-rpo-wave | Política de movimiento (saludo) | `rpo` / no disponible en la información | no disponible | ONNX | no disponible en la información |
-| Políticas de RoboParty en `roboparty_inference` | Stack de inferencia del fabricante | `rpo` y otros | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas alternativas. La comparación se limita a la interfaz y al formato de distribución.
+No disponible. No se han identificado en la información proporcionada políticas comparables para el robot `rpo` ni artefactos equivalentes del ecosistema Robopoly con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- La licencia es `other`, no estándar: no se especifican derechos de uso comercial, modificación ni redistribución. Es imprescindible consultar los términos del autor antes de cualquier uso en producción.
-- El modelo ejecuta una única secuencia de baile sobre un robot concreto (`rpo`, 23 DOF); no generaliza a otras morfologías ni a otras tareas.
-- La previsualización es una renderización en simulación de datos de RoboOS y, según la propia model card, no representa el comportamiento en hardware real.
-- Riesgo de daño físico: la model card exige verificar soporte del robot, parada de emergencia, limitación de corriente y realimentación del bus antes de ejecutar. Instalar la política no habilita los motores.
-- Nivel de seguridad declarado `S2`: no se detalla en la información disponible qué implica exactamente ese nivel ni qué restricciones operativas conlleva.
-- No hay información sobre sesgos, alucinación (concepto no aplicable a una política motriz) ni limitaciones idiomáticas.
-- No se documentan la arquitectura interna, el proceso de entrenamiento ni métricas de robustez, por lo que no es posible evaluar su fiabilidad ante perturbaciones, cambios de terreno o cargas externas.
-- El repositorio no tiene descargas ni likes en el momento de la consulta, lo que reduce la evidencia externa sobre su funcionamiento.
+- La licencia de los pesos está pendiente de confirmación ("other"); el código es GPL-3.0-only. No debe asumirse uso comercial permitido hasta que el autor lo aclare.
+- El modelo está en fase de pilotaje público en Hugging Face, con cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en producción.
+- Solo se garantiza compatibilidad con el robot `rpo` de 23 DOF; usarlo en otra máquina o con otra configuración de grados de libertad no está soportado.
+- La clasificación de seguridad `S2` implica riesgo: la model card exige confirmación humana antes de habilitar el movimiento, soporte fiable, parada de emergencia accesible, limitación de corriente y realimentación CAN correcta. Los movimientos de riesgo solo deben ejecutarse con el área despejada y confirmación manual.
+- Cualquier previsualización disponible corresponde a simulación y no representa el comportamiento real en hardware.
+- No hay información sobre sesgos, alucinación o limitaciones de contexto en el sentido habitual, porque no es un modelo generativo; el riesgo relevante es de comportamiento físico inseguro o divergencia entre simulación y realidad.
+- El repositorio figura con tamaño 0.0 GB en los metadatos, lo que puede indicar que el artefacto no está efectivamente alojado o que los metadatos no reflejan su contenido; conviene verificar la descarga antes de integrarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wentywenty/roboparty-action-rpo-dance0
-- Modelo relacionado (saludo): https://huggingface.co/wentywenty/roboparty-action-rpo-wave
-- Sitio oficial de RoboParty: https://roboparty.com/
-- Repositorio de origen citado en la model card: `Roboparty/roboparty_inference` @ `ee9174c` (no se proporciona URL directa en la información disponible)
+- Repositorio de origen: `Roboparty/roboparty_inference` (commit `ee9174c`), referencia citada en la model card; no se proporciona URL directa.
+- No se han encontrado en la información disponible enlaces adicionales a papers, blogs, repositorios o demos.

@@ -2,75 +2,100 @@
 
 ## Resumen
 
-`AbstractPhil/geofractal-agatha-diffusion-training` es un repositorio publicado en Hugging Face por el usuario AbstractPhil bajo licencia MIT. El nombre sugiere un artefacto relacionado con el entrenamiento de un modelo de difusion (diffusion training), posiblemente vinculado a un proyecto denominado "geofractal-agatha", pero la model card publicada no contiene mas que la declaracion de licencia, sin descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso.
+Agatha y Lia son dos modelos de texto a imagen de pequeno tamano (alrededor de 42 millones de parametros) desarrollados por AbstractPhil dentro de la biblioteca geofractal. El repositorio no contiene codigo de inferencia, sino los registros de entrenamiento de ambos modelos: pesos en distintos hitos, hojas de muestras, evaluaciones, sondas y registros. Ambos se entrenaron con la misma receta y sobre el mismo conjunto de datos (COCO 2014 a 256 px) para comparar dos disenos arquitectonicos.
 
-No se dispone de informacion sobre el tipo de modelo, su tamano, su arquitectura ni su proposito concreto. El repositorio no registra descargas ni likes en el momento de la consulta, y no esta asociado a ningun pipeline declarado en Hugging Face. Cualquier evaluacion tecnica del contenido requiere inspeccionar directamente los archivos del repositorio, que no se han proporcionado en la informacion disponible.
+Agatha es el diseno bajo prueba: un tronco transformer de un solo bloque seguido de seis torres expertas (cuatro de atencion con codificacion posicional rotatoria distinta y dos convolucionales) cuyos empujes se mezclan con pesos aprendidos por nivel de ruido y se integran mediante un oscilador amortiguado resuelto en forma cerrada. Lia es el control: un transformer plano de 13 bloques construido con las mismas piezas que el tronco de Agatha, sin torres ni oscilador.
 
-Por tanto, esta ficha se limita a reflejar los metadatos verificables y marca explicitamente como "no disponible" todos aquellos datos que la model card no documenta. No debe interpretarse como una evaluacion funcional del modelo.
+El objetivo de ambos es flow matching: predecir la velocidad que lleva el ruido al latente de la imagen. La relevancia del repositorio es metodologica: documenta una comparacion controlada, con semillas multiples y criterio de decision fijado de antemano, en la que el control (Lia) supera al diseno experimental (Agatha) en todas las metricas. Es un caso de estudio sobre evaluacion rigurosa de arquitecturas de difusion, no un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Agatha: tronco transformer de 1 bloque + 6 torres expertas (4 de atencion con codificacion rotatoria cantor, beatrix, simplex y helix; 2 convolucionales: wide_resnet y frecuencia) + integrador de oscilador amortiguado. Lia: transformer de 13 bloques con modulacion layer-norm (estilo DiT) |
+| Parametros totales | Agatha: 42.023.588. Lia: 42.907.904 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (256 tokens de latente de imagen: rejilla 2 x 2 de parches del latente 32 x 32 x 32 de FLUX.2; ancho 384, 6 cabezas) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no disponible (las leyendas se procesan con T5-base) |
+| Licencia | cc-by-nc-sa-4.0 |
+| Formato de pesos | no disponible (el repo contiene pesos crudos y promediados en hitos; tamano del repo 6,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card unicamente declara la licencia MIT y no incluye informacion sobre la arquitectura (transformer, MoE, SSM, hibrida u otra), el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+Agatha parte de un tronco transformer de un solo bloque que lee los tokens del latente y la leyenda. Sobre el, seis torres generan un empuje por token: cuatro torres de atencion, cada una con su propio codigo posicional rotatorio (cantor, beatrix, simplex, helix), y dos convolucionales (wide_resnet y una de frecuencia que opera sobre una entrada filtrada paso alto). Unos pesos aprendidos, un conjunto por nivel de ruido, mezclan los empujes, y un oscilador amortiguado resuelto en forma cerrada transforma la mezcla en la velocidad predicha. Es una reescritura completa de la version 1 tras una auditoria, con cada parte expresada como formula exacta y con pruebas. El objetivo es el camino recto de flow matching (Lipman et al.) y rectified flow (Liu et al.).
 
-El nombre del repositorio incluye el termino "diffusion-training", lo que sugiere que el artefacto podria estar relacionado con un proceso de entrenamiento por difusion, pero no se confirma en la documentacion disponible ni se especifica si contiene pesos finales, checkpoints intermedios, scripts de entrenamiento o configuraciones.
+Lia se construyo con las mismas piezas de Agatha (mismos embeddings, mismas rutas de leyenda y de paso de tiempo, mismo bloque transformer) apiladas 13 veces y leidas por una capa lineal que arranca en cero. Sigue el patron de DiT (Peebles y Xie) con modulacion layer-norm que empieza en cero, sin las compuertas por rama de DiT. Su profundidad y tamano igualan a U-ViT-S/2 (13 capas, 44 M de parametros), y los 13 bloques quedan a un 2,1 % del recuento de parametros de Agatha. Ambos modelos comparten la representacion de imagen: parches 2 x 2 del latente 32 x 32 x 32 de FLUX.2 (256 tokens, ancho 384, 6 cabezas), estados de leyenda de T5-base leidos por atencion cruzada y el paso de tiempo mediante modulacion layer-norm que arranca en cero.
 
 ## Capacidades
 
-- No se han documentado capacidades en la model card.
-- No se confirma soporte de generacion de texto, codigo, matematicas, vision ni audio.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingue.
-- No se confirma la existencia de un modo de razonamiento (thinking mode) ni de otras capacidades especiales.
+- Generacion de imagenes a partir de texto (texto a imagen) mediante flow matching, a partir de leyendas procesadas con T5-base.
+- Modelo de investigacion: su proposito es servir de banco de pruebas comparativo entre arquitecturas, no de generador de produccion.
+- Agatha incorpora mezcla de expertos con pesos dependientes del nivel de ruido e integracion por oscilador amortiguado, lo que permite estudiar el efecto de geometrias posicionales multiples.
+- Lia sirve como linea base reproducible de transformer plano para difusion.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo de pensamiento.
+- Capacidades multilingues: no disponibles; el procesamiento de texto depende de T5-base.
 
 ## Casos de uso
 
-- No es posible recomendar casos de uso concretos sin documentacion sobre la funcionalidad del modelo. La ausencia de model card, de pipeline declarado y de ejemplos de uso impide verificar que el repositorio contenga pesos utilizables para inferencia.
-- Evaluacion interna de artefactos de investigacion: el repositorio podria inspeccionarse para determinar si contiene checkpoints, scripts o configuraciones de entrenamiento, pero esta labor requiere acceso directo a los archivos, no disponibles en la informacion proporcionada.
-- Reproduccion de experimentos: solo viable si el repositorio incluye scripts y datos, extremo que no se confirma.
-- Integracion en pipelines de produccion: no recomendable sin documentacion tecnica, benchmarks ni garantias de calidad.
-- Fine-tuning sobre el artefacto: no evaluable sin conocer el formato de pesos ni la arquitectura.
-- Despliegue con vLLM, llama.cpp, Ollama o TGI: no confirmado, dado que se desconoce el formato de pesos y la arquitectura.
+- Investigacion en arquitecturas de difusion: comparar el diseno de torres expertas con oscilador frente a un transformer plano bajo la misma receta, usando los pesos por hito y las semillas publicadas como referencia reproducible.
+- Estudio de codificaciones posicionales: las cuatro torres de atencion de Agatha emplean codigos rotatorios distintos (cantor, beatrix, simplex, helix), lo que permite aislar el efecto de cada geometria en tareas de sintesis de imagen.
+- Experimentos de flow matching a pequena escala: con 42 M de parametros y latentes de 256 tokens, el modelo es adecuado para pruebas en una sola GPU sobre COCO 2014 a 256 px.
+- Docencia y divulgacion: el repositorio incluye registros de entrenamiento, hojas de muestras y sondas que ilustran como se disena un control experimental y como se interpretan FID, CLIP y perdida en validacion.
+- Analisis de metodologia de evaluacion: el caso documenta un criterio de decision fijado antes de los experimentos y la comparacion de la dispersion entre semillas frente a la diferencia entre modelos.
+- Reproduccion de lineas base: Lia, al igualar el tamano de U-ViT-S/2, puede emplearse como referencia de transformer plano en estudios comparativos con el mismo conjunto de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+COCO 2014 a 256 px, 100.000 pasos, pesos promediados (EMA):
+
+| Metrica | Agatha semilla 0 | Agatha semilla 1 | Lia semilla 0 | Lia semilla 1 |
+|---|---|---|---|---|
+| Perdida en validacion (2.000 fotos, menor es mejor) | 0,9737 | 0,9734 | 0,9632 | 0,9629 |
+| FID (5.000 prompts, guidance 3, menor es mejor) | 24,00 | 23,58 | 18,96 | 18,86 |
+| CLIP score (guidance 3, mayor es mejor) | 22,56 | 22,67 | 23,44 | 23,44 |
+
+Lia lidera en todas las metricas y en ambas semillas. Las dos semillas de cada modelo coinciden en torno a 0,0003 en perdida de validacion; la diferencia entre modelos es de 0,0105 en la semilla 0 y 0,0106 en la semilla 1, unas 36 veces la dispersion entre semillas de Agatha. El veredicto declarado es que el control gana.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita; con 42 M de parametros, los pesos en precision completa ocupan del orden de 170 MB, y el repo completo pesa 6,4 GB por acumular hitos, muestras y registros.
+- GPU recomendadas: no disponibles; por tamano, el modelo cabe en cualquier GPU consumer moderna, aunque el autor no publica requisitos.
+- Cabe en GPU consumer: si, por el reducido numero de parametros; no se especifican modelos concretos.
+- Opciones de despliegue: no disponibles; el repositorio no incluye codigo de inferencia y remite a la carpeta `src/geofractal/router/prefab/agatha_v2` de la biblioteca geofractal.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de informacion sobre arquitectura, tamano y tarea impide identificar modelos comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento (FID, COCO 256) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Agatha | 42,0 M | 256 tokens de latente | 24,00 / 23,58 | cc-by-nc-sa-4.0 | Pesos y registros en HF |
+| Lia | 42,9 M | 256 tokens de latente | 18,96 / 18,86 | cc-by-nc-sa-4.0 | Pesos y registros en HF |
+| U-ViT-S/2 | 44 M | no disponible | no disponible | no disponible | Referencia bibliografica |
+
+La comparativa se limita a los dos modelos del repositorio y a U-ViT-S/2 como referencia de tamano y conjunto de datos; no se dispone de resultados de FID de U-ViT-S/2 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: solo declara la licencia MIT, sin descripcion, uso previsto ni limitaciones.
-- Cero descargas y cero likes en el momento de la consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
-- No se confirma que el repositorio contenga pesos utilizables para inferencia; el nombre sugiere un artefacto de entrenamiento, no un modelo listo para uso.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni calidad de las salidas.
-- No se especifican idiomas soportados.
-- La licencia MIT permite uso comercial y modificacion, pero sin documentacion tecnica la responsabilidad sobre el comportamiento del artefacto recae integramente en quien lo utilice.
-- No debe emplearse en produccion sin una evaluacion previa de los archivos del repositorio y de su comportamiento real.
+- El diseno experimental de Agatha no supera a su control: Lia obtiene mejor perdida, FID y CLIP en ambas semillas, por lo que Agatha no es una opcion recomendable frente a un transformer plano del mismo tamano.
+- Modelo de investigacion con 42 M de parametros y resolucion de 256 px: la calidad de generacion es propia de un banco de pruebas, no de un generador de uso general.
+- Licencia cc-by-nc-sa-4.0: prohibido el uso comercial y obligacion de compartir bajo la misma licencia las obras derivadas.
+- El repositorio no contiene codigo de inferencia; para ejecutar los modelos hay que acudir a la biblioteca geofractal.
+- No se documentan sesgos, idiomas soportados ni comportamiento multilingue; las leyendas dependen de T5-base.
+- Riesgo de alucinacion visual y de fidelidad limitada a la leyenda inherente a un modelo de este tamano y conjunto de datos (COCO).
+- Los resultados se limitan a COCO 2014 a 256 px y a 100.000 pasos; no hay evidencia de generalizacion a otros dominios o resoluciones.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AbstractPhil/geofractal-agatha-diffusion-training
+- Biblioteca geofractal: https://github.com/AbstractEyes/geofractal
+- Carpeta de codigo agatha_v2: https://github.com/AbstractEyes/geofractal/tree/main/src/geofractal/router/prefab/agatha_v2
+- Documento AGATHA_V2_CORE.md: https://github.com/AbstractEyes/geofractal/blob/main/src/geofractal/router/prefab/agatha_v2/AGATHA_V2_CORE.md
+- Version 1 de Agatha: https://github.com/AbstractEyes/geofractal/tree/main/src/geofractal/router/prefab/agatha
+- Documento BEATRIX_CORE.md: https://github.com/AbstractEyes/geofractal/blob/main/src/geofractal/router/prefab/agatha/BEATRIX_CORE.md
+- Registros COCO 256: https://huggingface.co/AbstractPhil/geofractal-agatha-diffusion-training/blob/main/coco256/README.md
+- Flow matching (Lipman et al.): https://arxiv.org/abs/2210.02747
+- Rectified flow (Liu et al.): https://arxiv.org/abs/2209.03003
+- DiT (Peebles y Xie): https://arxiv.org/abs/2212.09748
+- U-ViT (Bao et al.): https://arxiv.org/abs/2209.12152
+- COCO (Lin et al.): https://arxiv.org/abs/1405.0312

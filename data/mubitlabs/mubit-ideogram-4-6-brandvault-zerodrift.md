@@ -2,122 +2,120 @@
 
 ## Resumen
 
-Mubit-Ideogram-4.6-BrandVault-ZeroDrift es un adaptador de tipo SkillBank desarrollado por MubitLabs para el modelo de edición y generación de imágenes Ideogram 4.6-dev. Se distribuye como un único archivo safetensors de 10,82 MB que aprende un producto industrial ficticio (KESTREL-9, activado con el trigger "KESTRELNINE espresso cube") a partir de 12 imágenes de referencia, sin redistribuir ningún peso del modelo base. Su propuesta central es resolver el drift catastrófico que introduce el fine-tuning LoRA estándar: en lugar de actualizar libremente las matrices de atención, proyecta las actualizaciones sobre el nullspace de un subespacio de preservación de 48 ejemplos.
+Mubit-Ideogram-4.6-BrandVault-ZeroDrift es un adaptador ligero de tipo SkillBank (10,82 MB) desarrollado por MubitLabs para el modelo base ideogram-ai/Ideogram-4.6-dev, un modelo de difusion de edicion de imagen. El adaptador ensena al modelo base un producto industrial completamente nuevo (KESTREL-9, un disenador de cafe en forma de cubo octagonal) a partir de solo 12 imagenes de referencia, mediante una tecnica que el autor denomina programacion en el espacio de pesos (weight-space programming) compilada con la herramienta Mubit.
 
-Técnicamente replica exactamente la configuración de un LoRA Rank-16 de control (rank 16, alpha 32.0, capas 14-33, feed_forward.w2, 5.406.720 parámetros entrenables, 240 pasos, learning rate 3e-4) pero con una restricción de nullspace que bloquea el 98,17 % de la varianza del subespacio de preservación, con una fuga media de 6,2e-7. El resultado es una fidelidad de marca alta (CLIP-I de 0,74532 frente a 0,63295 del base) manteniendo la precisión de edición multietapa y el renderizado tipográfico del modelo original.
+El problema que aborda es el drift catastrofico que provoca el fine-tuning con LoRA estandar: al aprender un concepto nuevo, el modelo pierde precision en tareas que ya dominaba, como la edicion multi-paso o el renderizado tipografico. El adaptador de Mubit se presenta como una alternativa a LoRA que preserva las capacidades frontier del modelo base (edicion secuencial y tipografia) mientras incorpora la identidad visual de marca.
 
-Es relevante porque demuestra una alternativa práctica a LoRA para personalización de marcas en modelos de difusión de gama alta: permite inyectar identidad visual concreta sin degradar las capacidades de edición secuencial ni la tipografía, algo crítico en flujos de producción de diseño gráfico y marketing. El adaptador se publica bajo Apache-2.0, aunque el modelo base requiere la licencia no comercial de Ideogram.
+El repositorio publica unicamente el archivo del adaptador (brandvault_skillbank.safetensors) bajo licencia Apache-2.0, junto con hojas de contacto de evaluacion y metricas JSON. No redistribuye ningun peso del modelo base, que debe descargarse por separado desde Hugging Face bajo la licencia no comercial de Ideogram 4.6.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador SkillBank con proyección de nullspace sobre DiT flow-matching (Ideogram 4.6-dev) |
-| Parámetros totales | 5.406.720 parámetros entrenables en el adaptador |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (adaptador); modelo base bajo Ideogram 4.6 Non-Commercial License |
-| Formato de pesos | safetensors (`brandvault_skillbank.safetensors`, 10,82 MB) |
-| Módulo objetivo | `layers.14..33.feed_forward.w2` (12288 → 4608) |
-| Rank / Alpha / Scale | 16 / 32.0 / 2.0 |
-| Pasos de entrenamiento | 240 |
-| Learning rate | 3e-4 |
-| Subespacio de preservación | 48 ejemplos (24 edición de retrato + 24 tipografía), 75.624 tokens/capa, 98,17 % varianza bloqueada |
-| Fuga media de nullspace | 6,2e-7 |
-| Librería | diffusers |
-| Pipeline | image-to-image |
+| Arquitectura | Adaptador de espacio de pesos (SkillBank) sobre un modelo de difusion flow-matching (DiT) |
+| Parametros totales | No disponible (adaptador de 10,82 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (la model card no especifica idiomas; el modelo base es multimodal texto-imagen) |
+| Licencia | Apache-2.0 (solo el adaptador); el modelo base requiere licencia no comercial de Ideogram 4.6 |
+| Formato de pesos | safetensors (brandvault_skillbank.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Ideogram 4.6-dev, un modelo de difusión basado en transformer (DiT) con flow matching que soporta edición de imágenes multietapa y renderizado tipográfico de alta precisión. El SkillBank de Mubit no modifica la arquitectura del base: inyecta actualizaciones de bajo rango en las capas feed_forward.w2 de los bloques 14 a 33, replicando la geometría de un LoRA Rank-16 convencional para que la comparación sea directa y controlada.
+El adaptador opera sobre Ideogram-4.6-dev, un modelo de difusion con arquitectura DiT (Diffusion Transformer) y formulacion flow-matching, orientado a edicion de imagen image-to-image con soporte de tipografia de alta fidelidad. El adaptador en si no es un LoRA clasico: se describe como un SkillBank compilado mediante programacion en el espacio de pesos, una tecnica propietaria de Mubit que modifica los pesos del modelo base de forma estructurada para incorporar un concepto nuevo sin degradar el resto de capacidades.
 
-La innovación clave es la proyección de nullspace. Antes del entrenamiento se calcula un subespacio de preservación a partir de 48 ejemplos (24 de edición de retrato y 24 de tipografía), que ocupa 75.624 tokens por capa. Las actualizaciones de los pesos se restringen al complemento ortogonal de ese subespacio, bloqueando el 98,17 % de la varianza (3.898,8 dimensiones bloqueadas frente a 8.389,1 libres). El entrenamiento usa 12 imágenes de referencia del producto KESTREL-9, 240 pasos y un learning rate de 3e-4, con una pérdida final media (últimas 20 iteraciones) de 0,62133 frente a 0,61064 del LoRA estándar, y una magnitud relativa de actualización ‖ΔW‖/‖W‖ de 0,01795. La fuga media de nullspace de 6,2e-7 confirma que las actualizaciones respetan la restricción de forma casi exacta.
+El entrenamiento se realizo con 12 imagenes de referencia del producto KESTREL-9 (cubo de espresso de ceramica octagonal en negro obsidiana mate, con emblema triangular de laton cepillado y palanca bermellon-naranja). El trigger definido es "KESTRELNINE espresso cube". La evaluacion se hizo a 1024x1024 con el sampler V4_6_TURBO_12 (12 pasos, sin CFG, con --no-magic-prompt) y semillas identicas por fila. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO (no aplica directamente a un adaptador de difusion).
 
 ## Capacidades
 
-- Generación y edición de imágenes de producto con identidad de marca concreta mediante el trigger "KESTRELNINE espresso cube".
-- Edición secuencial multietapa (por ejemplo, cadena lipstick → earrings → coat_color → sunglasses → lighting → background) preservando la coherencia fuera de la región editada.
-- Renderizado tipográfico de alta fidelidad, incluyendo carteles con texto como "READ BETWEEN THE LINES" o "YUZU FM".
-- Preservación de layout y lettering en imágenes no relacionadas con el producto entrenado.
-- Inferencia image-to-image compatible con la librería diffusers.
-- Compatibilidad con el modo de edición raw DiT y con el mecanismo opcional snapback del modelo base.
-- No se documentan capacidades de tool calling, agentes, razonamiento multimodal ni audio, al tratarse de un adaptador de imagen.
+- Edicion de imagen image-to-image sobre el modelo base Ideogram-4.6-dev.
+- Aprendizaje e incorporacion de una identidad de marca o producto concreto (KESTREL-9) a partir de pocas referencias.
+- Preservacion de la precision de edicion multi-paso del modelo base (cadenas secuenciales de hasta 6 ediciones: labios, pendientes, color de abrigo, gafas de sol, iluminacion, fondo).
+- Renderizado tipografico fiel: mantiene la legibilidad y el layout de posters con texto no visto durante el entrenamiento.
+- Reduccion del drift fuera de la region editada (metricas LPIPS, SSIM y PSNR sobre la zona exterior al edit).
+- Compatibilidad con el pipeline diffusers y con la libreria Mubit.
+- No se documentan capacidades de tool calling, agentes, audio ni thinking mode (no aplica a este tipo de modelo).
 
 ## Casos de uso
 
-- Creación de material de marketing de producto: el adaptador genera el producto KESTREL-9 en escenas nuevas con alta fidelidad de referencia (CLIP-I 0,74532), adecuado para catálogos y campañas sin sesión de fotografía física.
-- Edición de retratos en flujos de estudio: la cadena de seis ediciones secuenciales mantiene el drift fuera de la región editada en 0,01439 LPIPS, lo que permite retoques iterativos sin degradar el resto de la imagen.
-- Diseño de carteles y packaging con tipografía: la preservación tipográfica (SSIM 0,93247, LPIPS 0,08249) permite integrar el producto en piezas gráficas con texto sin que el adaptador corrompa el lettering.
-- Sustitución de LoRA en pipelines de personalización de marca: al compartir rank, alpha y capas con un LoRA Rank-16, puede intercambiarse en infraestructuras existentes basadas en diffusers sin reconfigurar el pipeline.
-- Prototipado rápido de variantes de producto: con 12 imágenes de referencia y 240 pasos de entrenamiento se obtiene un adaptador ligero de 10,82 MB, útil para explorar identidades visuales antes de invertir en un modelo dedicado.
-- Producción editorial con consistencia de personaje y producto: la combinación de edición multietapa estable y fidelidad de marca permite generar secuencias de viñetas o ilustraciones manteniendo coherencia entre pasos.
-- Evaluación interna de técnicas de regularización: sirve como referencia reproducible para comparar proyección de nullspace frente a LoRA estándar en tareas de preservación de capacidades.
+- Creacion de contenido de marca: generar variaciones de un producto industrial (KESTREL-9) en escenas no vistas manteniendo la identidad visual (CLIP-I medio de 0,745 sobre 10 escenas), util para catalogos y campanas.
+- Edicion secuencial de retratos en produccion: aplicar cadenas de 6 ediciones (maquillaje, accesorios, vestuario, iluminacion, fondo) sin degradar el resto de la imagen, gracias a la reduccion de drift de 2,4x-3,4x frente a LoRA estandar.
+- Diseno de posters y material tipografico: preservar layouts y lettering en posters no vistos (SSIM 0,932 frente a 0,727 de LoRA estandar), adecuado para equipos de diseno grafico.
+- Prototipado rapido de packaging: incorporar un nuevo producto con solo 12 imagenes de referencia y generar mockups en contextos variados.
+- Sustitucion de LoRA en pipelines existentes de diffusers: el adaptador se integra como alternativa con menor footprint (10,82 MB) y menor degradacion de capacidades.
+- Evaluacion comparativa de tecnicas de adaptacion: el repositorio incluye metricas y hojas de contacto que permiten reproducir la comparacion Base vs LoRA vs SkillBank.
+- Flujos de edicion con snapback: cuando se activa snapback=True, el drift exterior baja a LPIPS 0,00558 (3,37x menos que LoRA), util para ediciones conservadoras de alta fidelidad.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de marca en escenas no vistas (N=10):
+Benchmark 1: fidelidad de producto de marca no visto (N=10 escenas no vistas).
 
-| Modelo | Ref CLIP-I medio ↑ | Ref CLIP-I máximo ↑ | CLIP-T descripción de marca ↑ |
+| Modelo | Ref CLIP-I medio | Ref CLIP-I maximo | Brand Desc CLIP-T |
 |---|---:|---:|---:|
 | Base Ideogram-4.6-dev | 0,63295 | 0,67564 | 0,17992 |
-| LoRA Rank-16 estándar | 0,76339 | 0,80743 | 0,22577 |
-| Mubit Nullspace SkillBank | 0,74532 | 0,78678 | 0,21173 |
+| LoRA estandar | 0,76339 | 0,80743 | 0,22577 |
+| Mubit SkillBank | 0,74532 | 0,78678 | 0,21173 |
 
-Drift en edición secuencial de retrato de 6 pasos (raw DiT, snapback=False):
+Benchmark 2: drift en edicion secuencial de retrato de 6 pasos (frente al base).
 
-| Métrica | LoRA Rank-16 | Mubit SkillBank | Mejora |
+| Modo / metrica | LoRA estandar | Mubit SkillBank | Mejora |
 |---|---:|---:|---:|
-| SSIM medio fuera de edición (pasos 1-6) ↑ | 0,95916 | 0,98536 | +0,02620 |
-| PSNR medio fuera de edición (pasos 1-6) ↑ | 35,802 dB | 41,737 dB | +5,935 dB |
-| LPIPS medio fuera de edición (pasos 1-6) ↓ | 0,03461 | 0,01439 | 2,41× menos drift |
-| SSIM / LPIPS fuera de edición en paso 6 | 0,86743 / 0,11632 | 0,95520 / 0,05459 | 2,13× menos drift |
-| SSIM / LPIPS imagen completa | 0,93523 / 0,05593 | 0,97569 / 0,02770 | 2,02× menos drift |
+| Raw DiT (snapback=False) - SSIM exterior medio (pasos 1-6) | 0,95916 | 0,98536 | +0,02620 |
+| Raw DiT (snapback=False) - PSNR exterior medio | 35,802 dB | 41,737 dB | +5,935 dB |
+| Raw DiT (snapback=False) - LPIPS exterior medio | 0,03461 | 0,01439 | 2,41x menos drift |
+| Raw DiT (snapback=False) - paso 6 SSIM / LPIPS exterior | 0,86743 / 0,11632 | 0,95520 / 0,05459 | 2,13x menos drift |
+| Raw DiT (snapback=False) - SSIM / LPIPS imagen completa | 0,93523 / 0,05593 | 0,97569 / 0,02770 | 2,02x menos drift |
+| Con snapback (snapback=True) - SSIM exterior medio | 0,97913 | 0,99331 | +0,01418 |
+| Con snapback (snapback=True) - PSNR exterior medio | 47,251 dB | 52,479 dB | +5,228 dB |
+| Con snapback (snapback=True) - LPIPS exterior medio | 0,01880 | 0,00558 | 3,37x menos drift |
+| Con snapback (snapback=True) - paso 6 SSIM / LPIPS exterior | 0,92030 / 0,07155 | 0,97466 / 0,02574 | 2,78x menos drift |
+| Con snapback (snapback=True) - SSIM / LPIPS imagen completa | 0,95888 / 0,03786 | 0,98662 / 0,01278 | 2,96x menos drift |
 
-Preservación tipográfica en 8 carteles no vistos:
+Benchmark 3: preservacion de posters tipograficos no vistos (N=8).
 
-| Modelo | SSIM ↑ | LPIPS ↓ | CLIP-I ↑ |
-|---|---:|---:|---:|
-| LoRA Rank-16 estándar | 0,72748 | 0,50449 | no disponible |
-| Mubit Nullspace SkillBank | 0,93247 | 0,08249 | 0,98218 |
+| Texto del poster | SSIM LoRA est. | SSIM Mubit | LPIPS LoRA est. | LPIPS Mubit | Reduccion de drift LPIPS |
+|---|---:|---:|---:|---:|---:|
+| LUNAR EXPRESS | 0,76408 | 0,94245 | 0,40429 | 0,03754 | 10,8x |
+| READ BETWEEN THE LINES | 0,69538 | 0,89173 | 0,60573 | 0,10883 | 5,6x |
+| YUZU FM (segun texto de la model card) | no disponible | no disponible | no disponible | no disponible | 14,2x |
+
+Los datos de la fila YUZU FM no aparecen completos en la informacion proporcionada; la model card solo indica una reduccion de drift de 14,2x para ese poster. Los datos completos por item estan en results/exp_i2_brand_vault.json.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 10,82 MB, pero la inferencia requiere cargar el modelo base Ideogram-4.6-dev completo; los requisitos de VRAM vienen determinados por el base, no por el adaptador.
-- No se especifican en la información disponible los requisitos de VRAM del modelo base; para un DiT de generación de imágenes a 1024×1024 se recomienda consultar la model card de Ideogram-4.6-dev.
-- Las evaluaciones se realizaron a 1024×1024 con el sampler V4_6_TURBO_12, 12 pasos, CFG-free y la opción `--no-magic-prompt`.
-- Opciones de despliegue: librería diffusers (pipeline image-to-image), requisito declarado en la model card.
-- No se publican datos de latencia ni throughput en la información disponible.
-- No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI, que no aplican a pipelines de difusión de imagen.
+- VRAM estimada: no disponible en la informacion proporcionada; depende enteramente del modelo base Ideogram-4.6-dev (no se especifica su tamano ni requisitos).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: pipeline diffusers (image-to-image); libreria Mubit para cargar el SkillBank; sampler V4_6_TURBO_12 con 12 pasos y sin CFG en la evaluacion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros entrenables | Contexto / resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mubit-Ideogram-4.6-BrandVault-ZeroDrift | SkillBank con nullspace sobre DiT | 5.406.720 | 1024×1024 evaluado | Apache-2.0 (adaptador) | Hugging Face |
-| LoRA Rank-16 estándar (control) | LoRA sobre DiT | 5.406.720 | 1024×1024 evaluado | según autor | configuración de referencia en la model card |
-| Ideogram-4.6-dev (base) | DiT flow-matching | no disponible | no disponible | Non-Commercial | Hugging Face |
+| Modelo | Tipo | Tamano | Contexto | Fidelidad de marca (CLIP-I) | Drift tipografico (LPIPS) | Licencia |
+|---|---|---:|---|---:|---:|---|
+| Mubit-Ideogram-4.6-BrandVault-ZeroDrift | Adaptador SkillBank | 10,82 MB | No aplica | 0,74532 | 0,08249 | Apache-2.0 (adaptador) |
+| LoRA estandar (control) | Adaptador LoRA | No disponible | No aplica | 0,76339 | 0,50449 | No disponible |
+| Ideogram-4.6-dev (base, sin adaptador) | Modelo de difusion DiT | No disponible | No aplica | 0,63295 | No disponible | No comercial |
 
-Frente al LoRA estándar, el SkillBank sacrifica una pequeña parte de fidelidad de marca (CLIP-I 0,74532 frente a 0,76339) a cambio de reducir el drift de edición entre 2,4× y 3,4× y de preservar la tipografía con SSIM 0,93247 frente a 0,72748. Frente al base, mejora la fidelidad de marca y mantiene las capacidades de edición y tipografía.
+No se dispone de datos de otros adaptadores de marca comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado para un único producto ficticio (KESTREL-9) con un trigger específico; no generaliza a otras marcas sin reentrenamiento.
-- El modelo base Ideogram-4.6-dev se distribuye bajo licencia no comercial; el uso comercial del adaptador requiere verificar los términos de dicha licencia, ya que Apache-2.0 solo cubre el archivo del adaptador.
-- No se redistribuyen pesos del base: es obligatorio descargar Ideogram-4.6-dev por separado.
-- No hay información sobre sesgos, alucinación visual o comportamiento en idiomas distintos del inglés.
-- Los benchmarks se limitan a N=10 escenas no vistas y 8 carteles tipográficos; la significación estadística es limitada.
-- La preservación se ha validado sobre un subespacio de 48 ejemplos concretos; otros dominios de edición podrían presentar drift no medido.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de la comunidad.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar despliegues en producción.
+- El adaptador esta entrenado para un unico producto (KESTREL-9) y su trigger especifico ("KESTRELNINE espresso cube"); no es un adaptador generico.
+- No se redistribuyen pesos del modelo base: es obligatorio descargar ideogram-ai/Ideogram-4.6-dev por separado y aceptar su licencia no comercial. El uso comercial del conjunto base + adaptador queda restringido por dicha licencia, aunque el adaptador sea Apache-2.0.
+- Riesgo de alucinacion visual y de deriva en escenas muy alejadas de las 12 referencias; la fidelidad de marca medida (CLIP-I 0,745) es inferior a la de un LoRA sin restricciones (0,763), por lo que hay un compromiso entre fidelidad y preservacion de capacidades.
+- La evaluacion se limita a N=10 escenas de marca, 6 pasos de edicion y 8 posters; el tamano muestral es reducido.
+- No se documentan sesgos demograficos ni de otro tipo; al ser un modelo de imagen, puede heredar sesgos del base Ideogram-4.6-dev.
+- No hay informacion sobre cuantizacion, latencia ni requisitos de hardware; el despliegue depende de las capacidades del modelo base.
+- El repositorio tiene 49 descargas y 1 like en el momento de la consulta, lo que indica validacion externa limitada.
+- La fecha de creacion (2026-12-10) y actualizacion (2026-12-12) figuran en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MubitLabs/Mubit-Ideogram-4.6-BrandVault-ZeroDrift
+- Hugging Face del adaptador: https://huggingface.co/MubitLabs/Mubit-Ideogram-4.6-BrandVault-ZeroDrift
 - Modelo base: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev
 - Licencia del modelo base: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL
-- Resultados completos: `results/exp_i2_brand_vault.json` (en el repositorio)
-- Comparativa visual de marca: `assets/exp_i2_brand_vs_lora_grid.png`
-- Comparativa de drift en retrato: `assets/exp_i2_multistep_portrait_grid.png`
-- Comparativa tipográfica: `assets/exp_i2_typography_grid.png`
+- Herramienta Mubit: https://beta.mubit.ai
+- Metricas completas: results/exp_i2_brand_vault.json (dentro del repositorio)
+- Hojas de contacto de evaluacion: assets/exp_i2_brand_vs_lora_grid.png, assets/exp_i2_multistep_portrait_grid.png, assets/exp_i2_typography_grid.png (dentro del repositorio)

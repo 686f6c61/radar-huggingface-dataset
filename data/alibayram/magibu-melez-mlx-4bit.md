@@ -2,55 +2,56 @@
 
 ## Resumen
 
-Magibu-melez-mlx-4bit es una cuantizacion en 4 bits del modelo multimodal alibayram/magibu-melez, publicada por el propio autor (alibayram) en formato MLX para su ejecucion en hardware Apple Silicon. El modelo base es un sistema image-text-to-text de arquitectura hibrida que combina capas transformer con mamba/mamba-3, segun indican los tags del repositorio, y cuenta con aproximadamente 34.290 millones de parametros en total. Esta orientado a conversacion multimodal con soporte de turco e ingles.
+Magibu-melez MLX 4-bit es una cuantización en 4 bits del modelo multimodal alibayram/magibu-melez, publicada por el mismo autor (alibayram) en formato MLX para su ejecución en Apple Silicon. El modelo base es un transformer híbrido de tipo Mamba-3 (arquitectura de espacio de estados) combinado con componentes de atención, diseñado para tareas de image-text-to-text y conversación, con soporte para turco e inglés. Con aproximadamente 34.290 millones de parámetros totales, se posiciona en la gama de modelos de tamaño medio-grande, aunque la cuantización a 4 bits reduce el peso del repositorio a unos 20,1 GB.
 
-La relevancia de esta publicacion es doble: por un lado, ofrece una via de despliegue local en Mac para un modelo de 34B multimillonario en parametros, algo que sin cuantizacion resultaria inviable en memoria unificada de consumo; por otro, la combinacion de atencion y capas de estado (mamba) es una linea arquitectonica emergente que busca reducir el coste computacional en contextos largos frente a transformers puros. El repositorio es de acceso restringido (gated) y requiere aceptar condiciones en Hugging Face.
+La relevancia de esta ficha radica en su doble particularidad: por un lado, emplea una arquitectura híbrida Mamba-3 poco habitual en el ecosistema abierto, que promete eficiencia en contextos largos frente a los transformers densos tradicionales; por otro, está empaquetado específicamente para MLX, el framework de Apple, lo que lo hace directamente ejecutable en Macs con chip M-series sin necesidad de conversión. El acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-No se dispone de informacion publica sobre el dataset de entrenamiento, el proceso de alineacion ni resultados de benchmarks de este modelo o de su version cuantizada. La ficha se limita, por tanto, a los datos verificables del repositorio y a las implicaciones tecnicas de la cuantizacion MLX de 4 bits.
+La información pública disponible es limitada: no se han publicado detalles sobre el dataset de entrenamiento, el número de tokens, ni resultados de benchmarks en la información proporcionada. Esta ficha refleja exclusivamente los datos verificables del repositorio y de la model card, marcando como "no disponible" todo aquello que no se ha podido confirmar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida transformer + mamba / mamba-3 (tags: hybrid, mamba, mamba-3) |
-| Parametros totales | 34.294.245.932 (~34,3B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer híbrido con Mamba-3 (state space model) y atención; etiquetado como "hybrid", "mamba", "mamba-3" |
+| Parametros totales | 34.294.245.932 (≈34,3 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX) |
-| Idiomas soportados | Turco (tr), ingles (en) |
+| Tipos de cuantizacion | 4-bit (MLX); el modelo base admite otras cuantizaciones no especificadas |
+| Idiomas soportados | Turco (tr), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX), libreria mlx |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (MLX), 4-bit |
+| Libreria | MLX (mlx-vlm) |
+| Tamano del repositorio | 20,1 GB |
+| Modalidad | Multimodal image-text-to-text, conversacional |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
 | Modelo base | alibayram/magibu-melez |
-| Tamano del repositorio | 39,1 GB |
-| Acceso | Restringido (gated) |
-| Fecha de publicacion | 2026-12-09 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es hibrida: combina bloques de atencion propios de un transformer con capas de espacio de estados del linaje mamba y mamba-3, segun los tags del repositorio. Este diseno busca mantener la calidad de modelado del transformer mientras reduce el coste de atencion en secuencias largas, ya que las capas de estado procesan el contexto con coste lineal en lugar de cuadratico. El modelo es multimodal (image-text-to-text), por lo que incorpora un codificador visual y un proyector hacia el espacio de tokens del modelo de lenguaje; los detalles concretos del vision encoder no estan disponibles en la informacion proporcionada.
+El modelo base emplea una arquitectura híbrida que combina capas de espacio de estados Mamba-3 con mecanismos de atención, según indican las etiquetas del repositorio ("mamba", "mamba-3", "hybrid"). Este diseño busca combinar la eficiencia computacional y de memoria de los SSM en secuencias largas con la capacidad de modelado selectivo de la atención. La variante aquí descrita es una cuantización a 4 bits realizada con MLX, orientada a inferencia en hardware Apple Silicon a través de la librería mlx-vlm, que añade capacidades de visión y procesamiento image-text-to-text sobre el modelo de lenguaje.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones de decodificacion (decodificacion especulativa, atencion lineal explicita, etc.). La version aqui descrita es una cuantizacion post-entrenamiento a 4 bits realizada con MLX, que reduce el peso del modelo base hasta los 39,1 GB del repositorio; la perdida de calidad respecto al modelo en precision completa no esta documentada.
+No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste por instrucciones. Tampoco se detallan innovaciones específicas de decodificación (como decodificación especulativa) ni la longitud de contexto nativa. Todos estos datos deben considerarse "no disponibles" a partir de la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en turco e ingles.
-- Comprension de imagenes y texto combinados (pipeline image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y dialogo sobre contenido grafico.
-- Razonamiento sobre contexto largo potencial, gracias a la componente mamba de la arquitectura hibrida (sin cifras de contexto publicadas).
-- Capacidades multilingues limitadas a turco e ingles segun los metadatos.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Modo thinking explicito, vision, audio u otras capacidades especiales: no disponible en la informacion (la vision esta implicita en el pipeline multimodal).
+- Generación de texto conversacional multi-turno en turco e inglés.
+- Procesamiento multimodal image-text-to-text: acepta imágenes y texto como entrada y genera respuestas textuales (pipeline declarado en Hugging Face).
+- Razonamiento y respuesta a instrucciones en el marco de un modelo conversacional.
+- Capacidades multilingües limitadas a turco e inglés según las etiquetas del repositorio.
+- Ejecución nativa en Apple Silicon mediante MLX y mlx-vlm, con pesos ya cuantizados a 4 bits.
+- Soporte de tool calling / function calling: no disponible (no se documenta en la información proporcionada).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Modo thinking explícito, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en turco: el modelo puede mantener dialogos multi-turno combinando texto e imagenes, adecuado para productos dirigidos al mercado turco donde escasean los modelos abiertos con soporte nativo de ese idioma.
-- Descripcion y etiquetado de imagenes en pipelines de datos: integrable en flujos que requieran generar metadatos textuales de imagenes en turco o ingles, aprovechando el pipeline image-text-to-text.
-- Prototipado local en Apple Silicon: al estar en formato MLX 4-bit, permite experimentar con un modelo de 34B en Macs con memoria unificada alta sin depender de GPUs dedicadas ni de servicios en la nube.
-- Investigacion sobre arquitecturas hibridas: sirve como banco de pruebas para estudiar el comportamiento de capas mamba combinadas con atencion en tareas multimodales y de lenguaje.
-- Atencion al cliente con soporte visual: escenarios donde el usuario envia capturas o fotos y el modelo debe interpretarlas y responder en turco o ingles dentro de una conversacion.
-- Evaluacion comparativa de cuantizacion: util para medir la degradacion de un modelo multimodal de 34B al pasar a 4 bits en MLX frente a otras precisiones, en tareas de descripcion visual y dialogo.
-- Generacion de contenido bilingue turco-ingles: redaccion y traduccion asistida entre ambos idiomas en contextos donde se requiere ademas interpretar material grafico.
+- Asistente conversacional local en Mac: al estar empaquetado en MLX 4-bit, puede ejecutarse en un Mac con chip M-series para mantener conversaciones multi-turno sin conexión, aprovechando la eficiencia de la arquitectura híbrida Mamba-3.
+- Descripción y análisis de imágenes en turco: el pipeline image-text-to-text permite generar descripciones, responder preguntas sobre imágenes o extraer información visual, con salida en turco o inglés.
+- Prototipado de aplicaciones multimodales en Apple Silicon: investigadores que desarrollan con MLX pueden integrar el modelo en cuadernos o scripts sin convertir pesos, acelerando la experimentación.
+- Traducción y asistencia bilingüe turco-inglés: el soporte declarado para ambos idiomas lo hace adecuado para tareas de traducción asistida o atención al cliente en entornos turco-parlantes.
+- Procesamiento de documentos con imagen y texto: al aceptar entradas visuales y textuales, puede emplearse para resumir o extraer datos de capturas, formularios o figuras en flujos locales.
+- Evaluación comparativa de arquitecturas SSM híbridas: sirve como banco de pruebas para estudiar el comportamiento de Mamba-3 frente a transformers densos en tareas de razonamiento y visión, dado su carácter poco común en el ecosistema abierto.
+- Inferencia en entornos con recursos limitados: la cuantización 4-bit reduce el peso a ~20 GB, permitiendo desplegar un modelo de 34B en hardware de consumo Apple con memoria unificada suficiente.
 
 ## Benchmarks y rendimiento
 
@@ -58,36 +59,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio pesa 39,1 GB en 4 bits, por lo que se necesita al menos ~40 GB de memoria unificada para cargar los pesos, mas overhead de activaciones y del codificador visual; en la practica, se recomienda un Mac con 48-64 GB de memoria unificada o superior.
-- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (series M1/M2/M3/M4, especialmente variantes Pro, Max y Ultra). No es un formato pensado para CUDA; para GPU NVIDIA habria que recurrir a otra cuantizacion del modelo base.
-- Cabe en GPU de consumo: en el ecosistema Apple, si, en equipos con memoria unificada de 64 GB o mas (Mac Studio, MacBook Pro Max/Ultra). En GPUs de consumo tipo RTX 4090 (24 GB) no cabe en 4 bits tal cual.
-- Opciones de despliegue: libreria MLX y mlx-vlm (segun tags), con utilidades de generacion propias del ecosistema Apple. No se indica soporte de vLLM, llama.cpp, Ollama o TGI para esta version.
+- VRAM/memoria estimada: el repositorio pesa 20,1 GB en 4-bit; se recomienda al menos 24 GB de memoria unificada para cargar el modelo con margen para el contexto y las activaciones.
+- GPU recomendadas: hardware Apple Silicon (M1/M2/M3/M4 Pro, Max o Ultra) con memoria unificada de 24 GB o superior. No está pensado para GPUs NVIDIA/AMD, ya que el formato es MLX.
+- ¿Cabe en GPU de consumo? Sí, en Macs con chip M-series y 24 GB o más de memoria unificada; no en GPUs de consumo convencionales por incompatibilidad de formato.
+- Opciones de despliegue: librería MLX y mlx-vlm (formato nativo). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato/despliegue |
-|---|---|---|---|---|---|
-| magibu-melez-mlx-4bit | ~34,3B | no disponible | Imagen+texto | Apache 2.0 | MLX 4-bit, Apple Silicon |
-| magibu-melez (base) | ~34,3B | no disponible | Imagen+texto | Apache 2.0 | Pesos completos (precision no indicada) |
-| Alternativas multimodales abiertas de ~30B | no disponible | no disponible | Imagen+texto | variable | variable |
+No se dispone de datos de rendimiento ni de especificaciones completas de modelos comparables en la información proporcionada. A continuación se ofrece una comparación estructural limitada a los datos verificables:
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa queda como no disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| alibayram/magibu-melez-mlx-4bit | 34,3B | no disponible | Apache 2.0 | MLX 4-bit | Híbrido Mamba-3, multimodal, tr/en |
+| alibayram/magibu-melez (base) | 34,3B | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se han identificado comparables verificables en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Idiomas limitados a turco e ingles; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Cuantizacion 4-bit: existe degradacion esperada frente al modelo base en tareas de razonamiento fino, matematicas y comprension visual detallada; no hay evaluacion publicada de esa perdida.
-- Riesgo de alucinacion inherente a los modelos generativos, agravado en tareas visuales donde el modelo puede describir elementos inexistentes.
-- Sin datos publicados sobre sesgos, dataset de entrenamiento ni procesos de alineacion, lo que dificulta evaluar riesgos de contenido.
-- Ausencia de benchmarks: no es posible validar afirmaciones de calidad frente a alternativas.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de un despliegue en produccion.
-- Formato MLX exclusivo para Apple Silicon: no es portable directamente a CUDA o ROCm sin reconvertir el modelo base.
-- Contexto maximo no documentado: no debe asumirse una ventana larga sin verificacion empirica.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Idiomas limitados: solo turco e inglés declarados; el rendimiento en otros idiomas no está garantizado.
+- Sin datos de benchmarks: no hay evidencia pública de rendimiento en MMLU, HumanEval, GSM8K u otras pruebas, lo que dificulta evaluar su calidad frente a alternativas.
+- Riesgo de alucinación: como todo modelo generativo, puede producir información incorrecta o inventada, especialmente en tareas de razonamiento o visión.
+- Sesgos: no se documentan sesgos conocidos, pero al no publicarse detalles del dataset de entrenamiento no es posible evaluar su composición ni sus sesgos potenciales.
+- Formato específico: los pesos MLX 4-bit no son directamente utilizables en GPUs NVIDIA/AMD ni en frameworks como vLLM o llama.cpp sin conversión.
+- Contexto desconocido: se desconoce la longitud máxima de contexto, lo que limita la planificación de despliegues con documentos largos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones adicionales del acceso gated y los términos del modelo base.
+- Cuantización 4-bit: puede degradar la precisión respecto al modelo base en tareas sensibles, sin que se hayan publicado métricas comparativas.
 
 ## Enlaces
 
 - Hugging Face (modelo cuantizado): https://huggingface.co/alibayram/magibu-melez-mlx-4bit
 - Modelo base: https://huggingface.co/alibayram/magibu-melez
-- Perfil del autor: https://huggingface.co/alibayram
+- Librería MLX: https://github.com/ml-explore/mlx
+- mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Paper, blog, repositorio o demo adicionales: no disponible en la información proporcionada.

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Crouton Alpha es un modelo de lenguaje de acceso anticipado distribuido por Stealth Models bajo el identificador `stealth-model/crouton-alpha` en Hugging Face. Se trata de un modelo "stealth" o anónimo: el desarrollador real no se ha revelado públicamente, aunque la model card apunta a Meta como creador probable basándose en similitudes de comportamiento con su familia de modelos Muse. El repositorio de Hugging Face no contiene pesos (tamano de 0,0 GB); es únicamente una ficha informativa que documenta un preview alojado accesible a través de OpenRouter y OpenCode.
+Crouton Alpha es el nombre en clave de un modelo que estuvo disponible de forma anonima en OpenRouter y OpenCode entre el 3 y el 9 de noviembre de 2026. Segun la investigacion publicada por Stealth Models, el 10 de noviembre de 2026 Meta confirmo que Crouton Alpha era una version temprana de Muse Ember, el modelo mas pequeno de su nueva familia de modelos Muse. Por tanto, no se trata de un modelo abierto: Meta lo sirve exclusivamente como API de pago y no publica pesos.
 
-El modelo se posiciona para tareas de codigo escalable, flujos agénticos y procesamiento multimodal de alto volumen, concretamente para ejecutar sub-tareas acotadas, uso de herramientas y análisis de documentos. Según la información disponible, soporta entrada de texto, imágenes, audio, vídeo y ficheros, con una ventana de contexto de 1.048.576 tokens y capacidad de tool calling. La model card menciona además seis niveles de razonamiento configurables, un dato que solo comparte con los modelos Muse Wonder y Muse Spark 1.3 de Meta entre los 454 modelos listados en OpenRouter.
+La relevancia de la ficha es principalmente documental. El repositorio de Hugging Face no contiene pesos (tamano de 0.0 GB) y funciona como archivo del caso de identificacion publicado por Stealth Models, con los resultados de su benchmark propietario StealthMark 1.8.10. Las capacidades descritas (contexto de 1.048.576 tokens, entrada multimodal de texto, imagenes, audio, video y ficheros, y tool calling) corresponden al modelo servido por API, no a artefactos descargables.
 
-La relevancia actual del modelo radica en su carácter de preview gratuito y en las incógnitas sobre su identidad y arquitectura, que Stealth Models documenta como un ejercicio de investigación. No se han publicado especificaciones técnicas formales (arquitectura, número de parámetros, datos de entrenamiento) ni pesos descargables.
+No se dispone de informacion publica sobre arquitectura, numero de parametros, composicion del dataset de entrenamiento ni proceso de alineacion. Cualquier evaluacion en produccion debe hacerse contra la API de Muse Ember, no contra este repositorio.
 
 ## Especificaciones tecnicas
 
@@ -16,59 +16,45 @@ La relevancia actual del modelo radica en su carácter de preview gratuito y en 
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | no disponible (solo preview alojado, sin pesos publicados) |
+| Tipos de cuantizacion | no disponible (modelo cerrado, sin pesos publicados) |
 | Idiomas soportados | no disponible |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | no disponible (no se distribuyen pesos; el repositorio tiene 0,0 GB) |
-
-Datos adicionales documentados en la model card:
-
-| Parametro | Valor |
-|---|---|
-| Entradas admitidas | Texto, imágenes, audio, vídeo y ficheros |
-| Tool calls | Sí |
-| Niveles de razonamiento | 6 |
-| Velocidad medida por el autor | ~175 tok/s |
-| Primera aparición | 3 de noviembre de 2026 |
-| Desarrollador | Desconocido, probablemente Meta |
-| Acceso | Preview gratuito en OpenRouter y OpenCode, bloqueado en Europa |
-| Retención de prompts | El proveedor puede conservarlos; no se usan para entrenamiento |
+| Licencia | cc-by-4.0 (aplica al contenido del repositorio, no a los pesos) |
+| Formato de pesos | no disponible (sin pesos; acceso solo por API) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un mixture of experts, un modelo híbrido o cualquier otra variante, ni detalla el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens utilizados o si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas más allá de la ventana de contexto de 1.048.576 tokens y la existencia de seis niveles de razonamiento configurables.
+No se ha publicado informacion sobre la arquitectura interna. La model card menciona seis niveles de razonamiento configurables, un rasgo que Stealth Models uso como pista para atribuir el modelo a la familia Muse de Meta, pero no se detalla si se implementa mediante modos de pensamiento, presupuestos de tokens o variantes de decodificacion. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de RLHF o DPO, ni innovaciones tecnicas concretas como atencion lineal o decodificacion especulativa.
 
-La única información técnica indirecta proviene del análisis de Stealth Models, que señala que los recuentos de tokens del modelo no coinciden con ningún modelo conocido y que coincide con los modelos Muse de Meta en 2 de 24 frases analizadas, lo que sustenta la hipótesis de un origen meta. Estos datos son indicios de investigación, no especificaciones confirmadas por el desarrollador.
+Lo unico verificable es el comportamiento observado por terceros: una ventana de contexto de 1.048.576 tokens, entrada multimodal (texto, imagenes, audio, video y ficheros) y soporte de tool calls. La velocidad medida por Stealth Models en sus pruebas fue de aproximadamente 175 tokens por segundo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con seis niveles de razonamiento configurables, un rasgo que solo comparte con Muse Wonder y Muse Spark 1.3 en el catálogo de OpenRouter.
-- Procesamiento multimodal de entrada: texto, imágenes, audio, vídeo y ficheros.
-- Tool calling y function calling para integración con herramientas externas.
-- Ejecución de sub-tareas agénticas acotadas, orientado a flujos de trabajo donde un modelo de frontera planifica y Crouton Alpha ejecuta los pasos delimitados.
-- Análisis de documentos en volúmenes altos y trabajo repetitivo.
-- Codificación escalable para pipelines de desarrollo.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento con seis niveles de razonamiento seleccionables.
+- Procesamiento de entrada multimodal: imagenes, audio, video y ficheros, ademas de texto.
+- Ventana de contexto de 1.048.576 tokens, adecuada para documentos y conversaciones muy largas.
+- Soporte de tool calling / function calling.
+- Composicion de escenas visuales complejas, segun los resultados del benchmark StealthMark (60,7 en la prueba Beach).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ejecución de subagentes en pipelines agénticos: el modelo está diseñado para recibir planes de un modelo de razonamiento de frontera y ejecutar los pasos acotados (llamadas a API, consultas, transformaciones), aprovechando su soporte de tool calling y su velocidad de ~175 tok/s.
-- Análisis de documentos a gran escala: con 1.048.576 tokens de contexto y entrada de ficheros, puede procesar contratos, informes o expedientes completos en una sola pasada sin fragmentación.
-- Procesamiento de reuniones y material audiovisual: la entrada de audio y vídeo permite transcribir, resumir y extraer acciones de grabaciones, útil en herramientas de productividad.
-- Generación y revisión de código en CI/CD: su orientación a codificación escalable y tool calling permite integrarlo en pipelines para tareas repetitivas de revisión, generación de tests o corrección de errores acotados.
-- Enriquecimiento de datos multimodal: clasificación y extracción de información de imágenes, vídeo y documentos en procesos de alto volumen, donde el coste por llamada y la velocidad son críticos.
-- Automatización de atención al cliente de segundo nivel: gestión de conversaciones con contexto largo y acceso a herramientas internas (consultas de pedidos, estado de cuentas) para resolver incidencias que requieren varios pasos.
-- Prototipado rápido sin coste: al ser un preview gratuito en OpenRouter y OpenCode, permite evaluar flujos agénticos y multimodales antes de comprometerse con un proveedor de pago.
+- Analisis de documentos extensos: con 1.048.576 tokens de contexto, el modelo puede ingerir libros tecnicos, expedientes completos o bases de codigo de gran tamano en una sola llamada, evitando pipelines de troceado y recuperacion.
+- Revision de video y audio: al aceptar video y audio como entrada, es utilizable para transcripcion con analisis posterior, control de calidad de material audiovisual o generacion de resumenes de reuniones grabadas.
+- Asistentes con tool calling: el soporte de function calling permite integrarlo en agentes que consultan APIs, bases de datos o sistemas internos en varios pasos.
+- Generacion y revision de codigo asistida: puede combinarse con herramientas de ejecucion y pruebas dentro de pipelines de CI/CD, aunque la latencia y el coste de API deben validarse antes de adoptarlo.
+- Atencion al cliente automatizada: la ventana larga permite mantener historial completo de conversaciones multi-turno y documentacion de producto en el mismo contexto.
+- Analisis de imagenes y documentos escaneados: la entrada de imagenes y ficheros facilita tareas de extraccion de datos y descripcion de contenido visual, area en la que el benchmark StealthMark le otorga su mejor puntuacion relativa (Visual Intelligence 56,0).
+- Prototipado de agentes multimodales: util para equipos que necesitan evaluar rapido un modelo con audio, video y tool use antes de comprometerse con un proveedor.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados son los de StealthMark 1.8.10, la evaluación propia de Stealth Models, que no es un benchmark estándar de la industria. Se presentan a continuación tal como aparecen en la model card:
+Resultados publicados por Stealth Models con su benchmark StealthMark 1.8.10 para la version temprana probada como Crouton Alpha (no para el Muse Ember liberado):
 
-| Prueba StealthMark | Puntuación |
+| Metrica | Puntuacion |
 |---|---|
-| Puntuación global | 48,0 |
-| Inteligencia general | 43,5 |
-| Inteligencia visual | 56,0 |
+| StealthMark global | 48,0 |
+| General Intelligence | 43,5 |
+| Visual Intelligence | 56,0 |
 | Beach | 60,7 |
 | Selfie | 60,0 |
 | Latch | 59,5 |
@@ -78,46 +64,44 @@ Los únicos resultados publicados son los de StealthMark 1.8.10, la evaluación 
 | Newton's Mirror | 35,2 |
 | Foresight | 32,3 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La velocidad medida por el autor es de aproximadamente 175 tok/s en sus pruebas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La velocidad medida fue de aproximadamente 175 tokens por segundo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se han publicado pesos ni parámetros, por lo que no es posible estimar requisitos de memoria.
-- GPU recomendadas: no disponible por la misma razón.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el modelo solo está disponible como preview alojado en OpenRouter y OpenCode. La model card indica que, si finalmente se publica como modelo abierto, se distribuirán ficheros GGUF para llama.cpp, como se hizo con GLM-5.3-Flash y MiniMax M3.1 Flash.
-- Latencia y throughput: ~175 tok/s según las pruebas de Stealth Models.
+- VRAM estimada para inferencia: no disponible, al no existir pesos publicados.
+- GPU recomendadas: no aplica; el modelo solo se sirve como API de Meta.
+- Ejecucion en GPU de consumo: no es posible, no hay artefactos descargables ni cuantizaciones.
+- Opciones de despliegue: ninguna local (vLLM, llama.cpp, Ollama o TGI no son aplicables). El unico acceso es la API de Muse Ember.
+- Latencia y throughput: aproximadamente 175 tokens por segundo segun las pruebas de Stealth Models; la latencia de red dependera del proveedor.
+- Coste de API: 0,10 USD por millon de tokens de entrada y 0,50 USD por millon de tokens de salida.
 
 ## Comparativa con modelos similares
 
-La información disponible solo permite comparar con los modelos Muse de Meta, mencionados en la model card como referencia de comportamiento y de niveles de razonamiento.
+| Modelo | Desarrollador | Contexto | Acceso | Licencia | Notas |
+|---|---|---|---|---|---|
+| Crouton Alpha / Muse Ember | Meta | 1.048.576 tokens | API de pago | cerrado | Version temprana identificada el 10 de nov de 2026 |
+| Muse Wonder | Meta | no disponible | API | cerrado | Modelo mayor de la misma familia, segun la comparativa de Stealth Models |
+| Tinsel Alpha | Meta (atribuido) | no disponible | API | cerrado | Identificado como Muse Ember 1.1 |
 
-| Modelo | Desarrollador | Contexto | Niveles de razonamiento | Entradas multimodales | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Crouton Alpha | Desconocido (probablemente Meta) | 1.048.576 tokens | 6 | Texto, imágenes, audio, vídeo, ficheros | CC BY 4.0 | Preview gratuito en OpenRouter y OpenCode, bloqueado en Europa |
-| Muse Wonder | Meta (según la model card) | no disponible | 6 | no disponible | no disponible | no disponible |
-| Muse Spark 1.3 | Meta (según la model card) | no disponible | 6 | no disponible | no disponible | no disponible |
-
-No se dispone de datos de parámetros, rendimiento en benchmarks estándar ni licencia de los modelos Muse en la información proporcionada, por lo que la comparación queda limitada a los rasgos documentados.
+No se dispone de datos de rendimiento comparables con modelos de otros proveedores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Identidad y procedencia no confirmadas: el desarrollador real es desconocido; la atribución a Meta es una hipótesis de Stealth Models basada en similitudes de comportamiento, no una confirmación.
-- Sin pesos publicados: el repositorio de Hugging Face no contiene el modelo (0,0 GB), por lo que no es posible inspeccionarlo, auditarlo ni desplegarlo localmente.
-- Bloqueo geográfico: el acceso al preview está bloqueado en Europa tanto en OpenRouter como en OpenCode, lo que impide su uso en producción desde la UE.
-- Retención de datos: el proveedor puede conservar los prompts enviados, aunque según la model card no los usa para entrenamiento. Esto supone un riesgo de confidencialidad para datos sensibles.
-- Disponibilidad efímera: al tratarse de un preview no anunciado oficialmente, el servicio puede desaparecer o cambiar sin aviso.
-- Sin datos de sesgos ni alucinación: no se ha publicado información sobre sesgos conocidos, tasas de alucinación ni evaluación en idiomas distintos del inglés.
-- Idiomas no documentados: se desconoce el soporte multilingüe real y su calidad fuera del inglés.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero al no existir pesos distribuidos, la licencia se aplica únicamente al contenido de la ficha y a los materiales gráficos, no a un artefacto de modelo utilizable.
-- Benchmarks no estándar: los únicos resultados disponibles provienen de StealthMark, una evaluación propia del autor de la ficha, sin validación independiente.
+- Modelo cerrado: no hay pesos, por lo que no es posible auditoria, ajuste fino ni despliegue local.
+- El repositorio de Hugging Face no contiene artefactos del modelo; la licencia cc-by-4.0 cubre el contenido documental, no el uso del modelo.
+- Los benchmarks disponibles provienen de un unico evaluador (Stealth Models) y de una version temprana, no del Muse Ember liberado; no son directamente extrapolables.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos conocidos: no documentados.
+- Idiomas soportados: no especificados.
+- El acceso gratuito ceso el 9 de noviembre de 2026; el uso en produccion implica coste por token y dependencia de un proveedor unico.
+- Las puntuaciones mas bajas del benchmark (Foresight 32,3 y Newton's Mirror 35,2) sugieren debilidad en tareas de prediccion y razonamiento fisico, aunque la naturaleza exacta de estas pruebas no se detalla.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stealth-model/crouton-alpha
-- Página del autor: https://stealthmodels.com/
-- Comparativa con Muse Wonder: https://stealthmodels.com/compare/crouton-alpha-vs-muse-wonder?hf_crouton
-- Claves de identidad del modelo: https://stealthmodels.com/crouton-alpha?hf_crouton#identity
+- Repositorio en Hugging Face: https://huggingface.co/stealth-model/crouton-alpha
+- Pagina del caso en Stealth Models: https://stealthmodels.com/crouton-alpha
+- Resultados de benchmark: https://stealthmodels.com/benchmarks/models/crouton-alpha
+- Comparativa con Muse Wonder: https://stealthmodels.com/compare/crouton-alpha-vs-muse-wonder
+- Comparativa con Tinsel Alpha: https://stealthmodels.com/compare/crouton-alpha-vs-tinsel-alpha
 - Leaderboard StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
-- Ficha en OpenRouter: https://openrouter.ai/stealth/crouton-alpha
-- Análisis en MindStudio: https://www.mindstudio.ai/blog/crouton-alpha-stealth-model-test
+- Sitio de Stealth Models: https://stealthmodels.com/

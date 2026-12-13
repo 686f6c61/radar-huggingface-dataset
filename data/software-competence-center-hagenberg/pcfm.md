@@ -2,64 +2,102 @@
 
 ## Resumen
 
-El modelo PCFM, publicado por el Software Competence Center Hagenberg (SCCH), es un modelo de aprendizaje automático con 52.852.000 parámetros, distribuido bajo licencia Apache-2.0 y con pesos en formato safetensors. En la información pública disponible no se especifica la arquitectura, el pipeline de uso, los idiomas soportados ni la longitud de contexto, por lo que se trata de una publicación con documentación técnica mínima.
+PCFM (Probabilistic Causal Foundation Model) es un modelo fundacional para series temporales desarrollado por el Software Competence Center Hagenberg, orientado específicamente a telemetría de procesos industriales. A diferencia de los modelos fundacionales de series temporales convencionales, PCFM acepta en inferencia un grafo causal dirigido y anotado con retardos —la topología física de una planta— como prompt estructural, de modo que un enrutador espacial de tipo GNN restringe el flujo de información entre variables a las aristas del grafo y lee cada variable conductora en su retardo físico causa-efecto.
 
-A pesar de que la organización detrás del modelo, el SCCH, es un centro de investigación austriaco con actividad en sistemas inteligentes y análisis de datos, no se ha publicado ninguna model card sustancial ni documentación técnica adicional que describa el propósito, el entrenamiento o las capacidades de PCFM. Su tamaño (alrededor de 52 millones de parámetros) sugiere un modelo compacto, posiblemente orientado a tareas específicas, pero esta es una inferencia no confirmada por los datos disponibles.
+El modelo se ha preentrenado con un objetivo unificado de reconstrucción enmascarada sobre un corpus anotado topológicamente de 103.000 millones de puntos temporales distribuidos en 12,8 millones de grafos dirigidos dispersos con retardos anotados. Sus parámetros aprendidos son independientes del número de variables de entrada, por lo que un único conjunto de pesos sirve para configuraciones de sensores arbitrarias.
+
+Con 52,85 millones de parámetros y licencia Apache 2.0, PCFM ejecuta con los mismos pesos, en modo zero-shot y seleccionando la tarea únicamente mediante la máscara de observación, pronóstico univariante, multivariante y con covariables, imputación temporal y simulación estructural de tipo what-if (intervencional), emitiendo cotas probabilísticas mediante una cabeza de cuantiles de nueve niveles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | No disponible con detalle (modelo fundacional de series temporales con enrutador espacial tipo GNN, restriccion topologica por grafo causal dirigido con retardos y cabeza de cuantiles de nueve niveles) |
 | Parametros totales | 52.852.000 |
-| Parametros activos | no aplicable (no se especifica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo numerico de series temporales) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (si es un transformer, una red neuronal convolucional, un modelo de lenguaje o cualquier otra arquitectura). Tampoco se disponen datos sobre el dataset de entrenamiento, el número de tokens procesados, ni si se aplicaron técnicas de alineación como RLHF o DPO. La organización, SCCH, tiene actividad en inteligencia artificial y sistemas autónomos, pero no se ha hecho pública ninguna innovación técnica específica de este modelo.
+PCFM es un modelo fundacional de series temporales con restricciones topológicas. Su componente diferencial es un enrutador espacial de estilo GNN que recibe un grafo causal dirigido `G(A, T)` con anotaciones de retardo y limita el flujo de información entre variables a las aristas presentes en el grafo, leyendo cada variable conductora en su retardo físico causa-efecto. El coste espacial es lineal en el número de aristas y los parámetros aprendidos no dependen del número de variables de entrada, lo que permite reutilizar los mismos pesos con configuraciones de sensores distintas. La salida es probabilística mediante una cabeza de cuantiles de nueve niveles.
+
+El preentrenamiento emplea un objetivo unificado de reconstrucción enmascarada sobre un corpus anotado topológicamente de 103.000 millones de puntos temporales en 12,8 millones de grafos dirigidos dispersos con retardos anotados. El corpus combina los conjuntos Salesforce/GiftEvalPretrain, autogluon/chronos_datasets y MMayr/TemporalGraphPretrain. El checkpoint publicado corresponde a un preentrenamiento continuado del checkpoint del artículo original sobre el corpus idéntico y con el mismo currículo de cinco etapas, reduciendo la tasa de aprendizaje máxima a una décima parte. La selección de tarea (pronóstico univariante, multivariante, con covariables, imputación o simulación intervencional) se realiza exclusivamente mediante la máscara de observación, sin cambios en los pesos.
 
 ## Capacidades
 
-- No se han publicado capacidades concretas del modelo en la información disponible.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes o multilingüismo.
-- Se desconoce si el modelo soporta modos de razonamiento especiales o procesamiento multimodal.
-- Cualquier uso del modelo requeriría una evaluación previa por parte del usuario, ya que no existe documentación de referencia.
+- Pronóstico univariante zero-shot de series temporales.
+- Pronóstico multivariante zero-shot, con el grafo causal como prompt estructural.
+- Pronóstico informado por covariables (46 de las 100 tareas de fev-bench incluyen covariables).
+- Imputación temporal de valores faltantes mediante enmascaramiento.
+- Simulación estructural what-if (intervencional) sobre la topología del proceso.
+- Salida probabilística con nueve niveles de cuantiles, que permite cotas de incertidumbre.
+- Independencia del número de variables: un mismo checkpoint sirve para cualquier configuración de sensores.
+- Aprovechamiento de conocimiento físico del proceso mediante el grafo causal dirigido con retardos.
+- No dispone de generación de texto, código, matemáticas, visión, audio, tool calling ni capacidades de agente conversacional; su ámbito es exclusivamente numérico-temporal.
 
 ## Casos de uso
 
-No se han publicado casos de uso documentados para este modelo. Al ser un modelo de aproximadamente 52 millones de parámetros, podría ser adecuado para entornos con recursos limitados o para tareas específicas de clasificación o extracción de características, pero estas son suposiciones no confirmadas. Se recomienda contactar con el autor (Software Competence Center Hagenberg) para obtener información sobre su propósito original y posibles aplicaciones.
+- Gemelo digital de planta continua: el modelo recibe la topología física de la planta como grafo causal con retardos y genera pronósticos probabilísticos de las variables de proceso, sirviendo de base para un gemelo digital que se actualiza con telemetría en tiempo real.
+- Simulación what-if de consignas: antes de modificar un punto de consigna en un lazo de control, se ejecuta una simulación intervencional sobre el grafo para estimar el efecto en las variables aguas abajo y su incertidumbre.
+- Pronóstico de variables críticas con covariables: en procesos con sensores de distinta naturaleza (temperatura, presión, caudal), el modelo lee cada covariable en su retardo físico, lo que mejora la precisión frente a modelos que tratan todas las entradas de forma homogénea.
+- Imputación de huecos en historiadores de planta: ante caídas de sensores o pérdidas de comunicación, el modelo reconstruye los valores faltantes condicionados al resto de la red de sensores y al grafo de proceso.
+- Detección temprana de desviaciones: comparando la predicción probabilística con la medición real, las bandas de cuantiles permiten identificar desviaciones significativas respecto al comportamiento esperado del proceso.
+- Planificación de mantenimiento y análisis de causa raíz: el enrutamiento restringido al grafo permite atribuir cambios en una variable de salida a las variables conductoras conectadas por aristas, facilitando el análisis de propagación de perturbaciones.
+- Despliegue en entornos de planta con recursos limitados: con 52,85 millones de parámetros y un repositorio de 0,2 GB, el checkpoint es viable en infraestructura de borde o en servidores modestos, sin necesidad de clústeres de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se puede comparar el rendimiento del modelo con otros sistemas de referencia.
+Los resultados publicados son sin ensamblado en tiempo de test y coinciden con los de la tesis doctoral.
+
+| Benchmark | Metrica | Resultado | Contexto |
+|---|---|---|---|
+| GIFT-Eval (97 tareas, zero-shot) | CRPS relativo global (media geometrica frente a Seasonal Naive) | 0,493 | Quinto puesto entre los modelos comparados; por detras de TiRex-2, Chronos-2, TiRex y TimesFM-2.5 |
+| GIFT-Eval, porcion multivariante | CRPS relativo con prompt de grafo disperso por defecto (CP) | 0,448 | Mejor puntuacion de la comparacion, por delante de Chronos-2, TiRex-2 y TimesFM-2.5 |
+| GIFT-Eval, porcion multivariante | MAE relativo | 0,671 | Mejor de la comparacion |
+| fev-bench (100 tareas, 46 con covariables, zero-shot) | Skill score MASE | 30,3 % | Tercer mejor skill score; por detras de Chronos-2 y TiRex-2 |
+| fev-bench (100 tareas, 46 con covariables, zero-shot) | Skill score SQL | 37,6 % | Tercer mejor skill score; por detras de Chronos-2 y TiRex-2 |
+
+Los ficheros del repositorio incluyen el desglose completo de GIFT-Eval (global, univariante, multivariante y por tipo de variable y horizonte) y las matrices de skill score por pares de fev-bench bajo MASE y SQL con intervalos de confianza bootstrap del 95 %.
 
 ## Requisitos de hardware
 
-- Dado el tamaño del modelo (52 millones de parámetros), la inferencia es posible en hardware de consumo general, incluso en CPU, con un uso de memoria aproximado de 200 MB en precisión FP32 (4 bytes por parámetro).
-- En GPU, cabría en cualquier tarjeta con al menos 1 GB de VRAM, como las series GTX 1650 o superiores, aunque estas cifras son estimaciones basadas en el número de parámetros y no en datos publicados del modelo.
-- No se han publicado requisitos específicos de despliegue. Las opciones habituales para modelos de este tamaño incluyen frameworks como llama.cpp, ONNX Runtime o Hugging Face Transformers, pero no se ha confirmado compatibilidad con estos.
-- No se dispone de datos de latencia o throughput.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 52,85 millones de parámetros, el checkpoint en precisión de 32 bits ocupa aproximadamente 0,21 GB y en 16 bits unos 0,11 GB, sin contar activaciones ni estructuras del grafo.
+- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos unos pocos GB de VRAM libre debería poder alojar los pesos; el cuello de botella real será el tamaño del lote, el número de variables y la longitud de las series.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna con varios GB de VRAM, dado el reducido tamaño del checkpoint.
+- Opciones de despliegue: la carga requiere el código del modelo del repositorio de GitHub (https://github.com/software-competence-center-hagenberg/pcfm), que incluye el modelo, el arnés de evaluación y la suite de benchmarks what-if. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma organización ni de alternativas con las mismas características. Al no existir datos de arquitectura ni rendimiento, no se puede realizar una comparativa técnica rigurosa.
+| Modelo | Parametros | Contexto | GIFT-Eval (CRPS rel.) | GIFT-Eval multivariante | fev-bench MASE | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| PCFM | 52,85 M | No disponible | 0,493 | 0,448 (mejor de la comparacion) | 30,3 % | Apache 2.0 | Hugging Face y GitHub |
+| Chronos-2 | No disponible | No disponible | Mejor que PCFM | Peor que PCFM | Mejor que PCFM | No disponible | No disponible en la informacion |
+| TiRex-2 | No disponible | No disponible | Mejor que PCFM | Peor que PCFM | Mejor que PCFM | No disponible | No disponible en la informacion |
+| TimesFM-2.5 | No disponible | No disponible | Mejor que PCFM | Peor que PCFM | No disponible | No disponible | No disponible en la informacion |
+
+La informacion proporcionada solo permite ordenar los modelos en los benchmarks citados; no incluye parámetros, contexto ni licencias de los competidores. El rasgo diferencial de PCFM frente a todos ellos es la aceptación de un grafo causal dirigido con retardos como prompt estructural en inferencia.
 
 ## Limitaciones y advertencias
 
-- La falta de documentación técnica impide conocer los sesgos potenciales, la tasa de alucinación o las limitaciones de contexto.
-- No se ha especificado si el modelo es apto para uso comercial, aunque la licencia Apache-2.0 permite su uso y modificación con atribución.
-- La ausencia de benchmarks y de model card completa hace que su calidad y comportamiento sean desconocidos; cualquier uso en producción debería ir precedido de una evaluación propia.
-- No se han detectado restricciones de licencia más allá de las establecidas por Apache-2.0.
+- Ámbito restringido a series temporales numéricas: no procesa texto, imágenes ni audio, y no dispone de capacidades conversacionales ni de tool calling.
+- Dependencia del grafo: el rendimiento superior en la porción multivariante se obtiene con el prompt de grafo disperso por defecto (CP); la calidad con grafos mal especificados o incompletos no se documenta en la información disponible.
+- Resultados sin ensamblado en tiempo de test: los números publicados no incluyen técnicas de ensamblado, por lo que las cifras en producción podrían variar.
+- Posición relativa: en GIFT-Eval global queda quinto y en fev-bench tercero, por detrás de Chronos-2, TiRex-2, TiRex y TimesFM-2.5 según la métrica.
+- Carga no estándar: requiere el código del repositorio de GitHub; no es cargable directamente con librerías genéricas de transformers.
+- Corpus de preentrenamiento orientado a industria de proceso; el comportamiento en dominios muy distintos (finanzas, movilidad, energía) no está validado en la información disponible.
+- Sin datos publicados sobre sesgos, tasas de alucinación (en el sentido de predicciones no soportadas por los datos), límites de contexto ni comportamiento multilingüe.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los conjuntos de datos de preentrenamiento citados si se redistribuyen derivados.
+- Repositorio con 0 descargas y 2 likes en el momento de la consulta: ecosistema de usuarios muy reducido, con menor soporte comunitario y menos validación independiente.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/software-competence-center-hagenberg/PCFM
-- Organización en Hugging Face: https://huggingface.co/software-competence-center-hagenberg
-- Sitio web del Software Competence Center Hagenberg: https://www.scch.at/
-- Perfil en ACM DL: https://dl.acm.org/institution/60013284
-- GitHub de la organización: https://github.com/orgs/software-competence-center-hagenberg/repositories
+- Modelo en Hugging Face: https://huggingface.co/software-competence-center-hagenberg/PCFM
+- Código (modelo, arnés de evaluación y suite de benchmarks what-if): https://github.com/software-competence-center-hagenberg/pcfm
+- Corpus de preentrenamiento (shards Apache Arrow con tensores de estado, matrices de adyacencia y de retardos): https://drive.google.com/drive/folders/16f3Z_zU_UgrGPKEJaa2N1BgshHw7V-vm
+- Tesis doctoral (referencia principal): https://resolver.obvsg.at/urn:nbn:at:at-ubl:1-108719
+- Artículo de conferencia DaWaK 2026: https://doi.org/10.1007/978-3-032-34896-8_15

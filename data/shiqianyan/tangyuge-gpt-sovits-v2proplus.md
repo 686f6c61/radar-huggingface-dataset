@@ -2,102 +2,100 @@
 
 ## Resumen
 
-TangYuGe-GPT-SoVITS-v2ProPlus es un ajuste fino completo (no LoRA) de los pesos GPT-SoVITS v2ProPlus para la voz de Tang Yuge (唐语歌), personaje de la novela visual *Sparkling Memories* (夏日花火). Lo publica el usuario shiqianyan en Hugging Face y resuelve un problema muy concreto: disponer de una voz de personaje reproducible, con control de emoción y ritmo, sin necesidad de entrenar desde cero ni de grabaciones extensas. El modelo es relevante para la comunidad de mods, doblaje amateur y chatbots de personaje en chino, porque el pipeline completo (pesos, perfiles de escena, scripts de inferencia y puente HTTP) cabe en un repositorio de 2,8 GB y se ejecuta en una GPU de portátil de 8 GB.
+TangYuGe-GPT-SoVITS-v2ProPlus es un modelo de síntesis de voz (text-to-speech) en chino mandarín, resultado del ajuste fino completo (full fine-tuning) del modelo GPT-SoVITS v2ProPlus sobre la voz del personaje Tang Yuge (唐语歌) de la obra *Sparkling Memories* (夏日花火). Lo desarrolla el usuario shiqianyan y se distribuye con licencia Apache-2.0. El modelo resuelve el problema de clonación de voz de personaje con alta fidelidad prosódica y de eventos no verbales, e incorpora una etapa de optimización por preferencias (DPO) sobre el componente GPT para mejorar la expresividad.
 
-Arquitectónicamente es un TTS autorregresivo de dos etapas: un GPT que convierte texto en tokens semánticos y un SoVITS que transforma esos tokens, junto con un clip de referencia, en forma de onda a 32 kHz mono. El release actual combina el checkpoint GPT `G-F2+DPO` (época 10, con DPO oficial) y el SoVITS de época 4, ambos derivados de los modelos base oficiales v2ProPlus de `lj1995/GPT-SoVITS`.
+La arquitectura es de dos etapas: un módulo GPT autorregresivo (24 capas, dimensión 512, 16 cabezas de atención) que convierte texto en tokens semánticos, seguido de un módulo SoVITS v2ProPlus que transforma esos tokens junto con un embedding de voz (ERes2NetV2) en forma de onda a 32 kHz. Los pesos ocupan 148,12 MiB (GPT) y 164,76 MiB (SoVITS) en fp16, y el repositorio completo alcanza 2,36 GiB al incluir el overlay de GPT-SoVITS y modelos auxiliares.
 
-No es un modelo de lenguaje: no hay ventana de contexto, ni tool calling, ni razonamiento multietapa. Su ámbito es exclusivamente el chino mandarín y su calidad está acotada por unos 43 minutos de grabaciones originales. El factor de tiempo real medido por el autor es de 0,4–0,5 en fp16 tras el calentamiento.
+Es relevante ahora porque demuestra un flujo de trabajo reproducible de ajuste fino de TTS de personaje con datos limitados (561 grabaciones reales), destilación con datos sintéticos y DPO, con métricas publicadas sobre un conjunto de test de 354 clips. Está orientado a doblaje de personaje, mods de videojuegos, chatbots de rol y proyectos de fansub, no a TTS genérico multilingüe.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS autorregresivo en dos etapas: GPT (texto → tokens semánticos) + SoVITS (tokens + referencia → waveform) |
-| Parametros totales | no disponible (pesos: GPT 155 MB + SoVITS 173 MB en fp16) |
-| Longitud de contexto | no disponible (modelo TTS; no usa ventana de contexto, sino clip de referencia + texto de prompt) |
-| Tipos de cuantizacion | fp16 en los pesos distribuidos; exportación ONNX disponible; no se documentan GGUF, INT8 ni INT4 |
-| Idiomas soportados | chino mandarín únicamente (`zh`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.ckpt` (GPT) y `.pth` (SoVITS); exportación ONNX; repositorio de 2,8 GB con modelos auxiliares y base opcionales |
-
-Datos adicionales verificados: salida WAV mono a 32 kHz; 19 perfiles de escena con su clip de referencia y texto de prompt; verificado con el commit `ea2d2a8` de GPT-SoVITS, Python 3.10, PyTorch 2.4.0 + CUDA 12.4 y una RTX 4060 Laptop de 8 GB; factor de tiempo real aproximado de 0,4–0,5.
+| Arquitectura | TTS de dos etapas: GPT autorregresivo (24 capas, d=512, 16 cabezas) + SoVITS v2ProPlus (semántica + ERes2NetV2) |
+| Parametros totales | no disponible (pesos GPT 148,12 MiB + SoVITS 164,76 MiB en fp16) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en fp16; exportación ONNX incluida) |
+| Idiomas soportados | Chino mandarín (zh) |
+| Licencia | Apache-2.0 (modelos de terceros en THIRD_PARTY.md) |
+| Formato de pesos | `.ckpt` (GPT), `.pth` (SoVITS), ONNX, WAV de referencia; safetensors no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GPT-SoVITS v2ProPlus: una primera etapa GPT convierte el texto en tokens semánticos y una segunda etapa SoVITS sintetiza la onda a partir de esos tokens y de un clip de referencia con su texto asociado. Ambos componentes se han ajustado de forma completa desde los base oficiales (`s1v3.ckpt`, `v2Pro/s2Gv2ProPlus.pth`, `v2Pro/s2Dv2ProPlus.pth`). El código de entrenamiento es el oficial de GPT-SoVITS en el commit `ea2d2a8`, con dos añadidos del autor: el lanzador del *schedule* de learning rate y un conmutador para la opción DPO oficial.
+El modelo sigue el esquema de GPT-SoVITS: un transformer GPT de 24 capas con dimensión 512 y 16 cabezas de atención genera tokens semánticos a partir del texto de entrada y de un prompt de referencia; después, el módulo SoVITS v2ProPlus, que integra un extractor de voz ERes2NetV2, sintetiza la forma de onda a 32 kHz en mono. El ajuste es de parámetros completos (no LoRA) sobre el modelo base lj1995/GPT-SoVITS, con los checkpoints s1v3.ckpt, s2Gv2ProPlus.pth y s2Dv2ProPlus.pth.
 
-Los datos de entrenamiento parten de 561 clips reales (unos 43 minutos de grabación de la fuente). El release `v2pp-d2-20261022` introdujo una ronda de destilación con 561 clips reales más 561 sintéticos (1:1), generados por un servicio TTS comercial que imita al mismo personaje y que no se redistribuye. El release actual (`v2pp-dpo-e10-20261023`) usa datos reales más sintéticos de profesor, learning rate con recocido coseno y DPO oficial. El peso SoVITS (`tangyuge_v2pp_e4_s564.pth`) es idéntico en las tres publicaciones. La línea v2ProPlus sustituye a la v2Pro anterior, con un suelo de ruido y ruido de fondo notablemente menores según el informe de entrenamiento del autor.
+El entrenamiento partió de 561 grabaciones reales del personaje. La versión actual (etiqueta v2pp-dpo-e10-20261023) combina audio real con audio de profesor sintético filtrado, aplica annealing de learning rate coseno y una etapa de DPO oficial con β = 0,2 sobre el GPT, mientras que el SoVITS se entrena hasta la época 4 (564 pasos). Existen versiones intermedias: la primera (v2pp-e14-20261020) solo usó las 561 grabaciones reales, y la de destilación (v2pp-d2-20261022) mezcló 561 reales con 561 sintéticas en proporción 1:1. La innovación principal es el uso de DPO para aumentar la recuperación de eventos no verbales (risas, suspiros, respiraciones) sin degradar la pronunciación ni la similitud de hablante.
 
 ## Capacidades
 
-- Síntesis de voz (TTS) en chino mandarín con salida WAV mono a 32 kHz.
-- Clonación de voz *few-shot* de un personaje concreto a partir de un clip de referencia corto.
-- Control de emoción y ritmo mediante 19 perfiles de escena predefinidos, cada uno con su clip de referencia y su texto de prompt emparejados.
-- Generación de diálogo multi-línea para guiones, con selección manual del perfil por tono de la frase.
-- Exportación a ONNX e integración mediante los scripts de inferencia y el puente HTTP incluidos en el repositorio.
-- Posibilidad de continuar el entrenamiento: el repositorio puede incluir todos los modelos base y auxiliares necesarios.
-- Producción limitada de sonidos no verbales (risas, suspiros, respiraciones) solo cuando el texto contiene interjecciones tipo 嘻嘻 o 哈哈; el vocabulario de fonemas está completo y no hay tokens dedicados.
-- No soporta tool calling, function calling, razonamiento multietapa, agentes, visión ni audio de entrada.
+- Síntesis de voz en chino mandarín a 32 kHz mono WAV con timbre del personaje Tang Yuge.
+- Clonación de voz few-shot basada en audio de referencia y su prompt_text asociado.
+- Reproducción de eventos no verbales (risas, suspiros, respiraciones) con recall de 0,77 en el benchmark interno.
+- 19 perfiles de escena preconfigurados (saludo, narración, disculpa, pregunta, romanticismo, pedido de comida, etc.).
+- Control de prosodia mediante selección de perfil, semilla y parámetros de muestreo (top_k=5, top_p=0,8, temperature=0,7, repetition penalty=1,35).
+- Interfaz CLI (`run_tangyuge_infer.py`), servicio HTTP puente (`/tts`, `/health`, `/profiles`, `/references`) y compatibilidad con `api_v2` y WebUI de GPT-SoVITS.
+- No soporta tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
 
 ## Casos de uso
 
-- Doblaje de mods y novelas visuales: sustituir o ampliar líneas de voz de un personaje en proyectos de *fan translation*, eligiendo el perfil de escena que coincida con el tono original de cada línea.
-- Bots de personaje con voz: el puente HTTP del repositorio permite exponer la síntesis como servicio y conectarla a un chat de personaje, generando audio por turno en una GPU de 8 GB.
-- Producción de contenido de fans: piezas cortas, *covers* hablados o escenas dobladas para vídeo, etiquetando siempre el audio como sintético por IA.
-- Prototipado de pipelines TTS multi-personaje: el mismo GPT-SoVITS con distintos checkpoints de personaje permite montar escenas con varias voces manteniendo un único motor de inferencia.
-- Investigación en clonación de voz *few-shot*: el repositorio conserva tres releases (real, destilación 1:1, DPO) con el mismo SoVITS, lo que permite aislar el efecto de los datos sintéticos y del DPO sobre el GPT.
-- Evaluación de artefactos en TTS: el autor documenta que DNSMOS y la tasa de error ASR no detectan la distorsión electrónica presente en el SoVITS de época 4, lo que convierte al modelo en un caso de estudio útil para diseñar métricas perceptivas.
-- Localización de diálogo para juegos independientes en chino: generación por lotes de líneas a partir de una tabla de guion, con revisión humana antes de publicar.
+- Doblaje de personaje en mods de videojuegos: se pueden generar líneas de diálogo de Tang Yuge seleccionando el perfil de escena adecuado (por ejemplo `apology` o `bright_fireworks`) y fijando la semilla para reproducibilidad entre tomas.
+- Chatbot de rol con voz: el servicio HTTP en el puerto 9881 permite integrar la síntesis en un backend conversacional; cada respuesta se envía a `/tts` con el perfil `soft_daily` o `casual_invite` según el tono.
+- Producción de audiolibros o fanfiction: el perfil `narration_calm` y textos largos con `cut5` permiten generar narración continua con baja tasa de errores de pronunciación (PER 2,53 %).
+- Vídeos de fansub o contenido de fans: los perfiles `morning`, `lively_daily` y `exclaim` cubren saludos, frases cortas y exclamaciones para edición de vídeo.
+- Pruebas de accesibilidad y prototipado de interfaces de voz: el bajo coste computacional (RTF 0,4-0,5 en una RTX 4060 Laptop) permite iterar rápidamente sobre guiones.
+- Investigación en TTS de personaje: el repositorio incluye scripts de instalación de modelos auxiliares, referencias y manifiestos, lo que facilita reproducir el pipeline de fine-tuning + DPO con datos propios.
+- Generación de audio para demos de novela visual o galgame: los 19 perfiles cubren los registros típicos de una escena romántica o de comedor escolar sin necesidad de reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar de TTS (MOS, WER, SECS) en la información disponible. Los únicos datos cuantitativos documentados por el autor son:
+Resultados publicados por el autor sobre un conjunto de test no visto de 354 clips (59 frases × 2 referencias × 3 semillas):
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Factor de tiempo real (RTF) | 0,4–0,5 | RTX 4060 Laptop 8 GB, fp16, tras calentamiento |
-| Recall de eventos no verbales | 0,77 | proporción de tipos de evento (risas, suspiros) efectivamente sintetizados |
-| DNSMOS y tasa de error ASR | no detectan los artefactos del SoVITS época 4 | evaluación automática del autor |
-| MOS, WER, SECS, comparación con otros TTS | no disponible | no publicados |
+| Metrica | Valor |
+|---|---|
+| PER (phoneme error rate) | 2,53 % |
+| Similitud de hablante | 0,885 |
+| Suelo de ruido | -56,6 dB |
+| Recall de eventos no verbales | 0,77 (frente a 0,58 en la versión previa) |
+| RTF en RTX 4060 Laptop 8 GB (precalentado) | 0,4-0,5 |
+
+No se han publicado resultados comparativos con otros modelos TTS en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el autor verifica funcionamiento en 8 GB (RTX 4060 Laptop) con fp16; no se documenta una estimación formal mínima ni el consumo exacto.
-- GPU recomendadas: RTX 4060 Laptop 8 GB como referencia verificada; no se han publicado pruebas en A100, H100, RTX 4090 ni otras GPU.
-- Cabe en GPU de consumo: sí, al menos en 8 GB de VRAM según la verificación del autor.
-- Despliegue: repositorio oficial GPT-SoVITS en el commit `ea2d2a8`, con scripts de inferencia y un puente HTTP incluidos; exportación ONNX. No aplica vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de lenguaje.
-- Latencia y throughput: RTF de 0,4–0,5 en la GPU verificada, en fp16 y tras el calentamiento; no se documenta throughput en peticiones por segundo.
-- Advertencia de CPU: en algunas CPU Intel de arquitectura híbrida (reproducido en i7-13650HX) el `Conv1d` multihilo de oneDNN en PyTorch devuelve resultados incorrectos; en CPU hay que fijar `torch.backends.mkldnn.enabled = False` o ejecutar en un solo hilo.
+- VRAM estimada: no disponible de forma explícita; los pesos en fp16 suman unos 313 MiB, por lo que la inferencia cabe holgadamente en GPUs de 4-8 GB.
+- GPU validadas por el autor: RTX 4060 Laptop 8 GB (entorno de referencia con PyTorch 2.4.0 + CUDA 12.4, Python 3.10).
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores; también puede ejecutarse en CPU con GPT-SoVITS, aunque con latencia mayor no cuantificada.
+- Opciones de despliegue: GPT-SoVITS (commit ea2d2a8) en modo CLI, `api_v2`, WebUI o el puente HTTP incluido; exportación ONNX disponible en el repositorio.
+- Latencia y throughput: RTF 0,4-0,5 en RTX 4060 Laptop, es decir, aproximadamente 2-2,5 segundos de audio generado por segundo de cómputo; no se han publicado cifras para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Idiomas | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| TangYuGe v2ProPlus (este) | TTS dos etapas GPT + SoVITS, ajuste completo | no disponible (155 MB + 173 MB fp16) | chino mandarín | Apache-2.0 | Hugging Face, repo de 2,8 GB |
-| TangYuGe v2Pro | TTS dos etapas GPT + SoVITS, línea anterior | no disponible | chino mandarín | Apache-2.0 | Hugging Face (`shiqianyan/TangYuGe-GPT-SoVITS-v2Pro`) |
-| GPT-SoVITS v2ProPlus base (`lj1995/GPT-SoVITS`) | TTS dos etapas sin especializar | no disponible | no especificado en la información disponible | no disponible en la información proporcionada | Hugging Face |
-| Otros TTS con clonación (XTTS-v2, CosyVoice 2, Fish Speech) | TTS con clonación Zero-shot | no disponible | no disponible | no disponible | no verificado en la información proporcionada |
+| TangYuGe-GPT-SoVITS-v2ProPlus | TTS de personaje, dos etapas | zh | Apache-2.0 | Voz única con DPO y perfiles de escena | Hugging Face |
+| GPT-SoVITS v2ProPlus (base) | TTS few-shot | multi (incluye zh) | MIT (verificar en repo) | Clonación genérica | GitHub / HF |
+| TangYuGe-S2-Pro (mismo autor) | TTS sobre FishAudio | zh | no disponible | Ruta técnica alternativa | Hugging Face |
+| TangYuGe-GPT-SoVITS-v2Pro (mismo autor) | TTS de personaje | zh | Apache-2.0 | Versión previa, suelo de ruido 5-6 dB mayor | Hugging Face |
 
-La comparación relevante dentro de la información disponible es interna a la familia: el autor señala que la línea v2ProPlus tiene un suelo de ruido y un ruido de fondo notablemente menores que la v2Pro, y recomienda la primera. No hay cifras públicas que permitan comparar este ajuste con alternativas de otros autores.
+No se dispone de comparación cuantitativa con otros modelos TTS de personaje en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Frases cortas pueden truncarse: en una línea de cuatro sílabas es posible que solo se pronuncie la primera mitad. Es una propiedad conocida de la decodificación autorregresiva de GPT-SoVITS; los parámetros de muestreo conservadores la reducen pero no la eliminan.
-- Artefactos electrónicos o sensación de "boca llena" en algunas salidas, especialmente con la referencia seria `serious_script41_L0682` (la opción por defecto de `main_hybrid_mid`). El autor confirma que están presentes en el SoVITS de época 4 y que ningún experimento posterior los corrigió; las métricas automáticas no los detectan.
-- Sonidos no verbales pobres: sin tokens dedicados, solo aparecen con interjecciones explícitas y con calidad inferior a una risa natural (recall de eventos de 0,77).
-- El clip de referencia y el texto de prompt deben ir emparejados; un prompt incorrecto degrada de forma perceptible la pronunciación y el ritmo.
-- Expresividad limitada por unos 43 minutos de grabación de origen: las emociones intensas (gritos, llanto) son débiles.
-- Solo chino mandarín; el texto mixto chino-inglés no está probado y el uso fuera del chino queda fuera de alcance.
-- Parte de los datos de entrenamiento del GPT es voz sintética de un servicio TTS comercial que imita al personaje; no se redistribuye y puede propagar errores de pronunciación de ese servicio.
-- Licencia Apache-2.0 sobre los pesos, pero eso no otorga derechos sobre la voz del personaje ni sobre la propiedad intelectual de *Sparkling Memories*; el propio autor prohíbe su uso para suplantar a personas reales y recomienda etiquetar el audio como generado por IA.
-- El uso comercial requiere revisar por separado los derechos del personaje y de las grabaciones de origen, que la licencia del repositorio no cubre.
-- En producción, validar cada salida antes de publicar: la tasa de fallos por truncamiento y por artefactos no está cuantificada de forma sistemática.
+- Solo admite chino mandarín; el texto mixto chino-inglés no ha sido probado y puede degradar la pronunciación.
+- No está pensado para imitar con exactitud la interpretación de la actriz de voz original en contextos comerciales.
+- Riesgo de alucinación prosódica y de artefactos en frases muy largas o con puntuación atípica; se recomienda usar `cut5` y perfiles adecuados.
+- La licencia Apache-2.0 cubre los pesos del ajuste, pero los modelos de terceros (GPT-SoVITS base) tienen sus propias condiciones recogidas en THIRD_PARTY.md; verificar antes de uso comercial.
+- Uso ético: prohibido emplear la voz para suplantar a personas reales, generar contenido engañoso o difundir desinformación; el audio generado debe etiquetarse como sintético.
+- El modelo tiene 0 descargas y 3 likes en Hugging Face en el momento de la ficha, por lo que la validación comunitaria es todavía muy limitada.
+- El campo `inference: false` en la model card indica que no se ejecuta directamente desde el Hub; requiere clonar GPT-SoVITS y descargar el overlay.
+- Cada petición debe incluir el audio de referencia y su `prompt_text` emparejado; un desajuste entre ambos degrada la calidad de forma notable.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/shiqianyan/TangYuGe-GPT-SoVITS-v2ProPlus
+- Modelo en Hugging Face: https://huggingface.co/shiqianyan/TangYuGe-GPT-SoVITS-v2ProPlus
+- Versión previa v2Pro: https://huggingface.co/shiqianyan/TangYuGe-GPT-SoVITS-v2Pro
+- Ruta alternativa S2-Pro: https://huggingface.co/shiqianyan/TangYuGe-S2-Pro
 - Modelo base: https://huggingface.co/lj1995/GPT-SoVITS
-- Repositorio anterior v2Pro: https://huggingface.co/shiqianyan/TangYuGe-GPT-SoVITS-v2Pro
-- Código GPT-SoVITS (commit de referencia `ea2d2a8`): https://github.com/RVC-Boss/GPT-SoVITS
-- Documentación interna del repo: `manifests/training_report.md` (informe de entrenamiento), sección *Scene profiles* y sección *Evaluation* de la model card
-- Nota: la búsqueda web realizada no devolvió resultados relevantes sobre este modelo (solo enlaces genéricos a YouTube), por lo que no se incluyen más referencias externas.
+- Repositorio GPT-SoVITS: https://github.com/RVC-Boss/GPT-SoVITS
+- Commit de referencia para inferencia: `ea2d2a8` en el repositorio anterior

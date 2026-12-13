@@ -2,61 +2,74 @@
 
 ## Resumen
 
-El repositorio `wyksdsg/musics2dance-finedance-b63-supporting` no contiene un modelo de IA, sino un marcador de redirección. Según su model card, el autor ha trasladado todos los archivos de investigación de FineDance / B63 a un repositorio público único alojado como dataset en Hugging Face (`wyksdsg/musics2dance`). Este repositorio se mantiene únicamente para evitar que los enlaces antiguos queden rotos. Por tanto, no hay pesos, arquitectura ni documentación técnica asociada a este identificador.
+El repositorio `wyksdsg/musics2dance-finedance-b63-supporting` no contiene un modelo de aprendizaje automatico, sino una tarjeta de redireccionamiento creada por el usuario wyksdsg. Su unico proposito es mantener operativos los enlaces antiguos que apuntaban a este identificador, redirigiendo a los ficheros de investigacion que han sido trasladados al dataset `wyksdsg/musics2dance`. La propia model card indica explicitamente que el repositorio "contains the redirect card only, with no model or data payload".
 
-El proyecto FineDance, al que hace referencia el nombre, es un dataset de coreografía a gran escala para generación de danza 3D de cuerpo completo, publicado en ICCV 2023 por investigadores de la Universidad de Zhejiang. El dataset contiene 22 géneros de danza finamente anotados y se acompaña de una red de generación basada en modelos de difusión. Sin embargo, este repositorio concreto no aloja el modelo ni el dataset; es solo un puntero.
+El proyecto original se enmarca en la tarea de generacion de baile a partir de musica (music-to-dance) orientada al robot humanoide Unitree G1, segun las etiquetas del repositorio. El sufijo "finedance-b63" sugiere una variante o baseline asociada al conjunto de datos FineDance. No obstante, no se proporciona informacion tecnica sobre arquitectura, parametros ni proceso de entrenamiento en la informacion disponible.
 
-## Especificaciones técnicas
+Por tanto, esta ficha documenta un artefacto de compatibilidad y no un modelo desplegable. Cualquier evaluacion de capacidades, rendimiento o requisitos de hardware carece de sentido para este repositorio concreto; los interesados deben consultar el dataset de destino, que requiere inicio de sesion y solicitud de acceso por estar sujeto a descargas restringidas.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio vacío de redirección) |
+| Arquitectura | no disponible (repositorio de redireccion, sin pesos) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (sin especificar términos) |
-| Formato de pesos | no disponible |
+| Idiomas soportados | en (segun metadatos de la model card) |
+| Licencia | other |
+| Formato de pesos | no disponible (sin payload de modelo ni datos) |
 
 ## Arquitectura y entrenamiento
 
-No hay información disponible. El repositorio no contiene archivos de modelo ni documentación técnica. La model card se limita a indicar que los archivos de investigación se han movido al dataset `wyksdsg/musics2dance`. No se puede confirmar que este identificador corresponda a un modelo entrenado; parece ser un artefacto de redirección.
+No se describe ninguna arquitectura neuronal en la informacion disponible. El repositorio no aloja pesos, checkpoints ni configuraciones de entrenamiento; unicamente una tarjeta Markdown de redireccion. Las etiquetas `music-to-dance` y `unitree-g1` indican el dominio de investigacion del proyecto original, y `legacy` confirma el caracter obsoleto de este identificador.
+
+No hay datos sobre volumen de tokens, composicion del dataset, tecnicas de alineamiento (RLHF, DPO) ni innovaciones tecnicas, dado que el contenido del modelo reside en otro repositorio de tipo dataset con acceso restringido.
 
 ## Capacidades
 
-No se puede determinar ninguna capacidad, ya que no hay modelo subyacente accesible desde este repositorio. No se dispone de información sobre generación de texto, razonamiento, código, visión, tool calling o cualquier otra funcionalidad. El nombre sugiere una relación con la generación de danza a partir de música (musics2dance), pero no hay evidencia de que este repositorio ofrezca un modelo operativo.
+- No aplica: el repositorio no contiene un modelo ejecutable ni artefactos de inferencia.
+- Redireccion de enlaces: mantiene la resolucion de URLs antiguas hacia `wyksdsg/musics2dance`.
+- Descubrimiento de recursos: enlaza a la coleccion de baselines y enlaces legacy del autor.
+- No soporta generacion de texto, codigo, vision, tool calling, agentes ni capacidades multilingues, al no existir pesos.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos porque el repositorio no contiene un modelo utilizable. Cualquier aplicación práctica dependería de acceder al dataset `wyksdsg/musics2dance` o al proyecto FineDance original en GitHub (`li-ronghui/FineDance`), que es un dataset de investigación para generación de coreografía, no un modelo de producción.
+- Migracion de enlaces en documentacion cientifica: articulos o notebooks que citan el identificador antiguo siguen resolviendo sin errores 404, lo que evita romper la reproducibilidad de trabajos previos.
+- Trazabilidad de artefactos legacy: permite auditar que un recurso fue renombrado o reubicado, manteniendo el historial de identificadores del proyecto.
+- Redireccion en pipelines automatizados: scripts que descargaban desde este ID pueden detectar la tarjeta y actualizar la ruta al dataset nuevo de forma controlada.
+- Gestion de acceso a datos restringidos: la tarjeta informa de que el dataset de destino usa descargas con puerta (gated), de modo que los usuarios saben que deben autenticarse y solicitar permiso.
+- Punto de entrada a la coleccion de baselines: investigadores del ambito music-to-dance para el Unitree G1 pueden localizar rapidamente los recursos comparativos del autor.
+- Documentacion de deprecacion: sirve como ejemplo de buena practica para retirar repositorios sin romper la cadena de citas academicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no ofrece métricas ni comparativas. El paper de FineDance (arXiv:2212.03741) reporta resultados de generación de danza, pero no aplicables a este identificador concreto.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No disponible. Al no haber modelo, no se pueden estimar requisitos de VRAM, GPU recomendadas ni opciones de despliegue. El proyecto FineDance original, si se implementara, requeriría GPUs para entrenamiento de modelos de difusión, pero no hay especificaciones públicas para este repositorio.
+- VRAM estimada para inferencia: no aplica, no hay pesos que cargar.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe un modelo identificable en este repositorio para comparar con alternativas. El proyecto FineDance como dataset se compara con otros datasets de danza (AIST++, HumanML3D, etc.), pero no con modelos de lenguaje o generación de texto.
+No disponible. No existen modelos comparables porque el repositorio no implementa un modelo; su funcion es exclusivamente de redireccionamiento. Como referencia de categoria, el proyecto original pertenece al area de generacion de movimiento condicionada por audio para robots humanoides, pero no se dispone de datos tecnicos de esta variante.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es un marcador de redirección; no contiene un modelo funcional.
-- La licencia es "other", sin términos especificados. No se puede asumir permiso de uso comercial o académico sin consultar al autor.
-- No se garantiza la estabilidad del enlace; el autor puede eliminar el repositorio en el futuro.
-- No hay documentación sobre sesgos, alucinaciones o limitaciones de contexto porque no existe un modelo al que aplicar estas consideraciones.
-- Para cualquier uso real, es necesario acceder al dataset `wyksdsg/musics2dance` o al repositorio GitHub de FineDance, y revisar las condiciones de uso de esos recursos.
+- El repositorio no contiene modelo ni datos: cualquier intento de descarga de pesos fallara.
+- La licencia figura como `other`, sin texto legal adjunto en la informacion disponible; es imprescindible revisar los terminos en el repositorio de destino antes de cualquier uso comercial.
+- El acceso al dataset de destino esta restringido: requiere inicio de sesion y aprobacion de acceso en su pagina.
+- El identificador esta marcado como `legacy`, por lo que no recibira actualizaciones.
+- No se especifican sesgos, riesgos de alucinacion ni limitaciones de contexto porque no hay modelo evaluable.
+- En produccion, nunca debe referenciarse este ID como fuente de artefactos; debe apuntarse directamente a `wyksdsg/musics2dance`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wyksdsg/musics2dance-finedance-b63-supporting
-- Dataset destino (según model card): https://huggingface.co/datasets/wyksdsg/musics2dance
-- GitHub FineDance: https://github.com/li-ronghui/FineDance
-- Paper FineDance (arXiv): https://arxiv.org/html/2212.03741v4
-- Paper FineDance (IEEE): https://ieeexplore.ieee.org/document/10377038
-- Paper FineDance (OpenReview): https://openreview.net/attachment?id=wggihVmgSl&name=pdf
-- Papers with Code: https://paperswithcode.co/paper/2212.03741
+- Repositorio de redireccion en Hugging Face: https://huggingface.co/wyksdsg/musics2dance-finedance-b63-supporting
+- Dataset de destino: https://huggingface.co/datasets/wyksdsg/musics2dance
+- Coleccion de baselines y enlaces legacy: https://huggingface.co/collections/wyksdsg/musics2dance-baselines-and-legacy-links-6aee2bf8365774ae339e49d6

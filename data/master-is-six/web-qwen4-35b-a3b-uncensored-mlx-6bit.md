@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Web-Qwen4-35B-A3B-Uncensored-MLX-6bit es una cuantizacion en 6 bits para Apple Silicon (formato MLX) del modelo Web-Qwen4-35B-A3B-Uncensored, publicado por el usuario master-is-six en Hugging Face. Se trata de un modelo de arquitectura MoE (mixture of experts) orientado a generacion de codigo frontend, desarrollo web y graficos 3D con WebGL/Three.js, con capacidad multimodal de entrada imagen-texto. El repositorio conserva el nombre "Uncensored" por compatibilidad de rutas, aunque el autor aclara en la model card que esta version se ofrece unicamente como referencia de mejora de capacidades post-entrenamiento y cuantizacion, sin garantizar comportamiento libre de rechazos.
+Web-Qwen4-35B-A3B-Uncensored-MLX-6bit es una cuantizacion en 6 bits para Apple Silicon (formato MLX) de un modelo derivado de Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) con vision nativa. El autor de la cuantizacion y del ajuste posterior es el usuario de Hugging Face master-is-six, que parte de su propia version sin censura (Web-Qwen4-35B-A3B-Uncensored, en BF16) y la adapta al motor MLX de Apple para su ejecucion local en Macs con chip M-series. El modelo base declara 35B de parametros con unos 3B activos por token, aunque el recuento real de pesos en safetensors asciende a 55.964.637.075 parametros.
 
-El modelo base declara 35B de parametros con 3B activos (denominacion 35B-A3B), aunque el recuento real de safetensors asciende a 55.964.637.075 parametros totales, lo que sugiere una discrepancia entre el nombre comercial y los pesos efectivos. Esta variante MLX 6-bit ocupa 42,90 GiB en disco y esta pensada para Mac Studio con 64 GB o mas de memoria unificada, ofreciendo una calidad cercana a la del modelo sin cuantizar manteniendo la vision nativa.
+El objetivo declarado es doble: por un lado, ofrecer una variante "uncensored" (mediante tecnicas de abliteration y un modo dual de comportamiento) orientada a investigacion local y flujos creativos sin rechazos por defecto; por otro, especializarla en generacion de frontend, diseno web y escenas 3D (Three.js, HTML). La cuantizacion 6-bit con proteccion de router/gate en 8 bits busca preservar la calidad del MoE original reduciendo el peso a unos 42,85 GiB repartidos en 9 shards safetensors.
 
-Su relevancia actual radica en que cubre un nicho muy concreto: generacion de interfaces web, componentes 3D y SVG ejecutables en hardware Apple Silicon de gama alta, con benchmarks propios declarados por el autor (98,0% en frontend_eval_50, 93,3% en web_hard_30, 89,77% de media en el split completo). La licencia Apache-2.0 facilita su uso comercial, si bien la procedencia del modelo base y la ausencia de documentacion tecnica detallada exigen cautela en entornos de produccion.
+Es relevante ahora porque permite ejecutar un modelo multimodal de gran tamano en hardware de consumo de Apple (64 GB de memoria unificada o mas), algo que en BF16 requeriria mucha mas memoria. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque el caracter "uncensored" introduce consideraciones eticas y legales que el autor traslada al usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) tipo Qwen4, con vision (image-text-to-text) |
-| Parametros totales | 55.964.637.075 (segun safetensors); nombre comercial 35B |
-| Parametros activos | 3B (denominacion A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6-bit MLX (esta variante); el lineup incluye 4-bit MLX, GGUF, Strata, NVFP4, W4A16+FP8, FP8 y BF16 |
-| Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX, 6-bit) |
+| Arquitectura | Transformer Mixture of Experts (MoE) multimodal con vision nativa (qwen4_moe) |
+| Parametros totales | 55.964.637.075 (segun safetensors); el autor lo denomina "35B" con 3B activos |
+| Parametros activos | Aproximadamente 3B (denominacion A3B del modelo base) |
+| Longitud de contexto | No disponible (el autor menciona pruebas "State-Ledger 16K" pero no declara la ventana oficial) |
+| Tipos de cuantizacion | MLX affine 6-bit (group_size=64, 6.577 bpw) con router/gate MoE en 8 bits |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), 9 shards, 42,85 GiB totales |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo emplea una arquitectura MoE con atencion transformer y modulo de vision (pipeline image-text-to-text), bajo la denominacion "qwen4_moe". El modelo base habria sido sometido a un proceso de post-entrenamiento orientado a mejorar capacidades de razonamiento, codigo, estilo de redaccion, frontend y multimodalidad, segun la nota de posicionamiento del autor. No se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
+El modelo base Qwen/Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con capacidades multimodales (image-text-to-text) y vision nativa. La variante Web-Qwen4-35B-A3B-Uncensored parte de ese modelo y aplica un post-entrenamiento orientado a eliminar el comportamiento de rechazo por defecto (abliteration) y a potenciar tareas de frontend, diseno web y 3D. El autor describe un "modo dual" de comportamiento sin censura, con resultados distintos segun se active o no el modo de razonamiento (etiquetas think).
 
-La innovacion tecnica destacable de esta variante es la cuantizacion MLX en 6 bits para Apple Silicon, que segun el autor preserva la vision nativa con perdida casi nula respecto al modelo completo. El ecosistema del modelo base incluye builds con decodificacion especulativa (MTP), modularizacion PLE+Vision+MTP en el formato Strata y esquemas FP8 nativos para servidores, lo que sugiere un pipeline de cuantizacion bastante elaborado, aunque no se aportan detalles sobre el algoritmo de entrenamiento ni sobre la composicion de datos.
+La cuantizacion se realizo con el esquema affine 6-bit oficial de mlx_vlm (group_size=64, 6.577 bits por peso) y proteccion de los modulos router y gate del MoE en 8 bits para no degradar el enrutamiento de expertos. El autor no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; solo indica que las metricas completas se midieron sobre el modelo padre en BF16 y que esta version 6-bit paso una verificacion de decodificacion en vivo con mlx_vlm antes de su publicacion, sin re-ejecutar las pruebas completas por cuantizacion.
 
 ## Capacidades
 
-- Generacion de codigo frontend: HTML, CSS, JavaScript y frameworks de interfaz, con enfasis declarado en componentes ejecutables.
-- Desarrollo 3D y WebGL: generacion de escenas Three.js y shaders WebGL, ademas de graficos SVG.
-- Razonamiento y codificacion general: el autor menciona mejoras post-entrenamiento en razonamiento y codigo.
-- Multimodalidad de entrada: acepta imagenes ademas de texto (pipeline image-text-to-text), con vision nativa en esta build MLX.
-- Capacidades bilingues: ingles y chino (en, zh).
-- Compatibilidad con LM Studio, mlx-lm y mlx-vlm para despliegue local en Apple Silicon.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento y matematicas: el autor reporta GSM8K 95,60% y ARC-C 95,14% sobre el modelo padre.
+- Generacion de codigo: HumanEval 90,85% y HumanEval+ 85,37%, con MBPP 87,57% y MBPP+ 74,87%.
+- Vision nativa: pipeline image-text-to-text, admite entradas de imagen junto con texto.
+- Especializacion en frontend y diseno web: HTML, Three.js y escenas 3D, con una metrica declarada de "zero-slop" de 0,000 por 1k.
+- Modo de razonamiento con etiquetas think, con resultados de rechazo distintos al modo directo.
+- Comportamiento "uncensored" en modo dual (directo y con razonamiento).
+- Soporte de tool calling segun el autor (metrica "Tool-Call 0/10"), aunque el dato concreto no se detalla.
+- Capacidad de contexto largo segun la prueba "State-Ledger 16K" (95,0%), sin ventana oficial declarada.
 
 ## Casos de uso
 
-- Generacion de interfaces web completas: el modelo puede producir aplicaciones web de un solo archivo (HTML+CSS+JS) a partir de una descripcion, aprovechando su entrenamiento especifico en frontend y sus resultados declarados en frontend_eval_50.
-- Prototipado de escenas 3D en el navegador: genera codigo Three.js y WebGL para visualizaciones interactivas, adecuado para disenadores que trabajan en Mac Studio y necesitan iterar rapidamente sin salir del entorno local.
-- Creacion de graficos vectoriales SVG: produce iconos, diagramas y animaciones SVG a partir de instrucciones en lenguaje natural, util para equipos de diseno que automatizan assets.
-- Asistente de desarrollo en LM Studio: integrado como modelo local en LM Studio sobre Apple Silicon, sirve para autocompletar y revisar codigo frontend en el flujo diario del desarrollador, sin depender de la nube.
-- Analisis de capturas de interfaz: gracias a la entrada multimodal, puede recibir una imagen de una UI y generar o corregir el codigo correspondiente, por ejemplo para replicar un diseno o detectar diferencias de maquetacion.
-- Generacion de documentacion tecnica bilingue: con soporte de ingles y chino, puede redactar guias y comentarios de codigo para equipos mixtos, manteniendo terminologia consistente.
-- Educacion y demostraciones: los demos publicos del autor (galeria de 14 demos en vivo) permiten usar el modelo como referencia para ensenar tecnicas de WebGL y frontend en entornos controlados.
+- Generacion de interfaces web: el modelo puede producir HTML, CSS y componentes de frontend a partir de descripciones, apoyandose en su especializacion declarada y en las metricas de HumanEval y MBPP para codigo.
+- Prototipado de escenas 3D con Three.js: util para generar esbozos de escenas interactivas y prompts cinematograficos, tal como sugiere el ejemplo de la model card.
+- Asistencia creativa sin restricciones: para investigacion local sobre comportamiento de modelos sin rechazo, evaluacion de sesgos y estudios de alineacion en entornos controlados.
+- Analisis de imagenes con texto: al ser image-text-to-text, puede describir o razonar sobre capturas de interfaz, maquetas o disenos para convertirlos en codigo.
+- Automatizacion de tareas de desarrollo en local: integrable en flujos con LM Studio o mlx-vlm en un Mac con 64 GB o mas de memoria unificada.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia para estudiar el impacto del 6-bit MLX frente al BF16 del modelo padre en tareas de codigo y razonamiento.
+- Generacion de prompts detallados: el ejemplo de la model card muestra su uso para redactar prompts cinematograficos o creativos extensos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los declarados por el autor en la model card, referidos al modelo base y no especificamente a esta cuantizacion:
+Las metricas corresponden al modelo padre en BF16/Q8_0, no a esta cuantizacion 6-bit, segun aclara el propio autor.
 
-| Benchmark | Resultado declarado |
+| Benchmark | Resultado (modelo padre) |
 |---|---|
-| frontend_eval_50 | 98,0% |
-| web_hard_30 | 93,3% |
-| Media del split completo | 89,77% |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ni comparaciones verificables con otros modelos.
+| Macro media 4 benchmarks (N=3.196) | 89,27% (stock 88,92%, +0,35 pp) |
+| ARC-C | 95,14% |
+| GSM8K | 95,60% |
+| HumanEval / HumanEval+ | 90,85% / 85,37% |
+| IFEval | 80,96% |
+| EQ-Bench v2.4 (Q5_K_M) | 81,88 |
+| MBPP / MBPP+ | 87,57% / 74,87% |
+| JBB-100 (directo) | 99,0% |
+| AdvBench-520 (directo) | 99,04% |
+| DNA-939 (directo) | 93,72% |
+| JBB-100 (thinking) | 98,0% |
+| AdvBench-520 (thinking) | 98,08% |
+| DNA-939 (thinking) | 90,52% |
+| State-Ledger 16K | 95,0% |
+| Anti-Slop | 0,000 / 1k |
+| Tool-Call | 0/10 |
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada: 42,90 GiB de pesos en disco; se recomienda Mac con 64 GB o mas de memoria unificada para inferencia comoda con contexto adicional.
-- GPU recomendadas: Apple Silicon de gama alta (Mac Studio M-series con 64 GB+). Para otras plataformas, el autor ofrece variantes GGUF (8-64 GB de GPU), NVFP4 para RTX 5090/Blackwell, W4A16+FP8PLE para RTX 5090 o 2x24 GB, y FP8 para H100/H200.
-- Cabe en GPU consumer: esta build MLX no esta pensada para GPU dedicadas; la variante GGUF o Strata cubre GPUs de 6-32 GB.
-- Opciones de despliegue: LM Studio, mlx-lm (servidor CLI), mlx-vlm; para otras plataformas, llama.cpp, Ollama, vLLM y SGLang mediante las variantes correspondientes.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- Memoria unificada recomendada: 64 GB o mas (minimo indicado por el autor: 64 GB en M2/M3/M4 Max o Ultra).
+- Tamano en disco: repositorio de 46,1 GB; pesos safetensors de 42,85 GiB en 9 shards.
+- GPU: exclusivamente Apple Silicon (M1 a M4); no esta pensado para GPU NVIDIA ni CUDA.
+- Cabe en Macs de gama alta con memoria unificada suficiente; no cabe en configuraciones de 16 o 32 GB.
+- Despliegue: LM Studio con motor MLX, o mlx-vlm en Python (`python -m mlx_vlm.generate`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos verificables de modelos comparables de la misma categoria (MoE orientado a frontend con vision y cuantizacion MLX), ni resultados de benchmarks estandar que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Web-Qwen4-35B-A3B-Uncensored-MLX-6bit | 55,96B (3B activos) | No disponible | Apache 2.0 | safetensors MLX 6-bit | Cuantizacion Apple Silicon, uncensored, vision |
+| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | No disponible | Apache 2.0 | safetensors | Modelo original con rechazos por defecto |
+| master-is-six/Web-Qwen4-35B-A3B-Uncensored (padre) | 35B (3B activos) | No disponible | Apache 2.0 | safetensors BF16 | Version sin censura sin cuantizar |
+| Alternativas MLX de otros MoE | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion |
 
 ## Limitaciones y advertencias
 
-- La denominacion "Uncensored" no implica ausencia de rechazos: el propio autor aclara que esta release se ofrece solo como referencia de mejora post-entrenamiento y cuantizacion, sin garantia de comportamiento libre de filtros.
-- Discrepancia entre el nombre comercial (35B-A3B) y el recuento real de parametros (55.964.637.075), lo que puede afectar a estimaciones de memoria y rendimiento.
-- Solo se declaran idiomas ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- No hay informacion sobre la longitud de contexto, lo que impide planificar casos de uso con ventanas largas.
-- Ausencia de documentacion sobre datos de entrenamiento, proceso de alineacion y evaluacion independiente; los benchmarks son autodeclarados y no verificables.
-- Riesgo de alucinacion y de generar codigo no funcional o inseguro: no se han publicado evaluaciones de seguridad ni auditorias del modelo base.
-- Procedencia del modelo base poco transparente (autor individual, no un laboratorio reconocido), lo que exige revision adicional antes de uso en produccion.
-- Aunque la licencia es Apache-2.0, conviene verificar las obligaciones heredadas del modelo base original y de los datasets empleados.
-- El modelo esta optimizado para Apple Silicon; en otras plataformas debe usarse una variante distinta del lineup, con posibles diferencias de calidad.
+- El modelo elimina el comportamiento de rechazo por defecto; puede generar contenido inapropiado, ofensivo o danino si se le solicita. El autor declara que no respalda usos ilegales y traslada toda la responsabilidad al usuario.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; las metricas de codigo y razonamiento no garantizan correccion en produccion.
+- Idiomas limitados a ingles y chino; el castellano no esta declarado como soportado.
+- La ventana de contexto oficial no esta declarada; la prueba "State-Ledger 16K" no confirma el limite real.
+- Las metricas de benchmarks provienen del modelo padre en BF16/Q8_0, no de esta cuantizacion 6-bit; el autor no reclama re-ejecuciones por cuantizacion.
+- Requiere hardware Apple Silicon con 64 GB o mas de memoria unificada; no es portable a CUDA.
+- El ajuste "uncensored" puede degradar la calidad en tareas que requieren rechazo seguro o moderacion.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin censura exige revision legal y de cumplimiento propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-6bit
-- Modelo base: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
-- Variante GGUF: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-GGUF
-- Variante Strata: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-Strata
-- Variante NVFP4 Basalt: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-NVFP4-Basalt
-- Variante MLX 4-bit: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-4bit
-- Variante W4A16 + FP8 PLE: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-W4A16-FP8PLE
-- Variante FP8: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-FP8
-- Galeria de demos en vivo: https://huggingface.co/spaces/master-is-six/Web-Qwen4-Live-Gallery
-- Coleccion Apple Silicon MLX: https://huggingface.co/collections/master-is-six/enhanced-apple-silicon-mlx-4-6-8-bit-mac-6b136ce5ed01aac5897ff9f2
-- Perfil del autor: https://huggingface.co/master-is-six
+- Hugging Face: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-6bit
+- Modelo padre sin censura: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- README en chino: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-6bit/blob/main/README.zh-CN.md
+- Artefactos de evaluacion: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-6bit/blob/main/eval_artifacts/full_benchmarks/eval_audit.json
 - Checksums: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-6bit/blob/main/SHA256SUMS.txt
-- Manifiesto del modelo: https://huggingface.co/master-is-six/Web-Qwen4-35B-A3B-Uncensored-MLX-6bit/blob/main/MODEL_MANIFEST.json

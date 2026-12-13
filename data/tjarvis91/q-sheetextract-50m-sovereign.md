@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Q-SheetExtract-50M-Sovereign es un checkpoint de investigación de la familia de modelos especialistas Qovaryx, desarrollado por J.E. Herizon LLC (JE Horizon) bajo el identificador de autor tjarvis91. Su tarea prevista es la extracción de campos estructurados a partir de una representación textual de datos de hoja de cálculo, no el parseo directo de ficheros Excel arbitrarios. Se trata de un ajuste fino (finetune) sobre el modelo base tjarvis91/qovaryx-50m-scratch-base, un modelo de 50 millones de parámetros entrenado desde cero.
+Q-SheetExtract-50M-Sovereign es un checkpoint de investigacion de 50 millones de parametros desarrollado por Thomas D. Jarvis (JE Horizon LLC) como parte de la familia de especialistas Qovaryx. Su tarea declarada es la extraccion de campos estructurados a partir de una representacion textual de datos de hoja de calculo. Se trata de un decoder-only de arquitectura propia con anchura 512, 12 capas y vocabulario de 32.000 tokens, afinado a partir del modelo base `tjarvis91/qovaryx-50m-scratch-base`.
 
-El modelo emplea una arquitectura de decoder personalizada con anchura 512, 12 capas y un vocabulario de 32.000 tokens. No es un release estándar de Transformers `AutoModel`: el cargador histórico importa las clases `FinanceDecoder` y `DecoderConfig` del paquete `bleeding_edge.model.decoder`, que no se incluye en el repositorio. El checkpoint se distribuye como `pytorch_model.pt` junto con `config.json`, `tokenizer.json` y `release.json`.
+El modelo es relevante principalmente como artefacto de investigacion archivado: la propia model card lo describe como "archived exploratory research artifact" que no se ejecuta dentro de ningun instalador de escritorio en produccion. No es un release estandar de Transformers (`AutoModel`), sino que requiere un paquete de codigo fuente especifico (`bleeding_edge.model.decoder`) que no se incluye en el repositorio, lo que limita seriamente su reproducibilidad fuera del entorno original del autor.
 
-Según la propia model card, a fecha de diciembre de 2026 este checkpoint es un artefacto de investigación exploratoria archivado y no se ejecuta dentro de ningún instalador de escritorio en producción. La aplicación Qovaryx 3.1.22.0 disponible en Microsoft Store es un rebalanceador de carteras ETF determinista y sin IA, por lo que el modelo no forma parte del producto comercial actual.
+Su interes practico es acotado: sirve como referencia de un enfoque de modelo pequeno y especializado para extraccion de texto tabular, y como ejemplo de documentacion cuidadosa de limitaciones estadisticas (intervalo de confianza de Clopper-Pearson sobre una muestra de solo 37 filas). No debe confundirse con el producto comercial Qovaryx, que es un rebalanceador de carteras ETF determinista y sin IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder personalizado (`FinanceDecoder`), anchura 512, 12 capas |
-| Parametros totales | ~50M (según nombre del modelo y base) |
+| Arquitectura | Decoder-only custom (`FinanceDecoder`), anchura 512, 12 capas |
+| Parametros totales | ~50M (aproximado, segun nombre y tamano del repo) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible (pesos en checkpoint PyTorch `.pt`) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`pytorch_model.pt`); no safetensors ni GGUF |
+| Formato de pesos | PyTorch (`pytorch_model.pt`), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decoder transformer de tipo personalizado, definido por las clases `FinanceDecoder` y `DecoderConfig` del paquete `bleeding_edge.model.decoder`. La configuración registrada indica una anchura de 512, 12 capas y un vocabulario de 32.000 tokens. El modelo parte de `tjarvis91/qovaryx-50m-scratch-base`, un modelo de 50M entrenado desde cero, sobre el que se ha realizado un ajuste fino para la tarea de extracción de campos estructurados.
+El modelo es un decoder-only de arquitectura personalizada denominada `FinanceDecoder`, definida en el paquete `bleeding_edge.model.decoder` junto con `DecoderConfig`. La configuracion publicada describe una anchura de 512, 12 capas y un vocabulario de 32.000 tokens. No se trata de un transformer estandar compatible con `AutoModel` de Transformers, sino de una implementacion propia cuyo codigo fuente no se distribuye en el repositorio, lo que impide cargarlo sin el paquete original.
 
-La model card no proporciona detalles sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. El autor advierte explícitamente que el modelo base público de inicialización aleatoria es un artefacto separado y que su vocabulario y pesos no son intercambiables con este release.
+El checkpoint es un fine-tune del modelo base `tjarvis91/qovaryx-50m-scratch-base`, un artefacto separado con inicializacion aleatoria cuyo vocabulario y pesos no son intercambiables con este release. La model card no proporciona datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Extracción de campos estructurados a partir de una representación textual de datos de hoja de cálculo (tarea prevista, no garantizada).
-- Generación de texto condicionada a la tarea de extracción (pipeline `text-generation`).
-- Salida en formato JSON de contenido (`json_content`), según la métrica de evaluación interna.
-- Capacidad de clasificación de texto estructurado dentro del ámbito de la tarea.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido.
-- Capacidades multilingües limitadas al inglés (`en`).
+- Generacion de texto orientada a extraccion de campos estructurados a partir de texto que representa datos de hoja de calculo.
+- Produccion de salida en formato JSON (la metrica de evaluacion interna es `json_content`).
+- Especializacion en una unica tarea estrecha; no se documentan capacidades generales de razonamiento, codigo o matematicas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- No parsea ficheros Excel arbitrarios por si mismo; opera sobre una representacion textual suministrada.
 
 ## Casos de uso
 
-- Extracción de campos de tablas en pipelines de investigación: dado un volcado textual de una hoja de cálculo, el modelo genera un JSON con los campos identificados, que después debe validarse con un parser determinista.
-- Prototipado de sistemas de ingesta de datos financieros: uso como paso intermedio de clasificación de celdas y valores antes de un proceso de validación y carga en base de datos.
-- Experimentación académica con modelos pequeños de dominio específico: sirve como referencia de un decoder de 50M ajustado para una tarea de extracción estructurada en inglés.
-- Evaluación de técnicas de extracción JSON en modelos de baja capacidad: útil para comparar el comportamiento de un modelo de 50M frente a alternativas mayores en tareas de estructuración de texto.
-- Generación de fixtures de prueba: el modelo puede producir salidas JSON de ejemplo para tests de parsers, siempre con verificación determinista posterior.
-- Investigación sobre robustez de extracción: permite estudiar cómo se degrada la salida de un modelo pequeño ante esquemas o documentos no vistos durante el ajuste.
+- Extraccion de campos de tablas en texto plano: dado un volcado textual de una hoja de calculo, el modelo puede intentar devolver un JSON con los campos identificados, siempre que se valide la salida con un parser determinista.
+- Prototipado de pipelines de ingestion de datos financieros: util como componente experimental para convertir texto tabular en estructuras, en un entorno de investigacion controlado.
+- Referencia academica para modelos pequenos especializados: sirve para estudiar el rendimiento de un decoder de 50M en una tarea de extraccion estructurada con vocabulario de 32.000 tokens.
+- Evaluacion de tecnicas de validacion estadistica: la documentacion del intervalo de Clopper-Pearson sobre 37 filas es un ejemplo didactico de como reportar resultados con muestras pequenas.
+- Base para experimentos de fine-tuning posteriores: al ser Apache-2.0 y de tamano reducido, puede servir como punto de partida para investigadores que quieran reproducir o extender el enfoque (siempre que recuperen el codigo del decoder).
+- Pruebas de integracion en entornos locales de bajos recursos: por su tamano (~0,2 GB de repo), es viable en maquinas sin GPU dedicada, aunque la dependencia del paquete fuente limita su uso real.
 
 ## Benchmarks y rendimiento
 
-La model card reporta un resultado histórico en `release.json`: 37/37 aciertos (`mean = 1.000`) sobre un fixture interno de retención de n = 37 filas, con métrica `json_content`. El intervalo de confianza binomial exacto de Clopper-Pearson al 95% bilateral para 37/37 es [0.905, 1.000]. El autor advierte que el `ci_lower = 1.0` registrado proviene de un bootstrap degenerado de varianza cero y no debe citarse como cota de confianza.
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| `json_content` (fixture interno) | 37 / 37 (media = 1.000) | Holdout interno de n = 37 filas |
+| Intervalo de confianza 95% (Clopper-Pearson) | [0.905, 1.000] | Calculo exacto bilateral sobre 37/37 |
 
-| Evaluación | Resultado | Conjunto | Notas |
-|---|---|---|---|
-| `json_content` | 37/37 (mean 1.000) | Fixture interno, n=37 | IC 95% Clopper-Pearson: [0.905, 1.000] |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El tamaño muestral (n=37) no permite establecer rendimiento en entradas arbitrarias, documentos no familiares, esquemas distintos ni flujos desplegados.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica evaluacion es un fixture interno de 37 filas, insuficiente para establecer rendimiento general. La model card advierte explicitamente de que el valor 1.0 no debe citarse como cota de confianza y que el bootstrap original era degenerado (varianza cero).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño (~50M parámetros, anchura 512, 12 capas), la inferencia en FP32 requiere del orden de 0,2 GB de pesos, más overhead de activaciones y tokenizador.
-- GPU recomendadas: no disponibles; el tamaño permitiría ejecución en GPU consumer de gama baja, aunque no se documenta soporte oficial.
-- Cabe en GPU consumer: previsiblemente sí por tamaño, pero no hay confirmación oficial ni instrucciones de despliegue.
-- Opciones de despliegue: no es compatible con `AutoModel` de Transformers; requiere el paquete fuente `bleeding_edge.model.decoder`, no incluido en el repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa para un modelo de ~50M de parametros; no se dispone de cifras oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente por capacidad; no se documentan requisitos especificos.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 1-2 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: no disponibles de forma estandar. No es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un `AutoModel` de Transformers; requiere el paquete `bleeding_edge.model.decoder`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (extracción estructurada de 50M parámetros) con datos verificables de parámetros, contexto, rendimiento o licencia.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (decoders especializados de ~50M para extraccion de texto de hojas de calculo) con los que establecer una comparacion rigurosa de parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación archivado: no se ejecuta en ningún instalador de escritorio en producción y no forma parte del producto Qovaryx actual.
-- No es un release estándar de Transformers: requiere el paquete fuente `bleeding_edge.model.decoder`, no incluido en el repositorio; el runtime compilado de Q-Office-Suite no sustituye a una instalación del paquete fuente.
-- No parsea ficheros Excel arbitrarios: solo trabaja sobre una representación textual de los datos; las celdas y valores extraídos deben verificarse con un parser determinista.
-- Evaluación muy limitada: n=37 en un fixture interno; no establece rendimiento en entradas arbitrarias, esquemas distintos o flujos desplegados.
-- El resultado 1.0 no debe citarse como cota de confianza; el IC 95% real es [0.905, 1.000].
-- Clasificación no equivale a señal de trading: las salidas de clasificación o extracción de texto estructurado no constituyen señal de trading ni recomendación de inversión.
-- Limitación de idioma: solo inglés.
-- Licencia Apache-2.0 según los metadatos, pero el autor no certifica la procedencia ni la licencia de cada ejemplo de entrenamiento histórico, componente de runtime o dependencia downstream.
-- Riesgo de alucinación no cuantificado: no se documentan tasas de error en entradas fuera de distribución.
-- Sesgos conocidos: no documentados.
+- Artefacto archivado: la model card lo declara explicitamente como "archived exploratory research artifact" sin uso en produccion.
+- No es un release estandar de Transformers: requiere un paquete de codigo fuente (`bleeding_edge.model.decoder`) no incluido en el repositorio, lo que impide cargarlo sin acceso a dicho paquete.
+- El modelo base con nombre similar (`qovaryx-50m-scratch-base`) es un artefacto separado con inicializacion aleatoria; sus pesos y vocabulario no son intercambiables.
+- Evaluacion insuficiente: el unico resultado (37/37) procede de un fixture interno de 37 filas, sin validez sobre entradas arbitrarias, esquemas distintos o documentos no vistos.
+- No parsea Excel por si mismo: requiere una representacion textual previa y validacion determinista de las celdas extraidas.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero inherente a un decoder generativo de este tamano.
+- Idiomas: solo ingles declarado; sin soporte multilingue documentado.
+- Sesgos: no documentados.
+- Licencia: Apache-2.0 segun los metadatos, pero la model card advierte de que esta declaracion no certifica la procedencia ni la licencia de cada ejemplo de entrenamiento historico ni de dependencias posteriores.
+- Advertencia financiera: la model card insiste en que la clasificacion o extraccion de texto estructurado no constituye una senal de trading ni una recomendacion de inversion.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/tjarvis91/Q-SheetExtract-50M-Sovereign)
-- [Modelo base](https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base)
-- [Registro de superficie canónica y autoridad](https://jehorizon.com/status/)
-- [Aplicación Qovaryx ETF rebalancer](https://jehorizon.com/qovaryx/)
-- [Metodología de Qovaryx](https://jehorizon.com/qovaryx/methodology/)
-- [Notas de investigación públicas (GitHub)](https://github.com/thron-j/qovaryx-ai-research)
-- [Información de la empresa JE Horizon](https://jehorizon.com/llms.txt)
-- [Discord de la comunidad](https://discord.gg/PtuHZDv5ju)
+- Modelo en Hugging Face: https://huggingface.co/tjarvis91/Q-SheetExtract-50M-Sovereign
+- Revision archivada: https://huggingface.co/tjarvis91/Q-SheetExtract-50M-Sovereign/tree/b049f1d2b438b812e8d61cdb4ee5748885e58aaf
+- Modelo base: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
+- Papers de investigacion JE Horizon: https://jehorizon.com/research/
+- Resumenes y citas en GitHub: https://github.com/jarvist0254/research
+- Coleccion en Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Registro de superficies y autoridad: https://jehorizon.com/status/
+- Producto Qovaryx ETF rebalancer: https://jehorizon.com/qovaryx/
+- Metodologia del rebalanceador: https://jehorizon.com/qovaryx/methodology/
+- Notas de investigacion publicas: https://github.com/thron-j/qovaryx-ai-research
+- Informacion de la empresa: https://jehorizon.com/llms.txt
+- Discord de la comunidad: https://discord.gg/PtuHZDv5ju
 - Soporte: support@jehorizon.com

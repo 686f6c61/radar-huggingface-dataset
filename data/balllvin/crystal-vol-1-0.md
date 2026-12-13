@@ -2,101 +2,104 @@
 
 ## Resumen
 
-crystal-vol-1.0 es un modelo de series temporales especializado en la prediccion de volatilidad realizada (realized volatility) para acciones y ETF. Lo desarrolla el autor independiente balllvin y se construye mediante ajuste fino del modelo base mistralai/Timestral-209M, un transformer de 209 millones de parametros orientado originalmente a series temporales. El modelo resuelve un problema concreto de las finanzas cuantitativas: estimar, a partir de precios de cierre recientes, como de turbio o tranquilo sera el comportamiento de un activo en los proximos 1 a 20 barras, devolviendo bandas de incertidumbre calibradas.
+Crystal Vol 1.0 es un modelo de series temporales especializado en la predicción de volatilidad realizada (realized volatility) para acciones y ETF. Lo desarrolla el usuario balllvin y se construye mediante ajuste fino sobre el modelo base mistralai/Timestral-209M, un transformer de 209 millones de parámetros orientado originalmente a series temporales. El modelo resuelve un problema concreto de las finanzas cuantitativas: estimar, a partir de una secuencia de precios de cierre, cuánto se moverá un activo en las próximas 1 a 20 barras, ofreciendo no un único valor sino una distribución completa con bandas de confianza.
 
-La propuesta es relevante porque funciona en zero-shot sobre tickers nunca vistos, sin reentrenamiento por activo, y se ejecuta en CPU estandar en torno a 37 ms por ticker. Se distribuye como grafo ONNX en FP32 (800 MB) y como pesos safetensors, con dependencias minimas (numpy y onnxruntime) y sin necesidad de GPU, PyTorch ni pandas en inferencia.
+La relevancia del modelo radica en su enfoque práctico: un único modelo universal entrenado sobre 1.155 activos globales (EE. UU., Europa, APAC y Canadá), en seis marcos temporales (5m, 15m, 1h, 1d, 1W, 1M) y cinco regímenes de mercado plurianuales (2020, 2022, 2024, 2025, 2026). Funciona con tan solo 30 precios de cierre recientes, se ejecuta íntegramente en CPU y se distribuye en formato ONNX, lo que elimina la necesidad de GPU para inferencia en producción.
 
-El modelo cubre cinco temporalidades (5m, 15m, 1h, 1d y 1W) con una unica ventana de contexto de hasta 256 barras (minimo 30) y fue entrenado con datos de 1.071 acciones y ETF estadounidenses e internacionales con historico desde 1990. Su salida son cuantiles de volatilidad anualizada, bandas p10-p90 y una senal de expansion o enfriamiento de la volatilidad frente al regimen reciente.
+El modelo predice volatilidad anualizada futura, bandas de confianza bajo-alto y una señal de expansión o enfriamiento del riesgo, orientado a dimensionamiento de carteras, mesas de opciones y monitorización de drawdowns. La versión 1.0 sustituye a la beta previa con una evaluación multi-régimen sobre 97.927 ventanas de test.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de mistralai/Timestral-209M) para series temporales |
+| Arquitectura | Transformer (fine-tuning de mistralai/Timestral-209M) |
 | Parametros totales | 209.312.256 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 256 barras de entrada (minimo 30); horizonte de prediccion de 1 a 20 barras |
-| Tipos de cuantizacion | FP32 (grafo ONNX por defecto); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo numerico, no linguistico) |
-| Licencia | mistral-modified-mit |
-| Formato de pesos | ONNX (onnx/model_fp32.onnx, 800 MB) y safetensors (model.safetensors) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (acepta desde 30 precios de cierre recientes) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo numérico, no lingüístico) |
+| Licencia | mistral-modified-mit (license_name: mistral-modified-mit) |
+| Formato de pesos | safetensors, ONNX (onnxruntime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Timestral-209M, un transformer de 209 millones de parametros disenado para series temporales, y se ajusta para una tarea de regresion cuantilica sobre volatilidad realizada. La representacion de entrada elegida tras una ablacion controlada es un unico canal: la volatilidad realizada logaritmica anualizada con ventana causal de 20 barras, calculada como log(clip(sqrt(bars_per_year * mean_20(r^2)) * 100, 2, 300)). En la ablacion de 120 pasos sobre una NVIDIA L4, esta representacion univariante (0,29639 CRPS) supero a una variante de tres canales que anadia shocks de retorno estandarizados y ruido de alta frecuencia (0,29728 CRPS).
+Crystal Vol 1.0 parte del modelo mistralai/Timestral-209M, un transformer de 209 millones de parámetros diseñado para series temporales, y lo ajusta para la tarea específica de predicción de volatilidad realizada. La entrada son precios de cierre recientes en cualquier intervalo (5m, 15m, 1h, 1d, 1W, 1M) y la salida es una distribución de volatilidad anualizada futura con cuantiles, además de una señal de expansión o enfriamiento del riesgo. El modelo incorpora tres canales de covariables de volatilidad y shocks, según la nota de versión.
 
-El entrenamiento se realizo sobre 1.071 acciones y ETF estadounidenses e internacionales con datos desde 1990, cubriendo multiples temporalidades. La evaluacion out-of-sample abarca del 2025-08-01 al 2026-12-09, con 79.163 ventanas de prediccion sobre 1.067 activos, incluidos 80 tickers no vistos en entrenamiento. No se detalla en la informacion disponible el volumen exacto de tokens ni la composicion completa del dataset, ni si se aplicaron tecnicas de RLHF o DPO (poco probables en un modelo de regresion numerica). La innovacion principal es la calibracion cuantilica de la incertidumbre y la generalizacion zero-shot a activos no vistos.
+El entrenamiento se realizó sobre 1.155 activos globales de EE. UU., Europa, APAC y Canadá, cubriendo seis marcos temporales y cinco regímenes de mercado plurianuales (2020, 2022, 2024, 2025, 2026). Se reservaron 150 tickers completamente no vistos en todas las regiones y categorías de ETF para evaluación. El archivo de entrenamiento purgado contiene 5.637.070 ventanas, con un embargo mínimo de 46 barras entre ventanas de entrenamiento y evaluación para evitar filtración de información. Los datos de entrenamiento fueron filtrados mediante el pipeline v1_vol_strict_v1. No se especifica si hubo RLHF, DPO ni el número exacto de tokens de entrenamiento en el sentido lingüístico habitual.
 
 ## Capacidades
 
-- Prediccion de volatilidad realizada anualizada para horizontes de 1 a 20 barras.
-- Generacion de bandas de incertidumbre calibradas (cuantiles p10 a p90) sobre la volatilidad futura.
-- Deteccion de expansion o enfriamiento de volatilidad respecto al regimen reciente (vol_expansion_20d).
-- Soporte multi-temporalidad: 5m, 15m, 1h, 1d, 1W y 1M, con recuentos de barras anualizadas predefinidos y posibilidad de pasar bars_per_year personalizado (por ejemplo, para cripto 24/7 o mercados regionales).
-- Generalizacion zero-shot a tickers no vistos sin reentrenamiento.
-- Inferencia por lotes (batch-32) para cribado de carteras o trabajos programados.
-- Ejecucion en CPU sin GPU, PyTorch ni pandas.
-- No dispone de tool calling, capacidades de agente, vision, audio ni generacion de texto; es un modelo puramente numerico de regresion.
+- Predicción de volatilidad realizada futura para horizontes de 1 a 20 barras.
+- Salida distribucional: mediana, bandas de confianza (percentiles 10 a 90) y cuantiles completos de volatilidad anualizada.
+- Señal de régimen de riesgo: indica si el riesgo futuro se está expandiendo o enfriando respecto al trading reciente.
+- Soporte multi-timeframe: 5m, 15m, 1h, 1d, 1W, 1M.
+- Funcionamiento con tan solo 30 precios de cierre recientes de cualquier símbolo.
+- Inferencia en CPU sin necesidad de GPU (formato ONNX).
+- Cobertura multi-mercado: acciones y ETF de EE. UU., Europa, APAC y Canadá.
+- No soporta tool calling, agentes, visión, audio ni capacidades lingüísticas: es un modelo numérico de series temporales.
 
 ## Casos de uso
 
-- Gestion de riesgo de cartera: estimar la volatilidad futura a 20 barras de cada posicion para dimensionar exposiciones y calcular VaR condicional, aprovechando las bandas p10-p90 calibradas al 90,4% de cobertura.
-- Cribado de activos en lote: procesar listas de vigilancia completas con predict_raw en batch-32 (10,2 ms por simbolo) para priorizar activos con volatilidad creciente.
-- Trading algoritmico y senales de regimen: usar la senal vol_expansion_20d para ajustar tamanos de posicion o activar coberturas cuando la volatilidad se expande.
-- Valoracion de opciones y derivados: alimentar modelos de pricing con previsiones de volatilidad realizada a distintos horizontes como referencia frente a la volatilidad implicita.
-- Monitorizacion en produccion de bajo coste: desplegar el grafo ONNX en un worker CPU con onnxruntime, reutilizando la instancia de CrystalVolForecaster entre peticiones y sin infraestructura GPU.
-- Investigacion cuantitativa y backtesting: comparar la prevision del modelo con baselines clasicos (RV20, EWMA, HAR-RV) en estudios de series temporales financieras.
-- Analisis de activos internacionales y microcaps: aplicar el modelo a nombres poco liquidos o de mercados regionales (por ejemplo, SIVE.ST con volatilidad estimada del 102,6%) gracias a su entrenamiento multi-mercado.
+- Dimensionamiento de carteras por volatilidad inversa: el modelo predice la volatilidad anualizada a 20 días bursátiles y permite calcular pesos del tipo `clip(15.0 / pred_vol, 0.1, 3.0)` para mantener una volatilidad objetivo del 15% anualizada. Es adecuado porque su error medio de objetivo (7,39 pts) es el más bajo del benchmark de position sizing.
+- Monitorización de drawdowns y riesgo de cartera: la señal de expansión o enfriamiento del riesgo permite detectar cuándo la volatilidad futura se está acelerando, útil para gestores que necesitan ajustar exposición antes de que el riesgo se materialice.
+- Mesas de opciones y trading de volatilidad: las bandas de confianza (percentiles 10 a 90) ofrecen una distribución completa de volatilidad futura, útil para valorar opciones, calibrar superficies de volatilidad implícita o dimensionar posiciones vega.
+- Detección temprana de regímenes de estrés: el modelo alcanza un AUROC de spike del 70,1% en la detección de picos de volatilidad del 25% o más, lo que permite activar protocolos de reducción de riesgo en mesas de trading y fondos.
+- Análisis multi-mercado y multi-timeframe: con un único modelo se pueden generar previsiones para acciones y ETF de cuatro regiones y seis intervalos temporales, lo que simplifica la infraestructura analítica de un equipo cuantitativo global.
+- Backtesting e investigación cuantitativa: la predicción distribucional y la señal de régimen se pueden integrar en pipelines de investigación para evaluar estrategias de volatility targeting, risk parity o timing de mercado.
+- Inferencia en producción sin GPU: al ejecutarse en CPU con ONNX, se puede desplegar en servidores convencionales o entornos cloud de bajo coste, reduciendo la infraestructura necesaria frente a modelos que requieren GPU.
 
 ## Benchmarks y rendimiento
 
-Evaluacion out-of-sample del 2025-08-01 al 2026-12-09, 79.163 ventanas sobre 1.067 activos (80 no vistos). Menor CRPS es mejor.
+| Benchmark | Metrica | Mejor | Crystal Vol 1.0 | LightGBM | HAR RV | EWMA | Persistence |
+|---|---|---|---:|---:|---:|---:|---:|
+| Position Sizing | Target Err | Menor | **7,39 pts** | 7,55 pts | 7,61 pts | 7,44 pts | 7,46 pts |
+| Stress Regime | Spike AUROC | Mayor | 70,1% | **70,5%** | 63,3% | 65,5% | 48,5% |
+| Quiet Regime | Avg Error | Menor | **7,12 pts** | 7,47 pts | 8,34 pts | 8,16 pts | 8,97 pts |
+| Dispersion Regime | Avg Error | Menor | **9,38 pts** | 9,76 pts | 10,83 pts | 11,18 pts | 12,44 pts |
+| Unseen Cross-Market | Unseen CRPS | Menor | **0,2567** | 0,2741 | 0,3008 | 0,3025 | 0,3168 |
+| Overall Index | Composite | Mayor | **112,4** | 105,1 | 94,7 | 99,3 | 88,5 |
 
-| Modelo | CRPS global | CRPS tickers vistos | CRPS 80 tickers no vistos | Cobertura banda 90% | Tiempo inferencia (CPU Xeon) | Tamano paquete |
-|---|---:|---:|---:|---:|---:|---:|
-| Trailing Persistence (RV20) | 0,29349 | 0,28630 | 0,33497 | 87,9% | baseline | baseline |
-| EWMA (lambda = 0,94) | 0,28281 | 0,27502 | 0,32772 | 87,2% | baseline | baseline |
-| HAR-RV-Leverage Ridge | 0,27588 | 0,26860 | 0,31786 | 86,7% | baseline | baseline |
-| LightGBM Quantile (250k filas) | 0,26467 | 0,25932 | 0,29553 | 87,9% | CPU | baseline |
-| crystal-vol-1.0 | 0,23830 | 0,23641 | 0,24920 | 90,4% | 37,1 ms (1 accion, 4 hilos) | 800 MB (FP32) |
-
-Datos adicionales reportados: reduccion del 15,7% del error distribucional frente a LightGBM en los 80 tickers no vistos (0,24920 frente a 0,29553); MAE a 20 barras del 8,76%; correlacion de rango de Spearman de 0,868; throughput de 98,3 acciones/s en batch-32 sobre Intel Xeon W-1250 (325,4 ms por lote a 6 hilos).
+Los modelos de referencia (LightGBM, HAR RV, EWMA, Persistence) se entrenaron o ajustaron una sola vez sobre el mismo archivo de entrenamiento multi-régimen purgado (1.000.000 de ventanas estratificadas para las referencias, frente a 5.637.070 para Crystal Vol 1.0), sin ajuste por benchmark y con un embargo mínimo de 46 barras. En el benchmark de position sizing, Crystal Vol 1.0 situó el 64,88% de las posiciones dentro de ±5 pts del 15% objetivo (frente a 64,17% de LightGBM, 57,03% de EWMA y 53,27% de Persistence). En el régimen de estrés, el top 10% de llamadas de expansión acertó el 63,88% de picos reales (frente a 60,89% de LightGBM, 51,25% de EWMA y 21,10% de Persistence).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta pensado para CPU. El grafo ONNX FP32 ocupa 800 MB en disco y necesita memoria RAM proporcional al lote.
-- GPU recomendadas: no requeridas. La model card solo menciona una NVIDIA L4 para la ablacion de entrenamiento, no para inferencia.
-- Cabe en cualquier CPU consumer moderna; no necesita GPU dedicada ni grafica integrada.
-- Despliegue: onnxruntime con numpy; se recomienda instanciar CrystalVolForecaster una vez por proceso worker y reutilizarlo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia: 37,1 ms por ticker (4 hilos intra-op) para latencia de una sola accion; 325,4 ms por lote de 32 a 6 hilos (10,2 ms por simbolo); throughput de 98,3 acciones/s en batch-32 sobre Intel Xeon W-1250.
+- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU mediante onnxruntime.
+- GPU recomendadas: no necesarias. El modelo está diseñado para inferencia en CPU estándar.
+- Cabe en GPU consumer: no aplica; no requiere GPU. El repositorio ocupa 2,0 GB, pero el modelo tiene 209 millones de parámetros.
+- Opciones de despliegue: onnxruntime (librería declarada), con pesos también en safetensors. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | CRPS (no vistos) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| crystal-vol-1.0 | Transformer (Timestral) | 209 M | 256 barras | 0,24920 | mistral-modified-mit | Hugging Face (ONNX + safetensors) |
-| LightGBM Quantile | Arboles gradient boosting | no disponible | no disponible | 0,29553 | no disponible | Implementacion propia |
-| HAR-RV-Leverage Ridge | Regresion lineal | no disponible | no disponible | 0,31786 | no disponible | Implementacion propia |
-| EWMA (lambda = 0,94) | Media movil exponencial | no disponible | no disponible | 0,32772 | no disponible | Implementacion propia |
-| Trailing Persistence (RV20) | Persistencia | no disponible | no disponible | 0,33497 | no disponible | Implementacion propia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Crystal Vol 1.0 | 209 M | No disponible (mín. 30 precios) | Transformer fine-tuned para volatilidad | mistral-modified-mit | Hugging Face (ONNX + safetensors) |
+| LightGBM (referencia) | No disponible | No aplica | Gradient boosting sobre features de volatilidad | No disponible | Baseline del benchmark |
+| HAR RV (referencia) | No disponible | No aplica | Modelo econométrico de volatilidad realizada | No disponible | Baseline del benchmark |
+| EWMA (referencia) | No disponible | No aplica | Media móvil exponencial de volatilidad | No disponible | Baseline del benchmark |
 
-Los cuatro baselines son metodos estadisticos clasicos sin pesos publicados; la comparativa se basa en la evaluacion del propio autor. No se dispone de comparacion con otros modelos neuronales de volatilidad en la informacion proporcionada.
+La comparativa se limita a las referencias incluidas en el propio benchmark del autor; no se dispone de información sobre otros modelos de volatilidad con transformer comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente numerico: no procesa texto, no soporta tool calling ni agentes; cualquier uso linguistico esta fuera de su alcance.
-- Sesgo de datos: entrenado con 1.071 acciones y ETF estadounidenses e internacionales desde 1990; el comportamiento en clases de activos no representadas (materias primas, divisas, cripto) no esta validado, aunque admite bars_per_year personalizado.
-- Riesgo de error en regimenes extremos: la calibracion del 90,4% es agregada; en episodios de volatilidad extrema las bandas pueden quedarse cortas.
-- Dependencia de la calidad de los precios de cierre: entradas con huecos, splits no ajustados o datos intradia incompletos degradan la prevision.
-- Requiere un minimo de 30 barras y usa como maximo 256; series mas cortas no son validas.
-- Licencia mistral-modified-mit: conviene revisar el archivo LICENSE antes de uso comercial, ya que las condiciones modificadas pueden imponer restricciones adicionales.
-- Sin validacion independiente: los benchmarks los reporta el propio autor; no se han publicado resultados de terceros.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; madurez y mantenimiento no estan contrastados.
-- No debe usarse como unica base para decisiones de inversion; es una herramienta de estimacion estadistica sujeta a error.
+- Es un modelo numérico de series temporales, no un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- Las predicciones se basan únicamente en precios de cierre recientes; no incorpora noticias, fundamentales ni datos de libro de órdenes.
+- El modelo se entrenó sobre datos hasta 2026; el rendimiento en regímenes de mercado futuros no está garantizado.
+- En el benchmark de Stress Regime, LightGBM supera ligeramente a Crystal Vol 1.0 (70,5% frente a 70,1% de AUROC), por lo que la detección de picos no es la fortaleza principal del modelo.
+- En el ejemplo de replay del 11 de diciembre de 2026, dos de las cuatro previsiones quedaron fuera de la banda central del 80%, lo que ilustra la incertidumbre inherente a la predicción de volatilidad.
+- La licencia mistral-modified-mit impone condiciones que deben revisarse antes de uso comercial; no se detallan en la información disponible.
+- No se especifican sesgos conocidos ni tasas de alucinación (no aplica en el sentido lingüístico), pero el riesgo de sobreajuste a los regímenes de entrenamiento es una advertencia razonable.
+- El modelo no está pensado para decisiones de inversión autónomas sin supervisión humana; los benchmarks son del propio autor y no han sido replicados de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/balllvin/crystal-vol-1.0
+- Modelo en Hugging Face: https://huggingface.co/balllvin/crystal-vol-1.0
 - Modelo base: https://huggingface.co/mistralai/Timestral-209M
-- Licencia (archivo LICENSE en el repositorio): https://huggingface.co/balllvin/crystal-vol-1.0/blob/main/LICENSE
-- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos.
+- Dataset de benchmarks intraday: https://huggingface.co/datasets/balllvin/crystal-intra-benchmarks
+- Benchmark position sizing: https://huggingface.co/datasets/balllvin/crystal-v1-bench-position-sizing
+- Benchmark stress regime: https://huggingface.co/datasets/balllvin/crystal-v1-bench-stress-regime
+- Benchmark quiet regime: https://huggingface.co/datasets/balllvin/crystal-v1-bench-quiet-regime
+- Benchmark dispersion regime: https://huggingface.co/datasets/balllvin/crystal-v1-bench-dispersion-regime
+- Benchmark unseen cross-market: https://huggingface.co/datasets/balllvin/crystal-v1-bench-vol-unseen
+- Replay interactivo: https://huggingface.co/balllvin/crystal-vol-1.0/resolve/main/assets/Crystal.html?download=true
+- Vídeo de sesión: https://huggingface.co/balllvin/crystal-vol-1.0/resolve/main/assets/session.mp4

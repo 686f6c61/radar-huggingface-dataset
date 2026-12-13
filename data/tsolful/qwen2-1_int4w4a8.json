@@ -45,31 +45,5 @@
   "renamed_to": "tsolful/Qwen2.1_INT4W4A8_INT6W6A8",
   "renamed_at": "2026-11-11T07:53:17.478Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Amazon.fr : livres, DVD, jeux vidéo, musique, high-tech, informatique ...",
-      "url": "https://www.amazon.fr/",
-      "snippet": "Conditions générales de vente Vos informations personnelles Cookies Annonces basées sur vos centres d’intérêt © 1996-2026, …"
-    },
-    {
-      "title": "Amazon.fr : : Toutes les catégories",
-      "url": "https://www.amazon.fr/b?node=14864804031",
-      "snippet": "Conditions générales de vente Vos informations personnelles Cookies Annonces basées sur vos centres d’intérêt © 1996-2026, …"
-    },
-    {
-      "title": "Amazon Shopping – Applications sur Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.amazon.mShop.android.shopping&hl=fr",
-      "snippet": "• Achetez sur Amazon.co.uk, Amazon.de, Amazon.es, Amazon.fr, Amazon.com, Amazon.it, Amazon.cn, Amazon.co.jp ou …"
-    },
-    {
-      "title": "Amazon.com. Spend less. Smile more.",
-      "url": "https://www.amazon.com/",
-      "snippet": "Amazon Payment Products Amazon Visa Amazon Store Card Amazon Secured Card Amazon Business Card Shop with Points …"
-    },
-    {
-      "title": "Amazon.com",
-      "url": "https://www.amazon.com/your-account",
-      "snippet": "Manage your Amazon account settings, orders, payments, and preferences for a personalized shopping experience."
-    }
-  ]
+  "sources": []
 }

@@ -2,100 +2,96 @@
 
 ## Resumen
 
-ORACL-Gemma-4-31B-Full es un ajuste fino del modelo multimodal google/gemma-4-31B-it desarrollado por el grupo CNCL de la Universidad Estatal de Pensilvania. A diferencia de un asistente conversacional, este modelo se ha entrenado como un **evaluador automatico de creatividad**: recibe una instruccion y una respuesta (texto o dibujo) y devuelve una puntuacion continua de originalidad en una escala nominal de 10 a 50. El problema que resuelve es la correccion y puntuacion a gran escala de pruebas psicometricas de creatividad, una tarea tradicionalmente manual y costosa de escalar.
+ORACL-Gemma-4-31B-Full es un adaptador LoRA con cabeza de regresión sobre el modelo base google/gemma-4-31B-it, desarrollado por el CNCL (Creative Cognition and Neural Computation Lab) de Penn State. No es un modelo generativo de propósito general, sino una herramienta de evaluación: puntúa la originalidad y creatividad de respuestas humanas, tanto textos escritos como dibujos, en pruebas de pensamiento divergente y tareas creativas afines.
 
-Tecnicamente se distribuye como un adaptador LoRA con cabeza de regresion sobre el modelo base Gemma 4 31B IT, una arquitectura transformer decoder multimodal densa con 31 000 millones de parametros y una ventana de contexto de hasta 256 000 tokens. El ajuste se realizo sobre el conjunto de datos MuCE-ORACL-Glimmer, con 215 413 respuestas durante dos epocas; la epoca 2 fue la seleccionada segun el error de validacion.
+El modelo se entrenó sobre 171.932 respuestas valoradas por evaluadores humanos del corpus MuCE (25 tareas, 11 idiomas) durante dos épocas, seleccionando la segunda por error de validación (MSE de 0,196 en escala 1–5, r = 0,84 sobre 21.505 respuestas de validación). Devuelve puntuaciones continuas en una escala nominal de 1 a 5, donde valores más altos indican mayor originalidad.
 
-Su relevancia actual es doble: por un lado, demuestra un caso de uso especializado (regresion ordinal sobre salidas multimodales) poco frecuente en el ecosistema de modelos abiertos; por otro, aprovecha la multimodalidad nativa y el contexto largo de Gemma 4 para atacar tareas de evaluacion cognitiva. No obstante, el repositorio no incluye resultados de benchmarks publicados ni un pipeline declarado en Hugging Face, por lo que su validacion externa esta pendiente.
+Su relevancia radica en la posibilidad de puntuar creatividad a escala en investigación psicológica y educativa, sustituyendo o complementando el trabajo de evaluadores humanos. El repositorio contiene únicamente el adaptador y la cabeza de regresión (1,0 GB), no los pesos completos del modelo base, que debe descargarse por separado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder multimodal (vision-language) del modelo base Gemma 4 31B; ajuste mediante adaptador LoRA y cabeza de regresion |
-| Parametros totales | 31 000 millones (modelo base); el repositorio contiene el adaptador LoRA y la cabeza de regresion (0,5 GB) |
-| Parametros activos | no aplica (arquitectura densa) |
-| Longitud de contexto | 256 000 tokens (heredada del modelo base Gemma 4) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | mas de 140 idiomas en el modelo base; no se especifica la cobertura del ajuste |
-| Licencia | apache-2.0 (declarada por el repositorio); conviene verificar los terminos del modelo base Gemma 4 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT); requiere el modelo base para la inferencia |
+| Arquitectura | Transformer multimodal (base Gemma 4 31B IT) con adaptador LoRA y cabeza de regresión |
+| Parámetros totales | No disponible (adaptador LoRA de 1,0 GB sobre base de 31B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Base cargado en 4-bit NF4; kernels BF16 y 4-bit mencionados |
+| Idiomas soportados | 11 idiomas en el corpus de entrenamiento (no se detallan cuáles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (vía PEFT), con scripts Python (`scoring.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Gemma 4, una familia de transformadores decoder que combina variantes densas y de mezcla de expertos (MoE) en cinco tamanos: E2B, E4B, 12B, 26B A4B y 31B. La variante empleada aqui es la de 31B, densa y multimodal (procesa texto e imagenes), con soporte nativo del rol de sistema, una ventana de contexto de hasta 256 000 tokens y multitoken prediction mediante un modelo borrador dedicado que habilita decodificacion especulativa sin perdida de calidad. Gemma 4 comparte tecnologia con la familia Gemini de Google DeepMind.
+El modelo parte de Gemma 4 31B IT, un transformer multimodal capaz de procesar texto e imágenes, y le añade un adaptador LoRA junto con una cabeza de regresión que transforma la representación interna en una puntuación escalar continua. El entrenamiento se realizó sobre el corpus MuCE, compuesto por 171.932 respuestas humanas valoradas por evaluadores en 25 tareas de creatividad (usos alternativos de objetos, títulos alternativos, asociaciones, combinación de objetos, consecuencias, diseño de experimentos, dibujos a partir de formas incompletas, entre otras) y en 11 idiomas.
 
-Sobre esa base, CNCL-Penn-State ha anadido un adaptador LoRA y una cabeza de regresion que transforma la salida del modelo en una puntuacion continua de originalidad en la escala 10-50. El entrenamiento se realizo sobre MuCE-ORACL-Glimmer con 215 413 respuestas durante dos epocas, seleccionando la segunda por menor error de validacion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. El repositorio incluye el adaptador, la cabeza de regresion, un script de puntuacion (`scoring.py`), un fichero `release.json` con la revision del modelo base y un `verification.json` con detalles de verificacion.
+Se entrenaron dos épocas y se seleccionó la segunda según el error de validación, alcanzando un MSE de 0,196 y una correlación de r = 0,84 con las valoraciones humanas sobre 21.505 respuestas de validación. Las puntuaciones humanas se escalaron a un rango de 10–50 durante el entrenamiento, y el script `scoring.py` divide la salida entre 10 para devolver la escala nominal 1–5. No se menciona RLHF ni DPO; el ajuste es supervisado sobre etiquetas humanas continuas. Cada respuesta se puntúa individualmente, sin padding, replicando el formato de entrenamiento.
 
 ## Capacidades
 
-- Puntuacion de originalidad y creatividad de respuestas textuales: devuelve un valor continuo en la escala nominal 10-50.
-- Evaluacion de dibujos: acepta imagenes mediante los parametros `stimulus_image` y `response_image`, ademas del texto de la instruccion y la respuesta.
-- Regresion multimodal: combina contexto textual (consigna e item) con estimulos visuales en una unica inferencia.
-- Tareas de creatividad basadas en consignas: por ejemplo, usos alternativos de objetos, con soporte para la instruccion completa y el contexto del item.
-- Capacidades heredadas del modelo base Gemma 4 31B IT: generacion de texto, razonamiento, codigo y comprension de imagenes.
-- Multilingueismo potencial: el modelo base cubre mas de 140 idiomas, aunque no se documenta el comportamiento del ajuste fuera del ingles.
-- Soporte de rol de sistema, heredado de Gemma 4, para estructurar la conversacion.
-- No se documenta soporte explicito de tool calling, function calling ni flujos de agente en la informacion disponible.
+- Puntuación de originalidad y creatividad de respuestas escritas en tareas de pensamiento divergente.
+- Puntuación de dibujos a partir de estímulos de forma incompleta (entrada multimodal: imagen del estímulo e imagen de la respuesta).
+- Soporte multilingüe en las 11 lenguas del corpus MuCE, mediante la instrucción "Please respond in <Language>.".
+- Salida continua en escala 1–5 (sin redondeo ni recorte), interpretable como estimación de la valoración humana.
+- Procesamiento de mensajes de chat directamente mediante `score_messages`, con turnos de usuario (instrucción e imagen opcional) y de asistente (respuesta).
+- No se documentan capacidades de tool calling, agentes ni modo de razonamiento explícito; el modelo está especializado en regresión, no en generación.
 
 ## Casos de uso
 
-- Correccion automatica de pruebas psicometricas de creatividad: el modelo puntua respuestas abiertas a consignas tipo "usos alternativos de un objeto" con una escala continua, sustituyendo la evaluacion manual de miles de respuestas por inferencia por lotes.
-- Evaluacion de tests de dibujo creativo: gracias a la entrada `stimulus_image` y `response_image`, permite puntuar producciones graficas junto a su consigna, algo que un modelo puramente textual no puede abordar.
-- Investigacion en psicologia de la creatividad: integrado en un pipeline de analisis, permite procesar los 215 413 registros de un estudio con criterios homogeneos y reproducibles, reduciendo la varianza entre evaluadores humanos.
-- Pre-etiquetado de datos para reentrenamiento: las puntuaciones generadas pueden usarse como etiquetas iniciales que luego se revisan, acelerando la anotacion de nuevos corpus creativos.
-- Seleccion y ranking de contenido creativo: en plataformas educativas o de generacion de contenido, el modelo puede ordenar candidatos por originalidad estimada antes de una revision humana.
-- Evaluacion educativa a escala: centros y programas de talento pueden puntuar ejercicios de creatividad de forma automatica y comparable entre cohortes.
-- Auditoria de sesgos en evaluacion: al ser determinista y configurable, permite estudiar si las puntuaciones de creatividad varian sistematicamente por idioma, demografia o tipo de estimulo.
-- Control de calidad en generacion de contenido asistida por IA: comparar la originalidad de distintas salidas generadas para filtrar respuestas redundantes o poco novedosas.
+- Evaluación a escala de pruebas de pensamiento divergente: el modelo puntúa automáticamente cientos o miles de respuestas a tareas como usos alternativos de objetos, sustituyendo la codificación manual por evaluadores entrenados.
+- Investigación en psicología de la creatividad: permite analizar la relación entre originalidad y variables experimentales con un coste muy inferior al de la evaluación humana, aprovechando la correlación r = 0,84 con las valoraciones de referencia.
+- Evaluación educativa formativa: puntuar ejercicios de creatividad en aulas o programas de formación, siempre que se use como señal de investigación y no para calificaciones de alto impacto.
+- Evaluación de dibujos en estudios con estímulos de formas incompletas: la naturaleza multimodal del modelo base permite comparar el estímulo y la respuesta gráfica del participante.
+- Estudios transculturales y multilingües: al cubrir 11 idiomas, facilita comparaciones de creatividad entre poblaciones lingüísticas con un mismo instrumento de medida.
+- Filtrado previo en pipelines de datos creativos: combinado con un paso de cribado de validez, puede priorizar respuestas candidatas para revisión humana en la construcción de corpus.
+- Benchmarking de sistemas generativos: puntuar la originalidad de salidas de otros modelos en tareas creativas para comparar su divergencia respecto a respuestas humanas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Métrica | Valor |
+|---|---|
+| MSE en validación (escala 1–5) | 0,196 |
+| Correlación con valoraciones humanas (r) | 0,84 |
+| Respuestas de validación | 21.505 |
+| Respuestas de entrenamiento | 171.932 |
+| Tareas | 25 |
+| Idiomas | 11 |
 
-El unico dato de rendimiento documentado es el proceso de seleccion de epoca: de las dos epocas de entrenamiento sobre 215 413 respuestas, la epoca 2 fue elegida por presentar el menor error de validacion. No se proporcionan valores numericos de ese error ni comparaciones con otros evaluadores.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, dado que el modelo es un regresor especializado y no un modelo generativo de propósito general.
 
 ## Requisitos de hardware
 
-- Los requisitos corresponden al modelo base de 31 000 millones de parametros mas la cabeza de regresion; el repositorio solo contiene el adaptador (0,5 GB), por lo que es imprescindible descargar y cargar google/gemma-4-31B-it.
-- Inferencia en precision completa (bf16/fp16): aproximadamente 62-70 GB de VRAM solo para pesos, mas activaciones, cache KV y el codificador de vision. Recomendado en A100 80 GB, H100 80 GB o dos GPU de 48 GB.
-- Inferencia en 8 bits: en torno a 31-35 GB, viable en A100 40 GB, L40S 48 GB o RTX 6000 Ada 48 GB.
-- Inferencia en 4 bits: en torno a 18-20 GB, lo que permite ejecucion en una RTX 4090 24 GB o una RTX 3090 24 GB, con margen limitado por el contexto largo.
-- La ventana de contexto de 256 000 tokens incrementa de forma notable el consumo de memoria de la cache KV; en GPU de consumo conviene limitar la longitud efectiva.
-- Opciones de despliegue: el script oficial (`scoring.py` con la clase `GemmaScorer`) requiere un entorno CUDA con `requirements-tested.txt`. Ademas, el adaptador PEFT puede cargarse sobre el modelo base en vLLM, TGI, llama.cpp u Ollama para tareas de generacion, aunque la cabeza de regresion y la logica de puntuacion necesitan el codigo proporcionado.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- El modelo base se carga en 4-bit NF4; el entorno probado fue una única NVIDIA RTX A6000 de 48 GB con Python 3.12 y CUDA.
+- VRAM estimada: en torno a 20–25 GB para el base de 31B en 4-bit NF4, más el adaptador y la cabeza de regresión; en BF16 se requerirían aproximadamente 62 GB, por encima de una A6000.
+- GPU recomendadas: RTX A6000 (48 GB) como referencia probada; A100 40/80 GB y H100 para despliegues en BF16 o con mayor paralelismo.
+- En GPU de consumo: posible en RTX 4090 (24 GB) con cuantización 4-bit ajustada, aunque no está validado por los autores; en GPUs de 16 GB o menos no es viable.
+- Despliegue: el repositorio proporciona `scoring.py` y `requirements-tested.txt` para inferencia directa con PEFT y Transformers; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; las respuestas se puntúan de una en una sin padding, lo que limita el batching.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|---|
-| ORACL-Gemma-4-31B-Full | 31B (base) + cabeza de regresion | 256K tokens | Puntuacion de creatividad multimodal | apache-2.0 (repositorio) | Hugging Face, 0 descargas |
-| google/gemma-4-31B-it | 31B denso | 256K tokens | Asistente multimodal general | no disponible | Hugging Face |
-| google/gemma-4-26B-A4B | 26B totales, 4B activos (MoE) | 256K tokens | Asistente multimodal general | no disponible | Hugging Face |
-| google/gemma-4-12B | 12B denso | 256K tokens | Asistente multimodal general | no disponible | Hugging Face |
+| ORACL-Gemma-4-31B-Full | LoRA + regresión sobre Gemma 4 31B IT | 31B (base) | No disponible | Puntuación de creatividad (texto e imagen) | Apache 2.0 |
+| Evaluadores humanos expertos | Referencia | No aplica | No aplica | Valoración subjetiva de creatividad | No aplica |
+| Modelos de creatividad basados en LLM con prompting | Generativos con puntuación por prompt | Variable | Variable | Estimación cualitativa vía instrucciones | Variable |
 
-La comparacion directa de rendimiento no es posible: no hay benchmarks publicados para el ajuste y los modelos base comparados resuelven tareas distintas (generacion general frente a regresion de creatividad). No se han identificado en la informacion disponible otros modelos abiertos especializados en puntuacion automatica de creatividad multimodal.
+No se dispone de información sobre otros modelos de regresión de creatividad comparables en la documentación proporcionada; la alternativa práctica más cercana es la evaluación humana, respecto a la cual este modelo alcanza r = 0,84.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks ni evaluaciones externas; el rendimiento real del modelo no esta validado por terceros.
-- El repositorio registra 0 descargas y 0 "me gusta", por lo que carece de trazabilidad de uso en comunidad.
-- La salida es una puntuacion en una escala nominal 10-50; su interpretacion como medida absoluta de creatividad depende de la calibracion del estudio original y del error de validacion, que no se detalla.
-- Riesgo de alucinacion y de puntuaciones inestables ante consignas, items o idiomas distintos de los vistos en MuCE-ORACL-Glimmer.
-- La evaluacion de creatividad es inherentemente subjetiva y culturalmente dependiente; pueden aparecer sesgos asociados al dataset de entrenamiento, al idioma o al tipo de estimulo.
-- La cobertura multilingue del ajuste no esta documentada, aunque el modelo base soporte mas de 140 idiomas.
-- El uso comercial esta sujeto a la licencia declarada por el repositorio (apache-2.0), pero conviene verificar los terminos del modelo base Gemma 4, que pueden imponer condiciones adicionales.
-- El repositorio contiene unicamente el adaptador y la cabeza de regresion; sin el modelo base no es funcional, y la puntuacion requiere el codigo propio del proyecto.
-- El contexto maximo de 256 000 tokens es una capacidad del modelo base; no se especifica si el ajuste conserva un rendimiento uniforme en ventanas muy largas.
-- No se documenta soporte de tool calling, agentes ni integracion por API, por lo que en produccion habria que construir esa capa.
+- El modelo puntúa originalidad, no validez: puede otorgar puntuaciones altas a respuestas fuera de tarea, sin sentido o copiadas; se recomienda un cribado previo de validez.
+- Las puntuaciones dependen del formato de instrucción de entrenamiento; variaciones en la redacción o tareas distintas pueden desplazar los resultados.
+- El acuerdo con evaluadores humanos varía según la tarea y el idioma; no se detalla el rendimiento por lengua.
+- Las puntuaciones son reproducibles en la misma GPU, pero entre modelos de GPU los kernels 4-bit y BF16 difieren y una puntuación individual puede variar hasta aproximadamente 0,05.
+- Las salidas no se redondean ni recortan y pueden caer ligeramente fuera del rango 1–5.
+- Uso previsto exclusivamente como herramienta de investigación; no debe emplearse en decisiones de alto impacto sobre personas (selección, calificación o diagnóstico).
+- No se documentan sesgos específicos ni comportamiento en idiomas fuera de los 11 del corpus; la información sobre sesgos es no disponible.
+- La licencia Apache 2.0 permite uso comercial del adaptador, pero el modelo base Gemma 4 IT está sujeto a sus propios términos, que deben verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CNCL-Penn-State/ORACL-Gemma-4-31B-Full
-- Dataset MuCE-ORACL-Glimmer: https://huggingface.co/datasets/CNCL-Penn-State/MuCE-ORACL-Glimmer
-- Modelo base google/gemma-4-31B-it: https://huggingface.co/google/gemma-4-31B-it
-- Modelo base google/gemma-4-31B: https://huggingface.co/google/gemma-4-31B
-- Pagina de Gemma 4 en Google DeepMind: https://deepmind.google/models/gemma/gemma-4/
-- Vision general de Gemma 4 para desarrolladores: https://ai.google.dev/gemma/docs/core
-- Model card oficial de Gemma 4: https://ai.google.dev/gemma/docs/core/model_card_4
-- Pagina general de la familia Gemma: https://deepmind.google/models/gemma/
+- Repositorio Hugging Face: https://huggingface.co/CNCL-Penn-State/ORACL-Gemma-4-31B-Full
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Corpus MuCE: no disponible en la información proporcionada
+- Paper o blog del modelo: no disponible en la información proporcionada

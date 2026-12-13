@@ -2,98 +2,110 @@
 
 ## Resumen
 
-Flint-v1.1-NVFP4-GGUF es la conversión a formato GGUF del modelo RecursiveSI/flint-v1.1-nvfp4, un transformer de tipo Mixture-of-Experts (MoE) con 39.785 millones de parámetros totales y 2.500 millones activos por token. Lo publica el usuario Blaze-Workshop y está pensado para ejecutarse en hardware modesto, incluyendo portátiles con 4 GB de VRAM o incluso en modo solo CPU, gracias a una cuantización NVFP4 de solo pesos (W4A16) que reduce el peso del modelo de unos 80 GB en BF16 a 22,91 GB.
+Flint-v1.1-NVFP4-GGUF es una conversión a formato GGUF del modelo RecursiveSI/flint-v1.1-nvfp4, publicada por Blaze-Workshop. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 39,8 mil millones de parámetros totales y 2,5 mil millones de parámetros activos por token, lo que permite una inferencia mucho más ligera que su tamaño total sugiere. El modelo base emplea una repartición de pesos en W4A16_NVFP4 (cuantización de 4 bits en pesos, activaciones en 16 bits) y esta conversión GGUF preserva ese esquema bajo el `file_type=39`.
 
-El modelo base es un MoE de 49 capas con 256 expertos y enrutamiento top-6, más dos capas densas frontales, con una ventana de contexto nativa de 262.144 tokens y un vocabulario de 150.144 entradas. El repo incluye la plantilla de chat oficial (chat_template.jinja) embebida, lo que permite usarlo directamente con llama.cpp mediante la opción --jinja.
+El modelo resuelve el problema de desplegar un MoE de casi 40B en hardware de gama baja: el archivo GGUF ocupa 21,34 GiB (22,91 GB) frente a los aproximadamente 80 GB que requeriría en BF16. Según la model card, conserva el 98,7 % de la calidad del modelo base de precisión completa (90,8 % frente a 92,0 % de media en seis suites de agentes de código de Recursive). Es relevante ahora porque demuestra que un MoE grande con contexto nativo de 262.144 tokens puede ejecutarse en portátiles con 4 GB de VRAM o incluso solo con CPU.
 
-Su relevancia actual radica en que demuestra que un MoE de casi 40.000 millones de parámetros puede desplegarse en equipos de consumo con una pérdida de calidad declarada de solo el 1,2 % (98,7 % de retención) frente al modelo de precisión completa en seis suites de agentes de código. El autor reporta velocidades de 26,6 tokens por segundo en una GTX 1650 de 4 GB, lo que lo convierte en una opción práctica para inferencia local en Windows.
+La arquitectura `FlintForCausalLM` consta de 49 capas, 256 expertos con enrutamiento top-6 y 2 capas frontales densas, con un vocabulario de 150.144 tokens. La licencia es Apache 2.0, lo que facilita su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | FlintForCausalLM (transformer MoE) |
-| Parámetros totales | 39.785.323.896 (39,8 B) |
-| Parámetros activos | 2,5 B (MoE top-6 sobre 256 expertos) |
-| Longitud de contexto | 262.144 tokens (nativo) |
-| Tipos de cuantización | NVFP4 W4A16 (file_type=39), solo pesos |
+| Arquitectura | `FlintForCausalLM` (transformer Mixture-of-Experts) |
+| Parametros totales | 39.785.323.896 (~39,8B) |
+| Parametros activos | 2,5B por token |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantizacion | W4A16_NVFP4 (`file_type=39`); solo se publica el GGUF NVFP4 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un único archivo Flint-v1.1-NVFP4.gguf, 22.912.367.424 bytes) |
+| Formato de pesos | GGUF (archivo único `Flint-v1.1-NVFP4.gguf`) |
+
+Otros datos: 49 capas, 256 expertos (top-6) más 2 capas densas frontales, vocabulario de 150.144 tokens, 1.264 tensores, plantilla de chat oficial `chat_template.jinja` embebida, tamaño del repo 22,9 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos con 49 capas, de las cuales las dos primeras son densas y el resto emplean 256 expertos con enrutamiento top-6. Esto explica la relación entre parámetros totales (39,8 B) y activos (2,5 B): en cada token solo se activa una fracción pequeña de la red, lo que reduce el coste computacional por token a pesar del tamaño del modelo. El vocabulario es de 150.144 tokens y el checkpoint contiene 1.264 tensores.
+El modelo es un transformer de tipo Mixture-of-Experts con 49 capas, de las cuales las dos primeras son densas y el resto enrutan cada token a los 6 expertos más relevantes de un total de 256. Esta configuración mantiene 39,8B parámetros almacenados pero solo activa 2,5B por token, lo que reduce el coste computacional de la inferencia a niveles de un modelo pequeño mientras conserva la capacidad de representación de uno grande.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; la model card no los detalla. La innovación técnica destacable de esta publicación concreta es la cuantización NVFP4 de solo pesos (W4A16), que mantiene las activaciones en 16 bits y comprime los pesos a 4 bits en formato NVFP4, reduciendo el footprint a 21,34 GiB. El autor declara una retención de calidad del 98,7 % (90,8 % frente a 92,0 % de media en seis suites de agentes de código, una diferencia de ~1,2 %). No se mencionan técnicas como decodificación especulativa o atención lineal.
+La conversión GGUF aplica una repartición W4A16_NVFP4: pesos en FP4 con metadatos de escala NVFP4 y activaciones en 16 bits, con `file_type=39`. Según el autor, esta cuantización retiene el 98,7 % del rendimiento del modelo base (90,8 % frente a 92,0 % en seis suites de agentes de código). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en la información proporcionada. La model card menciona etiquetas think en el contexto del modelo base, aunque no se detalla su funcionamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, con plantilla oficial embebida.
-- Razonamiento multi-paso y uso como agente de código, según las suites de evaluación de agentes de código citadas por el autor.
-- Soporte de tool calling y function calling a través de la plantilla de chat y de la integración con llama.cpp (--jinja).
-- Capacidades multilingües: no disponibles (no se especifican idiomas).
-- Contexto largo de hasta 262.144 tokens nativos, útil para documentos extensos y conversaciones multi-turno.
-- Compatible con endpoints (tag endpoints_compatible) para servir como API compatible con OpenAI mediante KineT-rex.
-- No se declaran capacidades de visión ni de audio.
+- Generación de texto conversacional multi-turno con contexto nativo de 262.144 tokens.
+- Razonamiento y resolución de tareas de agentes de código, evaluado en seis suites de coding-agent de Recursive.
+- Soporte de plantilla de chat oficial embebida (`chat_template.jinja`), lo que facilita el formateo correcto de conversaciones.
+- Compatibilidad con servidores locales compatibles con la API de OpenAI (`kinetrex serve`), lo que habilita tool calling a través de esa capa.
+- Ejecución en entornos con recursos muy limitados: 4 GB de VRAM o solo CPU.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento extendido (etiquetas think): mencionado en el contexto del modelo base, sin detalles adicionales.
 
 ## Casos de uso
 
-- Asistencia de código en local: el modelo puede generar y revisar código en un portátil con 4 GB de VRAM, integrándose en editores o terminales mediante llama.cpp o KineT-rex, sin depender de la nube.
-- Agentes de código autónomos: las suites de evaluación citadas (agentes de código) y el soporte de tool calling lo hacen adecuado para pipelines que encadenan llamadas a herramientas y edición de archivos.
-- Servidor local compatible con OpenAI: con `kinetrex serve` se levanta un endpoint compatible que permite conectar aplicaciones existentes sin cambiar el código cliente.
-- Procesamiento de documentos largos: la ventana de 262.144 tokens permite resumir o consultar contratos, informes o bases de código extensas en una sola pasada.
-- Atención al cliente automatizada: conversaciones multi-turno con contexto largo y plantilla de chat oficial, desplegable en hardware de bajo coste.
-- Prototipado e investigación en entornos con recursos limitados: permite experimentar con un MoE de 39,8 B en CPU o en GPU de gama de entrada, algo inviable con el modelo en BF16.
-- Inferencia en modo solo CPU: el autor reporta 13,38 tokens por segundo en un tier x86_64 sin GPU discreta, útil para servidores sin acelerador.
+- Asistencia de código en portátiles de gama baja: con 2,5B parámetros activos y un GGUF de 21,34 GiB, el modelo puede ejecutarse en un portátil con GTX 1650 (4 GB VRAM) y generar código a 26,6 t/s, adecuado para autocompletado y revisión en local sin conexión.
+- Agentes de programación autónomos: las suites de coding-agent de Recursive y el contexto de 262k tokens permiten mantener el estado de un repositorio completo en una sola ventana y encadenar pasos de razonamiento multi-turno.
+- Servidor local compatible con OpenAI: mediante `kinetrex serve` se expone una API compatible con OpenAI a 24-27 t/s, lo que permite integrar el modelo en herramientas que ya consumen esa interfaz sin cambiar el cliente.
+- Procesamiento de documentos largos: libros, expedientes o bases de código de cientos de miles de tokens caben en la ventana nativa, útil para resumen, extracción y preguntas sobre documentos extensos.
+- Despliegue en entornos aislados o sin GPU: el modo CPU-only alcanza 13,38 t/s (74,7 ms/token), suficiente para asistentes internos en máquinas sin GPU dedicada.
+- Prototipado e investigación de MoE: al ser Apache 2.0 y ejecutable en hardware de consumo, sirve para experimentar con enrutamiento de expertos, cuantización NVFP4 y evaluación de agentes sin infraestructura de datacenter.
+- Educación y demos interactivas: la velocidad de 26,8 t/s incluso a 16k de contexto permite sesiones interactivas fluidas en un portátil estándar.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / métrica | Resultado | Notas |
+Rendimiento medido por el autor el 2026-12-07 en un portátil Windows con AMD Ryzen 5 5600H, 16 GB DDR4, NVIDIA GTX 1650 (4 GB VRAM) y SSD NVMe PCIe:
+
+| Modo | Velocidad | Notas |
 |---|---|---|
-| Retención de calidad vs. base | 98,7 % (90,8 % vs. 92,0 % media) | 6 suites de agentes de código, ~1,2 % de diferencia |
-| Live ConPTY 4k ctx | 26,6 t/s | GTX 1650 4 GB, Ryzen 5 5600H, 16 GB DDR4 |
-| Live ConPTY 16k ctx | 26,8 t/s | Misma referencia |
-| Warm Serve (kinetrex serve) | 24,11–26,70 t/s | Servidor local compatible con OpenAI |
-| kinetrex bench | 25,15 t/s | 23,92 t/s (4k) y 23,61 t/s (16k q8) en frío |
-| CPU-only tier 1 (x86_64) | 13,38 t/s (74,7 ms/token) | Sin GPU discreta |
+| Live ConPTY, contexto 4k | 26,6 t/s | Sesión interactiva en caliente |
+| Live ConPTY, contexto 16k | 26,8 t/s | Sesión interactiva en caliente |
+| Warm Serve (`kinetrex serve`) | 24,11–26,70 t/s | Servidor local compatible con OpenAI |
+| `kinetrex bench` | 25,15 t/s | 23,92 t/s (4k) / 23,61 t/s (16k q8) en frío |
+| CPU-only Tier 1 (x86_64, sin GPU) | 13,38 t/s | 74,7 ms/token (baseline v1.0 Tier 1) |
+
+Calidad relativa al modelo base de precisión completa:
+
+| Métrica | Valor |
+|---|---|
+| Retención de calidad global | 98,7 % |
+| Media en 6 suites de coding-agent (cuantizado) | 90,8 % |
+| Media en 6 suites de coding-agent (base) | 92,0 % |
+| Diferencia | ~1,2 % |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF ocupa 21,34 GiB; con offload parcial a GPU y el resto en RAM, cabe en configuraciones con 4 GB de VRAM (el autor lo demuestra en una GTX 1650).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para offload parcial; para carga completa se necesita un acelerador con 24 GB o más (RTX 3090/4090, A100, H100) o bien repartir entre VRAM y RAM del sistema.
-- Cabe en GPU de consumo: sí, con offload parcial; el autor lo ejecuta en una GTX 1650 de 4 GB.
-- Opciones de despliegue: llama.cpp (llama-cli con --jinja, -ngl 99, -fa on), KineT-rex (Windows, `kinetrex pull flint`, `kinetrex serve`, `kinetrex chat`) y servidores compatibles con OpenAI a través de KineT-rex.
-- Latencia y throughput: 26,6–26,8 t/s en GTX 1650 con contexto de 4k y 16k; 24,11–26,70 t/s en servidor local; 13,38 t/s en modo solo CPU.
+- VRAM estimada: el GGUF pesa 21,34 GiB; con offload completo en GPU se necesita algo más de esa cifra, pero el autor demuestra ejecución con solo 4 GB de VRAM mediante offload parcial a RAM.
+- GPU recomendadas: GTX 1650 (4 GB) como mínimo validado; para carga completa en VRAM conviene una GPU de 24 GB o más (RTX 3090/4090, A100, H100).
+- Cabe en GPU de consumo: sí, con offload parcial; en tarjetas de 24 GB cabe con comodidad.
+- Opciones de despliegue: llama.cpp (`llama-cli` con `--jinja -ngl 99 -fa on`), KineT-rex (`kinetrex pull flint`, `kinetrex chat flint`, `kinetrex serve`) y cualquier runtime compatible con GGUF que soporte `file_type=39` y flash attention.
+- Latencia y throughput: 26,6-26,8 t/s en GTX 1650 con contexto 4k-16k; 13,38 t/s en CPU-only; 23,61-23,92 t/s en modo frío con cuantización q8 del contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Flint-v1.1-NVFP4-GGUF | 39,8 B totales / 2,5 B activos | 262.144 | Apache 2.0 | GGUF NVFP4, 22,91 GB |
-| RecursiveSI/flint-v1.1-nvfp4 (base) | 39,8 B totales / 2,5 B activos | 262.144 | Apache 2.0 | NVFP4 (no GGUF) |
-| RecursiveSI/flint-v1.1 | 39,8 B totales / 2,5 B activos | 262.144 | Apache 2.0 | BF16 (~80 GB) |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Flint-v1.1-NVFP4-GGUF | 39,8B | 2,5B | 262.144 | Apache 2.0 | GGUF en HF |
+| RecursiveSI/flint-v1.1-nvfp4 (base) | 39,8B | 2,5B | 262.144 | Apache 2.0 | Pesos NVFP4 en HF |
+| RecursiveSI/flint-v1.1 | no disponible | no disponible | no disponible | no disponible | HF |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada; los únicos términos de comparación disponibles son las variantes del propio modelo base.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se especifican los idiomas soportados; el rendimiento en castellano no está documentado.
-- La cuantización NVFP4 introduce una pérdida de calidad declarada de ~1,2 % en suites de agentes de código; el impacto en otras tareas no está medido.
-- Riesgo de alucinación inherente a los modelos generativos; no hay evaluación específica publicada.
-- Sesgos conocidos: no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE del repo.
-- El rendimiento reportado se ha medido en hardware muy concreto (GTX 1650, Ryzen 5 5600H, Windows 11); los resultados en otras plataformas pueden variar.
-- El contexto nativo de 262.144 tokens puede no ser alcanzable en la práctica con 4 GB de VRAM sin offload a RAM, lo que degrada la velocidad.
-- No se documentan capacidades de visión ni de audio; no debe asumirse su disponibilidad.
+- Solo se publica una cuantización NVFP4; no hay variantes GGUF en Q4_K_M, Q8_0 u otros formatos, lo que limita la elección según el hardware.
+- El runtime debe soportar `file_type=39` (NVFP4); versiones antiguas de llama.cpp u otros motores pueden no cargar el archivo.
+- La cuantización introduce una pérdida de calidad de aproximadamente 1,2 puntos porcentuales en las suites de coding-agent; no se han publicado evaluaciones en otras tareas.
+- No hay información sobre idiomas soportados ni sobre sesgos conocidos del modelo.
+- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de factualidad.
+- El contexto nativo es de 262.144 tokens, pero las pruebas del autor solo llegan a 16k; el rendimiento más allá de esa ventana no está validado.
+- Aunque la licencia es Apache 2.0, conviene revisar el archivo `LICENSE` del repositorio y las condiciones del modelo base.
+- Las velocidades reportadas corresponden a un único hardware de referencia y no deben extrapolarse sin medir en el equipo objetivo.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/Blaze-Workshop/Flint-v1.1-NVFP4-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/Blaze-Workshop/Flint-v1.1-NVFP4-GGUF
 - Modelo base NVFP4: https://huggingface.co/RecursiveSI/flint-v1.1-nvfp4
-- Modelo base completo: https://huggingface.co/RecursiveSI/flint-v1.1
+- Modelo base de precisión completa: https://huggingface.co/RecursiveSI/flint-v1.1
 - Web e benchmarks interactivos de KineT-rex: https://kinet-rex.pages.dev/
 - Instaladores de Windows (Hugging Face): https://huggingface.co/Blaze-Workshop/KineT-rex
 - Documentación, benchmarks e issues: https://github.com/Blaze-Workshop/KineT-rex-Docs

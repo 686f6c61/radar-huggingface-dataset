@@ -2,105 +2,112 @@
 
 ## Resumen
 
-El modelo **simaai/Qwen2.5-VL-3B-Instruct-GPTQ-a16w4** es una versión optimizada y compilada del modelo multimodal **Qwen2.5-VL-3B-Instruct**, desarrollada por **SiMa.ai** para su plataforma de aceleración embebida **Modalix**. Está diseñado para ejecutar inferencia de visión y lenguaje en dispositivos edge con recursos limitados, ofreciendo una latencia muy baja gracias a una cuantización **A16W4** (activaciones de 16 bits y pesos de 4 bits) y a una compilación específica para el acelerador de SiMa.ai.
+Qwen2.5-VL-3B-Instruct-GPTQ-a16w4 es una compilación del modelo multimodal Qwen2.5-VL-3B-Instruct de Alibaba Qwen, publicada por SiMa.ai y optimizada específicamente para su plataforma de hardware embebido Modalix. No se trata de un modelo nuevo ni de un fine-tuning: es el checkpoint original de 3.000 millones de parámetros, pre-cuantizado con GPTQ en formato A16W4 (activaciones BF16, pesos del modelo de lenguaje en INT4) y posteriormente compilado con el compilador de SiMa.ai y el runtime LLiMa para ejecutarse sobre la NPU de Modalix.
 
-El modelo base, creado por Alibaba Qwen, es un transformer multimodal de **3.000 millones de parámetros** con una ventana de contexto de **8.192 tokens**. Esta variante añade una resolución de entrada fija de **448x448** píxeles y un formato de pesos compilado para el runtime **LLiMa** de SiMa.ai, lo que la hace especialmente relevante para aplicaciones de visión artificial en tiempo real en entornos industriales, robóticos o de videovigilancia, donde la eficiencia energética y la baja latencia son críticas.
+La relevancia de esta ficha radica en que ilustra el patrón de despliegue de modelos generativos multimodales en silicio de borde (edge AI). Frente a las alternativas de servidor (vLLM, TGI), aquí el artefacto descargable no son pesos en safetensors interpretables por transformers, sino un binario compilado con resolución de imagen fijada en 448x448 y una ventana de contexto limitada a 4.096 tokens, con métricas de latencia y throughput medidas sobre el dispositivo.
 
-## Especificaciones técnicas
+El modelo hereda la arquitectura Qwen2.5-VL (transformer con vision encoder ViT y módulo de proyección multimodal) y la licencia qwen-research del modelo base, lo que condiciona su uso comercial. El repositorio ocupa 34,1 GB, coherente con un paquete de compilación que incluye artefactos del runtime además de los pesos cuantizados.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2.5-VL (Transformer multimodal, visión + lenguaje) |
-| Parametros totales | 3.000 millones (3B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | A16W4 (activaciones de 16 bits, pesos de 4 bits), pre-cuantizado con GPTQ |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (modelo compilado para SiMa.ai Modalix/LLiMa; no usa safetensors ni GGUF estándar) |
+| Arquitectura | Qwen2.5-VL (transformer multimodal con vision encoder y proyeccion; detalles internos no disponibles en la model card) |
+| Parametros totales | 3B (heredados del modelo base Qwen2.5-VL-3B-Instruct) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (build publicado; recompilable a 8.192) |
+| Tipos de cuantizacion | A16W4: activaciones BF16, pesos del LM en INT4, con excepciones de precision mixta heredadas del checkpoint pre-cuantizado con GPTQ |
+| Idiomas soportados | no disponible en la model card (heredados del modelo base Qwen2.5-VL) |
+| Licencia | qwen-research (license: other) |
+| Formato de pesos | Artefactos compilados para LLiMa / SiMa.ai Modalix (no safetensors ni GGUF) |
+| Resolucion de imagen | 448x448 fija, definida en tiempo de compilacion |
+| Hardware objetivo | SiMa.ai Modalix (NPU embebida) |
+| Runtime | LLiMa sobre Neat Runtime |
+| Tamano del repositorio | 34,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en **Qwen2.5-VL-3B-Instruct**, un transformer multimodal que combina un codificador de visión con un modelo de lenguaje para tareas de entrada de imagen y texto (image-text-to-text). El checkpoint original ha sido pre-cuantizado con **GPTQ** a un formato A16W4 y posteriormente compilado para el acelerador **SiMa.ai Modalix**, con la resolución de entrada fijada en **448x448** durante la compilación para maximizar el rendimiento.
+El modelo subyacente es Qwen2.5-VL-3B-Instruct, un transformer multimodal de la familia Qwen2.5-VL que combina un codificador visual con el modelo de lenguaje Qwen2.5 de 3B parámetros para tareas image-text-to-text. La model card de esta compilación no documenta la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo original; esos datos deben consultarse en la model card de Qwen/Qwen2.5-VL-3B-Instruct.
 
-No se proporcionan detalles adicionales sobre el proceso de entrenamiento (datos, tokens, RLHF o DPO) en la información disponible. Se trata de un checkpoint instruct ya afinado por Alibaba, adaptado para el despliegue embebido por SiMa.ai.
+La aportación técnica de este repositorio es el pipeline de despliegue: cuantización GPTQ previa del checkpoint, compilación con SiMa Model Compiler y ejecución mediante LLiMa. La compilación fija dos restricciones de diseño: la resolución de entrada se congela en 448x448 y el presupuesto de contexto se limita a 4.096 tokens, que incluyen tanto entrada como tokens generados. El repositorio incluye un script `compile.sh` que permite reconstruir el artefacto con `--max_num_tokens 8192`, a cambio de un mayor consumo de memoria de la caché KV, que debe caber en el dispositivo.
 
 ## Capacidades
 
-- Procesamiento multimodal: acepta imágenes y texto como entrada y genera texto como salida (pipeline `image-text-to-text`).
-- Generación de texto: puede responder preguntas, mantener conversaciones y producir contenido textual a partir de instrucciones.
-- Razonamiento visual: interpreta el contenido de imágenes y puede describirlas o responder consultas sobre ellas.
-- Optimización para entornos embebidos: la cuantización A16W4 y la compilación específica permiten una inferencia de baja latencia en el hardware SiMa.ai Modalix.
-- Contexto largo de 8.192 tokens: facilita el manejo de instrucciones extensas o conversaciones multi-turno.
-- Compatibilidad con APIs OpenAI y Ollama cuando se sirve mediante el GenAI server de SiMa.ai.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto e inferencia multimodal image-text-to-text: descripción de imágenes, respuesta a preguntas visuales y razonamiento sobre contenido gráfico.
+- Procesamiento de una imagen de 448x448 junto a un prompt de texto en una sola petición.
+- Generación de texto puro sin imagen, con el componente de lenguaje ejecutándose de forma independiente.
+- Conversación multi-turno dentro del límite de 4.096 tokens compartidos entre entrada y salida.
+- Capacidades heredadas del modelo base Qwen2.5-VL-3B-Instruct (código, matemáticas, multilingüismo) en la medida en que la cuantización INT4 y la compilación las preserven; la model card no proporciona evaluaciones que lo cuantifiquen.
+- Servicio mediante APIs compatibles con OpenAI u Ollama a través del flujo GenAI server de SiMa.ai.
+- Soporte de tool calling y modo de razonamiento extendido: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- **Asistente multimodal en dispositivos embebidos**: El modelo puede analizar una imagen de 448x448 y responder a una pregunta de 20 tokens con un TTFT medio de 0,52 segundos, lo que permite aplicaciones de asistencia en tiempo real en robots o kioscos interactivos.
-- **Inspección visual automatizada en líneas de producción**: La baja latencia (28,27 tokens/s de media tras el primer token) permite analizar imágenes de productos de forma continua en el edge, detectando defectos o anomalías sin depender de la nube.
-- **Reconocimiento de texto en imágenes (OCR)**: Puede extraer texto de fotografías o documentos escaneados, útil para digitalizar documentos en entornos sin conectividad.
-- **Videovigilancia inteligente**: Al ser un modelo multimodal, puede procesar frames de vídeo en el dispositivo Modalix, generando descripciones de escenas o detectando eventos relevantes.
-- **Asistencia en mantenimiento industrial**: Un operario puede fotografiar un equipo y pedir instrucciones al modelo, que genera texto con pasos de mantenimiento o diagnósticos a partir de la imagen.
-- **Interfaces de usuario accesibles**: Permite crear aplicaciones que describan imágenes para personas con discapacidad visual, ejecutándose localmente en un dispositivo edge con recursos limitados.
-- **Despliegue en entornos con restricciones de energía o espacio**: La cuantización A16W4 y la compilación para SiMa.ai hacen que el modelo sea adecuado para sistemas embebidos de bajo consumo.
+- Asistente multimodal en dispositivo embebido: el modelo responde a preguntas sobre una imagen capturada por una cámara conectada a Modalix, con un TTFT medio de 0,48 s para una imagen de 448x448 y ~30 tokens/s de generación, adecuado para interacción en tiempo casi real sin depender de la nube.
+- Inspección visual en el borde: clasificación y descripción de imágenes industriales o de producto en la propia línea de producción, aprovechando que el artefacto está compilado para una NPU de bajo consumo y no requiere conectividad externa.
+- Extracción de información de documentos escaneados: lectura de formularios o etiquetas renderizados a 448x448 y generación de campos estructurados en texto, con la ventaja de que los datos no salen del dispositivo.
+- Automatización de accesibilidad: descripción de imágenes para usuarios con discapacidad visual en aplicaciones locales, con latencia de primera respuesta inferior a medio segundo.
+- Prototipado de asistentes conversacionales con contexto visual: diálogos de varios turnos donde el usuario adjunta una imagen y continúa la conversación, dentro del presupuesto de 4.096 tokens.
+- Validación de pipelines de despliegue edge: uso del CLI `llima run` y del servidor GenAI compatible con OpenAI para verificar la integración de modelos VLM en infraestructura SiMa.ai antes de pasar a producción.
+- Demo de asistente multimodal: el repositorio referencia la aplicación GenAI Multimodal Assistant de SiMa.ai, pensada para mostrar el modelo funcionando de extremo a extremo sobre Modalix.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card proporciona métricas de rendimiento de inferencia medidas en un dispositivo SiMa.ai Modalix, con batch 1, cinco muestras por longitud de entrada y hasta 128 tokens generados. Estos datos se muestran a continuación.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí incluye mediciones de rendimiento en el dispositivo Modalix, con batch size 1 y `max_new_tokens=128`, en modo texto:
 
-**Inferencia multimodal (imagen 448x448 y 20 tokens de texto):**
-
-| Entrada de imagen | Tokens de texto | TTFT medio (segundos) | Tasa de generación media (tokens/s) |
-|---:|---:|---:|---:|
-| 448x448 | 20 | 0,52 | 28,27 |
-
-**Generación solo texto (sin componente de visión):**
-
-| Tokens de entrada | TTFT medio (segundos) | Tasa de generación media (tokens/s) |
+| Tokens de entrada | TTFT medio (s) | Velocidad de generacion (tokens/s) |
 |---:|---:|---:|
-| 128 | 0,09 | 28,40 |
-| 256 | 0,19 | 28,24 |
-| 512 | 0,37 | 27,77 |
-| 1024 | 0,77 | 27,02 |
-| 2048 | 1,65 | 24,08 |
-| 3072 | 2,98 | 22,72 |
-| 4096 | 4,62 | 21,56 |
-| 5120 | 6,91 | 20,36 |
-| 6144 | 9,61 | 19,33 |
-| 7168 | 13,23 | 18,19 |
+| 128 | 0,10 | 30,08 |
+| 256 | 0,18 | 29,99 |
+| 512 | 0,36 | 29,59 |
+| 1024 | 0,72 | 28,59 |
+| 2048 | 1,58 | 25,33 |
+| 3072 | 2,85 | 23,83 |
+
+Mediciones imagen + texto (una imagen de 448x448, extremo a extremo incluyendo decodificación, preprocesado, vision encoding, proyección, prefill y primer token):
+
+| Resolucion de imagen | TTFT medio (s) | Velocidad de generacion (tokens/s) | Tokens generados medios |
+|---:|---:|---:|---:|
+| 448 x 448 | 0,48 | 30,19 | 97 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está compilado para el acelerador SiMa.ai Modalix, no para GPU convencionales.
-- GPU recomendadas: no disponible; no se ejecuta en GPU, requiere un dispositivo SiMa.ai Modalix.
-- ¿Cabe en GPU de consumo? No; el formato de pesos compilado no es compatible con GPUs estándar.
-- Opciones de despliegue: SiMa.ai LLiMa runtime (`llima`), GenAI server de SiMa.ai (APIs compatibles con OpenAI y Ollama) y runtime Neat.
-- Latencia y throughput: ver tabla de rendimiento. Por ejemplo, para una imagen 448x448 y 20 tokens de texto, TTFT medio de 0,52 s y 28,27 tokens/s.
-- Requisitos de software: SiMa.ai CLI, Neat Library (que incluye LLiMa) y Hugging Face CLI opcional para descargar el modelo.
+- Hardware obligatorio: dispositivo SiMa.ai Modalix con el runtime Neat instalado; no se ejecuta en GPU convencional ni en CPU genérica con este artefacto.
+- VRAM estimada: no aplica en el sentido habitual; el modelo consume memoria del dispositivo Modalix y la caché KV debe caber en él (la model card advierte que ampliar el contexto a 8.192 tokens incrementa ese requisito).
+- GPU recomendadas: no disponible; el artefacto no está pensado para A100, H100 ni RTX 4090.
+- Despliegue en GPU de consumo: no soportado con estos artefactos compilados. Para ese escenario habría que usar el checkpoint original Qwen2.5-VL-3B-Instruct con otro runtime.
+- Opciones de despliegue: CLI `llima run`, servidor GenAI con API compatible con OpenAI u Ollama, y llamadas directas a VLM según los tutoriales de SiMa.ai.
+- Almacenamiento: el repositorio ocupa 34,1 GB; se descarga a `/media/nvme/llima/models` o vía `scp` desde un host.
+- Latencia y throughput: TTFT de 0,10 s con 128 tokens de entrada y 0,48 s con imagen de 448x448; generación sostenida en torno a 30 tokens/s con prompts cortos, degradándose a 23,83 tokens/s con 3.072 tokens de entrada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos comparativos de rendimiento o calidad con otros modelos de la misma categoría en la información disponible. El modelo base sin cuantizar, **Qwen/Qwen2.5-VL-3B-Instruct**, está disponible en Hugging Face, pero no se ofrecen métricas comparativas entre ambos.
+| Modelo | Parametros | Contexto | Resolucion de imagen | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| simaai/Qwen2.5-VL-3B-Instruct-GPTQ-a16w4 | 3B | 4.096 (8.192 recompilando) | 448x448 fija | qwen-research | Solo SiMa.ai Modalix (LLiMa) |
+| Qwen/Qwen2.5-VL-3B-Instruct | 3B | no disponible en esta ficha | dinamica (modelo original) | qwen-research | GPU/CPU con transformers, vLLM, etc. |
+| Qwen2.5-VL-7B-Instruct | 7B | no disponible en esta ficha | dinamica | qwen-research | GPU con transformers, vLLM, etc. |
+
+La comparación relevante es contra el checkpoint original: misma arquitectura y licencia, pero el original ofrece resolución dinámica y contexto mayor, mientras que esta compilación sacrifica flexibilidad a cambio de ejecución sobre NPU embebida con latencias medidas por debajo del segundo. No se dispone de datos de benchmarks comparativos entre ambos artefactos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Cuantización A16W4**: puede introducir pequeñas desviaciones en la salida respecto al modelo en precisión completa.
-- **Resolución de entrada fija**: el modelo solo admite imágenes de 448x448 píxeles, ya que la resolución se fija en tiempo de compilación.
-- **Dependencia de hardware específico**: el modelo no es portable; solo puede ejecutarse en dispositivos SiMa.ai Modalix con el runtime LLiMa.
-- **Riesgo de alucinación**: no se han publicado evaluaciones de alucinación en la información disponible; se recomienda validar las salidas en aplicaciones críticas.
-- **Sesgos**: no se han documentado sesgos conocidos, pero al ser un modelo derivado de Qwen2.5-VL podría heredar sesgos del modelo base; no hay datos al respecto.
-- **Limitaciones de idioma**: los idiomas soportados no se han especificado, por lo que el rendimiento en idiomas distintos del inglés o chino no está garantizado.
-- **Restricciones de licencia**: la licencia MIT permite uso comercial, pero el modelo está vinculado al ecosistema de SiMa.ai; el hardware necesario puede requerir acuerdos adicionales.
+- Cuantización A16W4: la model card reconoce posibles desviaciones menores respecto al modelo de precisión completa; no se cuantifica la pérdida de calidad.
+- Resolución fija de 448x448 impuesta en compilación: imágenes de mayor resolución deben redimensionarse, lo que puede degradar la lectura de texto pequeño o detalles finos.
+- Contexto efectivo de 4.096 tokens compartido entre entrada y salida; las conversaciones largas o prompts con muchas imágenes quedan truncados.
+- Dependencia total del hardware SiMa.ai Modalix y del runtime Neat/LLiMa; no hay portabilidad a otros entornos con este artefacto.
+- Licencia qwen-research: restricciones para uso comercial heredadas del modelo base; conviene revisar los términos antes de un despliegue en producto.
+- Idiomas soportados no documentados en esta model card; deben consultarse en la del modelo base.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 3B parámetros, no mitigado por la compilación.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere una validación comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/simaai/Qwen2.5-VL-3B-Instruct-GPTQ-a16w4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
-- Documentación de SiMa.ai GenAI con LLiMa: https://developer.sima.ai/software/genai-llima/
-- Tutorial de servir modelos GenAI: https://developer.sima.ai/software/tutorials/serve-genai-models
-- Tutorial de ejecutar un VLM: https://developer.sima.ai/software/tutorials/run-a-vlm
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct/blob/66285546d2b821cf421d4f5eb2576359d3770cd3/LICENSE
 - Guía de inicio de SiMa.ai Neat: https://developer.sima.ai/software/getting-started/
-- Aplicación de demostración multimodal: https://developer.sima.ai/examples/app/genai%2Fmultimodal-assistant
+- Servir modelos GenAI: https://developer.sima.ai/software/tutorials/serve-genai-models
+- Ejecutar un VLM: https://developer.sima.ai/software/tutorials/run-a-vlm
+- Demo GenAI Multimodal Assistant: https://developer.sima.ai/examples/app/genai%2Fmultimodal-assistant

@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "aviskaar-lab/scamlens-system-one-42m",
+  "slug": "aviskaar-lab-scamlens-system-one-42m",
+  "author": "aviskaar-lab",
+  "url": "https://huggingface.co/aviskaar-lab/scamlens-system-one-42m",
+  "created_at": "2026-12-06T19:52:47.000Z",
+  "updated_at": "2026-12-13T02:09:22.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "mlx",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "scam-detection",
+    "fraud-detection",
+    "sms",
+    "india",
+    "hindi",
+    "hinglish",
+    "code-mixed",
+    "apple-silicon",
+    "pretrained-from-scratch",
+    "small-language-model",
+    "zorp",
+    "text-classification",
+    "en",
+    "hi",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:ai4bharat/sangraha",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2702335862,
+  "storage_human": "2.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Scam vs. legitimate message classification",
+      "dataset": "BharatScamBench holdout (4,352 messages; labels not yet human-verified)",
+      "metric": "Macro F1 (single model, 3-seed mean)",
+      "value": 0.978
+    },
+    {
+      "task": "Scam vs. legitimate message classification",
+      "dataset": "BharatScamBench holdout (4,352 messages; labels not yet human-verified)",
+      "metric": "False-alarm rate (single model, 3-seed mean)",
+      "value": 0.021
+    },
+    {
+      "task": "Scam vs. legitimate message classification",
+      "dataset": "BharatScamBench holdout (4,352 messages; labels not yet human-verified)",
+      "metric": "ROC AUC (single model, seed 0)",
+      "value": 0.9965
+    },
+    {
+      "task": "Scam vs. legitimate message classification",
+      "dataset": "BharatScamBench holdout (4,352 messages; labels not yet human-verified)",
+      "metric": "Macro F1 (12-model ensemble)",
+      "value": 0.982
+    },
+    {
+      "task": "Scam vs. legitimate message classification",
+      "dataset": "BharatScamBench holdout (4,352 messages; labels not yet human-verified)",
+      "metric": "False-alarm rate (12-model ensemble)",
+      "value": 0.0085
+    }
+  ],
+  "sources": []
+}

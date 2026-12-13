@@ -2,101 +2,101 @@
 
 ## Resumen
 
-VPA (Vision-Predictor-Action) es una implementación de referencia de robótica embodied que sustituye el decodificador autoregresivo de los modelos visión-lenguaje-acción (VLA) por un bucle de control latente. Estos checkpoints concretos (`vpa-libero10`) son los pesos entrenados para el conjunto de tareas LIBERO-10 y los publica el autor Yeonseok Lee bajo el identificador `ylee-sling`. El modelo se describe en el preprint *Vision-Predictor-Action: Towards Efficient Embodied AI via Neuro-Symbolic JEPA Predictors* (DOI 10.5281/zenodo.22960919).
+VPA (Vision-Predictor-Action) es un modelo de vision-lenguaje-accion (VLA) para robotica encarnada, publicado por Yeonseok Lee (usuario ylee-sling) junto con el preprint *Vision-Predictor-Action: Towards Efficient Embodied AI via Neuro-Symbolic JEPA Predictors*. Sustituye el decodificador autorregresivo de lenguaje tipico de los modelos VLA por un bucle de control latente: un codificador visual compartido, un selector neuro-simbolico de primitivas, un predictor JEPA del siguiente latente y un solver de flow matching que genera un chunk de acciones completo en K pasos. El resultado es que un paso de decision cuesta K + 3 evaluaciones secuenciales de red, independientemente de la longitud del chunk.
 
-La arquitectura encadena un codificador visual compartido, un selector neuro-simbólico de primitivas, un predictor JEPA del siguiente estado latente y un solucionador de flow matching que genera un bloque completo de acciones en K pasos. El resultado es que un paso de decisión requiere K + 3 evaluaciones de red secuenciales, con independencia de la longitud del bloque de acciones. Se publican dos variantes idénticas en entrenamiento que solo difieren en el número de cámaras: una con vista de terceros y otra que añade la muñeca.
+El repositorio contiene checkpoints de referencia entrenados sobre las demostraciones de LIBERO-10, en dos variantes que solo difieren en el numero de camaras: una camara (agentview) y dos camaras (agentview + muneca). El entrenamiento usa un codificador ViT inicializado aleatoriamente, fotogramas de 128x128, 50k + 50k pasos, batch 64, K = 2 y H = 16, con semilla 0.
 
-Es relevante ahora porque propone una alternativa al cuello de botella de inferencia de los VLA autoregresivos en robótica de manipulación, y porque publica resultados preliminares medibles (40,0 % de éxito con dos cámaras en LIBERO-10) junto con código, configuración y pesos listos para reproducir.
+Es relevante ahora porque propone una via alternativa a la decodificacion autorregresiva en modelos VLA, con un coste de inferencia acotado por el numero de pasos del solver y no por la longitud de la secuencia de acciones. Los resultados publicados son preliminares (una sola ejecucion de entrenamiento por modelo, 20 ensayos por tarea, intervalo del 95 % de aproximadamente ±7 puntos), por lo que deben interpretarse como una prueba de concepto y no como un estado del arte consolidado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VPA (Vision-Predictor-Action): codificador visual ViT, selector neuro-simbólico de primitivas, predictor JEPA del siguiente latente y solucionador de flow matching. Sustituye el decodificador autoregresivo de un VLA |
+| Arquitectura | VLA con bucle de control latente: codificador visual compartido (ViT), selector neuro-simbolico de primitivas, predictor JEPA del siguiente latente y solver de flow matching para chunks de accion |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje con ventana de contexto) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos `.pt` y `.safetensors` sin cuantizar) |
-| Idiomas soportados | no disponible. La condicion textual se codifica con el encoder CLIP congelado `openai/clip-vit-base-patch32` |
-| Licencia | GPL-3.0-only |
-| Formato de pesos | PyTorch (`.pt`) y safetensors (`.safetensors`), con JSON de configuración (`VPAConfig`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre observaciones de 128x128 y horizonte de chunk H = 16) |
+| Tipos de cuantizacion | no disponible (pesos en .pt y .safetensors sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (usa un codificador de texto CLIP congelado, openai/clip-vit-base-patch32) |
+| Licencia | GPL-3.0-only (se aplican ademas los terminos de los datasets LIBERO) |
+| Formato de pesos | PyTorch (.pt) y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo abandona el decodificador tipo LLM propio de los VLA y lo reemplaza por un bucle de control latente. Un codificador visual compartido (E_ψ) procesa los fotogramas; un selector neuro-simbólico de primitivas decide la primitiva; un predictor JEPA estima el siguiente estado latente y un solucionador de flow matching genera el bloque de acciones en K pasos. La clave de eficiencia es que un paso de decisión consume K + 3 evaluaciones de red secuenciales, sin que el coste crezca con la longitud del bloque de acciones (H). La condicion textual se obtiene de un encoder CLIP de texto congelado (`openai/clip-vit-base-patch32`), que se descarga en la primera carga.
+La arquitectura abandona el decodificador de lenguaje autorregresivo de los VLA convencionales y lo reemplaza por un bucle latente. Un codificador visual compartido (E_psi) procesa las observaciones; un selector neuro-simbolico elige primitivas; un predictor JEPA estima el siguiente estado latente; y un solver de flow matching genera todo el chunk de acciones en K pasos. Con K = 2 y H = 16, un paso de decision requiere K + 3 = 5 evaluaciones secuenciales de red, un coste que no crece con la longitud del chunk.
 
-El entrenamiento se realizó sobre las demostraciones de LIBERO-10 con una configuración fija: encoder ViT inicializado aleatoriamente, fotogramas de 128×128, 50.000 + 50.000 pasos, batch de 64, K = 2, H = 16 y semilla 0. Las dos variantes (una y dos cámaras) se entrenaron de forma idéntica, cambiando únicamente las cámaras de entrada: la variante de una cámara usa `agentview_rgb` (el marco de observación único del artículo) y la de dos cámaras añade `eye_in_hand_rgb`.
+El entrenamiento se realizo sobre las demostraciones de LIBERO-10 con los valores por defecto de train.py: codificador ViT inicializado aleatoriamente, fotogramas de 128x128, 50k + 50k pasos, batch 64, K = 2, H = 16 y semilla 0. Las dos variantes (una y dos camaras) se entrenaron de forma identica salvo por las entradas visuales. No se documenta en la informacion disponible el volumen de tokens, la composicion del dataset ni el uso de RLHF o DPO; la evaluacion en bucle cerrado usa marcos objetivo (milestone goal frames) procedentes de las demostraciones de LIBERO-10. La carga inicial descarga el codificador de texto CLIP congelado openai/clip-vit-base-patch32.
 
 ## Capacidades
 
-- Generación de acciones robóticas en bloques (action chunking) mediante flow matching, con un coste de inferencia fijo de K + 3 evaluaciones por paso de decisión.
-- Percepción visual a partir de una cámara (vista de terceros) o dos cámaras (vista de terceros y muñeca).
-- Condicionamiento por lenguaje natural codificado con CLIP, para asociar instrucciones textuales con metas de la tarea.
-- Selección de primitivas neuro-simbólicas dentro del bucle de control.
-- Predicción del siguiente estado latente con un predictor JEPA.
-- Evaluación en bucle cerrado (closed-loop) dentro del simulador LIBERO mediante `eval.py`.
-- Interfaz de pipeline con `load_pipeline`, calibrada y lista para `reset`, `step` y `act`.
-- Capacidades de visión-lenguaje-acción específicas de manipulación; no es un modelo de propósito general de texto, código, matemáticas ni visión de escenas abiertas.
+- Manipulacion robotica de brazos efectores en el entorno de simulacion LIBERO-10, con generacion de chunks de accion de horizonte H = 16.
+- Percepcion visual desde una o dos camaras: agentview en tercera persona y eye_in_hand en la muneca.
+- Seleccion neuro-simbolica de primitivas de control como paso intermedio del bucle latente.
+- Prediccion de estados latentes futuros mediante JEPA, lo que permite planificar sin decodificar texto.
+- Generacion de acciones por flow matching con un numero fijo de pasos del solver (K = 2 en los checkpoints publicados).
+- Condicionamiento por lenguaje a traves del codificador CLIP congelado (instrucciones de tarea del benchmark LIBERO).
+- Evaluacion en bucle cerrado con reinicio y paso calibrados (reset/step/act) mediante load_pipeline.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso en lenguaje, vision general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica: reproducir el entrenamiento y la evaluación de VPA sobre LIBERO-10 con `train.py` y `eval.py`, usando la semilla y los hiperparámetros publicados para comparar variantes de cámara.
-- Comparación de arquitecturas VLA: usar el bucle latente (JEPA + flow matching) como línea base frente a VLA autoregresivos en tareas de manipulación, midiendo coste por paso de decisión (K + 3 evaluaciones).
-- Estudio del efecto de la percepción: medir la diferencia entre la variante de una cámara (10,5 %) y la de dos cámaras (40,0 %) para cuantificar la aportación de la cámara de muñeca en el bucle de control.
-- Desarrollo de controladores latentes: reutilizar el predictor JEPA y el solucionador de flow matching como componentes independientes en prototipos de control robótico dentro del simulador.
-- Ablaciones de horizonte de ejecución: emplear el barrido de horizonte de ejecución incluido en el repositorio para analizar cómo afecta la longitud del bloque de acciones al éxito de la tarea.
-- Docencia e investigación en robótica embodied: servir como ejemplo ejecutable de pipeline visión-lenguaje-acción no autoregresivo sobre un benchmark reproducible (LIBERO-10).
-- Pruebas comparativas reproducibles: repetir las 20 pruebas por tarea y 200 episodios por fila reportadas, para validar el intervalo del 95 % (±7 puntos) en distintos entornos de cómputo.
+- Investigacion en VLA eficientes: usar los checkpoints como linea base reproducible para comparar el coste de inferencia de un bucle latente frente a decodificadores autorregresivos, gracias a que el coste por decision es K + 3 independiente de H.
+- Evaluacion en simulacion LIBERO-10: ejecutar eval.py con --suite-name libero_10 y 20 ensayos por tarea para reproducir las tasas de exito publicadas y estudiar la varianza entre ejecuciones.
+- Estudio de fusion multisensorial: comparar las variantes de una y dos camaras (10,5 % frente a 40,0 % de exito) para cuantificar el impacto de la vision de muneca en tareas de manipulacion.
+- Analisis de predictores JEPA en robotica: instrumentar el predictor latente para medir la calidad de las representaciones y su efecto en el exito de la politica.
+- Prototipado de selectores neuro-simbolicos: sustituir o ampliar el selector de primitivas y medir el cambio en la tasa de exito y en el numero de evaluaciones de red.
+- Docencia y divulgacion: reproducir el pipeline completo (entrenamiento y evaluacion) con requisitos fijados en requirements-eval.txt para demostrar el flujo de un VLA no autorregresivo.
+- Barrido de horizonte de ejecucion: el repositorio incluye un barrido del horizonte de ejecucion que permite estudiar el compromiso entre frecuencia de replanificacion y exito.
 
 ## Benchmarks y rendimiento
 
-Resultados preliminares sobre LIBERO-10 (una ejecución de entrenamiento por modelo y 20 pruebas por tarea; 200 episodios por fila; intervalo del 95 % de aproximadamente ±7 puntos):
+Resultados preliminares en LIBERO-10: una ejecucion de entrenamiento por modelo, 20 ensayos por tarea (200 episodios por fila), intervalo del 95 % de aproximadamente ±7 puntos.
 
 | Modelo | Exito | Intervalo del 95 % |
 |---|---|---|
-| Una camara (`agentview_rgb`) | 10,5 % (21/200) | 7,0–15,5 % |
-| Dos camaras (`agentview_rgb` + `eye_in_hand_rgb`) | 40,0 % (80/200) | 33,5–46,9 % |
+| Una camara (agentview) | 10,5 % (21/200) | 7,0–15,5 % |
+| Dos camaras (agentview + eye_in_hand) | 40,0 % (80/200) | 33,5–46,9 % |
 
-El autor indica que las tasas por tarea, el barrido del horizonte de ejecución y la prueba de privación visual (blindfold) están en el README del repositorio. No se publican otros benchmarks (MMLU, HumanEval, GSM8K u similares), que no aplican a este tipo de modelo.
+Las tasas por tarea, el barrido del horizonte de ejecucion y el test de privacion visual (blindfold test) estan en el README del repositorio. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de lenguaje, ya que el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio: 0,3 GB, lo que incluye los pesos `.pt` y `.safetensors` de las dos variantes y los JSON de configuración. Los pesos individuales son, por tanto, de decenas de MB.
-- VRAM estimada para inferencia: no disponible de forma explícita; dado el tamano del repositorio y el hecho de que las evaluaciones usan fotogramas de 128×128, el modelo es pequeno y cabe con holgura en GPU de consumo.
-- GPU recomendadas: no indicadas por el autor. Por tamano y resolución de entrada, es probable que funcione en GPU de consumo (por ejemplo, RTX 4090 u similares); no se confirma en la información disponible.
-- Opciones de despliegue: la carga se realiza con la función `load_pipeline` del propio repositorio (PyTorch y CUDA). En la primera carga se descarga el encoder de texto CLIP congelado `openai/clip-vit-base-patch32`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este formato).
-- Latencia y throughput: no disponibles. La única medida de coste publicada es el número de evaluaciones de red por paso de decisión (K + 3, con K = 2 por defecto).
-- La evaluación en bucle cerrado requiere además el simulador LIBERO y sus dependencias (incluida `h5py` para los datasets).
+- VRAM estimada para inferencia: no disponible de forma explicita; el tamano del repositorio es de 0,3 GB, por lo que los pesos caben holgadamente en GPU de consumo, pero el consumo real depende del codificador ViT y del codificador CLIP congelado.
+- GPU recomendadas: no se especifican; eval.py selecciona CUDA, luego MPS y por ultimo CPU.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano de los pesos; no se confirma en la informacion disponible.
+- Apple Silicon: soportado mediante el dispositivo MPS.
+- Opciones de despliegue: el propio repositorio (train.py con load_pipeline y eval.py); no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; el coste por paso de decision es de K + 3 = 5 evaluaciones secuenciales de red con los ajustes publicados.
+- Requisitos de software: requirements-eval.txt con versiones fijadas; versiones mas recientes de numpy u opencv rompen la evaluacion de forma silenciosa, segun la model card.
 
 ## Comparativa con modelos similares
 
-La model card no incluye una comparación directa con otros modelos VLA. El preprint posiciona a VPA como alternativa a los VLA con decodificador autoregresivo, pero no se aportan cifras comparativas de terceros en la información disponible.
+No se dispone en la informacion proporcionada de datos de otros modelos VLA comparables (por ejemplo, variantes basadas en decodificadores de lenguaje) con los que contrastar parametros, contexto o rendimiento en LIBERO-10. La comparativa cuantitativa queda como no disponible; la unica comparacion interna posible es entre las dos variantes del propio modelo:
 
-| Modelo | Parametros | Contexto | Rendimiento en LIBERO-10 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VPA (este modelo) | no disponible | no aplica | 40,0 % con dos camaras; 10,5 % con una camara | GPL-3.0-only | Pesos en Hugging Face y codigo en GitHub |
-| VLA autoregresivos de referencia (p. ej. OpenVLA, Octo, RT-2) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Datos comparativos de modelos alternativos: no disponibles en la información proporcionada.
+| Modelo | Camaras | Exito en LIBERO-10 | Licencia |
+|---|---|---|---|
+| VPA una camara | agentview | 10,5 % | GPL-3.0-only |
+| VPA dos camaras | agentview + eye_in_hand | 40,0 % | GPL-3.0-only |
 
 ## Limitaciones y advertencias
 
-- Resultados preliminares: una única ejecución de entrenamiento por modelo y 20 pruebas por tarea, con un intervalo del 95 % de ±7 puntos, lo que limita la significación estadística.
-- Rendimiento bajo en la variante de una cámara (10,5 %), que refleja la dependencia de la cámara de muñeca para estas tareas.
-- Es un checkpoint de investigación, no un sistema listo para producción: no se garantiza robustez fuera de las demostraciones de LIBERO-10.
-- Entrenado exclusivamente sobre demostraciones de LIBERO (simulación); no hay evidencia de transferencia a hardware físico.
-- Sin cuantizaciones publicadas y sin integración con runtimes de inferencia habituales (vLLM, llama.cpp, etc.).
-- Riesgo de error del predictor latente: al estimar el siguiente estado con un predictor JEPA en lugar de con retroalimentación directa, los errores pueden acumularse a lo largo del bucle de control.
-- Licencia GPL-3.0-only: es una licencia copyleft, con implicaciones para la integración en productos propietarios; conviene revisar su compatibilidad antes de cualquier uso comercial.
-- Los términos de los datasets LIBERO se aplican adicionalmente a estos pesos.
-- La condición textual depende del encoder CLIP congelado; no se detallan los idiomas soportados ni el comportamiento fuera de las instrucciones de LIBERO.
-- Resolución de entrada fija de 128×128 y configuración fija (K = 2, H = 16) en los checkpoints publicados.
+- Resultados preliminares: una sola ejecucion de entrenamiento por modelo y 20 ensayos por tarea, con un intervalo del 95 % de aproximadamente ±7 puntos; la diferencia entre variantes es grande, pero la incertidumbre es alta.
+- Entrenado exclusivamente sobre LIBERO-10; no hay evidencia de generalizacion a otros entornos, robots reales u otras suites de tareas.
+- La evaluacion en bucle cerrado depende de marcos objetivo extraidos de las demostraciones de LIBERO-10, lo que limita su uso fuera de ese benchmark.
+- El codificador ViT se inicializa aleatoriamente, no desde pesos preentrenados, lo que puede afectar a la calidad de las representaciones y al rendimiento final.
+- La licencia GPL-3.0-only es copyleft y puede ser incompatible con productos propietarios; ademas se aplican los terminos de los datasets LIBERO.
+- Dependencias fragiles: versiones mas recientes de numpy u opencv rompen la evaluacion de forma silenciosa, segun advierte la model card.
+- Descarga inicial del codificador de texto CLIP congelado (openai/clip-vit-base-patch32) en el primer uso.
+- No se documentan sesgos, tasas de alucinacion ni comportamiento multilingue, dado que no es un modelo generativo de lenguaje.
+- No se dispone de informacion sobre cuantizaciones, por lo que el despliegue en precision reducida no esta validado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ylee-sling/vpa-libero10
-- Repositorio de código, entrenamiento y evaluación: https://github.com/ylee-sling/Vision-Predictor-Action
-- Resultados detallados (README del repositorio): https://github.com/ylee-sling/Vision-Predictor-Action#results-on-libero-10-preliminary
-- Preprint (DOI): https://doi.org/10.5281/zenodo.22960919
-- Benchmarks LIBERO: https://github.com/Lifelong-Robot-Learning/LIBERO
-- Encoder de texto CLIP congelado: `openai/clip-vit-base-patch32`
+- Paper (Hugging Face Papers): https://huggingface.co/papers/2610.15556
+- Preprint (DOI Zenodo): https://doi.org/10.5281/zenodo.22960919
+- Codigo, entrenamiento y evaluacion: https://github.com/ylee-sling/Vision-Predictor-Action
+- Resultados en LIBERO-10 (README): https://github.com/ylee-sling/Vision-Predictor-Action#results-on-libero-10-preliminary
+- Entrenamiento y evaluacion en LIBERO (README): https://github.com/ylee-sling/Vision-Predictor-Action#training-and-evaluation-on-libero
+- Dataset LIBERO: https://github.com/Lifelong-Robot-Learning/LIBERO
+- Codificador de texto CLIP: https://huggingface.co/openai/clip-vit-base-patch32

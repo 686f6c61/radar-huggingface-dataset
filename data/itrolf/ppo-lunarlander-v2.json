@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "deep-rl-unit1-ppo-LunarLander-v2-20261105 - Hugging Face",
-      "url": "https://huggingface.co/poplolioi11/deep-rl-unit1-ppo-LunarLander-v2-20261105",
-      "snippet": "Reinforcement Learning model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "sb3/ppo-LunarLander-v2 · Hugging Face",
-      "url": "https://huggingface.co/sb3/ppo-LunarLander-v2",
-      "snippet": "This is a trained model of a PPO agent playing LunarLander-v2 using the stable-baselines3 library and the RL Zoo. The RL Zoo is a training framework for Stable Baselines3 reinforcement learning agents, with hyperparameter optimization and pre-trained agents included. Usage (with SB3 RL Zoo) RL Zoo ..."
-    }
-  ]
+  "sources": []
 }

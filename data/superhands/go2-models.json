@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Log in - superhands.ai",
-      "url": "https://www.superhands.ai/home2",
-      "snippet": "The design agent for coding agents. Give every agent the components, patterns and design judgment behind your product."
-    }
-  ]
+  "sources": []
 }

@@ -2,96 +2,105 @@
 
 ## Resumen
 
-unfold-whistle-fr es un ajuste fino en francés de Whistle, el modelo de reconocimiento automático del habla (ASR) on-device de Cactus Compute. Lo publica unfold-labs, el equipo detrás de la aplicación Unfold Note, y es el modelo que dicha aplicación ejecuta en el ordenador cuando el idioma hablado seleccionado es el francés. No guarda relación con la familia Whisper de OpenAI a pesar de la similitud del nombre.
+unfold-whistle-fr es un ajuste fino (fine-tune) en francés del modelo de reconocimiento automático del habla (ASR) Whistle, desarrollado por Cactus Compute para ejecución en dispositivo (on-device). Lo publica unfold-labs, el equipo detrás de la aplicación Unfold Note, y es el modelo que dicha aplicación carga en el ordenador cuando el idioma hablado seleccionado es el francés. No es un modelo Whisper pese a la similitud de nombre: se trata de un decodificador propio de Cactus Compute, adaptado aquí mediante un adaptador LoRA sobre el checkpoint base.
 
-El modelo está especializado en transcripción de reuniones de negocios en francés. Se distribuye como un único fichero de 29,3 MB (`whistle-fr.cact`) con pesos de 4 bits y activaciones de 8 bits (W4A8) y 8 capas de decodificador, pensado para ejecutarse en el motor Cactus (WASM) sin necesidad de GPU. La ventana de contexto, el número de parámetros y la arquitectura interna del modelo base no se detallan en la información disponible.
+La versión documentada es la `2026.11.10`, segunda entrega del ajuste, entrenada con casi el triple de audio de reuniones que la `2026.11.06` y con la misma receta. El objetivo declarado es mejorar la transcripción de reuniones de negocios en francés manteniendo un tamaño muy reducido (29,3 MB, 8 capas de decodificador, cuantización W4A8) que permita su despliegue local en el motor Cactus, incluso compilado a WASM.
 
-Su relevancia práctica radica en que mejora un 11,9 % el error de palabra sobre reuniones reales respecto al modelo base (de 39,1 % a 34,5 % de WER) manteniendo un coste computacional mínimo, con un factor de tiempo real de 0,17 en una CPU Intel i7-14700F. Es, por tanto, una pieza de interés para quien necesite ASR francés privado y local en entornos de escritorio.
+Su relevancia práctica radica en que demuestra un flujo de especialización de un modelo ASR pequeño y on-device con datos privados de dominio (reuniones), a costa de un ligero deterioro en habla leída general. Es un caso útil para evaluar compromisos entre precisión de dominio, tamaño y latencia en entornos sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Cactus-Compute/whistle; 8 capas de decodificador) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (el pipeline corta el audio en fragmentos de 25 s como máximo) |
-| Tipos de cuantizacion | W4A8 (pesos de 4 bits, activaciones de 8 bits); el modelo base admite también 2 bits |
-| Idiomas soportados | Francés (fr) únicamente |
+| Arquitectura | Decodificador ASR propio de Cactus Compute (Whistle), 8 capas de decodificador; no es Whisper |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (los clips de entrenamiento tienen como máximo 28 s; el pipeline corta pausas en piezas de hasta 25 s) |
+| Tipos de cuantizacion | W4A8 (pesos de 4 bits, activaciones de 8 bits); el base dispone de variante de 2 bits |
+| Idiomas soportados | Francés únicamente (uso previsto); el autor advierte de que la detección automática de idioma falla y lee inglés como francés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.cact` (motor Cactus); base en safetensors (`checkpoints/whistle.safetensors`) |
+| Formato de pesos | `.cact` (motor Cactus); el checkpoint base se distribuye en safetensors |
+| Tamano del fichero | 29,3 MB (`whistle-fr.cact`) |
+| Modelo base | Cactus-Compute/whistle (checkpoint `checkpoints/whistle.safetensors`, revisión `741118687e1f`) |
+| Metodo de ajuste | LoRA rango 16, alpha 32, fusión del 85 % del adaptador antes de la exportación a 4 bits |
+| Version | 2026.11.10 (segunda release) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint `whistle.safetensors` de Cactus-Compute/whistle en la revisión `741118687e1f`. Sobre él se entrenó un adaptador LoRA de rango 16 y alpha 32 mediante `cactus whistle finetune` (versión 4.0.1 de `cactus-compute`), con entrenamiento consciente de cuantización (pesos de 4 bits durante el entrenamiento), tasa de aprendizaje 1e-3, 3 épocas y tamaño de lote 16. Antes de la exportación a 4 bits se fusionó el 90 % del adaptador en el modelo base (actualización escalada por 0,9).
+El modelo parte de Whistle, un sistema ASR de Cactus Compute pensado para inferencia en dispositivo, con un decodificador de 8 capas. Sobre ese checkpoint se entrena un adaptador LoRA de rango 16 y alpha 32 con la herramienta `cactus whistle finetune` (cactus-compute 4.0.1) en modo quantization-aware, es decir, con pesos de 4 bits durante el propio entrenamiento. La configuración usada fue tasa de aprendizaje 1e-3, 3 épocas y tamaño de lote 16. Antes de exportar a 4 bits, el 85 % del adaptador se fusiona en el modelo base (actualización escalada por 0,85).
 
-Los datos de entrenamiento combinan 22,75 horas de grabaciones privadas de reuniones de negocios en francés de los dos fundadores de Unfold Note, troceadas en 12.334 clips de 28 segundos como máximo y con transcripciones de un reconocedor de voz servidor como objetivos, junto con los 3.193 clips (10,3 horas) del split de entrenamiento francés de FLEURS (CC BY 4.0). La mezcla de FLEURS busca preservar el francés general, ya que el entrenamiento solo con reuniones provocaba que el modelo escribiera habla de reunión en discurso leído. No se detalla la arquitectura interna del transformer subyacente ni el volumen total de tokens de audio.
+Los datos de entrenamiento combinan tres fuentes. La principal son aproximadamente 62,9 horas de grabaciones de reuniones de negocios en francés de los dos fundadores de Unfold Note, segmentadas en 29.543 clips de hasta 28 segundos; ambos fundadores dieron su consentimiento y las grabaciones no se publican. Las etiquetas de destino no son transcripciones humanas, sino salidas de ASR: para 22,75 horas provienen de un reconocedor de servidor y para 40,2 horas de faster-whisper large-v3 ejecutado en local, con los tiempos de clip alineados mediante un alineador CTC francés. Además se incorporan 3.193 clips (10,3 horas) del split de entrenamiento francés de FLEURS (CC BY 4.0) para preservar francés general.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en francés, orientado a reuniones de negocios y audio conversacional.
-- Transcripción de audio con troceado por pausas en fragmentos de hasta 25 segundos.
-- Ejecución on-device en CPU mediante el motor Cactus (WASM), sin GPU.
-- Integración con `cactus-needle` 0.3.0 y carga equivalente al modelo base `whistle.cact`.
-- Mejora específica en nombres propios de personas y organizaciones (WER del 58 % al 40 % en reuniones).
-- No dispone de detección fiable de idioma: con autodetección interpreta el inglés como francés.
+- Reconocimiento automático del habla en francés, orientado a audio de reuniones y conversaciones de negocios.
+- Funcionamiento on-device: el fichero `.cact` se carga en el motor Cactus, con soporte probado en WASM mediante `cactus-needle` 0.3.0.
+- Segmentación implícita del pipeline: corte por pausas en piezas de hasta 25 segundos antes de la decodificación.
+- Inferencia con cuantización W4A8, lo que reduce el coste de memoria y cómputo en CPU.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo puramente ASR.
+- No dispone de capacidades de visión, audio generativo, traducción ni diálogo; su salida es texto transcrito.
+- Multilingüismo: no. Solo francés; el autor desaconseja explícitamente el modo de detección automática de idioma.
 
 ## Casos de uso
 
-- Transcripción de reuniones de empresa en francés: el ajuste está entrenado con reuniones reales de una pequeña empresa, por lo que reconoce vocabulario de negocios y nombres propios con menor tasa de error que el modelo base.
-- Notas inteligentes en aplicaciones de escritorio: es el modelo que Unfold Note ejecuta localmente cuando el usuario elige francés, lo que permite transcribir sin enviar audio a un servidor.
-- Procesamiento privado de audio sensible: al ejecutarse on-device con 29,3 MB, encaja en flujos donde el audio no puede salir del equipo del usuario.
-- Subtitulado y actas de reuniones en tiempo casi real: con un factor de tiempo real de 0,17 en un Intel i7-14700F, procesa audio sustancialmente más rápido que en tiempo real.
-- Despliegue en equipos sin GPU: el motor Cactus en WASM permite integrarlo en aplicaciones de escritorio o web sin infraestructura de aceleración.
-- Dictado y captura de voz en francés en herramientas ofimáticas, siempre que se fije el idioma a `fr` de forma explícita.
-- Investigación sobre ASR de bajo consumo: sirve como referencia de ajuste LoRA consciente de cuantización sobre un modelo on-device.
+- Transcripción de reuniones de negocios en francés en local: es el caso de uso principal y para el que se entrenó; el modelo logra un WER del 33,2 % en reuniones reservadas del mismo dominio, frente al 41,2 % del base.
+- Notas automáticas en aplicaciones de escritorio: Unfold Note lo emplea cuando el idioma elegido es francés, con un factor de tiempo real de 0,16 en un Intel i7-14700F, lo que permite transcribir en segundo plano sin GPU.
+- Despliegue en navegador o entornos WASM: al compilarse con `cactus-needle` 0.3.0, encaja en aplicaciones web que necesitan ASR sin enviar audio a servidores.
+- Procesamiento por lotes de grabaciones internas: con 29,3 MB y unos 120 MB por motor cargado, se pueden ejecutar varias instancias en una máquina modesta para transcribir archivos de reuniones almacenados.
+- Transcripción de voz sintética francesa: obtiene un WER del 5,3 % en el conjunto de prueba de habla sintética del autor, útil para validar locuciones generadas o asistentes de voz.
+- Prototipado de ASR especializado en dominio: sirve como referencia para equipos que quieran replicar el flujo de fine-tune LoRA quantization-aware de Cactus sobre datos propios.
+- Evaluación comparativa de ASR en conversaciones reales: los resultados sobre SUMM-RE (WER del 44,9 % en conversaciones completas y 33,6 % en clips) permiten situarlo frente a otros sistemas en ese corpus.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de palabra (WER, menor es mejor), decodificada con el pipeline de Unfold Note (corte por pausas en piezas de 25 segundos como máximo, idioma forzado a francés):
+Datos publicados por el autor. WER, menor es mejor. Decodificación con el pipeline propio de Unfold Note: corte por pausas en piezas de hasta 25 s e idioma forzado a francés.
 
-| Conjunto de prueba | Base `whistle.cact` (`b358ddad`) | `unfold-whistle-fr` |
-|---|---|---|
-| Reuniones reservadas: 22 reuniones de un fundador, 7,3 h | 39,1 % | 34,5 % |
-| FLEURS francés test, 676 clips | 33,5 % | 34,0 % |
-| Habla sintética francesa, 205 s | 7,3 % | 5,9 % |
+| Conjunto de prueba | Base `whistle.cact` (`b358ddad`) | `2026.11.06` | `2026.11.10` |
+|---|---|---|---|
+| Reuniones reservadas: 13.414 clips de un fundador, frente a etiquetas ASR | 41,2 % | 36,2 % | **33,2 %** |
+| SUMM-RE dev, 16 conversaciones completas, transcripciones humanas | 46,3 % | 45,4 % | **44,9 %** |
+| SUMM-RE dev, 2.105 clips, transcripciones humanas | 35,8 % | 34,6 % | **33,6 %** |
+| FLEURS francés test, 676 clips (habla leída) | **22,6 %** | 23,6 % | 24,1 % |
+| Habla sintética francesa, 205 s | 7,3 % | 5,9 % | **5,3 %** |
 
-En reuniones, los errores caen un 11,9 %; en nombres de personas y organizaciones, del 58 % al 40 %. El francés general (FLEURS) empeora 0,4 puntos. En habla sintética inglesa con autodetección de idioma el WER es del 21 %, frente al 5,4 % forzando inglés. Velocidad y memoria son las del modelo base en un Intel i7-14700F: factor de tiempo real 0,17 y unos 160 MB por motor cargado (+15 a +40 MB respecto a la base de 2 bits).
+En reuniones reservadas, los errores bajan un 19,6 % respecto al base y un 8,5 % respecto a `2026.11.06`. En FLEURS, el habla leída general empeora 1,6 puntos frente al base, lo que incumple la puerta de calidad de +1 punto fijada por el autor; la release se aprobó por decisión del propietario atendiendo a los resultados en reuniones.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: no requiere GPU; el motor Cactus (WASM) ejecuta el modelo en procesadores de escritorio convencionales.
-- Memoria: aproximadamente 160 MB por motor cargado, entre 15 y 40 MB más que la variante base de 2 bits.
-- GPU recomendadas: no aplica; no se documenta soporte de aceleración por GPU.
-- Cabe en cualquier equipo de consumo: el fichero pesa 29,3 MB y el consumo de memoria es de centenas de MB.
-- Despliegue: motor Cactus con `cactus-needle` 0.3.0 (WASM); no se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: factor de tiempo real 0,17 medido en un Intel i7-14700F.
+- VRAM: no aplica; el modelo está pensado para CPU. El motor Cactus consume unos 120 MB por instancia cargada, 17 MB más que el base de 2 bits.
+- GPU recomendadas: no disponibles ni necesarias para el caso de uso previsto; el autor reporta medidas en un Intel i7-14700F.
+- GPU de consumo: irrelevante para el despliegue objetivo; si se ejecuta en GPU, no hay datos publicados de rendimiento.
+- Despliegue: motor Cactus (formato `.cact`), con `cactus-needle` 0.3.0 probado en WASM. No se distribuyen pesos en safetensors, GGUF ni formatos compatibles con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: factor de tiempo real de 0,16 en el Intel i7-14700F citado, es decir, aproximadamente 6,25 veces más rápido que el tiempo real.
+- Almacenamiento: 29,3 MB para el fichero del modelo; el repositorio completo ocupa 0,1 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | WER reuniones (fr) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| unfold-whistle-fr | No disponible | No disponible | 34,5 % | Apache 2.0 | Hugging Face |
-| Cactus-Compute/whistle (base) | No disponible | No disponible | 39,1 % | No disponible en la información | Hugging Face |
-| Whisper (familia de OpenAI) | No disponible en la información | No disponible | No disponible | No disponible en la información | No disponible |
+| Modelo | Tipo | Tamano | Contexto / segmento | WER francés de referencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| unfold-whistle-fr `2026.11.10` | ASR on-device especializado en reuniones | 29,3 MB (W4A8) | clips de hasta 25 s en el pipeline | 33,2 % en reuniones reservadas; 44,9 % en SUMM-RE completas | Apache 2.0 | Hugging Face, formato `.cact` |
+| Cactus-Compute/whistle (base) | ASR on-device general | no disponible (variantes de 2 y 4 bits) | clips de hasta 25 s | 41,2 % en reuniones reservadas; 46,3 % en SUMM-RE completas; 22,6 % en FLEURS | no disponible en la información proporcionada | Hugging Face, safetensors y `.cact` |
+| faster-whisper large-v3 | ASR generalista, usado aquí como generador de etiquetas | large-v3 (tamano no indicado en la información) | no disponible | no disponible como resultado propio en esta ficha | no disponible en la información proporcionada | no disponible en la información proporcionada |
 
-No se dispone de datos de benchmarks de otras alternativas ASR en francés en la información proporcionada, por lo que la comparación con modelos de terceros queda como no disponible.
+No se dispone de datos de benchmarks de otros sistemas ASR franceses en la información proporcionada, por lo que la comparación cuantitativa se limita al modelo base y a las variantes del propio ajuste.
 
 ## Limitaciones y advertencias
 
-- Entrenado con reuniones de dos personas de una única empresa pequeña: los nombres y términos frecuentes en ese contexto tienen más probabilidad de aparecer como salida.
-- El audio silencioso, por debajo de aproximadamente −42 dBFS, puede descartarse en el corte por pausas antes de llegar al modelo; es una propiedad del pipeline, no del modelo.
-- No usar con autodetección de idioma: interpreta el inglés como francés (21 % de WER en habla sintética inglesa frente al 5,4 % forzando inglés). Hay que fijar el idioma a `fr`.
-- Las referencias de las reuniones son a su vez salida de un reconocedor automático, por lo que las cifras de reuniones miden la concordancia con ese sistema, no con transcripción humana.
-- El rendimiento en francés general es ligeramente inferior al del modelo base (0,4 puntos de WER en FLEURS).
-- Riesgo de alucinación y de sesgo hacia el vocabulario del dominio de entrenamiento no cuantificado en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos FLEURS (CC BY 4.0) en despliegues de producción.
-- Solo soporta francés; no hay soporte multilingüe documentado.
+- Sesgo de dominio y de hablantes: entrenado con reuniones de dos personas de una pequeña empresa, por lo que nombres y términos frecuentes en ese contexto son salidas más probables.
+- Habla leída y francés no conversacional empeoran respecto al base: FLEURS sube de 22,6 % a 24,1 % de WER, 1,6 puntos por encima del base.
+- Las referencias de las reuniones son a su vez salidas de ASR, no transcripciones humanas; los números de reuniones miden concordancia con esas etiquetas, no exactitud absoluta.
+- Bucles de repetición: en conversaciones completas colapsa en un bucle de repetición algo más a menudo que el base (21 frente a 14 en las 16 conversaciones de SUMM-RE); el pipeline elimina el texto repetido, pero un uso sin ese postprocesado puede heredar el problema.
+- Idioma: solo francés. Con detección automática de idioma lee inglés como francés; hay que forzar `fr`.
+- Dependencia de formato: los pesos solo se distribuyen como `.cact`, lo que obliga a usar el motor Cactus y limita la integración con otras pilas de inferencia.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de evaluación (FLEURS CC BY 4.0; SUMM-RE CC BY-SA 4.0, usado solo para evaluación).
+- Datos privados no reproducibles: el corpus principal de entrenamiento no se publica, por lo que el ajuste no es replicable tal cual.
+- Riesgo de alucinación en ASR: como todo sistema de reconocimiento, puede generar texto plausible donde el audio es ambiguo o ruidoso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/unfold-labs/unfold-whistle-fr
 - Modelo base: https://huggingface.co/Cactus-Compute/whistle
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Organización Unfold Labs en Hugging Face: https://huggingface.co/unfold-labs
 - Aplicación Unfold Note: https://unfoldnote.app
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Dataset SUMM-RE: https://huggingface.co/datasets/linagora/SUMM-RE
+- Web de Unfold: https://unfold.com/

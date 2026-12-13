@@ -46,16 +46,5 @@
   "renamed_to": "tract-nnef/bonsai-image-ternary-4B",
   "renamed_at": "2026-11-11T07:51:55.408Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Bonsai Image 4B - Bonsai - docs.prismml.com",
-      "url": "https://docs.prismml.com/models/bonsai-image",
-      "snippet": "Bonsai Image 4B is a family of compact text-to-image models designed to run locally on phones, laptops, and NVIDIA GPUs. It is based on FLUX.2 Klein 4B. The diffusion transformer is available with either 1-bit binary or ternary weights. A small number of precision-sensitive layers remain at higher precision, while the text encoder and VAE are compressed separately as part of the complete ..."
-    },
-    {
-      "title": "Bonsai Image - a prism-ml Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/prism-ml/bonsai-image",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Wonda-Qwen3-14B-nt-V2-gt2-e3 es un ajuste fino completo (full fine-tune) del modelo Qwen/Qwen3-14B desarrollado por Ido Pinto (idopinto) como parte del proyecto WONDA, presentado en el articulo "Not All Invariants Are Equal: Curating Training Data to Accelerate Program Verification with SLMs" (ICML 2026). El modelo esta especializado en una tarea muy concreta: generar invariantes de bucle para programas en C que permitan a un verificador simbolico (UAutomizer) demostrar propiedades de asercion de forma mas rapida.
+Wonda-Qwen3-14B-nt-V2-gt2-e3 es un ajuste fino completo del modelo Qwen/Qwen3-14B desarrollado por idopinto (Ido Pinto y colaboradores) en el marco del proyecto WONDA, presentado en el articulo "Not All Invariants Are Equal: Curating Training Data to Accelerate Program Verification with SLMs" (ICML 2026). El modelo resuelve un problema muy concreto: generar invariantes de bucle en programas C que permitan a un verificador simbolico (UAutomizer) demostrar propiedades de correccion de forma mas rapida.
 
-El problema que resuelve es el cuello de botella de la verificacion formal de programas: los verificadores simbolicos dependen de anotaciones manuales (invariantes de bucle) para demostrar propiedades, y generarlas automaticamente de forma util es dificil. WONDA entrena modelos pequenos (SLM) con datos curados de invariantes de calidad, y este checkpoint concreto emplea la version V2 del dataset con grado de calidad mayor o igual a 2, entrenado durante 3 epocas.
+No se trata de un modelo de proposito general: es un especialista entrenado para recibir un programa C instrumentado con marcadores de bucle y una propiedad objetivo (assert), y devolver un unico objeto JSON con una expresion booleana en C que actue como invariante inductivo. Su relevancia radica en que reduce el coste end-to-end de la verificacion formal: en el split "hard" de InvBench baja el tiempo medio de verificacion de 183,6 s a 162,9 s y eleva la tasa de exito del 36,3 % al 43,4 % respecto al modelo base.
 
-El modelo tiene 14.768.307.200 parametros (14B), se distribuye bajo licencia Apache 2.0 y se entrena en modo no-thinking (sin etiquetas think). Su salida es un unico objeto JSON con un marcador de bucle y una expresion booleana en C. Es relevante para investigadores en verificacion formal y para equipos que construyan pipelines de verificacion automatica de codigo C.
+Arquitectura transformer densa heredada de Qwen3-14B, con 14.768.307.200 parametros totales, ajustada mediante SFT (TRL) durante 3 epocas sobre el dataset Wonda-Training-Dataset-Full (version V2, invariantes con grado de calidad mayor o igual a 2). La longitud de contexto no se especifica en la informacion disponible, aunque al derivar de Qwen3-14B hereda la ventana nativa de la familia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-14B) |
+| Arquitectura | Transformer denso (derivado de Qwen3-14B) |
 | Parametros totales | 14.768.307.200 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-14B) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posible via herramientas estandar) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; repo de 88,6 GB) |
+| Idiomas soportados | no disponible (modelo especializado en C y JSON, no orientado a conversacion general) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-14B, un transformer decoder-only de 14B parametros, y se somete a un ajuste fino completo (no LoRA) durante 3 epocas sobre la version V2 del dataset Wonda-Training-Dataset-Full, restringido a invariantes con grado de calidad mayor o igual a 2. El entrenamiento se realiza con TRL y sigue un esquema de SFT (supervised fine-tuning) sobre pares de programa C instrumentado y respuesta JSON con el invariante.
+El modelo parte de Qwen/Qwen3-14B, un transformer denso de 14.768 millones de parametros, y se somete a un ajuste fino completo (full fine-tune) durante 3 epocas con TRL. Los datos provienen del dataset idopinto/Wonda-Training-Dataset-Full en su version V2, filtrado para conservar unicamente invariantes con grado de calidad mayor o igual a 2, segun la metodologia de curacion descrita en el paper. No se documentan en la informacion disponible detalles sobre volumen de tokens de entrenamiento, composicion exacta del dataset ni uso de RLHF o DPO.
 
-La innovacion principal no reside en la arquitectura del modelo sino en la curacion de datos: el articulo sostiene que "no todos los invariantes son iguales" y que filtrar por calidad del invariante (grado >= 2) acelera la verificacion. El modelo se entrena en modo no-thinking (enable_thinking=False), de modo que no emite etiquetas think ni cadenas de razonamiento intermedias, sino directamente el objeto JSON de salida. El pipeline completo incluye el verificador UAutomizer en el bucle para medir metricas de verificacion.
+La innovacion principal no esta en la arquitectura sino en el pipeline de datos: el paper sostiene que "no todos los invariantes son iguales" y que curar los datos de entrenamiento por calidad acelera la verificacion de programas con modelos de lenguaje pequenos y medianos. El modelo se entrena en modo no-thinking (la plantilla de chat se invoca con enable_thinking=False) y produce una salida estrictamente estructurada: un objeto JSON con las claves "marker" y "content", donde content es una expresion booleana valida en C. El flujo de evaluacion integra el modelo en el bucle del verificador UAutomizer, de modo que el invariante generado se comprueba y se mide su impacto real en el tiempo de prueba.
 
 ## Capacidades
 
-- Generacion de invariantes de bucle para programas en C instrumentados con marcadores INVARIANT_MARKER_k.
-- Salida estructurada en un unico objeto JSON con las claves "marker" y "content" (expresion booleana en C).
-- Razonamiento sobre propiedades de asercion y construccion de invariantes inductivos.
-- Comprension de programas C con aserciones y marcadores de bucle.
-- Modo no-thinking: respuestas directas sin cadenas de razonamiento.
-- No soporta tool calling ni function calling de forma nativa para esta tarea.
-- Capacidades multilingues: no disponible.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de invariantes de bucle para programas C instrumentados con marcadores INVARIANT_MARKER_k.
+- Razonamiento sobre propiedades de correccion: interpreta el assert objetivo y propone una condicion que lo haga demostrable.
+- Salida estructurada y determinista en formato: un unico objeto JSON con las claves marker y content.
+- Generacion de expresiones booleanas validas en C, pensadas para ser consumidas por un verificador simbolico.
+- Integracion en pipelines de verificacion: el invariante se pasa directamente a UAutomizer para su comprobacion.
+- Capacidad multilingue: no disponible; el modelo esta especializado en la tarea descrita y no se recomienda para chat general.
+- Tool calling, function calling, agentes multi-paso, vision o audio: no disponibles en la informacion proporcionada.
+- Modo thinking: no soportado en el uso previsto; el modelo se entrena y evalua en modo no-thinking.
 
 ## Casos de uso
 
-- Verificacion formal automatizada de programas C: el modelo genera invariantes que se inyectan en UAutomizer para demostrar aserciones, reduciendo el tiempo end-to-end de verificacion (de 183,6 s a 162,9 s en el split Hard de InvBench).
-- Integracion en pipelines de CI/CD para verificacion de codigo: cada commit puede pasar por un paso que genere invariantes y ejecute el verificador, detectando violaciones de propiedades antes del despliegue.
-- Investigacion en verificacion de programas: servir como baseline reproducible para experimentos sobre curacion de datos e invariantes, con codigo y dataset publicos.
-- Generacion de anotaciones asistida para ingenieros de verificacion: el modelo propone invariantes candidatos que el ingeniero revisa y refina, reduciendo el esfuerzo manual.
-- Docencia en metodos formales: ejemplos de invariantes de bucle generados automaticamente para ilustrar tecnicas de verificacion.
-- Benchmarking de SLM en tareas de verificacion: comparar el efecto de la curacion de datos (grado >= 2) frente a otros checkpoints del proyecto WONDA.
+- Verificacion formal de programas C en produccion: el modelo genera el invariante de bucle que UAutomizer necesita para demostrar el assert; en el split hard de InvBench reduce el tiempo medio de verificacion de 183,6 s a 162,9 s frente al modelo base.
+- Integracion en pipelines de CI/CD de software critico: dado un programa anotado con marcadores y un assert, el modelo produce el JSON que se inyecta en el verificador, automatizando la anotacion de bucles en cada commit.
+- Aceleracion de tareas de docencia e investigacion en metodos formales: permite a estudiantes e investigadores obtener invariantes candidatos sin anotar manualmente cada bucle.
+- Generacion de candidatos para refinamiento iterativo: el invariante propuesto puede comprobarse con el verificador y, si falla, realimentarse en el bucle de la herramienta WONDA.
+- Procesamiento por lotes de benchmarks de verificacion: con salidas de 256 tokens y formato JSON fijo, encaja en pipelines de evaluacion masiva sobre InvBench u otros conjuntos de programas C.
+- Base para ajustes finos especificos de dominio: al ser apache-2.0 y derivar de Qwen3-14B, puede reentrenarse con invariantes de un dominio concreto (drivers, kernels, sistemas embebidos).
+- Investigacion sobre curacion de datos: sirve como referencia reproducible del efecto de filtrar por grado de calidad en el entrenamiento de modelos para verificación.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split Hard de InvBench, media de 3 ejecuciones, modelo base frente a este modelo (segun la model card):
+Resultados publicados en la model card sobre el split hard de InvBench, media de 3 ejecuciones, comparando el modelo base con este ajuste:
 
-| Metrica | Base (Qwen3-14B) | Este modelo |
+| Metrica | Base (Qwen3-14B) | Wonda-Qwen3-14B-nt-V2-gt2-e3 |
 |---|---|---|
-| Correct (%) | 36,3 | 43,4 |
+| Invariantes correctos (%) | 36,3 | 43,4 |
 | Speedup rate (%) | 13,6 | 18,4 |
-| End-to-end VBP (s) | 183,6 | 162,9 |
+| VBP end-to-end (s, menor es mejor) | 183,6 | 162,9 |
 
-Baseline solo verificador: 193 s.
+Linea base solo verificador (sin modelo generando invariantes): 193 s. No se han publicado en la informacion disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 28-30 GB para los 14,77B parametros, mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion 8 bits: aproximadamente 15-16 GB.
-- VRAM estimada en cuantizacion 4 bits: aproximadamente 8-10 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para fp16; RTX 4090 (24 GB) para cuantizacion 8 bits o inferior.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) con cuantizacion 8 bits o 4 bits; en GPUs de 16 GB solo con cuantizacion 4 bits.
-- Opciones de despliegue: transformers (referencia de la model card), vLLM, TGI (el modelo esta etiquetado como text-generation-inference y endpoints_compatible), llama.cpp/Ollama mediante conversion a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el modelo genera un maximo de 256 tokens nuevos por invocacion en el ejemplo de la model card.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 14.768 millones de parametros, en fp16 requiere aproximadamente 30 GB de VRAM, y en cuantizaciones de 8 o 4 bits se reduce a rangos de 16 y 9 GB respectivamente (estimacion por tamano, no confirmada por el autor).
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para fp16; RTX 4090 (24 GB) para cuantizacion de 8 bits o inferior.
+- Cabe en GPU de consumo: si, en RTX 4090 o RTX 3090 con cuantizacion; en fp16 completo no cabe en 24 GB.
+- Opciones de despliegue: transformers (referencia de la model card), text-generation-inference (tag endpoints_compatible), y en principio vLLM o llama.cpp si se generan pesos GGUF, aunque no se documentan conversiones oficiales.
+- Latencia y throughput: no disponibles; la model card limita la generacion a 256 tokens nuevos por invocacion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wonda-Qwen3-14B-nt-V2-gt2-e3 | 14,77B | no disponible | Invariantes de bucle C | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-14B (base) | 14B | no disponible | Proposito general | Apache 2.0 | Hugging Face |
-| Otros checkpoints WONDA | no disponible | no disponible | Invariantes de bucle C | Apache 2.0 | Hugging Face (proyecto idopinto) |
+| Wonda-Qwen3-14B-nt-V2-gt2-e3 | 14,77 B | no disponible | Invariantes de bucle C | apache-2.0 | Hugging Face |
+| Qwen/Qwen3-14B (base) | 14,77 B | no disponible | Proposito general | apache-2.0 | Hugging Face |
+| Verificador UAutomizer sin modelo | no aplica | no aplica | Verificacion simbolica | no disponible | Herramienta externa |
 
-No se dispone de datos de benchmarks de modelos comparables de la misma categoria en la informacion proporcionada.
+La comparacion mas directa es con el modelo base: el ajuste mejora la tasa de invariantes correctos en 7,1 puntos porcentuales y el speedup rate en 4,8 puntos. No se dispone de informacion sobre otros modelos especializados en generacion de invariantes con los que comparar.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en generacion de invariantes de bucle para C; su rendimiento en tareas generales de texto puede degradarse respecto al modelo base.
-- Entrenado en modo no-thinking: no genera cadenas de razonamiento; forzar thinking puede dar resultados fuera de distribucion.
-- Riesgo de alucinacion: puede producir invariantes sintacticamente validos pero no inductivos o incorrectos, que el verificador rechazara.
-- La salida debe validarse siempre con el verificador (UAutomizer); no se debe confiar en el invariante sin comprobacion.
-- Idiomas soportados no documentados; el entrenamiento se centra en programas C y prompts en ingles.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo depende del cumplimiento de la licencia del modelo base Qwen3-14B.
-- Solo 16 descargas y 0 likes en el momento de la consulta: ecosistema limitado, poca validacion externa.
-- No hay informacion sobre sesgos especificos ni sobre el tamano exacto del dataset de entrenamiento.
+- Modelo especializado: la propia model card advierte que no esta pensado para chat general; usarlo fuera de la tarea produce resultados poco fiables.
+- Riesgo de alucinacion: puede generar expresiones C sintacticamente validas pero no inductivas o no demostrables; el invariante debe validarse siempre con el verificador.
+- Tasa de exito limitada: incluso en el mejor caso, solo el 43,4 % de los invariantes son correctos en el split hard de InvBench, por lo que se necesita un bucle de comprobacion y reintento.
+- Dependencia de formato: espera programas instrumentados con marcadores INVARIANT_MARKER_k y un unico assert; entradas fuera de ese formato degradan la calidad.
+- Limitaciones de contexto e idioma: no documentadas; el modelo se evalua sobre programas C y no se garantiza comportamiento en otros lenguajes.
+- Sesgos: no se documentan sesgos conocidos, aunque al derivar de Qwen3-14B puede heredar los del modelo base.
+- Licencia: apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre la correccion de los invariantes generados en produccion.
+- Advertencia de fecha: la model card referencia ICML 2026 y arXiv:2603.15510, identificadores que deben verificarse antes de citarlos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/idopinto/Wonda-Qwen3-14B-nt-V2-gt2-e3
+- Modelo en Hugging Face: https://huggingface.co/idopinto/Wonda-Qwen3-14B-nt-V2-gt2-e3
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Dataset: https://huggingface.co/datasets/idopinto/Wonda-Training-Dataset-Full
-- Paper (ICML 2026, PMLR): https://proceedings.mlr.press/v306/pinto26a.html
+- Dataset de entrenamiento: https://huggingface.co/datasets/idopinto/Wonda-Training-Dataset-Full
+- Paper (PMLR): https://proceedings.mlr.press/v306/pinto26a.html
 - arXiv: https://arxiv.org/abs/2603.15510
 - Codigo: https://github.com/idopinto/wonda
-- Project page: https://idopinto.github.io/wonda-project-page/
+- Pagina del proyecto: https://idopinto.github.io/wonda-project-page/

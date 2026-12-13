@@ -2,89 +2,89 @@
 
 ## Resumen
 
-La ficha del repositorio `D3vil-Reap3r/ie643-wan22-camera-adapter-v2` describe un adaptador ligero de control de cámara para el modelo de imagen a vídeo Wan2.2-TI2V-5B de Alibaba, publicado por el usuario D3vil-Reap3r. No se trata de un modelo completo, sino de un conjunto de pesos de adaptador (14,26 millones de parámetros entrenables, 57,1 MB en `float32`) que se acoplan a un backbone Wan2.2 congelado y le permiten generar movimientos de cámara controlados (pan, tilt y zoom) a partir de una única imagen de entrada.
+El modelo `ie643-wan22-camera-adapter-v2` es un adaptador de control de cámara (camera-control adapter) para el modelo de imagen-a-vídeo Wan2.2-TI2V-5B, desarrollado por el usuario D3vil-Reap3r. No se trata de un modelo generativo completo, sino de un conjunto de pesos ligeros (14,26 millones de parámetros entrenables, 57,1 MB en `float32`) que se acoplan a un backbone Wan2.2 congelado para dotarlo de control explícito de movimiento de cámara virtual: paneo izquierda/derecha, inclinación arriba/abajo y zoom de acercamiento/alejamiento.
 
-El adaptador resuelve un problema concreto: los modelos de imagen a vídeo genéricos no ofrecen control explícito sobre la trayectoria de la cámara virtual. Este adaptador añade esa capacidad mediante una proyección de guía de cámara de 51 canales más actualizaciones LoRA de rango 16 sobre las capas de atención y feed-forward de los bloques 0 a 15 del transformer de Wan. La salida es un vídeo de 121 fotogramas a 24 fps y 1280x704 píxeles, con una amplitud de movimiento controlada por un único valor de fuerza `s` en [0, 1].
+El adaptador resuelve un problema concreto en generación de vídeo: conseguir que una imagen estática se convierta en un clip de 121 fotogramas a 24 fps y resolución 1280x704 donde la cámara se mueve de forma controlada y predecible. Un único valor de intensidad `s` en el rango [0, 1] determina la amplitud del movimiento, hasta un máximo de 8 grados de paneo/inclinación o un factor de zoom de 1,25x. El backbone Wan, el VAE y el codificador de texto permanecen intactos.
 
-Es relevante para desarrolladores e investigadores que ya trabajan con Wan2.2 y necesitan control cinematográfico determinista en sus pipelines de generación de vídeo, sin reentrenar el modelo base. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, la licencia no está especificada y el autor no ha publicado resultados de benchmarks ni una model card completa más allá de las instrucciones de uso y el resumen de entrenamiento.
+La relevancia de este adaptador radica en su naturaleza modular: al no modificar el modelo base, permite añadir control de cámara a un pipeline de Wan2.2 sin reentrenar los 5B parámetros del backbone. El repositorio solo contiene los pesos del adaptador, el código Python necesario (`fpcamera`), los ficheros de configuración y la calibración de intensidad, mientras que los pesos de Wan se descargan por separado desde su repositorio oficial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre transformer de difusión Wan2.2-TI2V-5B (proyección de guía de 51 canales + LoRA rango 16 en atención Q/K/V y feed-forward de bloques 0-15) |
-| Parámetros totales | 14,26 M entrenables (adaptador); el backbone Wan2.2-TI2V-5B se descarga por separado |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusión; ventana temporal de 121 fotogramas) |
-| Tipos de cuantización | no disponible (pesos del adaptador en `float32`; el backbone admite las cuantizaciones de Wan2.2, no especificadas aquí) |
-| Idiomas soportados | no disponibles (la entrada es una imagen; el prompt de texto es opcional y se pasa al text encoder de Wan) |
-| Licencia | no disponible |
-| Formato de pesos | `safetensors` (`adapter_000415.safetensors`, 57,1 MB, `float32`); manifiesto `ckpt_000415.json` y `config.json` obligatorios junto a los pesos |
+| Arquitectura | Adaptador LoRA sobre backbone Wan2.2-TI2V-5B (diffusion transformer para imagen-a-vídeo) |
+| Parametros totales | 14,26 M entrenables (adaptador); backbone Wan2.2-TI2V-5B de 5B parámetros congelado |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica; modelo de difusión vídeo) |
+| Tipos de cuantizacion | no disponible (pesos en `float32`) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`adapter_000415.safetensors`, 57,1 MB) más manifiesto JSON y `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se compone de dos piezas. La primera es una proyección de guía de cámara de 51 canales que codifica la primera imagen latentada y deformada (48 canales), una máscara de validez (1 canal) y un campo de desplazamiento (2 canales). La segunda son actualizaciones LoRA de rango 16 aplicadas a las proyecciones Q/K/V y a las capas feed-forward de los bloques 0 a 15 del transformer de Wan2.2, lo que suma 80 capas lineales envueltas y 14,26 M de parámetros entrenables. El backbone, el VAE y el text encoder permanecen congelados en la revisión fijada `b8fff7315c768468a5333511427288870b2e9635`.
+El adaptador se entrena sobre el modelo Wan2.2-TI2V-5B en su variante Diffusers, con revisión fijada `b8fff7315c768468a5333511427288870b2e9635`. El backbone, el VAE y el codificador de texto están congelados; únicamente se entrenan 14,26 millones de parámetros que inyectan la señal de control de cámara en el proceso de difusión. El checkpoint publicado corresponde al paso de entrenamiento 415 (`adapter_000415.safetensors`, sha256 `83df1e3fef3e9eb910e4638aa5ef8249cb4f815a5cb036969295f03ffd3904bd`).
 
-El entrenamiento utilizó clips sintéticos de cámara derivados de fotografías del conjunto de entrenamiento de COCO 2017: 608 fuentes de entrenamiento y 28 fuentes de desarrollo reservadas. Cada clip es una imagen fija deformada a lo largo de una trayectoria de pan, tilt o zoom. El adaptador se entrenó con `fill_mode: replicate`, es decir, las regiones reveladas por el movimiento de cámara se rellenan con el borde más cercano de la guía, no con ceros. No se documenta el número total de tokens de entrenamiento, la composición exacta del dataset más allá de COCO, ni si hubo etapas de RLHF o DPO (no aplicables a un adaptador de difusión de este tipo). El checkpoint publicado corresponde al paso 415.
+Un detalle técnico crítico es el modo de relleno del guide: el adaptador se entrenó con `fill_mode: replicate`, de forma que las regiones que revela el movimiento de cámara se rellenan con la característica de borde más cercana de la guía, no con ceros. Ejecutarlo con relleno a ceros produce un marco gris plano alrededor de la imagen. El código de inferencia lee el modo desde `adapter/config.json` y rechaza la caída a ceros si ese fichero falta. Los datos de entrenamiento provienen de fotografías de COCO 2017 e imágenes de Flickr bajo licencias Creative Commons, que no se redistribuyen en el repositorio. No se especifica en la información disponible el número de tokens ni la composición exacta del dataset más allá de esa referencia.
 
 ## Capacidades
 
-- Generación de vídeo de imagen a vídeo: a partir de una imagen RGB (recortada al centro a 1280x704) produce un vídeo de 121 fotogramas a 24 fps.
-- Control de cámara explícito: movimientos de pan izquierda/derecha, tilt arriba/abajo y zoom in/out, más un modo estático.
-- Control de amplitud mediante un único valor de fuerza `s` en [0, 1], con máximos entrenados de 8 grados de pan/tilt y un factor de zoom de 1,25x.
-- Control físico directo alternativo: `amplitude_deg` para pan/tilt y `zoom_ratio` para zoom, en lugar de `strength`.
-- Prompt de texto opcional pasado al text encoder de Wan para condicionar el contenido, además del control de cámara.
-- Determinismo por semilla (`seed`) y control de pasos de difusión (`steps`, por defecto 50) y guidance (`guidance`, por defecto 5.0).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un adaptador de difusión para generación de vídeo.
-- Capacidades multilingües: no disponibles; la entrada principal es visual.
+- Generación de vídeo a partir de una imagen estática: produce clips de 121 fotogramas a 24 fps y resolución 1280x704.
+- Control explícito de cámara virtual: paneo izquierda/derecha, inclinación arriba/abajo, zoom de acercamiento/alejamiento y modo estático.
+- Control de amplitud mediante un único valor de intensidad `s` en [0, 1], con máximos entrenados de 8 grados de paneo/inclinación y 1,25x de zoom.
+- Alternativa de control físico directo mediante `amplitude_deg` (paneo/inclinación) o `zoom_ratio` (zoom) en lugar de `strength`.
+- Reutilización de pipeline cargado (`pipe=`) para evitar recargar el modelo de 5B entre vídeos.
+- Verificación de integridad del backbone mediante hash (`verify_backbone`), desactivable en llamadas repetidas.
+- No soporta tool calling, agentes, visión general ni audio; su alcance es exclusivamente imagen-a-vídeo con control de cámara.
 
 ## Casos de uso
 
-- Previsualización cinematográfica: generar un plano con movimiento de cámara controlado (pan, tilt o zoom) a partir de un storyboard o una fotografía fija, con amplitudes de hasta 8 grados o 1,25x de zoom, para validar la composición antes de rodar.
-- Creación de contenido para redes sociales: convertir una imagen promocional en un clip de 5 segundos (121 fotogramas a 24 fps) con un zoom in suave controlado por `strength`, sin necesidad de postproducción manual.
-- Efectos de parallax en presentaciones y webs: animar imágenes de producto o paisajes con un tilt o pan determinista y reproducible mediante `seed` fija.
-- Generación de material de archivo sintético: producir clips de cámara virtual sobre fotografías de COCO u otras fuentes para aumentar datasets de entrenamiento de modelos de vídeo o de odometría visual.
-- Prototipado de pipelines de vídeo generativo: integrar el adaptador en un flujo `diffusers` existente con `flow_infer.load_inference_pipeline` y reutilizar la pipeline cargada entre vídeos para evitar recargar el modelo de 5B.
-- Investigación en control de cámara: servir como referencia reproducible de un adaptador de bajo rango (14,26 M de parámetros) para estudiar cómo se transfiere el control geométrico a un backbone de difusión congelado.
-- Demostraciones interactivas con interfaz: el repositorio incluye `requirements-ui.txt`, lo que sugiere una interfaz de usuario para seleccionar movimiento y fuerza sobre una imagen cargada.
+- Cinemagraphs y vídeos de producto: a partir de una foto fija de un producto se genera un clip con zoom de acercamiento controlado para fichas de e-commerce, usando `motion="zoom_in"` y una intensidad moderada.
+- Previsualización de planos en preproducción audiovisual: convertir un storyboard o una foto de localización en un plano con paneo o inclinación para evaluar encuadres antes de rodar.
+- Contenido para redes sociales: animar fotografías con movimientos de cámara suaves (paneo lento) para publicaciones que requieren vídeo a partir de imágenes estáticas.
+- Fondos animados para presentaciones o webs: generar clips de 5 segundos con zoom o paneo a partir de una imagen corporativa, con control determinista mediante `seed` y `strength`.
+- Restauración y dinamización de archivo fotográfico: dar movimiento de cámara a fotografías históricas o de archivo para documentales, controlando la amplitud para evitar artefactos en los bordes revelados.
+- Investigación en generación de vídeo condicionada: servir como base para experimentos de control de cámara, al ser un adaptador ligero y reproducible con revisión de backbone fijada y calibración de intensidad publicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 43 GiB de memoria pico en GPU CUDA según las pruebas del autor (con el backbone Wan2.2-TI2V-5B en la precisión de referencia).
-- GPU recomendadas: no se especifican modelos concretos; 43 GiB de pico descartan GPUs de consumo de 24 GB o menos en la configuración probada. Encajan A100 80 GB, H100 y GPUs profesionales de 48 GB o más.
-- ¿Cabe en GPU de consumo? No con la configuración documentada (43 GiB de pico); no se documentan variantes cuantizadas del backbone que reduzcan ese requisito.
-- Opciones de despliegue: el paquete Python `fpcamera` incluido en `code/fpcamera_src.zip`, sobre `diffusers 0.36.0`, `transformers 4.57.6` y `torch 2.11.x`; el código rechaza otras versiones de `diffusers` y `transformers`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de vídeo).
-- Latencia y throughput: aproximadamente 6 minutos por vídeo de 50 pasos en las pruebas del autor; no se especifica la GPU utilizada.
+- VRAM estimada: aproximadamente 43 GiB de memoria pico en las pruebas del autor (backbone de 5B más adaptador y pipeline de difusión).
+- GPU recomendadas: GPU con al menos 43 GiB de VRAM, como A100 (40/80 GB), H100 o similares de clase profesional.
+- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB, RTX 3090 de 24 GB) según el pico de memoria reportado.
+- Opciones de despliegue: el código propio `fpcamera` (paquete Python incluido en `code/fpcamera_src.zip`) sobre `diffusers 0.36.0`, `torch 2.11.x` y `transformers 4.57.6`; el código rechaza otras versiones de diffusers y transformers.
+- Latencia y throughput: aproximadamente 6 minutos por vídeo de 50 pasos en las ejecuciones del autor.
+- Requiere CUDA y descarga previa del backbone Wan2.2-TI2V-5B en la revisión fijada, cargado con `local_files_only=True`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Control de cámara | Contexto / salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ie643-wan22-camera-adapter-v2 | Adaptador LoRA + proyección sobre Wan2.2-TI2V-5B | 14,26 M entrenables | Pan, tilt, zoom con fuerza `s` en [0, 1] | 121 fotogramas, 24 fps, 1280x704 | no disponible | Hugging Face, 0 descargas |
-| Wan2.2-TI2V-5B (base) | Modelo de difusión imagen a vídeo | 5B (aproximado por el nombre) | Sin control de cámara explícito | no disponible en esta ficha | no disponible en esta ficha | Hugging Face, modelo base público |
-| Adaptadores de cámara para otros modelos de vídeo | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto / resolucion | Control de camara | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ie643-wan22-camera-adapter-v2 | 14,26 M (adaptador) + 5B backbone | 121 frames, 24 fps, 1280x704 | Si (pan/tilt/zoom con intensidad) | Apache-2.0 | Hugging Face + GitHub |
+| Wan-AI/Wan2.2-TI2V-5B-Diffusers | 5B | no disponible | No nativo | Apache-2.0 | Hugging Face |
+| Alternativas de imagen-a-video con control de camara | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de alternativas comparables documentadas en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa se limita al modelo base y a la categoría funcional.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no hay autorización explícita para uso comercial; hay que contactar con el autor o asumir los términos del modelo base Wan2.2.
-- El adaptador no incluye los pesos de Wan2.2; requiere descargar el backbone de 5B por separado y fijar la revisión `b8fff7315c768468a5333511427288870b2e9635`.
-- El modo de relleno de guía debe ser `replicate`; con relleno a ceros se genera un marco gris plano alrededor de la imagen. Si se construye una carpeta propia, hay que mantener `config.json` y el manifiesto `ckpt_*.json` junto a los pesos.
-- La calibración de fuerza (`strength_calibration_v2.json`) es un mapa identidad, no calibrado: la relación entre `s` y la amplitud real puede no ser lineal ni exacta.
-- Amplitud máxima entrenada limitada a 8 grados de pan/tilt y 1,25x de zoom; movimientos mayores no están cubiertos por el entrenamiento.
-- Entrenado con clips sintéticos derivados de COCO 2017 (608 fuentes): posible sesgo hacia la distribución visual y de escenas de COCO, con riesgo de generalización limitada a otros dominios (retratos, interiores, texto, etc.).
-- Riesgo de alucinación visual y de artefactos en las regiones reveladas por el movimiento de cámara, especialmente en los bordes de la imagen.
-- Dependencia estricta de versiones: `diffusers 0.36.0` y `transformers 4.57.6`; el código rechaza otras versiones, lo que complica la integración en entornos con dependencias fijadas.
-- Requisito de ~43 GiB de VRAM y ~6 minutos por vídeo de 50 pasos: poco adecuado para inferencia en tiempo real o en GPUs de consumo.
-- Repositorio con 0 descargas y 0 likes, sin benchmarks publicados ni validación externa: madurez y soporte inciertos para producción.
+- El adaptador no incluye los pesos de Wan2.2-TI2V-5B; es obligatorio descargar el backbone por separado en la revisión fijada `b8fff7315c768468a5333511427288870b2e9635`.
+- El modo de relleno debe ser `replicate`; usar ceros produce un marco gris plano alrededor de la imagen. Si se construye una carpeta propia, hay que mantener `config.json` y el manifiesto `ckpt_*.json` junto a los pesos o pasar `guide_fill_mode="replicate"` explícitamente.
+- Los tres ficheros de `adapter/` deben permanecer juntos: el cargador lee el manifiesto y `config.json` adyacentes a los pesos.
+- Dependencia estricta de versiones: `diffusers 0.36.0` y `transformers 4.57.6`; el código rechaza otras versiones.
+- Requisito de hardware elevado (unos 43 GiB de VRAM pico), lo que excluye GPU de consumo de 24 GB.
+- Amplitud máxima entrenada limitada a 8 grados de paneo/inclinación y 1,25x de zoom; amplitudes superiores no están cubiertas por el entrenamiento.
+- No se han publicado resultados de benchmarks ni evaluaciones cuantitativas de calidad en la información disponible.
+- Riesgo de artefactos en las regiones reveladas por el movimiento de cámara, especialmente con intensidades altas o imágenes con bordes complejos.
+- Sesgos conocidos: no documentados en la información disponible; los datos de entrenamiento (COCO 2017 y Flickr) pueden introducir sesgos de contenido y composición.
+- Licencia Apache-2.0 para adaptador, código y configuración; el modelo base Wan2.2-TI2V-5B se rige por sus propios términos Apache-2.0. Las fotografías de entrenamiento no se redistribuyen.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica escasa validación comunitaria.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/D3vil-Reap3r/ie643-wan22-camera-adapter-v2
+- Hugging Face: https://huggingface.co/D3vil-Reap3r/ie643-wan22-camera-adapter-v2
+- Repositorio fuente (código, documentación, tests, informe): https://github.com/D3vil-coder/ie643-wan22-camera-adapter
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
-- Revisión fijada del modelo base: `b8fff7315c768468a5333511427288870b2e9635`

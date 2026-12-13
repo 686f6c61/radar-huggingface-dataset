@@ -2,99 +2,97 @@
 
 ## Resumen
 
-EmojiLM es un modelo de traduccion entre ingles y emoji desarrollado por el usuario Grizzlykw y publicado en Hugging Face. Se trata de un Transformer decoder-only entrenado desde cero con 11.233.920 parametros y una ventana de contexto de 256 tokens, disenado especificamente para dos tareas: sustituir palabras marcadas por emojis (encode) y decodificar secuencias de emojis de vuelta a texto (decode). Ademas incorpora un modo "rebus" para resolver jeroglificos visuales basados en la fonetica de los emojis.
+EmojiLM es un modelo de traduccion entre ingles y emoji desarrollado por el usuario Grizzlykw y publicado en Hugging Face. Se trata de un Transformer decoder-only entrenado desde cero con 11.233.920 parametros y una ventana de contexto de 256 tokens. Su proposito es convertir palabras marcadas con corchetes en emoji (codificacion), traducir secuencias de emoji de vuelta a texto (decodificacion) y resolver acertijos tipo rebus, en los que una combinacion de emoji representa una palabra o frase por similitud fonetica.
 
-El modelo no es un LLM de proposito general: es una herramienta especializada de edicion de texto que combina generacion neuronal con reglas curadas y lecturas almacenadas en el checkpoint. Esta hibridacion es relevante porque permite obtener resultados deterministas en casos conocidos (lecturas de emojis individuales y combinaciones frecuentes) y delegar en la red neuronal la desambiguacion de palabras polisemicas como `mouse`, `bat` o `seal`.
+El modelo es relevante por su enfoque hibrido: la CLI combina reglas curadas, lecturas almacenadas y el propio modelo neuronal. Para palabras ambiguas con varias sustituciones posibles, el modelo ordena las candidatas segun el contexto de la frase. Ademas, incorpora clasificadores de sentido de palabra ajustados sobre representaciones congeladas del Transformer, lo que le permite distinguir usos nominales y verbales de terminos como "book", "watch" o "train".
 
-Su interes practico reside en la naturaleza acotada del problema: con solo 11 millones de parametros y un checkpoint de 0,1 GB, demuestra como un modelo diminuto puede resolver una tarea linguistica concreta cuando se acompana de un pipeline de reglas y clasificadores de sentido ajustados sobre representaciones congeladas. La ficha refleja un modelo experimental, sin descargas ni likes, con licencia no disponible y evaluacion limitada a un conjunto reducido de ejemplos en ingles.
+Por su tamano reducido (0,1 GB de repositorio) y su naturaleza experimental, EmojiLM esta orientado a tareas de edicion de texto con emoji, demostraciones educativas y prototipos de procesamiento de lenguaje natural, mas que a aplicaciones de produccion a gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only entrenado desde cero |
+| Arquitectura | Transformer decoder-only |
 | Parametros totales | 11.233.920 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch personalizado, sin versiones GGUF publicadas) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | no disponible (el codigo fuente se distribuye bajo MIT, pero la licencia del checkpoint no se especifica) |
-| Formato de pesos | `model.pt` (checkpoint PyTorch personalizado con pesos, configuracion, tokenizer y lecturas embebidas); `tokenizer.json` como exportacion separada |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | no disponible en la model card; el codigo fuente se distribuye bajo licencia MIT |
+| Formato de pesos | checkpoint PyTorch personalizado (`model.pt`), con tokenizer embebido y exportacion separada `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-EmojiLM es un Transformer decoder-only de 11.233.920 parametros con 256 tokens de contexto, entrenado desde cero. El entrenamiento duro 12.000 pasos con un batch size de 32 y una tasa de aprendizaje maxima de `4e-4`. La mezcla de datos combina ejemplos curados de emojis y rebus, 84 ediciones con corchetes disenadas para ensenar distintos sentidos de `mouse`, `bat` y `seal`, y tres fuentes adicionales: nombres y palabras clave Unicode CLDR en ingles para emojis individuales, el dataset Text2Emoji (frases en ingles emparejadas con resumenes de emojis) y TinyStories (pasajes narrativos convertidos en ejemplos con sustituciones de emojis en contexto).
+EmojiLM es un Transformer decoder-only entrenado desde cero. El checkpoint se entreno durante 12.000 pasos con un tamano de lote de 32 y una tasa de aprendizaje maxima de 4e-4. La mezcla de entrenamiento incluye ejemplos curados de emoji y rebus, 84 ediciones con corchetes disenadas para ensenar distintos sentidos de "mouse", "bat" y "seal", y datos procedentes de tres fuentes: nombres y palabras clave en ingles de Unicode CLDR para emoji individuales, el dataset Text2Emoji (frases en ingles emparejadas con resumenes en emoji) y TinyStories (pasajes convertidos en ejemplos con sustituciones de emoji en contexto). Se usaron frases separadas para la seleccion del checkpoint y para las pruebas.
 
-Una innovacion destacable es el uso de clasificadores de sentido de palabra ajustados sobre las representaciones congeladas del Transformer. Tras el entrenamiento, se ajustaron clasificadores usando las 84 ediciones de ambiguedad y 84 frases de contraste adicionales; solo los clasificadores de `mouse` y `bat` mejoraron la precision en desarrollo, y el checkpoint final incluye esos dos con 1.605 coeficientes en total. El CLI combina reglas curadas, lecturas almacenadas y el modelo: para una palabra marcada con varias sustituciones almacenadas, el modelo ordena las candidatas usando la frase completa, mientras que la decodificacion de emojis individuales y combinaciones conocidas usa lecturas almacenadas en lugar de generacion neuronal.
+Tras el entrenamiento del Transformer, se ajustaron clasificadores de sentido de palabra sobre sus representaciones congeladas usando las 84 ediciones de ambiguedad y 84 frases de contraste adicionales. Solo los clasificadores de "mouse" y "bat" mejoraron la precision en desarrollo; el checkpoint incluye ambos, con 1.605 coeficientes en total. Posteriormente se entreno un clasificador compartido para "book", "watch" y "train" sobre 36 pares nombre/verbo y se evaluo en nueve pares de desarrollo: usa las palabras cercanas para decidir si la palabra marcada se codifica como nombre o se mantiene como verbo. Esta funcionalidad requiere una version del runtime de EmojiLM que lea el campo `noun_verb_gate` del checkpoint.
 
 ## Capacidades
 
-- Traduccion de ingles a emoji (encode): sustituye palabras marcadas entre corchetes por el emoji correspondiente, por ejemplo `I baked an [apple] [pie].` produce `I baked an 🍎 🥧.`
-- Traduccion de emoji a ingles (decode): convierte secuencias de emojis en texto, por ejemplo `I baked 🍎🥧 yesterday.` produce `I baked apple pie yesterday.`
-- Modo rebus: resuelve jeroglificos foneticos con emojis, por ejemplo `🐝🍃` produce `believe` (bee + leaf).
-- Desambiguacion de sentido de palabra limitada: clasificadores especificos para `mouse` y `bat` que seleccionan el emoji correcto segun el contexto de la frase.
-- Ranking de candidatos: cuando una palabra marcada tiene varias sustituciones almacenadas, el modelo ordena las opciones usando la frase como contexto.
-- Edicion de texto con corchetes como mecanismo de marcado explicito de los spans a transformar.
-- Capacidades multilingues: no disponibles; solo ingles.
-- Tool calling, function calling, agentes, vision, audio y modo thinking: no disponibles.
+- Codificacion de texto a emoji: sustituye palabras marcadas entre corchetes por emoji, con soporte para desambiguacion contextual en palabras con multiples sentidos.
+- Decodificacion de emoji a texto: convierte secuencias de emoji en frases en ingles usando lecturas almacenadas para emoji individuales y combinaciones conocidas.
+- Modo rebus: resuelve acertijos en los que una combinacion de emoji representa una palabra o frase por similitud fonetica (por ejemplo, abeja + hoja para "believe").
+- Desambiguacion nombre/verbo: clasificador que decide si una palabra marcada debe codificarse como sustantivo o mantenerse como verbo segun el contexto.
+- Clasificacion de sentido de palabra para terminos ambiguos ("mouse", "bat").
+- Procesamiento de frases en ingles con contexto de hasta 256 tokens.
+- No dispone de soporte documentado de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Preprocesamiento de contenido para redes sociales: convertir palabras clave marcadas en emojis dentro de textos en ingles para publicaciones, con la ventaja de que el modo encode es determinista en palabras conocidas y el modelo solo interviene en la desambiguacion.
-- Normalizacion de texto con emojis para pipelines de NLP: decodificar secuencias de emojis a palabras en ingles antes de aplicar analisis de sentimiento o indexacion, usando las lecturas almacenadas para emojis individuales y el modelo para combinaciones.
-- Generacion de pistas de tipo rebus para juegos y educacion: el modo rebus produce lecturas foneticas de secuencias de emojis, adecuado para crear acertijos o material didactico de vocabulario en ingles.
-- Prototipado de interfaces de accesibilidad: convertir mensajes con emojis a texto plano en ingles para lectores que prefieran contenido sin pictogramas, aprovechando el contexto de 256 tokens suficiente para frases y parrafos cortos.
-- Investigacion sobre desambiguacion lexica en modelos diminutos: el checkpoint y los clasificadores de sentido de `mouse` y `bat` sirven como caso de estudio reproducible de como ajustar clasificadores sobre representaciones congeladas con muy pocos datos (84 ediciones mas 84 frases de contraste).
-- Filtrado y moderacion de contenido basado en emojis: decodificar emojis a palabras para detectar terminos sensibles en mensajes cortos en ingles, combinando reglas curadas con el modelo para los casos no cubiertos.
-- Ensenanza de ingles como segunda lengua: ejercicios de sustitucion palabra-emoji y de lectura de rebus para practicar vocabulario y fonetica con retroalimentacion inmediata.
+- Edicion de texto con emoji en redes sociales: el modelo permite marcar palabras entre corchetes y obtener una version con emoji de forma automatizada, util para generar variantes de publicaciones o mensajes con carga visual.
+- Prototipos de traduccion multimodal texto-emoji: sirve como componente en pipelines experimentales que necesiten convertir resumenes textuales en secuencias de emoji y viceversa.
+- Generacion de acertijos y pasatiempos: el modo rebus permite crear y resolver adivinanzas basadas en emoji, aplicable a juegos educativos o contenido de entretenimiento.
+- Ensenanza de ingles como segunda lengua: la decodificacion de emoji a frases y la desambiguacion nombre/verbo pueden usarse en ejercicios interactivos de vocabulario y gramatica.
+- Investigacion en procesamiento de lenguaje natural de bajo recurso: con 11 millones de parametros y contexto de 256 tokens, es un banco de pruebas ligero para estudiar desambiguacion lexica y representaciones congeladas.
+- Demostraciones y talleres de NLP: su reducido tamano y su runtime en Python lo hacen adecuado para entornos docentes donde se quiera mostrar el ciclo completo de entrenamiento, ajuste de clasificadores y despliegue de una CLI.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card miden coincidencias exactas del motor `model-edit` (que incluye el uso de lecturas almacenadas) y, en la ultima fila, generacion neuronal directa sobre un holdout compacto separado que cubre encode, decode y rebus.
+Los resultados publicados en la model card corresponden a benchmarks internos de edicion, medidos como coincidencias exactas con el motor `model-edit` (que incluye el uso de lecturas almacenadas). Un par nombre/verbo solo cuenta si ambas frases coinciden.
 
-| Conjunto de prueba | Baseline V1 | Checkpoint anterior | Con clasificadores de sentido |
-|---|---:|---:|---:|
-| Frases largas con palabras marcadas o emojis | 120/120 | 119/120 | 119/120 |
-| Prompts de edicion originales | 91/110 | 91/110 | 91/110 |
-| Palabras ambiguas, holdout original | 12/28 | 16/28 | 19/28 |
-| Palabras ambiguas, 21 frases adicionales | — | 10/21 | 11/21 |
-| Holdout compacto, generacion neuronal directa | 40/120 | 46/120 | 46/120 |
+| Conjunto de prueba | Baseline V1 | Checkpoint de ambiguedad | Con clasificadores de sentido | Con clasificador nombre/verbo (actual) |
+|---|---:|---:|---:|---:|
+| Frases largas con palabras marcadas o emoji | 120/120 | 119/120 | 119/120 | 118/120 |
+| Prompts de edicion originales | 91/110 | 91/110 | 91/110 | 91/110 |
+| Palabras ambiguas, holdout original | 12/28 | 16/28 | 19/28 | 19/28 |
+| Palabras ambiguas, 21 frases adicionales | — | 10/21 | 11/21 | 11/21 |
+| Pares nombre/verbo reservados | — | — | 0/18 | 15/18 |
+| Holdout compacto, generacion neuronal directa | 40/120 | 46/120 | 46/120 | 46/120 |
 
-La model card senala que la actualizacion selecciono correctamente 🏏 en "The cricketer rested the [bat] against the stumps.", pero tambien introdujo errores, como elegir 🏏 para un murcielago que caza una polilla. En las 21 frases adicionales, la ganancia neta fue de una coincidencia exacta. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El checkpoint actual conservo los 18 verbos reservados y codifico 15 de los 18 nombres; dejo entre corchetes dos usos de "[book]" y uno de "[watch]". La puntuacion en frases largas bajo en una unidad porque la referencia usa el emoji de reloj para "watch the sun shine", donde el clasificador mantuvo el verbo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 11,2 millones de parametros (aproximadamente 45 MB de pesos), mas el overhead del runtime de PyTorch y las lecturas embebidas; el repositorio completo ocupa 0,1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es sobredimensionada para este modelo; cabe en CPU sin problema y en GPUs integradas. Una RTX 4090 o A100 no aportan ventaja practica frente a hardware modesto.
-- Cabe en cualquier GPU consumer: si, incluidas GTX 1050, RTX 3050 o superiores, y tambien en CPU.
-- Opciones de despliegue: el modelo se carga mediante el runtime Python propio de EmojiLM (`python3 -m emojilm.generate`), que lee `model.pt` desde `ckpt/final/` o la ruta indicada con `--ckpt`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado que el checkpoint es un formato PyTorch personalizado.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo y el contexto de 256 tokens, la inferencia en CPU deberia ser del orden de milisegundos por peticion, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB, dado que el modelo tiene 11,2 millones de parametros y el repositorio ocupa 0,1 GB; no se dispone de cifras oficiales de consumo.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo puede ejecutarse en CPU sin problemas.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de memoria, e incluso en CPU.
+- Opciones de despliegue: runtime propio de EmojiLM en Python 3.10 o superior (CLI `emojilm.generate`); no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, ya que los pesos usan un formato PyTorch personalizado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. EmojiLM no es un LLM de proposito general y no hay datos publicados que permitan compararlo con alternativas de la misma categoria (traduccion texto-emoji o edicion de texto con emojis) en parametros, contexto, rendimiento o licencia.
+No se dispone de informacion sobre modelos comparables de traduccion texto-emoji con caracteristicas equivalentes en la informacion proporcionada.
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EmojiLM | 11.233.920 | 256 tokens | Traduccion ingles-emoji y rebus | no disponible | Hugging Face (0 descargas) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| EmojiLM | 11,2 M | 256 tokens | no disponible (codigo MIT) | Hugging Face, 0 descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los significados de los emojis dependen del contexto y de la convencion social; el modelo puede elegir el sentido equivocado de palabras como `mouse`, `bat` o `seal`, dejar spans desconocidos sin transformar o devolver una lectura literal que suene forzada en la frase.
-- Los clasificadores de sentido solo cubren `mouse` y `bat`; el clasificador de `seal` no mejoro la precision en desarrollo y no se incluye.
-- La evaluacion se limita a un conjunto pequeno de ejemplos en ingles, por lo que las cifras de exactitud no son extrapolables a dominios abiertos.
-- Riesgo de alucinacion en generacion neuronal directa: el holdout compacto obtiene 46/120 coincidencias exactas, lo que indica que la generacion libre falla en la mayoria de casos fuera de las lecturas almacenadas.
-- Limitacion idiomatica: solo soporta ingles; no hay capacidades multilingues.
-- Limitacion de contexto: 256 tokens, insuficiente para documentos largos o conversaciones multi-turno.
-- Restricciones de licencia: la licencia del checkpoint no esta disponible; el codigo fuente es MIT, pero cada dataset de entrenamiento tiene sus propios terminos. Antes de un uso comercial hay que verificar la licencia del modelo con el autor.
-- Modelo experimental sin descargas ni likes en el momento de la consulta; no hay garantias de mantenimiento ni de soporte.
-- En produccion, revisar la salida cuando el significado sea critico, tal como recomienda el propio autor.
+- El significado de los emoji depende del contexto y de la convencion social, por lo que el modelo puede elegir el sentido equivocado de una palabra como "mouse".
+- Puede dejar sin modificar fragmentos que no reconoce o devolver una lectura literal que suene forzada dentro de una frase.
+- La evaluacion cubre un conjunto reducido de ejemplos en ingles, por lo que los resultados no son extrapolables a otros idiomas ni a dominios amplios.
+- El modelo solo soporta ingles; no hay capacidades multilingues documentadas.
+- La licencia del checkpoint no esta indicada en la model card; solo el codigo fuente se distribuye bajo licencia MIT. Cada dataset de entrenamiento tiene sus propios terminos, lo que puede condicionar el uso comercial.
+- El contexto maximo de 256 tokens limita el procesamiento a frases cortas.
+- Riesgo de alucinacion en la generacion neuronal directa: el holdout compacto obtuvo 46/120 en el mejor caso, lo que indica una fiabilidad limitada sin el apoyo de reglas y lecturas almacenadas.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face, sin validacion externa por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Grizzlykw/emojilm
-- Repositorio fuente en GitHub: https://github.com/skorotkiewicz/emojilm
-- Dataset Text2Emoji: https://huggingface.co/datasets/KomeijiForce/Text2Emoji
-- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Anotaciones Unicode CLDR en ingles: https://github.com/unicode-org/cldr-json/tree/main/cldr-json/cldr-annotations-full/annotations/en
+- [Modelo en Hugging Face](https://huggingface.co/Grizzlykw/emojilm)
+- [Repositorio del runtime en GitHub](https://github.com/skorotkiewicz/emojilm)
+- [Dataset Text2Emoji](https://huggingface.co/datasets/KomeijiForce/Text2Emoji)
+- [Dataset TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories)
+- [Anotaciones CLDR en ingles](https://github.com/unicode-org/cldr-json/tree/main/cldr-json/cldr-annotations-full/annotations/en)

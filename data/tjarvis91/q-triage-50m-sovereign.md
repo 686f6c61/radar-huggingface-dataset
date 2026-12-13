@@ -2,97 +2,107 @@
 
 ## Resumen
 
-Q-Triage-50M-Sovereign es un checkpoint de investigación de 50 millones de parámetros desarrollado por tjarvis91 (JE Horizon) dentro de la familia de modelos especialistas Qovaryx. Su tarea prevista es sugerir una categoría y una prioridad a partir del texto de un ticket de soporte, es decir, clasificación de texto estructurado y enrutamiento de incidencias, no generación libre ni previsión financiera. Deriva por fine-tuning del modelo base `tjarvis91/qovaryx-50m-scratch-base` y se distribuye bajo licencia Apache-2.0.
+Q-Triage-50M-Sovereign es un checkpoint de investigación de 50 millones de parámetros publicado por Thomas D. Jarvis (JE Horizon LLC) bajo el identificador histórico `tjarvis91/Q-Triage-50M-Sovereign`. Se trata de un modelo decoder-only especializado en una única tarea: sugerir una categoría y una prioridad a partir del texto de un ticket de soporte. Deriva por fine-tuning del checkpoint `tjarvis91/qovaryx-50m-scratch-base`, un modelo base entrenado desde cero dentro de la familia Qovaryx.
 
-El modelo emplea un decoder transformer de arquitectura propia (clase `FinanceDecoder`, definida en el paquete `bleeding_edge.model.decoder`), con anchura de 512, 12 capas y vocabulario de 32.000 tokens. No es un `AutoModel` estándar de Transformers: requiere cargar el checkpoint `pytorch_model.pt` junto con su `config.json` y su `tokenizer.json` mediante un loader compatible que no se incluye en el repositorio.
+El modelo es un artefacto de investigación archivado: según la propia model card, no se ejecuta dentro de ningún instalador de escritorio en producción, y la aplicación comercial actual de la empresa (Qovaryx 3.1.22.0 para Windows) es un rebalanceador determinista de carteras ETF que no incorpora IA. Por tanto, su interés es fundamentalmente académico y de trazabilidad metodológica, no operativo.
 
-Su relevancia actual es limitada y de carácter documental. Según la propia model card (fechada el 9 de diciembre de 2026), el checkpoint está archivado como artefacto exploratorio y no se ejecuta en ningún instalador de escritorio en producción. La aplicación Qovaryx 3.1.22.0 distribuida en Microsoft Store es un rebalanceador determinista de carteras ETF sin IA, por lo que este modelo no forma parte del producto comercial.
+Técnicamente es un transformer de 12 capas con anchura 512 y vocabulario de 32.000 tokens, entrenado únicamente en inglés. No es un modelo `AutoModel` estándar de Transformers: requiere un paquete de código fuente externo (`bleeding_edge.model.decoder`) que no se distribuye en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder transformer propio (`FinanceDecoder`), anchura 512, 12 capas |
-| Parametros totales | Aproximadamente 50M (según el identificador del modelo; no se detalla el recuento exacto en la información disponible) |
+| Arquitectura | Decoder-only transformer (clase `FinanceDecoder`), 12 capas, anchura 512, vocabulario 32.000 |
+| Parametros totales | ~50M (según nombre del modelo; no se detalla desglose en la model card) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible (solo se publica checkpoint PyTorch `pytorch_model.pt`) |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`pytorch_model.pt`); no se publican safetensors ni GGUF |
+| Formato de pesos | PyTorch (`.pt`) + `config.json` + `tokenizer.json`; no safetensors, no GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un decoder transformer de 12 capas con dimensión de modelo 512 y vocabulario de 32.000 tokens, definido en la clase `FinanceDecoder` con su `DecoderConfig`. El modelo base `qovaryx-50m-scratch-base` es un artefacto separado de inicialización aleatoria cuyos pesos y vocabulario no son intercambiables con este release, según advierte el autor. El checkpoint se ha afinado para una tarea de clasificación estructurada (categoría y prioridad de tickets), no para generación abierta.
+La model card describe un decoder personalizado con anchura 512, 12 capas y vocabulario de 32.000 tokens, implementado en la clase `FinanceDecoder` con su `DecoderConfig`. No se especifican detalles sobre el mecanismo de atención (si es multi-head estándar, GQA o similar), la posición de las capas normalizadas, ni la función de activación. Tampoco se documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste supervisado más allá del fine-tuning sobre el modelo base.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. La evaluación publicada se limita a un fixture interno de 60 filas con la métrica `routing_label_accuracy`, con resultado 60/60 (media 1,000) y un intervalo de confianza binomial de Clopper-Pearson al 95% de [0,940, 1,000]; el autor advierte explícitamente que el `ci_lower: 1.0` del `release.json` proviene de un bootstrap degenerado de varianza cero y no debe citarse como cota de confianza.
+El checkpoint se presenta como fine-tuning del modelo `qovaryx-50m-scratch-base`. La model card advierte explícitamente que el modelo base público con nombre similar es un artefacto distinto inicializado aleatoriamente, y que su vocabulario y pesos no son intercambiables con este release. El cargador histórico importa `FinanceDecoder` y `DecoderConfig` desde `bleeding_edge.model.decoder`, un paquete de código fuente que no se incluye en el repositorio; el runtime compilado de Q-Office-Suite no sustituye a esa instalación desde fuente.
+
+No se documenta ninguna innovación técnica destacable (decodificación especulativa, atención lineal, mezcla de expertos, etc.). La evaluación publicada se limita a una fixture interna de 60 filas con métrica `routing_label_accuracy`, con un resultado de 60/60 y un intervalo de confianza binomial exacto de Clopper-Pearson al 95 % de [0,940, 1,000]. La propia model card advierte que ese `ci_lower = 1.0` del bootstrap es degenerado y no debe citarse como cota de confianza.
 
 ## Capacidades
 
-- Clasificación de tickets de soporte: sugiere una categoría y una prioridad a partir del texto de entrada.
-- Salida de texto estructurado orientada a enrutamiento (`routing_label_accuracy` como métrica de referencia).
-- Generación de texto limitada al pipeline `text-generation`, aunque la tarea prevista es clasificatoria.
-- Idioma: únicamente inglés.
+- Generación de texto condicionada a la tarea de triaje de tickets (categoría y prioridad sugeridas).
+- Clasificación de texto estructurado en dominios acotados (etiquetas de enrutamiento).
+- Inferencia local en CPU o GPU de gama baja por su reducido tamaño (~50M parámetros).
+- Capacidad multilingüe: limitada al inglés según la model card.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No dispone de visión, audio ni modo de razonamiento extendido.
-- No se documentan capacidades multilingües más allá del inglés.
+- No se documenta modo de razonamiento explícito (thinking mode), visión ni audio.
+- No se documenta capacidad de generación de código ni matemáticas como competencia entrenada.
 
 ## Casos de uso
 
-- Triaje de tickets en mesas de ayuda: el modelo recibe el texto de una incidencia y propone categoría y prioridad, lo que permite preclasificar la cola antes de la revisión humana. Adecuado por su tamaño reducido y su tarea acotada, siempre con validación posterior.
-- Enrutamiento a colas especializadas: la categoría sugerida puede usarse para dirigir el ticket al equipo correspondiente, reduciendo el tiempo de primera asignación en flujos con volumen alto de incidencias repetitivas.
-- Etiquetado asistido en investigación interna: sirve como artefacto de referencia para comparar enfoques de clasificación de texto estructurado en modelos de 50M de parámetros.
-- Reproducción de experimentos: útil para investigadores que quieran replicar el pipeline de fine-tuning sobre el modelo base `qovaryx-50m-scratch-base`, dado que el checkpoint y el tokenizer se publican juntos.
-- Prototipado en local sin GPU dedicada: con 50M de parámetros, el checkpoint es ligero y puede ejecutarse en CPU para pruebas de concepto de clasificación de tickets.
-- Evaluación de robustez de clasificadores pequeños: permite estudiar cómo se comporta un modelo de este tamaño ante esquemas de tickets distintos de los del fixture interno, dado que el autor no garantiza generalización.
+- Triaje exploratorio de tickets de soporte: el modelo sugiere una categoría y una prioridad para el texto de un ticket, que después un humano revisa. Adecuado por su tamaño reducido y su naturaleza especializada, aunque la model card insiste en que las salidas requieren revisión.
+- Preetiquetado en pipelines de datos internos: puede usarse como primer paso para clasificar grandes volúmenes de tickets en inglés antes de una revisión manual, reduciendo el coste de anotación.
+- Investigación sobre modelos especialistas pequeños: sirve como referencia para estudiar el comportamiento de decoders de ~50M parámetros fine-tuneados sobre tareas estrechas de clasificación.
+- Reproducción metodológica: útil para replicar el flujo de fine-tuning desde `qovaryx-50m-scratch-base` y comparar con otras aproximaciones de triaje.
+- Docencia y experimentación en entornos con recursos limitados: al caber en CPU y en GPUs de consumo, permite montar demos de clasificación de texto sin infraestructura dedicada.
+- Pruebas de integración de clasificadores ligeros en prototipos de helpdesk: puede conectarse a un sistema de tickets para generar etiquetas candidatas y medir la tasa de aceptación humana antes de invertir en un modelo mayor.
+- Auditoría de artefactos archivados: útil para equipos que necesiten verificar la trazabilidad de un release de investigación (release.json, revisión `ddd3a212dee3`) y sus límites declarados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Conjunto | Notas |
-|---|---|---|---|
-| `routing_label_accuracy` | 60/60 (media 1,000) | Fixture interno, n = 60 | IC 95% Clopper-Pearson: [0,940, 1,000] |
+| Benchmark | Resultado | Contexto |
+|---|---|---|
+| `routing_label_accuracy` (fixture interna, n=60) | 60/60 (media 1,000) | IC 95 % Clopper-Pearson exacto: [0,940, 1,000] |
+| MMLU, HumanEval, GSM8K u otros estándar | No disponible | No se han publicado resultados en la información disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de evaluación es el fixture interno de 60 filas, que el propio autor califica de insuficiente para establecer rendimiento en entradas arbitrarias, documentos no familiares, esquemas distintos o flujos desplegados.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de evaluación es la fixture interna de 60 filas descrita en la model card, que la propia autora califica de insuficiente para establecer rendimiento general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy reducida; con 50M de parámetros en fp32 el checkpoint ocupa del orden de 200 MB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente.
-- Cabe en GPU consumer: sí, en cualquier modelo actual e incluso en hardware integrado.
-- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, ya que el modelo no es un `AutoModel` estándar y requiere el loader propietario `bleeding_edge.model.decoder`, que no se incluye en el repositorio. El runtime compilado Q-Office-Suite no sustituye a una instalación del paquete fuente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los ~50M parámetros (el repositorio completo ocupa 0,2 GB); en fp16 o int8 el peso de los parámetros es aún menor.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 1-2 GB de VRAM es suficiente. Una RTX 4090 o A100 están sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (GTX 1050 en adelante) e incluso en CPU.
+- Opciones de despliegue: el checkpoint es un `.pt` de PyTorch que requiere el paquete fuente `bleeding_edge.model.decoder` (no incluido). No hay conversión publicada a GGUF, por lo que llama.cpp u Ollama no son viables sin trabajo previo de conversión. Tampoco se documenta compatibilidad con vLLM o TGI, al no ser un `AutoModel` estándar de Transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Q-Triage-50M-Sovereign | ~50M | No disponible | Apache-2.0 | Checkpoint PyTorch con loader propietario | Especialista en triaje de tickets; archivado |
-| tjarvis91/qovaryx-50m-scratch-base | ~50M | No disponible | No disponible en la información | Modelo base público | Inicialización aleatoria; pesos y vocabulario no intercambiables |
-| Alternativas estándar de clasificación (p. ej. modelos BERT pequeños) | 50M–110M | 512 tokens típicamente | Variables (MIT, Apache-2.0) | Ecosistema Transformers estándar | No se dispone de comparación de rendimiento con este modelo |
+| Q-Triage-50M-Sovereign | ~50M | No disponible | Apache-2.0 | Pesos `.pt` + código fuente externo requerido | Archivado, solo inglés, tarea de triaje |
+| Modelos de clasificación BERT pequeños (p. ej. DistilBERT) | ~66M | 512 tokens típicamente | Apache-2.0 / MIT según variante | `AutoModel` estándar en Transformers | Clasificación, no generación; ecosistema maduro |
+| Modelos decoder pequeños (p. ej. GPT-2 small) | ~124M | 1.024 tokens | MIT | `AutoModel` estándar, GGUF disponible | Generación general, no especializado en triaje |
+| Modelos de triaje comerciales (no públicos) | Variable | Variable | Propietaria | Solo API | No comparables en pesos ni licencia |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada.
+La comparación es aproximada: no se dispone de benchmarks comunes entre Q-Triage-50M-Sovereign y las alternativas, y las cifras de parámetros y contexto de los modelos citados son orientativas. La principal diferencia práctica es que Q-Triage no es un `AutoModel` estándar y requiere código fuente no distribuido, lo que complica su uso frente a alternativas del ecosistema Transformers.
 
 ## Limitaciones y advertencias
 
-- Artefacto archivado: la model card indica que es un checkpoint exploratorio archivado y que no se ejecuta en ningún instalador de escritorio en producción.
-- Evaluación insuficiente: el único resultado (60/60 en n = 60) no establece rendimiento general; el autor descarta explícitamente cualquier afirmación de preparación para producción o precisión general.
-- El `ci_lower: 1.0` del `release.json` es un artefacto de un bootstrap degenerado y no debe citarse como cota de confianza; el intervalo correcto es [0,940, 1,000].
-- Clasificación no equivale a señal de trading: las salidas de clasificación no constituyen señal de inversión ni recomendación financiera.
-- Dependencia de código no incluido: requiere el paquete fuente `bleeding_edge.model.decoder`, que no se distribuye en el repositorio, por lo que no es un release estándar de Transformers.
-- Solo inglés: no se documenta soporte de otros idiomas.
-- Riesgo de alucinación y errores de etiquetado en tipos de incidencia no familiares; el autor recomienda revisión humana de categorías y prioridades.
-- Licencia Apache-2.0 declarada, pero el autor no certifica la procedencia ni la licencia de cada ejemplo de entrenamiento histórico, componente de runtime o dependencia downstream.
-- No se documentan sesgos conocidos ni limitaciones de longitud de contexto en la información disponible.
+- Artefacto archivado: la model card indica explícitamente que es un checkpoint de investigación exploratoria archivado y que no se ejecuta en ningún instalador en producción.
+- No es un `AutoModel` estándar: requiere el paquete `bleeding_edge.model.decoder`, no incluido en el repositorio; el runtime compilado de Q-Office-Suite no lo sustituye.
+- Evaluación insuficiente: el único dato es una fixture interna de 60 filas; no establece rendimiento en entradas arbitrarias, documentos no familiares, esquemas distintos ni flujos desplegados.
+- Riesgo de alucinación y de clasificación errónea: la propia model card recomienda revisión humana, especialmente en tipos de incidencia desconocidos.
+- Idioma: solo inglés; no se documenta soporte de castellano ni de otros idiomas.
+- Contexto: no se especifica la longitud máxima de contexto, lo que impide garantizar el comportamiento con tickets largos.
+- Sesgos: no se documentan análisis de sesgo ni composición del dataset de entrenamiento.
+- Licencia: Apache-2.0 según los metadatos, pero la model card advierte que esa declaración no certifica la procedencia ni la licencia de cada ejemplo de entrenamiento histórico, componente de runtime o dependencia downstream.
+- Advertencia financiera: la model card insiste en que la clasificación no constituye una señal de trading ni una recomendación de inversión, y que las puntuaciones de la fixture no implican capacidad predictiva financiera.
+- Confusión de nombres: el modelo base público `qovaryx-50m-scratch-base` es un artefacto distinto inicializado aleatoriamente; sus pesos y vocabulario no son intercambiables con este release.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tjarvis91/Q-Triage-50M-Sovereign
+- Hugging Face: https://huggingface.co/tjarvis91/Q-Triage-50M-Sovereign
+- Revisión archivada: https://huggingface.co/tjarvis91/Q-Triage-50M-Sovereign/tree/ddd3a212dee3c203134254c536609d43ea040c6b
 - Modelo base: https://huggingface.co/tjarvis91/qovaryx-50m-scratch-base
-- Registro de superficies y autoridad del proyecto: https://jehorizon.com/status/
-- Rebalanceador ETF Qovaryx: https://jehorizon.com/qovaryx/
-- Metodología del rebalanceador: https://jehorizon.com/qovaryx/methodology/
+- Papers de investigación JE Horizon: https://jehorizon.com/research/
+- Resúmenes y citas en GitHub: https://github.com/jarvist0254/research
 - Notas de investigación públicas: https://github.com/thron-j/qovaryx-ai-research
+- Colección en Hugging Face: https://huggingface.co/collections/Qovaryx/je-horizon-research-6b1c996092de2f0b69077b48
+- Registro de superficies y autoridad: https://jehorizon.com/status/
+- Producto Qovaryx (rebalanceador ETF): https://jehorizon.com/qovaryx/
+- Metodología del producto: https://jehorizon.com/qovaryx/methodology/
 - Información de la empresa: https://jehorizon.com/llms.txt
 - Discord de la comunidad: https://discord.gg/PtuHZDv5ju
 - Soporte: support@jehorizon.com

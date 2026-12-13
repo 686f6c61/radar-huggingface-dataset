@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Orni Qwen3 GGUF es una familia de modelos derivados de Qwen3, publicada por el usuario Thiagofarys bajo el paraguas "Orni Local AI". El modelo base declarado es Qwen/Qwen3-4B, afinado mediante SFT y DPO para tres objetivos concretos: la llamada de herramientas en formato Hermes (etiquetas tool_call), la lectura y edicion segura de archivos, y la conversacion en portugues de Brasil con rechazo explicito cuando el modelo no dispone de informacion suficiente. Se distribuye exclusivamente en formato GGUF cuantizado Q4_K_M, pensado para ejecucion local en llama.cpp y Ollama.
+Orni Qwen3 GGUF es una familia de modelos derivados de Qwen3 (Qwen3-1.7B, 4B, 8B y 14B) ajustados mediante SFT y DPO por el autor Thiagofarys para el proyecto "Orni Local AI". El objetivo declarado es especializar los modelos base en llamada de herramientas mediante el formato Hermes (`<tool_call>`), lectura y edicion segura de archivos, rechazo sin alucinacion ante peticiones no realizables y conversacion en portugues de Brasil. La publicacion se distribuye en formato GGUF cuantizado Q4_K_M, pensada para ejecucion local con llama.cpp y Ollama.
 
-La relevancia de esta publicacion es acotada pero clara: se trata de un ajuste orientado a agentes locales con tool calling fiable, empaquetado en un unico archivo de 2,33 GiB para la variante de 4B, que cabe en equipos de consumo. La model card documenta una suite congelada de 125 casos y resultados de velocidad medidos en un Ryzen 7 5700G (APU, sin GPU dedicada), lo que da una referencia de rendimiento en hardware modesto.
+La relevancia de esta ficha concreta (`Thiagofarys/orni-qwen3-gguf`) radica en que el repositorio agrupa los cuatro tamanos de la familia bajo una misma licencia Apache 2.0 y con checksums SHA-256 verificados, lo que facilita su despliegue en entornos de desarrollo con hardware modesto. El modelo base es Qwen3-4B, un transformer denso de la familia Qwen3, aunque la model card no detalla la arquitectura interna ni el proceso de entrenamiento mas alla de mencionar SFT (`v6`/`v8`/`v9`) y DPO (`v1`).
 
-Conviene senalar una discrepancia importante: los metadatos de safetensors del repositorio indican 1.720.574.976 parametros, cifra que corresponde a la variante de 1.7B y no a la de 4B que da nombre al modelo base. La model card describe las tres variantes (1.7B, 4B y 8B) dentro de la misma familia, por lo que el repositorio parece alojar varios archivos GGUF y el conteo de parametros refleja solo uno de ellos.
+Los datos disponibles no permiten confirmar la longitud de contexto nativa, el numero exacto de tokens de entrenamiento ni la composicion del dataset. La model card incluye un benchmark propio de 125 casos con resultados de hasta 123/125 (98,4%) en el modelo de 14B, pero no aporta resultados en benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3); detalles internos no disponibles |
-| Parametros totales | 1.720.574.976 (segun safetensors; corresponde a la variante 1.7B; la variante 4B se distribuye como GGUF) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de llama.cpp usa -c 8192 |
-| Tipos de cuantizacion | Q4_K_M (unico formato publicado) |
-| Idiomas soportados | portugues (pt, pt-br) e ingles (en) |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer denso (derivado de Qwen3); detalles internos no disponibles |
+| Parametros totales | 1.720.574.976 (dato de safetensors; corresponde al modelo base Qwen3-1.7B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (el ejemplo de llama-server usa `-c 8192`) |
+| Tipos de cuantizacion | Q4_K_M (unico publicado en el repo) |
+| Idiomas soportados | Portugues (pt, pt-br) e ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp / Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3, una arquitectura transformer decoder-only con atencion por grupos de consultas (GQA) y soporte nativo de modo de razonamiento. Sobre esa base, el autor aplica SFT en tres iteraciones (v6, v8 y v9) y una etapa de DPO (v1) orientada a la llamada de herramientas en formato Hermes y a la conversacion en portugues de Brasil. La model card no detalla el volumen de tokens de entrenamiento ni la composicion del dataset de ajuste, por lo que estos datos no estan disponibles.
+La familia se construye sobre los modelos Qwen3 en versiones 1.7B, 4B, 8B y 14B, que son transformers densos con atencion por bloques y soporte de modo "thinking" (etiquetas think). El autor aplica SFT en varias iteraciones (`v6`, `v8`, `v9`) seguidas de DPO (`v1`) para alinear el comportamiento hacia el formato Hermes de tool calling, la lectura y edicion segura de archivos, la refusal sin alucinacion y la conversacion en portugues de Brasil. La model card no especifica el volumen de tokens de entrenamiento, la composicion del dataset ni los hiperparametros de SFT/DPO.
 
-La innovacion practica del ajuste es el enfasis en el formato tool_call de Hermes y en la "recusa sem alucinacao": el modelo esta entrenado para rechazar peticiones cuando no dispone de informacion, en lugar de inventar una respuesta. El ejemplo de despliegue de llama.cpp desactiva el modo de razonamiento mediante el parametro enable_thinking a false, lo que sugiere que el ajuste esta pensado para uso directo sin cadena de pensamiento expuesta. No se documentan innovaciones de decodificacion especulativa ni atencion lineal.
+Como innovacion practica, la familia se distribuye exclusivamente en GGUF Q4_K_M con checksums SHA-256 publicados, lo que permite verificar la integridad de las descargas. El ejemplo de despliegue con `llama-server` desactiva el modo thinking mediante `--chat-template-kwargs '{"enable_thinking":false}'` y fija `--top-k 1`, `--repeat-penalty 1.05` y `-fa on`, lo que sugiere que el autor recomienda decodificacion determinista para tareas de tool calling. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni arquitecturas hibridas.
 
 ## Capacidades
 
 - Generacion de texto conversacional en portugues de Brasil e ingles.
-- Llamada de herramientas en formato Hermes (etiquetas tool_call), con resultados reportados de 125/125 en la suite de evaluacion para las variantes 1.7B y 4B.
-- Lectura y edicion segura de archivos, segun la descripcion del autor.
-- Rechazo explicito ante falta de informacion, con 4/4 en la prueba de multi-turno y recusa.
-- Soporte de conversacion multi-turno.
-- Despliegue como endpoint compatible con la API de OpenAI mediante llama-server (tag endpoints_compatible).
-- Modo de razonamiento de Qwen3 disponible pero desactivado por defecto en el ejemplo de uso.
-- No se documentan capacidades de vision, audio ni matematicas avanzadas.
+- Llamada de herramientas en formato Hermes (`<tool_call>`), con 125/125 aciertos en la suite propia del autor para los cuatro tamanos.
+- Lectura y edicion segura de archivos, orientada a agentes locales que manipulan el sistema de archivos.
+- Rechazo sin alucinacion ante peticiones no realizables (4/4 en la prueba multi-turno del autor).
+- Razonamiento multi-turno con contexto conversacional.
+- Compatibilidad con endpoints OpenAI (`/v1`) via `llama-server`, lo que facilita su integracion en pipelines existentes.
+- Soporte de modo thinking heredado de Qwen3, desactivable por plantilla de chat.
+- Capacidades multilingues limitadas a portugues e ingles segun la model card.
 
 ## Casos de uso
 
-- Agentes locales de automatizacion de escritorio: el ajuste en tool calling Hermes permite invocar funciones del sistema (leer archivos, ejecutar comandos controlados) desde un modelo de 2,33 GiB que corre en un portatil sin GPU dedicada.
-- Asistente de edicion de codigo en local: la capacidad de lectura y edicion segura de archivos encaja en flujos de refactorizacion asistida donde el modelo propone cambios sobre archivos concretos sin acceso a red.
-- Chatbot de atencion al cliente en portugues de Brasil: el entrenamiento en pt-br y la politica de rechazo reducen respuestas inventadas en consultas fuera de dominio.
-- Backend de funciones para aplicaciones con API compatible OpenAI: llama-server expone /v1, lo que permite sustituir un proveedor cloud por inferencia local sin cambiar el codigo cliente.
-- Prototipado de pipelines de agentes multi-paso: la suite de 125 casos y la prueba multi-turno documentadas sirven como referencia para validar regresiones al cambiar de variante (1.7B, 4B u 8B).
-- Despliegue en hardware de consumo: con 2,33 GiB en Q4_K_M y 13,53 tok/s en una APU Ryzen 7 5700G, es viable en mini-PC y equipos sin GPU para tareas de baja concurrencia.
-- Entornos con requisitos de privacidad: al ejecutarse integramente en local, los datos de archivos y conversaciones no salen del equipo.
+- Agentes locales de automatizacion de escritorio: el modelo puede invocar herramientas en formato Hermes para leer, crear y editar archivos, lo que encaja en asistentes que operan sobre el sistema de archivos del usuario sin depender de la nube.
+- Integracion en pipelines de CI/CD: al exponer una API compatible con OpenAI mediante `llama-server`, se puede conectar a herramientas existentes que esperan el esquema `/v1/chat/completions` para tareas de revision o generacion de codigo acotadas.
+- Atencion al cliente en portugues de Brasil: el ajuste conversacional y la ventana de contexto configurable (por ejemplo 8192 tokens en el ejemplo del autor) permiten gestionar conversaciones multi-turno con historial.
+- Asistente de documentacion tecnica bilingue pt/en: la familia cubre ambos idiomas y puede redactar o resumir documentacion con llamadas a herramientas de busqueda.
+- Entornos con hardware limitado: la variante 1.7B en Q4_K_M ocupa 1,03 GiB y alcanza 30,17 tok/s en un Ryzen 7 5700G, lo que la hace viable en portatiles sin GPU dedicada.
+- Prototipado de agentes con tool calling: la tasa declarada de 125/125 en el formato `<tool_call>` permite validar rapidamente flujos de agente antes de migrar a modelos mayores.
+- Despliegue en Ollama para pruebas de concepto: el comando `ollama run hf.co/Thiagofarys/orni-qwen3-gguf:...` reduce la friccion de adopcion en equipos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre una suite congelada de 125 casos mas una prueba de multi-turno y rechazo, medidos en un Ryzen 7 5700G:
+La model card solo publica una suite propia congelada de 125 casos y una prueba multi-turno de 4 casos. No hay resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.).
 
-| Modelo | Archivo GGUF | Tamano | Suite 125 | tool_call | Multi-turno / rechazo | Velocidad |
+| Modelo | Archivo GGUF | Tamano | Suite 125 | `<tool_call>` | Multi-turno / rechazo | Velocidad (Ryzen 7 5700G) |
 |---|---|---:|---:|---:|---:|---:|
 | Orni 1.7B (Exp #018) | Qwen3-1.7B-Orni-Exp018-Q4_K_M.gguf | 1,03 GiB | 119/125 (95,2%) | 125/125 | 4/4 (100%) | 30,17 tok/s |
 | Orni 4B (Exp #019) | Qwen3-4B-Orni-Exp019-Q4_K_M.gguf | 2,33 GiB | 120/125 (96,0%) | 125/125 | 4/4 (100%) | 13,53 tok/s |
-| Orni 8B (Exp #017) | Qwen3-8B-Orni-Exp017-Q4_K_M.gguf | 4,68 GiB | 121/125 (96,8%) | 124/125 | 4/4 (100%) | 7,55 tok/s |
+| Orni 8B (Exp #020b) | Qwen3-8B-Orni-Exp020b-Q4_K_M.gguf | 4,68 GiB | 121/125 (96,8%) | 125/125 | 4/4 (100%) | 6,97 tok/s |
+| Orni 14B (Exp #020) | Qwen3-14B-Orni-Exp020-Q4_K_M.gguf | 8,38 GiB | 123/125 (98,4%) | 125/125 | 4/4 (100%) | 3,72 tok/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La suite de 125 casos es propia del autor y no es directamente comparable con evaluaciones publicas.
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante 4B en Q4_K_M ocupa 2,33 GiB de pesos; con contexto de 8192 tokens y cache KV, el consumo total se situa en torno a 3-4 GiB, aunque el autor no publica la cifra exacta.
-- La variante 1.7B (1,03 GiB) y la 4B (2,33 GiB) caben en cualquier GPU de consumo con 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) y en sistemas con memoria unificada.
-- La variante 8B (4,68 GiB) requiere al menos 8 GB de VRAM para contexto corto; con contexto largo conviene 12 GB o mas.
-- Despliegue: llama.cpp (llama-server con API OpenAI /v1) y Ollama mediante el comando ollama run hf.co/... documentado en la model card.
-- Throughput medido por el autor en CPU/APU (Ryzen 7 5700G): 13,53 tok/s para 4B y 30,17 tok/s para 1.7B. No hay datos de throughput en GPU.
+- VRAM estimada para inferencia en Q4_K_M: aproximadamente 1,2-1,5 GiB para el 1.7B, 2,5-3 GiB para el 4B, 5-5,5 GiB para el 8B y 9-10 GiB para el 14B (incluyendo overhead de contexto).
+- GPU recomendadas: RTX 3060 12 GB o superior para el 8B y 14B; RTX 4090 o A100/H100 para despliegues con contexto largo o mayor concurrencia; el 1.7B y el 4B caben en GPUs consumer de 4-8 GB.
+- Cabe en GPU consumer: si, todas las variantes en Q4_K_M; el 14B requiere al menos 12 GB de VRAM para contexto moderado.
+- Opciones de despliegue: llama.cpp (`llama-server` con API OpenAI `/v1`), Ollama (`ollama run hf.co/...`), y cualquier runtime compatible con GGUF (por ejemplo, LM Studio o text-generation-webui). No se menciona soporte de vLLM ni TGI en la model card.
+- Latencia y throughput: medidos por el autor en CPU (Ryzen 7 5700G) a 30,17 tok/s (1.7B), 13,53 tok/s (4B), 6,97 tok/s (8B) y 3,72 tok/s (14B). No hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Orni Qwen3 4B (este) | 4B (repo safetensors reporta 1,72B) | no disponible (ejemplo con 8192) | Hermes tool_call, 125/125 en suite propia | apache-2.0 | GGUF Q4_K_M |
-| Qwen3-4B (base) | 4B | 32K nativo en Qwen3 | soporte nativo de tool calling | apache-2.0 | safetensors, GGUF |
-| Qwen3-1.7B (base) | 1,7B | 32K nativo en Qwen3 | soporte nativo de tool calling | apache-2.0 | safetensors, GGUF |
+| Orni Qwen3 4B (este) | 4B aprox. (base Qwen3-4B) | No disponible (ejemplo 8192) | GGUF Q4_K_M | Apache 2.0 | Ajustado para tool calling Hermes y pt-br |
+| Qwen3-4B (base) | 4B | No disponible en la informacion | Safetensors, GGUF | Apache 2.0 | Modelo base sin ajuste especifico de tool calling |
+| Qwen3-8B (base) | 8B | No disponible en la informacion | Safetensors, GGUF | Apache 2.0 | Mayor capacidad general, sin especializacion pt-br |
+| Qwen3-14B (base) | 14B | No disponible en la informacion | Safetensors, GGUF | Apache 2.0 | Referencia de mayor calidad dentro de la familia |
 
-La comparacion con el Qwen3-4B original es la mas directa: este ajuste anade el formato Hermes y el enfasis en pt-br y rechazo, pero solo se distribuye en Q4_K_M, mientras que el modelo base ofrece safetensors y multiples cuantizaciones. No se dispone de datos de benchmarks publicos que permitan comparar el rendimiento frente al Qwen3-4B original en tareas estandar.
+No se dispone de datos de benchmarks estandar para comparar el rendimiento frente a los modelos base Qwen3 ni frente a otras alternativas de la misma categoria. La comparativa se limita a parametros, formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los resultados de la suite propia.
-- Discrepancia entre el nombre del modelo (4B) y el conteo de parametros de safetensors (1,72B); conviene verificar que archivo GGUF se descarga realmente.
-- Solo se publica cuantizacion Q4_K_M; no hay versiones Q8, Q5 o FP16 para evaluar el impacto de la cuantizacion.
-- Idiomas limitados a portugues de Brasil e ingles; el rendimiento en castellano no esta documentado.
-- La suite de 125 casos es interna del autor y no equivale a benchmarks estandar; el 96% reportado no es comparable con MMLU o HumanEval.
-- Riesgo de alucinacion persiste pese al entrenamiento de rechazo, especialmente fuera de los dominios cubiertos por la suite.
-- No se documentan sesgos conocidos, pero al derivar de Qwen3 hereda los sesgos del modelo base y de los datos de ajuste, no auditados.
-- Licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- El ejemplo de despliegue desactiva el modo de razonamiento; el rendimiento con thinking activado no esta evaluado.
+- La model card no documenta sesgos conocidos; al derivar de Qwen3, puede heredar sesgos presentes en los datos de entrenamiento del modelo base.
+- Riesgo de alucinacion: aunque el ajuste incluye rechazo sin alucinacion, no hay evaluacion independiente que lo confirme fuera de la suite propia del autor.
+- Cobertura idiomatica limitada a portugues e ingles; el castellano no figura entre los idiomas declarados.
+- No se especifica la longitud de contexto nativa; el ejemplo de despliegue usa 8192 tokens, lo que puede ser insuficiente para tareas de contexto largo.
+- Solo se publica cuantizacion Q4_K_M; no hay versiones Q8_0, Q5_K_M ni FP16 en el repositorio.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar el comportamiento en el dominio propio antes de produccion.
+- El repositorio tiene 0 likes y 1682 descargas en el momento de la consulta, lo que indica adopcion limitada y poca validacion por parte de la comunidad.
+- La fecha de creacion (2026-12-09) y actualizacion (2026-12-10) en Hugging Face resulta anomala y conviene verificarla antes de confiar en el repositorio.
+- El pipeline no esta declarado en Hugging Face, lo que puede afectar a la integracion automatica con algunas herramientas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thiagofarys/orni-qwen3-gguf
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/Thiagofarys/orni-qwen3-gguf
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios de codigo ni demos adicionales.

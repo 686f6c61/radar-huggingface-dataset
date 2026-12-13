@@ -2,90 +2,104 @@
 
 ## Resumen
 
-mt5-small-finetuned-amazon-en-es es un ajuste fino (fine-tuning) del modelo google/mt5-small, un transformer encoder-decoder de tipo text-to-text desarrollado originalmente por Google Research como parte de la familia mT5 (Multilingual T5). Lo publica el usuario Gharby en Hugging Face y esta orientado, por su nombre, a tareas de traduccion o transformacion de texto entre ingles y castellano sobre un corpus de resenas de Amazon. El problema que aborda es el de adaptar un modelo multilingue generico de tamano reducido a un dominio concreto (texto de resenas de producto) y a un par de idiomas especifico (en-es).
+`Gharby/mt5-small-finetuned-amazon-en-es` es un modelo de resumen abstractivo obtenido mediante ajuste fino completo (full fine-tuning) de `google/mt5-small` sobre un corpus de resenas de Amazon en espanol e ingles. Lo desarrolla el usuario de Hugging Face Gharby y esta pensado como ejercicio de investigacion y experimentacion en sumarizacion multilingue con un transformer seq2seq ligero.
 
-El modelo cuenta con 300.176.768 parametros (aproximadamente 300 millones), lo que lo situa en la categoria de modelos pequenos, aptos para inferencia en CPU o en GPUs de consumo. Se distribuye en formato safetensors bajo licencia Apache 2.0, con un tamano de repositorio de 2,4 GB. La model card es practicamente automatica: el autor no ha documentado el dataset de entrenamiento, los usos previstos ni los resultados de evaluacion, por lo que gran parte de las especificaciones tecnicas habituales no estan disponibles.
+La arquitectura es mT5 (Multilingual T5), un transformer encoder-decoder de tipo text-to-text con 300.176.768 parametros, es decir, la variante *small* de la familia mT5. El modelo no incorpora innovaciones arquitectonicas propias: el valor anadido esta en el ajuste fino sobre 228.256 ejemplos de entrenamiento de resenas de Amazon, con 5.765 de validacion y 5.714 de test.
 
-Su relevancia actual es limitada y muy especifica: sirve como ejemplo de ajuste fino de mT5-small para un par de idiomas y un dominio acotado, y puede resultar util como punto de partida o referencia para quien quiera replicar el proceso. No obstante, la ausencia de documentacion, de metricas y de una descripcion clara del dataset hacen que no sea recomendable para uso en produccion sin una evaluacion previa por parte del usuario.
+Su relevancia es limitada pero concreta: demuestra que un modelo de 300 millones de parametros puede pasar de ROUGE-1 de 0.0021 (linea base sin ajustar) a 0.2113 tras el ajuste fino, con una reduccion del 88,15 % en la perdida de test. Es util como referencia para quien quiera evaluar sumarizacion abstractiva de bajo coste o partir de un checkpoint ya adaptado al dominio de resenas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (mT5, text-to-text) |
+| Arquitectura | mT5 (Multilingual T5), transformer encoder-decoder text-to-text |
 | Parametros totales | 300.176.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (mT5-small soporta hasta 512 tokens de entrada/salida; el autor no lo especifica) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion via transformers/bitsandbytes, no documentada por el autor) |
-| Idiomas soportados | no disponibles (por el nombre, orientado a ingles y castellano; mT5 base es multilingue) |
-| Licencia | apache-2.0 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (mT5-small soporta hasta 512 tokens de entrada; el autor no lo declara explicitamente) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican variantes GGUF ni cuantizadas) |
+| Idiomas soportados | multilingue; el autor declara espanol e ingles como idiomas de trabajo |
+| Licencia | other (el autor no especifica terminos; hereda las condiciones de `google/mt5-small`, que es Apache 2.0, pero no se confirma en la model card) |
 | Formato de pesos | safetensors |
+| Modelo base | google/mt5-small |
+| Tamano del repositorio | 2,4 GB |
+| Tarea (pipeline) | summarization |
+| Framework | Hugging Face Transformers (Seq2SeqTrainer) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de google/mt5-small, que emplea la arquitectura T5 (transformer encoder-decoder) adaptada al ambito multilingue con un vocabulario compartido de aproximadamente 250.000 tokens. mT5-small tiene 300 millones de parametros y fue preentrenado por Google sobre el corpus mC4. El ajuste fino realizado por Gharby parte de ese checkpoint y, segun la model card, se entreno durante 3 epocas con un learning rate de 5,6e-05, batch size de 16 (tanto en entrenamiento como en evaluacion), semilla 42, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-08, y scheduler lineal. Las versiones de framework declaradas son Transformers 5.20.2, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
+El modelo parte de `google/mt5-small`, un transformer encoder-decoder denso con vocabulario compartido tipo SentencePiece y preentrenamiento multilingue. Sobre esa base se aplico un ajuste fino completo (no LoRA ni adaptadores) usando la API `Seq2SeqTrainer` de Hugging Face en un entorno con GPU de Kaggle.
 
-No se especifica el dataset de entrenamiento (la model card indica "unknown dataset"), ni el numero de tokens, ni si hubo etapas de RLHF o DPO (improbable en un modelo de este tipo y tamano). Tampoco se documentan innovaciones tecnicas adicionales: se trata de un fine-tuning estandar generado con la libreria Trainer de Hugging Face. La unica pista sobre el dominio es el propio nombre del modelo, que sugiere un corpus de resenas de Amazon en ingles y castellano, probablemente orientado a traduccion o parafraseo.
+Los datos de entrenamiento son un corpus de resenas de Amazon dividido en 228.256 ejemplos de entrenamiento, 5.765 de validacion y 5.714 de test (239.735 en total). La configuracion de entrenamiento declara una tasa de aprendizaje base de 5,6e-5, weight decay de 0,01, evaluacion y guardado por epoca, y seleccion del mejor checkpoint por menor perdida de validacion. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO (no las hubo, segun lo descrito). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto condicionada (text-to-text): al ser un modelo T5, acepta una secuencia de entrada y genera una secuencia de salida, lo que permite tareas de traduccion, resumen o parafraseo.
-- Traduccion potencial entre ingles y castellano: por el nombre del modelo, el ajuste fino esta orientado a este par de idiomas, aunque el autor no lo confirma ni lo evalua.
-- Procesamiento de texto de resenas de producto: el dominio inferido del nombre sugiere especializacion en este tipo de contenido.
-- Capacidad multilingue heredada: al partir de mT5, conserva parcialmente el vocabulario y los conocimientos multilingues del modelo base, aunque el ajuste fino puede haberlos degradado.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documenta modo thinking, vision ni audio.
+- Generacion de resumenes abstractivos a partir de texto de resenas, en espanol e ingles.
+- Traduccion implicita espanol-ingles en el contexto de resumen (el autor describe el foco como "Spanish-to-English summarization").
+- Generacion de texto seq2seq generica, heredada del preentrenamiento mT5, aunque sin garantias de calidad fuera del dominio de resenas.
+- Soporte multilingue heredado de mT5, si bien el ajuste fino se limita a es/en.
+- No dispone de tool calling, function calling, modo agente ni razonamiento multi-paso.
+- No dispone de capacidades de vision, audio ni modo thinking.
+- No se documentan capacidades especiales adicionales.
 
 ## Casos de uso
 
-- Traduccion de resenas de producto en-es: el modelo podria emplearse para traducir resenas de Amazon del ingles al castellano en pipelines de analisis de opinion, aprovechando su ajuste fino sobre ese dominio concreto. Requiere validacion previa porque no hay metricas publicadas.
-- Normalizacion y parafraseo de resenas: dado su caracter text-to-text, puede reformular o resumir resenas para alimentar sistemas de analisis de sentimiento o de extraccion de caracteristicas.
-- Prototipado rapido en entornos con recursos limitados: sus 300 millones de parametros permiten ejecutarlo en CPU o en GPUs de consumo, lo que lo hace util para pruebas de concepto de traduccion o generacion de texto sin infraestructura costosa.
-- Generacion de datos sinteticos de resenas: puede emplearse para aumentar datasets de resenas en castellano a partir de ejemplos en ingles, siempre que se valide la calidad de la salida.
-- Baseline academico para experimentos de fine-tuning: sirve como referencia para comparar estrategias de ajuste de mT5-small en tareas de traduccion de dominio especifico.
-- Educacion y demostraciones: por su tamano y licencia permisiva, es adecuado para talleres o tutoriales sobre fine-tuning de modelos multilingues con la libreria Transformers.
+- Resumen de resenas de producto en catalogo: dado un conjunto de resenas de Amazon en espanol, generar un resumen corto en ingles para fichas de producto internacionales, aprovechando el ajuste especifico sobre ese dominio.
+- Analisis de opinion a escala en comercio electronico: condensar miles de resenas en resumenes de una o dos frases para paneles de sentimiento y calidad, con un coste de inferencia muy bajo por el tamano del modelo.
+- Prototipado rapido de pipelines de sumarizacion: servir como baseline ajustado antes de invertir en modelos mayores, ya que entrena y despliega en GPU de consumo.
+- Investigacion academica en sumarizacion multilingue: usar el checkpoint como punto de partida o comparacion en experimentos de resumen abstractivo con modelos pequenos.
+- Generacion de resumenes para moderacion de contenido: sintetizar rapidamente el contenido de resenas largas para revision humana en flujos de moderacion.
+- Docencia y formacion en NLP: ejemplo completo y reproducible de fine-tuning seq2seq con `Seq2SeqTrainer`, util en cursos de transformers.
+- Preprocesado en sistemas de recomendacion: resumir opiniones de usuarios para alimentar features textuales compactas en modelos de ranking.
 
 ## Benchmarks y rendimiento
 
-La model card declara un model-index con la lista de resultados vacia (`"results": []`). No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor sobre el conjunto de test (5.714 ejemplos), comparando la linea base sin ajustar con el modelo ajustado:
+
+| Metrica | Baseline (google/mt5-small) | Modelo ajustado | Mejora |
+|---|---:|---:|---:|
+| Perdida de test | 21,5620 | 2,5551 | -88,15 % |
+| ROUGE-1 | 0,0021 | 0,2113 | ~99,0x |
+| ROUGE-2 | 0,0003 | 0,1187 | ~403,6x |
+| ROUGE-L | 0,0021 | 0,2025 | ~98,2x |
+| ROUGE-Lsum | 0,0021 | 0,2028 | ~97,7x |
+
+No se han publicado comparaciones con otros modelos de sumarizacion en la informacion disponible. El propio autor advierte que ROUGE mide solapamiento textual y no captura correccion semantica ni consistencia factual.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB solo para los pesos (300 millones de parametros x 4 bytes), mas overhead de activaciones y tokenizador; en la practica, entre 1,5 y 2,5 GB.
-- VRAM estimada en fp16/bf16: aproximadamente 0,6 GB para los pesos, con un total practico de 1-1,5 GB.
-- Cabe holgadamente en GPUs de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs con 4 GB de VRAM o menos con cuantizacion.
-- Ejecutable en CPU: si, con latencias mayores pero viables para lotes pequenos.
-- Opciones de despliegue: transformers (Pipeline), vLLM (soporte de encoder-decoder limitado, verificar version), TGI (soporte de T5 variable), llama.cpp (soporte de T5 parcial), ONNX Runtime. Ollama no soporta mT5 de forma nativa.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- VRAM estimada para inferencia en fp32: en torno a 1,2-1,5 GB solo para pesos, mas memoria de activaciones; en la practica, 2-3 GB son suficientes para lotes pequenos.
+- VRAM estimada en fp16/bf16: aproximadamente 0,6-1 GB para pesos, con 1,5-2 GB totales para inferencia comoda.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien A100 o H100 para despliegues de alto throughput, aunque estan sobredimensionadas para este tamano.
+- Cabe holgadamente en GPU de consumo, incluidas GTX 1660 o RTX 3050 con 6-8 GB.
+- Opciones de despliegue: Hugging Face Transformers (referencia), vLLM (soporte seq2seq limitado), TGI (seq2seq no soportado de forma nativa), llama.cpp y Ollama no aplican al no haber pesos GGUF publicados.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en GPU moderna, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Gharby/mt5-small-finetuned-amazon-en-es | 300 M | no disponible | Apache 2.0 | Hugging Face | Fine-tuning sin documentar ni evaluar |
-| google/mt5-small | 300 M | 512 tokens | Apache 2.0 | Hugging Face | Modelo base multilingue, sin ajuste de dominio |
-| google/mt5-base | 580 M | 512 tokens | Apache 2.0 | Hugging Face | Mayor capacidad, mas coste de inferencia |
-| Helsinki-NLP/opus-mt-en-es | ~77 M | 512 tokens | CC-BY 4.0 | Hugging Face | Especifico de traduccion en-es, mas ligero y evaluado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Gharby/mt5-small-finetuned-amazon-en-es | 300 M | no disponible (mT5-small: 512) | Sumarizacion es/en de resenas | other | Hugging Face |
+| google/mt5-small | 300 M | 512 | Generacion multilingue (sin ajuste a resumen) | Apache 2.0 | Hugging Face |
+| google/mt5-base | 580 M | 512 | Generacion multilingue | Apache 2.0 | Hugging Face |
+| facebook/mbart-large-cc25 | 610 M | 1024 | Traduccion y generacion multilingue | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo del modelo de Gharby frente a estas alternativas, ya que no publica metricas.
+No se dispone de benchmarks comparativos entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es automatica y no describe el dataset, los usos previstos ni las limitaciones, lo que impide conocer su comportamiento real.
-- Sin metricas de evaluacion: no hay BLEU, chrF, MMLU ni ninguna otra medida publicada, por lo que no se puede verificar su calidad.
-- Riesgo de alucinacion y de deriva: los modelos T5 pequenos ajustados con pocos datos pueden generar traducciones o parafraseos incorrectos, especialmente fuera del dominio de resenas de Amazon.
-- Sesgos desconocidos: al no documentarse el dataset, no se pueden evaluar sesgos de genero, culturales o de dominio.
-- Contexto limitado: mT5-small maneja secuencias de hasta 512 tokens; textos mas largos requieren truncamiento o segmentacion.
-- Idiomas: aunque el nombre sugiere en-es, el autor no confirma que idiomas cubre realmente el ajuste fino; el rendimiento en otros idiomas es incierto.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre la calidad y los sesgos del modelo.
-- No apto para produccion sin evaluacion previa: dado el escaso numero de descargas (8) y la falta de validacion, debe tratarse como un experimento y no como un componente fiable.
+- Modelo de 300 millones de parametros: la calidad del resumen es limitada en comparacion con LLMs modernos; los ROUGE publicados (0,21 en ROUGE-1) son modestos.
+- Riesgo de alucinacion y de resumenes que omitan matices o introduzcan contenido no presente en la resena original.
+- Entrenado exclusivamente sobre resenas de Amazon: el rendimiento fuera de ese dominio (noticias, documentos tecnicos, conversaciones) no esta garantizado.
+- El ajuste se limita a espanol e ingles; aunque mT5 es multilingue, no hay evidencia de calidad en otros idiomas.
+- La licencia figura como "other" y el autor no detalla condiciones; antes de uso comercial conviene verificar los terminos del modelo base y contactar con el autor.
+- El autor advierte que ROUGE no captura consistencia factual ni calidad semantica; no debe usarse como unica metrica de validacion.
+- Modelo con muy pocas descargas (32) y sin likes: no hay validacion comunitaria ni reportes independientes de calidad.
+- No se publican pesos cuantizados ni variantes GGUF, lo que limita el despliegue en CPU o en entornos sin GPU.
+- No dispone de tool calling, agentes ni razonamiento multi-paso; no es adecuado para tareas que requieran esas capacidades.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Gharby/mt5-small-finetuned-amazon-en-es
-- Modelo base google/mt5-small: https://huggingface.co/google/mt5-small
-- Paper de mT5: https://arxiv.org/abs/2010.11934
-- Paper de T5: https://arxiv.org/abs/1910.10683
-- Repositorio de Transformers: https://github.com/huggingface/transformers
-- Alternativa de traduccion en-es (Helsinki-NLP): https://huggingface.co/Helsinki-NLP/opus-mt-en-es
+- Modelo base: https://huggingface.co/google/mt5-small
+- Paper de mT5 (Google Research): https://arxiv.org/abs/2010.11934
+- Documentacion de Transformers para seq2seq: https://huggingface.co/docs/transformers/model_doc/mt5

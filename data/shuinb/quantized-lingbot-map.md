@@ -2,104 +2,110 @@
 
 ## Resumen
 
-Quantized-LingBot-Map es una versión cuantizada del modelo LingBot-Map, un sistema de reconstrucción 3D en streaming (streaming 3D mapping) desarrollado originalmente por Robbyant. El autor de esta variante, shuinb, aplica una técnica de cuantización denominada DSFQ (Hadamard rotation, channel smoothing y clipping aprendido de pesos y activaciones) sobre las capas GCT Linear del modelo original, reduciendo la precisión de pesos y activaciones a W4A4 (4 bits en pesos y 4 bits en activaciones). El checkpoint empaquetado ocupa aproximadamente 1,91 GB y se distribuye bajo licencia Apache-2.0.
+Quantized-LingBot-Map es una versión cuantizada del modelo LingBot-Map de Robbyant, orientada a reconstrucción 3D en streaming (streaming 3D mapping) a partir de secuencias de imágenes. El autor de la cuantización es shuinb, que publica el checkpoint calibrado junto con el código fuente y los resultados registrados. El modelo base LingBot-Map combina un codificador visual tipo DINO con cabezas de cámara y profundidad para producir mapas de puntos y trayectorias de cámara a partir de vídeo o secuencias de imágenes con nombres cronológicos.
 
-El modelo resuelve el problema de ejecutar reconstrucción 3D densa en tiempo real sobre GPUs de consumo, donde el modelo original en BF16 resulta demasiado costoso en memoria. La propuesta mantiene las capas críticas en mayor precisión (DINO en BF16, cabezas de cámara y profundidad en FP32) mientras cuantiza 192 capas GCT Linear, y utiliza almacenamiento KV en FP4 con SDPA en BF16 por defecto.
+La contribución principal es la aplicación de DSFQ (una técnica de cuantización W4A4 para capas GCT Linear) que combina rotación de Hadamard, suavizado por canales y recorte aprendido de pesos y activaciones. El checkpoint publicado cuantiza 192 capas GCT Linear, mantiene DINO en BF16 y las cabezas de cámara y profundidad en FP32, y usa almacenamiento KV en FP4 con SDPA en BF16 por defecto.
 
-Su relevancia actual radica en que demuestra que la cuantización agresiva W4A4 puede preservar la calidad de reconstrucción geométrica con una degradación mínima: en la secuencia TUM XYZ el ATE pasa de 3,312 cm (BF16) a 3,389 cm (DSFQ), frente a los 8,805 cm de una cuantización W4A4 directa sin calibración. El modelo está pensado para flujos de trabajo de mapeo 3D con imágenes RGB en orden cronológico, con soporte de inglés y chino en la documentación.
+El interés actual reside en que consigue reducir el uso de memoria y mantener una precisión cercana a BF16 en tareas de reconstrucción: en TUM XYZ logra un ATE de 3,389 cm frente a 3,312 cm de BF16, muy por debajo de los 8,805 cm de una cuantización W4A4 directa sin calibración. El repositorio ocupa 1,9 GB y está bajo licencia Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base LingBot-Map; capas GCT Linear cuantizadas, DINO en BF16, cabezas de cámara y profundidad en FP32) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | W4A4 en 192 capas GCT Linear; KV en FP4; DINO en BF16; cabezas en FP32 |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Modelo de reconstrucción 3D basado en codificador visual DINO con cabezas de cámara y profundidad; capas GCT Linear cuantizadas |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa secuencias de imágenes; se han probado 732 y 5.000 fotogramas) |
+| Tipos de cuantizacion | W4A4 en 192 capas GCT Linear (DSFQ); DINO en BF16; cabezas de cámara y profundidad en FP32; KV en FP4; backend nativo S4 en GPUs SM8x y códigos de 4 bits con INT8 GEMM en el resto |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Checkpoint PyTorch empaquetado (`models/dsfq/model.pt`, ~1,91 GB) |
+| Formato de pesos | PyTorch (`model.pt`, checkpoint empaquetado de aproximadamente 1,91 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LingBot-Map es un sistema de reconstrucción 3D en streaming; esta variante no modifica la arquitectura, sino que aplica cuantización post-entrenamiento con calibración. La técnica DSFQ combina tres componentes sobre las capas GCT Linear: rotación de Hadamard, suavizado por canal (channel smoothing) y clipping aprendido de pesos y activaciones. El checkpoint publicado cuantiza 192 capas GCT Linear, mientras que el backbone DINO permanece en BF16 y las cabezas de cámara y profundidad se mantienen en FP32. El runtime cuantizado por defecto usa almacenamiento KV en FP4 y SDPA en BF16.
+El modelo base LingBot-Map es un sistema de reconstrucción 3D en streaming que procesa imágenes de forma secuencial para estimar pose de cámara y profundidad relativa, generando mapas de puntos. La cuantización DSFQ actúa sobre las capas GCT Linear: aplica rotación de Hadamard, suavizado por canales y recorte aprendido de pesos y activaciones para permitir W4A4 con una degradación mínima. Se cuantizan 192 capas GCT Linear, mientras que el codificador DINO permanece en BF16 y las cabezas de cámara y profundidad en FP32.
 
-La calibración se realizó con 320 fotogramas independientes de las secuencias TUM desk/rpy, seis estados de streaming por bloque y 15 épocas de reconstrucción. El autor advierte que las secuencias XYZ e Indoor son de desarrollo y evaluación, no pruebas ciegas no vistas. El backend automático emplea S4 nativo en GPUs SM8x (por ejemplo, RTX 3080) y códigos de 4 bits con GEMM INT8 en otras GPUs CUDA compatibles; el S4 nativo requiere CUDA toolkit y CUTLASS. La cuantización sigue el enfoque de QuantVGGT y el checkpoint deriva del modelo original robbyant/lingbot-map.
+La calibración se realizó con 320 fotogramas independientes de TUM desk/rpy, seis estados de streaming por bloque y 15 épocas de reconstrucción. El runtime cuantizado por defecto usa almacenamiento KV en FP4 y SDPA en BF16. El autor advierte que las secuencias XYZ e Indoor son de desarrollo y evaluación, no pruebas ciegas no vistas. La reproducibilidad de la calibración W4A4 directa está documentada en el proyecto fuente mediante el comando `python -m qmap calibrate --method w4a4`.
 
 ## Capacidades
 
-- Reconstrucción 3D en streaming a partir de secuencias de imágenes RGB con nombres cronológicos.
-- Mapeo denso con estimación de trayectoria de cámara y profundidad por fotograma.
-- Inferencia sobre secuencias largas (evaluado con 732 fotogramas en TUM XYZ y 5.000 fotogramas en Indoor Travel).
-- Ejecución con cuantización W4A4 manteniendo capas sensibles en BF16/FP32.
-- Compatibilidad con backends S4 nativo (SM8x) y GEMM INT8 en otras GPUs CUDA.
-- Soporte de documentación en inglés y chino.
-- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo thinking; el modelo está especializado en mapeo 3D.
+- Reconstrucción 3D en streaming a partir de secuencias de imágenes con nombres cronológicos.
+- Estimación de trayectoria de cámara (pose) y profundidad relativa por fotograma.
+- Generación de mapas de puntos coloreados y paneles de visualización (RGB, profundidad y mapa de puntos).
+- Exportación a PLY y generación opcional de GIF con órbita de cámara virtual sobre el mapa fijo.
+- Procesamiento de secuencias largas: se han ejecutado 732 fotogramas en TUM XYZ y 5.000 fotogramas en Indoor Travel.
+- Ejecución en una sola GPU visible por proceso de inferencia.
+- Compatibilidad con backend nativo S4 (GPUs SM8x como RTX 3080) y backend de compatibilidad con códigos de 4 bits e INT8 GEMM en otras GPUs CUDA.
+- Idiomas de documentación y soporte: inglés y chino.
+- No se documentan capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso; el modelo es específico de reconstrucción 3D.
 
 ## Casos de uso
 
-- Reconstrucción 3D en robótica móvil: el modelo procesa secuencias RGB cronológicas y produce trayectoria y mapa denso, adecuado para odometría visual en robots con GPUs de consumo gracias a su huella de memoria reducida.
-- SLAM visual en interiores: con 5.000 fotogramas evaluados en Indoor Travel, puede alimentar pipelines de localización y mapeo en entornos domésticos u oficinas.
-- Digitalización de escenas con hardware de gama media: al ocupar ~1,91 GB el checkpoint y medir 5,876 GB de pico de proceso en RTX 5090, permite mapeo en estaciones de trabajo con una sola GPU.
-- Prototipado en investigación de cuantización: sirve como referencia reproducible de W4A4 calibrado frente a BF16, con scripts de calibración (`python -m qmap calibrate --method w4a4`) y auditoría de calibración incluida.
-- Procesamiento por lotes de secuencias de vídeo convertidas a fotogramas: la CLI `python -m qmap infer` permite procesar directorios de imágenes con control de inicio y número de fotogramas.
-- Evaluación comparativa de técnicas de cuantización: los ficheros `results/xyz.json`, `results/indoor.json` y `results/calibration_audit.json` permiten contrastar ATE, RPE y AbsRel de profundidad entre métodos.
-- Despliegue en GPUs de consumo para docencia o demos: el backend INT8 permite ejecutar en RTX 5090 a ~12 FPS y en RTX 3080 con S4 nativo a ~5,6 FPS, suficiente para visualizaciones interactivas no críticas.
+- Reconstrucción de interiores y espacios de exposición: el modelo procesa secuencias de 5.000 fotogramas (como la secuencia Indoor Travel) y genera mapas de puntos coloreados, adecuado para digitalización de showrooms y recorridos virtuales.
+- Odometría visual y seguimiento de cámara: estima trayectorias con un ATE de 3,389 cm en TUM XYZ, útil para evaluar algoritmos de SLAM o como referencia en robótica móvil.
+- Generación de mapas de profundidad relativa: produce profundidad por fotograma que puede servir como entrada para etapas posteriores de reconstrucción densa o segmentación.
+- Despliegue en GPUs de consumo: con un pico de memoria de proceso de 5,876 GB en RTX 5090 y 5,769 GB en RTX 3080, cabe en GPUs de gama alta de consumo para prototipos y demostraciones.
+- Procesamiento por lotes de secuencias largas: el rendimiento medido de 11,987 FPS mínimo y 12,477 FPS mediano en RTX 5090 sobre tres ejecuciones de 5.000 fotogramas permite procesar vídeos extensos en tiempos acotados.
+- Investigación en cuantización de modelos 3D: el checkpoint y los resultados de calibración permiten reproducir y comparar W4A4 directa frente a DSFQ en tareas de reconstrucción.
+- Visualización y presentación de resultados: la herramienta `qmap gallery` genera paneles, PLY y GIF en CPU a partir de una ejecución de inferencia, útil para informes técnicos y demos.
 
 ## Benchmarks y rendimiento
 
 TUM XYZ (menor es mejor):
 
-| Método | GT ATE (cm) | Translation RPE (cm) | Depth AbsRel (%) |
+| Metodo | GT ATE (cm) | Translation RPE (cm) | Depth AbsRel (%) |
 |---|---:|---:|---:|
 | BF16 | 3,312 | 0,826 | 4,149 |
 | Direct LWC/LAC W4A4 + FP4 KV | 8,805 | 3,844 | 5,600 |
 | DSFQ + FP4 KV | 3,389 | 1,561 | 4,206 |
 
-Rendimiento medido:
+Rendimiento medido en Indoor Travel (5.000 fotogramas, sin ground truth; las métricas miden concordancia con BF16):
 
-| Configuración | Secuencia | Pico de proceso | FPS mínimo | FPS mediano |
-|---|---|---:|---:|---:|
-| DSFQ, RTX 5090 (backend INT8) | Indoor, 5.000 fotogramas, 3 ejecuciones | 5,876 GB | 11,987 | 12,477 |
-| DSFQ, RTX 3080 (S4 nativo) | 248 fotogramas | 5,769 GB | 5,611 | No disponible |
-
-Indoor Travel no dispone de ground truth; sus métricas miden concordancia con BF16.
+| Metrica | Valor |
+|---|---|
+| Pico de memoria de proceso (muestreado) | 5,876 GB |
+| FPS minimo (RTX 5090, backend INT8) | 11,987 |
+| FPS mediano (RTX 5090, backend INT8) | 12,477 |
+| Pico de memoria (RTX 3080, backend nativo S4) | 5,769 GB |
+| FPS (RTX 3080, backend nativo S4, 248 fotogramas) | 5,611 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: pico de proceso medido de 5,876 GB en RTX 5090 y 5,769 GB en RTX 3080 con DSFQ; el checkpoint empaquetado ocupa ~1,91 GB.
-- GPUs recomendadas: RTX 5090 (backend INT8, ~12 FPS) y RTX 3080 (S4 nativo, ~5,6 FPS). No se documentan pruebas en A100 ni H100.
-- Cabe en GPUs de consumo: sí, según los datos de RTX 3080 y RTX 5090.
-- Despliegue: CLI propia `python -m qmap infer` y `python -m qmap calibrate`; backend automático con S4 nativo en SM8x (requiere CUDA toolkit y CUTLASS) o códigos de 4 bits con GEMM INT8 en otras GPUs CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 11,987 FPS mínimo y 12,477 FPS mediano en RTX 5090; 5,611 FPS en RTX 3080. Se recomienda ejecutar un solo trabajo por GPU.
+- VRAM estimada: aproximadamente 5,8 a 5,9 GB de pico de proceso en las pruebas registradas (RTX 5090 y RTX 3080), con entradas de 294×518.
+- GPUs recomendadas: RTX 5090 (backend de compatibilidad INT8) y RTX 3080 (backend nativo S4 en SM8x); no se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPUs de consumo de gama alta: sí, según las mediciones en RTX 3080 y RTX 5090.
+- Opciones de despliegue: el proyecto propio `qmap` (comandos `infer`, `calibrate`, `gallery`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 11,987 FPS mínimo y 12,477 FPS mediano en RTX 5090 con backend INT8; 5,611 FPS en RTX 3080 con backend nativo S4. Los GIFs de órbita no representan la velocidad de reconstrucción en línea.
+- Requisitos adicionales: el backend nativo S4 requiere el CUDA toolkit y CUTLASS; cada proceso de inferencia usa una sola GPU visible (`CUDA_VISIBLE_DEVICES`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Precisión | ATE TUM XYZ (cm) | RPE translación (cm) | Depth AbsRel (%) | Licencia |
-|---|---|---:|---:|---:|---|
-| LingBot-Map BF16 (robbyant) | BF16 | 3,312 | 0,826 | 4,149 | Apache-2.0 |
-| Quantized-LingBot-Map directo W4A4 | W4A4 + FP4 KV | 8,805 | 3,844 | 5,600 | Apache-2.0 |
-| Quantized-LingBot-Map DSFQ | W4A4 + FP4 KV | 3,389 | 1,561 | 4,206 | Apache-2.0 |
+| Modelo | Parametros | Contexto | Rendimiento (TUM XYZ ATE) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Quantized-LingBot-Map (DSFQ) | no disponible | no disponible | 3,389 cm | Apache-2.0 | Hugging Face (shuinb) |
+| LingBot-Map (BF16, base) | no disponible | no disponible | 3,312 cm | Apache-2.0 | Hugging Face (robbyant) |
+| Direct LWC/LAC W4A4 + FP4 KV | no disponible | no disponible | 8,805 cm | no disponible | Referencia en la model card |
 
-No se dispone de comparación con otros sistemas de reconstrucción 3D en la información proporcionada.
+No se dispone de datos de otros modelos de reconstrucción 3D comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El RPE de translación empeora de forma notable con DSFQ (1,561 cm frente a 0,826 cm en BF16), casi el doble, aunque el ATE global se mantiene.
-- Las secuencias XYZ e Indoor son de desarrollo y evaluación, no pruebas ciegas no vistas; los resultados pueden no generalizar a otros entornos.
-- Indoor Travel carece de ground truth: sus métricas solo miden concordancia con BF16, no exactitud absoluta.
-- El rendimiento depende del backend: el S4 nativo exige GPUs SM8x, CUDA toolkit y CUTLASS; otras GPUs usan GEMM INT8 con posibles diferencias de velocidad.
-- Solo se documentan idiomas inglés y chino, y exclusivamente para documentación; no se especifican capacidades multilingües del modelo.
-- El modelo está especializado en mapeo 3D; no se documentan capacidades de texto, código, matemáticas, tool calling ni agentes.
-- Riesgo de alucinación geométrica no cuantificado: no se publican métricas de fallo en escenas fuera de distribución.
-- Licencia Apache-2.0 permite uso comercial, pero los datasets TUM RGB-D e Indoor Travel conservan sus propios términos y deben obtenerse por separado.
+- Las secuencias TUM XYZ e Indoor son de desarrollo y evaluación, no pruebas ciegas no vistas; los resultados pueden no generalizar a dominios nuevos.
+- La cuantización W4A4 introduce una degradación medible: el ATE sube de 3,312 a 3,389 cm y el RPE de traducción de 0,826 a 1,561 cm frente a BF16.
+- El recorte de confianza de profundidad y las visualizaciones aplican postprocesado (por ejemplo, eliminación del 20 % inferior de confianza por fotograma); los paneles RGB/profundidad no están enmascarados.
+- El modelo es específico de reconstrucción 3D: no ofrece generación de texto, razonamiento, código ni tool calling.
+- Idiomas soportados limitados a inglés y chino en documentación y soporte.
+- El backend nativo S4 requiere CUDA toolkit y CUTLASS, lo que añade complejidad de despliegue.
+- Las métricas de Indoor miden concordancia con BF16, no precisión absoluta frente a ground truth.
+- Licencia Apache-2.0: permite uso comercial, pero se deben conservar los términos de atribución del modelo base y los archivos LICENSE y NOTICE.
+- Riesgo de alucinación geométrica: como todo sistema de reconstrucción, puede generar mapas de puntos con artefactos en regiones de baja textura o profundidad poco fiable.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shuinb/Quantized-LingBot-Map
-- Repositorio de código e instrucciones: https://github.com/shuinb/Quantized-LingBot-Map
-- Modelo base: https://huggingface.co/robbyant/lingbot-map
-- Repositorio del modelo base: https://github.com/Robbyant/lingbot-map
-- Técnica de cuantización de referencia (QuantVGGT): https://github.com/wlfeng0509/QuantVGGT
-- Repositorio de dataset previo: https://huggingface.co/datasets/shuinb/Quantized-LingBot-Map
+- Repositorio de datos previo: https://huggingface.co/datasets/shuinb/Quantized-LingBot-Map
+- Código y instrucciones en GitHub: https://github.com/shuinb/Quantized-LingBot-Map
+- Instrucciones de instalación: https://github.com/shuinb/Quantized-LingBot-Map#install
+- Documentación de visualización: https://github.com/shuinb/Quantized-LingBot-Map/blob/main/docs/visualization.md
+- Modelo base LingBot-Map: https://huggingface.co/robbyant/lingbot-map
+- Repositorio del modelo base: https://github.com/Robbyant/lin

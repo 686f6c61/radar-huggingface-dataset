@@ -2,97 +2,89 @@
 
 ## Resumen
 
-`tsolful/Qwen2.1_INT4W4A8` es una versión cuantizada a INT4 del modelo Qwen-Image-2.1, publicada por el usuario tsolful. No es una versión oficial del equipo Qwen ni está respaldada por él: se trata de una conversión de pesos orientada a reducir el consumo de VRAM y acelerar la inferencia en ComfyUI. El repositorio ocupa 4,2 GB y no registra descargas ni valoraciones en el momento de redactar esta ficha.
+Qwen2.1_INT4W4A8 es una versión cuantizada a 4 bits de pesos y 8 bits de activaciones (W4A8) del modelo de generación y edición de imágenes Qwen-Image-2.1, publicado por el usuario tsolful en Hugging Face. No se trata de un modelo de lenguaje, sino de un modelo de difusión de imagen (DiT) orientado a text-to-image e image-to-image, empaquetado específicamente para su uso en ComfyUI. El modelo base pertenece a la familia Qwen y cuenta con 7B parámetros en su componente de generación visual, distribuidos en 32 capas DiT single-stream.
 
-El modelo base, Qwen-Image-2.1, es un modelo unificado de generación de imagen a partir de texto y de edición de imagen. Su componente de generación visual tiene 7B de parámetros distribuidos en 32 capas DiT (Diffusion Transformer) de flujo único (*single-stream*), con atención de granularidad mixta y reutilización de caché KV de prefijo, lo que reduce el coste computacional por paso. La versión 2.1 añade generación nativa de imágenes con transparencia (RGBA), edición localizada y soporte de hasta 10 imágenes de referencia.
+La relevancia de esta variante es práctica: reduce el peso en disco y la huella de VRAM del modelo original (unos 14 GB en BF16) hasta aproximadamente 4 GB, manteniendo la computación en INT8 mediante una técnica de cuantización ConvRot con codebook por tensor. Esto permite ejecutar generación y edición de imágenes de calidad en GPUs de consumo con soporte de tensor cores INT8 (RTX 30-series en adelante), a cambio de una degradación de calidad mayor que las variantes INT6 e INT8.
 
-La relevancia de esta ficha concreta es práctica: la cuantización W4A8 (pesos en INT4, activaciones en INT8) con el método denominado ConvRot busca hacer viable un modelo de difusión de 7B en GPUs de gama de consumo dentro de ComfyUI. La contrapartida es que el autor no documenta el proceso de cuantización, no publica evaluaciones de fidelidad frente al modelo original y la licencia del modelo base (`qwen-research`) condiciona su uso comercial.
+El modelo hereda del base capacidades poco habituales, como generación nativa de imágenes con canal alfa (RGBA), edición localizada mediante máscaras o anotaciones pintadas, y soporte de hasta 10 imágenes de referencia para preservar identidad de personas y productos. La licencia es la Qwen Research License, lo que condiciona el uso comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) de 32 capas single-stream con atención de granularidad mixta y reutilización de prefijo de caché KV, en el componente de generación visual; el resto del sistema (codificadores de texto, VAE) no se detalla en la model card |
-| Parámetros totales | 7B en el componente de generación visual (dato de la model card); total del sistema completo no disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica como ventana de tokens; soporta hasta 10 imágenes de referencia según la model card |
-| Tipos de cuantización | INT4 W4A8 (pesos INT4, activaciones INT8) con ConvRot; única variante publicada en el repositorio |
-| Idiomas soportados | No disponible |
-| Licencia | `other` / `qwen-research`, con enlace a la licencia de Qwen-Image-2.1 |
-| Formato de pesos | No especificado en la model card; repositorio de 4,2 GB de pesos cuantizados, presumiblemente safetensors (no confirmado) |
-| Tamaño del repositorio | 4,2 GB |
-| Pipeline declarado | `text-to-image` (`image-to-image` y edición de imagen por etiquetas) |
-| Modelo base | Qwen/Qwen-Image-2.1 (relación: `quantized`) |
+| Arquitectura | DiT (Diffusion Transformer) single-stream, 32 capas, atención de granularidad mixta y reutilización de prefix KV cache |
+| Parámetros totales | 7B (componente de generación visual) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | INT4 W4A8 (esta variante); el autor publica también INT8 W8A8, INT6 W6A8 y BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (Qwen Research License) |
+| Formato de pesos | no disponible en la información proporcionada (repo de 9,9 GB; integración ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un Diffusion Transformer de flujo único con 32 capas dedicadas a la generación visual. Dos elementos destacan en la descripción del modelo base: la atención de granularidad mixta, que combina distintos niveles de detalle en el mecanismo de atención, y la reutilización de caché KV de prefijo, que evita recalcular el condicionamiento en cada paso de muestreo y reduce el coste de inferencia. El modelo es unificado: la misma red cubre generación desde texto, edición de imagen, generación de capas con transparencia (RGBA) y extracción de sujetos a partir de fotografías.
+El modelo base Qwen-Image-2.1 es un Diffusion Transformer unificado para generación y edición de imágenes. Su componente visual emplea 32 capas DiT en configuración single-stream, con atención de granularidad mixta y reutilización de prefix KV cache para reducir el coste computacional en inferencia. Esta variante concreta no reentrena el modelo: aplica cuantización post-entrenamiento ConvRot sobre los pesos del base, con un codebook por tensor que decodifica a INT8 para la computación, de modo que se ejecuta sobre los mismos tensor cores INT8 que la variante W8A8.
 
-Sobre el entrenamiento no hay información en la documentación proporcionada: no se indican número de tokens, composición del dataset, ni si hubo etapas de ajuste con preferencias humanas. Conviene subrayar que, al ser un modelo de difusión, conceptos como RLHF o DPO no aplican igual que en un LLM y no se documenta ningún tipo de post-entrenamiento. En cuanto a esta conversión concreta, el autor únicamente declara la cuantización INT4 W4A8 con ConvRot y no describe el algoritmo, el calibrado ni las métricas de degradación respecto a los pesos originales.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; estos datos corresponden al modelo original y no se reproducen en la model card de la variante cuantizada. La innovación técnica destacable de esta publicación es precisamente el esquema de cuantización mixta W4A8 con decodificación a INT8, que permite reducir el footprint a ~4 GB sin requerir hardware de 4 bits.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto en resolución y estilo controlados por el prompt.
-- Generación nativa de transparencia (RGBA) sin necesidad de recorte posterior, incluyendo edición de capas transparentes.
-- Edición de imagen localizada mediante círculos, anotaciones pintadas o máscaras independientes.
-- Soporte de hasta 10 imágenes de referencia para tareas de composición, consistencia de personaje o de producto.
-- Extracción de sujetos a partir de fotografías (separación del sujeto respecto al fondo).
+- Generación de imágenes a partir de texto (text-to-image).
+- Edición de imágenes (image-to-image) con instrucciones en lenguaje natural.
+- Generación nativa de imágenes con transparencia (RGBA) desde texto.
+- Edición de capas transparentes y extracción de sujetos a partir de fotografías.
+- Edición localizada mediante círculos, anotaciones pintadas o máscaras separadas.
+- Soporte de hasta 10 imágenes de referencia por generación o edición.
 - Preservación de identidad en personas y productos durante la edición.
-- Mejoras declaradas en tipografía, iluminación de retratos y detalle fino respecto a versiones anteriores del modelo base.
-- Tool calling / function calling: no aplica ni está documentado (modelo de difusión de imagen, no un modelo de lenguaje).
-- Agentes y razonamiento multi-paso: no aplica ni está documentado.
-- Capacidades multilingües: no disponible; la model card no especifica idiomas de prompt.
-- Modo thinking, visión de entrada o audio: no disponible (la edición se realiza sobre imágenes, no se documenta comprensión visual general).
+- Mejoras en tipografía, iluminación de retratos y detalle fino respecto a versiones anteriores.
+- Integración directa en flujos de trabajo de ComfyUI.
 
 ## Casos de uso
 
-- Generación de interfaces y assets con fondo transparente: el modelo produce imágenes RGBA de forma nativa, de modo que los iconos, logotipos o recortes se pueden integrar directamente en una UI o en una web sin un paso adicional de segmentación.
-- Edición de producto en catálogos de comercio electrónico: con máscaras o anotaciones se puede modificar un fondo, un color o un detalle concreto manteniendo la identidad del producto, lo que evita repetir sesiones fotográficas completas.
-- Extracción de sujetos para fichas de producto o bancos de imágenes: a partir de una fotografía se obtiene el sujeto aislado, útil para generar variantes de fondo de forma masiva.
-- Composición con múltiples referencias: al admitir hasta 10 imágenes de referencia, permite mantener la coherencia de un personaje o de una familia de productos a lo largo de una campaña.
-- Prototipado gráfico con tipografía integrada: las mejoras en tipografía permiten generar carteles, banners o maquetas con texto legible dentro de la imagen, reduciendo el retoque manual en herramientas de diseño.
-- Retoque de retratos e iluminación: las mejoras en iluminación de retrato permiten ajustar la luz y el acabado de fotografías de estudio sin volver a disparar la sesión.
-- Generación por lotes en estación de trabajo local: con pesos en INT4 de 4,2 GB y despliegue en ComfyUI, el modelo puede ejecutarse en una GPU de gama de consumo para iteraciones rápidas de diseño, aunque no hay cifras de rendimiento publicadas que confirmen la aceleración frente al modelo original.
+- Diseño de assets con transparencia: generación de logos, iconos y elementos de interfaz en RGBA directamente desde texto, sin postprocesado de recorte, gracias al canal alfa nativo.
+- Edición de producto en e-commerce: sustitución de fondos y ajuste de iluminación conservando la identidad del producto mediante imágenes de referencia y máscaras locales.
+- Extracción de sujetos para composición: separación de personas u objetos de fotografías para reutilizarlos en nuevos montajes, aprovechando la capacidad de extracción del modelo.
+- Prototipado rápido en estudio de diseño: iteración sobre variantes visuales en ComfyUI con un modelo de ~4 GB que cabe en GPUs de consumo, reduciendo el coste de infraestructura frente a BF16.
+- Retoque localizado en flujo fotográfico: corrección de detalles concretos (ojos, texto en carteles, accesorios) mediante anotaciones pintadas sin regenerar la imagen completa.
+- Generación de material gráfico para campañas: creación de variaciones de una misma identidad visual a partir de varias imágenes de referencia, manteniendo coherencia entre piezas.
+- Despliegue en estaciones de trabajo con VRAM limitada: uso en equipos con RTX 3060/4060 o similares donde la variante BF16 no cabría junto al resto del pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio cuantizado no incluye métricas de calidad (FID, CLIP score, similitud con el modelo original) ni comparativas de latencia o throughput frente a los pesos sin cuantizar.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Huella de los pesos: 4,2 GB en disco para el componente cuantizado, según el tamaño del repositorio.
-- VRAM estimada para inferencia: no confirmada por el autor. Como estimación propia a partir del tamaño del repositorio, el componente de imagen en INT4 ocupa del orden de 3,5 a 4,2 GB, y hay que sumar el codificador de texto, el VAE, las activaciones en INT8 y los latentes. Un pico realista se sitúa por encima de los 8 GB, con 12 a 16 GB como rango cómodo y 24 GB para resoluciones altas o lotes. Estas cifras son estimaciones, no datos publicados.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, el modelo apunta a GPUs de consumo tipo RTX 3060 de 12 GB, RTX 4070/4080 o RTX 4090; para procesamiento por lotes tendrían sentido A100 o H100, aunque no hay datos que lo confirmen.
-- ¿Cabe en GPU de consumo? Previsiblemente sí en modelos con 12 GB o más de VRAM, siempre que el codificador de texto y el VAE se puedan descargar a CPU o gestionar con offloading en ComfyUI. No verificado.
-- Opciones de despliegue: ComfyUI es el único entorno declarado por el autor. No se confirma compatibilidad con diffusers, vLLM, TGI, llama.cpp ni Ollama; los tres últimos no aplican a un modelo de difusión de imagen.
-- Latencia y throughput: no disponibles. El modelo base declara inferencia rápida gracias a la caché KV de prefijo, pero no se publican tiempos por imagen ni pasos de muestreo recomendados para la versión cuantizada.
+- VRAM estimada: aproximadamente 4 GB para los pesos en INT4 W4A8, más overhead de activaciones y del pipeline de ComfyUI; el autor indica ~14 GB para BF16, ~7 GB para INT8, ~5,5 GB para INT6 y ~4 GB para INT4.
+- GPU recomendadas: cualquier GPU con tensor cores INT8, es decir, RTX 30-series y posteriores; en el ámbito profesional, A100, H100 y L40S.
+- Cabe en GPU de consumo: sí, en RTX 3060, 4060, 4070, 4080 y 4090, con margen para el resto del pipeline en los modelos de mayor VRAM.
+- Opciones de despliegue: ComfyUI es el entorno objetivo declarado; no se documentan otros backends (vLLM, llama.cpp, TGI) para este modelo de difusión.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (componente de imagen) | Contexto / referencias | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tsolful/Qwen2.1_INT4W4A8 | 7B, cuantizado INT4 W4A8 | Hasta 10 imágenes de referencia | No disponible (sin evaluación frente al original) | `qwen-research` (`other`) | Hugging Face, 0 descargas |
-| Qwen/Qwen-Image-2.1 | 7B, precisión original | Hasta 10 imágenes de referencia | No disponible en la información proporcionada | `qwen-research` | Hugging Face (modelo base oficial) |
-| Alternativas de la misma categoría (por ejemplo, difusores de 8B-12B para generación y edición de imagen) | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
+| Qwen2.1_INT4W4A8 (esta variante) | 7B | no disponible | cuantizado INT4 W4A8, ComfyUI | qwen-research | Hugging Face |
+| Qwen-Image-2.1 BF16 (base) | 7B | no disponible | BF16 (~14 GB) | qwen-research | Hugging Face |
+| Qwen-Image-2.1 INT8 W8A8 | 7B | no disponible | INT8 (~7 GB) | qwen-research | Hugging Face |
+| Qwen-Image-2.1 INT6 W6A8 | 7B | no disponible | INT6 (~5,5 GB) | qwen-research | Hugging Face |
 
-No se dispone de datos verificados en la documentación aportada para comparar parámetros, licencias o rendimiento con otras familias de modelos de generación de imagen. Cualquier comparación con alternativas como las familias FLUX o Stable Diffusion requeriría consultar sus propias fichas y no se incluye aquí para no introducir cifras no contrastadas.
+La comparación relevante es interna a la familia de variantes publicadas por el mismo autor: a igual arquitectura y licencia, la elección depende del compromiso entre VRAM y calidad. No se dispone de datos de benchmarks que permitan comparar cuantitativamente frente a otros modelos de difusión de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Versión no oficial: es una conversión de la comunidad, no publicada ni respaldada por el equipo Qwen, según declara el propio autor.
-- Sin validación de la comunidad: el repositorio tiene 0 descargas y 0 valoraciones, por lo que no existe evidencia externa sobre la fidelidad de la cuantización ni sobre su estabilidad en producción.
-- Método ConvRot no documentado: no se explica el algoritmo de cuantización ni el calibrado, así que no se puede estimar la pérdida de calidad respecto a los pesos originales.
-- Ausencia total de benchmarks: no hay métricas de calidad, latencia ni comparativas con el modelo sin cuantizar.
-- Compatibilidad limitada: solo se declara funcionamiento en ComfyUI; no se confirma soporte en diffusers ni en otros runners.
-- Licencia restrictiva: la licencia es `other` con nombre `qwen-research`; es imprescindible revisar los términos del modelo base antes de cualquier uso comercial.
-- Idiomas no especificados: la model card no documenta los idiomas soportados en el prompt ni la calidad de la tipografía generada por idioma.
-- Sesgos y alucinaciones visuales: no evaluados en esta versión; al ser un modelo de difusión puede generar contenido estereotipado, anatomías incorrectas o texto ilegible, especialmente tras la cuantización.
-- Fuera de alcance: no es un modelo de lenguaje; no sirve para generación de texto, código, matemáticas, tool calling ni razonamiento multi-paso.
-- Fechas de metadatos: los campos de creación y actualización indican septiembre de 2026, posteriores a la fecha de esta consulta; conviene verificarlas en la propia página del repositorio.
+- La cuantización INT4 introduce una degradación de calidad mayor que INT6 e INT8; el autor lo advierte explícitamente.
+- Es una versión modificada no oficial: no está respaldada por el equipo de Qwen.
+- La licencia Qwen Research License puede restringir el uso comercial; es necesario consultar los términos del repositorio original antes de desplegar en producción.
+- No se documentan sesgos específicos ni tasas de alucinación visual en la información disponible.
+- No se especifican los idiomas soportados para los prompts.
+- El modelo está orientado a ComfyUI; su uso fuera de ese ecosistema no está documentado.
+- El repositorio registra 0 descargas en el momento de la consulta, por lo que no hay evidencia comunitaria de validación.
+- Al ser un modelo de imagen, los riesgos incluyen generación de contenido inapropiado o suplantación de identidad si se usan imágenes de referencia sin consentimiento.
 
 ## Enlaces
 
-- Página del modelo: https://huggingface.co/tsolful/Qwen2.1_INT4W4A8
+- Repositorio Hugging Face: https://huggingface.co/tsolful/Qwen2.1_INT4W4A8
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE
-- La búsqueda web realizada no devolvió resultados relevantes: los enlaces recuperados correspondían a páginas comerciales de Amazon y no guardan relación con el modelo. No se dispone de papers, blogs técnicos, repositorios de código ni demos adicionales a partir de la información proporcionada.

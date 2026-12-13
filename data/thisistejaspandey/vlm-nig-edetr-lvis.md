@@ -2,88 +2,91 @@
 
 ## Resumen
 
-VLM-EDETR + NIG (OV-LVIS, CLIP RN50) es un detector de objetos de vocabulario abierto (open-vocabulary) que incorpora estimacion de incertidumbre en dos dimensiones: clasificacion y localizacion. Lo desarrolla el usuario thisistejaspandey y se distribuye bajo licencia Apache 2.0. El modelo combina un backbone CLIP RN50 congelado, un encoder RT-DETR y un decoder de vocabulario abierto de tipo evidencial. Resuelve el problema de la deteccion zero-shot con prompts de texto arbitrarios anadiendo, ademas de la caja y la puntuacion, una medida de incertidumbre por deteccion.
+VLM-EDETR + NIG (OV-LVIS, CLIP RN50) es un detector de objetos de vocabulario abierto (open-vocabulary) desarrollado por el usuario thisistejaspandey, publicado en Hugging Face con licencia Apache 2.0. El modelo combina un backbone visual CLIP RN50 congelado con un decoder tipo DETR al que se le añaden dos cabezas de incertidumbre: una cabeza evidencial Beta por consulta y clase que produce una puntuación de clasificación junto con su incertidumbre, y una cabeza Normal-Inverse-Gamma (NIG) que modela el error de cada coordenada de caja como una distribución Student-t.
 
-La innovacion principal es el uso de aprendizaje profundo evidencial: la cabeza de clasificacion es una Beta evidencial por cada par (query, clase), de la que se deriva una incertidumbre `u = 2 / S`, y la cabeza de localizacion es una Normal-Inverse-Gamma (NIG) que proporciona una desviacion tipica para cada coordenada de caja (cx, cy, w, h en unidades normalizadas por la imagen). Esto permite filtrar detecciones por fiabilidad, no solo por score.
+El modelo está entrenado sobre el dataset LVIS con 1203 clases, y el checkpoint incluye los embeddings de texto de esas 1203 clases. La innovación principal es la cuantificación explícita de dos tipos de incertidumbre: la de clasificación (mediante aprendizaje profundo evidencial) y la de localización (mediante la cabeza NIG). Esto permite filtrar detecciones por fiabilidad, algo relevante en aplicaciones donde los falsos positivos tienen coste alto.
 
-El modelo fue entrenado sobre LVIS v1 bajo el protocolo OV-LVIS y el checkpoint publicado corresponde a los pesos de inferencia (EMA). Es relevante para pipelines donde la calibracion y el rechazo de detecciones dudosas importan tanto como la precision bruta, aunque su adopcion es todavia muy incipiente (0 descargas en el momento de la consulta).
+El repositorio ocupa 0,5 GB y se distribuye en formato safetensors y PyTorch (.pth). No se dispone de información sobre el número de parámetros totales ni sobre la longitud de contexto (no aplica, al ser un modelo de visión). Es un modelo de nicho, con 0 descargas y 1 like en el momento de la consulta, orientado a investigación en detección con incertidumbre más que a producción a gran escala.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector open-vocabulary: backbone CLIP RN50 congelado + encoder RT-DETR + decoder evidencial con cabeza Beta (clasificacion) y cabeza NIG (localizacion) |
+| Arquitectura | DETR con backbone CLIP RN50 congelado, cabeza evidencial Beta (clasificación) y cabeza NIG (localización) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors y .pth en precision original) |
-| Idiomas soportados | no disponible (prompts de texto via CLIP RN50, dependiente del vocabulario del backbone) |
-| Licencia | Apache 2.0 (los pesos de CLIP se descargan por separado bajo su propia licencia de OpenAI) |
-| Formato de pesos | safetensors (`vlm_nig_edetr_lvis.safetensors`) y PyTorch `.pth` (`{"model": state_dict}`) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y .pth en precisión original) |
+| Idiomas soportados | no disponible (prompts de texto mediante CLIP, principalmente inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y PyTorch (.pth) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector de objetos de tipo transformer con paradigma DETR. El backbone visual es CLIP RN50, que se mantiene congelado durante el entrenamiento. Sobre el se situa un encoder de RT-DETR y un decoder de vocabulario abierto de tipo evidencial. La clasificacion se modela con una cabeza Beta evidencial por cada par (query, clase), que produce simultaneamente el score y la incertidumbre `u = 2 / S`. La localizacion se modela con una cabeza Normal-Inverse-Gamma (NIG) que emite una desviacion tipica por cada coordenada de caja. Las capas del decoder comparten una unica cabeza NIG, almacenada como `nig_embed.0`.
+El modelo sigue la estirpe DETR: un encoder de imagen (CLIP RN50 congelado) seguido de un decoder transformer con consultas de objeto. Sobre cada consulta se aplican dos cabezas. La primera es una cabeza evidencial Beta que, para cada par (consulta, clase), predice los parámetros de una distribución Beta y deriva la puntuación y la incertidumbre mediante `u = 2 / S`, siguiendo el enfoque de VLM-EDETR. La segunda es una cabeza NIG compartida entre las capas del decoder (almacenada una sola vez como `nig_embed.0`) que predice los parámetros `(ν, α, β)` por consulta y coordenada de caja, de modo que el error de cada coordenada se modela como una Student-t con `df = 2α` y escala `s = √(β(1 + ν) / (να))`. La función de pérdida de la cabeza NIG es la log-verosimilitud negativa de dicha distribución.
 
-El entrenamiento se realizo en dos fases. Primero, VLM-EDETR se entreno sobre LVIS v1 bajo el protocolo OV-LVIS. Despues, la cabeza NIG se entreno durante 12 epocas sobre el split de entrenamiento de LVIS v1 con el resto de pesos congelados (configuracion `configs/vlm_nig_edetr_lvis.yaml` del repositorio de codigo). El checkpoint publicado corresponde a los pesos de inferencia con EMA. El checkpoint incluye los embeddings de texto de las 1203 clases de LVIS (`text_embeddings`); para detectar otras categorias hay que sustituir `model.text_embeddings` por los embeddings CLIP de los prompts propios. No se especifica el numero de tokens ni la composicion detallada del dataset mas alla de LVIS v1.
+El entrenamiento se realiza sobre LVIS (1203 clases), y el checkpoint incorpora los embeddings de texto CLIP de esas clases. El encoder de texto CLIP no se incluye en el checkpoint: se descarga por separado mediante el paquete `clip`. El modelo permite sustituir `text_embeddings` por los embeddings CLIP de cualquier prompt para detección de vocabulario abierto fuera de las clases de LVIS. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF/DPO (no aplicable en este contexto).
 
 ## Capacidades
 
-- Deteccion de objetos zero-shot con prompts de texto arbitrarios mediante embeddings CLIP RN50.
-- Deteccion open-vocabulary sobre las 1203 clases de LVIS sin reentrenamiento.
-- Puntuacion con incertidumbre de clasificacion derivada de la cabeza Beta evidencial (`u = 2 / S`).
-- Incertidumbre de localizacion por coordenada de caja mediante la cabeza NIG (`box_std`, calculada como `Var[μ]^½ = (β / (ν(α − 1)))^½`).
-- Post-procesado con `score_type="uncertainty_weighted"` para ponderar detecciones por su incertidumbre.
-- Salida de cajas en formato normalizado (cx, cy, w, h) junto con scores y desviaciones tipicas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un modelo de vision para deteccion.
+- Detección de objetos de vocabulario abierto: acepta prompts de texto arbitrarios y devuelve cajas y puntuaciones para las categorías indicadas.
+- Cuantificación de incertidumbre de clasificación mediante cabeza evidencial Beta (puntuación más incertidumbre `u = 2 / S`).
+- Cuantificación de incertidumbre de localización mediante cabeza NIG: intervalo de confianza al 90 % por coordenada de caja a partir de la Student-t predicha.
+- Puntuación ponderada por incertidumbre (`score_type="uncertainty_weighted"`) en el postprocesador.
+- Detección multi-clase en una sola pasada con 100 consultas por imagen.
+- Integración con CLIP para construir embeddings de texto a partir de prompts libres.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión-lenguaje generativa, audio ni modo thinking; es exclusivamente un detector.
 
 ## Casos de uso
 
-- Deteccion de objetos con vocabulario abierto en imagenes nuevas: se definen prompts de texto (por ejemplo, "elephant", "car") y el modelo devuelve cajas y scores sin necesidad de reentrenar, gracias a los embeddings CLIP.
-- Filtrado por fiabilidad en pipelines de vision: el uso de `box_std` y de la incertidumbre Beta permite descartar detecciones con localizacion o clasificacion poco fiable antes de pasarlas a etapas posteriores.
-- Anotacion asistida de datasets: las detecciones con score alto y baja incertidumbre pueden proponerse como preanotaciones para revision humana, reduciendo el coste de etiquetado.
-- Inspeccion visual con intervalos de confianza: la demo de Gradio y el notebook permiten visualizar cada deteccion con su score, su incertidumbre Beta y el intervalo de caja NIG, util para analisis cualitativo.
-- Investigacion en aprendizaje evidencial: el checkpoint sirve como referencia para estudiar la calibracion de detectores open-vocabulary y comparar cabezas Beta y NIG frente a cabezas deterministas.
-- Prototipado rapido en entornos con recursos limitados: al ser un detector basado en CLIP RN50 (backbone relativamente ligero) y publicarse en un repositorio de 0.5 GB, es viable ejecutarlo en una unica GPU consumer para pruebas.
-- Sistemas de vision con rechazo de detecciones: en aplicaciones donde un falso positivo es costoso, la incertidumbre explicita permite umbralizar por confianza calibrada en lugar de solo por score.
+- Filtrado de detecciones en entornos críticos: usar la incertidumbre Beta y el intervalo NIG para descartar cajas con alta incertidumbre antes de enviar resultados a un sistema de decisión, reduciendo falsos positivos en inspección industrial o videovigilancia.
+- Anotación asistida de datasets: generar propuestas de cajas con su incertidumbre para que anotadores humanos revisen primero las detecciones de baja confianza, acelerando el etiquetado de nuevas categorías mediante prompts de texto.
+- Detección de clases no vistas en LVIS: sustituir `text_embeddings` por embeddings CLIP de categorías propias (por ejemplo, tipos de defectos en una línea de producción) sin reentrenar el modelo.
+- Localización con control de calidad geométrico: usar los intervalos de confianza de las coordenadas para decidir si una caja es suficientemente precisa para tareas de medición o seguimiento.
+- Investigación en aprendizaje evidencial: servir como referencia reproducible para comparar cabezas Beta y NIG frente a cabezas softmax convencionales en detección.
+- Prototipado en cuadernos Colab: el repositorio incluye `notebook.ipynb` y `gradio_demo.py` para probar prompts sobre imágenes propias con visualización de la incertidumbre de cajas.
+- Detección zero-shot en imágenes aéreas o médicas: al ser open-vocabulary, permite definir categorías específicas del dominio mediante texto, siempre que CLIP RN50 las represente razonablemente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0.5 GB y el backbone es CLIP RN50, por lo que la inferencia en precision original deberia caber holgadamente en GPUs consumer, aunque no se confirma una cifra concreta.
-- GPU recomendadas: no disponible. Por el tamano del modelo, una RTX 4090 o superior es mas que suficiente; tambien deberia funcionar en GPUs de gama media, pero no hay datos publicados.
-- Cabe en GPU consumer: probablemente si, dado el tamano del checkpoint (0.5 GB) y el backbone RN50, aunque no se aporta una medicion oficial.
-- Opciones de despliegue: inferencia directa con PyTorch y safetensors segun el ejemplo de la model card; el repositorio de codigo incluye herramientas `edetr` (`load_vlm_checkpoint`, `pixi run infer`) y una demo Gradio. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de vision de este tipo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 0,5 GB, por lo que en FP32 la inferencia cabe holgadamente en GPUs consumer de 8 GB o más.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) para inferencia en FP32; A100 o H100 no son necesarias para este tamaño.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 8 GB o más.
+- Opciones de despliegue: PyTorch nativo (carga con `safetensors.torch.load_file`), demo Gradio incluida, cuaderno Colab. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Incertidumbre | Licencia | Disponibilidad |
+| Modelo | Tipo | Vocabulario | Incertidumbre | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VLM-EDETR + NIG (OV-LVIS) | no disponible | no aplica | Si (Beta + NIG) | Apache 2.0 | Hugging Face, 0 descargas |
-| Alternativas open-vocabulary tipo OWL-ViT / Grounding DINO | no disponible en esta ficha | no aplica | No de forma nativa | variable | ampliamente disponibles |
-| Detectores DETR/RT-DETR cerrados | no disponible en esta ficha | no aplica | No | variable | ampliamente disponibles |
+| VLM-EDETR + NIG (este) | DETR + CLIP RN50 | Abierto (prompts CLIP) | Beta (clasificación) + NIG (localización) | Apache 2.0 | Hugging Face, 0 descargas |
+| Grounding DINO | DETR + texto | Abierto | No explícita | Apache 2.0 (variantes) | Amplia |
+| OWL-ViT | ViT + texto | Abierto | No explícita | Apache 2.0 | Amplia |
+| GLIP | Detección con grounding | Abierto | No explícita | MIT (variantes) | Amplia |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparativa se limita a caracteristicas cualitativas.
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a características estructurales.
 
 ## Limitaciones y advertencias
 
-- Modelo con 0 descargas y 1 like en el momento de la consulta: no hay evidencia de uso en produccion ni validacion independiente.
-- No se han publicado benchmarks, por lo que no es posible verificar su precision frente a alternativas establecidas.
-- La incertidumbre de localizacion publicada (`box_std`) corresponde a `Var[μ]^½ = (β / (ν(α − 1)))^½`, no a la desviacion tipica predictiva completa de la Student-t; interpretarla en consecuencia.
-- El vocabulario por defecto esta limitado a las 1203 clases de LVIS; para otras categorias es necesario generar embeddings CLIP propios, con la perdida de calibracion que ello puede implicar.
-- El backbone CLIP RN50 se descarga por separado desde OpenAI y queda sujeto a su propia licencia, distinta de la Apache 2.0 del checkpoint.
-- No se documentan sesgos conocidos, comportamiento multilingue de los prompts ni riesgos de alucinacion especificos; al ser un detector y no un modelo generativo, el riesgo de alucinacion se traduce en falsos positivos, mitigables parcialmente con la incertidumbre.
-- La fecha de creacion del repositorio (2026-11-16) y la ausencia de documentacion adicional limitan la trazabilidad del entrenamiento.
-- Uso comercial permitido por la licencia Apache 2.0, pero sin garantias de rendimiento ni soporte del autor.
+- Modelo de nicho con 0 descargas y 1 like: no hay evidencia de validación por la comunidad ni de uso en producción.
+- No se han publicado métricas (AP, AP50, etc.) sobre LVIS ni sobre otros datasets, por lo que el rendimiento real es desconocido.
+- El backbone CLIP RN50 es relativamente pequeño; la precisión en clases raras o fine-grained puede ser limitada.
+- Los prompts de texto dependen de CLIP, entrenado principalmente en inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Riesgo de alucinación en el sentido de detecciones espurias: el modelo puede proponer cajas para prompts que no aparecen en la imagen; la incertidumbre Beta y NIG ayudan a filtrarlas, pero no las eliminan.
+- La incertidumbre está calibrada sobre la distribución de LVIS; su validez fuera de ese dominio no está verificada.
+- Licencia Apache 2.0 permite uso comercial, pero el checkpoint incorpora pesos de CLIP RN50 de OpenAI bajo licencia MIT; hay que conservar los avisos de copyright correspondientes.
+- El encoder de texto CLIP se descarga por separado, lo que añade una dependencia externa en el despliegue.
+- No es un modelo generativo: no admite conversación, tool calling ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/thisistejaspandey/vlm-nig-edetr-lvis
-- Repositorio de codigo: https://github.com/thisistejaspandey/e-detr
-- Demo en Colab: https://huggingface.co/thisistejaspandey/vlm-nig-edetr-lvis/colab
-- Dataset LVIS: https://www.lvisdataset.org/
-- CLIP (OpenAI): https://github.com/openai/CLIP
+- Hugging Face: https://huggingface.co/thisistejaspandey/vlm-nig-edetr-lvis
+- Repositorio de código: https://github.com/thisistejaspandey/e-detr
+- Demo Colab: https://huggingface.co/thisistejaspandey/vlm-nig-edetr-lvis/colab
+- OpenAI CLIP: https://github.com/openai/CLIP
+- Dataset LVIS: no se proporciona enlace directo en la información disponible
+- Imagen de ejemplo (Gavin Anderson, CC BY-SA 2.0): https://www.flickr.com/photos/andersondotcom/4911867169/

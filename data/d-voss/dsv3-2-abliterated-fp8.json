@@ -52,8 +52,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "D-Voss/DeepSeek-V3.2-abliterated-FP8",
+  "renamed_at": "2026-12-13T03:12:37.317Z",
   "benchmarks": [],
   "sources": []
 }

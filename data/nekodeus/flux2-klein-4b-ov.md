@@ -2,94 +2,88 @@
 
 ## Resumen
 
-Nekodeus/flux2-klein-4b-ov es una conversion a OpenVINO IR del modelo de generacion de imagenes FLUX.2-klein-4B, concretamente del espejo en difusores INT8 publicado por el usuario tonera (tonera/FLUX.2-klein-4B-int8-diffusers). Se trata, por tanto, de un artefacto de despliegue y no de un modelo entrenado desde cero: el autor toma los pesos INT8 de un transformer rectified-flow de 4.000 millones de parametros y los exporta al formato intermedio de OpenVINO mediante `optimum-cli export openvino --weight-format int8`.
+FLUX.2-klein-4b-ov es una conversión a OpenVINO IR en precisión INT8 del modelo de generación de imágenes black-forest-labs/FLUX.2-klein-base-4B, publicada por el usuario Nekodeus en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue: empaqueta el transformer rectified-flow de 4B parámetros, el text encoder y el VAE del modelo original en formato OpenVINO para ejecución sobre CPU y GPU sin dependencia de CUDA.
 
-Su relevancia es practica: al ejecutarse sobre el runtime de OpenVINO con el plugin AUTO, el modelo puede inferirse en cualquier CPU sin dependencia de CUDA ni de hardware NVIDIA, y ademas aprovecha aceleracion por GPU en equipos AMD, Intel y NVIDIA cuando esta disponible. Segun la propia model card, los pesos INT4 del transformer ocupan alrededor de 3,1 GB (frente a unos 4 GB en INT8), lo que permite encajar el pipeline completo en tarjetas con 8 GB de VRAM manteniendo el muestreo estandar de 50 pasos con CFG.
+El interés del artefacto reside en su portabilidad. Al usar pass de conversión neutros respecto al proveedor, el pipeline puede compilarse en CPU de cualquier arquitectura y acelerarse en GPU de Intel, AMD o Nvidia mediante el plugin `AUTO` de OpenVINO. El repositorio completo ocupa unos 8 GB, con el transformer cuantizado a INT8 en torno a 3,9 GB, lo que permite ejecutar el pipeline en tarjetas con 8 GB de VRAM desplazando el text encoder a CPU.
 
-El repositorio ocupa 4,0 GB, tiene licencia no declarada y esta etiquetado unicamente para ingles. La model card no documenta el dataset de entrenamiento, los resultados de benchmarks ni las condiciones de uso comercial, por lo que su evaluacion en produccion exige verificar primero la licencia heredada del modelo original.
+La relevancia es práctica: facilita la inferencia de un modelo de difusión de texto a imagen de última generación en hardware sin CUDA, algo poco habitual en este segmento. La ficha describe el artefacto OpenVINO; las capacidades, datos de entrenamiento y benchmarks corresponden al modelo base FLUX.2-klein-base-4B, del que esta conversión hereda el comportamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer rectified-flow de difusion (FLUX.2-klein), exportado a OpenVINO IR |
-| Parametros totales | 4B (4.000 millones, segun el nombre del modelo y la model card) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica como ventana de contexto de LLM; el texto se procesa con el encoder de texto de FLUX.2 y el transformer opera sobre latentes) |
-| Tipos de cuantizacion | INT8 en los pesos del IR exportado; la model card menciona ademas pesos INT4 que caben en 8 GB de VRAM y la etiqueta del repo incluye `int4`, en aparente contradiccion con el titulo "INT8" |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
-| Formato de pesos | OpenVINO IR (`model.xml` + pesos binarios), exportado con `optimum-cli export openvino` |
-| Libreria | openvino |
+| Arquitectura | Transformer rectified-flow (difusión) de 4B parámetros, con text encoder y VAE |
+| Parametros totales | 4B (transformer); total del pipeline no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 (todas las capas, `--weight-format int8 --all-layers`) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | OpenVINO IR (`openvino_model.xml` + binarios); repositorio de 8,0 GB |
 | Pipeline | text-to-image |
-| Tamano del repositorio | 4,0 GB |
-| Fecha de creacion | 2026-09-20 |
-| Ultima actualizacion | 2026-09-20 |
+| Herramienta de conversión | `optimum-cli export openvino` |
+| Librería | openvino |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de FLUX.2-klein-4B: un transformer de difusion con formulacion rectified flow y 4.000 millones de parametros, del mismo linaje que la familia FLUX de Black Forest Labs. El repositorio publicado no contiene el modelo entrenado, sino su representacion en OpenVINO IR generada con `optimum-cli export openvino --weight-format int8`, sin pases especificos de fabricante, lo que produce un grafo neutro respecto al dispositivo. El pipeline se compila con `core.compile_model(model, "AUTO")`, de modo que el runtime selecciona automaticamente CPU o GPU segun el hardware presente.
+El modelo base es un transformer rectified-flow de 4B parámetros para generación de imágenes condicionada por texto, acompañado de un text encoder y un VAE. La conversión verifica previamente el layout estándar de diffusers y exporta los cuatro componentes (transformer, text_encoder, vae_encoder y vae_decoder) a OpenVINO IR, comprobando que todos cargan en `ov.Core` sobre una GPU de Kaggle.
 
-No hay informacion en la model card sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO; esos datos corresponderian al modelo original de FLUX.2 y no se reproducen aqui. La unica transformacion tecnica documentada es la cuantizacion de pesos a INT8 (con mencion de INT4) y la exportacion a IR, orientadas a reducir el peso de descarga y el consumo de VRAM frente a un checkpoint en BF16.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones de decodificación del modelo original en la información proporcionada. La única innovación documentada en este repositorio es la propia conversión: cuantización INT8 en todas las capas con passes neutros de dispositivo, lo que evita optimizaciones específicas de un fabricante y mantiene compatibilidad con CPU y GPU de Intel, AMD y Nvidia.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) en ingles.
-- Muestreo rectified flow estandar de 50 pasos con classifier-free guidance (CFG).
-- Inferencia en CPU sin CUDA, con aceleracion opcional por GPU de AMD, NVIDIA o Intel mediante el plugin AUTO de OpenVINO.
-- Ejecucion con pesos cuantizados a INT8 y, segun la model card, en INT4 para ajustarse a tarjetas de 8 GB de VRAM.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo de pensamiento (thinking): son capacidades ajenas a un pipeline de difusion text-to-image.
-- No se documenta capacidad multilingue distinta del ingles.
+- Generación de imágenes a partir de descripciones textuales en inglés (text-to-image).
+- Control fino del resultado mediante prompt, presumiblemente con los parámetros estándar del pipeline de diffusers (guía, pasos de inferencia), aunque no se detallan en la model card.
+- Ejecución en CPU sin CUDA y aceleración opcional en GPU mediante el plugin `AUTO` de OpenVINO.
+- Despliegue mixto: transformer en GPU y text encoder en CPU para ajustarse a tarjetas de 8 GB.
+- No se documentan capacidades de edición de imagen, inpainting, tool calling, agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés según el campo `language` de la model card.
 
 ## Casos de uso
 
-- Generacion de ilustraciones por lotes en servidores sin GPU NVIDIA: al compilar con el plugin AUTO sobre CPU, el modelo puede producir imagenes en maquinas x86 convencionales o en instancias cloud sin acelerador dedicado.
-- Prototipado local en estaciones de trabajo con GPU de 8 GB: la cuantizacion INT4 permite mantener el pipeline completo dentro de ese presupuesto de VRAM, con lo que un equipo de diseno puede iterar prompts sin recurrir a servicios externos.
-- Despliegue en equipos con GPU AMD o Intel: la neutralidad de dispositivo del IR exportado evita depender exclusivamente del ecosistema CUDA, un escenario habitual en parques de portatiles y estaciones con graficos integrados.
-- Integracion en aplicaciones de escritorio o边缘 (edge): el IR de OpenVINO esta pensado para incrustarse en aplicaciones nativas, de modo que un producto de escritorio puede ofrecer generacion de imagenes sin conexion a Internet.
-- Reduccion del ancho de banda de distribucion: el repositorio de 4,0 GB es mas ligero que un checkpoint en BF16 equivalente, lo que simplifica la descarga inicial en entornos con red limitada o en imagenes de contenedor versionadas.
-- Evaluacion comparativa de cuantizacion: sirve como referencia practica para medir la perdida de calidad visual y la ganancia de velocidad al pasar de BF16 a INT8/INT4 en un transformer de difusion de 4B.
-- Pruebas de compatibilidad de OpenVINO: util para verificar el comportamiento de `optimum-cli` y del plugin AUTO en un pipeline de difusion antes de estandarizar el runtime en un equipo de ingenieria.
+- Generación de ilustraciones en estaciones de trabajo sin GPU Nvidia: el pipeline OpenVINO se compila en CPU y permite producir imágenes sin depender de CUDA, útil en entornos corporativos con hardware Intel o AMD.
+- Prototipado en portátiles con GPU de 8 GB: al mantener el transformer INT8 (~3,9 GB) en GPU y el text encoder en CPU, cabe en tarjetas de gama media con margen de VRAM.
+- Servicios de generación de imágenes en servidores con aceleradores Intel (iGPU, Arc) o AMD: el uso de `AUTO` delega la selección de dispositivo y aprovecha la aceleración disponible sin reescribir el código.
+- Integración en aplicaciones de escritorio o edge: el formato OpenVINO IR se integra con el runtime de OpenVINO, adecuado para despliegues locales donde no se quiere distribuir pesos en safetensors ni depender de PyTorch.
+- Generación de material visual para documentación y marketing en inglés: el modelo acepta prompts descriptivos y produce imágenes de forma reproducible en pipelines automatizados.
+- Evaluación comparativa de calidad de difusión en CPU frente a GPU: la misma conversión INT8 permite medir latencia y fidelidad en distintos backends sin cambiar de artefacto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (FID, CLIP score, comparativas de calidad perceptual) ni mediciones de latencia o throughput por dispositivo. Tampoco hay resultados de benchmarks de terceros en los resultados de busqueda web consultados.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo confirma la carga correcta de los cuatro componentes en `ov.Core` sobre una GPU de Kaggle; no incluye métricas de FID, CLIP score, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: segun la model card, los pesos INT4 del transformer ocupan aproximadamente 3,1 GB y los INT8 alrededor de 4 GB, lo que permite operar en tarjetas con 8 GB de VRAM una vez sumados el encoder de texto, el VAE y las activaciones.
-- GPU compatibles: el IR es neutro respecto al fabricante y se ejecuta con aceleracion en GPU AMD, NVIDIA e Intel a traves del plugin AUTO de OpenVINO. La model card no especifica modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM cuando se usan pesos INT4, segun la informacion del autor.
-- CPU: si, es el escenario principal declarado; funciona en cualquier CPU x86 compatible con OpenVINO, sin CUDA.
-- Opciones de despliegue: runtime de OpenVINO (Python o C++) y `optimum-cli` para la exportacion. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de difusion.
-- Latencia y throughput: no disponibles. La model card no publica tiempos por paso, imagenes por segundo ni comparativas entre INT8 e INT4.
+- VRAM estimada: pipeline completo ~8 GB; transformer INT8 ~3,9 GB. Con el text encoder en CPU, la carga en GPU baja notablemente y deja margen en tarjetas de 8 GB.
+- GPU recomendadas: cualquier GPU soportada por OpenVINO (Intel Arc/iGPU, AMD, Nvidia). Para el modelo base en precisión completa se requeriría hardware de gama alta, pero no se documenta.
+- Cabe en GPU de consumo de 8 GB si se coloca el text encoder en CPU, según la nota de despliegue del autor.
+- Opciones de despliegue: runtime de OpenVINO (`ov.Core`, `compile_model` con dispositivo `AUTO`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline de difusión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Cuantizacion | Soporte de hardware | Licencia |
+| Modelo | Parámetros | Formato | Licencia | Contexto | Notas |
 |---|---|---|---|---|---|
-| Nekodeus/flux2-klein-4b-ov | 4B | OpenVINO IR | INT8 (mencion de INT4) | CPU x86, GPU AMD/NVIDIA/Intel via OpenVINO | no disponible |
-| tonera/FLUX.2-klein-4B-int8-diffusers | 4B | diffusers | INT8 | GPU con CUDA, segun el ecosistema diffusers | no disponible |
-| FLUX.2-klein-4B (original) | 4B | safetensors (BF16) | sin cuantizar | GPU con suficiente VRAM | no disponible |
+| Nekodeus/flux2-klein-4b-ov | 4B (transformer) | OpenVINO IR INT8 | Apache 2.0 | No disponible | Conversión comunitaria; ejecución en CPU/GPU sin CUDA |
+| black-forest-labs/FLUX.2-klein-base-4B | 4B (transformer) | Diffusers (safetensors) | No disponible en la información | No disponible | Modelo original; requiere PyTorch y, típicamente, GPU |
+| Alternativas de difusión de tamaño similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la información proporcionada |
 
-No se dispone de datos de benchmarks que permitan comparar la calidad de salida o el rendimiento entre estas variantes. La diferencia documentada es de formato de pesos, cuantizacion y compatibilidad de hardware, no de capacidades.
+No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar que el uso comercial este permitido. Es imprescindible verificar la licencia del modelo original FLUX.2-klein-4B antes de cualquier despliegue en produccion.
-- Contradiccion interna sobre la cuantizacion: el titulo de la model card indica INT8, el campo `Precision` indica INT8, los tags del repositorio incluyen `int4` y el texto afirma que "los pesos INT4 caben en 8 GB de VRAM". No queda claro que artefacto contiene realmente el repositorio.
-- Idioma: el modelo esta etiquetado solo para ingles, por lo que la calidad de generacion con prompts en castellano no esta garantizada.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede producir anatomias incorrectas, texto ilegible en la imagen, composiciones incoherentes con el prompt o sesgos de representacion heredados del dataset de entrenamiento original.
-- Sin benchmarks publicados: no hay evidencia objetiva de la degradacion de calidad introducida por la cuantizacion INT8/INT4 frente al checkpoint original.
-- Repositorio con actividad minima: 0 descargas y 1 like en el momento de la consulta, lo que reduce la probabilidad de que los problemas de conversion hayan sido validados por la comunidad.
-- Fecha de creacion inusual (2026-09-20): conviene verificar la integridad y procedencia de los pesos antes de usarlos en entornos de confianza.
-- Artefacto de conversion, no modelo original: cualquier actualizacion, correccion de sesgos o mejora del modelo base no se reflejara automaticamente en este repositorio.
+- Es un artefacto de conversión, no un modelo original: la calidad final depende del modelo base y de la cuantización INT8, que puede introducir pérdida de fidelidad frente a la precisión original.
+- Solo soporta inglés según la model card; los prompts en otros idiomas pueden degradar el resultado.
+- No se documentan sesgos del modelo base ni evaluación de seguridad; al ser una conversión comunitaria, no hay garantías de auditoría.
+- Riesgo de alucinación visual y de artefactos propios de los modelos de difusión, especialmente con prompts ambiguos o composiciones complejas.
+- Licencia Apache 2.0 declarada para el artefacto, pero conviene verificar la licencia del modelo base antes de uso comercial, ya que no se detalla en la información disponible.
+- El repositorio tiene 0 descargas y 1 like: no hay evidencia de uso en producción ni validación independiente.
+- La model card no incluye instrucciones completas de despliegue del pipeline (solo un fragmento de compilación del transformer); la integración con diffusers y OpenVINO debe resolverse por cuenta del usuario.
+- No se documentan requisitos de memoria RAM para ejecución íntegra en CPU.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Nekodeus/flux2-klein-4b-ov
-- Modelo de origen citado en la model card: https://huggingface.co/tonera/FLUX.2-klein-4B-int8-diffusers
-- Documentacion de OpenVINO: no disponible en la informacion proporcionada
-- Paper tecnico de FLUX.2: no disponible en la informacion proporcionada
-- Repositorio de codigo o demo: no disponible en la informacion proporcionada
-- Los resultados de busqueda web consultados no contienen enlaces relevantes sobre este modelo: devuelven exclusivamente articulos en ruso sobre cancelacion de pedidos en tiendas online, sin relacion con FLUX.2, OpenVINO ni generacion de imagenes.
+- Repositorio Hugging Face: https://huggingface.co/Nekodeus/flux2-klein-4b-ov
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
+- Documentación de OpenVINO: no disponible en la información proporcionada
+- Paper, blog o demo del modelo: no disponible en la información proporcionada

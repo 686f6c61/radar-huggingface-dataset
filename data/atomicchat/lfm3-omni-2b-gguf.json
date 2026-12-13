@@ -46,12 +46,12 @@
     "conversational"
   ],
   "likes": 4,
-  "downloads_30d": 4870,
+  "downloads_30d": 4576,
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",
-  "storage_bytes": 14386795968,
-  "storage_human": "14.4 GB",
+  "storage_bytes": 10600859936,
+  "storage_human": "10.6 GB",
   "context_length": 128000,
   "base_model": "LiquidAI/LFM3-Omni-2B",
   "formats": [

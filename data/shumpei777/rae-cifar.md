@@ -2,95 +2,127 @@
 
 ## Resumen
 
-RAE on CIFAR-10 es una reproducción a pequeña escala del trabajo "Diffusion Transformers with Representation Autoencoders (RAE)" publicada por el usuario shumpei777. No es un modelo de lenguaje: es un conjunto de pesos preentrenados para un pipeline de difusión latente sobre CIFAR-10 en el que el autoencoder no es un VAE clásico, sino un encoder DINOv2 (ViT-Tiny/4 o ViT-S/4) entrenado desde cero con dino-cifar y un decoder ViT-XL afinado con GAN. El modelo generativo que opera en el espacio latente es un DiT<sup>DH</sup>-S.
+nanoRAE es una reproducción a pequeña escala del trabajo "Diffusion Transformers with Representation Autoencoders (RAE)" (arXiv:2510.11690), publicada por shumpei777 como pesos preentrenados para el repositorio nanoRAE. No es un modelo de lenguaje, sino un conjunto de pesos para generación de imágenes por difusión sobre CIFAR-10 y CIFAR-100, con autoencoders de representación basados en DINOv2 entrenados desde cero con nanoDINO.
 
-El interés técnico reside en la sustitución del autoencoder variacional por un encoder de representaciones autosupervisado, lo que evita el compromiso reconstrucción-regularización del VAE y permite un decoder de mayor capacidad (ViT-XL) con ajuste adversarial. Los resultados reportados por el autor son un rFID de test de 5,71 (encoder Tiny) y 3,71 (encoder ViT-S/4), y un FID de 13,59 para el DiT<sup>DH</sup>-S con 50k muestras y sin classifier-free guidance.
+El paquete incluye tres componentes: encoders DINOv2 ViT-Tiny/4 y ViT-S/4, decodificadores de etapa 1 (ViT-B, ViT-L, ViT-XL con y sin discriminador GAN) y modelos de difusión de etapa 2 (DiT con cabeza DDH, LightningDiT y variantes con RJF, RFM, x-prediction y REPA Guidance). El mejor resultado reportado es un FID de 4.05 sobre 50.000 muestras sin classifier-free guidance, usando el modelo `DiTDH-S-h512-xpred-IG-K11`.
 
-Es relevante ahora como referencia reproducible y ligera para investigar autoencoders de representación en difusión, con código MIT y pesos descargables. El repo ocupa 4,2 GB y no tiene descargas ni likes en el momento de la consulta, lo que indica que es un artefacto de investigación reciente, no un modelo listo para producción.
+Su relevancia es fundamentalmente investigadora: permite reproducir y experimentar con la hipótesis de que los autoencoders de representación (latentes de DINOv2) superan a los VAE tradicionales en difusión de imágenes, a una escala asequible en una sola GPU. El repositorio ocupa 21,5 GB y la licencia es MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder de representación (DINOv2 ViT como encoder + ViT-XL como decoder) y DiT<sup>DH</sup>-S como modelo de difusión latente |
-| Parámetros totales | no disponible (pesos por componente: encoder Tiny 22 MB, encoder ViT-S/4 85 MB, decoder ViT-XL 1,7 GB, DiT<sup>DH</sup>-S 0,8 GB) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de imágenes 32x32 en CIFAR-10) |
-| Tipos de cuantización | no disponible (pesos en PyTorch `.pt`; no se documentan variantes GGUF, INT8 ni FP16) |
-| Idiomas soportados | no disponible (modelo de visión/generación de imágenes, no textual) |
+| Arquitectura | Autoencoder de representacion (DINOv2 ViT) + Diffusion Transformer (DiT/LightningDiT) sobre latentes |
+| Parametros totales | No disponible de forma agregada; componentes individuales: DiT-DH-Ti 18,5 M, DiT-DH-S con cabeza de 512 (0,2 GB de pesos), encoders ViT-Tiny/4 (22 MB) y ViT-S/4 (85 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen; entrada CIFAR 32x32) |
+| Tipos de cuantizacion | No disponible (pesos PyTorch en punto flotante) |
+| Idiomas soportados | No aplica (generacion de imagenes) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (checkpoints EMA) |
+| Formato de pesos | PyTorch `.pt` (checkpoints); estadisticas en `.pt` y `.npz` |
 
 ## Arquitectura y entrenamiento
 
-El pipeline sigue el esquema RAE: un encoder DINOv2 ViT (Tiny/4 o S/4, sin registros, maestro EMA) entrenado desde cero en CIFAR-10 con dino-cifar proyecta la imagen a un espacio latente; se aplica una normalización por canal y por posición calculada sobre el conjunto de entrenamiento con augmentación de flips (`normalization_stats.pt`); un decoder ViT-XL, afinado con GAN usando un discriminador con backbone DINO v1 ViT-Tiny/4 congelado, reconstruye la imagen. Sobre ese latente opera un Diffusion Transformer DiT<sup>DH</sup>-S entrenado durante 2000 épocas (checkpoint EMA incluido).
+El pipeline sigue el esquema RAE en dos etapas. En la etapa 1, un encoder DINOv2 ViT (Tiny/4 o S/4) entrenado desde cero con nanoDINO sobre CIFAR proyecta cada imagen a un latente por parche; un decodificador ViT (B, L o XL) reconstruye la imagen desde ese latente, opcionalmente con un discriminador GAN cuya columna vertebral es un DINO v1 ViT-Tiny/4 congelado. Se aplica aumento de ruido en algunas variantes y se dispone de estadisticas de normalización por canal y posición calculadas sobre el conjunto de entrenamiento con volteos.
 
-La innovación frente a un LDM convencional es que el encoder no se optimiza para reconstruir, sino que conserva representaciones autosupervisadas de alta semántica, y la fidelidad visual se delega en un decoder grande con pérdida adversarial. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset más allá de CIFAR-10, ni si hubo RLHF/DPO (no aplica en generación de imágenes).
+En la etapa 2, un Diffusion Transformer (DiT con cabeza DDH, o LightningDiT-S/Ti) modela la distribución de los latentes del encoder. Se exploran variantes de predicción (velocity frente a x-prediction), radios por token para RJF/RFM (R = 18 en entrenamiento, 13,66 en muestreo), AutoGuidance con modelos guía cortos (80 épocas) y REPA Guidance interna mediante una cabeza REPA tras el bloque 4 del cuerpo. Los modelos de etapa 2 se entrenan 2000 épocas con EMA. Las variantes `-K4` y `-K11` usan salidas de encoders de 4 y 11 capas respectivamente, con sus propias estadísticas de normalización.
 
 ## Capacidades
 
-- Generación de imágenes de 32x32 en el dominio CIFAR-10 mediante muestreo del DiT<sup>DH</sup>-S en el espacio latente.
-- Reconstrucción de imágenes a través del par encoder/decoder (rFID de test 5,71 con Tiny y 3,71 con ViT-S/4).
-- Extracción de features visuales autosupervisadas con los encoders DINOv2 entrenados en CIFAR-10, cargables con `load_backbone` de dino-cifar.
-- Entrenamiento adversarial del decoder con discriminador DINO v1 congelado (peso `disc_dino_vit_tiny4.pt`).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo thinking, visión generalista, audio ni entrada de texto.
+- Generación de imágenes de 32x32 para las clases de CIFAR-10 y CIFAR-100 mediante difusión sobre latentes.
+- Reconstrucción de imágenes a través del par encoder/decodificador de etapa 1.
+- Muestreo condicionado por clase con distintos backbones de difusión (DiT-DH, LightningDiT).
+- Soporte de classifier-free guidance implícito vía AutoGuidance con modelos guía dedicados.
+- Soporte de REPA Guidance interna (autoguía con cabeza REPA).
+- Variantes de predicción de velocidad y x-prediction.
+- Cálculo de FID con estadísticas Inception precalculadas para CIFAR-10 (train y test).
+- No soporta tool calling, agentes, texto ni multimodalidad texto-imagen.
 
 ## Casos de uso
 
-- Reproducción de experimentos RAE: el repo permite ejecutar `src/sample.py` con la configuración `DiTDH-S_pretrained.yaml` para validar el pipeline completo y comparar con los FID reportados.
-- Investigación en autoencoders de representación: sustituir el VAE por un encoder DINOv2 y medir el efecto en la calidad de reconstrucción y en el FID del modelo de difusión.
-- Estudio de decoders con pérdida adversarial: el decoder ViT-XL afinado con GAN sirve como baseline para analizar el equilibrio entre fidelidad y semántica latente.
-- Benchmark de modelos de difusión pequeños: el DiT<sup>DH</sup>-S con FID 13,59 (50k muestras, sin CFG) es una referencia ligera para comparar variantes de arquitectura o schedules.
-- Extracción de features para clasificación en CIFAR-10: los encoders DINOv2 ViT-Tiny/4 y ViT-S/4 pueden usarse como backbone congelado en tareas downstream de bajo coste.
-- Docencia y prototipado: el conjunto completo cabe en 4,2 GB y se ejecuta en una sola GPU consumer, lo que facilita prácticas sobre difusión latente y autosupervisión sin infraestructura grande.
-- Análisis de normalización latente: `normalization_stats.pt` permite estudiar la distribución por canal y posición del espacio latente y su impacto en el muestreo.
+- Reproducción de resultados de investigación: ejecutar los checkpoints de etapa 2 con las configuraciones indicadas (`DiTDH-S-h512-xpred-IG-K11`, etc.) para verificar los FID reportados (4,05 el mejor) sobre 50.000 muestras.
+- Estudio de autoencoders de representación: comparar latentes DINOv2 frente a VAE en un pipeline de difusión a escala CIFAR, usando los decodificadores ViT-B/L/XL y sus rFID (2,34 el mejor con encoder de 11 capas).
+- Experimentación con técnicas de guiado: evaluar AutoGuidance (FID 6,07–6,48) frente a REPA Guidance (4,05–5,45) con los modelos guía incluidos.
+- Ablación de profundidad del encoder: usar las variantes K4 y K11 con sus estadísticas de normalización para medir el impacto de la profundidad del encoder en la calidad de reconstrucción y generación.
+- Docencia y prototipado en generación de imágenes: el tamaño reducido (modelos de etapa 2 de 0,03–0,8 GB) permite entrenar y muestrear en una sola GPU de consumo.
+- Referencia para evaluación FID: reutilizar `cifar10_train_fid_stats.npz` y `cifar10_test_fid_stats.npz` (Inception-v3-compat, 2048-d) en otras comparaciones sobre CIFAR-10.
 
 ## Benchmarks y rendimiento
 
-| Modelo / componente | Métrica | Valor | Condiciones |
-|---|---|---|---|
-| Encoder Tiny + decoder XL con GAN | rFID test | 5,71 | 50k muestras |
-| Encoder Tiny + decoder XL con GAN | rFID train | 0,89 | 50k muestras |
-| Encoder ViT-S/4 + decoder XL con GAN | rFID test | 3,71 | 50k muestras |
-| Encoder ViT-S/4 + decoder XL con GAN | rFID train | 0,72 | 50k muestras |
-| DiT<sup>DH</sup>-S | FID | 13,59 | 50k muestras, sin CFG, contra CIFAR-10 train |
+FID sobre 50.000 muestras sin classifier-free guidance (etapa 2, encoder Tiny, salvo indicación):
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, ya que el modelo no es textual.
+| Modelo | Config | FID |
+|---|---|---:|
+| DiT-DH-S h512 + x-pred + REPA-IG (K11) | `DiTDH-S-h512-xpred-IG-K11` | 4,05 |
+| DiT-DH-S h512 + x-pred + REPA-IG (K4) | `DiTDH-S-h512-xpred-IG-K4` | 4,23 |
+| DiT-DH-S h512 + x-pred + REPA-IG | `DiTDH-S-h512-xpred-IG` | 4,70 |
+| DiT-DH-S h512 + v-pred + IG | `DiTDH-S-h512-vpred-IG` | 5,45 |
+| LightningDiT-S + RJF + AG | `LightningDiT-S-RJF-AG` | 6,07 |
+| LightningDiT-S + RFM + AG | `LightningDiT-S-RFM-AG` | 6,11 |
+| DiT-DH-S h512 + RJF + AG | `DiTDH-S-h512-RJF-AG` | 6,31 |
+| DiT-DH-S h512 + AG | `DiTDH-S-h512-AG` | 6,48 |
+| DiT-DH-S h512 + RJF | `DiTDH-S-h512-RJF` | 6,81 |
+| LightningDiT-S + RJF | `LightningDiT-S-RJF` | 6,97 |
+| LightningDiT-S + RFM | `LightningDiT-S-RFM` | 7,09 |
+| DiT-DH-S h512 (por defecto) | `DiTDH-S-h512` | 7,94 |
+| DiT-DH-S h512 x-pred | `DiTDH-S-h512-xpred` | 8,22 |
+| LightningDiT-S | `LightningDiT-S` | 8,70 |
+| DiT-DH-S h512 sin time shift | `DiTDH-S-h512-noshift` | 9,01 |
+| LightningDiT-Ti + RJF | `LightningDiT-Ti-RJF` | 9,22 |
+| LightningDiT-Ti + RFM | `LightningDiT-Ti-RFM` | 9,41 |
+| DiT-DH-Ti | `DiTDH-Ti` | 9,64 |
+| DiT-DH-S cabeza 2048 | `DiTDH-S` | 13,59 |
+
+Reconstrucción de etapa 1 (rFID, EMA):
+
+| Decoder | Encoder | GAN | Ruido | rFID |
+|---|---|---|---:|---:|
+| ViT-XL | Tiny 11 capas | si | si | 2,34 |
+| ViT-XL | S/4 | si | si | 3,71 |
+| ViT-XL | Tiny 4 capas | si | si | 3,89 |
+| ViT-XL | S/4 | no | si | 3,97 |
+| ViT-XL | Tiny | si | no | 4,22 |
+| ViT-L | Tiny | no | si | 5,15 |
+| ViT-XL | Tiny | no | si | 5,25 |
+| ViT-B | Tiny | no | si | 5,51 |
+| ViT-XL | Tiny | si | si | 5,71 |
+| ViT-L | Tiny | si | si | 5,80 |
+| ViT-B | Tiny | si | si | 6,57 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por tamaño de pesos, el decoder ViT-XL (1,7 GB) y el DiT<sup>DH</sup>-S (0,8 GB) en FP32 requieren del orden de 2,5-3 GB solo para pesos, más activaciones.
-- GPU recomendadas: no documentadas por el autor; por volumen, una GPU consumer con 8-12 GB (RTX 3060, 4060 Ti, 4070) debería ser suficiente para muestreo en FP32.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier tarjeta con 8 GB o más, dado el tamaño del repo (4,2 GB).
-- Opciones de despliegue: el flujo oficial es PyTorch con `uv` y el repositorio rae-cifar (`uv sync`, `hf download`, `src/sample.py`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión).
-- Latencia y throughput: no disponibles.
+- Inferencia de etapa 2: los modelos ocupan entre 0,03 GB (LightningDiT-Ti) y 0,8 GB (DiT-DH-S cabeza 2048); cabe holgadamente en cualquier GPU de consumo con 4 GB o más.
+- Etapa 1: decodificadores de 0,3 GB (ViT-B) a 1,7 GB (ViT-XL); el pipeline completo encoder + decoder + modelo de difusión se mantiene por debajo de unos pocos GB de VRAM.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA (RTX 3060 en adelante) para inferencia; para entrenamiento a escala CIFAR, una RTX 4090 o A100 acelera las 2000 épocas de etapa 2.
+- Despliegue: el repositorio es PyTorch puro con el código de nanoRAE; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de imagen).
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Almacenamiento: el repositorio completo ocupa 21,5 GB, dominado por los decodificadores ViT-XL y las estadísticas FID.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Escala | Contexto/entrada | FID reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| RAE on CIFAR-10 (este) | Autoencoder de representación + DiT | no disponible (pesos 0,8-1,7 GB por componente) | Imágenes 32x32 | rFID test 3,71-5,71; FID 13,59 | MIT | Hugging Face, 0 descargas |
-| RAE oficial (bytetriper/RAE) | Autoencoder de representación + DiT | no disponible | Imágenes de mayor resolución | no disponible en esta ficha | MIT | GitHub |
-| LDM / VAE + DiT clásico en CIFAR-10 | VAE + diffusion transformer | no disponible | Imágenes 32x32 | no disponible | variable | múltiples repositorios |
-| dino-cifar | Encoder DINOv2 para CIFAR-10 | ViT-Tiny/4 y ViT-S/4 | Imágenes 32x32 | no disponible | no disponible | GitHub |
+| nanoRAE (este) | RAE + DiT | CIFAR-10/100, 32x32 | Imagen 32x32 | 4,05 (mejor) | MIT | Hugging Face |
+| RAE original (arXiv:2510.11690) | RAE + DiT | Mayor escala | No disponible | No disponible | No disponible | Paper |
+| LightningDiT (referencia interna) | DiT sobre VAE | CIFAR, variantes S/Ti | Imagen 32x32 | 8,70 (S), 9,64 (Ti) en esta reproducción | No disponible | Incluido en el repo |
+| DiT clásico (Peebles y Xie) | DiT sobre VAE | CIFAR-10 | Imagen 32x32 | No disponible en esta ficha | No disponible | Repositorio público |
+
+La comparación cuantitativa con el RAE original no es posible con los datos disponibles; las cifras de LightningDiT y DiT corresponden a las variantes reentrenadas dentro de este mismo repositorio, no a los resultados publicados por sus autores.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado exclusivamente en CIFAR-10 (32x32); no generaliza a otras resoluciones, dominios ni tareas sin reentrenamiento.
-- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni razonamiento; cualquier uso conversacional es inválido.
-- Riesgo de artefactos y colapso modal en el muestreo del DiT, especialmente sin classifier-free guidance (el FID reportado es sin CFG).
-- Los rFID bajos en train (0,72-0,89) frente a test (3,71-5,71) sugieren cierta brecha de generalización que conviene vigilar.
-- Sin datos publicados sobre sesgos, composición demográfica o toxicidad; CIFAR-10 es un dataset de baja resolución y clases limitadas.
-- Licencia MIT permite uso comercial, pero el código depende de la implementación oficial RAE (MIT) y de pesos DINOv2 entrenados desde cero; verificar la procedencia de cualquier componente externo antes de producción.
-- Repo con 0 descargas y 0 likes: sin validación comunitaria ni mantenimiento garantizado; los checkpoints son EMA y pueden no reproducir exactamente los números reportados sin la configuración exacta.
-- No se documentan requisitos de hardware ni latencias, por lo que el dimensionado en producción debe medirse empíricamente.
+- Modelo de investigación a pequeña escala: solo genera imágenes de 32x32 de CIFAR-10/CIFAR-100; no es adecuado para generación de imágenes de alta resolución ni uso comercial directo.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes.
+- Los FID reportados son sobre 50.000 muestras sin CFG; los valores con guiado dependen de hiperparámetros (w, radio esférico) que deben ajustarse por configuración.
+- Las variantes K4/K11 requieren emparejar el decoder y las estadísticas de normalización correctas; un emparejamiento erróneo degrada la calidad sin aviso.
+- Riesgo de sobreajuste al dominio CIFAR: los encoders se entrenaron desde cero solo con esos datasets.
+- Sesgos: no se documentan sesgos específicos, pero las clases de CIFAR limitan la diversidad de lo generable.
+- Licencia MIT permite uso comercial del código y pesos, pero el modelo no está pensado para producción; verificar la licencia de los datasets CIFAR subyacentes.
+- No se han publicado resultados de benchmarks fuera de los FID del propio repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shumpei777/rae-cifar
-- Repositorio rae-cifar: https://github.com/shumpei-takezaki/rae-cifar
-- Documentación del repo: https://github.com/shumpei-takezaki/rae-cifar/blob/main/docs/README.md
-- dino-cifar: https://github.com/shumpei-takezaki/dino-cifar
-- Paper RAE (arXiv:2510.11690): https://arxiv.org/abs/2510.11690
-- Implementación oficial RAE: https://github.com/bytetriper/RAE
+- Repositorio nanoRAE: https://github.com/shumpei-takezaki/nanoRAE
+- Repositorio nanoDINO: https://github.com/shumpei-takezaki/nanoDINO
+- Paper RAE: https://arxiv.org/abs/2510.11690

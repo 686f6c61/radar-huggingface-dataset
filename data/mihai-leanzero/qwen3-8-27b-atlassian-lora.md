@@ -2,103 +2,115 @@
 
 ## Resumen
 
-Qwen3.8-27B-Atlassian-lora es un adaptador LoRA de rango 32 y escala 2.0 (aproximadamente 190 MB) desarrollado por LeanZero (Mihai-LeanZero) para el modelo base Qwen/Qwen3.8-27B. Este adaptador está diseñado para mejorar el conocimiento y las capacidades de generación de código y configuración dentro del ecosistema Atlassian (Jira, Confluence, Jira Service Management y Forge). Se aplica mediante mlx-lm o Rapid-MLX sobre una versión cuantizada a 8 bits del modelo base en formato MLX, y permite resolver tareas como la generación de apps completas de Forge, la creación de manifiestos de módulos válidos y la respuesta a preguntas técnicas sobre productos Atlassian.
+Qwen3.8-27B-Atlassian-lora es un adaptador LoRA de rango 128 sobre 32 bloques del modelo base Qwen/Qwen3.8-27B, desarrollado por LeanZero (Mihai-LeanZero) para especializar el modelo en el ecosistema Atlassian: Forge, Jira, Jira Service Management (JSM), Assets, Admin y Confluence. El adaptador pesa aproximadamente 1602 MB y se distribuye en formato MLX para su uso con mlx-lm o el fork Rapid-MLX del autor, sobre una base cuantizada a 8 bits.
 
-El entrenamiento se realizó en varias rondas con datos específicos del dominio: documentación oficial de Forge, especificaciones OpenAPI de Jira, Confluence y JSM, respuestas de la comunidad de desarrolladores de Atlassian y apps generadas por el propio modelo y validadas con el validador oficial y TypeScript. En las pruebas internas, el adaptador eleva la tasa de identificación de identificadores Atlassian del 15 % al 69 % con thinking activado, y consigue que 14 de 25 manifiestos de Forge superen el validador oficial, mientras que el modelo base no supera ninguno. Además, mantiene una recuperación contextual del 100 % en ventanas de hasta 128k tokens.
+El problema que resuelve es la falta de conocimiento fiable y actualizado del modelo base sobre las APIs, manifiestos y convenciones de la plataforma Atlassian. El adaptador se entrena con documentación oficial, especificaciones OpenAPI, pares pregunta-respuesta verificados y aplicaciones Forge reales validadas, con el objetivo de generar aplicaciones Forge completas a partir de un brief de una línea que pasen el validador oficial de Atlassian y compilen con TypeScript.
 
-## Especificaciones técnicas
+Es relevante ahora porque demuestra una metodología de ajuste fino con rejection sampling, anclaje KL y evaluación contra el validador real de Atlassian, publicada con métricas medibles. La release actual es la v0.5 (round 6), con licencia Apache 2.0, y está orientada exclusivamente a inglés. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen/Qwen3.8-27B (arquitectura del modelo base no especificada) |
-| Parametros totales | No disponible (el adaptador ocupa ~190 MB; el modelo base no se especifica) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (pruebas del adaptador: recuperación del 100 % a 4k, 32k y 128k tokens) |
-| Tipos de cuantizacion | Base Q8 (8-bit) en MLX; adaptador sin cuantizar |
-| Idiomas soportados | Inglés |
-| Licencia | Apache 2.0 (adaptador; licencia del modelo base no especificada) |
-| Formato de pesos | MLX (adaptador LoRA; modelo fusionado en MLX Q8) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Qwen3.8-27B; rank 128, escala 2.0, 32 de 64 bloques, todos los módulos lineales |
+| Parametros totales | Aproximadamente 400M parámetros del adaptador (frente a 47M en la ronda 5); el modelo base Qwen3.8-27B no se detalla en la información disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 128k tokens evaluados (needle recall 100% a 4k, 32k y 128k) |
+| Tipos de cuantizacion | Base en 8 bits (MLX); el adaptador se aplica sobre la base Q8 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX (adaptador LoRA); base en MLX Q8 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y escala 2.0 que se añade a los pesos del modelo base Qwen/Qwen3.8-27B. Al tratarse de un adaptador, no introduce una arquitectura nueva; hereda la del modelo base, que no está descrita en la información disponible. Se distribuye en formato MLX y está pensado para su uso con mlx-lm o Rapid-MLX, el fork de LeanZero. El entrenamiento se llevó a cabo en un Apple Silicon Mac Studio utilizando mlx-lm para el fine-tuning y mlx-node/mlx-lm para la cuantización.
+El adaptador se monta sobre Qwen/Qwen3.8-27B, un transformer del que no se detallan en la información disponible el número de parámetros totales ni la composición exacta de capas. El LoRA tiene rango 128, escala 2.0 y cubre los 32 bloques entrenables (de 64) con todos los módulos lineales, sumando unos 400M parámetros. Se entrenó y cuantizó con mlx-lm y mlx-node, y se sirvió y evaluó con el fork Rapid-MLX del autor sobre un Apple Silicon Mac Studio.
 
-El proceso se compone de dos rondas principales. En la ronda 1 se usaron aproximadamente 3,7 millones de tokens durante dos épocas, con 12 apps de Forge escritas por LeanZero y 5 simulaciones de Forge, 175 manifiestos de módulos generados con el esquema @forge/manifest 13.4 y validados con el validador de Atlassian, ejemplos de UI Kit, hechos extraídos de 1.820 secciones de documentación de Forge, datos de endpoints y scopes de las especificaciones OpenAPI de Jira, JSM, Assets, Admin y Confluence, 1.400 pares pregunta-respuesta, 337 respuestas de la comunidad y 220 hilos de la comunidad de desarrolladores. La ronda 3 añadió 1.500 pasos adicionales sobre 5,45 millones de tokens, con la mezcla de la ronda 1 como replay, las 4.117 secciones de documentación como material de lectura y 380 apps generadas por el propio modelo que superaron el validador, la allow-list y tsc, además de 51 manifiestos validados mediante muestreo por rechazo.
+El entrenamiento pasó por seis rondas. La ronda 1 usó aproximadamente 3,7M tokens en dos épocas: doce apps Forge de LeanZero, 175 manifiestos generados del esquema @forge/manifest 13.4 validados con el validador de Atlassian, ejemplos de UI Kit de @forge/react 12, hechos de 1.820 secciones de documentación Forge, endpoints y scopes de las especificaciones OpenAPI de Jira, Jira Software, JSM, Assets, Admin y Confluence, 1.400 pares QA verificados y 220 hilos de la Atlassian Developer Community, con un 7% de replay de código general. Las rondas 3, 4 y 5 incorporaron rejection sampling con puertas de validación (validador de manifiestos, allow-list y tsc), drills por tipo de módulo y pares de corrección de manifiestos fallidos. La ronda 6 (release actual) expandió el adaptador de 16 bloques a rango 32 a los 32 bloques con rango 128 y entrenó 2.600 pasos (1,07 épocas) sobre 7,5M tokens, con fuentes de endpoints y respuestas de comunidad sin límite (3.813 y 1.748 filas), un 20% de filas de auto-destilación del propio base sobre 2.700 prompts humanos, y anclaje KL a las top-32 predicciones del modelo de la ronda 5 en filas de conocimiento y al base en filas generales, con learning rate 1e-5 y decaimiento coseno. Un experimento DPO sobre 743 pares pass/fail colapsó el layout de archivos (2 de 25) y fue descartado.
 
 ## Capacidades
 
-- Generación de texto en inglés con conocimiento especializado en el ecosistema Atlassian: Forge, Jira, Confluence y Jira Service Management.
-- Generación de apps completas de Forge a partir de una descripción breve, capaces de compilar contra los tipos reales de @forge/* (tsc) y de superar el validador oficial de Atlassian (12 de 25 apps y 14 de 25 manifiestos en las pruebas internas).
-- Generación y corrección de manifiestos de módulos de Forge, incluyendo tareas de "fix-the-manifest" sobre manifiestos incompletos o erróneos.
-- Respuesta a preguntas sobre documentación oficial de Forge con citas textuales extraídas de 1.820 secciones de documentación.
-- Recuperación de información en contexto largo: needle recall del 100 % a 4k, 32k y 128k tokens.
-- Soporte de modo de pensamiento: el modelo base admite thinking activado y desactivado; el adaptador mejora la precisión de identificadores en ambos modos.
-- Reducción de bucles y no terminación en generaciones largas en comparación con el modelo base, con 0 bucles genuinos en la leg oficial frente a 2 en el base.
-- Inferencia en tiempo real mediante Rapid-MLX y compatibilidad con el motor MLX de LM Studio.
-- Soporte de decodificación especulativa (MTP) que acelera la decodificación hasta 1,38x en contextos de 2048 tokens.
+- Generación de texto especializada en el ecosistema Atlassian: Forge, Jira, JSM, Assets, Admin y Confluence.
+- Generación de aplicaciones Forge completas a partir de un brief de una línea, con manifiestos que pasan el validador oficial de Atlassian y compilan contra los tipos reales de @forge/*.
+- Conocimiento de endpoints y scopes de las APIs de Atlassian extraído de las especificaciones OpenAPI.
+- Corrección de manifiestos Forge a partir de mensajes de error del validador.
+- Soporte de UI Kit (@forge/react 12) con ejemplos que compilan contra las definiciones de tipo reales.
+- Recuperación en contexto largo: needle recall del 100% a 4k, 32k y 128k tokens.
+- Modo thinking activable y desactivable (etiquetas think); el autor reporta métricas con thinking on y off.
+- Capacidad de código general mantenida mediante replay (7% en la ronda 1, 20% de filas generales auto-destiladas en la ronda 6).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Desarrollo de apps de Forge: el adaptador genera el código completo de una app de Forge a partir de una especificación de alto nivel, incluyendo el manifiesto de módulos y los componentes de UI Kit, reduciendo el tiempo de scaffolding y los errores de validación en entornos de desarrollo.
-- Migraciones de Atlassian: durante migraciones de Jira o Confluence, el modelo puede generar scripts y configuraciones basados en las especificaciones OpenAPI, y responder a preguntas sobre límites de scope, endpoints y permisos de las APIs.
-- Soporte técnico en Jira Service Management: el modelo resuelve consultas sobre configuración de JSM, automatizaciones o uso de la API REST, a partir del conocimiento de la documentación oficial y de hilos de la comunidad.
-- Validación de manifiestos en CI/CD: integrado en un pipeline de desarrollo, el modelo corrige manifiestos de Forge que no superan el validador oficial de Atlassian, generando versiones corregidas y reduciendo las iteraciones manuales.
-- Documentación interna en Confluence: puede redactar o actualizar páginas de Confluence a partir de descripciones en lenguaje natural, manteniendo el formato y utilizando el vocabulario técnico adecuado del dominio Atlassian.
-- Asistente para administradores de Atlassian: responde a preguntas sobre configuración de permisos, scopes de Forge o uso de Assets, facilitando tareas de administración diarias en Jira o Confluence.
-- Respuestas a hilos de la comunidad de desarrolladores: al estar entrenado con 220 hilos de la comunidad de Atlassian, el modelo puede producir respuestas técnicamente correctas que sirven como base para asistencia en foros.
-- Prototipado rápido de automatizaciones: a partir de una descripción de una regla de automatización o de un caso de uso, el modelo genera el código necesario o los pasos de configuración, acelerando la entrega de soluciones en entornos Atlassian.
+- Generación de aplicaciones Forge en producción: dado un brief de una línea, el adaptador produce una app completa con manifiesto validado y código que compila contra los tipos de @forge/*; el autor reporta 31,3 de 35 manifiestos válidos y 30,0 de 35 apps compilando con tsc.
+- Asistente de desarrollo para Jira y JSM: responder consultas sobre endpoints, scopes y permisos usando el conocimiento extraído de las especificaciones OpenAPI, con una sonda de identificadores Atlassian que alcanza el 85% frente al 15% del base en hechos anteriores a 2026-04.
+- Corrección automática de manifiestos: el modelo se entrenó con pares fix-the-manifest construidos a partir de fallos reales del validador, usando los mensajes reales como prompt, lo que permite integrarlo en un paso de reparación dentro de un pipeline de CI.
+- Migraciones de Atlassian: apoyar tareas de migración entre instancias y productos (Jira, Confluence, JSM) con conocimiento de esquemas, módulos y scopes, alineado con el servicio de migraciones de LeanZero.
+- Gobernanza de adjuntos en Confluence: asistir en la clasificación y el tratamiento de adjuntos conforme a políticas, dado el conocimiento del modelo sobre la API de Confluence y sus permisos.
+- Automatización de flujos de trabajo en Jira: generar validadores de workflow, post-functions, consumidores de colas y triggers programados, tipos de módulo reforzados específicamente en la ronda 5.
+- Despliegue local en Apple Silicon: servir el adaptador con mlx-lm o Rapid-MLX en un Mac Studio con base Q8, sin depender de GPUs de datacenter, para equipos que trabajan con datos internos de Atlassian.
+- Evaluación de contexto largo en documentación: aprovechar el recall del 100% a 128k tokens para consultar grandes volúmenes de documentación Forge (4.117 secciones usadas como material de lectura en la ronda 3) en una sola ventana.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Base Qwen3.8-27B | Adaptador (ronda T4) |
+| Prueba | Modelo ajustado | Base sin ajustar |
 |---|---|---|
-| Identificadores Atlassian pre-2026-04 / post (thinking on) | 15 % / 23 % | 69 % / 23 % |
-| Identificadores (thinking off, servido) | no disponible | 62 % / 31 % |
-| Manifiestos de Forge válidos (de 25) | 0 | 14 |
-| Apps completas que superan todas las gates (de 25) | 0 | 12 |
-| Bucles genuinos por leg (oficial / t0.6 / greedy / instruct) | 2 / 1 / 3 / 4 | 0 / 0 / 1 / 0 |
-| No terminación por leg | 60 / 48 / 53 / 25 % | 25 / 15 / 28 / 13 % |
-| Needle recall a 4k / 32k / 128k | 100 % / 100 % / 100 % | 100 % / 100 % / 100 % |
-| Aceptación de MTP / speedup (128, 2k, 8k, 32k) | 53 % / 1,55x, 1,53x, 1,23x, 1,22x | 51 % / 1,26x, 1,38x, 1,34x, 1,21x |
+| Sonda de identificadores Atlassian, hechos antes de 2026-04 (thinking on) | 85% | 15% |
+| Sonda de identificadores Atlassian, hechos después de 2026-04 (thinking on) | 15% | 23% |
+| Sonda de identificadores Atlassian, servido con thinking off | 85% / 31% | No disponible |
+| Forge shape tasks: manifiestos que pasan el validador de Atlassian (media de 3 muestras por brief) | 31,3 de 35 | 0 en su mejor modo |
+| Forge shape tasks: apps completas que compilan con tsc contra tipos @forge/* | 30,0 de 35 | 0 |
+| Looping battery: bucles genuinos (40 prompts x 4 patas de muestreo, 2048 tokens) | 0 / 0 / 1 / 0 | 2 / 1 / 3 / 4 |
+| Looping battery: no terminación | 38 / 30 / 35 / 13% | 60 / 48 / 53 / 25% |
+| Needle recall a 4k / 32k / 128k | 100% / 100% / 100% | No disponible |
+| Loop leg a 32k (bucles genuinos, no terminados de 4) | 0 / 4 | 0 / 4 |
+| Loop leg a 128k (bucles genuinos, no terminados de 4) | 0 / 4 | 1 / 4 |
+| Validation loss en el conjunto held-out limpio (130 filas) | 1,011 en el paso 2500 | 1,326 (ronda 5) |
 
-Además, en las pruebas de validación del autor, la pérdida de validación en la mezcla de la ronda 3 bajó de 0,686 en el modelo anterior a 0,596 en la ronda T4. La divergencia KLD entre el modelo fusionado en 8-bit y el base más adaptador fue de 0,0407, con una coincidencia top-1 del 99,43 %. Estos resultados son internos del desarrollador y no están contrastados con benchmarks externos. No se han publicado resultados de benchmarks independientes en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa ~190 MB y se aplica sobre el modelo base cuantizado a 8-bit en formato MLX. No se especifica el tamaño de VRAM del modelo base; el adaptador está pensado para ejecutarse en Apple Silicon mediante MLX.
-- El entrenamiento y la evaluación se realizaron en un Apple Silicon Mac Studio. La cantidad de RAM del equipo no se indica en la información disponible.
-- Para el modelo fusionado Q8, se espera que sea ejecutable en sistemas con memoria unificada suficiente para un modelo de 27B en 8-bit, pero este dato no está confirmado en las especificaciones proporcionadas.
-- Opciones de despliegue: Rapid-MLX (fork de LeanZero), LM Studio MLX engine y mlx-lm. El adaptador se resuelve desde una carpeta local, por lo que debe descargarse antes de su aplicación.
-- Latencia y throughput: el modelo servido con Rapid-MLX alcanzó una aceleración de decodificación de 1,26x a 1,38x con MTP, con 27,9 tokens/s en contexto corto. No se proporcionan más métricas de rendimiento.
+- VRAM estimada: no disponible para el modelo base completo; el adaptador ocupa aproximadamente 1602 MB en disco y se suma a la base Q8 en memoria.
+- El autor entrenó, cuantizó, sirvió y evaluó todo en un único Apple Silicon Mac Studio, lo que indica que el despliegue está pensado para memoria unificada de Apple Silicon, no para GPUs discretas.
+- GPU recomendadas: no disponible; no se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no disponible; el formato MLX está orientado a Apple Silicon.
+- Opciones de despliegue: mlx-lm (resuelve adaptadores solo desde carpeta local, por lo que hay que descargarlo primero) y el fork Rapid-MLX de LeanZero (engine wheel leanzero_engine-0.14.3+lz.29). No se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento Atlassian |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen/Qwen3.8-27B (base) | No confirmado (el nombre sugiere 27B) | No disponible | No especificada | Hugging Face | Identificadores 15 %; 0 manifiestos válidos |
-| Mihai-LeanZero/Qwen3.8-27B-Atlassian-lora (este adaptador) | Adaptador ~190 MB | 128k en pruebas | Apache 2.0 | Hugging Face | Identificadores 69 %; 14/25 manifiestos válidos |
-| Mihai-LeanZero/Qwen3.8-27B-Atlassian-Q8-mlx (modelo fusionado) | No disponible | No disponible | Apache 2.0 | Hugging Face | Mismo rendimiento que el adaptador (fusionado) |
+| Qwen3.8-27B-Atlassian-lora (este) | ~400M de adaptador sobre Qwen3.8-27B | 128k evaluados | Atlassian (Forge, Jira, JSM, Confluence) | Apache 2.0 | Hugging Face, formato MLX |
+| Qwen/Qwen3.8-27B (base) | No disponible en la información | No disponible | General | No disponible en la información | Hugging Face |
+| Qwen3.8-27B-Atlassian-Q8-mlx | Base Qwen3.8-27B + adaptador integrado | 128k evaluados | Atlassian | Apache 2.0 | Hugging Face, MLX Q8 |
+| Qwen3.8-27B-Atlassian-Q8-base-mlx | Base Qwen3.8-27B en Q8 | No disponible | General (base para adaptadores) | Apache 2.0 | Hugging Face, MLX Q8 |
 
-No se han encontrado otros adaptadores LoRA específicos para Atlassian en la información disponible, por lo que la comparativa se limita al modelo base y al modelo fusionado.
+No se dispone de datos de benchmarks de modelos comparables de la misma categoría (adaptadores LoRA especializados en Atlassian) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado únicamente en inglés y con datos centrados en Atlassian. Su rendimiento en otros idiomas o dominios no ha sido evaluado.
-- Los benchmarks son internos del autor y se han medido en una única configuración de hardware (Apple Silicon). Los resultados pueden no replicarse en otros entornos.
-- El adaptador depende del modelo base Qwen/Qwen3.8-27B. Debe aplicarse al modelo base cuantizado en MLX para funcionar. La licencia del modelo base no está especificada en la información proporcionada, por lo que podrían existir restricciones adicionales más allá de la licencia Apache 2.0 del adaptador.
-- El modelo puede presentar alucinaciones, especialmente cuando se utiliza fuera de su dominio de entrenamiento. La model card indica que todavía hay tareas de "shape" que fallan, por lo que se recomienda validar las salidas con herramientas externas como el validador de Atlassian y tsc antes de usarlas en producción.
-- Los datos de entrenamiento incluyen documentación y respuestas de la comunidad de Atlassian, por lo que el modelo puede reproducir errores o sesgos presentes en dichas fuentes.
-- En generaciones largas, aunque se reducen los bucles, todavía se observan casos de no terminación, alcanzando hasta un 28 % en la leg greedy con temperatura 0.6, según las pruebas del autor.
-- El adaptador no incluye el modelo base; es necesario descargar el base por separado y aplicar el adaptador localmente.
+- Solo soporta inglés; no se documenta soporte multilingüe.
+- El conocimiento de hechos posteriores a 2026-04 es débil: la sonda de identificadores cae al 15% frente al 23% del base, es decir, el ajuste puede degradar ligeramente el conocimiento reciente.
+- Riesgo de alucinación en APIs y scopes no cubiertos por el corpus de entrenamiento; las respuestas deben validarse contra el validador y las especificaciones oficiales.
+- El adaptador requiere descarga en carpeta local para mlx-lm; no se resuelve directamente desde el Hub.
+- Dependencia del fork Rapid-MLX para las métricas servidas; el comportamiento con otras pilas de inferencia no está documentado.
+- El experimento DPO colapsó el layout de archivos (2 de 25), lo que indica sensibilidad al método de alineación; la receta final usa anclaje KL.
+- La ronda 4 no se publicó por quedar por debajo del umbral de 20/20 apps completas, lo que sugiere variabilidad entre rondas.
+- Uso comercial permitido por Apache 2.0, pero sin garantías del autor sobre exactitud de las APIs generadas.
+- Repositorio con 0 descargas y 0 likes: sin validación independiente por parte de la comunidad.
+- No se documentan capacidades de tool calling, agentes, visión ni audio, por lo que no deben asumirse en producción.
 
 ## Enlaces
 
-- https://huggingface.co/Mihai-LeanZero/Qwen3.8-27B-Atlassian-lora
-- https://huggingface.co/Mihai-LeanZero/Qwen3.8-27B-Atlassian-Q8-base-mlx
-- https://huggingface.co/Mihai-LeanZero/Qwen3.8-27B-Atlassian-Q8-mlx
-- https://leanzero.net/portfolio/atlassian-models
-- https://leanzero.net/portfolio/cognirunner
-- https://leanzero.net/portfolio/sentinel-vault
-- https://leanzero.net/portfolio/leanzero-management
-- https://leanzero.net/services/atlassian-migrations
-- https://github.com/leanzero-srl/Rapid-MLX
+- Modelo en Hugging Face: https://huggingface.co/Mihai-LeanZero/Qwen3.8-27B-Atlassian-lora
+- Página del autor con el write-up completo: https://leanzero.net/portfolio/atlassian-models
+- LeanZero: https://leanzero.net
+- CogniRunner: https://leanzero.net/portfolio/cognirunner
+- Sentinel Vault: https://leanzero.net/portfolio/sentinel-vault
+- LeanZero Management: https://leanzero.net/portfolio/leanzero-management
+- Servicios de migraciones Atlassian: https://leanzero.net/services/atlassian-migrations
+- Engine wheel de Rapid-MLX: https://downloads.leanzero.net/engine/leanzero_engine-0.14.3%2Blz.29-py3-none-any.whl
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Base Q8 para adaptadores: https://huggingface.co/Mihai-LeanZero/Qwen3.8-27B-Atlassian-Q8-base-mlx
+- Versión integrada Q8: https://huggingface.co/Mihai-LeanZero/Qwen3.8-27B-Atlassian-Q8-mlx

@@ -1,107 +1,105 @@
 # Modusnsus/laya-nli-conflict-v8
 
 ## Resumen
-laya-nli-conflict-v8 es un checkpoint de clasificación de texto (NLI orientado a conflicto de memoria) publicado por el usuario Modusnsus dentro de la familia Laya, un conjunto de modelos de decisión "System 1" no autorregresivos desarrollados por convaiinnovations. El modelo se obtiene por fine-tuning de convaiinnovations/laya-multilingual y resuelve un problema concreto: decidir, con salida tipada, si un par de afirmaciones es compatible o entra en conflicto, incluyendo casos de atributos compatibles sobre el mismo sujeto.
 
-La relevancia de esta ficha es sobre todo documental: el propio autor lo etiqueta como research-archive y not-delivered. Es la ronda 8 de un protocolo de entrenamiento iterativo, falló las puertas de aceptación de su ronda y nunca se entregó como modelo de producción. El head de producción vigente es Modusnsus/laya-nli-memory-conflict (v4). Aun así, el checkpoint se sube para preservar procedencia y servir de respaldo mientras la ronda 11 espera cuota de GPU en Kaggle.
+laya-nli-conflict-v8 es un checkpoint de clasificación de texto (inferencia de lenguaje natural, NLI) desarrollado por el usuario Modusnsus y publicado en Hugging Face. Se trata de un fine-tuning del modelo base convaiinnovations/laya-multilingual, con 321.908.998 parámetros totales y pesos en safetensors de precisión bf16, orientado a la detección de conflictos de memoria entre pares de frases (memory-conflict NLI). El modelo está etiquetado como "system-one" y "typed-decisions", lo que sugiere una arquitectura de decisión tipada de un solo paso, sin cadena de razonamiento explícita.
 
-Técnicamente es un encoder transformer de 321.908.998 parámetros (aproximadamente 0,32 B) con pesos en bf16, encoder declarado jhu-clsp/mmBERT-base en su configuración de agente RL, y una precisión de validación congelada de 0,896 sobre 1.000 pares. No es un modelo generativo: su única tarea es clasificación, por lo que no debe evaluarse como un LLM de propósito general.
+La relevancia de este checkpoint es limitada y de carácter documental: el propio autor lo declara explícitamente como un archivo de investigación (research archive) de la ronda 8 que no superó las puertas de aceptación de su ronda y nunca fue entregado como modelo de producción. El modelo de producción vigente es laya-nli-conflict-v12, publicado el 7 de octubre de 2026, que sustituyó a la versión v4. Este v8 se subió el 2 de octubre de 2026 como respaldo de procedencia mientras la ronda 11 esperaba cuota de GPU en Kaggle.
+
+El checkpoint se entrenó sobre el dataset nyu-mll/multi_nli y se evaluó con métricas de accuracy y ECE (expected calibration error). Su valor práctico es escaso para uso en producción, pero resulta útil como referencia de trazabilidad del proceso de desarrollo de la familia laya-nli-conflict y como ejemplo de calibración y evaluación de modelos de clasificación NLI con protocolos de compuertas estrictas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer de clasificación; encoder declarado jhu-clsp/mmBERT-base en rl_agent_config.json; linaje base convaiinnovations/laya-multilingual (familia System 1 no autorregresiva) |
-| Parametros totales | 321.908.998 (aproximadamente 0,32 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16; no se documentan variantes GGUF, GPTQ, AWQ ni similares) |
-| Idiomas soportados | No disponible. El modelo base de la familia declara enrutamiento multilingüe en más de 100 idiomas, pero la model card de este checkpoint no especifica idiomas |
+| Arquitectura | Transformer encoder (fine-tuning de convaiinnovations/laya-multilingual); encoder de referencia jhu-clsp/mmBERT-base; bf16 |
+| Parametros totales | 321.908.998 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bf16) |
-
-Otros metadatos: pipeline text-classification, librería transformers, tamaño del repositorio 0,7 GB, dataset declarado nyu-mll/multi_nli, métricas declaradas accuracy y ece, acceso a endpoints compatible, 0 descargas y 0 likes en el momento de la consulta. Fechas: creado el 2026-10-01, actualizado el 2026-10-01; la model card indica una subida el 2026-10-02 para procedencia.
+| Formato de pesos | safetensors (model.safetensors, SHA256 bcd1b158…174088) |
 
 ## Arquitectura y entrenamiento
-El checkpoint es un fine-tuning sobre la familia Laya, descrita por sus autores como un motor de decisión System 1 no autorregresivo y multilingüe, con calibración como objetivo explícito. Según el archivo rl_agent_config.json del propio repositorio, el encoder es jhu-clsp/mmBERT-base, con pesos en bf16, un umbral de decisión tau(noul) = 1,1240 y la marca no_rl = true (es decir, en esta ronda no se aplicó RL sobre el checkpoint entregado). La salida es una decisión tipada ("typed-decisions"), en línea con el pipeline de clasificación de texto.
 
-En cuanto a datos, la ronda 8 (2026-09-29) añadió 120 filas al corpus de la ronda 7, manteniendo los bloques previos idénticos byte a byte: 80 filas de pet_attr (40 con la misma forma B2 que pet_name pero literales intercambiados, más 40 pet_benign) y 40 filas de doctor_attr. El entrenamiento se realizó con el kernel de GPU de Kaggle daphnelaurent/laya-nli-conflict-ce v4 sobre el dataset daphnelaurent/nli-conflict-pairs v13. El dataset base declarado en los tags es nyu-mll/multi_nli. No se documentan en la información disponible el número total de tokens de entrenamiento, la composición completa del corpus ni si hubo RLHF o DPO.
+El modelo es un fine-tuning supervisado del checkpoint convaiinnovations/laya-multilingual, con pesos en bf16 y un encoder de referencia jhu-clsp/mmBERT-base según el archivo rl_agent_config.json. La tarea es clasificación de texto NLI orientada a conflictos de memoria: determinar si un par de frases presenta un conflicto de atributos sobre el mismo sujeto. La configuración declara τ(noul) = 1.1240 y no_rl = true, es decir, no se aplicó aprendizaje por refuerzo en esta ronda.
+
+El entrenamiento de la ronda 8 (29 de septiembre de 2026) añadió 120 filas de tipo "same-subject compatible attribute ⇒ false" sobre el corpus de la ronda 7, con los bloques previos conservados byte a byte: 80 filas de pet_attr (40 de pet_name B2 con misma forma y literales intercambiados, más 40 pet_benign) y 40 de doctor_attr. Se ejecutó en el kernel de GPU de Kaggle daphnelaurent/laya-nli-conflict-ce v4 sobre el dataset daphnelaurent/nli-conflict-pairs v13. El resultado principal fue una respuesta dosis-respuesta confirmada en B2: la métrica pasó de 0.8985 a 0.7491 (−15 puntos porcentuales), el único cambio diagnóstico grande, lo que indica que la atribución de mecanismo de la ronda 7 iba en la dirección correcta pero la dosis de +40 ejemplos de misma forma fue insuficiente para cruzar el umbral de 0.5.
 
 ## Capacidades
-- Clasificación de texto con etiquetas tipadas, orientada a la detección de conflicto entre pares de afirmaciones (NLI aplicado a memoria).
-- Detección de conflicto de memoria: distingue contradicciones y compatibilidades entre un hecho almacenado y una afirmación nueva.
-- Tratamiento específico de atributos compatibles sobre el mismo sujeto (la ronda 8 añade filas del tipo "atributo compatible sobre el mismo sujeto implica falso").
-- Calibración de probabilidades como capacidad medida: ECE de validación de 0,0319 sobre 1.000 pares.
-- Mecanismo de abstención conforme (conformal s2) con capture reportado de 42/54 (77,8 %) y tasa de abstención del 35,4 %.
-- Capacidades multilingües: no confirmadas para este checkpoint, aunque el modelo base de la familia las declara.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modalidades de visión o audio. Es un clasificador, no un generador.
+
+- Clasificación de pares de frases para NLI con foco en conflictos de memoria (memory-conflict).
+- Decisión tipada de un solo paso (system-one, typed-decisions), sin razonamiento multi-paso.
+- Detección de conflictos de atributos sobre el mismo sujeto (por ejemplo, atributos de mascotas o de doctores en el corpus de entrenamiento).
+- Calibración de probabilidades medida con ECE (val_ece 0.0319 sobre 1000 pares de validación).
+- Capacidad de abstención conformal: en la validación s2 la tasa de abstención fue del 35,4 %, con una captura de 42/54 (77,8 %).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (los idiomas no están declarados).
+- Capacidades especiales: no dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
-- Detección de contradicciones en memoria de agentes conversacionales: dado un hecho persistido y una nueva afirmación del usuario, el clasificador decide si hay conflicto antes de escribir en el almacén de memoria, evitando estados inconsistentes en asistentes de larga duración.
-- Guardarraíl de pipelines RAG: comprobar si el contexto recuperado contradice la respuesta candidata generada por un LLM, y activar una ruta de revisión o abstención cuando la confianza calibrada cae por debajo del umbral.
-- Curación y etiquetado de datasets de NLI: uso como preanotador para filtrar pares contradictorios o compatibles antes de la revisión humana, aprovechando su ECE bajo (0,0319) para priorizar la cola de baja confianza.
-- Verificación de consistencia en bases de conocimiento: auditar tablas de atributos de entidades (por ejemplo, atributos de mascotas o de profesionales) para detectar filas donde dos atributos del mismo sujeto deberían coexistir y el sistema las marca como conflicto.
-- Investigación en calibración y abstención selectiva: el checkpoint incluye un volcado de probabilidades de validación congelada (val_probs.json), útil como material de reproducción para estudiar curvas de calibración y protocolos conformales.
-- Referencia de ablación para protocolos de entrenamiento por rondas: sirve para comparar el efecto de dosis de datos (la "dose-response" B2 pasó de 0,8985 a 0,7491) frente a los checkpoints posteriores de la misma familia.
-- Filtrado de conflictos en anotación multilingüe: potencialmente aplicable a corpus en varios idiomas si se valida el comportamiento del checkpoint, aunque los idiomas soportados no están documentados.
 
-Advertencia de uso: al tratarse de un archivo de investigación que no superó sus puertas de aceptación, estos casos describen el uso previsto de la familia, no un uso recomendado de este checkpoint concreto en producción.
+- Trazabilidad de investigación: conservar el checkpoint como referencia de procedencia de la ronda 8 de la familia laya-nli-conflict, útil para auditar la evolución de las compuertas de aceptación entre versiones.
+- Estudio de calibración: emplear el volcado de probabilidades val_probs.json y la métrica val_ece 0.0319 para analizar técnicas de calibración en clasificadores NLI de tamaño medio.
+- Análisis de abstención conformal: reproducir el protocolo de abstención con la tasa del 35,4 % para estudiar el equilibrio entre cobertura y precisión en sistemas de decisión tipada.
+- Evaluación de dosis-respuesta en datos sintéticos: usar el experimento B2 (0.8985 → 0.7491) como caso de estudio de cómo pequeños incrementos de datos de misma forma afectan al rendimiento.
+- Docencia y experimentación: servir como punto de partida para fine-tunings educativos sobre NLI con el dataset nyu-mll/multi_nli y presupuesto de GPU reducido (entrenamiento en Kaggle).
+- Referencia negativa en pipelines de selección de modelos: comparar candidatos frente a este checkpoint fallido para validar que un modelo nuevo supera las puertas que v8 no superó.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos numéricos son métricas internas de validación congelada del propio autor:
 
-| Metrica | Valor | Nota |
+| Metrica | Valor | Estado |
 |---|---|---|
-| Exactitud en validación principal (1000 pares) | 0,896 | Pasa; 104 errores |
-| ECE en validación (metrics.json) | 0,0319 | n_val = 1000 |
-| Respuesta a dosis B2 | 0,8985 → 0,7491 | Caída de 15 puntos porcentuales; único cambio diagnóstico grande |
-| val_soft | 7 fallos | No pasa; filas holdout de grado/barbería que cambian entre ejecuciones |
-| polaridad val_soft | +6 | No pasa |
-| Abstención conformal s2 | 35,4 % | No pasa; 0,4 pp por encima del límite del 35 % |
-| Capture conformal s2 | 42/54 = 77,8 % | Reportado como sólido |
-| no_rl | true | Sin RL aplicado en este checkpoint |
+| val_accuracy (main val, 1000 pares) | 0.896 | pasa (err 104) |
+| val_ece (main val, 1000 pares) | 0.0319 | no disponible como compuerta |
+| val_soft | 7 | falla (filas holdout degree/barber que cambian entre ejecuciones) |
+| polarity val_soft | +6 | falla |
+| conformal s2 abstain | 35,4 % | falla (0,4 pp por encima del límite del 35 %) |
+| conformal s2 capture | 42/54 = 77,8 % | fuerte |
+| B2 dose-response | 0.8985 → 0.7491 | confirmado (−15 pp) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: en bf16 los pesos ocupan en torno a 0,64 GB; con overhead de activaciones y runtime, menos de 1,5 GB en la práctica. El repositorio completo pesa 0,7 GB.
-- GPU recomendadas: cualquier GPU moderna sirve; no requiere A100 ni H100. Una RTX 3060, RTX 4090 o incluso una GPU integrada con suficiente memoria compartida pueden ejecutarlo.
-- Cabe en GPU de consumo: sí, con holgura, en cualquier tarjeta con 2 GB o más de VRAM.
-- Opciones de despliegue: Transformers con el pipeline text-classification (librería declarada en la model card). El tag endpoints_compatible indica compatibilidad con endpoints de Hugging Face. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; son runtimes orientados a generación y este modelo es un clasificador.
-- Latencia y throughput: no disponibles para este checkpoint. La web de la familia Laya anuncia un motor de decisión sub-35 ms / 33 ms, pero esa cifra corresponde a la familia comercial y no está verificada para este checkpoint archivado.
-- Entrenamiento: la ronda 8 se ejecutó en un kernel de GPU de Kaggle (daphnelaurent/laya-nli-conflict-ce v4), con el registro de rondas pendiente de cuota de GPU para la ronda 11.
+
+- VRAM estimada para inferencia: con 321,9 M de parámetros en bf16, el peso ocupa aproximadamente 0,64 GB; la VRAM total con activaciones y overhead de runtime se estima en torno a 1-2 GB, aunque no se dispone de una cifra oficial.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM debería bastar; el entrenamiento se realizó en kernels de Kaggle, lo que sugiere GPUs tipo T4 o P100.
+- Cabe en GPU consumer: sí, previsiblemente en GTX 1650, RTX 3050, RTX 4060 y superiores.
+- Opciones de despliegue: transformers (librería declarada), con posibilidad de exportación a ONNX o GGUF no documentada; vLLM, llama.cpp, Ollama y TGI no están confirmados para este checkpoint.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Rendimiento | Licencia | Estado |
-|---|---|---|---|---|---|---|
-| Modusnsus/laya-nli-conflict-v8 (este) | 321,9 M | Clasificación NLI / conflicto de memoria | No disponible | Val 0,896, ECE 0,0319 (métricas internas) | apache-2.0 | Archivo de investigación, no entregado |
-| Modusnsus/laya-nli-memory-conflict | 0,3 B (según la web de búsqueda) | Clasificación de texto | No disponible | No disponible | No disponible | Head de producción vigente de la familia (v4) |
-| convaiinnovations/laya-multilingual | No disponible | Motor de decisión System 1 (familia base) | No disponible | No disponible | No disponible | Modelo base del linaje |
-| jhu-clsp/mmBERT-base | No disponible en la información proporcionada | Encoder multilingüe | No disponible | No disponible | No disponible | Encoder declarado en la configuración del agente |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| laya-nli-conflict-v8 | 321,9 M | no disponible | apache-2.0 | archivo de investigación, no entregado |
+| slow-stack/laya-nli-conflict-v12 | no disponible | no disponible | no disponible | modelo de producción vigente (7-10-2026) |
+| convaiinnovations/laya-multilingual | no disponible | no disponible | no disponible | modelo base del que deriva v8 |
 
-No se dispone de datos verificados de benchmarks comparables (por ejemplo, modelos NLI multilingües de tamaño similar) en la información proporcionada; cualquier comparación de rendimiento entre familias queda fuera del alcance de esta ficha.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Modelo no entregado ni validado para producción. La propia model card declara que falló las puertas de aceptación de su ronda y que nunca se distribuyó; no debe desplegarse como componente crítico.
-- Sesgos conocidos: no documentados explícitamente. El corpus incluye bloques temáticos concretos (atributos de mascotas, de profesionales, filas de grado y barbería), lo que puede inducir un sesgo de dominio hacia esos patrones.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea. La validación principal reporta 104 errores sobre 1.000 pares (0,896 de exactitud) y hay filas holdout que cambian de predicción entre ejecuciones.
-- Inestabilidad entre ejecuciones: la ronda 8 reporta 7 fallos en val_soft atribuidos a varianza de entrenamiento, no a regresión de atributos.
-- Limitaciones de calibración y abstención: la abstención conformal s2 se sitúa en el 35,4 %, 0,4 puntos por encima del límite fijado (35 %), por lo que el checkpoint no cumple su propio criterio de aceptación en ese eje. La polaridad val_soft tampoco pasa (+6).
-- Idiomas: no disponibles. El fine-tune se apoya en un dataset en inglés (nyu-mll/multi_nli) aunque el linaje base sea multilingüe; el comportamiento fuera del inglés no está verificado.
-- Contexto: la longitud de contexto no está documentada, lo que impide garantizar el tratamiento de entradas largas.
-- Licencia: apache-2.0 permite uso comercial y modificación con atribución, pero la licencia no exime de los riesgos técnicos anteriores.
-- Procedencia y reproducibilidad: el weights se publica con SHA256 parcial (bcd1b158…174088) y el hash completo remite a un manifiesto en GitHub. El directorio checkpoint_latest no se subió intencionadamente, por lo que no se puede continuar el entrenamiento desde el artefacto publicado.
+
+- El autor declara explícitamente que este checkpoint no es un modelo entregado: falló las compuertas de aceptación de su ronda y no debe usarse en producción.
+- El modelo de producción vigente es slow-stack/laya-nli-conflict-v12; usar v8 en su lugar supone emplear una versión obsoleta y no validada.
+- La compuerta val_soft falló por filas holdout de degree/barber que cambian entre ejecuciones (varianza de entrenamiento), lo que indica inestabilidad en ciertos subconjuntos.
+- La compuerta de polaridad val_soft falló con +6.
+- La abstención conformal s2 quedó en 35,4 %, 0,4 puntos por encima del límite del 35 %, por lo que no cumple el criterio de aceptación.
+- La respuesta dosis-respuesta B2 no cruzó el umbral de 0,5, lo que sugiere que el mecanismo atribuido no está plenamente corregido.
+- Riesgo de alucinación: no aplica en sentido generativo por ser un clasificador, pero sí existe riesgo de clasificaciones erróneas en pares fuera de la distribución del corpus de entrenamiento.
+- Sesgos conocidos: no disponibles; el corpus se limita a dominios concretos (mascotas y doctores) y a nyu-mll/multi_nli.
+- Idiomas soportados no declarados: no se puede asumir cobertura multilingüe pese al nombre del modelo base.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el estado de archivo de investigación desaconseja cualquier despliegue en producción.
+- El archivo checkpoint_latest/ no se subió intencionadamente, por lo que no existe un checkpoint intermedio de recuperación.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Modusnsus/laya-nli-conflict-v8
-- Head de producción de la familia (v4): https://huggingface.co/Modusnsus/laya-nli-memory-conflict
-- Modelo base del linaje: https://huggingface.co/convaiinnovations/laya-multilingual
-- Perfil del autor en Hugging Face: https://huggingface.co/Modusnsus/activity/all
-- Repositorio GitHub del proyecto: https://github.com/modusensus/laya
-- Registro de la ronda 8 y tabla de puertas de aceptación: https://github.com/modusensus/laya/blob/main/kaggle_eval/HANDOFF_NLI_V8.md
-- Manifiesto de hashes SHA256: https://github.com/modusensus/laya/blob/main/kaggle_eval/archive_sha256_manifest.txt
-- Playground y benchmark de Laya (terceros): https://github.com/wdobry/laya-playground
-- Web de la familia Laya (System 1 Decision Engine): https://laya.convaiinnovations.com/
-- Ficha de terceros de laya-nli-memory-conflict: https://free2aitools.com/model/modusnsus/laya-nli-memory-conflict
-- Kernel de entrenamiento en Kaggle: daphnelaurent/laya-nli-conflict-ce v4
-- Dataset de entrenamiento en Kaggle: daphnelaurent/nli-conflict-pairs v13
-- Dataset base declarado: nyu-mll/multi_nli
+
+- Hugging Face: https://huggingface.co/Modusnsus/laya-nli-conflict-v8
+- Modelo de producción vigente: https://huggingface.co/slow-stack/laya-nli-conflict-v12
+- Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
+- Manifiesto SHA256: https://github.com/modusensus/laya/blob/main/kaggle_eval/archive_sha256_manifest.txt
+- Registro de ronda y tabla de compuertas: https://github.com/modusensus/laya/blob/main/kaggle_eval/HANDOFF_NLI_V8.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/daphnelaurent/nli-conflict-pairs
+- Dataset de evaluación: https://huggingface.co/datasets/nyu-mll/multi_nli

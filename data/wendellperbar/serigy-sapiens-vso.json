@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "wendellperbar (Wendell Barreto) - Hugging Face",
-      "url": "https://huggingface.co/wendellperbar",
-      "snippet": "End-to-end development and optimization of AI systems in production"
-    },
-    {
-      "title": "serigy · PyPI",
-      "url": "https://pypi.org/project/serigy/",
-      "snippet": "Serigy Classificador local de fake news em PT-BR. Carrega pesos do Hub e faz predict. Também expõe primitivos System One: Escolha, Indice, Verdadeiro, Prioridade."
-    }
-  ]
+  "sources": []
 }

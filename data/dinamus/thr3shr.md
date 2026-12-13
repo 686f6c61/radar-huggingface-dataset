@@ -2,76 +2,92 @@
 
 ## Resumen
 
-THR3SHR es un proyecto de software completo, desarrollado por Dinamus, que implementa un flujo de trabajo local de etiquetado y organización de archivos multimedia (imágenes, GIF y vídeo) mediante modelos de visión por computadora especializados en contenido anime. No se trata de un modelo de IA entrenado desde cero, sino de una aplicación cliente-servidor que integra modelos de etiquetado existentes (ML-Danbooru y WD14 taggers) a través de la librería `dghs-imgutils` y los expone mediante una API FastAPI y una interfaz web React.
+THR3SHR es un proyecto publicado en Hugging Face por el usuario Dinamus que, mas que un modelo de aprendizaje automatico en sentido estricto, constituye una aplicacion completa de etiquetado y clasificacion de imagenes orientada al dominio anime. El repositorio combina un backend FastAPI, una interfaz React empaquetada como aplicacion de escritorio y un conjunto de pesos ONNX de terceros (ML-Danbooru y los taggers WD14) que se descargan desde el Hub en el primer uso. El objetivo es procesar volcados masivos de medios (imagenes, GIF y video) y clasificarlos en carpetas de destino mediante etiquetado automatico, revision humana y migracion de ficheros.
 
-El proyecto resuelve el problema de clasificar y migrar grandes volúmenes de imágenes anime sin clasificar hacia carpetas de destino organizadas por etiquetas. Su relevancia actual radica en que combina inferencia ONNX con aceleración CUDA opcional, un sistema de revisión humana con umbrales de confianza configurables y soporte experimental para procesar GIF y vídeo, todo bajo licencia MIT. La arquitectura se compone de un backend en Python que gestiona la inferencia y la migración de archivos, y un frontend SPA que permite configurar, supervisar y revisar los resultados.
+La relevancia del proyecto radica en su enfoque de flujo de trabajo completo: no se limita a inferencia, sino que anade gestion de vocabulario de etiquetas (`tags.csv`), umbrales de confianza configurables, una cola de revision con vistas de lista y rejilla, y trazabilidad por ejecucion (cada run almacena el `tagger_model` utilizado). La licencia del software es MIT, mientras que los materiales creativos y la documentacion curada quedan bajo CC BY 4.0.
+
+No se dispone de informacion sobre arquitectura propia, numero de parametros ni longitud de contexto, ya que el modelo no entrena pesos nuevos: la inferencia se delega en los taggers de terceros (SwinV2_v3, EVA02_Large y ML-Danbooru), ejecutados mediante `dghs-imgutils` y ONNX Runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo unico; integra ML-Danbooru ONNX y WD14 taggers (SwinV2_v3, EVA02_Large) via dghs-imgutils |
-| Parametros totales | No disponible (depende del tagger subyacente seleccionado) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | ONNX (pesos descargados en el cache de Hugging Face Hub; cuantizacion no especificada) |
-| Idiomas soportados | No disponible (vocabulario de etiquetas en `tags.csv`, idioma no especificado) |
-| Licencia | MIT (software); CC BY 4.0 para materiales creativos y documentacion |
-| Formato de pesos | ONNX (via dghs-imgutils, descargados desde Hugging Face Hub) |
+| Arquitectura | No disponible (orquesta taggers ONNX de terceros: WD14 SwinV2_v3, WD14 EVA02_Large, ML-Danbooru) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (tarea de vision, no de texto) |
+| Tipos de cuantizacion | No disponible (pesos ONNX distribuidos por los repositorios de origen) |
+| Idiomas soportados | No disponible (etiquetas en ingles propias del vocabulario Danbooru) |
+| Licencia | MIT (software); CC BY 4.0 para materiales creativos y documentacion curada |
+| Formato de pesos | ONNX (no incluidos en el arbol git; se descargan al cache del Hub en el primer uso) |
 
 ## Arquitectura y entrenamiento
 
-THR3SHR no es un modelo entrenado por el autor, sino un sistema de orquestacion que utiliza modelos de etiquetado preentrenados de terceros. La inferencia se realiza mediante ONNX Runtime, con soporte opcional para CUDA mediante los wheels `onnxruntime-gpu[cuda,cudnn]==1.26.0`. El backend expone tres opciones de tagger: WD14 SwinV2_v3 (por defecto), WD14 EVA02_Large (mas grande y lento) y ML-Danbooru (con tamaño de entrada de 448 píxeles). El sistema de clasificacion aplica reglas de asignacion basadas en umbrales de confianza configurados por el usuario: si la mejor puntuacion de una etiqueta seleccionada cae por debajo de un "noise floor" (`max(0.15, confidence_threshold * 0.5)`), se descarta como etiqueta primaria y se mantiene como sugerencia secundaria. El repositorio no almacena los pesos ONNX en el arbol de git por su tamano; se descargan al primer uso desde el cache de Hugging Face Hub.
+El repositorio no contiene un modelo entrenado por el autor. La inferencia se apoya en `dghs-imgutils`, que expone tres backends de etiquetado seleccionables desde la configuracion: `wd_swinv2_v3` (valor por defecto y linea base de precision recomendada), `wd_eva02_large` (tagger WD mas grande y lento) y `ml_danbooru` (ruta original de ML-Danbooru, invocada con `threshold=0.0` y `size=448`). Los pesos ONNX se descargan desde Hugging Face Hub y se ejecutan mediante ONNX Runtime, con sesion serializada bajo un lock y un limite por defecto de dos workers de inferencia.
+
+La capa de aplicacion anade logica de clasificacion propia: se puntua el vocabulario completo, pero la asignacion de carpeta solo considera las etiquetas seleccionadas por el usuario que mapean a `tags.csv`. Se aplica un suelo de ruido `max(0.15, confidence_threshold * 0.5)` y un umbral de confianza por defecto de 0.6; por debajo del suelo no se propone etiqueta primaria y por debajo del umbral la sugerencia pasa a secundaria. El payload de revision incluye siempre el top-5 global de etiquetas para diagnosticar asignaciones erroneas. No se documentan datos de entrenamiento, numero de tokens ni procesos de RLHF o DPO, al no tratarse de un modelo generativo.
 
 ## Capacidades
 
-- Clasificacion de imagenes anime en un vocabulario amplio de etiquetas (definido en `tags.csv`).
-- Etiquetado de GIF y video mediante muestreo multi-frame con filtrado de calidad y pooling de presencia (requiere al menos 2 frames corroborantes, presupuesto de etiquetado de hasta 48 frames, rechazo de frames negros o en blanco).
-- Generacion de etiquetas primarias y secundarias por imagen, junto con un top-5 global de etiquetas para diagnostico de errores.
-- Soporte de migracion de archivos (copiar o mover) entre carpetas de origen y destino.
-- Inferencia en CPU o GPU (CUDA) con verificacion de disponibilidad real del proveedor (`CUDAExecutionProvider`).
-- Configuracion de umbrales de confianza, numero de workers de inferencia y modo batch/single.
-- Persistencia de configuracion en SQLite, incluyendo el modelo de tagger seleccionado para trazabilidad de resultados.
-- Interfaz web con modo offline que simula el backend si no esta disponible.
+- Clasificacion y etiquetado de imagenes en el dominio anime mediante taggers WD14 y ML-Danbooru.
+- Etiquetado de GIF y video como parte del flujo de volcado de medios.
+- Deteccion de estilo y discriminacion entre imagenes reales y anime (benchmarks de style detector y real-life vs anime).
+- Filtro de contenido SFW y modo de obras doujin.
+- Revision humana asistida: aprobacion, rechazo, marcado como revisado y edicion de etiqueta final.
+- Migracion de ficheros a carpetas de destino en modo copia o movimiento.
+- Busqueda y filtrado por ruta y por etiqueta en la cola de revision.
+- Interfaz con barra de salto Ctrl+K, dock de ejecucion en vivo con progreso y ETA, y multiples paletas de color.
+- Soporte de app de escritorio y diseno responsive con barra de pestanas inferior en movil.
+- No soporta generacion de texto, razonamiento, codigo, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Organizacion de bibliotecas de imagenes anime: el flujo completo de escaneo, etiquetado, revision y migracion permite clasificar miles de imagenes sin clasificar en carpetas tematicas, reduciendo el trabajo manual de organizacion.
-- Moderacion de contenido visual en comunidades de fans: los umbrales de confianza y el sistema de revision con top-5 global ayudan a detectar etiquetas erroneas o imagenes ambiguas antes de que se muevan a carpetas publicas.
-- Preparacion de datasets de entrenamiento: el etiquetado automatico con revisión humana puede acelerar la creacion de conjuntos de datos etiquetados para entrenar modelos de vision especializados en anime.
-- Archivado personal de GIF y clips de video: la funcionalidad experimental de muestreo multi-frame permite etiquetar contenido animado con un presupuesto de frames, aunque con calidad filtrada.
-- Integración en pipelines de procesamiento de medios: al ser una API FastAPI, puede conectarse a otros sistemas (scripts, CRON, etc.) para automatizar el flujo de clasificacion sin interfaz grafica.
-- Auditoria de contenido en repositorios de imagenes: la trazabilidad de cada run (que guarda el `tagger_model` y las etiquetas) permite auditar decisiones de clasificacion para cumplir requisitos de gobernanza.
+- Curacion de bibliotecas anime personales: el flujo escanea un volcado de imagenes, asigna etiquetas con WD14 SwinV2_v3 y propone carpetas de destino segun las etiquetas seleccionadas, reduciendo el trabajo manual de organizacion.
+- Limpieza de datasets para entrenamiento: permite separar imagenes reales de anime y filtrar contenido no deseado antes de incorporar material a un pipeline de entrenamiento, con trazabilidad del tagger usado por ejecucion.
+- Archivado de capturas y GIF: el soporte de video y GIF permite etiquetar y mover clips a carpetas tematicas, algo que los taggers de imagen estaticos no cubren por si solos.
+- Control de calidad con revision por lotes: la vista dividida con atajos J/K, A, R y V y la barra fija de aprobacion/rechazo en lote permiten revisar cientos de elementos con intervencion minima.
+- Diagnostico de errores de clasificacion: el panel de depuracion del clasificador con benchmarks de recall, falsos positivos, detector de estilo y SFW permite ajustar umbrales antes de lanzar ejecuciones grandes.
+- Despliegue local en estacion de trabajo: el backend FastAPI en el puerto 8000 con comprobacion de salud en `/health` y la opcion `force_cpu_inference` permiten ejecutarlo sin GPU dedicada.
+- Integracion en herramientas internas: al exponer una API HTTP, el backend puede invocarse desde scripts de automatizacion que necesiten etiquetar lotes y consultar el estado de una ejecucion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El proyecto no reporta metricas de precision, recall o velocidad de inferencia para los modelos de tagger integrados. El rendimiento depende del modelo de fondo seleccionado (SwinV2_v3, EVA02_Large o ML-Danbooru) y del hardware disponible, pero no se proporcionan datos cuantitativos.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card menciona la existencia de benchmarks internos de recall de etiquetas, falsos positivos, detector de estilo, real-life vs anime y SFW, accesibles desde la pagina de depuracion del clasificador, pero no se proporcionan valores concretos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del tagger de fondo y del tamano de imagen (ML-Danbooru usa 448x448, WD14 usa resoluciones variables).
-- GPU recomendadas: cualquier GPU compatible con CUDA y cuDNN para ONNX Runtime; el proyecto recomienda verificar `cuda_usable: true` en `/health/providers` antes de confiar en la aceleracion.
-- Compatibilidad con GPU de consumo: sí, en principio cualquier GPU NVIDIA con soporte CUDA deberia funcionar, aunque no se especifican minimos de VRAM.
-- Opciones de despliegue: backend FastAPI (uvicorn) + frontend React (npm run dev); la inferencia se puede forzar en CPU con `FORCE_CPU_INFERENCE=true`.
-- Latencia y throughput: no disponibles; el proyecto recomienda mantener `MAX_INFERENCE_WORKERS=2` porque la sesion de ONNX Runtime esta serializada bajo un lock.
+- VRAM estimada: no disponible. Los pesos ONNX de los taggers WD14 y ML-Danbooru no se especifican en la informacion proporcionada.
+- GPU recomendadas: no disponibles. La aplicacion soporta ejecucion en GPU via ONNX Runtime y permite forzar CPU con `force_cpu_inference`.
+- Cabe en GPU de consumo: previsiblemente si, dado que los taggers WD14 son modelos de vision de tamano moderado, pero no se confirma con datos de la model card.
+- Opciones de despliegue: backend FastAPI con Uvicorn (`uvicorn app.main:app --host 127.0.0.1 --port 8000`), interfaz React servida como SPA y empaquetado como aplicacion de escritorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de carga.
+- Latencia y throughput: no disponibles. La configuracion recomienda mantener `max_inference_workers` bajo (por defecto 2) porque la sesion de ONNX Runtime se serializa bajo un lock.
 
 ## Comparativa con modelos similares
 
-No disponible. THR3SHR no es un modelo de clasificacion en si, sino un sistema que integra modelos de terceros (ML-Danbooru, WD14). No se puede comparar directamente con modelos de clasificacion de imagenes genericos como ResNet o ViT, ni con otros sistemas de etiquetado de anime, ya que no se han publicado metricas comparativas en la informacion proporcionada.
+| Proyecto | Tipo | Modelos incluidos | Interfaz | Licencia | Estado |
+|---|---|---|---|---|---|
+| THR3SHR | Aplicacion de etiquetado y migracion | WD14 SwinV2_v3, WD14 EVA02_Large, ML-Danbooru | FastAPI + React + escritorio | MIT (software), CC BY 4.0 (materiales) | Publico en Hugging Face |
+| dghs-imgutils | Libreria de inferencia | WD14 y ML-Danbooru | API Python | No disponible | Dependencia de THR3SHR |
+| WD14 taggers (SmilingWolf) | Modelos de etiquetado | Variantes SwinV2, EVA02, ViT | Pesos ONNX y scripts | No disponible | Repositorios de origen de los pesos |
+| ML-Danbooru | Modelo de etiquetado | Modelo propio | Pesos ONNX | No disponible | Repositorio de origen |
+
+La comparativa se limita a las dependencias y origenes citados en la model card; no se dispone de datos de rendimiento comparativo entre ellos.
 
 ## Limitaciones y advertencias
 
-- El proyecto no incluye los pesos de los modelos ONNX en el repositorio; se descargan desde Hugging Face Hub en el primer uso, lo que requiere conexion a internet y puede fallar si el cache no esta disponible.
-- La inferencia ONNX Runtime puede listar CUDA como proveedor pero caer en CPU en el primer Conv si las dependencias de cuDNN no estan correctamente instaladas; se requiere verificacion explicita via `/health/providers`.
-- El modo experimental de etiquetado de GIF/video tiene requisitos estrictos (al menos 2 frames corroborantes, presupuesto de 48 frames, rechazo de frames negros) y puede dejar muchos archivos sin etiquetar si no cumplen el filtro de calidad.
-- Los umbrales de confianza (`confidence_threshold`, `wd_general_threshold`) son configurables pero el ruido puede hacer que etiquetas validas se degraden a sugerencias secundarias si se configura un threshold demasiado alto.
-- El software es de codigo abierto bajo MIT, pero los modelos de terceros integrados (ML-Danbooru, WD14) tienen sus propias licencias que deben consultarse en `ATTRIBUTION.md` para uso comercial.
-- No se especifican limitaciones de idioma ni sesgos del vocabulario de etiquetas; el sistema depende del contenido de `tags.csv` y del comportamiento de los taggers de fondo.
+- El repositorio no incluye pesos propios: depende de la descarga de modelos de terceros desde el Hub, con el riesgo de cambios o retirada de esos repositorios.
+- El vocabulario de etiquetas esta en ingles y orientado a Danbooru; la cobertura fuera del dominio anime es limitada.
+- Los umbrales por defecto (confianza 0.6, suelo de ruido 0.15, umbral general WD 0.35) pueden producir asignaciones erroneas en dominios alejados del entrenamiento de los taggers.
+- La sesion de ONNX Runtime se serializa bajo un lock, lo que limita el paralelismo real y puede aumentar la latencia con muchos workers.
+- Riesgo de falsos positivos y de ruido en etiquetas poco frecuentes; la model card recomienda revisar el top-5 global para diagnosticar fallos.
+- La licencia MIT cubre el software, pero los pesos de terceros pueden tener condiciones distintas; no se detallan en la informacion disponible.
+- No se especifican sesgos conocidos ni evaluaciones de robustez fuera del dominio anime.
+- El proyecto esta en version 1.0.0 y su madurez en produccion no esta documentada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Dinamus/thr3shr
-- Perfil del autor: https://huggingface.co/Dinamus/models
-- PromptHero (modelo Dinamus v3, no relacionado): https://prompthero.com/ai-models/dinamus-2171758-download/dinamus-v3
-- Civitai (modelo Dinamus v3, no relacionado): https://civitai.com/models/2171758/dinamus?modelVersionId=2795535
-- CivArchive (archivo de Civitai): https://civarchive.com/models/2171758?modelVersionId=2795535
+- Repositorio en Hugging Face: https://huggingface.co/Dinamus/thr3shr
+- Dependencia de inferencia `dghs-imgutils`: https://github.com/deepghs/imgutils
+- Taggers WD14 de SmilingWolf: https://huggingface.co/SmilingWolf
+- ML-Danbooru: https://huggingface.co/DeepGHS
+- Ficheros de referencia en el repositorio: `CHANGELOG.md`, `LICENSE`, `CREATIVE_COMMONS.md`, `ATTRIBUTION.md`, `tags.csv`

@@ -2,168 +2,92 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, `snowfluke/ppu-paddle-ocr-models`, es un conjunto de modelos ONNX para tareas de OCR (detección y reconocimiento de texto) y análisis de documentos, preparados para la librería TypeScript `ppu-paddle-ocr`. El paquete incluye modelos de detección de texto, reconocimiento de caracteres, análisis de layout, corrección de orientación y reconocimiento de tablas, todos convertidos desde los modelos oficiales de PaddleOCR (versiones PP-OCRv3 a PP-OCRv6). La ventaja principal es que estos modelos se distribuyen en formato ONNX y ONNX Runtime FlatBuffers (`.ort`), lo que permite ejecutar OCR en entornos JavaScript, navegador o servidores sin depender del framework PaddlePaddle original.
+`ppu-paddle-ocr-models` es un repositorio de modelos ONNX que empaqueta la familia completa PP-OCR de PaddleOCR (versiones v3, v4, v5 y la recién incorporada v6), junto con modelos auxiliares de análisis de layout documental, corrección de orientación, rectificación de documentos deformados, reconocimiento de tablas y reconocimiento de fórmulas matemáticas. No es un modelo generativo único, sino una colección de artefactos de inferencia pensados para ser consumidos por la librería `ppu-paddle-ocr`, un cliente TypeScript/JavaScript que resuelve las rutas de estos modelos en tiempo de ejecución.
 
-El repositorio es mantenido por el usuario `snowfluke` (asociado a la organización PT-Perkasa-Pilar-Utama) y se actualiza con la familia PP-OCRv6, que incluye variantes `tiny`, `small` y `medium`. Aunque no se especifican los parámetros exactos de cada red, los modelos `tiny` ocupan alrededor de 6 MB, lo que los hace adecuados para despliegues ligeros. El repositorio completo tiene un tamaño de 1,7 GB y contiene decenas de archivos, incluyendo diccionarios para múltiples idiomas. Su licencia Apache 2.0 permite uso comercial y modificación, lo que facilita su integración en proyectos de código abierto y privados.
+El problema que resuelve es la distribución fiable de los pesos de OCR: los modelos originales viven en la infraestructura de PaddleOCR y en repositorios Git LFS con presupuestos de ancho de banda que pueden agotarse y cortar descargas. Este repositorio actúa como espejo en Hugging Face con CDN, sirviendo pesos y diccionarios desde una única base de URL, y añade variantes pre-serializadas en el formato FlatBuffers nativo de ONNX Runtime (`.ort`) que reducen el tiempo de creación de sesión de unos 24 ms a unos 7 ms en un Apple M1, con salida idéntica byte a byte.
 
-## Especificaciones técnicas
+La relevancia actual viene de la incorporación de PP-OCRv6 (variantes tiny, small y medium para detección y reconocimiento), que renueva la línea de modelos ligeros de PaddleOCR, y de la cobertura multilingüe por scripts (árabe, cirílico, devanagari, griego, eslavo, japonés, coreano, latino, tamil, telugu, tailandés) además de modelos específicos para inglés. El repositorio ocupa 2,9 GB y está publicado bajo licencia Apache 2.0, salvo el modelo de fórmulas que arrastra su propia licencia.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelos de PaddleOCR: redes neuronales convolucionales y transformadores para detección y reconocimiento de texto) |
-| Parametros totales | No disponible (varía según el modelo; los modelos `tiny` ocupan ~6 MB en peso) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No aplica (modelos de OCR, no generativos) |
-| Tipos de cuantizacion | Se incluye una versión int8 para el modelo de reconocimiento en inglés (`en_PP-OCRv5_mobile_rec_infer_int8.onnx`) |
-| Idiomas soportados | Múltiples: árabe, cirílico, devanagari, griego, inglés, eslavo, japonés, coreano, latín, tamil, telugu, tailandés, y chino (diccionarios en el repositorio) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`.onnx`) y ONNX Runtime FlatBuffers (`.ort`) |
+| Arquitectura | CNN para detección (DB, familia PP-OCR) y CNN + cabeza CTC para reconocimiento; transformers encoder-decoder para el modelo de fórmulas (pix2text-mfr); CNNs específicas para layout (PP-DocLayoutV2/V3/V4) y corrección (PP-LCNet, UVDoc, ArbDR) |
+| Parametros totales | no disponible (repositorio con múltiples modelos; no se publica el recuento por variante) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelos de visión, sin ventana de contexto textual; la entrada es imagen) |
+| Tipos de cuantizacion | ONNX en FP32 por defecto; variantes INT8 disponibles para `en_PP-OCRv5_mobile_rec_infer` (`_int8.onnx`) y para el modelo de fórmulas (`pix2text-mfr-int8`) |
+| Idiomas soportados | Multilingüe por scripts: árabe, cirílico, devanagari, griego, eslavo, japonés, coreano, latino, tamil, telugu, tailandés, hebreo (carpeta presente), inglés; el modelo base PP-OCRv5/v6 cubre chino e inglés |
+| Licencia | Apache 2.0 (el modelo de fórmulas tiene licencia propia, ver `LICENSE-pix2text-mfr`) |
+| Formato de pesos | ONNX (`.onnx`) y ONNX Runtime FlatBuffers (`.ort`); diccionarios en `.txt`; tokenizer en `.json` para el modelo de fórmulas |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre el entrenamiento de estos modelos. Según el README, los archivos provienen de los modelos oficiales de PaddleOCR (https://www.paddleocr.ai/main/en/index.html) y se han convertido a formato ONNX para su uso con ONNX Runtime. Los archivos `.ort` son los mismos modelos pre-serializados en el formato FlatBuffers nativo de ONNX Runtime, lo que reduce el tiempo de creación de sesión de ~24 ms a ~7 ms en un chip M1, manteniendo una salida byte-idéntica a la versión `.onnx`. No se indica el número de tokens de entrenamiento ni el dataset utilizado, ni si se aplicaron técnicas como RLHF o DPO (no aplicable a modelos de OCR).
+El repositorio agrupa pipelines de OCR clásicos de PaddleOCR, no un modelo fundacional. La detección de texto usa la familia PP-OCR det (arquitectura basada en DB, Differentiable Binarization, sobre backbone ligero), con variantes mobile y server en v4 y v5, y variantes tiny, small y medium en v6. El reconocimiento usa la familia PP-OCR rec, con backbone convolucional y cabeza de clasificación CTC sobre un diccionario de caracteres específico por script; existen variantes mobile y server, y en v6 tres escalas (tiny, small, medium). Los modelos de layout (PP-DocLayoutV2, V3, V4) detectan regiones documentales con etiquetas en ficheros `_labels.txt`. Los modelos de corrección cubren orientación de línea de texto y de documento (PP-LCNet x0.25 y x1.0), rectificación de documentos deformados (UVDoc y UVDoc_grid) y corrección de curvatura (ArbDR con subredes cnet, fnet y lnet). El modelo de fórmulas es un encoder-decoder tipo transformer (pix2text-mfr) con tokenizer propio y variante INT8 con decoder y decoder_with_past separados para decodificación incremental.
+
+No se publican en la información disponible los volúmenes de datos de entrenamiento, la composición de los datasets ni si hubo etapas de ajuste fino con RLHF o DPO (no aplicable en OCR). La innovación técnica destacable de este repositorio no está en el entrenamiento sino en la distribución y el empaquetado: los ficheros `.ort` son los mismos grafos pre-serializados en FlatBuffers de ONNX Runtime, lo que acelera la creación de sesión entre 3 y 5 veces y exige cargarlos con `graphOptimizationLevel: "disabled"` para evitar que ORT reoptimice un grafo ya optimizado. También se incluye un directorio `convert` con scripts en Python (gestionados con `uv`) para convertir pesos Paddle a ONNX.
 
 ## Capacidades
 
-- **Detección de texto**: modelos como `PP-OCRv4_mobile_det_infer`, `PP-OCRv5_mobile_det_infer`, `PP-OCRv6_tiny_det` identifican regiones de texto en imágenes.
-- **Reconocimiento de texto**: modelos de reconocimiento de caracteres (rec) para convertir las regiones detectadas en texto legible. Se incluyen variantes para distintos idiomas.
-- **Detección de layout de documentos**: `PP-DocLayoutV2` y `PP-DocLayoutV3` permiten segmentar páginas en bloques como títulos, párrafos, imágenes, tablas, etc.
-- **Corrección de orientación y perspectiva**: modelos `UVDoc`, `PP-LCNet_x0_25_textline_ori` y `PP-LCNet_x1_0_doc_ori` para corregir imágenes inclinadas o distorsionadas.
-- **Reconocimiento de tablas**: modelos `SLANet_plus`, `RT-DETR-L_wired_table_cell_det` y `RT-DETR-L_wireless_table_cell_det` para detectar y extraer tablas.
-- **Multilingüe**: soporta múltiples alfabetos mediante diccionarios específicos (árabe, cirílico, devanagari, griego, japonés, coreano, etc.).
-- **Ejecución en navegador**: la librería asociada `ppu-paddle-ocr` ofrece una demo interactiva que ejecuta los modelos en el navegador con `onnxruntime-web` y WebGPU, sin necesidad de servidor.
+- Detección de regiones de texto en imágenes (text detection) con modelos de escala mobile, server, tiny, small y medium.
+- Reconocimiento de texto (text recognition) sobre recortes de línea, con salida de cadena de caracteres según diccionario.
+- OCR multilingüe por script: árabe, cirílico, devanagari, griego, eslavo, japonés, coreano, latino, tamil, telugu, tailandés, hebreo e inglés.
+- Análisis de layout documental con PP-DocLayoutV2, V3 y V4, que clasifican regiones (texto, tablas, figuras, etc.) según etiquetas en ficheros de labels.
+- Corrección de orientación de línea de texto y de página completa (PP-LCNet x0.25 y x1.0).
+- Rectificación de documentos deformados o curvados (UVDoc, UVDoc_grid, ArbDR).
+- Reconocimiento de fórmulas matemáticas a partir de imagen mediante pix2text-mfr, con tokenizer y variante INT8.
+- Reconocimiento de tablas (mencionado en la model card como parte de la familia, sin detalle de ficheros específicos en el árbol mostrado).
+- Ejecución en ONNX Runtime, con formatos `.onnx` y `.ort`, lo que permite despliegue en Node.js, navegador y entornos nativos sin dependencia de Paddle.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un pipeline de visión, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- **Digitalización de documentos**: convierte imágenes de documentos escaneados en texto editable mediante la combinación de detección y reconocimiento de texto. Los modelos de layout permiten mantener la estructura original.
-- **Extracción de datos de facturas y recibos**: el reconocimiento de texto y la detección de tablas facilitan la captura de campos como montos, fechas y números de factura en flujos de automatización.
-- **OCR para aplicaciones móviles**: los modelos `tiny` (~6 MB) son lo suficientemente ligeros para ejecutarse en dispositivos con recursos limitados, ya sea en el móvil o en un backend de bajo coste.
-- **Indexación de documentos en sistemas de gestión**: la combinación de layout y OCR permite generar metadatos y búsqueda de texto completo en archivos PDF e imágenes.
-- **Análisis de imágenes de libros antiguos**: los modelos multilingües y de corrección de orientación pueden ayudar a digitalizar textos históricos con caracteres no latinos.
-- **Automatización de entrada de datos**: en entornos empresariales, el OCR puede integrarse en pipelines de procesamiento de formularios, reduciendo la intervención manual.
+- Digitalización de facturas y albaranes en back office: encadenar PP-DocLayoutV4 para segmentar regiones, PP-OCRv6_small_det para localizar líneas y PP-OCRv6_small_rec para transcribir, con el modelo de corrección de orientación previo para escaneos girados. La combinación cubre documentos heterogéneos sin reentrenamiento.
+- Extracción de texto en aplicaciones web o Electron sin backend Python: al ser ONNX puro, el pipeline se ejecuta con `onnxruntime-web` o `onnxruntime-node` dentro de la librería `ppu-paddle-ocr`, evitando levantar un servicio Paddle independiente.
+- Procesamiento de documentación multilingüe en archivos históricos o administrativos: seleccionar el modelo de reconocimiento por script (latino, cirílico, árabe, devanagari) según el idioma detectado y usar el diccionario correspondiente, lo que permite cubrir fondos documentales mixtos con un solo runtime.
+- Lectura de fórmulas científicas en artículos y apuntes: el modelo pix2text-mfr convierte recortes de ecuaciones a representación textual, útil para indexar papers o digitalizar cuadernos técnicos; la variante INT8 reduce el coste en CPU.
+- Corrección de fotos de móvil antes de OCR: aplicar UVDoc o ArbDR para rectificar páginas curvadas y PP-LCNet x1.0 para enderezar la orientación del documento, mejorando la tasa de acierto del reconocedor en capturas no profesionales.
+- Automatización de matrículas, carteles o señalética en entornos con recursos limitados: los modelos tiny y mobile de detección y reconocimiento caben en CPU y permiten inferencia en dispositivos edge o en contenedores sin GPU.
+- Preprocesado para pipelines RAG documental: usar layout más OCR para generar texto plano y coordenadas de regiones que luego se indexan en un motor de búsqueda vectorial, manteniendo la estructura de tablas y secciones.
+- Migración desde PaddleOCR en producción: el repositorio permite fijar versiones de pesos y diccionarios con una URL base estable en Hugging Face, lo que simplifica la reproducibilidad de builds y evita roturas por cambios en el CDN original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay tablas comparativas con otros modelos de OCR en el repositorio ni en la documentación asociada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta una métrica de rendimiento de carga: la creación de sesión con ficheros `.ort` baja de aproximadamente 24 ms a aproximadamente 7 ms en un Apple M1, con salida idéntica byte a byte respecto al `.onnx` equivalente.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible. Los modelos `tiny` (~6 MB) pueden ejecutarse en CPU sin GPU dedicada; los modelos `medium` o `server` requerirán más memoria, pero no hay cifras exactas.
-- **GPU recomendadas**: no se especifican. Dado el tamaño reducido, cualquier GPU con soporte CUDA (por ejemplo, RTX 2060 o superior) puede ejecutarlos, aunque la CPU es suficiente para los modelos `tiny`.
-- **Compatibilidad con GPU de consumo**: sí, especialmente los modelos `tiny` y `small` caben en GPU de gama media con 4-8 GB de VRAM.
-- **Opciones de despliegue**: ONNX Runtime (C++, Python, Node.js), `onnxruntime-web` para navegador, y la librería `ppu-paddle-ocr` que facilita la integración en proyectos TypeScript/JavaScript.
-- **Latencia y throughput**: no se proporcionan datos. La conversión a `.ort` reduce el tiempo de creación de sesión, pero no se especifican tiempos de inferencia.
+- VRAM estimada: no disponible por variante. Los modelos de detección y reconocimiento mobile/tiny están diseñados para ejecución en CPU; los modelos server y medium requieren más memoria pero no se publica cifra.
+- GPU recomendadas: no se especifican. Al ser ONNX Runtime, funcionan con CUDA, TensorRT, DirectML, CoreML y CPU; una RTX 4090 o A100 no son necesarias para las variantes mobile, y las variantes server se benefician de cualquier GPU con soporte CUDA.
+- Cabe en GPU de consumo: sí, las variantes mobile, tiny y small están pensadas para hardware modesto, incluyendo iGPU y CPU. Las variantes server y medium también caben en GPUs de consumo, aunque sin cifras publicadas de VRAM.
+- Opciones de despliegue: ONNX Runtime (Node.js, navegador, Python, C++), con los ficheros `.ort` para carga rápida y `graphOptimizationLevel: "disabled"`. La integración de referencia es la librería `ppu-paddle-ocr`.
+- Latencia y throughput: solo se documenta el tiempo de creación de sesión (aproximadamente 7 ms con `.ort` frente a aproximadamente 24 ms con `.onnx` en M1). No hay datos de latencia por imagen ni de imágenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamaño | Multilingüe | Despliegue | Licencia |
+| Modelo | Tipo | Formatos | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `snowfluke/ppu-paddle-ocr-models` (PP-OCRv6) | ONNX/ORT | ~6 MB (tiny) | Sí (13+ idiomas) | ONNX Runtime, navegador | Apache 2.0 |
-| PaddleOCR original (PaddlePaddle) | Paddle | ~10-100 MB | Sí | PaddlePaddle | Apache 2.0 |
-| EasyOCR | PyTorch | ~100 MB | 80+ idiomas | PyTorch | Apache 2.0 |
-| Tesseract | C++ | ~50 MB | 100+ idiomas | CLI, Python | Apache 2.0 |
+| ppu-paddle-ocr-models (este repo) | Colección OCR completa (detección, reconocimiento, layout, corrección, fórmulas) | ONNX, ORT | Multilingüe por script | Apache 2.0 (fórmulas con licencia aparte) | Hugging Face y GitHub |
+| PaddleOCR original | Colección OCR de referencia | Paddle inference, conversión a ONNX | Multilingüe por script | Apache 2.0 | GitHub y web oficial |
+| Tesseract | Motor OCR clásico | Modelos propios (traineddata) | Muy amplio | Apache 2.0 | GitHub y paquetes del sistema |
+| EasyOCR | Pipeline OCR basado en PyTorch | PyTorch | Multilingüe | Apache 2.0 | GitHub y PyPI |
 
-La principal ventaja de este paquete es que ofrece los modelos de PaddleOCR en formato ONNX, lo que permite ejecutarlos sin instalar el framework PaddlePaddle completo y con un ecosistema de herramientas más amplio (ONNX Runtime, WebGPU, etc.). A diferencia de Tesseract, estos modelos están diseñados para detección y reconocimiento de texto en imágenes naturales y documentos complejos, y su soporte multilingüe es comparable al de EasyOCR.
-
-## Limitaciones y advertencias
-
-- **Dependencia de la librería `ppu-paddle-ocr`**: los modelos están pensados para funcionar con esa librería específica; aunque se pueden usar directamente con ONNX Runtime, la integración fuera de ese ecosistema puede requerir adaptaciones.
-- **Alucinación o errores de OCR**: como todos los modelos de OCR, pueden cometer errores en texto manuscrito, imágenes de baja calidad o con ruido. No se han publicado métricas de precisión.
-- **Idiomas limitados a los diccionarios**: aunque hay varios idiomas, no cubre todos los idiomas del mundo. Si se necesita un idioma no incluido, habría que entrenar o añadir un diccionario propio.
-- **Licencia**: Apache 2.0 permite uso comercial y modificación, pero los modelos originales de PaddleOCR también están bajo Apache 2.0, por lo que no hay restricciones adicionales. No obstante, es recomendable revisar los términos de PaddleOCR por si hubiera cambios.
-- **No es un modelo generativo**: no se puede utilizar para generación de texto o conversación; su único propósito es la extracción de texto de imágenes.
-- **Tamaño del repositorio**: 1,7 GB, lo que puede ser excesivo si solo se necesita un modelo específico. Se puede descargar solo los archivos necesarios.
-
-## Enlaces
-
-- Hugging Face: https://huggingface.co/snowfluke/ppu-paddle-ocr-models
-- GitHub (modelos): https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr-models
-- Librería ppu-paddle-ocr: https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr
-- Página de JSR de la librería: https://jsr.io/@snowfluke/ppu-paddle-ocr
-- Demo interactiva en navegador: https://ppu-paddle-ocr.snowfluke.workers.dev/
-- Página oficial de PaddleOCR: https://www.paddleocr.ai/main/en/index.html
-
-No se han encontrado papers académicos específicos para estos modelos convertidos; la documentación se basa en la información del repositorio y la documentación de PaddleOCR.</think>## Resumen
-
-Este repositorio de Hugging Face, `snowfluke/ppu-paddle-ocr-models`, es un conjunto de modelos ONNX para tareas de OCR (detección y reconocimiento de texto) y análisis de documentos, preparados para la librería TypeScript `ppu-paddle-ocr`. Incluye modelos de detección de texto, reconocimiento de caracteres, layout, corrección de orientación y reconocimiento de tablas, todos convertidos desde los modelos oficiales de PaddleOCR (versiones PP-OCRv3 a PP-OCRv6). La principal ventaja es que estos modelos se distribuyen en formato ONNX y ONNX Runtime FlatBuffers (`.ort`), lo que permite ejecutar OCR en entornos como Node.js, navegador o servidores sin depender del runtime de PaddlePaddle.
-
-El repositorio es mantenido por el desarrollador `snowfluke` (vinculado a PT-Perkasa-Pilar-Utama) y se actualiza con la familia PP-OCRv6, que incluye variantes `tiny`, `small` y `medium`. Los modelos `tiny` ocupan aproximadamente 6 MB, lo que los hace adecuados para despliegues ligeros. El repositorio completo tiene un tamaño de 1,7 GB y contiene decenas de archivos, incluyendo diccionarios para 13 idiomas. La licencia Apache 2.0 permite uso comercial y modificación, facilitando su integración en proyectos de código abierto y privados.
-
-## Especificaciones técnicas
-
-| Parametro | Valor |
-|---|---|
-| Arquitectura | No disponible (modelos de PaddleOCR; redes neuronales convolucionales y transformadores para detección y reconocimiento de texto) |
-| Parametros totales | No disponible (varía según el modelo; los modelos `tiny` ocupan ~6 MB en peso) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No aplica (modelos de OCR, no generativos) |
-| Tipos de cuantizacion | Se incluye una versión int8 para el modelo de reconocimiento en inglés (`en_PP-OCRv5_mobile_rec_infer_int8.onnx`) |
-| Idiomas soportados | Múltiples: árabe, cirílico, devanagari, griego, inglés, eslavo, japonés, coreano, latino, tamil, telugu, tailandés y chino (según diccionarios del repositorio) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`.onnx`) y ONNX Runtime FlatBuffers (`.ort`) |
-
-## Arquitectura y entrenamiento
-
-No se dispone de información detallada sobre el entrenamiento de estos modelos. Según el README, los modelos provienen de los modelos oficiales de PaddleOCR (https://www.paddleocr.ai/main/en/index.html) y se han convertido a ONNX para su uso con ONNX Runtime. Los archivos `.ort` son los mismos modelos pre-serializados en el formato FlatBuffers nativo de ONNX Runtime, lo que reduce el tiempo de creación de sesión de ~24 ms a ~7 ms en un chip M1, manteniendo una salida byte-idéntica a la versión `.onnx`. No se indica el número de tokens de entrenamiento ni la técnica de optimización (RLHF, DPO, etc.), ya que no es aplicable a modelos de OCR.
-
-## Capacidades
-
-- **Detección de texto**: modelos como `PP-OCRv4_mobile_det_infer`, `PP-OCRv5_mobile_det_infer`, `PP-OCRv6_tiny_det` localizan regiones de texto en imágenes.
-- **Reconocimiento de texto**: modelos de reconocimiento (rec) como `PP-OCRv5_mobile_rec_infer` y `PP-OCRv6_tiny_rec` convierten las regiones detectadas en cadenas de texto.
-- **Detección de layout**: `PP-DocLayoutV2` y `PP-DocLayoutV3` segmentan documentos en bloques (títulos, párrafos, imágenes, tablas).
-- **Corrección de orientación y perspectiva**: modelos `UVDnet`, `PP-LCNet_x0_25_textline_ori` y `PP-LCNet_x1_0_doc_ori` corrigen imágenes inclinadas o distorsionadas.
-- **Reconocimiento de tablas**: `SLANet_plus`, `RT-DETR-L_wired_table_cell_det` y `RT-DETR-L_wireless_table_cell_det` extraen la estructura de tablas.
-- **Multilingüe**: soporta varios alfabetos mediante diccionarios específicos (árabe, cirílico, devanagari, griego, japonés, coreano, etc.).
-- **Ejecución en navegador**: la librería `ppu-paddle-ocr` ofrece una demo interactiva que ejecuta OCR en el navegador con `onnxruntime-web` y WebGPU, sin necesidad de servidor.
-
-## Casos de uso
-
-- **Digitalización de documentos**: convierte imágenes de documentos escaneados en texto editable combinando detección y reconocimiento; los modelos de layout preservan la estructura original.
-- **Extracción de datos de facturas**: la detección de tablas y el reconocimiento de texto permiten capturar montos, fechas y números de factura en flujos de automatización.
-- **OCR en aplicaciones móviles**: los modelos `tiny` (~6 MB) son ligeros y pueden ejecutarse en dispositivos con recursos limitados, ya sea en el dispositivo o en un backend de bajo coste.
-- **Búsqueda de texto completo en archivos**: la combinación de layout y reconocimiento facilita la indexación de documentos escaneados en sistemas de gestión documental.
-- **Análisis de imágenes de archivo**: los modelos multilingües y de corrección de orientación ayudan a digitalizar textos históricos en alfabetos no latinos.
-- **Automatización de formularios**: en entornos empresariales, el OCR puede integrarse en pipelines de lectura de formularios, reduciendo la entrada manual de datos.
-
-## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. No hay tablas de métricas (MMLU, HumanEval, GSM8K, etc.) porque no es un modelo de lenguaje. No se proporcionan datos de precisión en OCR ni comparativas con otros sistemas.
-
-## Requisitos de hardware
-
-- **VRAM**: no disponible. Los modelos `tiny` (~6 MB) pueden ejecutarse en CPU; los modelos `medium` o `server` requieren más memoria, pero no se especifican cifras exactas.
-- **GPU recomendadas**: no se indican. Dado el formato ONNX, cualquier GPU con soporte CUDA (por ejemplo, RTX 2060 o superior) puede ejecutarlos, aunque los modelos pequeños también funcionan en CPU.
-- **Compatibilidad con GPU de consumo**: sí, especialmente los modelos `tiny` y `small` caben en GPUs de gama media con 4-8 GB de VRAM.
-- **Opciones de despliegue**: ONNX Runtime (CPU, Python, Node.js), `onnxruntime-web` para navegador, y la librería `ppu-paddle-ocr` para integración TypeScript.
-- **Latencia y throughput**: no hay datos publicados. La conversión a `.ort` reduce el tiempo de creación de sesión, pero no se documentan tiempos de inferencia.
-
-## Comparativa con modelos similares
-
-| Modelo | Formato | Tamaño (tiny) | Idiomas | Despliegue | Licencia |
-|--------|---------|---------------|---------|------------|----------|
-| `snowfluke/ppu-paddle-ocr-models` (PP-OCRv6) | ONNX/ORT | ~6 MB | 13+ | ONNX Runtime, navegador | Apache 2.0 |
-| PaddleOCR original (PaddlePaddle) | PaddlePaddle | ~10-100 MB | 13+ | PaddlePaddle | Apache 2.0 |
-| EasyOCR | PyTorch | ~5 MB | 80+ | PyTorch | Apache 2.0 |
-| Tesseract | C++ | ~3 MB | 100+ | CLI, Python | Apache 2.0 |
-
-La ventaja de este paquete es que ofrece los modelos de PaddleOCR en formato ONNX, lo que elimina la dependencia del runtime de PaddlePaddle y permite usar el ecosistema ONNX (incluido WebGPU). A diferencia de Tesseract, estos modelos están optimizados para texto en imágenes naturales y documentos complejos, y su soporte multilingüe es comparable al de EasyOCR.
+La diferencia principal frente a PaddleOCR original es el empaquetado en ONNX y ORT con espejo CDN estable; frente a Tesseract, la arquitectura basada en deep learning suele dar mejor resultado en imágenes no limpias, aunque no hay cifras comparativas publicadas en la información disponible. Frente a EasyOCR, la ventaja es la ausencia de dependencia de PyTorch en producción.
 
 ## Limitaciones y advertencias
 
-- **Dependencia de la librería `ppu-paddle-ocr`**: los modelos están pensados para funcionar con esa librería; aunque se pueden usar directamente con ONNX Runtime, la integración fuera de ese ecosistema puede requerir adaptación.
-- **Errores de OCR**: como todos los modelos de OCR, pueden fallar en texto manuscrito, imágenes de baja calidad o con distorsiones. No se han publicado métricas de precisión.
-- **Cobertura de idiomas limitada**: aunque hay diccionarios para varios idiomas, no cubre todos los idiomas del mundo. Para un idioma no incluido, sería necesario añadir un diccionario propio.
-- **Licencia**: Apache 2.0 permite uso comercial y modificación, pero los modelos originales de PaddleOCR también están bajo Apache 2.0, por lo que no hay restricciones adicionales. No obstante, se recomienda revisar los términos de PaddleOCR.
-- **No es un modelo generativo**: no sirve para generar texto ni conversación; su única función es el procesamiento de imágenes para extraer texto.
-- **Tamaño del repositorio**: 1,7 GB, que puede ser elevado si solo se necesita un modelo concreto; se puede descargar solo los archivos necesarios.
+- No es un modelo generativo: no admite prompts, tool calling ni razonamiento; cualquier expectativa de uso como LLM es incorrecta.
+- Los sesgos concretos por idioma o script no están documentados en la información disponible; la calidad varía según el modelo y diccionario elegidos, y los scripts con menos hablantes (tamil, telugu, tailandés, hebreo) tienen menos variantes publicadas.
+- Riesgo de error de reconocimiento en textos con tipografías decorativas, baja resolución, ruido o dominios especializados; no se publican tasas de error por variante.
+- El modelo de fórmulas (`pix2text-mfr`) tiene licencia propia distinta de Apache 2.0; hay que revisar `LICENSE-pix2text-mfr` antes de uso comercial.
+- La carpeta de hebreo aparece truncada en el árbol mostrado y no se detalla su contenido completo; conviene verificar los ficheros antes de depender de ella.
+- Los ficheros `.ort` requieren cargarse con la optimización de grafo desactivada; hacerlo de otro modo puede degradar el rendimiento o alterar el comportamiento esperado.
+- El repositorio se actualiza mediante un flujo automatizado que sube solo lo que cambia; para producción conviene fijar revisiones concretas en lugar de apuntar a `main`.
+- Al ser un espejo, la fuente de verdad técnica sigue siendo PaddleOCR; las mejoras y correcciones llegan con retraso respecto al proyecto original.
 
 ## Enlaces
 
-- [Hugging Face](https://huggingface.co/snowfluke/ppu-paddle-ocr-models)
-- [GitHub - modelos](https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr-models)
-- [GitHub - librería ppu-paddle-ocr](https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr)
-- [JSR - ppu-paddle-ocr](https://jsr.io/@snowfluke/ppu-paddle-ocr)
-- [Demo interactiva en navegador](https://ppu-paddle-ocr.snowfluke.workers.dev/)
-- [Página oficial de PaddleOCR](https://www.paddleocr.ai/main/en/index.html)
-
-No se han localizado papers académicos específicos para estos modelos convertidos; la documentación se basa en el repositorio y la documentación de PaddleOCR.
+- Repositorio en Hugging Face: https://huggingface.co/snowfluke/ppu-paddle-ocr-models
+- Librería cliente `ppu-paddle-ocr`: https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr
+- Repositorio de modelos en GitHub: https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr-models
+- Documentación oficial de PaddleOCR: https://www.paddleocr.ai/main/en/index.html

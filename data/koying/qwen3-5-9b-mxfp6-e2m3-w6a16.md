@@ -2,62 +2,62 @@
 
 ## Resumen
 
-Qwen3.5-9B-MXFP6-E2M3-W6A16 es una cuantizacion del modelo multimodal Qwen/Qwen3.5-9B, desarrollada por el usuario Koying mediante AMD Quark 0.12.post1. El checkpoint aplica cuantizacion de pesos en formato OCP MXFP6 (E2M3) con bloques de 32 elementos y escala E8M0, manteniendo las activaciones en bf16 (esquema W6A16). El objetivo declarado es servir como banco de pruebas para el kernel lineal nativo MXFP6 W6A16 en GPUs AMD gfx950 (MI350X / MI355X) dentro de vLLM.
+Qwen3.5-9B-MXFP6-E2M3-W6A16 es una cuantizacion del modelo multimodal Qwen/Qwen3.5-9B realizada por el usuario Koying mediante AMD Quark 0.12.post1. El checkpoint pesa aproximadamente 11 GB frente a los 19 GB del modelo en bf16, y mantiene las activaciones en 16 bits (W6A16) mientras cuantiza los pesos a OCP MXFP6 con formato E2M3. El objetivo declarado no es producir una cuantizacion afinada, sino servir como banco de pruebas del kernel nativo de linear MXFP6 W6A16 para AMD gfx950 (MI350X / MI355X) en vLLM.
 
-El modelo base Qwen3.5-9B es un modelo imagen-texto-a-texto de la familia Qwen, con aproximadamente 7.925 millones de parametros reales en safetensors y una torre de vision integrada. Esta cuantizacion reduce el peso del repositorio de unos 19 GB en bf16 a unos 11 GB, lo que facilita su despliegue en memoria de GPU sin renunciar a la precision de forma significativa en tareas de razonamiento matematico.
+El modelo base es un transformer multimodal de tipo image-text-to-text con 7.925.051.120 parametros reales en safetensors (etiquetado comercialmente como 9B), orientado a conversacion, razonamiento y comprension de imagenes. La cuantizacion excluye `embed_tokens`, `lm_head`, las proyecciones `linear_attn.in_proj_a` y `linear_attn.in_proj_b`, la torre de vision y el modulo MTP, de modo que las partes sensibles a precision permanecen en bf16.
 
-La relevancia de este checkpoint es fundamentalmente de infraestructura: demuestra que la cuantizacion FP6 con bloques pequenos puede superar en throughput al modelo bf16 en hardware AMD cuando se dispone del kernel adecuado, manteniendo una precision casi identica en GSM8K (86,1 % frente a 86,6 %). No obstante, se trata de una cuantizacion RTN sin calibracion, planteada como linea base y no como una version optimizada para produccion.
+Su relevancia es fundamentalmente de infraestructura: demuestra que la cuantizacion FP6 de 6 bits con bloques de 32 elementos y escala E8M0 puede superar en throughput al modelo bf16 en hardware AMD MI350X cuando se dispone del kernel adecuado, con una perdida de precision muy contenida en GSM8K (86,1 % frente a 86,6 %). Es, por tanto, un artefacto de interes para ingenieros de despliegue en ROCm mas que para usuarios finales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con torre de vision y modulo MTP; familia qwen3_5 |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5; incluye torre de vision y modulo MTP |
 | Parametros totales | 7.925.051.120 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--max-model-len 4096`) |
-| Tipos de cuantizacion | Pesos OCP MXFP6 E2M3, bloques de 32 elementos con escala E8M0; activaciones bf16 (W6A16) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de servicio usa `--max-model-len 4096`) |
+| Tipos de cuantizacion | Pesos OCP MXFP6 E2M3 en bloques de 32 elementos con escala E8M0; activaciones sin cuantizar en bf16 (W6A16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 (heredada del modelo base) |
 | Formato de pesos | safetensors (compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion post-entrenamiento del modelo Qwen3.5-9B, que combina una torre de vision con un backbone de lenguaje de tipo transformer. La cuantizacion se aplica a todas las capas lineales excepto `embed_tokens`, `lm_head`, `linear_attn.in_proj_a`, `linear_attn.in_proj_b`, la torre de vision y el modulo MTP (multi-token prediction). La presencia de `linear_attn` sugiere componentes de atencion lineal en la arquitectura base, aunque la model card no detalla la composicion completa.
+El checkpoint no introduce entrenamiento nuevo: es una cuantizacion post-entrenamiento del modelo base Qwen/Qwen3.5-9B. La arquitectura subyacente es un transformer multimodal con torre de vision, atencion con proyecciones `linear_attn.in_proj_a` y `linear_attn.in_proj_b`, y un modulo MTP (multi-token prediction). El proceso de cuantizacion aplica round-to-nearest (RTN) sin datos de calibracion sobre todas las capas lineales, excluyendo explicitamente las capas de embedding, la cabeza de salida, las proyecciones de atencion lineal mencionadas, la torre visual y el modulo MTP, que se conservan en bf16.
 
-El metodo empleado es round-to-nearest (RTN) sin datos de calibracion, lo que constituye una linea base simple y no una cuantizacion ajustada. No se proporciona informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo fases de RLHF o DPO. La innovacion tecnica destacable es el uso del formato OCP MXFP6 con escala E8M0 por bloques de 32 elementos, disenado para aprovechar kernels de hardware especificos en GPUs AMD gfx950.
+La innovacion tecnica del artefacto es el formato OCP MXFP6 E2M3: 6 bits por peso con 2 bits de exponente y 3 de mantisa, agrupados en bloques de 32 elementos con una escala compartida E8M0. Este esquema reduce el peso del checkpoint de unos 19 GB a unos 11 GB y habilita el kernel nativo de linear MXFP6 W6A16 para gfx950 en vLLM (PR #73006). Sin ese kernel, vLLM recurre a una ruta de emulacion que desquantiza cada peso a bf16 en cada llamada y decodifica a unos 8 tok/s con concurrencia 1. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: el pipeline es image-text-to-text, por lo que acepta imagenes y texto como entrada.
-- Razonamiento matematico: validado en GSM8K con 5-shot y temperatura 0.
-- Procesamiento de vision: la torre de vision se mantiene sin cuantizar, preservando la calidad de las representaciones visuales.
-- Soporte de decodificacion con multi-token prediction (MTP): el modulo MTP se conserva sin cuantizar.
-- Compatibilidad con vLLM y transformers.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen3.5-9B.
+- Comprension de imagenes (pipeline image-text-to-text), aunque en el ejemplo de servicio el autor desactiva explicitamente imagen y video con `--limit-mm-per-prompt '{"image":0,"video":0}'`.
+- Razonamiento y matematicas: el modelo base obtiene 86,6 % en GSM8K en bf16 y este checkpoint 86,1 %, lo que indica que la cuantizacion preserva buena parte de la capacidad aritmetica.
+- Generacion de codigo: capacidad propia del modelo base; no se aportan benchmarks especificos en la informacion disponible.
+- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada.
+- Modo thinking con etiquetas think: no confirmado en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Modulo MTP (multi-token prediction) presente en la arquitectura, conservado en bf16.
 
 ## Casos de uso
 
-- Evaluacion de kernels de cuantizacion en hardware AMD: el checkpoint sirve para validar el kernel lineal MXFP6 W6A16 nativo de gfx950 (MI350X / MI355X) en vLLM, comparando throughput y precision frente a bf16.
-- Despliegue de inferencia multimodal con menor huella de memoria: al reducir el peso de unos 19 GB a unos 11 GB, permite servir el modelo Qwen3.5-9B en GPUs con menos VRAM manteniendo la torre de vision intacta.
-- Razonamiento matematico en produccion: con un 86,1 % en GSM8K, es adecuado para tareas de resolucion de problemas aritmeticos y de varios pasos donde se prioriza el coste por token.
-- Servicio de alto throughput en MI350X: con 5202,6 tok/s de salida a concurrencia 32, encaja en escenarios de generacion masiva por lotes.
-- Investigacion en cuantizacion FP6: sirve como referencia reproducible (script de Quark incluido) para estudiar el impacto de RTN sin calibracion en modelos multimodales.
-- Pruebas de regresion de precision: util para medir la degradacion de calidad de una cuantizacion frente al modelo bf16 en tareas estandarizadas como GSM8K.
-- Prototipado de pipelines image-text-to-text: permite experimentar con entradas de imagen y texto en entornos con restricciones de memoria.
+- Evaluacion de kernels FP6 en AMD ROCm: servir el checkpoint con vLLM sobre MI350X o MI355X para medir el rendimiento del kernel nativo MXFP6 W6A16 frente a la ruta de emulacion y frente al modelo bf16. Es el caso de uso principal declarado por el autor.
+- Benchmarking de infraestructura de inferencia: usar `vllm bench serve` con prompts aleatorios (512 tokens de entrada, 256 de salida) para comparar throughput a concurrencias 1, 8 y 32 entre bf16 y MXFP6 en el mismo nodo.
+- Despliegue con restricciones de memoria: el checkpoint de 11 GB permite cargar el modelo en GPUs con menos VRAM que los 19 GB necesarios en bf16, manteniendo las activaciones en 16 bits para preservar calidad.
+- Prototipado de asistentes conversacionales: al conservar el 86,1 % en GSM8K, el modelo sirve para validar flujos de razonamiento aritmetico y dialogo antes de pasar a produccion con el modelo completo.
+- Canalizaciones de evaluacion de cuantizaciones: comparar la variante E2M3 con la variante E3M2 del mismo autor (85,9 % en GSM8K) para decidir el equilibrio entre rango dinamico y precision de mantisa en funcion de la carga.
+- Investigacion sobre formatos OCP MX: usar el checkpoint como referencia reproducible (el script de Quark esta incluido en la model card) para estudiar el impacto de RTN sin calibracion en modelos multimodales de ~8B.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en una MI350X con vLLM incluyendo el PR #73006, una sola ejecucion por configuracion, mismo build y tipo de nodo para bf16 y MXFP6.
+Resultados publicados por el autor sobre una MI350X con vLLM y el PR #73006, una sola ejecucion por configuracion y el mismo build y tipo de nodo para bf16 y MXFP6. GSM8K con `evaluate_gsm8k_offline` de vLLM: 5-shot, las 1319 preguntas, temperatura 0, maximo 256 tokens.
 
-| Benchmark | bf16 Qwen3.5-9B | Este checkpoint |
-|---|---|---|
-| GSM8K (5-shot, 1319 preguntas, temp. 0, 256 max tokens) | 86,6 % | 86,1 % |
+| Modelo | GSM8K |
+|---|---|
+| bf16 Qwen/Qwen3.5-9B | 86,6 % |
+| Este checkpoint (MXFP6 E2M3) | 86,1 % |
+| Variante MXFP6 E3M2 | 85,9 % |
 
-Throughput con `vllm bench serve`, prompts aleatorios de 512 tokens de entrada y 256 de salida, `--ignore-eos`:
+Throughput con `vllm bench serve`, prompts aleatorios de 512 tokens de entrada y 256 de salida, `--ignore-eos`, 8 prompts por nivel de concurrencia:
 
 | Concurrencia | bf16 (tok/s salida) | Este checkpoint (tok/s salida) | Aceleracion |
 |---|---|---|---|
@@ -65,44 +65,43 @@ Throughput con `vllm bench serve`, prompts aleatorios de 512 tokens de entrada y
 | 8 | 1352,6 | 1883,3 | 1,39x |
 | 32 | 4291,9 | 5202,6 | 1,21x |
 
-En gfx950, las versiones de vLLM sin el PR #73006 cargan el checkpoint mediante una ruta de emulacion que descomprime cada peso a bf16 en cada llamada, decodificando a unos 8 tok/s con concurrencia 1.
+En la ruta de emulacion (sin el PR #73006), la decodificacion cae a unos 8 tok/s con concurrencia 1. No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 11 GB para los pesos en MXFP6, mas el coste de activaciones bf16 y cache KV (dependiente de la longitud de contexto).
-- GPU objetivo: AMD gfx950, es decir, MI350X y MI355X, con el kernel MXFP6 W6A16 nativo de vLLM (PR #73006).
-- En GPUs sin gfx950, vLLM sin el PR recurre a la ruta de emulacion, con decodificacion de unos 8 tok/s a concurrencia 1.
-- Cabe en GPU de consumo por tamano de pesos, pero el soporte de kernel MXFP6 esta orientado a hardware AMD gfx950; no se documenta soporte en GPUs consumer.
-- Opciones de despliegue: vLLM (`vllm serve <repo> --max-model-len 4096 --limit-mm-per-prompt '{"image":0,"video":0}'`) y transformers.
-- Latencia y throughput: 284,4 tok/s a concurrencia 1, 1883,3 tok/s a concurrencia 8 y 5202,6 tok/s a concurrencia 32 en MI350X con el PR aplicado.
+- VRAM estimada para inferencia: aproximadamente 11 GB solo para pesos; el consumo total depende de la longitud de contexto y del numero de secuencias concurrentes.
+- GPUs validadas: AMD Instinct MI350X (gfx950). El autor menciona tambien MI355X como objetivo del kernel. No hay datos de validacion en otras GPU.
+- GPU de consumo: no se documenta soporte en RTX 4090 ni en GPUs consumer; el kernel nativo esta dirigido a gfx950 y la ruta de emulacion es muy lenta (unos 8 tok/s).
+- Opciones de despliegue: vLLM en ROCm con el PR vllm-project/vllm#73006 para el kernel nativo; vLLM sin ese PR funciona por emulacion. La libreria declarada es transformers; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 284,4 tok/s de salida a concurrencia 1 y 5202,6 tok/s a concurrencia 32 en MI350X con el kernel nativo (ver tabla de benchmarks).
+- Comando de servicio de referencia: `vllm serve <repo> --max-model-len 4096 --limit-mm-per-prompt '{"image":0,"video":0}'`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B (bf16) | 7.925.051.120 | no disponible | 86,6 % | Apache-2.0 | Hugging Face (Qwen) |
-| Qwen3.5-9B-MXFP6-E2M3-W6A16 (este) | 7.925.051.120 | no disponible | 86,1 % | Apache-2.0 | Hugging Face (Koying) |
-| Otras cuantizaciones de Qwen3.5-9B | no disponible | no disponible | no disponible | Apache-2.0 | no disponible |
+| Koying/Qwen3.5-9B-MXFP6-E2M3-W6A16 | 7.925.051.120 | no disponible | 86,1 % | Apache-2.0 | Hugging Face, 23 descargas |
+| Qwen/Qwen3.5-9B (bf16) | 7.925.051.120 | no disponible | 86,6 % | Apache-2.0 | Hugging Face |
+| Koying/Qwen3.5-9B-MXFP6-E3M2-W6A16 | 7.925.051.120 | no disponible | 85,9 % | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de otras alternativas de cuantizacion del mismo modelo en la informacion proporcionada.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion RTN sin calibracion: es una linea base, no una cuantizacion ajustada, por lo que la calidad puede ser inferior a la de metodos con calibracion.
-- Precision ligeramente inferior al bf16: 86,1 % frente a 86,6 % en GSM8K (una sola ejecucion, sin intervalos de confianza).
-- Dependencia de hardware y software especificos: el rendimiento ventajoso requiere gfx950 y vLLM con el PR #73006; en otras configuraciones la ruta de emulacion degrada gravemente el throughput (unos 8 tok/s).
-- Los benchmarks provienen de una unica ejecucion por configuracion, por lo que la variabilidad no esta caracterizada.
-- El ejemplo de despliegue limita imagenes y video a 0 (`--limit-mm-per-prompt '{"image":0,"video":0}'`), lo que desactiva de facto la entrada multimodal en ese comando.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no documentado especificamente para este checkpoint; aplica el del modelo base.
-- Idiomas soportados: no disponible.
-- Uso comercial: permitido bajo Apache-2.0, con las condiciones del modelo base.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
+- La cuantizacion es RTN sin datos de calibracion; el propio autor la describe como una linea base simple, no como una cuantizacion afinada. Puede degradar tareas distintas de GSM8K de forma no medida.
+- El checkpoint esta pensado como banco de pruebas de un kernel concreto (gfx950). Sin el PR #73006, la ruta de emulacion desquantiza pesos a bf16 en cada llamada y decodifica a unos 8 tok/s, lo que lo hace inviable en produccion.
+- El ejemplo de servicio desactiva imagen y video, por lo que el uso multimodal no esta validado en esta configuracion.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento multilingue especifico de este checkpoint; deben asumirse los del modelo base.
+- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base y conviene revisar los terminos de Qwen/Qwen3.5-9B.
+- El contexto maximo real del modelo base no se documenta en la informacion disponible; el ejemplo usa 4096 tokens.
+- Solo hay una ejecucion por configuracion en los benchmarks, sin intervalos de confianza.
+- El repositorio tiene 23 descargas y 0 likes, por lo que la validacion comunitaria es practicamente nula.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Koying/Qwen3.5-9B-MXFP6-E2M3-W6A16
+- Hugging Face: https://huggingface.co/Koying/Qwen3.5-9B-MXFP6-E2M3-W6A16
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
+- Variante E3M2: https://huggingface.co/Koying/Qwen3.5-9B-MXFP6-E3M2-W6A16
+- PR de vLLM con el kernel MXFP6 W6A16 para gfx950: https://github.com/vllm-project/vllm/pull/73006
 - Documentacion de AMD Quark: https://quark.docs.amd.com/
-- PR de vLLM con el kernel MXFP6 W6A16: https://github.com/vllm-project/vllm/pull/73006

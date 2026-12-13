@@ -2,95 +2,101 @@
 
 ## Resumen
 
-MadriMed 1.2 VL 2B es un modelo de vision-lenguaje (VLM) multimodal especializado en imagenes medicas, desarrollado por Madrisight. Se construye mediante ajuste fino supervisado (SFT) y aprendizaje por refuerzo con GRPO sobre Qwen/Qwen3-VL-2B-Thinking, un modelo base compacto de 2.438.696.960 parametros con capacidad de razonamiento explicito. Su proposito es resolver tareas de comprension de imagenes clinicas (radiologia, patologia, CT, MRI, rayos X) y razonamiento diagnostico estructurado, un ambito donde los VLM genericos suelen alucinar hallazgos o inventar diagnosticos.
+MadriMed 1.2 VL 2B es un modelo de visión-lenguaje (VLM) compacto especializado en imagen médica, desarrollado por Madrisight como segunda iteración de su familia madriMed. Se construye mediante fine-tuning supervisado (SFT) y aprendizaje por refuerzo con GRPO sobre el modelo base Qwen/Qwen3-VL-2B-Thinking, lo que le aporta la arquitectura multimodal de Qwen3-VL y una ventana de contexto heredada del modelo original. Con 2.438.696.960 parámetros reales (según safetensors), está diseñado para razonamiento clínico estructurado sobre imágenes de radiología, patología, CT, MRI, rayos X y mamografías.
 
-La version 1.2 se presenta como una mejora sustancial sobre madriMed-VL-2B, con incrementos notables en VQA-RAD y otras pruebas de evaluacion, y una reduccion declarada de alucinaciones, corrupcion de tokens y sesgo positivo en las respuestas. El entrenamiento incorpora puntuacion gradual de correccion y penalizaciones por integridad del razonamiento para forzar respuestas estructuradas en pasos (hallazgos clave, diagnostico diferencial, eliminacion de opciones, conclusion y eleccion final).
+El modelo aborda el problema del razonamiento diagnóstico multimodal en entornos con recursos limitados: al ser un SLM (small language model) de 2B, puede desplegarse en hardware de consumo, incluido Apple Silicon vía MPS, según la propia model card. Su propuesta diferencial frente a la versión 1.0 es la reducción de alucinaciones (corrupción de tokens, repeticiones y sesgo positivo) y la imposición de un formato de razonamiento estructurado en cinco pasos: hallazgos clínicos clave, diagnóstico diferencial, eliminación de opciones, conclusión y elección final.
 
-Su relevancia actual radica en su tamano reducido (2B parametros), que permite desplegarlo en hardware de consumo y en Apple Silicon via MPS, con licencia Apache 2.0 y compatibilidad con el ecosistema transformers. Esta pensado para entornos de apoyo a la decision clinica, educacion medica y evaluacion tipo USMLE, aunque su uso en produccion clinica requiere validacion externa.
+Es relevante ahora porque demuestra que un modelo de 2B parámetros puede competir en benchmarks de VQA médica como VQA-RAD, SLAKE, MedXpertQA, MedMCQA y PathVQA, áreas donde hasta hace poco dominaban modelos mucho mayores. Su licencia Apache 2.0 y su compatibilidad con transformers y endpoints lo hacen atractivo para prototipado clínico, investigación académica y evaluación de pipelines de decisión clínica asistida.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basada en Qwen3-VL (vision-lenguaje), con modo de razonamiento (thinking) |
-| Parametros totales | 2.438.696.960 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Vision-language transformer (Qwen3-VL, base Qwen/Qwen3-VL-2B-Thinking) |
+| Parámetros totales | 2.438.696.960 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card solo muestra ejemplo en float32) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantización | no disponible de forma explícita; el repo incluye safetensors en float32 según el ejemplo de la model card |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+| Pipeline | image-text-to-text |
+| Tamaño del repo | 9,8 GB |
+| Hardware de entrenamiento | Apple Silicon (MPS), según la model card |
+| Método de entrenamiento | SFT + GRPO (RL) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-2B-Thinking, un transformer multimodal que procesa imagenes y texto conjuntamente mediante un proyector visual y un decoder de lenguaje con capacidad de razonamiento paso a paso. Sobre esta base, Madrisight aplica un ajuste fino supervisado (SFT) seguido de aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization), una tecnica que optimiza la politica del modelo comparando grupos de respuestas generadas y puntuandolas con una funcion de recompensa.
+MadriMed 1.2 VL 2B hereda la arquitectura multimodal de Qwen3-VL en su variante de 2B parámetros con modo "Thinking", lo que implica un transformer de visión-lenguaje con capacidad de razonamiento explícito (etiquetas think) antes de emitir la respuesta final. El modelo acepta múltiples imágenes por prompt, tal como muestra el ejemplo de la model card con dos imágenes mamográficas, y utiliza el procesador `AutoProcessor` junto con `Qwen3VLForConditionalGeneration` de la librería transformers.
 
-La innovacion declarada esta en el diseno de la recompensa: se emplea puntuacion gradual de correccion (no binaria) combinada con penalizaciones por integridad del razonamiento, lo que segun el autor reduce la corrupcion de tokens, las repeticiones y el sesgo hacia respuestas afirmativas observados en la version 1.0. El entrenamiento se realizo en Apple Silicon (MPS), un detalle poco habitual que la model card destaca. No se especifican el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque las etiquetas y benchmarks mencionados (VQA-RAD, SLAKE, MedXpertQA, MedMCQA, PathVQA) sugieren un corpus de VQA medica y preguntas clinicas de opcion multiple.
+El entrenamiento combina SFT sobre datos médicos multimodales con una fase de refuerzo mediante GRPO (Group Relative Policy Optimization). La model card menciona explícitamente el uso de "graduated correctness scoring" y "reasoning-integrity penalties" para forzar un formato estructurado y penalizar razonamientos incoherentes. No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset, aunque los tags y benchmarks citados (VQA-RAD, SLAKE, MedXpertQA, MedMCQA, PathVQA) sugieren un corpus centrado en VQA médica, imágenes radiológicas e histopatológicas. Tampoco se detalla si hubo DPO adicional ni la composición lingüística más allá del inglés.
 
 ## Capacidades
 
-- Comprension de imagenes medicas: radiologia, patologia e histopatologia, CT, MRI y rayos X, incluyendo mamografias.
-- Respuesta a preguntas visuales (VQA) sobre imagenes clinicas con razonamiento estructurado.
-- Razonamiento clinico en pasos: extraccion de hallazgos, diagnostico diferencial, eliminacion de opciones y conclusion final.
-- Entrada multi-imagen: el ejemplo de la model card procesa dos imagenes en una misma consulta.
-- Formato conversacional con roles de sistema y usuario mediante plantilla de chat.
-- Capacidad de razonamiento explicito heredada del modelo base Thinking (etiquetas think en el modelo original).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso autonomo: no disponible.
-- Capacidades multilingues: solo ingles declarado.
-- Vision, audio u otras modalidades: solo vision; audio no disponible.
+- Generación de texto y razonamiento clínico estructurado en cinco pasos (hallazgos, diferencial, eliminación de opciones, conclusión y elección final).
+- Comprensión de imágenes médicas: radiología, patología, histopatología, CT, MRI, rayos X y mamografías.
+- Entrada multi-imagen en un mismo prompt (por ejemplo, pares de mamografías).
+- Visual question answering (VQA) médica con opciones múltiples.
+- Razonamiento diagnóstico y eliminación razonada de opciones incorrectas.
+- Modo de razonamiento con etiquetas think heredado del modelo base Qwen3-VL-2B-Thinking.
+- Soporte de chat multi-turno mediante `apply_chat_template` con roles system/user.
+- Capacidad de ejecución en CPU y Apple Silicon (MPS) además de GPU.
+- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Capacidades multilingües limitadas al inglés según el campo `language`.
 
 ## Casos de uso
 
-- Apoyo a la decision clinica en radiologia: el modelo analiza radiografias o mamografias y genera un informe estructurado con hallazgos, diferencial y conclusion, util como segunda opinion en entornos de formacion.
-- Educacion medica y preparacion de examenes tipo USMLE: responde preguntas de opcion multiple con justificacion paso a paso, lo que encaja con su entrenamiento en MedXpertQA y MedMCQA.
-- Triaje asistido de imagenes de patologia: clasifica y describe hallazgos en laminas histopatologicas (PathVQA) para priorizar revision por especialistas.
-- Investigacion en VQA medica: sirve como linea base ligera y reproducible para experimentos con VQA-RAD y SLAKE, al caber en hardware modesto.
-- Generacion de descripciones de imagenes para historiales: convierte imagenes clinicas en texto estructurado que puede indexarse en sistemas de informacion hospitalaria.
-- Prototipado en dispositivos de borde: su tamano de 2B y su ejecucion en Apple Silicon (MPS) permiten demos locales sin GPU dedicada, por ejemplo en portatiles de investigacion.
-- Asistente de formacion para residentes: explica la eliminacion de cada opcion diagnostica con una frase basada en guias clinicas, segun el formato de prompt recomendado.
+- Apoyo a la docencia médica y preparación de exámenes tipo USMLE: el modelo está entrenado para responder con estructura de razonamiento clínico y eliminación de opciones, lo que encaja con preguntas de board review y casos clínicos comentados.
+- Triaje preliminar de imágenes radiológicas en investigación: dado su soporte multi-imagen y su entrenamiento en CT, MRI y rayos X, puede emplearse para generar descripciones estructuradas de hallazgos en estudios retrospectivos, siempre con supervisión experta.
+- VQA médica sobre histopatología: los tags y benchmarks PathVQA indican idoneidad para preguntas visuales sobre preparaciones histológicas, útil en herramientas de formación y anotación asistida.
+- Prototipado de asistentes clínicos en hardware de consumo: al ejecutarse en MPS/CPU con 2B parámetros, permite desplegar demos locales de razonamiento multimodal sin infraestructura GPU dedicada.
+- Evaluación comparativa de VLMs médicos: su licencia Apache 2.0 y su integración con transformers lo convierten en una línea base reproducible para comparar con modelos mayores en benchmarks como VQA-RAD o SLAKE.
+- Generación de informes estructurados a partir de pares de imágenes (por ejemplo, mamografías bilaterales): el formato de cinco pasos facilita la conversión a plantillas de informe y la revisión por parte de radiólogos.
+- Filtrado y priorización de casos en pipelines de investigación: puede clasificar y razonar sobre opciones diagnósticas en grandes lotes de imágenes médicas anonimizadas, siempre como herramienta de apoyo y no de diagnóstico autónomo.
 
 ## Benchmarks y rendimiento
 
-La model card menciona mejoras en VQA-RAD y en "la mayoria de los otros benchmarks de evaluacion", pero no publica cifras numericas en la informacion disponible.
+La model card menciona mejoras en VQA-RAD y en "la mayoría de los otros benchmarks de evaluación", e incluye una gráfica comparativa, pero no se proporcionan cifras numéricas en la información disponible. Los benchmarks citados por nombre son VQA-RAD, SLAKE, MedXpertQA, MedMCQA y PathVQA.
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible.
+No se han publicado resultados numéricos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 2.438.696.960 parametros, en float32 se requieren aproximadamente 9,8 GB solo para pesos (coincide con el tamano del repo); en float16 unos 4,9 GB; en cuantizacion de 8 bits unos 2,4 GB y en 4 bits unos 1,2 GB (estimaciones teoricas, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 8-10 GB para float16; A100 o H100 no son necesarias por el tamano del modelo.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y superiores en float16; en cuantizacion 4 bits cabria en GPUs de 4-6 GB.
-- Apple Silicon: la model card documenta ejecucion en MPS con dtype float32, por lo que un Mac con memoria unificada de 16 GB o mas es suficiente.
-- Opciones de despliegue: transformers con Qwen3VLForConditionalGeneration (documentado); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
+- VRAM estimada para inferencia: con 2,44B parámetros en float32 se requieren aproximadamente 9,8 GB de memoria (coincide con el tamaño del repo); en float16/bfloat16 bajaría a unos 4,9 GB, y en cuantizaciones de 8 bits o 4 bits a aproximadamente 2,5 GB y 1,3 GB respectivamente (estimaciones teóricas, no confirmadas por el autor).
+- GPU recomendadas: no especificadas por el autor; por tamaño, una RTX 4090 (24 GB) o A100/H100 son holgadas en float32, y GPUs de 8-12 GB serían suficientes en precisión reducida.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB o superiores en float16, y en GPUs de 8 GB con cuantización.
+- El autor documenta ejecución en Apple Silicon (MPS) y CPU con `dtype=torch.float32`.
+- Opciones de despliegue: transformers (`Qwen3VLForConditionalGeneration`, `AutoProcessor`); el tag `endpoints_compatible` sugiere compatibilidad con Inference Endpoints de Hugging Face. No se documenta soporte explícito de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| MadriMed 1.2 VL 2B | 2,44B | no disponible | Apache 2.0 | VLM medico con GRPO | Hugging Face, transformers |
-| Qwen3-VL-2B-Thinking (base) | ~2B | no disponible | no disponible en la informacion | VLM generalista con razonamiento | Hugging Face |
-| madriMed-VL-2B (version 1.0) | ~2B | no disponible | no disponible en la informacion | VLM medico previo | Hugging Face |
+| MadriMed 1.2 VL 2B | 2,44B | no disponible | Apache 2.0 | VLM médico (SFT + GRPO) | Hugging Face, transformers |
+| Qwen3-VL-2B-Thinking (base) | ~2B | no disponible | no disponible en la información | VLM generalista con modo thinking | Hugging Face |
+| madriMed-VL-2B (versión 1.0) | ~2B | no disponible | no disponible en la información | VLM médico primera generación | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de especificaciones de contexto de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declara soporte de castellano ni de otros idiomas.
-- Riesgo de alucinacion persistente: aunque el autor afirma reducirlo, sigue siendo un modelo de 2B y no debe usarse como diagnostico autonomo.
-- No es un dispositivo medico: la licencia Apache 2.0 permite uso comercial, pero no hay certificacion regulatoria ni validacion clinica externa publicada.
-- Contexto maximo no documentado, lo que dificulta planificar conversaciones o series de imagenes largas.
-- Entrenado en Apple Silicon con posible volumen limitado de datos; el autor no detalla el corpus ni el numero de tokens.
-- El sesgo positivo y la corrupcion de tokens se citan como problemas de la version 1.0; su persistencia residual en 1.2 no esta cuantificada.
-- El ejemplo de codigo usa trust_remote_code=True, lo que implica ejecutar codigo del repositorio y requiere revision de seguridad en produccion.
-- Las etiquetas think del modelo base pueden aparecer en las salidas y deben gestionarse en el postprocesado.
-- Uso previsto educativo y de investigacion; cualquier aplicacion clinica real exige supervision medica y validacion prospectiva.
+- Entrenado y evaluado únicamente en inglés; no se documenta soporte para castellano ni otros idiomas.
+- Riesgo de alucinación persistente pese a las mejoras declaradas: la propia model card reconoce que la versión 1.0 sufría corrupción de tokens, repeticiones y sesgo positivo, y aunque afirma reducirlos, no aporta métricas cuantitativas que lo verifiquen.
+- No es un dispositivo médico: no se documenta validación regulatoria (CE, FDA) ni estudios clínicos prospectivos; su uso en diagnóstico real no está respaldado por la información disponible.
+- Sesgos de dataset: al entrenarse sobre benchmarks y corpus médicos en inglés, puede infrarepresentar poblaciones, patologías raras o contextos clínicos no occidentales.
+- Longitud de contexto no especificada, lo que dificulta planificar casos con historiales largos o múltiples series de imágenes.
+- El ejemplo de la model card trunca la salida de muestra, por lo que no se puede verificar la calidad completa del razonamiento estructurado.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal y ética del uso clínico recae íntegramente en el implementador.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio y añade superficie de riesgo en producción.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su integración en pipelines automatizados complejos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/madrisight/madrimed1.2-VL-2B
+- Modelo en Hugging Face: https://huggingface.co/madrisight/madrimed1.2-VL-2B
+- Versión anterior: https://huggingface.co/madrisight/madriMed-VL-2B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Thinking
-- Version anterior: https://huggingface.co/madrisight/madriMed-VL-2B
-- Logo del autor: https://raw.githubusercontent.com/krrish-v/all_huggingface/main/icon/madrisight_logo.png
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.
+- Logo de Madrisight: https://raw.githubusercontent.com/krrish-v/all_huggingface/main/icon/madrisight_logo.png
+- Gráfica de rendimiento: https://huggingface.co/api/resolve-cache/models/madrisight/madrimed1.2-VL-2B/f5f0db50cb4c5170cb4828944d8f50bf61f72540/madrimed1.2-VL%20_performance.png
+- Imagen de ejemplo A: https://raw.githubusercontent.com/krrish-v/all_huggingface/main/input/MM-1-a.png
+- Imagen de ejemplo B: https://raw.githubusercontent.com/krrish-v/all_huggingface/main/input/MM-1-b.png

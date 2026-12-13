@@ -2,90 +2,84 @@
 
 ## Resumen
 
-El repositorio `Bigchilli1978/reggie-chronicles-whitepaper` no es un modelo de pesos descargable, sino un documento tecnico (whitepaper) publicado en Hugging Face por James Brouse (`Bigchilli1978`), de Brouse Group Operations (Chilliwack, Columbia Britanica, Canada). El documento, titulado "The Reggie Chronicles: Evolution of a Sovereign Cybernetic Intelligence (V1 to V6)", narra la evolucion de la familia de modelos REGGIE a lo largo de seis generaciones, desde una base de 7B hasta una version insignia de 32B.
+El repositorio `Bigchilli1978/reggie-chronicles-whitepaper` no es un modelo de pesos, sino un archivo de documentación técnica publicado por James Brouse (Brouse Group Operations, Chilliwack, Columbia Británica, Canadá) bajo la marca REGGIE Sovereign Intelligence. Contiene una serie de cuatro white papers que describen el ecosistema de inteligencia autónoma "soberana" del autor: modelos propios de 7B a 32B, entrenamiento con RLVR nocturno mediante Micro-GRPO, decodificación especulativa, técnicas de ingeniería inversa de firmware y despliegues tácticos en hardware de borde (Raspberry Pi, radio Sub-GHz CC1101).
 
-El planteamiento del autor es el de una inteligencia "soberana" y local-first, disenada para ejecutarse en hardware de consumo y nodos edge con residencia de datos integramente canadiense. Segun el whitepaper, la familia abarca desde fine-tunings de backbones code-instruct de 7B (V1 a V3) hasta escalados de 14B (V4, V5) y una base fundacional de 32B (V6), con cuantizacion GGUF y despliegue via llama.cpp. El autor declara 12 repositorios y mas de 7.923 descargas globales acumuladas en su ecosistema.
+El problema que aborda, según la documentación, es la dependencia de la nube en ciberseguridad e IA: propone ejecución 100 % on-premises con residencia de datos canadiense, herramientas de auditoría binaria (Ghidra, Radare2, Frida, Angr/Z3, Unblob, Capa) integradas en un pipeline de seis pilares y modelos afinados para análisis de firmware y "liberación" de dispositivos IoT propietarios. La relevancia es limitada como artefacto técnico verificable: el repositorio no publica pesos, configuración de entrenamiento reproducible ni resultados de benchmarks estándar, y las cifras de tracción (8.521 descargas, 7.400 en cuantizaciones GGUF de terceros) son afirmaciones del propio autor en la model card.
 
-Es relevante ahora por su enfoque en computacion edge soberana, recuperacion de protocolos IoT y automatizacion industrial sin dependencia de hiperescaladores, aunque conviene subrayar que este repositorio concreto es un documento descriptivo: no contiene pesos, configuracion de inferencia ni artefactos ejecutables. El propio repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+En el momento de redactar esta ficha no hay información sobre arquitectura base, tokenizador, longitud de contexto ni datos de entrenamiento en el repositorio. Los modelos a los que remite (por ejemplo `reggie-v3.6-rlvr-production-GGUF` y `reggie-v6-32b-GGUF`) son artefactos separados que no forman parte de la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible en este repositorio; el whitepaper describe fine-tunings sobre backbones code-instruct de tipo transformer, sin detallar la arquitectura exacta |
-| Parametros totales | no disponible como modelo unico; el whitepaper describe generaciones de 7B (V1-V3), 14B (V4-V5) y 32B (V6) |
-| Parametros activos | no aplica; no se menciona arquitectura MoE en la informacion disponible |
+| Arquitectura | no disponible (la model card menciona modelos de 7B a 32B y decodificación especulativa MTP, sin detallar la arquitectura base) |
+| Parámetros totales | no disponible para este repositorio (documentación); se citan modelos de 7B y 32B en el ecosistema REGGIE |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (citado en los tags y en la cronologia); se mencionan cuantizaciones de matriz de importancia i1 generadas por mradermacher |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantización | no disponible en este repositorio; se mencionan cuantizaciones GGUF de terceros (mradermacher) para los modelos del ecosistema |
+| Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (mencionado); este repositorio contiene un whitepaper, no pesos |
+| Formato de pesos | no aplica (repositorio de documentación en Markdown); los modelos del ecosistema se distribuyen en GGUF según la model card |
 
 ## Arquitectura y entrenamiento
 
-El whitepaper no especifica la arquitectura interna de los modelos REGGIE mas alla de describirlos como derivados de un "high-performance 7-Billion parameter code-instruct backbone" en su primera generacion, con escalados posteriores a 14B y 32B. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La documentacion si menciona un dataset de instrucciones SFT asociado a la generacion V5 (14B), descrito como "SFT Instruction Dataset" con OCR de planos y motor de takeoff industrial, pero sin cifras publicadas.
+La model card describe un proceso de entrenamiento por refuerzo con verificación (RLVR) ejecutado de forma continua y nocturna mediante Micro-GRPO, junto con entrenamiento con Process Reward Models densos a nivel de paso (Step-Level Dense PRM), supervisión generativa de procesos (GenPRM) con validación previa a la ejecución mediante etiquetas verify, y aprendizaje por refuerzo continuo sin referencia (SimPO y Dr. GRPO) en menos de 4,2 GB de VRAM. También se cita enrutamiento adaptativo de cómputo lagrangiano y compactación de caché de cadena de pensamiento denominada ThinKV. Para la aceleración de inferencia se menciona decodificación especulativa con trie de prefijos dinámico en memoria (MTP lookahead), con una aceleración declarada de 2,33× y 36,5 tok/s.
 
-Entre las innovaciones que el documento atribuye a la familia destacan la integracion con llama.cpp y formato GGUF para despliegue local, un techo de VRAM objetivo de 10 GB (navegacion del "10 GB VRAM ceiling" en V4), la autenticacion automatica mediante Tailscale en el "Offsite Gateway" de V3, y un enfoque de "Cybernetic Unification" que conecta el modelo con realidad fisica: lectura de tramas de radiofrecuencia, consulta a bases de datos relacionales y control de protocolos inalambricos (Wi-Fi, Bluetooth SIG Mesh, Sub-GHz RF). No se aportan detalles de decodificacion especulativa, attention lineal ni otras optimizaciones de atencion.
+No se especifican en la información disponible la arquitectura del transformer base, el número de tokens de entrenamiento, la composición del dataset, ni los detalles de alineación (RLHF/DPO) más allá de las siglas citadas. Las afirmaciones técnicas de los white papers no vienen acompañadas de configuraciones reproducibles ni de artefactos de entrenamiento en este repositorio.
 
 ## Capacidades
 
-- Generacion de comandos de terminal locales y auditoria de sistemas.
-- Reconocimiento de red basico: parsing automatizado de Nmap y deteccion de BSSID duplicados.
-- Ejecucion de flujos locales de pentesting bajo reglas de engagement autorizadas.
-- Analisis tactico de RF: tramas beacon 802.11 en tiempo real, caza de Rogue AP y Evil Twin.
-- Deteccion automatizada de desautenticacion y mapeo de congestion de espectro.
-- Gateway asincrono con autenticacion automatica por Tailscale para operacion remota.
-- Automatizacion de ERP (NoSAS) y Kanban de chapa metalica en entorno industrial.
-- Interfaz neural WebGL 3D con motor de voz y sintesis de habla.
-- Escalado cognitivo y "deep code self-healing" (reparacion autonoma de codigo) segun V4.
-- OCR de planos y motor de takeoff industrial segun V5.
-- Liberacion de protocolos IoT multiprotocolo unificado segun V6.
-- Capacidades multilingues: el repositorio declara unicamente ingles (en).
-- Soporte de tool calling / function calling y modo agente: no disponible explicitamente en la informacion; se describe interaccion directa con sistemas fisicos y bases de datos.
+- Generación de documentación técnica de investigación en formato white paper (es el contenido real del repositorio).
+- Descripción de un pipeline de auditoría binaria y de firmware: instrumentación dinámica, ejecución simbólica, desensamblado y análisis de capacidades.
+- Referencia a integración con herramientas de ingeniería inversa: Ghidra, Radare2, Frida, Angr/Z3, Unblob y Capa.
+- Descripción de técnicas de decodificación especulativa y de compactación de contexto para inferencia en el borde.
+- Referencia a validación de restricciones previa a la ejecución mediante etiquetas verify y supervisión de procesos.
+- Documentación de despliegues en hardware de borde (Raspberry Pi 3B+, radio CC1101 Sub-GHz).
+- No se documentan en este repositorio capacidades de tool calling, agentes multi-paso, visión, audio ni multilingüismo del modelo en sí.
 
 ## Casos de uso
 
-- Auditoria de seguridad en red local: el modelo puede generar y ejecutar flujos de reconocimiento (Nmap, deteccion de BSSID duplicados) en estaciones de trabajo locales sin enviar telemetria a la nube, adecuado para equipos con requisitos estrictos de confidencialidad.
-- Monitorizacion de espectro radioelectrico en campo: desplegado sobre un rover con Raspberry Pi y adaptadores Ralink, permite detectar Rogue AP, Evil Twin y congestion de espectro en ubicaciones remotas donde no hay infraestructura de red.
-- Automatizacion de ERP industrial: la generacion V3 y su "Offsite Gateway" con Tailscale estan orientadas a operar sobre NoSAS ERP, gestionando ordenes y datos de produccion de forma local.
-- Gestion de Kanban de fabricacion de chapa metalica: el modelo puede equilibrar colas de produccion en planta, integrándose con los sistemas de la fabrica sin exponer datos a terceros.
-- Analisis de planos y takeoff industrial: la generacion V5 incorpora OCR de planos y motor de takeoff, util para estimacion de materiales y verificacion industrial a partir de documentacion escaneada.
-- Recuperacion y liberacion de protocolos IoT: la generacion V6 apunta a unificar protocolos IoT multiprotocolo (Wi-Fi, Bluetooth SIG Mesh, Sub-GHz RF) para rescatar dispositivos cerrados.
-- Reparacion autonoma de codigo en produccion: la generacion V4 introduce "deep code self-healing" para deteccion y correccion de errores en pipelines de desarrollo.
-- Asistente conversacional local con interfaz 3D y voz: la pila WebGL con motor de voz y sintesis de habla permite desplegar un asistente con cara neural 3D operando integramente en hardware local.
+- Evaluación de investigación en ciberseguridad: leer los cuatro white papers para valorar el enfoque de auditoría binaria y de firmware del autor antes de adoptar cualquier componente del ecosistema REGGIE.
+- Estudio de técnicas de RLVR: usar la descripción de Micro-GRPO, PRM denso a nivel de paso y SimPO/Dr. GRPO como punto de partida para diseñar experimentos propios, verificando cada afirmación de forma independiente.
+- Referencia para despliegues on-premises: la documentación describe requisitos de residencia de datos y ejecución sin nube que pueden servir como lista de comprobación para arquitecturas soberanas.
+- Análisis de decodificación especulativa en el borde: las cifras declaradas (2,33× de aceleración, 36,5 tok/s) permiten plantear una comparación con implementaciones propias de MTP o decodificación especulativa en llama.cpp.
+- Diseño de laboratorios de ingeniería inversa de IoT: la lista de herramientas (Ghidra, Frida, Angr/Z3, Unblob, Capa) es un punto de partida razonable para montar un entorno de análisis de firmware con cuarentena de red.
+- Documentación de hardware táctico: la descripción del nodo Sub-GHz con Raspberry Pi 3B+ y CC1101 puede orientar prototipos de monitorización RF de bajo coste.
+- Cita académica: los bloques BibTeX permiten referenciar los informes técnicos en trabajos que discutan IA soberana o seguridad de firmware en el borde.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El whitepaper cita metricas de adopcion (7.923+ descargas globales del ecosistema, 4.426 descargas de `mradermacher/reggie-v2-7b-i1-GGUF`) y de consumo de memoria (V1 funcionando dentro de 5,4 GB de VRAM), pero no incluye MMLU, HumanEval, GSM8K ni ninguna otra evaluacion de calidad.
+No se han publicado resultados de benchmarks en la información disponible. La model card cita cifras internas (aceleración de 2,1×–2,4× con decodificación especulativa, 2,33× y 36,5 tok/s en el paper IV, entrenamiento en menos de 4,2 GB de VRAM) que no van acompañadas de metodología, hardware de referencia ni comparación con modelos estándar, por lo que no se presentan como resultados verificables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: segun el whitepaper, la generacion V1 de 7B opera dentro de 5,4 GB de VRAM; la generacion V4 (14B) se disena explicitamente para no superar un techo de 10 GB de VRAM.
-- GPU recomendadas por el autor: NVIDIA RTX 3080 de 10 GB como estacion de trabajo principal on-premises; nodos satelite basados en Raspberry Pi 4/5.
-- Cabe en GPU de consumo: si, segun el documento, al menos las generaciones de 7B y 14B caben en una RTX 3080 de 10 GB. No se especifica el comportamiento de la generacion de 32B.
-- Opciones de despliegue: llama.cpp y formato GGUF (citados en tags y cronologia); no se detallan vLLM, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- Este repositorio no contiene pesos, por lo que no requiere hardware para inferencia; solo necesita un visor de Markdown.
+- Para los modelos del ecosistema REGGIE citados (7B y 32B en GGUF), la model card no detalla requisitos de VRAM por cuantización.
+- La documentación menciona ejecución en Raspberry Pi 3B+ con radio CC1101 para el nodo táctico, y entrenamiento RLVR en menos de 4,2 GB de VRAM, sin especificar la GPU empleada.
+- No se indican opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni cifras de latencia o throughput para los modelos, salvo el dato aislado de 36,5 tok/s del paper IV.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks ni especificaciones comparables en la informacion disponible, por lo que no es posible establecer una comparativa rigurosa con alternativas de 7B, 14B o 32B. Cabe senalar que existirian categorias analogas (modelos code-instruct de 7B/14B para despliegue local y modelos de 32B orientados a edge), pero sin cifras publicadas en esta fuente la comparacion queda como "no disponible".
+No disponible. Este repositorio es un archivo de documentación, no un modelo, por lo que no existe una comparación directa por parámetros, contexto o rendimiento. Como referencia de categoría, los modelos abiertos de 7B y 32B con licencia Apache 2.0 (por ejemplo, la familia Qwen2.5 o Mistral) sí publican configuraciones, tokenizadores y resultados de benchmarks reproducible; el ecosistema REGGIE no ofrece esos artefactos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un whitepaper descriptivo, no un modelo con pesos descargables ni artefactos listos para inferencia; quien busque el modelo debe acudir a los repositorios derivados citados (por ejemplo, `Bigchilli1978/reggie-v1-7b` o los GGUF de mradermacher).
-- No se han publicado benchmarks objetivos; las afirmaciones de rendimiento y capacidades proceden exclusivamente de la documentacion del autor.
-- Riesgo de alucinacion: no evaluado ni documentado en la informacion disponible.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: el unico idioma declarado es el ingles (en); no se especifica longitud de contexto.
-- Capacidades ofensivas: el documento describe flujos de reconocimiento de red, deteccion de desautenticacion y auditoria inalambrica; su uso requiere autorizacion explicita y puede tener implicaciones legales segun jurisdiccion.
-- Restricciones de licencia: apache-2.0 permite uso comercial y modificacion, pero se aplica a este repositorio; conviene verificar la licencia de cada modelo derivado de forma individual.
-- Caveat de produccion: la informacion sobre dataset, entrenamiento y evaluacion es insuficiente para validar el comportamiento del modelo en entornos criticos; se recomienda auditoria propia antes de un despliegue industrial.
-- Las capacidades de la familia se describen por generacion (V1 a V6) y este repositorio no aporta pesos unificados; no debe asumirse que un unico checkpoint cubre todas las funciones enumeradas.
+- El repositorio no contiene pesos, tokenizador, configuración ni código de entrenamiento: no es posible reproducir ni verificar las afirmaciones técnicas.
+- Las cifras de descargas (8.521 totales, 7.400 en cuantizaciones de terceros) y de rendimiento son afirmaciones del autor sin verificación independiente en la información proporcionada.
+- No hay resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparaciones con líneas base.
+- La documentación está únicamente en inglés.
+- Riesgo de alucinación y de sobreinterpretación si se cita la documentación como evidencia de capacidades reales del modelo.
+- La licencia Apache 2.0 del repositorio cubre la documentación; no aclara la licencia de los pesos de los modelos del ecosistema, que deben consultarse por separado.
+- El contenido aborda ingeniería inversa de firmware y dispositivos de terceros (cámaras IP, iluminación inteligente): su uso debe ajustarse a la legislación aplicable y a los términos de servicio de los fabricantes.
+- No se documentan sesgos, evaluación de seguridad ni limitaciones de contexto del modelo.
 
 ## Enlaces
 
-- Repositorio del whitepaper: https://huggingface.co/Bigchilli1978/reggie-chronicles-whitepaper
-- Modelo derivado V1 citado en el documento: https://huggingface.co/Bigchilli1978/reggie-v1-7b
-- Cuantizaciones GGUF de V2 por mradermacher: https://huggingface.co/mradermacher/reggie-v2-7b-i1-GGUF
-
-Nota: la busqueda web asociada a esta consulta no devolvio enlaces relevantes sobre el modelo (los resultados obtenidos correspondian a un sitio administrativo no relacionado), por lo que no se incluyen enlaces adicionales.
+- Repositorio en Hugging Face: https://huggingface.co/Bigchilli1978/reggie-chronicles-whitepaper
+- Modelo insignia citado: https://huggingface.co/Bigchilli1978/reggie-v3.6-rlvr-production-GGUF
+- Base 32B citada: https://huggingface.co/Bigchilli1978/reggie-v6-32b-GGUF
+- Paper I (documento del repositorio): REGGIE_CHRONICLES_WHITE_PAPER.md
+- Paper II (documento del repositorio): WHITE_PAPER_AUTONOMOUS_IOT_LIBERATION.md
+- Paper III (documento del repositorio): WHITE_PAPER_AUTONOMOUS_EDGE_SRE.md
+- Paper IV (documento del repositorio): WHITE_PAPER_VOLUME_IV_NEURO_PHYSICAL_SENTINELS.md
+- No se han encontrado en la información proporcionada enlaces a papers externos, blogs, repositorios de código o demos adicionales.

@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "mertefesensoy/SolGraph-38M-V2",
+  "slug": "mertefesensoy-solgraph-38m-v2",
+  "author": "mertefesensoy",
+  "url": "https://huggingface.co/mertefesensoy/SolGraph-38M-V2",
+  "created_at": "2026-12-12T21:40:43.000Z",
+  "updated_at": "2026-12-12T21:58:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "graph-ml",
+  "library": "pytorch",
+  "languages": [
+    "zxx"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "solgraph",
+    "chemistry",
+    "cheminformatics",
+    "molecular-property-prediction",
+    "aqueous-solubility",
+    "solubility",
+    "smiles",
+    "rdkit",
+    "graph-transformer",
+    "graph-neural-network",
+    "regression",
+    "self-supervised-learning",
+    "aqsoldb",
+    "multi-task-learning",
+    "scaffold-cross-validation",
+    "graph-ml",
+    "zxx",
+    "dataset:maomlab/AqSolDB",
+    "dataset:katielink/moses",
+    "dataset:openadmet/openadmet-expansionrx-challenge-train-data",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 37997494,
+  "parameters_human": "38.0M",
+  "storage_bytes": 155895078,
+  "storage_human": "156 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Aqueous solubility regression from molecular graphs",
+      "dataset": "AqSolDB · SolGraph scaffold split (1,452 molecules)",
+      "metric": "MAE (logS)",
+      "value": 0.813448
+    },
+    {
+      "task": "Aqueous solubility regression from molecular graphs",
+      "dataset": "AqSolDB · SolGraph scaffold split (1,452 molecules)",
+      "metric": "RMSE (logS)",
+      "value": 1.10984
+    },
+    {
+      "task": "Aqueous solubility regression from molecular graphs",
+      "dataset": "AqSolDB · SolGraph scaffold split (1,452 molecules)",
+      "metric": "R²",
+      "value": 0.811863
+    }
+  ],
+  "sources": []
+}

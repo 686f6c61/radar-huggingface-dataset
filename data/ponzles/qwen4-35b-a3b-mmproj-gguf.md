@@ -2,77 +2,86 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-mmproj-GGUF es un repositorio de pesos en formato GGUF publicado por el usuario ponzles en Hugging Face. Se trata de la proyección multimodal (mmproj) del modelo base Qwen/Qwen4-35B-A3B, es decir, el componente que conecta el codificador visual con el modelo de lenguaje para habilitar tareas de imagen-a-texto. El pipeline declarado es image-text-to-text y la licencia es Apache 2.0.
+Qwen4-35B-A3B-mmproj-GGUF es un repositorio de pesos cuantizados en formato GGUF del proyector multimodal (mmproj) del modelo Qwen4-35B-A3B, publicado por el usuario ponzles. No se trata del modelo de lenguaje completo, sino del componente que conecta el codificador visual con el modelo base para habilitar la entrada de imágenes en pipelines de llama.cpp y LM Studio. El repositorio tiene un tamano de 3,3 GB y acumula 1808 descargas desde su publicacion en diciembre de 2026.
 
-El nombre del repositorio sugiere un modelo Qwen de cuarta generación con arquitectura MoE (Mixture of Experts) de 35.000 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos, aunque esta información no se confirma en los metadatos disponibles. El dato real de parámetros en safetensors que consta es de 446.571.248 (unos 0,45 mil millones), lo que es coherente con un módulo de proyección multimodal y no con el modelo de lenguaje completo.
+El modelo base, Qwen/Qwen4-35B-A3B, es presumiblemente un transformer de tipo mixture-of-experts con 35 000 millones de parametros totales y 3000 millones activos, aunque esta informacion no se detalla en la model card disponible. El repositorio de ponzles se limita a distribuir el proyector multimodal cuantizado necesario para el pipeline image-text-to-text, y no incluye los pesos del modelo de lenguaje principal.
 
-La relevancia de este repositorio es práctica: permite desplegar la capacidad de visión del modelo Qwen4 en entornos de inferencia locales basados en llama.cpp o LM Studio, al proporcionar el fichero mmproj necesario para procesar imágenes junto con el modelo de lenguaje cuantizado. No obstante, la información publicada es muy escasa y muchos datos técnicos no están disponibles.
+La relevancia de esta ficha radica en que facilita el despliegue de capacidades de vision en entornos locales mediante llama.cpp y LM Studio, dos de los runtimes de inferencia mas extendidos para hardware de consumo. La licencia Apache 2.0 del modelo base permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Proyección multimodal (mmproj) para modelo base Qwen4-35B-A3B; arquitectura del modelo de lenguaje no disponible |
-| Parametros totales | 446.571.248 (dato de safetensors del repositorio); el modelo base se denomina 35B-A3B pero no se confirma en metadatos |
-| Parametros activos | no disponible (el nombre sugiere ~3B, sin confirmar) |
+| Arquitectura | Proyector multimodal (mmproj) para modelo base Qwen4-35B-A3B; arquitectura del LLM base no disponible |
+| Parametros totales | 446 571 248 (pesos del mmproj en safetensors); modelo base 35B segun nomenclatura |
+| Parametros activos | 3B segun nomenclatura del modelo base (no confirmado en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no especificados) |
+| Tipos de cuantizacion | GGUF (niveles especificos no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (mmproj) |
+| Formato de pesos | GGUF (mmproj); safetensors para el recuento de parametros |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo base Qwen4-35B-A3B ni sobre el proceso de entrenamiento. El repositorio contiene únicamente el módulo de proyección multimodal (mmproj) en formato GGUF, que actúa como puente entre un codificador visual y el modelo de lenguaje. El nombre "A3B" en la nomenclatura de Qwen suele indicar una arquitectura MoE con aproximadamente 3.000 millones de parámetros activos, pero este dato no se confirma en la información proporcionada.
+La informacion disponible no detalla la arquitectura interna del proyector multimodal ni del modelo base Qwen4-35B-A3B. Por la nomenclatura del modelo base (35B-A3B) se infiere una arquitectura mixture-of-experts con aproximadamente 35 000 millones de parametros totales y 3000 millones activos por token, pero este dato no se confirma en la model card. El repositorio contiene unicamente el componente mmproj, que en el ecosistema llama.cpp actua como adaptador entre un codificador visual y el modelo de lenguaje, proyectando los embeddings de imagen al espacio de representacion del LLM.
 
-No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas. Tampoco se especifica qué codificador visual se emplea ni cómo se realizó la alineación multimodal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La model card del repositorio es fundamentalmente una plantilla de presentacion con estilos CSS y no incluye detalles tecnicos sustantivos sobre el proceso de cuantizacion ni sobre las herramientas utilizadas.
 
 ## Capacidades
 
-- Generación de texto e inferencia multimodal imagen-a-texto, según el pipeline declarado (image-text-to-text).
-- Procesamiento de imágenes combinado con el modelo de lenguaje base Qwen4-35B-A3B mediante el fichero mmproj.
-- Compatibilidad con llama.cpp y LM Studio para inferencia local, según las etiquetas del repositorio.
-- Capacidades de razonamiento, código, matemáticas o tool calling: no disponibles en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Procesamiento de entrada image-text-to-text: el mmproj habilita la ingestion de imagenes junto con texto en pipelines de llama.cpp y LM Studio.
+- Integracion con el modelo base Qwen4-35B-A3B para tareas multimodales, presumiblemente incluyendo descripcion de imagenes y respuesta a preguntas visuales.
+- Compatibilidad con llama.cpp y LM Studio como runtimes de inferencia.
+- Capacidades de generacion de texto, razonamiento, codigo y matematicas heredadas del modelo base, aunque no documentadas en este repositorio.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Despliegue local de visión artificial: el fichero mmproj permite ejecutar el modelo Qwen4-35B-A3B con capacidad de procesar imágenes en llama.cpp o LM Studio, habilitando tareas de descripción de imágenes y respuesta a preguntas visuales en hardware propio.
-- Asistentes de accesibilidad: integración en aplicaciones que describen imágenes o capturas de pantalla para usuarios con discapacidad visual, usando el modelo junto con el mmproj en un pipeline local.
-- Análisis de documentos escaneados: extracción de información de facturas, formularios o recibos mediante el procesamiento imagen-a-texto del modelo, siempre que se combine con el modelo de lenguaje completo.
-- Moderación de contenido visual: clasificación y descripción automática de imágenes en plataformas que requieran un filtro previo ejecutado en local sin depender de APIs externas.
-- Prototipado de aplicaciones multimodales: investigadores que necesiten experimentar con el modelo Qwen4 en tareas de visión sin infraestructura en la nube, aprovechando el formato GGUF para entornos con recursos limitados.
-- Integración en herramientas de escritorio: uso del mmproj con LM Studio para construir asistentes de escritorio que analicen capturas de pantalla o imágenes arrastradas por el usuario, manteniendo los datos en el equipo local.
+- Despliegue local de un asistente visual: cargando el mmproj junto con los pesos GGUF del modelo base en LM Studio, se puede construir un asistente que describa imagenes y responda preguntas sobre ellas sin conexion a internet, aprovechando la cuantizacion para reducir requisitos de VRAM.
+- Analisis de documentos escaneados: el pipeline image-text-to-text permite extraer informacion de facturas, formularios o capturas de pantalla en un flujo local, adecuado para entornos con requisitos de privacidad que impiden enviar datos a APIs en la nube.
+- Automatizacion de catalogos de producto: generacion automatica de descripciones textuales a partir de fotografias de productos, integrable en un pipeline de llama.cpp con procesamiento por lotes.
+- Accesibilidad: conversion de imagenes a descripciones textuales para personas con discapacidad visual, ejecutable en hardware de consumo gracias al formato GGUF.
+- Moderacion de contenido visual: clasificacion y descripcion de imagenes en flujos de revision, con la ventaja de que el procesamiento ocurre en local y no depende de servicios externos.
+- Prototipado rapido de aplicaciones multimodales: al estar empaquetado para LM Studio, permite a desarrolladores validar ideas de producto con vision artificial sin configurar infraestructura de servidores GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el modelo completo; el repositorio del mmproj ocupa 1,7 GB.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependerá del modelo de lenguaje completo, no solo del mmproj.
-- Opciones de despliegue: llama.cpp y LM Studio (según las etiquetas del repositorio).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para el mmproj: inferior a 1 GB en cuantizaciones habituales, dado que los pesos del proyector suman 446 millones de parametros; el modelo base de 35B requiere VRAM adicional segun la cuantizacion elegida.
+- VRAM estimada para el modelo base completo: no disponible en la informacion proporcionada; para un modelo de 35B en Q4 se estiman aproximadamente 20-22 GB, aunque este calculo no procede de la model card.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por el tamano del modelo base, se requeririan GPUs con 24 GB o mas de VRAM (RTX 4090, A100, H100) para cuantizaciones altas.
+- Compatibilidad con GPU de consumo: probable en RTX 4090 para cuantizaciones agresivas del modelo base; el mmproj en si cabe en cualquier GPU con 1 GB de VRAM.
+- Opciones de despliegue: llama.cpp y LM Studio (segun los tags del repositorio); otras opciones como vLLM u Ollama no se mencionan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre modelos comparables en la misma categoría dentro de la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-mmproj-GGUF (este) | 446M (mmproj) | no disponible | Apache 2.0 | GGUF | Solo proyector multimodal |
+| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos, por nomenclatura) | no disponible | Apache 2.0 | safetensors | Modelo completo, pesos originales |
+| Otros mmproj GGUF para modelos Qwen | no disponible | no disponible | no disponible | GGUF | No se dispone de datos comparativos |
+
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene únicamente el módulo de proyección multimodal (mmproj), no el modelo de lenguaje completo; es necesario descargar por separado el modelo base Qwen4-35B-A3B en formato GGUF para su uso.
-- La información publicada es muy escasa: no se detallan niveles de cuantización, contexto, idiomas ni rendimiento.
-- El dato de parámetros en safetensors (446 millones) corresponde al módulo de proyección, no al modelo completo; no debe interpretarse como el tamaño del modelo de lenguaje.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas.
-- La licencia Apache 2.0 permite uso comercial, pero al ser un derivado del modelo base Qwen, deben respetarse también las condiciones de la licencia del modelo original.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no hay evidencia de validación por parte de la comunidad.
-- No se especifica qué codificador visual se utiliza ni si el mmproj es compatible con todas las cuantizaciones del modelo base.
+- Este repositorio contiene unicamente el proyector multimodal (mmproj), no los pesos del modelo de lenguaje; es necesario descargar por separado los GGUF del modelo base Qwen4-35B-A3B para un despliegue funcional.
+- La model card no documenta sesgos conocidos, riesgos de alucinacion ni limitaciones de contexto o idioma.
+- No se especifican los niveles de cuantizacion disponibles ni la perdida de calidad asociada.
+- No se confirma la compatibilidad con runtimes distintos de llama.cpp y LM Studio.
+- La licencia Apache 2.0 permite uso comercial, pero al tratarse de una cuantizacion de terceros conviene verificar la procedencia y la integridad de los pesos.
+- El repositorio tiene 0 likes y fue creado en diciembre de 2026, por lo que carece de validacion comunitaria extensa; conviene probar el mmproj en el pipeline concreto antes de usarlo en produccion.
+- No se dispone de informacion sobre los idiomas soportados por el modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ponzles/Qwen4-35B-A3B-mmproj-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- LM Studio: https://lmstudio.ai

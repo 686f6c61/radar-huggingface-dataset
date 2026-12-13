@@ -2,72 +2,78 @@
 
 ## Resumen
 
-`stas/the-art-of-debugging-book` no es un modelo de inteligencia artificial, sino un contenedor publicado en Hugging Face que alberga las versiones en PDF y EPUB del libro abierto *The Art of Debugging*, escrito por Stas Bekman. El propio autor lo indica explícitamente en la model card: «This is not a model but a container to hold the PDF/EPUB versions of The Art of Debugging Open Book». El repositorio tiene un tamaño de 0.0 GB y fue creado el 30 de junio de 2026, con una actualización posterior el 20 de agosto de 2026.
+`stas/the-art-of-debugging-book` no es un modelo de inteligencia artificial, sino un repositorio contenedor alojado en Hugging Face que almacena las versiones en PDF y EPUB del libro "The Art of Debugging Open Book", publicado por el desarrollador y autor Stas (Stas Bekman). El repositorio se limita a distribuir el contenido editorial de la obra, cuyo código fuente y edición viva se encuentran en el repositorio de GitHub `stas00/the-art-of-debugging`.
 
-Este recurso resulta relevante para la comunidad de desarrolladores e investigadores porque el libro aborda técnicas de depuración de software, un área fundamental en el desarrollo de sistemas y en el trabajo con modelos de IA, donde la depuración de pipelines de entrenamiento y de inferencia es crítica. Aunque no es un modelo, su presencia en Hugging Face permite acceder fácilmente a este material educativo desde un ecosistema habitualmente centrado en modelos y datasets.
+El propósito del contenedor es ofrecer un punto de descarga estable y versionado de los formatos de lectura del libro, sin incluir pesos, tokenizadores, configuraciones de arquitectura ni artefactos de inferencia. No existe pipeline asociado, no hay tarjetas de modelo con parámetros y el tamaño del repositorio (0,1 GB) corresponde al peso de los ficheros PDF/EPUB, no a pesos de red neuronal.
 
-La licencia del recurso es cc-by-sa-4.0, y el contenido original está disponible en el repositorio de GitHub del autor. No se trata de un modelo de lenguaje, visión o cualquier otro tipo de modelo de aprendizaje automático.
+Por tanto, esta ficha documenta un artefacto editorial y no un modelo desplegable. Cualquier uso previsto debe orientarse a la consulta o redistribución del libro bajo los términos de la licencia CC BY-SA 4.0, y no a tareas de generación de texto, razonamiento o código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no aplica (no es un modelo) |
-| Parametros totales | no aplica |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible (el libro está en inglés, según el repositorio original) |
-| Licencia | cc-by-sa-4.0 |
-| Formato de pesos | no aplica (contiene PDF y EPUB) |
+| Arquitectura | no disponible (no es un modelo de IA) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | PDF y EPUB (libro); sin safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No aplica. Este recurso no es un modelo de IA, por lo que no existe arquitectura de red neuronal, datos de entrenamiento ni proceso de optimización. El contenido es un libro técnico que aborda metodologías de depuración de software, adaptado de la filosofía de Perl: «Easy things should be easy and hard things should be possible». El autor, Stas Bekman, es conocido por su trabajo en proyectos de código abierto y por mantener otros libros abiertos como *ML Engineering*.
+No aplica. El repositorio no contiene una arquitectura de red neuronal, ni datos de entrenamiento, ni procesos de ajuste fino (RLHF, DPO o similares). El contenido es un libro técnico sobre depuración de software, distribuido en formatos PDF y EPUB.
+
+La única "innovación" atribuible al artefacto es su función como contenedor versionado: el autor mantiene el repositorio de Hugging Face sincronizado con la fuente del libro en GitHub, de modo que los lectores pueden descargar una copia estable sin depender de la compilación manual del repositorio de origen.
 
 ## Capacidades
 
-No aplica como modelo de IA. El recurso proporciona acceso a un libro que enseña a depurar problemas de software de forma rápida y a abordar problemas complejos. Las capacidades del contenido incluyen:
-
-- Técnicas para depurar problemas normales de manera rápida.
-- Estrategias para hacer depurables los problemas complicados.
-- Enfoques prácticos basados en la experiencia del autor en el desarrollo de software y sistemas de aprendizaje automático.
-- Contenido estructurado en formato PDF y EPUB para lectura en distintos dispositivos.
+- No genera texto, código ni razonamiento: no es un modelo lingüístico.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües propias más allá del idioma en que esté escrito el libro (no declarado en la model card).
+- No dispone de modo thinking, visión, audio ni otras capacidades de inferencia.
+- Su única función es servir como contenedor de descarga de los formatos PDF y EPUB del libro "The Art of Debugging".
 
 ## Casos de uso
 
-Aunque no es un modelo, el libro tiene aplicaciones prácticas para desarrolladores e investigadores:
-
-- Formación en depuración de software: el libro sirve como material de referencia para cursos o autoaprendizaje de técnicas de depuración, tanto en entornos académicos como en formación corporativa.
-- Resolución de problemas en pipelines de datos: los ingenieros de datos pueden aplicar los métodos descritos para identificar fallos en procesos ETL o de entrenamiento de modelos.
-- Depuración de sistemas de IA en producción: los investigadores pueden usar las técnicas para diagnosticar errores en el despliegue de modelos, como problemas de memoria o de latencia.
-- Consulta rápida durante el desarrollo: los desarrolladores pueden consultar capítulos concretos para abordar errores específicos en entornos de desarrollo local o en CI/CD.
-- Documentación de referencia en proyectos open source: el contenido se puede citar o enlazar en documentación técnica para compartir buenas prácticas de depuración.
-- Estudio de casos reales: el libro incluye ejemplos y casos que pueden analizarse en grupos de estudio o en sesiones de revisión de código.
+- Distribución del libro en formato PDF: descarga directa desde el repositorio para lectura offline en cualquier lector de PDF, sin necesidad de compilar el repositorio de GitHub.
+- Distribución del libro en formato EPUB: lectura en lectores de títulos electrónicos (Kindle, Kobo, Calibre) gracias al formato EPUB incluido.
+- Espejo de respaldo del contenido: si el repositorio de GitHub no estuviera disponible, este contenedor actúa como copia alternativa del material editorial.
+- Versionado de ediciones: el historial de commits del repositorio permite rastrear actualizaciones del libro a lo largo del tiempo (creado en junio de 2026, actualizado en octubre de 2026).
+- Redistribución en entornos educativos: al estar bajo CC BY-SA 4.0, centros de formación o docentes pueden incluir el libro en materiales de curso respetando la atribución y el share-alike.
+- Integración en pipelines de documentación: herramientas que consuman artefactos de Hugging Face pueden descargar el PDF/EPUB de forma programática para incluirlo en portales de documentación interna.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible, ya que este recurso no es un modelo de IA y no tiene rendimiento medible en tareas de aprendizaje automático.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable, por lo que no procede comparar métricas como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-No aplica. Al ser un libro en formato PDF y EPUB, no se requieren recursos de hardware específicos. Puede leerse en cualquier dispositivo con un lector de PDF o EPUB, incluyendo ordenadores, tabletas o lectores de libros electrónicos. No hay requisitos de GPU, VRAM ni opciones de despliegue en servidores.
+- VRAM estimada para inferencia: no aplica; no hay inferencia.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue: no aplica (no es compatible con vLLM, llama.cpp, Ollama ni TGI).
+- Almacenamiento: aproximadamente 0,1 GB para los ficheros PDF/EPUB.
+- Latencia y throughput: no aplica.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoría de modelos comparable, ya que este recurso no es un modelo de IA. La comparación con modelos de lenguaje o de otro tipo no sería pertinente.
+No disponible. No existen modelos comparables porque el artefacto no es un modelo de IA. Podría compararse, en todo caso, con otros repositorios de Hugging Face que alojan libros o datasets editoriales, pero no se dispone de información sobre ellos en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no ofrece capacidades de generación de texto, razonamiento ni ningún tipo de inferencia. Es un recurso estático.
-- Idioma: el contenido original está en inglés, aunque la ficha de Hugging Face no especifica idiomas soportados.
-- Licencia: la licencia cc-by-sa-4.0 permite uso comercial y modificaciones, pero exige atribución y compartir bajo la misma licencia. Es importante revisar los términos antes de redistribuir el material.
-- Sin actualizaciones garantizadas: el repositorio se actualizó en agosto de 2026, pero el autor puede no mantener el libro de forma continua.
-- Riesgo de desactualización: las técnicas de depuración pueden quedar obsoletas con la evolución de las herramientas y lenguajes de programación.
+- No es un modelo: no puede utilizarse para generación de texto, razonamiento, código ni ninguna tarea de IA.
+- La model card no declara idiomas soportados; se desconoce el idioma del libro a partir de los metadatos.
+- El contenido está bajo CC BY-SA 4.0: se permite uso comercial y modificaciones, pero con atribución y compartiendo las obras derivadas bajo la misma licencia.
+- El repositorio no incluye pesos, tokenizador ni configuración; cualquier intento de cargarlo con `transformers`, `vLLM` o similar fallará.
+- La información de búsqueda web proporcionada no es relevante: los resultados sobre "STAS" corresponden a la red de transporte urbano de Saint-Étienne y no guardan relación con el autor ni con el repositorio.
+- El tamaño del repositorio (0,1 GB) es reducido y puede variar si el autor actualiza las ediciones del libro.
+- No se dispone de información sobre la fecha exacta de la última revisión del contenido editorial.
 
 ## Enlaces
 
-- Página del recurso en Hugging Face: https://huggingface.co/stas/the-art-of-debugging-book
-- Repositorio del libro en GitHub: https://github.com/stas00/the-art-of-debugging
-- Perfil del autor en GitHub: https://github.com/stas00
-- Publicación del autor en Hugging Face: https://huggingface.co/posts/stas/362558242324258
+- Repositorio en Hugging Face: https://huggingface.co/stas/the-art-of-debugging-book
+- Fuente del libro en GitHub: https://github.com/stas00/the-art-of-debugging/
+- Perfil del autor en Hugging Face: https://huggingface.co/stas

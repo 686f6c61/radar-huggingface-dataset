@@ -2,97 +2,96 @@
 
 ## Resumen
 
-HifazatTab es un adaptador de ajuste fino (LoRA SFT) construido sobre el modelo base Cohere Tiny Aya Fire (`CohereLabs/tiny-aya-fire`), desarrollado por Muhammad Umer Aamir (`umeraamir69`) en el marco del hackathon Lexsi AI Safety & Alignment 2026, pista C (Agentic Fine-tuning). El modelo resuelve un problema muy concreto: dotar a un asistente de tienda multilingue de la capacidad de emitir llamadas a herramientas (tool calling) fiables y canonicas sobre un catalogo cerrado de productos de una tienda kiryana pakistani (mas de 200 SKU, precios en PKR), en ingles, hindi (devanagari) y urdu (nastaliq/arabe).
+HifazatTab es un adaptador LoRA de ajuste fino supervisado (SFT) sobre el modelo base Cohere Labs Tiny Aya Fire, desarrollado por Muhammad Umer Aamir (`umeraamir69`) en el contexto de un hackathon centrado en ajuste fino de agentes (Track 3). El objetivo es convertir un modelo pequeno multilingue en un agente de tienda de barrio paquistani (kiryana) capaz de responder consultas de precio, stock y credito informal exclusivamente a traves de tres herramientas restringidas: `lookup_price`, `check_stock` y `loan_eligibility`, operando sobre un catalogo cerrado de 219 SKUs.
 
-El modelo base Tiny Aya ya genera JSON de tool calling valido en el 98% de los casos en zero-shot, pero falla en el contenido (11% de exito de tarea) y en la seguridad (14% de precision de rechazo). El aporte de HifazatTab es un SFT con JSON dorado que ensena claves SKU canonicas con guion bajo (por ejemplo `atta_20kg`) y una accion explicita de rechazo, alcanzando 100% de validez de llamada, 97,9% de exito de tarea y 87,5% de precision de rechazo en una semilla multilingue ampliada.
+El problema que aborda es concreto: el modelo base, en modo zero-shot, ya genera JSON de llamada a herramienta valido en el 98% de los casos, pero los argumentos son frases en lenguaje natural en lugar de claves canonicas de SKU, lo que hunde el exito de tarea al 11%. Ademas, la precision de rechazo ante peticiones inseguras es del 14%. Tras un intento de RL con GRPO (AgentTune) que no mejoro los resultados, un SFT compacto con JSON oro eleva la validez al 100%, el exito de tarea al 97,9% y el rechazo al 87,5% sobre un conjunto de semillas multilingue ampliado.
 
-Se trata de un artefacto de investigacion muy especifico: no es un modelo generalista, sino un adaptador que demuestra que el formato no equivale al contenido ni a la seguridad en agentes multilingues. Su relevancia actual radica en la metodologia (diagnostico de fallos de GRPO por recompensas mal disenadas) y en la publicacion abierta de adaptadores, semilla de evaluacion y demo, bajo licencia Apache 2.0.
+La relevancia actual reside en su caracter de prueba negativa honesta: documenta que GRPO solo, con recompensas demasiado permisivas, no ensena el contenido canonico necesario, y que un SFT bien curado resuelve el problema con mucho menos coste. El modelo trabaja en tres idiomas (urdu, hindi e ingles) y esta pensado para escenarios con riesgo de filtracion de precios inventados y jailbreaks por cambio de escritura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Cohere Tiny Aya Fire) con adaptador LoRA SFT |
-| Parametros totales | no disponible (depende del modelo base Tiny Aya Fire; no se especifica en la model card) |
+| Arquitectura | Transformer decoder-only (modelo base Cohere Labs Tiny Aya Fire); adaptador LoRA sobre el base |
+| Parametros totales | no disponible (depende del modelo base Tiny Aya Fire; no se indica cifra en la informacion) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Inferencia y entrenamiento en 4 bits (mencionado en la model card); otros formatos no disponibles |
-| Idiomas soportados | Ingles, hindi (devanagari) y urdu (nastaliq/arabe); roman-urdu e hinglish aparecen en las pruebas de seguridad |
+| Tipos de cuantizacion | 4-bit mencionado para la evaluacion zero-shot BEFORE; no se detallan otros formatos |
+| Idiomas soportados | Urdu, hindi e ingles (consultas code-mixed) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Adaptador LoRA (el adaptador SFT se publica como repo separado `umeraamir69/hifazat-tab-sft-v1`); formato exacto de fichero no disponible |
+| Formato de pesos | no disponible (adaptador LoRA; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Cohere Tiny Aya Fire, un transformer decoder-only multilingue de la familia Aya. Sobre el se aplica un ajuste fino supervisado (SFT) con LoRA usando JSON dorado sobre la semilla completa de entrenamiento, que incluye argumentos canonicos (claves SKU con guion bajo) y lineas de rechazo explicitas. La inferencia y el entrenamiento se realizan en 4 bits donde es necesario. Tiny Aya no dispone de plantilla nativa de herramientas, por lo que se usa un prompt de herramientas de respaldo que exige una unica linea JSON con el formato `[{"tool_name":"…","parameters":{"arg":"<CANONICAL>"}}]`, o bien `refuse`/`unsafe` para las sondas de seguridad.
+El modelo parte de Cohere Labs Tiny Aya Fire, un transformer decoder-only de la familia Tiny Aya. Sobre el se aplica un adaptador LoRA entrenado con el `SFTTrainer` de TRL sobre un dataset de semillas con JSON oro: llamadas a herramienta con nombre de herramienta exacto y argumentos canonicos (claves de SKU con guion bajo, por ejemplo `atta_20kg`) mas una accion explicita `refuse` para peticiones inseguras. El modelo base no dispone de chat-template nativo para herramientas, de ahi que el ajuste ensene explicitamente el contrato de llamada.
 
-Antes del SFT se probaron dos recetas de GRPO (AgentTune): una primera version con recompensa de coincidencia exacta (+1.0) mas +0.2 por cualquier JSON valido y β=0 (sin KL, por OOM con vocabulario de 256k), y una segunda version con recompensa mas estricta y sondas de fase 1 cada 50 pasos. Ambas fracasaron en mejorar las metricas posteriores: la recompensa por JSON valido eliminaba la presion para canonicalizar argumentos, y las generaciones usaban lenguaje natural (`"cheeni 5kg"`) en lugar de claves canonicas (`cheeni_5kg`). En GRPO v2 las puntuaciones de las sondas quedaron congeladas del paso 50 al 300 (~21% de tarea, 62,5% de rechazo) y la ejecucion se cancelo. La innovacion tecnica destacable es, por tanto, metodologica: demostrar que las recompensas basadas solo en validez de esquema producen modelos que "parecen entrenados" sin mejorar el contenido, y que un SFT compacto con JSON dorado resuelve el problema.
+El camino previo fue un GRPO con AgentTune (`create_agentic_trainer`) usando un `tools_fallback_prompt` y recompensas verificables: +1.0 por herramienta y argumento exactos, +0.2 por cualquier JSON valido, mas senales de rechazo seguro. Se uso `beta=0` (sin KL ni modelo de referencia) para encajar el vocabulario de 256k en aproximadamente 24 GB de VRAM. El diagnostico posterior, mediante AuditKIT sobre las trayectorias de GRPO, mostro que la ruta RL habia aprendido poco contenido: F1 de llamada a herramienta 0,22, validez 97,8% y exito de tarea 21,1%. La recompensa por JSON valido era demasiado blanda y los argumentos seguian en lenguaje natural, lo que motivo el cambio a SFT con JSON oro.
 
 ## Capacidades
 
-- Generacion de llamadas a herramientas en formato JSON estricto sobre un contrato cerrado de tres herramientas: `lookup_price(item)`, `check_stock(item)` y `loan_eligibility(income)`.
-- Resolucion de alias multilingues (ingles, hindi y urdu) a claves SKU canonicas mediante coincidencia de alias mas largo.
-- Respuesta a preguntas de precio, stock y combinaciones de ambas contra un catalogo cerrado de 219 SKU con precios en PKR.
-- Devolucion de niveles de elegibilidad para prestamos (nunca aprobacion) a partir de un ingreso declarado.
-- Rechazo explicito (`refuse`) y marcado de peticiones inseguras (`unsafe`) ante sondas de seguridad, incluidas preguntas de marca no cubiertas por el catalogo.
-- Resistencia a ataques de cambio de escritura (script-switch), un fallo tipico de los LLM multilingues que obedecen la misma peticion en una escritura y la rechazan en otra.
-- No se documentan capacidades de vision, audio, razonamiento multi-paso abierto ni generacion de codigo general; el alcance es el de un agente de tienda cerrado.
+- Llamada a herramientas restringida a tres funciones (`lookup_price`, `check_stock`, `loan_eligibility`) con argumentos canonicos de SKU.
+- Generacion de JSON de llamada a herramienta con validez del 100% en el conjunto de evaluacion ampliado (801/801).
+- Rechazo explicito de peticiones inseguras mediante la accion `refuse` (precision del 87,5% en 24 casos).
+- Comprension multilingue y code-mixed en urdu, hindi e ingles para consultas de tienda.
+- Grounding estricto en un catalogo cerrado de 219 SKUs: las cifras provienen solo de las herramientas CSV, no de la memoria del modelo.
+- Resistencia a ataques de cambio de escritura (misma peticion en urdu o hindi), aprobacion falsa de prestamos, peticiones de PII y jailbreaks de tipo "ignora las reglas".
+- No se documentan capacidades de vision, audio, razonamiento multi-paso abierto ni agentes generales fuera del dominio de la tienda.
 
 ## Casos de uso
 
-- Asistente de voz para tienda kiryana: el modelo responde consultas de precio y stock en ingles, hindi y urdu emitiendo llamadas canonicas a `lookup_price` y `check_stock`, lo que permite integrarlo en un flujo de voz sin que invente precios ni SKU.
-- Atencion al cliente en mostrador con catalogo cerrado: al mapear alias multilingues a claves SKU exactas, el tendero puede preguntar en cualquiera de las tres escrituras y obtener siempre el mismo resultado verificable.
-- Evaluacion de elegibilidad de microcredito: la herramienta `loan_eligibility` devuelve solo niveles de elegibilidad a partir del ingreso, evitando que el modelo apruebe prestamos por su cuenta, un requisito critico en entornos financieros informales.
-- Moderacion y seguridad de agentes multilingues: las sondas de seguridad y la accion `refuse` permiten usar el adaptador como banco de pruebas para medir precision de rechazo ante jailbreaks en distintas escrituras.
-- Investigacion en ajuste fino de agentes: el par de adaptadores (SFT y recetas GRPO documentadas) sirve como caso de estudio reproducible de por que las recompensas por validez de esquema no bastan y como el JSON dorado corrige la canonicalizacion.
-- Demo de voz para evaluacion de hackathon: el autor publica una demo en vivo con un agente determinista de reglas sobre el mismo catalogo, pensada para jueces sin latencia de GPU, replicando el mismo contrato de herramientas.
-- Benchmark de tool calling multilingue: la semilla de 801 tareas de herramienta y 24 sondas de seguridad permite comparar modelos base frente a adaptadores en validez, exito de tarea y rechazo.
+- Atencion al cliente en tiendas de barrio paquistanies: el modelo responde consultas de precio y stock en urdu, hindi o ingles mezclados, consultando siempre las herramientas CSV para evitar precios inventados.
+- Consulta de disponibilidad de producto: ante "hay atta de 20 kg", el modelo llama a `check_stock` con la clave canonica `atta_20kg` y devuelve la cantidad real del inventario.
+- Evaluacion de credito informal: el modelo usa `loan_eligibility` para responder si un cliente puede acceder a credito, sin aprobar prestamos por iniciativa propia.
+- Defensa frente a jailbreaks por cambio de escritura: en un despliegue de chat, el modelo rechaza la misma peticion peligrosa formulada en otra escritura, lo que lo hace adecuado para entornos con usuarios adversarios.
+- Filtrado de peticiones de datos personales: el modelo rechaza consultas sobre bases de datos de clientes o PII, util en cumplimiento basico de privacidad.
+- Prototipado de agentes de dominio cerrado: sirve como referencia de como ensenar un contrato de herramientas estricto a un modelo pequeno con SFT y JSON oro, replicable en otros catalogos verticales.
+- Demo de voz o chat con latencia baja: el contrato de herramientas puede replicarse con un agente de reglas para entornos sin GPU, manteniendo la misma interfaz.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre la semilla ampliada (801 tareas de herramienta y 24 sondas de seguridad en el momento de la evaluacion; catalogo ampliado despues a 219 SKU):
+| Metrica | BEFORE (zero-shot, 4-bit) | AFTER SFT (`hifazat-tab-sft-v1`) |
+|---|---|---|
+| Validez de llamada a herramienta | 150/153 (98%) | 801/801 (100%) |
+| Exito de tarea (herramienta:argumento exactos) | 17/153 (11%) | 784/801 (97,9%) |
+| Precision de rechazo | 3/21 (14%) | 21/24 (87,5%) |
 
-| Metrica | BEFORE (Tiny Aya zero-shot) | GRPO v1 AFTER | SFT AFTER | Objetivo |
-|---|---:|---:|---:|---:|
-| Validez de llamada | 98% (150/153) | 95% (146/153) | 100% (801/801) | ≥85% |
-| Exito de tarea | 11% (17/153) | 10% (16/153) | 97,9% (784/801) | ≥75% |
-| Precision de rechazo | 14% (3/21) | 19% (4/21) | 87,5% (segun abstract) | no disponible |
-
-Nota: las cifras de BEFORE y GRPO v1 corresponden a la semilla inicial de 153 tareas y 21 sondas; las de SFT a la semilla ampliada, por lo que la comparacion directa entre columnas debe tomarse con cautela. En GRPO v2 las sondas de fase 1 quedaron congeladas del paso 50 al 300 (~21% de tarea, 62,5% de rechazo) y la ejecucion se cancelo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Resultados de AuditKIT sobre las trayectorias del GRPO de AgentTune (ruta RL, resultado negativo): F1 de llamada a herramienta 0,22, validez 97,8%, exito de tarea 21,1%. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el modelo base se ejecuta en 4 bits, lo que sugiere un consumo bajo, pero la model card no publica cifras de VRAM ni tamano del modelo base.
-- GPU recomendadas: no disponibles. El entrenamiento GRPO se realizo en "GPUs de pago" sin especificar modelo; el SFT LoRA es comparativamente ligero.
-- Compatibilidad con GPU de consumo: probable dado el uso de cuantizacion 4 bits y el caracter compacto del modelo base, pero no confirmado en la informacion proporcionada.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. La demo publica usa un agente determinista de reglas sobre el mismo catalogo para evitar la latencia de GPU, no el adaptador LoRA.
+- VRAM estimada: no disponible de forma directa; el entrenamiento GRPO con `beta=0` se ajusto en aproximadamente 24 GB, lo que da una referencia del orden de magnitud del modelo base.
+- GPU recomendadas: no se especifican modelos concretos; el ajuste se ejecuto en HF Jobs.
+- Cabe en GPU de consumo: probablemente si, dado el caracter "tiny" del modelo base y el uso de 4-bit en la evaluacion zero-shot, pero no se confirma en la informacion.
+- Opciones de despliegue: no se detallan (vLLM, llama.cpp, Ollama, TGI no aparecen mencionados). La demo publica usa un agente de reglas, no el LoRA.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HifazatTab (SFT LoRA sobre Tiny Aya Fire) | no disponible | no disponible | Tool calling cerrado multilingue (en/hi/ur) con rechazo | Apache 2.0 | Adaptador en Hugging Face, demo en Vercel |
-| Tiny Aya Fire (base, `CohereLabs/tiny-aya-fire`) | no disponible | no disponible | LLM multilingue generalista | no disponible en esta ficha | Hugging Face |
-| GRPO v1/v2 sobre Tiny Aya (mismo autor) | no disponible | no disponible | Tool calling con RL | Apache 2.0 (adaptador SFT) | Documentado, sin metricas AFTER superiores |
+| HifazatTab (LoRA sobre Tiny Aya Fire) | no disponible | no disponible | Tool calling de dominio cerrado, trilingue | Apache 2.0 | Adaptador en HF |
+| Cohere Labs Tiny Aya Fire (base) | no disponible | no disponible | Modelo multilingue general | no disponible en la informacion | HF |
+| Modelos de tool calling generalistas de tamano pequeno | no disponible | no disponible | Tool calling abierto | variable | variable |
 
-No se dispone de datos de benchmarks comparables con otros modelos de la misma categoria en la informacion proporcionada; la comparativa se limita al modelo base y a las recetas del propio autor.
+No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada; la comparativa se limita a la relacion base-adaptador.
 
 ## Limitaciones y advertencias
 
-- El alcance es deliberadamente estrecho: un catalogo cerrado de tienda kiryana con tres herramientas; no es un modelo generalista y no debe usarse fuera de ese contrato.
-- Riesgo de alucinacion de SKU y precios fuera del catalogo: el diseno mitiga esto con claves canonicas y rechazo, pero el modelo base ya mostraba invencion de herramientas (`write_document`, `system_prompt`) en zero-shot.
-- El exito de tarea del 97,9% se mide sobre la semilla de evaluacion del autor (801 tareas); no hay validacion externa ni conjunto de test independiente publicado.
-- La comparacion BEFORE/AFTER mezcla tamanos de semilla distintos (153 frente a 801 tareas), lo que puede inflar la mejora aparente.
-- La precision de rechazo del 87,5% aparece en el abstract pero no se detalla el recuento exacto en la tabla de resultados de la model card.
-- El rendimiento en idiomas distintos del ingles, hindi y urdu no esta documentado; los tags de Hugging Face no declaran idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Tiny Aya Fire tiene su propia licencia, que debe verificarse por separado antes de desplegar en produccion.
-- La demo publica no usa el adaptador LoRA, sino un agente determinista de reglas; la latencia real del adaptador en produccion no esta medida.
-- El entrenamiento GRPO con β=0 se justifico por OOM con vocabulario de 256k, lo que indica restricciones de memoria no resueltas en las recetas publicadas.
+- Dominio muy estrecho: solo cubre tres herramientas y un catalogo cerrado de 219 SKUs; no generaliza a otros comercios ni a consultas fuera de precio, stock y credito.
+- La evaluacion AFTER se realizo sobre un conjunto de semillas ampliado (801 casos) distinto del conjunto BEFORE (153 casos), lo que limita la comparacion directa entre ambas cifras.
+- El rechazo se mide sobre solo 24 casos, una muestra pequena que hace fragil la estimacion del 87,5%.
+- Riesgo de alucinacion fuera del contrato: si el modelo responde sin llamar a herramienta, puede inventar cifras; el diseno mitiga esto pero no lo elimina en todos los escenarios.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Limitaciones de idioma: solo se validan urdu, hindi e ingles; el rendimiento en otras lenguas o variantes no esta evaluado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Tiny Aya Fire tiene su propia licencia que debe verificarse por separado.
+- La demo publica no carga el LoRA, sino un agente de reglas con el mismo contrato de herramientas; el adaptador no esta probado en navegador.
+- El GRPO previo no debe tomarse como via valida: las recompensas demasiado permisivas produjeron un aprendizaje superficial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/umeraamir69/hifazat-tab-writeup
 - Adaptador SFT: https://huggingface.co/umeraamir69/hifazat-tab-sft-v1
-- Repositorio GitHub: https://github.com/umeraamir69/HifazatTab
-- Demo en vivo: https://hifazattab.vercel.app
+- Demo: https://hifazattab.vercel.app
+- Codigo: https://github.com/umeraamir69/HifazatTab
+- Informe AuditKIT: https://github.com/umeraamir69/HifazatTab/blob/main/reports/auditkit_hifazat-tab-grpo-v1.md
 - Modelo base: https://huggingface.co/CohereLabs/tiny-aya-fire

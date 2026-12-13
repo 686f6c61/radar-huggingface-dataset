@@ -2,80 +2,97 @@
 
 ## Resumen
 
-Nyx-RP-9B-Instruct-2608-v1 es un ajuste fino (finetune) del modelo Qwen/Qwen3.5-9B, desarrollado por Indexnusrefather, especializado en roleplay (RP), escritura creativa y conversación narrativa. El autor lo describe como la "versión final" de su finetune de roleplay para Qwen 3.5 9B, con mejoras notables en ritmo, puntuación, coherencia de interacciones y capacidad de seguir instrucciones en comparación con el modelo base. Con 9.197 millones de parámetros, se posiciona como una opción ligera y eficiente para tareas de rol y generación de texto creativo, especialmente en entornos donde se busca un equilibrio entre calidad y requisitos de hardware moderados. Su licencia Apache-2.0 facilita su uso comercial y su distribución, y su disponibilidad en formatos GGUF y safetensors amplía las opciones de despliegue.
+Nyx-RP-9B-Instruct-2608-v1 es un ajuste fino (finetune) de tipo instruct orientado a roleplay, escritura creativa y conversacion de personaje, construido sobre el modelo base Qwen/Qwen3.5-9B. Lo desarrolla el usuario independiente Indexnusrefather y se publica bajo licencia Apache 2.0 con pesos en safetensors y cuantizaciones GGUF incluidas en el propio repositorio. Cuenta con 9.197.093.888 parametros reales segun los tensores publicados, lo que lo situa en la franja de los 9B densos.
 
-El modelo está orientado principalmente al inglés y ha sido entrenado con un dataset privado y cuidadosamente seleccionado, según indica el autor. Aunque no se detallan los datos de entrenamiento ni el proceso exacto, la model card menciona que el ajuste mejora sustancialmente el roleplay respecto a la base, reduce la "sequedad" típica de los modelos Qwen y mantiene una alta capacidad de seguir instrucciones. En el momento de su publicación, el autor reporta que lidera la categoría de 9B y menor en la tabla de clasificación de ERP en caliperbench.com, aunque no se aportan cifras concretas en la documentación.
+El modelo no introduce cambios arquitectonicos: hereda la arquitectura del transformer de Qwen 3.5 y se limita a un reentrenamiento supervisado sobre un dataset privado de conversaciones de rol "cuidadosamente seleccionado", segun la model card. Su propuesta de valor es mejorar el ritmo narrativo, la puntuacion, la consistencia entre turnos y la creatividad respecto al modelo base, corrigiendo la tendencia de la familia Qwen a una escritura mas seca. El autor lo presenta como una version "final" de su primera iteracion, con una V2 ya anunciada.
 
-## Especificaciones técnicas
+Es relevante ahora por dos motivos: por un lado, es uno de los pocos finetunes de rol sobre Qwen 3.5 9B con cuantizaciones listas para usar y compatibilidad declarada con endpoints; por otro, el autor afirma que lidera la categoria ERP de 9B o menos en caliperbench.com, aunque no se aportan cifras numericas verificables en la informacion disponible. El soporte linguistico declarado es unicamente ingles.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (basado en Qwen3.5-9B) |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3.5-9B, tag `qwen3_5_text`) |
 | Parametros totales | 9.197.093.888 |
-| Parametros activos | No aplica (modelo denso) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M (según model card) |
-| Idiomas soportados | Inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M (incluidas en el repositorio) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.5-9B, un transformer decoder estándar con atención de múltiples cabezas y normalización de tipo RMSNorm. No se han publicado detalles específicos sobre la configuración interna (número de capas, dimensiones, etc.) en la información disponible, pero al ser un finetune, la arquitectura base se mantiene intacta. El proceso de ajuste consistió en un entrenamiento supervisado sobre un dataset privado diseñado para roleplay y escritura creativa, con datos "cuidadosamente seleccionados" según el autor. No se menciona explícitamente el uso de RLHF o DPO, aunque al ser un modelo "instruct" es probable que se haya empleado alguna técnica de alineación posterior al entrenamiento supervisado. La innovación principal reside en la especialización del modelo para tareas narrativas, logrando un mejor pacing, puntuación y consistencia en interacciones de rol en comparación con el modelo base.
+La arquitectura es la del modelo base Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9,2 mil millones de parametros. No hay innovaciones arquitectonicas propias: no se trata de un modelo MoE, ni hibrido, ni con atencion lineal declarada. El ajuste es un finetune completo o parcial (la model card solo indica `base_model_relation: finetune`) sobre un dataset privado de logs de roleplay seleccionados manualmente. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron fases de RLHF, DPO o similares.
+
+Las unicas innovaciones declaradas son de caracter cualitativo y no verificable con los datos aportados: mejor ritmo y puntuacion, mayor consistencia en interacciones multi-turno, mejor escritura creativa y mitigacion de la escritura "seca" tipica de los modelos Qwen. El autor menciona que sigue recopilando logs de alta calidad para la V2, lo que sugiere un pipeline de curacion manual de datos mas que un proceso automatizado a gran escala. No se documentan tecnicas de decodificacion especulativa ni optimizaciones de inferencia mas alla de las cuantizaciones GGUF publicadas.
 
 ## Capacidades
 
-- Generación de texto narrativo y roleplay: produce diálogos y descripciones con mayor fluidez y coherencia que el modelo base.
-- Escritura creativa: mejora la calidad de la prosa, el ritmo y la puntuación en textos largos.
-- Seguimiento de instrucciones: el autor destaca que el modelo "sigue instrucciones impecablemente", lo que lo hace útil para guionizar escenas o dirigir conversaciones.
-- Interacciones consistentes: mantiene la personalidad y el contexto de los personajes a lo largo de múltiples turnos.
-- Soporte de contexto largo: no se especifica la longitud exacta, pero al derivar de Qwen3.5-9B, es probable que herede una ventana de contexto amplia (típicamente 128K tokens en la familia Qwen 3.5), aunque este dato no está confirmado en la documentación.
-- No se mencionan capacidades de tool calling, agentes, visión o audio en la información proporcionada.
+- Generacion de texto conversacional y narrativo en ingles, con enfasis en roleplay multi-turno y mantenimiento de personaje.
+- Escritura creativa: ficcion, dialogos, descripcion de escenas y control de ritmo y puntuacion.
+- Modo instruct: sigue instrucciones del sistema y del usuario, con adherencia destacada por el autor ("follows instructions flawlessly").
+- Conversacion de personaje (ERP incluido, segun los tags del repositorio).
+- Razonamiento general y conocimiento heredados del modelo base Qwen 3.5 9B, aunque no optimizados por este finetune.
+- Soporte de tool calling / function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el enfasis del modelo es narrativo, no agentico.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Chatbots de roleplay en línea: el modelo puede alimentar asistentes conversacionales que interpretan personajes ficticios o históricos, manteniendo coherencia y estilo gracias a su entrenamiento especializado.
-- Juegos de texto interactivos (MUD, aventuras de texto): genera descripciones de escenarios y respuestas a acciones del jugador con un tono narrativo consistente.
-- Escritura asistida para autores: ayuda a redactar diálogos, monólogos y escenas, mejorando el ritmo y la naturalidad de las interacciones entre personajes.
-- Simulación de conversaciones para guionistas: permite ensayar diálogos de películas, series o teatro, explorando variaciones de tono y personalidad.
-- Creación de personajes para juegos de rol de mesa: genera fichas de personaje con historia, motivaciones y estilo de habla, y puede simular sus respuestas durante las partidas.
-- Generación de contenido para comunidades de rol por escrito (foros, redes sociales): produce respuestas detalladas y consistentes para hilos de rol colaborativo.
+- Roleplay conversacional de larga duracion: el modelo mantiene personajes y contexto entre turnos gracias al entrenamiento sobre logs de rol, lo que lo hace adecuado para aplicaciones de chat con personajes persistentes.
+- Escritura asistida de ficcion: generacion de dialogos, escenas y borradores narrativos con mejor ritmo y puntuacion que el modelo base, util para autores que necesitan un primer borrador rapido.
+- Videojuegos narrativos y aventuras de texto: integracion como motor de dialogo de NPCs con respuestas consistentes y creativas, desplegable en local con cuantizaciones Q4_K_M o Q5_K_M.
+- Prototipado de chatbots de entretenimiento: al estar bajo Apache 2.0 y con GGUF incluidos, permite montar demos en una sola GPU consumer sin coste de licencia.
+- Generacion de contenido para comunidades de rol escrito: asistencia a jugadores y master para improvisar tramas y respuestas de personaje.
+- Evaluacion comparativa de finetunes de rol: sirve como referencia en la categoria 9B para experimentos de curacion de datos y ajuste instruct, dado que el autor publica benchmarks propios en caliperbench.com.
+- Inferencia en local con Ollama o llama.cpp: los GGUF del repositorio permiten ejecucion en equipos de consumo para uso personal o investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numéricos de benchmarks en la información disponible. La model card menciona que el modelo lidera la categoría de 9B y menor en la tabla de clasificación de ERP en caliperbench.com, pero no se incluyen las puntuaciones concretas ni la metodología. Por tanto, no es posible presentar una tabla comparativa con datos verificables. Se recomienda consultar el leaderboard externo para obtener métricas actualizadas, aunque no se garantiza su reproducibilidad.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card unicamente afirma que el modelo lidera la categoria ERP de 9B o menos en caliperbench.com, con una imagen adjunta que no aporta cifras textuales. No se dispone de valores de MMLU, HumanEval, GSM8K ni de metricas especificas de roleplay.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16, el modelo requiere aproximadamente 18 GB de VRAM (9.2B parámetros × 2 bytes) más overhead de activaciones y caché. Con cuantización Q4_K_M, el uso se reduce a unos 5-6 GB, y con Q8_0 a unos 10 GB.
-- GPU recomendadas: para cuantización Q4/Q5, una GPU de consumo como RTX 3060 12GB o RTX 4090 es suficiente. Para BF16 o Q8, se recomienda una GPU profesional (A100, H100) o una RTX 3090/4090 con al menos 24 GB.
-- Cabe en GPU de consumo: sí, con cuantización Q4_K_M o Q5_K_M, el modelo puede ejecutarse en GPUs con 8-12 GB de VRAM.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM (con soporte para GGUF), Text Generation Inference (TGI) y Hugging Face Transformers.
-- Latencia y throughput: no se proporcionan datos específicos. En una RTX 4090 con Q4_K_M, se puede esperar una velocidad de generación de entre 50 y 100 tokens por segundo, dependiendo de la longitud de la secuencia y la implementación.
+- VRAM estimada para inferencia en BF16: en torno a 18-19 GB solo para pesos, mas overhead de contexto; requiere GPU de 24 GB o superior.
+- VRAM estimada en Q8_0: aproximadamente 10 GB de pesos, con overhead adicional.
+- VRAM estimada en Q6_K: alrededor de 7,5-8 GB de pesos.
+- VRAM estimada en Q5_K_M: en torno a 6,5-7 GB.
+- VRAM estimada en Q4_K_M: aproximadamente 5,5-6 GB, la opcion recomendada por el autor para calidad/velocidad.
+- VRAM estimada en Q3_K_M: alrededor de 4,5 GB, la mas rapida y de menor calidad.
+- GPU recomendadas: A100 o H100 para BF16 y despliegues concurrentes; RTX 4090 (24 GB) para BF16 ajustado o Q8_0; RTX 3090, 4080, 4070 Ti Super y similares para Q6_K y Q5_K_M.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o mas con Q4_K_M o Q3_K_M; en 12-16 GB con Q5_K_M o Q6_K.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp y Ollama con los GGUF del repositorio, y servidores compatibles con endpoints segun el tag `endpoints_compatible`. vLLM y TGI no estan documentados explicitamente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Nyx-RP-9B-Instruct-2608-v1 | 9.2B | No disponible | Apache-2.0 | Roleplay y escritura creativa |
-| Qwen3.5-9B (base) | 9.2B | No disponible | Apache-2.0 | Modelo generalista |
-| Erebus-RP-12B-Instruct-2608-v1 | 12B | No disponible | Apache-2.0 | Roleplay, más creativo según el autor |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| Nyx-RP-9B-Instruct-2608-v1 | 9,2B denso | No disponible | Apache 2.0 | Roleplay y escritura creativa | HF, safetensors y GGUF |
+| Qwen/Qwen3.5-9B (base) | ~9B denso | No disponible | No disponible en la informacion | Modelo generalista instruct | HF |
+| Erebus-RP-12B-Instruct-2608-v1 | 12B | No disponible | No disponible en la informacion | Roleplay, mas creativo segun el autor | HF |
+| Gemma 3 12B IT (base del anterior) | 12B | No disponible | No disponible en la informacion | Modelo generalista instruct | HF |
 
-No se dispone de datos de rendimiento cuantitativos para comparar estos modelos. El autor señala que Erebus-RP-12B es "más creativo" mientras que Nyx es "increíblemente inteligente y sigue instrucciones perfectamente", lo que sugiere una diferencia cualitativa en el estilo de generación. La comparación con el modelo base Qwen3.5-9B indica una mejora sustancial en tareas de roleplay, aunque no se especifican métricas objetivas.
+El propio autor situa a Erebus-RP-12B como alternativa mas creativa pero menos precisa en el seguimiento de instrucciones, mientras que describe a Nyx como mas "inteligente" y fiable en instrucciones. No hay datos de benchmarks que permitan una comparacion cuantitativa con otros finetunes de rol de la misma franja.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado principalmente en inglés; su rendimiento en otros idiomas no está garantizado.
-- El dataset de entrenamiento es privado, por lo que no se puede auditar su composición ni su posible sesgo.
-- Al ser un modelo generativo, existe riesgo de alucinaciones y de producir contenido factualmente incorrecto, especialmente en contextos no relacionados con el roleplay.
-- La especialización en roleplay puede degradar el rendimiento en tareas generales (razonamiento, matemáticas, código) en comparación con el modelo base.
-- La model card incluye la etiqueta "ERP" (roleplay erótico), lo que indica que el modelo puede generar contenido explícito. Es necesario implementar filtros de contenido si se despliega en entornos públicos o comerciales.
-- La licencia Apache-2.0 permite uso comercial, pero se debe verificar que el modelo base Qwen3.5-9B también esté bajo la misma licencia (así es, según la información disponible).
-- No se proporciona información sobre la longitud de contexto efectiva ni sobre posibles degradaciones en ventanas largas.
+- Entrenado y declarado unicamente para ingles; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente degrade.
+- Riesgo de alucinacion inherente a un modelo de 9B: puede inventar hechos, nombres o detalles de contexto, especialmente en conversaciones largas.
+- Al ser un finetune de rol con datos privados no auditables, pueden existir sesgos de estilo, tematicas y sesgos sociales heredados del dataset y del modelo base; no se documenta ninguna mitigacion.
+- El contenido ERP y de rol adulto puede no ser apto para todos los publicos ni para todos los entornos de despliegue; conviene filtrar en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen 3.5 puede tener condiciones adicionales que no se detallan en la informacion disponible; conviene verificar la licencia del base antes de explotacion comercial.
+- Modelo marcado como "Experimental" y "v1", con una V2 ya anunciada; el autor lo describe como version final de la primera iteracion, lo que sugiere que puede quedar obsoleto rapidamente.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para pipelines que requieran function calling fiable.
+- La afirmacion de liderazgo en caliperbench.com no viene acompanada de cifras verificables en la informacion disponible.
+- Longitud de contexto no documentada: planificar el despliegue sin asumir una ventana concreta hasta verificarla con el modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Indexnusrefather/Nyx-RP-9B-Instruct-2608-v1
-- Repo GGUF alternativo (mradermacher): https://huggingface.co/mradermacher/Nyx-RP-9B-Instruct-2608-v1-GGUF
-- Modelo relacionado del mismo autor (Erebus-RP-12B): https://huggingface.co/Indexnusrefather/Erebus-RP-12B-Instruct-2608-v1
-- Leaderboard mencionado (caliperbench.com): https://caliperbench.com (referencia externa, no se dispone de enlace directo a la página del modelo)
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Finetune hermano (Erebus-RP-12B): https://huggingface.co/Indexnusrefather/Erebus-RP-12B-Instruct-2608-v1
+- Version posterior anunciada: https://huggingface.co/Indexnusrefather/Nyx-RP-9B-V2-Preview
+- Benchmark citado por el autor: https://caliperbench.com

@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Colab",
-      "url": "https://colab.research.google.com/drive/11s5IQkI8H-kIn00Kg6Sqp-dD3RwsICdE",
-      "snippet": "Google Colab ... Google Colab"
-    },
-    {
-      "title": "AI Model Index",
-      "url": "https://www.modelindex.org/",
-      "snippet": "Search and explore AI models across providers, modalities, and capabilities. Currently supported providers: OpenAI, Google, Anthropic, Meta, and Mistral AI. See the Model Inclusion Policy for details on selection criteria."
-    },
-    {
-      "title": "[2410.01532] Seeing Eye to AI: Human Alignment via Gaze-Based Response ...",
-      "url": "https://arxiv.org/abs/2410.01532",
-      "snippet": "Seeing Eye to AI: Human Alignment via Gaze-Based Response Rewards for Large Language Models Angela Lopez-Cardona, Carlos Segura, Alexandros Karatzoglou, Sergi Abadal, Ioannis Arapakis"
-    },
-    {
-      "title": "DanichAI60 v3: how sampler work? showcase handmade - YouTube",
-      "url": "https://www.youtube.com/watch?v=HhUAR-MrsD0",
-      "snippet": "🔥 DanichAI60 v3: Breaking the VRAM limits for 60-minute native AI video generation!Tired of commercial video generators (Runway, Luma, Kling) forcing you to..."
-    },
-    {
-      "title": "Dark Web AI Tools & Uncensored Models 2026 - Complete Guide | TorWiki",
-      "url": "https://torwiki.org/learn/darknet-ai/",
-      "snippet": "Complete guide to dark web AI: WormGPT, FraudGPT, GhostGPT, jailbreak techniques, uncensored LLMs, and AI services on Tor. Updated April 2026."
-    }
-  ]
+  "sources": []
 }

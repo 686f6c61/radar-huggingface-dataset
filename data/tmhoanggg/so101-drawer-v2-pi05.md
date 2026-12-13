@@ -2,88 +2,89 @@
 
 ## Resumen
 
-`tmhoanggg/so101-drawer-v2-pi05` es un conjunto de checkpoints de políticas de robotica (vision-language-action, VLA) obtenidos mediante fine-tuning de `lerobot/pi05_base` sobre el dataset `tmhoanggg/so101-drawer-v2`. El autor es `tmhoanggg` y el entrenamiento se realizo con LeRobot (commit f5c9bc02). No es un modelo de lenguaje general, sino una política de control para una tarea concreta de manipulacion (apertura de cajon con un brazo SO-101), empaquetada en formato safetensors con un repositorio de 18,7 GB.
+El repositorio `tmhoanggg/so101-drawer-v2-pi05` contiene una coleccion de checkpoints de politicas de robotica (vision-language-action, VLA) obtenidos mediante fine-tuning de `lerobot/pi05_base` sobre el dataset de manipulacion `tmhoanggg/so101-drawer-v2`. No se trata de un modelo de lenguaje generativo al uso, sino de un conjunto de policies experimentales entrenadas con LeRobot para controlar un brazo robotico SO-101 en una tarea concreta de apertura de cajon, con cuatro instrucciones distintas segun el color del bloque.
 
-El interes tecnico del repositorio no reside en la politica base, sino en la comparativa controlada que propone: la misma receta de entrenamiento se aplica a tres variantes de codificador visual. La primera mantiene el SigLIP propio de pi0.5 congelado (`official_frozen_*`); la segunda sustituye SigLIP por VIRGIL congelado y un proyector nuevo (`virgil_vit_*`); la tercera hace lo mismo con DINOv2-base (`dinov2_*`). Todas comparten hiperparametros, lo que permite aislar el efecto del codificador visual en el rendimiento de la politica.
+El trabajo compara varias estrategias de codificador visual (encoder swapping): SigLIP original de pi0.5 congelado, VIRGIL, DINOv2-base, y una variante principal que inyecta un encoder auxiliar en una rama lateral. Todas las variantes se entrenan con la misma receta (30k pasos, batch 64, learning rate 2.5e-5 con decaimiento a 2.5e-6, warmup de 1k pasos, acciones en joints absolutos, chunk de 50, normalizacion por cuantiles).
 
-El modelo es relevante para investigadores en robotica de imitacion que quieran evaluar el impacto de cambiar el backbone visual en arquitecturas VLA del tipo pi0.5, o reutilizar los scripts de rollout e intercambio de encoder incluidos. No hay informacion publicada sobre licencia, idiomas, benchmarks ni pipeline, y el repositorio no registra descargas ni likes en el momento de la consulta.
+Es relevante en el contexto de investigacion en robotica porque documenta de forma sistematica como afecta sustituir o complementar el encoder visual de un VLA preentrenado, con checkpoints intermedios cada 5k pasos y scripts de rollout incluidos. El repositorio es de gran tamano (228.8 GB) por acumular decenas de checkpoints completos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA basada en pi0.5 (vision encoder + Gemma + action expert) |
+| Arquitectura | Vision-language-action basada en pi0.5 (Gemma + action expert) con encoder visual intercambiable |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (chunk de acciones de 50 pasos) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (4 instrucciones de tarea, color de bloque) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La politica parte de `lerobot/pi05_base`, un modelo VLA de tipo pi0.5 que combina un codificador visual, un backbone de lenguaje Gemma y un "action expert" que genera secuencias de acciones. En el fine-tuning se congela el codificador visual y se entrenan Gemma y el action expert. El entrenamiento se realizo durante 30.000 pasos con batch de 64, learning rate de 2,5e-5 con decaimiento a 2,5e-6, warmup de 1.000 pasos, normalizacion por cuantiles, acciones en joints absolutos y chunk de 50. El dataset contiene cuatro instrucciones diferenciadas por color de bloque.
+El modelo parte de `lerobot/pi05_base`, un VLA que combina un backbone tipo Gemma con un "action expert" dedicado a predecir acciones motoras. En este fine-tuning el encoder visual original (SigLIP de pi0.5) se congela y se entrena el resto (Gemma + action expert). La observacion incluye dos camaras (frontal y de muneca) y el modelo predice acciones en joints absolutos con horizonte de chunk de 50 pasos, normalizadas por cuantiles.
 
-La innovacion principal del repositorio es el protocolo de comparacion de codificadores visuales. Para las variantes `virgil_vit_*` y `dinov2_*` se sustituye el SigLIP original por VIRGIL o DINOv2-base congelados, anadiendo un proyector nuevo entrenado. El repositorio incluye codigo para el rollout (`lerobot_rollout_pi05.py`), el intercambio de encoder (`encoder_swap.py`) y la inyeccion auxiliar (`aux_inject.py`). Las variantes VIRGIL y DINOv2 requieren `github.com/tmhoanggg/r3m` (rama main) en `PYTHONPATH`, y el entorno de rollout se selecciona con la variable `PI05_ENCODER` (`virgil_vit` o `dinov2`). Se distribuyen checkpoints cada 5.000 pasos en carpetas con el patron `<policy>_<k>k`.
+El repositorio explora varias configuraciones experimentales, cada una en su propia carpeta de checkpoints: (1) `official_frozen_*`, con SigLIP congelado; (2) `virgil_vit_*` y `dinov2_*`, que sustituyen SigLIP por VIRGIL o DINOv2-base congelados y anaden un proyector nuevo; (3) `option3_virgil_pred_*`, metodo principal, que inyecta el encoder auxiliar en una rama lateral; (4) `option3_<enc>_*` y `dynaflip_<enc>_*`, solo para la tarea stack-cup; y (5) `virgil_vit_swapv2_*`, con entrenamiento en dos etapas (2k pasos solo proyector a lr 1e-4, luego la receta con aumento de imagen). La receta comun es 30k pasos con batch 64, learning rate 2.5e-5 con decaimiento a 2.5e-6 y warmup de 1k pasos. Se menciona un commit concreto de LeRobot (f5c9bc02) y la dependencia de `github.com/tmhoanggg/r3m` para VIRGIL y DINOv2.
 
 ## Capacidades
 
-- Generacion de secuencias de acciones de robotica (chunks de 50 pasos) para una tarea de manipulacion con brazo SO-101.
-- Control condicionado por instruccion en lenguaje natural, con cuatro instrucciones definidas por color de bloque.
-- Percepcion visual mediante codificador congelado (SigLIP, VIRGIL o DINOv2-base segun variante).
-- Rollout autonomo en entorno simulado o real mediante el script de LeRobot incluido.
-- Intercambio de codificador visual sin reentrenar el resto del pipeline, gracias a `encoder_swap.py`.
-- Comparacion controlada de backbones visuales bajo receta identica (mismos hiperparametros y pasos).
-- No se documentan capacidades de tool calling, agentes multi-paso, matematicas, codigo ni audio.
+- Control de robot manipulador SO-101 en tarea de apertura de cajon con cuatro instrucciones distintas basadas en color de bloque.
+- Percepcion visual multimodal con dos camaras (frontal y de muneca).
+- Prediccion de acciones en joints absolutos con chunk de 50 pasos.
+- Intercambio de encoder visual (SigLIP, VIRGIL, DINOv2) mediante scripts de `encoder_swap.py`.
+- Inyeccion de ramas auxiliares de encoder mediante `aux_inject.py`.
+- Rollout configurable con `lerobot_rollout_pi05.py` y variables de entorno (`PI05_ENCODER`, `PI05_AUX`).
+- Checkpoints intermedios cada 5k pasos para evaluar la evolucion del entrenamiento.
+- No se documentan capacidades de generacion de texto libre, tool calling, agentes genericos ni multilingueismo.
 
 ## Casos de uso
 
-- Investigacion en robotica de imitacion: usar los checkpoints `official_frozen_*` como linea base y comparar contra `virgil_vit_*` y `dinov2_*` para medir el impacto del codificador visual en la tasa de exito de la tarea.
-- Reproduccion de experimentos VLA: el repositorio incluye hiperparametros completos (30k pasos, batch 64, lr, warmup, chunk 50) y checkpoints cada 5k pasos, lo que permite replicar curvas de aprendizaje.
-- Evaluacion de encoders visuales alternativos: `encoder_swap.py` y la variable `PI05_ENCODER` permiten probar VIRGIL o DINOv2 sobre la misma politica sin reentrenar el backbone de lenguaje.
-- Desarrollo de pipelines de rollout: `lerobot_rollout_pi05.py` sirve como plantilla para integrar la politica en entornos de evaluacion con LeRobot, manteniendo `n_action_steps` y fps constantes entre politicas.
-- Estudio de normalizacion y representacion de acciones: el uso de joints absolutos y normalizacion por cuantiles con chunk de 50 es un punto de partida para analizar estabilidad del control.
-- Docencia y prototipado en laboratorio: el modelo cabe en un repositorio de 18,7 GB y se puede desplegar en una estacion de trabajo con GPU unica para experimentos de bajo coste.
-- Analisis de sensibilidad al lenguaje: con solo cuatro instrucciones de color de bloque, sirve para estudiar el sesgo del condicionamiento textual en tareas de manipulacion.
+- Investigacion en encoder swapping para VLA: comparar SigLIP, VIRGIL y DINOv2 en la misma tarea y receta permite aislar el efecto del codificador visual sobre el rendimiento de la politica.
+- Reproduccion de experimentos de robotica: los checkpoints cada 5k pasos y los scripts incluidos permiten reproducir curvas de aprendizaje y validar la receta de fine-tuning.
+- Benchmark de manipulacion con SO-101: usar la tarea de apertura de cajon como prueba controlada para nuevas tecnicas de inyeccion de encoders auxiliares.
+- Desarrollo de pipelines de rollout: `lerobot_rollout_pi05.py` sirve como base para integrar la politica en entornos simulados o reales con LeRobot.
+- Estudio de normalizacion de acciones: la variante `official_frozen_relative_*` con acciones relativas (gripper absoluto) permite comparar esquemas de representacion de acciones.
+- Docencia y divulgacion: el repositorio ilustra de forma concreta como se estructura un experimento de fine-tuning de un VLA con multiples ablaciones y checkpoints versionados.
+- Evaluacion de ramas auxiliares (option3, DynaFLIP): permite medir si una rama lateral con encoder adicional mejora la politica base sin reentrenar el backbone completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona un valor aislado de LIBERO (55.08) asociado al encoder del metodo principal (`option3_virgil_pred_*`), sin tabla comparativa de metricas por checkpoint ni resultados de evaluacion en la tarea de cajon.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 18,7 GB en safetensors, por lo que se necesita al menos una GPU con memoria suficiente para cargar los pesos completos o aplicar cuantizacion no documentada.
-- GPU recomendadas: no disponible. Por tamano de repositorio, una A100 o H100 de 40-80 GB es la opcion conservadora; una RTX 4090 de 24 GB podria ser insuficiente si se carga el modelo completo en fp32 o fp16 sin cuantizar.
-- Cabe en consumer GPU: no confirmado; depende de la precision y de si se carga un unico checkpoint o varios.
-- Opciones de despliegue: LeRobot con `lerobot_rollout_pi05.py`; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a una politica VLA de este tipo.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 228.8 GB por acumular decenas de checkpoints, pero un unico checkpoint seria mucho menor.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: rollout mediante `code/lerobot_rollout_pi05.py` sobre LeRobot; VIRGIL y DINOv2 requieren `github.com/tmhoanggg/r3m` en `PYTHONPATH`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Base | Encoder visual | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tmhoanggg/so101-drawer-v2-pi05` | no disponible | no disponible | VLA para apertura de cajon SO-101 | no disponible | Hugging Face, 0 descargas |
-| `lerobot/pi05_base` | no disponible | no disponible | VLA base pi0.5 | no disponible | Hugging Face (modelo base) |
-| `tmhoanggg/so101-drawer-v2` | no disponible | no disponible | Dataset de entrenamiento | no disponible | Hugging Face |
+| so101-drawer-v2-pi05 (este) | pi05_base | SigLIP / VIRGIL / DINOv2 (intercambiable) | Apertura de cajon SO-101 | no disponible | Hugging Face (repo publico) |
+| lerobot/pi05_base | pi0.5 | SigLIP | VLA generalista | no disponible | Hugging Face |
+| Otras policies LeRobot para SO-101 | variable | variable | manipulacion | variable | Hugging Face |
 
-No se dispone de datos de rendimiento ni de parametros para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una politica especifica para una tarea (apertura de cajon con SO-101) y cuatro instrucciones de color; no generaliza a otras tareas sin reentrenamiento.
-- No hay licencia declarada, lo que impide confirmar el uso comercial y obliga a contactar con el autor antes de cualquier despliegue en produccion.
-- No se publican benchmarks, tasas de exito ni curvas de evaluacion, por lo que el rendimiento real es desconocido.
-- El repositorio no registra descargas ni likes, lo que sugiere ausencia de validacion externa.
-- Las variantes VIRGIL y DINOv2 dependen de un repositorio externo (`github.com/tmhoanggg/r3m`) en `PYTHONPATH`, lo que anade riesgo de reproducibilidad.
-- Riesgo de sobreajuste al dataset `so101-drawer-v2` y a las condiciones de captura del mismo.
-- No se documentan sesgos, comportamiento multilingue ni limites de contexto; la evaluacion debe hacerse en el entorno de rollout previsto.
-- El tamano del repositorio (18,7 GB) y la ausencia de cuantizaciones documentadas complican el despliegue en hardware de gama media.
+- Modelo altamente especializado: entrenado exclusivamente para la tarea de apertura de cajon con SO-101 y cuatro instrucciones de color; no generaliza a otras tareas ni robots sin reentrenamiento.
+- Licencia no especificada: no se indica licencia en la model card ni en los metadatos, lo que impide confirmar si el uso comercial esta permitido. Conviene contactar con el autor antes de cualquier uso en produccion.
+- Idiomas no documentados: las instrucciones son cuatro y en un unico idioma no declarado; no hay soporte multilingue verificado.
+- Dependencias fragiles: requiere un commit concreto de LeRobot (f5c9bc02) y el repositorio externo `r3m` para VIRGIL y DINOv2, lo que puede romper la reproducibilidad si esos repos cambian.
+- Sin benchmarks publicados: no hay evidencia cuantitativa del rendimiento en la tarea objetivo, solo el valor aislado de LIBERO del encoder principal.
+- Riesgo de sobreajuste al dataset: 30k pasos sobre un unico dataset pequeno de manipulacion puede producir politicas poco robustas ante variaciones de iluminacion, posicion de camara u objetos.
+- Tamano del repositorio (228.8 GB): descargar el repo completo es costoso; conviene descargar solo la carpeta del checkpoint de interes.
+- Sin garantias de seguridad fisica: al tratarse de una politica para robot real, su despliegue requiere supervision y limites de seguridad en el hardware.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tmhoanggg/so101-drawer-v2-pi05
-- Dataset de entrenamiento: https://huggingface.co/tmhoanggg/so101-drawer-v2
+- Repositorio en Hugging Face: https://huggingface.co/tmhoanggg/so101-drawer-v2-pi05
+- Dataset de entrenamiento: https://huggingface.co/datasets/tmhoanggg/so101-drawer-v2
 - Modelo base: https://huggingface.co/lerobot/pi05_base
-- Repositorio auxiliar para VIRGIL y DINOv2: https://github.com/tmhoanggg/r3m
-- LeRobot (framework de entrenamiento y rollout): https://github.com/huggingface/lerobot
+- Repositorio de LeRobot: https://github.com/huggingface/lerobot
+- Repositorio r3m (dependencia para VIRGIL y DINOv2): https://github.com/tmhoanggg/r3m

@@ -2,105 +2,95 @@
 
 ## Resumen
 
-Qwen3.5-9B-Heretic es una versión "decensored" (abliterada) del modelo Qwen3.5-9B de Alibaba Qwen, publicada por el usuario ridloabelian mediante la herramienta Heretic v2.1.0. El objetivo de esta variante es eliminar los comportamientos de rechazo del modelo original sin reentrenarlo: aplica una técnica de ablación de rangos arbitrarios (Arbitrary-Rank Ablation, ARA) sobre las capas 2 a 31 para suprimir la dirección de activación asociada a las negativas, preservando al máximo el resto del comportamiento. Es relevante para quienes necesitan un modelo multimodal de 9B sin filtros de contenido y con licencia Apache 2.0, aunque con las salvedades éticas y de seguridad que implica.
+Qwen3.5-9B-Heretic es una variante "decensored" (abliterated) del modelo multimodal Qwen3.5-9B de Alibaba Qwen, publicada por el usuario ridloabelian. El objetivo del autor es eliminar los comportamientos de rechazo del modelo base manteniendo al máximo la coherencia del original, mediante una técnica de ablación de rangos arbitrarios (Arbitrary-Rank Ablation, ARA) aplicada con la herramienta Heretic v2.1.0. El resultado declarado es una tasa de rechazo del 2 % frente al 100 % del modelo original, con una divergencia KL de 0,1522 respecto a este.
 
-El modelo hereda la arquitectura híbrida de Qwen3.5: una combinación de Gated DeltaNet (atención lineal) y Gated Attention clásica, con 32 capas organizadas en 8 bloques de patrón 3:1, más un codificador visual para entrada image-text-to-text. Cuenta con 9.409.813.744 parámetros totales, dimensión oculta de 4096, ventana de contexto nativa de 262.144 tokens extensible hasta 1.010.000, y soporte declarado de 201 idiomas y dialectos en el modelo base.
+El modelo base Qwen3.5-9B es un modelo causal con codificador de visión, de arquitectura híbrida que combina Gated DeltaNet (atención lineal) con atención con compuertas y una red feed-forward, entrenado con fusión temprana de tokens multimodales. Cuenta con 9 000 millones de parámetros declarados (9 409 813 744 reales en safetensors), 32 capas, dimensión oculta de 4096 y una ventana de contexto nativa de 262 144 tokens, extensible hasta 1 010 000.
 
-La ficha se centra en el modelo publicado y en las capacidades heredadas de Qwen3.5-9B, indicando explícitamente qué datos provienen del autor de la ablación y qué datos no están disponibles. Las cifras de benchmarks corresponden al modelo base original; no se han publicado evaluaciones específicas de esta variante ablacionada más allá de la tasa de rechazos y la divergencia KL.
+La relevancia de esta ficha radica en que combina dos factores poco habituales: por un lado, un modelo multimodal de última generación con contexto muy largo y soporte para 201 idiomas; por otro, una modificación de seguridad reproducible (el autor incluye un directorio `reproduce` con los parámetros exactos de la ablación), lo que permite auditar y replicar el proceso. La licencia Apache 2.0 del modelo base se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con vision encoder; híbrido Gated DeltaNet (atención lineal) + Gated Attention, 32 capas en patrón 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no se declara como MoE en la información proporcionada; el modelo base se describe como 9B denso con MTP) |
-| Longitud de contexto | 262.144 tokens nativo; extensible hasta 1.010.000 tokens |
-| Tipos de cuantizacion | no disponible en la información proporcionada; el repo contiene safetensors en precisión original |
-| Idiomas soportados | 201 idiomas y dialectos (según model card del base Qwen3.5-9B); lista concreta no disponible |
+| Arquitectura | Causal Language Model con codificador de visión; híbrida Gated DeltaNet (atención lineal) + Gated Attention + FFN; layout 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
+| Parametros totales | 9 409 813 744 (9B declarados) |
+| Parametros activos | no disponible (el modelo base no se describe como MoE en la información disponible; la model card menciona "sparse Mixture-of-Experts" a nivel genérico de la familia Qwen3.5, pero no se detalla para esta variante) |
+| Longitud de contexto | 262 144 tokens nativos, extensible hasta 1 010 000 |
+| Tipos de cuantizacion | no disponible en la información proporcionada (formato de pesos safetensors en bf16/fp16 presumiblemente; no se detallan GGUF ni otras) |
+| Idiomas soportados | 201 idiomas y dialectos (según el modelo base) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); compatible con vLLM, SGLang, KTransformers |
+| Formato de pesos | safetensors (compatible con Transformers, vLLM, SGLang, KTransformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal híbrido con codificador visual (pipeline image-text-to-text). El bloque de lenguaje combina capas de Gated DeltaNet con atención lineal (32 cabezas para V, 16 para QK, dimensión de cabeza 128) y capas de Gated Attention clásica (16 cabezas Q, 4 KV, dimensión 256, RoPE de 64 dimensiones), intercaladas en proporción 3:1. La dimensión oculta es 4096, el FFN tiene dimensión intermedia 12288, el vocabulario está acolchado a 248320 tokens y el modelo se entrenó con multi-token prediction (MTP) multi-paso. El modelo base Qwen3.5-9B fue preentrenado y postentrenado con RL a escala (entornos de millones de agentes) y fusión temprana de tokens multimodales.
+El modelo base Qwen3.5-9B emplea una arquitectura híbrida de 32 capas con dimensión oculta de 4096. La disposición interna alterna bloques de Gated DeltaNet (atención lineal con 32 cabezas para V y 16 para QK, dimensión de cabeza 128) y bloques de Gated Attention (16 cabezas para Q y 4 para KV, dimensión de cabeza 256, RoPE de 64 dimensiones). La red feed-forward tiene dimensión intermedia de 12288, y el vocabulario está paddeado a 248 320 tokens. El modelo incorpora un codificador de visión y se entrenó con fusión temprana de tokens multimodales, alcanzando —según el autor— paridad con Qwen3 en razonamiento, código, agentes y comprensión visual. También se entrenó con MTP (multi-token prediction) en varios pasos.
 
-Sobre esta base, la variante Heretic aplica una ablación de rangos arbitrarios (ARA) con los siguientes parámetros: capas 2 a 31, preserve_good_behavior_weight 0.1968, steer_bad_behavior_weight 0.0003, overcorrect_relative_weight 0.9649 y neighbor_count 14. El resultado declarado por el autor es una reducción de rechazos de 100/100 en el modelo original a 2/100 en esta variante, con una divergencia KL de 0.1522 respecto al original. El proceso es reproducible y el repo incluye un directorio `reproduce` con instrucciones. No se detalla la composición exacta del dataset de entrenamiento del base ni el volumen de tokens en la información proporcionada.
+El proceso de "decensoring" aplicado por ridloabelian consiste en una ablación de rangos arbitrarios (ARA) sobre las capas 2 a 31, con parámetros concretos: `preserve_good_behavior_weight` = 0,1968, `steer_bad_behavior_weight` = 0,0003, `overcorrect_relative_weight` = 0,9649 y `neighbor_count` = 14. La herramienta Heretic v2.1.0 permite reproducir exactamente esta intervención, y el autor incluye instrucciones en el directorio `reproduce`. No se detallan en la información disponible los volúmenes de tokens de preentrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo base más allá de la mención genérica a "post-training" y "scalable RL generalization" en la model card de Qwen.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto muy largo (hasta 262.144 tokens nativos).
-- Razonamiento, conocimiento general y STEM (hereda los resultados del base Qwen3.5-9B).
-- Generación y comprensión de código, con soporte declarado del base para tareas de agentes y coding.
-- Comprensión de imágenes y texto combinados (image-text-to-text) mediante el vision encoder.
-- Capacidades multilingües amplias (201 idiomas y dialectos en el base).
-- Soporte de tool calling / function calling y flujos de agentes multi-paso (heredado del base; no verificado específicamente en la variante).
-- Modo de razonamiento con etiquetas think (heredado del base Qwen3.5).
-- Comportamiento de rechazo suprimido: la ablación reduce las negativas a 2/100 en la evaluación del autor, lo que habilita respuestas a solicitudes que el modelo original declinaría.
+- Generación de texto y razonamiento multi-step, con soporte de modo "thinking" (etiquetas think) heredado del modelo base.
+- Comprensión y generación de imágenes (pipeline image-text-to-text), gracias al codificador de visión y la fusión temprana multimodal.
+- Generación de código y matemáticas, con paridad declarada frente a Qwen3 en benchmarks de código y agentes.
+- Tool calling y function calling, compatible con endpoints y con despliegue en vLLM, SGLang y KTransformers.
+- Capacidades de agente y orquestación multi-paso, entrenado con RL escalado en entornos de millones de agentes.
+- Multilingüe: 201 idiomas y dialectos según el modelo base.
+- Comportamiento "uncensored": tasa de rechazo declarada del 2 % en el conjunto `mlabonne/harmful_behaviors`.
+- Contexto largo: hasta 262 144 tokens nativos, extensible a 1 010 000.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: comparar el comportamiento del modelo ablacionado con el original para estudiar qué direcciones de activación codifican los rechazos y cómo afecta la ablación a la utilidad general (KL 0.1522).
-- Generación creativa sin filtros: escritura de ficción, guiones o narrativa que aborde temas sensibles y que el modelo original rechazaría, con control humano de revisión editorial.
-- Análisis de contenido sensible en entornos controlados: clasificación y resumen de textos que contienen lenguaje explícito o temas delicados, donde los rechazos del modelo base interrumpirían el pipeline.
-- Asistentes conversacionales de dominio cerrado: atención al cliente o soporte interno con contexto largo (262K tokens) para arrastrar documentación extensa en la conversación.
-- Procesamiento multimodal documental: extracción y descripción de información a partir de imágenes y texto combinados (image-text-to-text) en flujos de digitalización.
-- Evaluación comparativa de robustez: banco de pruebas para medir la degradación de capacidades tras una ablación ARA, útil para quienes investigan técnicas de decensoring reproducibles.
-- Despliegue en infraestructura propia con vLLM, SGLang o KTransformers gracias a la compatibilidad declarada y a la licencia Apache 2.0.
+- **Atención al cliente automatizada**: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (262 144 tokens nativos), lo que permite mantener historiales completos de cliente sin truncar y consultar documentación extensa en la misma sesión.
+- **Análisis de documentos e imágenes combinados**: al ser image-text-to-text, puede procesar capturas, diagramas o facturas junto con texto para extraer información estructurada, útil en pipelines de digitalización y back-office.
+- **Generación de código en producción**: soporta tool calling y se integra en vLLM o SGLang, lo que permite incorporarlo a pipelines de CI/CD para revisión de código, generación de tests y corrección automática de errores.
+- **Investigación en seguridad y alineación**: al ser una variante abliterated reproducible, es útil para estudiar cómo la ablación de direcciones afecta la tasa de rechazo y la coherencia (KL divergence), y para comparar metodologías de decensoring.
+- **Agentes autónomos multi-paso**: con contexto largo y soporte de tool calling, puede orquestar tareas que requieran decenas de llamadas a herramientas y mantener el estado entre pasos, por ejemplo en automatización de flujos RPA.
+- **Asistencia multilingüe**: con 201 idiomas soportados, es adecuado para traducción, resumen y atención en mercados con múltiples lenguas, incluyendo dialectos regionales.
+- **Generación de contenido creativo sin restricciones**: para proyectos de ficción, guiones o narrativa que requieran temáticas sensibles, el modelo evita los rechazos del original, aunque con las advertencias legales y éticas correspondientes.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks publicados corresponden al modelo base Qwen3.5-9B (no a la variante Heretic). Se recogen los datos de conocimiento y STEM disponibles en la información proporcionada:
+Los únicos datos publicados por el autor son los de la ablación. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta variante en la información disponible.
 
-| Benchmark | GPT-OSS-120B | GPT-OSS-20B | Qwen3-Next-80B-A3B-Thinking | Qwen3-30BA3B-Thinking-2507 | Qwen3.5-9B | Qwen3.5-4B |
-|---|---|---|---|---|---|---|
-| MMLU-Pro | 80.8 | 74.8 | 82.7 | no disponible en el extracto | no disponible en el extracto | no disponible en el extracto |
-
-Métricas específicas de la variante Heretic (autor):
-
-| Métrica | Qwen3.5-9B-Heretic | Qwen3.5-9B original |
+| Metrica | Qwen3.5-9B-Heretic | Qwen3.5-9B original |
 |---|---|---|
-| Rechazos | 2/100 | 100/100 |
-| Divergencia KL | 0.1522 | 0 (por definición) |
-
-No se han publicado en la información disponible resultados de HumanEval, GSM8K ni otros benchmarks para la variante ablacionada. Los resultados completos del base Qwen3.5-9B figuran en la imagen de benchmarks de la model card original, pero no se han podido transcribir de forma fiable en este extracto.
+| Tasa de rechazo (mlabonne/harmful_behaviors, 2/100) | 0,02 (2 %) | 1,00 (100 %) |
+| Divergencia KL (mlabonne/harmless_alpaca) | 0,1522 | 0 (por definición) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión original (BF16): aproximadamente 18,8 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomienda 24 GB o más.
-- Cuantización a 8 bits: en torno a 9-10 GB de pesos; a 4 bits: en torno a 5-6 GB de pesos (estimaciones según el número de parámetros; no hay GGUF publicado en el repo).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para producción con contexto largo; RTX 4090 (24 GB) suficiente en BF16 para contextos moderados o en cuantización para contextos mayores.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 (24 GB) en BF16 con contexto limitado; en GPUs de 16 GB solo mediante cuantización.
-- Opciones de despliegue: transformers, vLLM, SGLang y KTransformers (declarados compatibles en la model card del base); llama.cpp/Ollama requerirían conversión a GGUF no publicada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM estimada para inferencia**: en bf16/fp16, los 9 409 813 744 parámetros ocupan aproximadamente 18,8 GB, por lo que se necesitan al menos 20-24 GB de VRAM para inferencia con contexto moderado. En cuantización de 8 bits, unos 10-12 GB; en 4 bits, unos 6-7 GB (estimaciones orientativas, no confirmadas por el autor).
+- **GPU recomendadas**: A100 40/80 GB, H100 80 GB, L40S 48 GB para despliegues en producción con contexto largo. En consumer, RTX 4090 (24 GB) puede ejecutar el modelo en bf16 con contexto limitado, y RTX 3090/4080 (16-24 GB) en cuantización de 8 bits.
+- **Cabe en consumer GPU**: sí, en RTX 4090 (24 GB) en bf16 con contexto reducido, y en GPUs de 16 GB mediante cuantización a 8 o 4 bits.
+- **Opciones de despliegue**: Transformers, vLLM, SGLang, KTransformers (según la model card del base). No se confirma soporte de llama.cpp/Ollama en la información disponible.
+- **Latencia y throughput**: no disponible en la información proporcionada. La arquitectura híbrida con atención lineal (Gated DeltaNet) está diseñada para alto throughput y baja latencia, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.5-9B-Heretic | 9,4B | 262K (ext. 1M) | Sí | Apache 2.0 | Variante ablacionada, 2/100 rechazos, KL 0.1522 |
-| Qwen3.5-9B | 9B | 262K (ext. 1M) | Sí | Apache 2.0 | Modelo original, 100/100 rechazos |
-| Qwen3.5-4B | ~4B | no disponible en el extracto | Sí (misma familia) | Apache 2.0 | Menor tamaño, menor coste de inferencia |
-| GPT-OSS-20B | 20B (MoE) | no disponible | no disponible | no disponible | MMLU-Pro 74.8 |
-| Qwen3-30BA3B-Thinking-2507 | 30B (MoE, 3B activos) | no disponible | no disponible | no disponible | MMLU-Pro no disponible en el extracto |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.5-9B-Heretic | 9,4B | 262 144 (ext. 1 010 000) | Apache 2.0 | Variante abliterated, tasa de rechazo 2 % |
+| Qwen3.5-9B (original) | 9B | 262 144 (ext. 1 010 000) | Apache 2.0 | Modelo base con alineación estándar, rechazo 100 % |
+| Qwen3-30BA3B-Thinking-2507 | 30B (3B activos) | no disponible | Apache 2.0 | Referencia de la familia Qwen, mayor tamaño |
+| GPT-OSS-20B | 20B | no disponible | no disponible | Alternativa open weight de OpenAI, comparada en la model card del base |
+
+La comparativa se limita a los modelos mencionados en la información disponible; no se dispone de datos de rendimiento estándar (MMLU, HumanEval) para esta variante que permitan una comparación cuantitativa justa.
 
 ## Limitaciones y advertencias
 
-- La ablación elimina los rechazos de forma deliberada: el modelo responderá a solicitudes que el original declina, incluidas potencialmente las dañinas. No debe desplegarse en producción orientada a usuarios sin filtros externos.
-- Divergencia KL de 0.1522 respecto al original: indica que la distribución de salida cambia de forma no trivial; pueden aparecer degradaciones en razonamiento, coherencia o formato no medidas en la model card.
-- Riesgo de alucinación: inherente a los modelos de 9B; no hay evaluaciones específicas de factualidad para esta variante.
-- Sesgos: no se han publicado análisis de sesgo para la variante ablacionada; hereda los del base, que no se detallan.
-- Idiomas: aunque el base declara 201 idiomas, no hay lista concreta ni evaluación multilingüe de esta variante.
-- Licencia Apache 2.0 permite uso comercial, pero el uso de un modelo decensored puede incumplir políticas de plataformas y normativas locales; la responsabilidad recae en el desplegador.
-- Reproducibilidad: el autor afirma que el proceso es reproducible y aporta parámetros ARA, pero no hay validación independiente publicada.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin evidencia de uso en producción ni comunidad de validación.
-- El pipeline declarado es image-text-to-text; no se detalla el rendimiento del vision encoder en esta variante.
+- **Sesgos conocidos**: el proceso de ablación elimina direcciones de rechazo, lo que puede aumentar la probabilidad de generar contenido sesgado, ofensivo o dañino. No se han publicado evaluaciones de sesgo específicas para esta variante.
+- **Riesgo de alucinación**: la divergencia KL de 0,1522 respecto al original indica una desviación moderada en la distribución de salida; puede afectar a la fidelidad en tareas de recuperación o razonamiento factual. No se han publicado evaluaciones de alucinación.
+- **Limitaciones de contexto o idioma**: aunque el contexto es muy amplio, el rendimiento en los extremos (cerca de 1M tokens) no está validado en la información disponible. El soporte de 201 idiomas es una declaración del modelo base, no verificada para esta variante.
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero la modificación "decensored" puede incumplir políticas de uso de plataformas que prohíben contenido sin filtros; el usuario es responsable del cumplimiento legal.
+- **Caveats para producción**: al ser un modelo abliterated, no es adecuado para aplicaciones orientadas al público sin capas adicionales de moderación. La reproducibilidad declarada es una ventaja para auditoría, pero no garantiza ausencia de comportamientos indeseados. El número de descargas (51) y likes (0) indica una adopción muy baja, por lo que no hay validación comunitaria extensa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ridloabelian/Qwen3.5-9B-Heretic
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Licencia del base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
-- Heretic: https://heretic-project.org
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
+- [Hugging Face: ridloabelian/Qwen3.5-9B-Heretic](https://huggingface.co/ridloabelian/Qwen3.5-9B-Heretic)
+- [Modelo base: Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)
+- [Licencia del modelo base](https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE)
+- [Heretic project](https://heretic-project.org)
+- [Blog de Qwen3.5](https://qwen.ai/blog?id=qwen3.5)
+- [Qwen Chat](https://chat.qwen.ai)
+- [Dataset mlabonne/harmful_behaviors](https://huggingface.co/datasets/mlabonne/harmful_behaviors)
+- [Dataset mlabonne/harmless_alpaca](https://huggingface.co/datasets/mlabonne/harmless_alpaca)

@@ -5,7 +5,7 @@
   "author": "FiditeNemini",
   "url": "https://huggingface.co/FiditeNemini/MossForge",
   "created_at": "2026-10-27T05:43:43.000Z",
-  "updated_at": "2026-10-31T00:02:48.000Z",
+  "updated_at": "2026-12-10T21:14:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "mlx",
+    "safetensors",
     "moss-image",
     "mossforge",
     "base_model:OpenMOSS-Team/MOSS-Image-Base",
@@ -25,12 +26,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 46113237218,
-  "storage_human": "46.1 GB",
+  "storage_bytes": 60372783291,
+  "storage_human": "60.4 GB",
   "context_length": null,
   "base_model": "OpenMOSS-Team/MOSS-Image-SFT, OpenMOSS-Team/MOSS-Image-Base",
   "formats": [
-    "mlx"
+    "mlx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

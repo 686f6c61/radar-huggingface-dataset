@@ -29,8 +29,8 @@
   "trending_score": 0,
   "parameters": 2816538403,
   "parameters_human": "2.82B",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 2333420864,
+  "storage_human": "2.3 GB",
   "context_length": 131072,
   "base_model": "google/gemma-4-E2B",
   "formats": [

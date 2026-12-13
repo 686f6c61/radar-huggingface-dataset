@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Slovo-4B es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen/Qwen3-4B para dotarlo de capacidades en 46 lenguas indígenas y regionales de la Federación Rusa, además del ruso y el inglés. Lo desarrolla el usuario MarkusMarrei y se publica bajo licencia Apache 2.0. El problema que aborda es la escasa representación de lenguas minoritarias (tártaro, bashkir, chuvasio, yakuto, checheno, avar, buryat, udmurto, komi, carelio, entre otras) en los modelos multilingües de gran escala, ofreciendo un ajuste ligero y desacoplable sobre una base ya competente.
+Slovo-4B (LoRA adapter) es un adaptador PEFT LoRA de bajo rango publicado por MarkusMarrei sobre el modelo base Qwen/Qwen3-4B, orientado a mejorar el rendimiento en 46 lenguas indigenas, minoritarias y en peligro de extincion de la Federacion Rusa (caucaso, siberia, volga-ural) ademas del ruso y el ingles. El repositorio contiene exclusivamente los pesos delta del adaptador (unos 132 MB, 33.030.144 parametros entrenables, el 0,8145% del total), no los pesos completos del modelo.
 
-El repositorio contiene únicamente los pesos del adaptador (132 MB, ~34 millones de parámetros entrenables), no los pesos completos. El autor publica además una versión consolidada en FP16 (MarkusMarrei/slovo-4b) y cuantizaciones GGUF (MarkusMarrei/slovo-4b-GGUF) para su uso en llama.cpp, Ollama y LM Studio. El contexto, la arquitectura y el resto de especificaciones heredan las del modelo base Qwen3-4B, del que no se aportan datos detallados en la información disponible.
+El adaptador se entrena con r=16, alpha=32, dropout 0,05 y modulos objetivo que cubren todas las proyecciones lineales de atencion y feed-forward (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj). El autor reporta 2.125 pasos de entrenamiento (1 epoca sobre 36.000 filas muestreadas, MAX_LENGTH=512) y una reduccion de la perdida de 5,50 a 0,0446.
 
-La relevancia del proyecto reside en su enfoque de eficiencia paramétrica: con un único ajuste de rango 64 sobre todas las proyecciones lineales se cubren 46 lenguas, lo que permite a investigadores y desarrolladores adjuntar o desacoplar el adaptador dinámicamente sobre la base Qwen3, o continuar el ajuste fino con datos propios.
+Su relevancia actual reside en la escasez de recursos linguisticos para estas lenguas: un adaptador pequeno y desacoplable permite anadir capacidad multilingue a un modelo de 4B sin reentrenar ni redistribuir pesos completos, y la ablation reportada muestra mejoras sustanciales en chrF++ y spBLEU sobre el modelo base en pares de traduccion no vistos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (hereda Qwen3-4B) con adaptador LoRA (PEFT) |
-| Parametros totales | ~4 000 millones (modelo base Qwen3-4B) + ~34 millones entrenables en el adaptador |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-4B |
+| Parametros totales | 33.030.144 parametros entrenables en el adaptador (0,8145% del modelo base); pesos base Qwen3-4B no incluidos |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (hereda la del modelo base Qwen3-4B) |
-| Tipos de cuantizacion | GGUF disponible en repositorio separado (MarkusMarrei/slovo-4b-GGUF); niveles concretos no disponibles |
-| Idiomas soportados | 46 lenguas: ru, tt, ba, cv, sah, ce, inh, av, lez, dar, lbe, tab, kum, krc, nog, kbd, ady, abq, os, tyv, bxr, xal, alt, kjh, chm, myv, mdf, udm, kpv, koi, krl, vep, yrk, eve, evn, gld, ckl, kpy, itl, en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT LoRA); FP16 consolidado y GGUF en repositorios asociados |
+| Longitud de contexto | no disponible en la informacion proporcionada (MAX_LENGTH de entrenamiento: 512) |
+| Tipos de cuantizacion | Q4_K_M mencionado en la evaluacion; variantes GGUF publicadas en MarkusMarrei/slovo-4b-GGUF para llama.cpp, Ollama y LM Studio |
+| Idiomas soportados | 46: ru, tt, ba, cv, sah, ce, inh, av, lez, dar, lbe, tab, kum, krc, nog, kbd, ady, abq, os, tyv, bxr, xal, alt, kjh, chm, myv, mdf, udm, kpv, koi, krl, vep, yrk, eve, evn, gld, ckl, kpy, itl, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); pesos fusionados FP16 en MarkusMarrei/slovo-4b; GGUF en MarkusMarrei/slovo-4b-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3-4B, un transformer decoder-only de ~4 000 millones de parámetros. La configuración LoRA emplea rango r=64, alpha=128, dropout 0.05 y módulos objetivo que cubren las siete proyecciones lineales de atención y feed-forward (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj), lo que suma aproximadamente 34 millones de parámetros entrenables. El tipo de tarea es CAUSAL_LM y la librería de referencia es PEFT.
+El adaptador se aplica sobre Qwen3-4B, un transformer decoder-only causal de 4.000 millones de parametros. La configuracion LoRA usa rango 16, alpha 32, dropout 0,05 y modulos objetivo en las siete proyecciones lineales de atencion y MLP. El entrenamiento se realizo durante 2.125 pasos, equivalente a 1 epoca sobre 36.000 filas muestreadas con longitud maxima de secuencia de 512 tokens; la perdida paso de 5,50 a 0,0446. No se detalla en la informacion disponible la composicion exacta del dataset, el volumen total de tokens ni si se aplicaron fases de RLHF o DPO.
 
-El entrenamiento se realizó durante 2 125 pasos, equivalentes a 1,0 época sobre 36 000 pares de instrucciones, con una reducción de la pérdida desde 5,50 hasta 0,0446. No se detalla en la información disponible la composición del dataset, el reparto por lengua, ni si se aplicaron etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del propio ajuste LoRA.
+La innovacion principal es de eficiencia y desacoplamiento: el adaptador ocupa 132 MB, puede adjuntarse y retirarse dinamicamente sobre el modelo base y permite seguir afinando dominios especificos sin tocar los pesos originales. El autor publica ademas pesos fusionados en FP16 y cuantizaciones GGUF, lo que facilita el despliegue en entornos con recursos limitados.
 
 ## Capacidades
 
-- Generación de texto conversacional en ruso, inglés y 44 lenguas indígenas y regionales de Rusia.
-- Respuesta a instrucciones mediante plantilla de chat (apply_chat_template) con roles system, user y assistant.
-- Generación de contenido cultural y lingüístico: refranes, traducciones y materiales en lenguas minoritarias.
-- Soporte multilingüe amplio dentro de un único adaptador, sin necesidad de conmutar entre varios modelos.
-- Capacidad de adjuntar y desacoplar el adaptador en tiempo de ejecución sobre la base Qwen3, permitiendo alternar entre el comportamiento base y el ajustado.
-- Posibilidad de continuar el ajuste fino sobre el adaptador con datasets propios.
-- Herencia de las capacidades del modelo base Qwen3-4B (razonamiento, código, matemáticas, tool calling), si bien no se documentan explícitamente en esta ficha por falta de datos específicos del adaptador.
+- Generacion de texto conversacional y traduccion entre ruso, ingles y 46 lenguas indigenas de la Federacion Rusa.
+- Produccion de contenido en lenguas de caucaso, siberia y volga-ural, incluyendo alfabetos cirilicos extendidos.
+- Generacion de texto creativo y cultural (por ejemplo, refranes con traduccion, segun el ejemplo de la model card).
+- Soporte de plantilla de chat con roles system/user mediante `apply_chat_template`.
+- Capacidad de adaptador desacoplable: permite alternar entre comportamiento base y comportamiento multilingue.
+- Punto de partida para fine-tuning adicional de dominio sobre el adaptador.
+- Capacidades heredadas del modelo base Qwen3-4B no documentadas especificamente para este adaptador (tool calling, agentes, matematicas, codigo): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Digitalización y preservación lingüística: generación de textos, refranes y materiales didácticos en lenguas como buryat, udmurto o carelio, aprovechando que el adaptador cubre 46 lenguas con un único conjunto de pesos de 132 MB.
-- Asistentes conversacionales regionales: despliegue de un chat de atención ciudadana en tártaro, bashkir o chuvasio sobre la base Qwen3-4B, adjuntando el adaptador mediante PEFT y sirviendo respuestas multi-turno con la plantilla de chat incluida.
-- Traducción asistida ruso–lengua minoritaria: el ajuste sobre 36 000 pares de instrucciones permite emplear el modelo para tareas de traducción y paráfrasis entre el ruso y las lenguas listadas, útil en administraciones y ONG.
-- Investigación en lingüística computacional: al publicarse los deltas de bajo rango, los investigadores pueden inspeccionar los pesos, medir el olvido catastrófico sobre la base y comparar el comportamiento por lengua.
-- Ajuste fino continuado por dominio: equipos que necesiten especializar aún más el modelo (por ejemplo, terminología jurídica o médica en una lengua concreta) pueden partir del adaptador y continuar el entrenamiento con sus propios datos.
-- Despliegue en entornos con recursos limitados: la existencia de una versión GGUF en repositorio separado permite ejecutar el modelo cuantizado en llama.cpp, Ollama o LM Studio, facilitando su uso en estaciones de trabajo sin GPU de gran capacidad.
-- Educación y aprendizaje de lenguas: generación de ejercicios, traducciones y explicaciones gramaticales en lenguas minoritarias para plataformas educativas.
+- Traduccion asistida de lenguas minoritarias: el adaptador mejora chrF++ de 11,86 a 34,66 y spBLEU de 1,24 a 23,57 en pares no vistos, por lo que es adecuado para prototipos de traduccion ru-lengua indigena y viceversa.
+- Preservacion y documentacion linguistica: generacion de ejemplos, paradigmas y material didactico en lenguas con pocos recursos digitales, aprovechando el conocimiento inyectado por el adaptador.
+- Asistentes conversacionales regionales: despliegue de un chatbot en ruso y lenguas locales con un unico modelo de 4B y el adaptador adjunto, reduciendo coste frente a modelos multilingues grandes.
+- Investigacion academica en NLP de bajos recursos: el adaptador sirve como linea base reproducible y como punto de partida para ablaciones y fine-tuning posterior con datasets propios.
+- Educacion y divulgacion cultural: generacion de refranes, textos breves y explicaciones bilingues para aplicaciones educativas en comunidades hablantes.
+- Despliegue en hardware modesto: gracias a las cuantizaciones GGUF y al tamano del modelo base, puede ejecutarse en estaciones de trabajo consumer para tareas de traduccion y generacion offline.
+- Ajuste de dominio sobre el adaptador: equipos que necesiten especializar una lengua concreta pueden continuar el entrenamiento LoRA sin redistribuir los pesos completos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Ablation del adaptador frente al modelo base Qwen3-4B con pesos Q4_K_M identicos, sobre pares de traduccion de lenguas indigenas estrictamente no vistos (n=54, 0% de solapamiento con entrenamiento):
+
+| Configuracion | chrF++ | spBLEU | BLEU (intl) | Fidelidad cirilico extendido | Win rate en no vistos |
+|---|---|---|---|---|---|
+| Base Qwen3-4B (sin LoRA) | 11,86 | 1,24 | 0,51 | 40,0% | — |
+| Slovo-4B (base + LoRA) | 34,66 (+22,8) | 23,57 (+22,3) | 23,39 | 80,0% (2x) | 29/33 (87,9%) |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA por sí solo ocupa 132 MB, pero requiere cargar el modelo base Qwen3-4B (~4 000 millones de parámetros) para inferencia.
-- VRAM estimada para el modelo base en FP16: en torno a 8 GB solo para pesos, más overhead de activaciones y caché KV; el dato exacto no está disponible en la información proporcionada.
-- VRAM estimada para la versión GGUF cuantizada: depende del nivel de cuantización elegido (no disponible en la información); los niveles Q4 habituales de un modelo de 4B suelen caber en GPUs de consumo, pero no se confirma el detalle.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, el modelo base en FP16 encaja en GPUs tipo A100, H100 o RTX 4090.
-- Despliegue: transformers + PEFT (según el quickstart del autor), llama.cpp, Ollama y LM Studio mediante la versión GGUF; vLLM y TGI no se documentan en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 8-10 GB en FP16 para el modelo base de 4B mas el adaptador; en torno a 3-4 GB con cuantizacion Q4_K_M.
+- GPU recomendadas: A100 o H100 para despliegue de alta concurrencia; RTX 4090, RTX 3090 o RTX 4080 para inferencia individual en FP16.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM usando cuantizaciones GGUF; en FP16 se recomienda 12 GB o mas.
+- Opciones de despliegue: transformers + peft (carga del adaptador), llama.cpp, Ollama y LM Studio mediante los pesos GGUF publicados; vLLM y TGI no estan documentados en la informacion disponible para este adaptador.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Slovo-4B (LoRA) | ~4 000 M base + ~34 M adaptador | no disponible | 46 (ru, en y lenguas de Rusia) | Apache 2.0 | safetensors (PEFT), FP16 y GGUF |
-| Qwen3-4B (base) | ~4 000 M | no disponible en esta ficha | multilingüe general (sin cobertura específica de lenguas minoritarias) | Apache 2.0 | safetensors, GGUF |
-| Alternativas especializadas en lenguas minoritarias | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Slovo-4B (LoRA) | 4B base + 33M adaptador | no disponible | 46 lenguas indigenas de Rusia | apache-2.0 | Hugging Face (adaptador, fusionado y GGUF) |
+| Qwen3-4B | 4B | no disponible | Modelo generalista multilingue | apache-2.0 | Hugging Face |
+| T-lite / modelos especializados en lenguas minoritarias | no disponible | no disponible | Segun modelo | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de Slovo-4B frente a otras alternativas de la misma categoría.
+La comparacion cuantitativa con alternativas especializadas en lenguas indigenas no esta disponible en la informacion proporcionada. Frente a su modelo base, la mejora medida en chrF++ y spBLEU en el conjunto no visto es el principal criterio diferencial documentado.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo el adaptador; para usarlo es imprescindible cargar el modelo base Qwen/Qwen3-4B, lo que multiplica los requisitos de memoria frente a los 132 MB del adaptador.
-- No se documentan métricas de calidad por lengua; la cobertura de 46 idiomas con 36 000 pares de instrucciones sugiere un volumen de datos modesto por lengua, con riesgo de respuestas inconsistentes en las lenguas con menos recursos.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en lenguas de bajos recursos donde el modelo base tiene poca exposición previa.
-- No se detalla la composición del dataset de entrenamiento ni posibles sesgos presentes en los datos; no es posible evaluar sesgos conocidos con la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar que la licencia del modelo base Qwen3-4B sea compatible en el contexto de despliegue concreto.
-- El contexto máximo, los niveles de cuantización GGUF y el rendimiento medido no están disponibles; no deben asumirse valores sin verificarlos en los repositorios asociados.
-- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria y de informes de uso en producción.
+- El repositorio contiene solo el adaptador LoRA; es imprescindible cargar Qwen/Qwen3-4B como base para su uso.
+- El entrenamiento se limita a 1 epoca sobre 36.000 filas y MAX_LENGTH=512, lo que puede limitar el rendimiento en contextos largos o dominios alejados de los datos de entrenamiento.
+- Cobertura linguistica desigual: la mejora agregada no garantiza calidad homogenea en las 46 lenguas; el autor solo publica graficos por lengua sin cifras detalladas en el texto.
+- Riesgo de alucinacion y de generar formas ortograficas incorrectas en lenguas con alfabetos cirilicos extendidos, especialmente fuera del conjunto evaluado.
+- Sesgos potenciales derivados de los datos de entrenamiento no documentados (composicion, fuentes y proporciones por lengua no disponibles).
+- La licencia apache-2.0 permite uso comercial, pero debe verificarse la licencia y las condiciones del modelo base Qwen3-4B.
+- No se documentan capacidades de tool calling, agentes ni vision para este adaptador; no deben asumirse en produccion sin validacion previa.
+- El numero de descargas (54) y likes (1) indica una adopcion muy temprana; conviene validar el comportamiento en el dominio propio antes de desplegar.
 
 ## Enlaces
 
-- Repositorio del adaptador LoRA: https://huggingface.co/MarkusMarrei/slovo-4b-lora
-- Modelo consolidado FP16: https://huggingface.co/MarkusMarrei/slovo-4b
+- Adaptador LoRA: https://huggingface.co/MarkusMarrei/slovo-4b-lora
+- Pesos fusionados FP16: https://huggingface.co/MarkusMarrei/slovo-4b
 - Cuantizaciones GGUF: https://huggingface.co/MarkusMarrei/slovo-4b-GGUF
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Librería PEFT: https://github.com/huggingface/peft
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Libreria PEFT: https://github.com/huggingface/peft

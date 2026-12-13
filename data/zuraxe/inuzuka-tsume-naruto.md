@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Inuzuka Tsume - Naruto es un adaptador LoRA de personaje para modelos de difusion de imagen, no un modelo de lenguaje. Lo publica el estudio NSFWstudio en la plataforma Renderoverse y lo replica en Hugging Face el usuario zuraxe bajo el identificador `zuraxe/inuzuka-tsume-naruto`. El adaptador reproduce el personaje Tsume Inuzuka, de la franquicia Naruto, sobre checkpoints SDXL compatibles con Illustrious.
+Inuzuka Tsume - Naruto es un adaptador LoRA de tipo personaje para modelos de difusion de imagen SDXL, publicado por el usuario zuraxe en Hugging Face como espejo de una publicacion original de Renderoverse atribuida al estudio NSFWstudio. No es un modelo autonomo: es un adaptador de bajo rango que debe cargarse sobre un checkpoint base compatible con la familia Illustrious (SDXL epsilon). Su funcion es incorporar el rostro y la indumentaria del personaje Inuzuka Tsume, de la serie Naruto, en generaciones de texto a imagen.
 
-El fichero es un LoRA de aproximadamente 185,7 MB en formato Safetensors BF16, pensado para cargarse sobre un checkpoint base SDXL epsilon (el nombre de modelo base embebido en los metadatos es AnyIllustrious XL v0.1.1). No es un checkpoint autonomo: sin un modelo base Illustrious-compatible no genera imagenes. La version replicada es la 1.0.0 gratuita, sin modificaciones respecto al lanzamiento original.
+Tecnicamente se trata de un fichero Safetensors en BF16 de 185.719.000 bytes (aproximadamente 0,17 GB), coherente con un LoRA de rango bajo sobre SDXL. El repositorio ocupa 0,2 GB en total. La model card indica que el checkpoint base embebido en los metadatos es AnyIllustrious XL v0.1.1, y que el adaptador no funciona como checkpoint independiente.
 
-Su relevancia es acotada: se trata de un adaptador de personaje para generacion text-to-image con contenido no apto para todas las audiencias segun los propios metadatos del autor, y con una licencia propietaria (`renderoverse-source-terms`) que no concede derechos adicionales. No dispone de descargas ni valoraciones en el momento de la consulta, y el espejo no verifica la calidad de imagen ni la finalizacion del entrenamiento.
+La relevancia de esta ficha es acotada: se trata de un artefacto de nicho, con cero descargas y cero likes en el momento de la consulta, sin benchmarks ni evaluacion de calidad publicada por el espejo, y con una licencia propietaria ("renderoverse-source-terms") que no concede derechos adicionales. La model card advierte ademas de que el contenido incluye referencias de entrenamiento con y sin ropa, por lo que se etiqueta como no apto para todas las audiencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre SDXL / Illustrious |
-| Parametros totales | no disponible (peso del fichero: 185.719.000 bytes) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre SDXL epsilon; familia Illustrious |
+| Parametros totales | no disponible (adaptador LoRA; fichero de 185.719.000 bytes en BF16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image) |
-| Tipos de cuantizacion | BF16 (unico formato indicado en los metadatos) |
-| Idiomas soportados | no disponible (los prompts dependen del checkpoint base) |
-| Licencia | `renderoverse-source-terms` (etiquetada como Other, no MIT) |
+| Longitud de contexto | no aplica (modelo de difusion texto-imagen) |
+| Tipos de cuantizacion | no disponible; pesos en BF16 (Safetensors) |
+| Idiomas soportados | no disponible (los prompts dependen del checkpoint base; sin metadatos de idioma) |
+| Licencia | renderoverse-source-terms (etiquetada como "Other"; no es MIT) |
 | Formato de pesos | Safetensors (BF16) |
-| Modelo base | AnyIllustrious XL v0.1.1 / SDXL epsilon |
 | Trigger de personaje | `tsume_renderoverse` |
 | Trigger opcional de vestuario | `Tsumeoutfit` |
-| Fuerza recomendada | 1.2 (segun instrucciones del autor) |
+| Fuerza de ejemplo | 1.2 (segun instrucciones de origen) |
+| Checkpoint base | AnyIllustrious XL v0.1.1 / SDXL epsilon |
 | SHA-256 | `b28f632670dfa9adeb06d1b34dffa3dfa1058ba3993b04bc53c3f4df15926b8a` |
+| Version de origen | 1.0.0 |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la tecnica LoRA (Low-Rank Adaptation) aplicada a las capas de atencion y proyeccion de un modelo de difusion SDXL. El rango y el alpha del adaptador no se detallan en la informacion disponible. El checkpoint base declarado en los metadatos embebidos es AnyIllustrious XL v0.1.1, una variante de la familia Illustrious construida sobre SDXL con parametrizacion epsilon.
+El artefacto es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base para modificar su comportamiento sin reentrenar los pesos completos. El modelo base declarado es AnyIllustrious XL v0.1.1, construido sobre la arquitectura SDXL con prediccion epsilon, dentro de la familia Illustrious, orientada a ilustracion y estilistica de anime. El fichero se distribuye en Safetensors con precision BF16.
 
-No se especifican en la informacion proporcionada el numero de imagenes de entrenamiento, la composicion del dataset, el numero de pasos, la tasa de aprendizaje ni si se aplicaron tecnicas de regularizacion o captions derivados. Los metadatos embebidos describen referencias de entrenamiento con personaje vestido y desnudo, y senalan un estado de caption derivado que el espejo no verifica. Tampoco se confirma la finalizacion del entrenamiento.
+La informacion disponible no detalla el numero de pasos de entrenamiento, el dataset empleado, la resolucion de entrenamiento, el rango del LoRA ni si se aplicaron tecnicas como regularizacion por clase o captions automaticos. La model card menciona que los metadatos embebidos incluyen un estado de "caption-derivative" y que el espejo no verifica la finalizacion del entrenamiento. Tampoco se documentan innovaciones tecnicas adicionales. Cualquier dato sobre composicion del dataset o proceso de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
 
-- Generacion text-to-image condicionada por prompt, limitada al personaje Tsume Inuzuka sobre un checkpoint Illustrious/SDXL.
-- Activacion del personaje mediante el token `tsume_renderoverse`.
-- Control opcional del vestuario mediante el token `Tsumeoutfit`.
-- Ajuste de intensidad del adaptador mediante el peso LoRA (valor de referencia 1.2).
-- Compatibilidad con el ecosistema SDXL: ControlNet, IP-Adapter, img2img e inpainting dependen del checkpoint base y del frontend usado.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No dispone de modo thinking, vision ni audio.
+- Generacion de imagenes de texto a imagen condicionada al personaje Inuzuka Tsume, mediante el trigger `tsume_renderoverse`.
+- Control opcional de la indumentaria del personaje mediante el trigger secundario `Tsumeoutfit`.
+- Integracion con checkpoints SDXL de la familia Illustrious, heredando de ellos las capacidades de composicion, estilo y resolucion del modelo base.
+- Ajuste de intensidad del efecto del LoRA mediante la fuerza de aplicacion (valor de ejemplo 1.2).
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un adaptador de difusion, no un modelo de lenguaje.
+- No dispone de modo thinking, vision de entrada, audio ni capacidades agenticas.
+- Capacidades multilingues: no documentadas; dependen exclusivamente del codificador de texto del checkpoint base.
 
 ## Casos de uso
 
-- Ilustracion de fan art: cargar el LoRA sobre un checkpoint Illustrious y generar retratos o escenas del personaje con el trigger `tsume_renderoverse` a fuerza 1.2, ajustando el prompt de estilo segun el checkpoint.
-- Creacion de variaciones de vestuario: combinar `Tsumeoutfit` con descripciones textuales para producir conjuntos alternativos manteniendo la identidad del personaje.
-- Prototipado de personajes para proyectos derivados: usar el adaptador como referencia visual en fases de diseno de un fan game o comic no comercial, siempre que la licencia lo permita.
-- Composicion de escenas multi-personaje: mezclar el LoRA con otros adaptadores de personaje de la misma familia mediante tecnicas de blending de pesos, verificando que el checkpoint base sea comun.
-- Flujos img2img e inpainting: reemplazar o retocar la cara y el vestuario del personaje en imagenes existentes usando el adaptador junto con mascaras de inpainting del frontend (ComfyUI, A1111).
-- Pruebas de pipeline de generacion: validar la carga de LoRAs Safetensors BF16 en un entorno de inferencia SDXL antes de desplegar adaptadores propios en produccion.
+- Ilustracion de fan art: el adaptador permite generar retratos y escenas del personaje con un prompt que incluya `tsume_renderoverse`, manteniendo coherencia de rasgos entre generaciones dentro de un mismo proyecto creativo.
+- Creacion de hojas de personaje para proyectos derivados: combinando el trigger de personaje con `Tsumeoutfit` se pueden producir variaciones de vestuario consistentes para fichas de referencia.
+- Prototipado visual en pipelines de SDXL: al ser un LoRA ligero (0,17 GB), puede cargarse y descargarse dinamicamente en un servidor de inferencia para alternar entre personajes sin recargar el checkpoint base.
+- Composicion de escenas narrativas: integrado en un flujo con ControlNet u otras tecnicas del ecosistema SDXL, sirve para ilustrar escenas concretas con el personaje en poses y encuadres definidos.
+- Pruebas de investigacion sobre personalizacion de difusion: util como ejemplo de adaptador de personaje de bajo rango para estudiar el efecto de la fuerza de LoRA en la fidelidad y el sobreajuste.
+- Generacion de material para comunidades de fans: produccion de imagenes para blogs o galerias no comerciales, siempre que se respeten los terminos de la licencia de origen y los derechos sobre el personaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El espejo indica explicitamente que no se ha probado la calidad de imagen ni el rendimiento de generacion. No se dispone de FID, CLIP score ni metricas de similitud de personaje.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el espejo no ha sido probado en calidad de imagen ni en rendimiento de generacion, y que los resultados dependen del checkpoint, el prompt y los ajustes empleados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del checkpoint base SDXL, no del LoRA. Un SDXL en FP16 requiere del orden de 8-12 GB de VRAM; el LoRA anade un coste marginal inferior a 1 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para lotes grandes.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM usando SDXL en FP16 y atencion optimizada; con 6 GB puede requerir cuantizacion del checkpoint base o `--medvram`.
-- Opciones de despliegue: ComfyUI, Automatic1111/Forge, InvokeAI, Diffusers con `PeftModel` y `load_lora_weights`.
-- Latencia y throughput: no disponibles. No se han publicado mediciones para este adaptador.
+- VRAM estimada: el adaptador en si ocupa unos 0,17 GB, pero requiere cargar un checkpoint SDXL completo, lo que tipicamente exige entre 6 y 10 GB de VRAM en FP16/BF16 segun el pipeline y la resolucion.
+- GPU recomendadas: NVIDIA RTX 3060 12 GB o superiores para uso comodo en consumer; A100 o H100 para despliegues por lotes o de alta concurrencia.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM, aplicando optimizaciones como atencion eficiente o precision reducida.
+- Opciones de despliegue: ComfyUI, Automatic1111/Forge, Diffusers (con `load_lora_weights`), InvokeAI y otros frontends compatibles con SDXL e Illustrious.
+- Latencia y throughput: no disponibles; dependen enteramente del hardware y del checkpoint base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Trigger | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Tamano del fichero | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zuraxe/inuzuka-tsume-naruto | LoRA de personaje | SDXL / Illustrious | `tsume_renderoverse` | renderoverse-source-terms | Hugging Face, 0 descargas |
-| Adaptadores LoRA de personaje en Civitai (familia Naruto) | LoRA de personaje | SDXL / Pony / Illustrious | variable | variable segun autor | Civitai |
-| Checkpoint Illustrious base | Checkpoint completo | SDXL | no aplica | variable | Hugging Face, Civitai |
+| Inuzuka Tsume - Naruto (este) | LoRA de personaje | AnyIllustrious XL v0.1.1 / SDXL epsilon | 185.719.000 bytes (BF16) | renderoverse-source-terms | Hugging Face (espejo) y Renderoverse |
+| LoRA de personaje SDXL generico | LoRA de personaje | SDXL / Illustrious | variable, tipicamente 50-200 MB | variable (a menudo CreativeML o similar) | Civitai, Hugging Face |
+| Checkpoint SDXL completo | Checkpoint base | SDXL | varios GB | CreativeML Open RAIL++-M o similar | Hugging Face, Stability AI |
 
-No se dispone de datos de rendimiento comparativo entre estos adaptadores en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre este adaptador y otras alternativas de personaje, por lo que la comparacion se limita a formato, tamano y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere un checkpoint base Illustrious-compatible; sin el no genera imagenes.
-- Contenido no apto para todas las audiencias: los metadatos describen referencias de entrenamiento con personaje desnudo.
-- Licencia propietaria `renderoverse-source-terms`: el espejo no concede derechos adicionales ni relicencia el modelo; el uso comercial requiere contactar con el autor original.
-- Derechos de terceros: el personaje, nombre y marcas de Naruto pertenecen a sus titulares; el adaptador no transfiere derechos sobre la propiedad intelectual.
-- Calidad no verificada: el espejo no ha probado la calidad de imagen ni confirma que el entrenamiento haya finalizado.
-- Sin imagenes de previsualizacion en el repositorio, lo que dificulta evaluar el resultado antes de descargar.
-- Riesgo de sobreajuste o de deriva estilistica segun el peso LoRA aplicado; el valor 1.2 es solo una referencia del autor.
-- Sin descargas ni validacion comunitaria en el momento de la consulta.
-- No disponible informacion sobre sesgos, idiomas de prompt ni limites de contexto (no aplican en un modelo text-to-image).
+- Contenido no apto para todas las audiencias: los metadatos embebidos describen referencias de entrenamiento con y sin ropa, y la etiqueta `not-for-all-audiences` esta presente en el repositorio.
+- Licencia restrictiva: la licencia "renderoverse-source-terms" se etiqueta como "Other"; el espejo no relicencia el modelo ni concede derechos de uso adicionales. Es imprescindible consultar los terminos originales antes de cualquier uso, especialmente el comercial.
+- Derechos de terceros: los derechos sobre el personaje, su nombre y las marcas asociadas a Naruto pertenecen a sus titulares; el adaptador no otorga licencia sobre ellos.
+- Calidad no verificada: el espejo no ha sido probado en calidad de imagen ni en rendimiento, y no se verifica que el entrenamiento haya finalizado.
+- Dependencia del checkpoint base: el adaptador no es autonomo; sin un checkpoint Illustrious/SDXL compatible no produce resultados, y el comportamiento varia notablemente entre checkpoints.
+- Riesgo de sobreajuste o artefactos con fuerzas altas: la fuerza de ejemplo es 1.2, pero valores superiores pueden degradar la composicion o producir artefactos.
+- Sin datos de sesgo, alucinacion o cobertura idiomatica: no disponibles; al ser un modelo de imagen, los riesgos se trasladan al checkpoint base y al prompt.
+- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que limita la evidencia de uso real por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zuraxe/inuzuka-tsume-naruto
-- Lanzamiento original en Renderoverse: https://renderoverse.com/model/tsume-renderoverse
-- Plataforma Renderoverse: https://renderoverse.com/
+- Modelo en Hugging Face: https://huggingface.co/zuraxe/inuzuka-tsume-naruto
+- Publicacion original en Renderoverse: https://renderoverse.com/model/tsume-renderoverse
+- Pagina del personaje en Renderoverse: https://renderoverse.com/model/inuzuka-tsume-naruto
+- Sitio de Renderoverse: https://renderoverse.com/
+- Terminos de licencia de origen: https://renderoverse.com/model/tsume-renderoverse

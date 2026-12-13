@@ -2,79 +2,101 @@
 
 ## Resumen
 
-BrightoSV_AntiSpoof_V1.5-SE_iPROD es un modelo de detección de voz sintética (anti-spoofing) desarrollado por Brighto Technology, orientado a entornos de alta seguridad como banca, biometría y verificación de identidad. La versión Special Edition (SE) representa el estado del arte comercial en la detección de deepfakes de voz, con una mejora declarada del 34-42 % frente a la versión V1.3 en los vectores de ataque más difíciles. El modelo se apoya en un backbone WavLM (según las etiquetas del repositorio) y está diseñado para ser independiente del idioma, cubriendo ocho lenguas (vietnamita, inglés, chino, alemán, francés, neerlandés, japonés y árabe). El repositorio incluye pesos en formato PyTorch y ONNX, con un tamaño de 3,8 GB, aunque el acceso está restringido y requiere aceptar condiciones previas.
+BrightoSV_AntiSpoof_V1.5-SE_iPROD es un modelo de deteccion de ataques de suplantacion de voz (anti-spoofing) y deepfakes de audio, desarrollado por el usuario thusinh1969 y publicado en Hugging Face bajo acceso restringido. Su funcion es clasificar una muestra de audio como voz genuina o como voz sintetica o reproducida, con el objetivo declarado de servir como capa de seguridad biometrica de grado bancario. Se distribuye como un clasificador de audio basado en PyTorch con pesos tambien exportados a ONNX, lo que facilita su integracion en pipelines de produccion fuera del ecosistema Python.
 
-## Especificaciones técnicas
+El modelo se presenta en una edicion especial (Special Edition) e iPROD, orientada a despliegue comercial, y declara soporte multilingue y agnostico al idioma para vietnamita, ingles, chino, aleman, frances, neerlandes, japones y arabe. La model card incluye un segundo componente, un detector de ataques de replay (AntiReplay-V7), que se distribuye como modelo separado dentro del mismo repositorio y sustituye a la version anterior a fecha de 27 de septiembre de 2026.
+
+La relevancia actual del modelo radica en la expansion de deepfakes de voz de alta calidad y en la necesidad de verificacion biometrica en telefonia y banca. El autor declara tasas de error muy bajas (EER del 0,17 % con ventana de 2 segundos y precision del 99,85 %), si bien estos resultados no estan verificados de forma independiente y deben tratarse como cifras declaradas.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone WavLM (según etiquetas del repositorio); arquitectura completa no disponible |
+| Arquitectura | Clasificador de audio basado en WavLM (segun tags del repositorio); detalles de capas y cabecera no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se especifica si es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de análisis no publicada) |
-| Tipos de cuantizacion | no disponible (se mencionan pesos ONNX, pero sin detalle de cuantización) |
-| Idiomas soportados | vi, en, zh, de, fr, nl, ja, ar |
-| Licencia | other (no especificada; requiere aceptación de condiciones en Hugging Face) |
-| Formato de pesos | no especificado (etiquetas: pytorch, onnx) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; evaluado con ventanas de audio de 2 s y 4 s |
+| Tipos de cuantizacion | no disponible; se distribuyen pesos PyTorch y ONNX |
+| Idiomas soportados | vi, en, zh, de, fr, nl, ja, ar (declarado agnostico al idioma) |
+| Licencia | other (licencia personalizada; acceso restringido con aceptacion de condiciones) |
+| Formato de pesos | PyTorch y ONNX |
+| Tamano del repositorio | 4,3 GB |
+| Tarea | Clasificacion de audio (anti-spoofing de voz, deteccion de replay) |
+| Acceso | Restringido (gated) en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La información pública no detalla la arquitectura completa ni el proceso de entrenamiento. Según las etiquetas del repositorio, el modelo utiliza un backbone WavLM, una red preentrenada para representaciones de audio que se adapta habitualmente a tareas de clasificación de voz. No se han publicado datos sobre el número de tokens de entrenamiento, composición del dataset ni el uso de técnicas como RLHF o DPO. La descripción oficial indica que la versión V1.5 Special Edition mejora entre un 34 % y un 42 % respecto a V1.3 en los vectores de ataque más desafiantes, manteniendo una alta tasa de aceptación de usuarios reales, pero no se detallan las innovaciones técnicas concretas (por ejemplo, decodificación especulativa, atención lineal u otras).
+El modelo se apoya en WavLM, un transformer preentrenado sobre habla que procesa la forma de onda directamente y produce representaciones robustas frente a ruido y variabilidad de canal. Sobre esa base se anade una cabecera de clasificacion binaria (genuino frente a suplantado), aunque el repositorio no detalla el numero de capas, la dimension oculta ni el mecanismo exacto de agregacion temporal. El sistema se evalua con puertas (gates) de 2 y 4 segundos, lo que sugiere un diseno orientado a decisiones sobre fragmentos cortos de audio en entornos de llamada.
+
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de aumento de datos, ni sobre si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal. La model card menciona un componente adicional, AntiReplay-V7, entrenado especificamente para detectar ataques de replay (reproduccion de grabaciones), que se distribuye como modelo separado y sustituye a la version V1 desde el 27 de septiembre de 2026.
 
 ## Capacidades
 
-- Detección de voz sintética y deepfakes de audio en escenarios de alta seguridad.
-- Clasificación binaria de autenticidad de voz (real vs. ataque).
-- Independencia de idioma, con soporte declarado para ocho lenguas (vi, en, zh, de, fr, nl, ja, ar).
-- Formato de salida orientado a integración en pipelines de biometría (etiquetas de PyTorch y ONNX).
-- Orientado a entornos de producción con requisitos estrictos de seguridad (bank-grade).
-- No se especifican capacidades adicionales como tool calling, agentes o razonamiento multi-step, al ser un modelo de audio específico.
+- Deteccion de voz sintetica y deepfakes de audio (anti-spoofing) con salida de decision binaria y puntuacion asociada.
+- Deteccion de ataques de replay mediante el modelo complementario AntiReplay-V7 incluido en el repositorio.
+- Operacion sobre ventanas cortas de audio (2 s y 4 s), adecuada para verificación en tiempo casi real.
+- Soporte multilingue declarado y agnostico al idioma: vietnamita, ingles, chino, aleman, frances, neerlandes, japones y arabe.
+- Exportacion a ONNX para despliegue en entornos sin PyTorch.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso; es un clasificador, no un modelo generativo.
+- No se documentan capacidades de vision, audio generativo ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- **Autenticación bancaria por voz**: el modelo puede integrarse en sistemas de verificación de identidad para detectar intentos de suplantación mediante audio sintético, reduciendo el riesgo de fraude en operaciones de alto valor. Su precisión declarada del 99,85 % lo hace adecuado para entornos regulados.
-- **Verificación de identidad en centros de contacto**: en servicios de atención al cliente donde se requiere validar la identidad del usuario, el modelo actúa como capa de defensa contra grabaciones o voces clonadas.
-- **Biometría de voz en aplicaciones móviles**: como segundo factor de autenticación en aplicaciones de banca o pagos, donde la detección de deepfakes es crítica.
-- **Investigación forense de audio**: para determinar la autenticidad de grabaciones en contextos judiciales o de inteligencia, donde la detección de manipulación es esencial.
-- **Sistemas de control de acceso físico**: en instalaciones de alta seguridad, el modelo puede complementar la verificación biométrica de voz en puertas o puntos de acceso.
-- **Monitoreo de fraude en telecomunicaciones**: para detectar voces sintetizadas en llamadas o mensajes de voz, previniendo estafas de ingeniería social que usan clonación de voz.
+- Verificacion biometrica en banca telefonica: el modelo puede actuar como segunda capa de seguridad sobre la autenticacion por voz, rechazando muestras sinteticas antes de validar la identidad del cliente, gracias a su evaluacion en ventanas de 2 y 4 segundos.
+- Onboarding remoto de clientes: durante la grabacion de la frase de contrasena, el clasificador filtra intentos de suplantacion con audio generado o reproducido, reduciendo el fraude en la apertura de cuentas.
+- Centros de atencion al cliente: integrado en la pasarela de voz, puede marcar llamadas sospechosas en tiempo casi real y derivarlas a revision humana, con el modelo de replay como filtro adicional.
+- Prevencion de fraude en pagos por telefono: antes de autorizar una operacion sensible, se valida que la voz del interlocutor no sea sintetica ni una grabacion reutilizada.
+- Moderacion de contenido en plataformas de audio: deteccion de clips generados con sintesis de voz para etiquetado o retirada, aprovechando su naturaleza agnostica al idioma.
+- Analisis forense de evidencia sonora: uso como indicador preliminar en investigaciones sobre grabaciones manipuladas, siempre acompanado de peritaje humano.
+- Integracion en pipelines de seguridad con ONNX: despliegue en servicios de inferencia ligeros o en el borde, sin dependencia de PyTorch, para filtrado previo de audio antes de modelos mas costosos.
 
 ## Benchmarks y rendimiento
 
-Según el modelo-index del repositorio (resultados declarados por el autor, no verificados):
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
 
-| Tarea | Métrica | Valor |
+| Metrica | Valor | Modelo / componente |
 |---|---|---|
-| Voice Anti-Spoofing | Equal Error Rate (%) - 2s Gate | 0.17 |
-| Voice Anti-Spoofing | Equal Error Rate (%) - 4s Gate | 0.22 |
-| Voice Anti-Spoofing | Accuracy (%) | 99.85 |
-| Voice Anti-Spoofing | LAV-DF FRR @ FAR=0.01% (%) - 2s Gate | 1.21 |
-| Voice Anti-Spoofing | LAV-DF FRR @ FAR=0.01% (%) - 4s Gate | 1.53 |
+| EER (%) con ventana de 2 s | 0,17 | BrightoSV-AntiSpoof-V1.5-Special-Edition |
+| EER (%) con ventana de 4 s | 0,22 | BrightoSV-AntiSpoof-V1.5-Special-Edition |
+| Precision (%) | 99,85 | BrightoSV-AntiSpoof-V1.5-Special-Edition |
+| FRR @ FAR = 0,01 % (%) con ventana de 2 s (LAV-DF) | 1,21 | BrightoSV-AntiSpoof-V1.5-Special-Edition |
+| FRR @ FAR = 0,01 % (%) con ventana de 4 s (LAV-DF) | 1,53 | BrightoSV-AntiSpoof-V1.5-Special-Edition |
+| FAR desplegado @ 1 en 100 (%) | 1,47 | AntiReplay-V7 |
+| FRR desplegado @ 1 en 100 (%) | 4,96 | AntiReplay-V7 |
 
-Estos valores indican un error de igual tasa (EER) muy bajo y una alta precisión, pero no se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos en MMLU, HumanEval, GSM8K ni en benchmarks estandar de anti-spoofing como ASVspoof.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible. El tamaño del repositorio es de 3,8 GB, lo que sugiere un modelo de tamaño moderado a grande, pero no se especifica la VRAM necesaria.
-- **GPU recomendadas**: no disponible. Al usar un backbone WavLM, es probable que requiera una GPU con al menos 8 GB de VRAM para inferencia en tiempo real, pero no hay confirmación oficial.
-- **Compatibilidad con GPU de consumo**: no disponible. El formato ONNX sugiere posible despliegue en CPUs o GPUs de gama media, pero no se confirma.
-- **Opciones de despliegue**: se mencionan pesos en PyTorch y ONNX, lo que permite su uso con frameworks como PyTorch, ONNX Runtime, y posiblemente vLLM o TGI si se adapta, aunque no se especifican. No hay indicación de soporte para llama.cpp u Ollama.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 4,3 GB, por lo que una GPU con 8 GB o mas deberia alojar los pesos en precision completa, aunque no se confirma.
+- GPU recomendadas: no disponibles de forma oficial; por el perfil de WavLM y el tamano del repositorio, una RTX 3090, RTX 4090, A10, A100 o H100 serian opciones razonables para inferencia por lotes.
+- Compatibilidad con GPU de consumo: probable en tarjetas con 8-16 GB de VRAM, sin datos oficiales de latencia.
+- Opciones de despliegue: PyTorch nativo y ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo de texto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información pública sobre comparaciones con otros modelos de anti-spoofing de voz en el contexto de esta ficha. Se recomienda consultar la documentación oficial del autor para datos de comparativa con alternativas como V1.2 o V1.3 de la misma familia BrightoSV.
+| Modelo | Tipo | Parametros | Contexto / ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BrightoSV_AntiSpoof_V1.5-SE_iPROD | Clasificador anti-spoofing (WavLM) | no disponible | ventanas de 2 s y 4 s | other (acceso restringido) | Hugging Face, gated |
+| AASIST | Clasificador anti-spoofing | no disponible | segmentos cortos de audio | codigo abierto (repositorio academico) | publico |
+| RawNet2 | Clasificador anti-spoofing end-to-end | no disponible | segmentos cortos de audio | codigo abierto (repositorio academico) | publico |
+| WavLM base (fine-tuned para anti-spoofing) | Clasificador sobre WavLM | no disponible | variable | MIT (pesos base) | publico |
+
+No se dispone de datos de rendimiento comparables en la informacion proporcionada para establecer una comparacion cuantitativa fiable con estos modelos.
 
 ## Limitaciones y advertencias
 
-- **Acceso restringido**: el modelo es gated en Hugging Face, requiere aceptar condiciones previas que no se especifican públicamente.
-- **Licencia no clara**: la licencia se indica como "other", sin detallar si permite uso comercial o restricciones de redistribución.
-- **Idiomas limitados**: aunque es language-agnostic, solo se declara soporte para ocho lenguas; puede degradarse en idiomas no incluidos.
-- **Riesgo de alucinación**: no aplica directamente (es un clasificador de audio, no un generador de texto), pero el riesgo de falsos positivos o negativos debe evaluarse en entornos reales.
-- **Datos de entrenamiento no publicados**: no se dispone de información sobre el dataset de entrenamiento, lo que dificulta evaluar sesgos o cobertura de ataques.
-- **Uso en producción**: a pesar de las métricas declaradas, los resultados no están verificados de forma independiente; se recomienda validación interna con datos propios antes de desplegar.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente; deben validarse en el dominio de despliegue antes de usarse en produccion.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face y revisar la licencia personalizada antes de cualquier uso comercial.
+- No se documentan sesgos conocidos ni la composicion demografica de los datos de entrenamiento, lo que impide evaluar equidad entre acentos, generos o edades.
+- Riesgo de alucinacion no aplica como tal (es un clasificador), pero si existe riesgo de falsos positivos y falsos negativos; el FRR del 4,96 % en AntiReplay-V7 implica rechazos de usuarios legitimos.
+- El rendimiento puede degradarse con audio de baja calidad, ruido, codecs telefonicos o canales no representados en el entrenamiento.
+- La ventana de evaluacion es corta (2-4 s); no se documenta comportamiento en audios largos ni en conversaciones completas.
+- No se especifican los terminos exactos de la licencia "other"; es imprescindible revisarlos para uso comercial o redistribucion.
+- No se documenta el numero de parametros ni los requisitos de hardware, lo que complica la planificacion de capacidad.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/thusinh1969/BrightoSV_AntiSpoof_V1.5-SE_iPROD
-- Referencia a la versión anterior (V1.2): https://huggingface.co/thusinh1969/BrightoSV_AntiSpoof_V1.2_e5_iPROD
+- Modelo en Hugging Face: https://huggingface.co/thusinh1969/BrightoSV_AntiSpoof_V1.5-SE_iPROD
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.

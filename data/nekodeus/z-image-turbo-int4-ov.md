@@ -2,100 +2,88 @@
 
 ## Resumen
 
-Z-Image-Turbo INT4 OpenVINO es una conversion a formato OpenVINO IR con pesos cuantizados a INT4 del modelo de generacion de imagenes Tongyi-MAI/Z-Image-Turbo, publicada por el usuario Nekodeus. No se trata de un modelo entrenado desde cero ni de un ajuste fino, sino de una exportacion de inferencia: el autor toma los pesos originales de un Diffusion Transformer (DiT) de 6.000 millones de parametros, disenado para generar imagenes en 8 pasos de difusion, y los convierte con `optimum-cli export openvino --weight-format int4` para que puedan ejecutarse sin dependencia de CUDA.
+Z-Image-Turbo INT4 OV es una conversión a formato OpenVINO IR con cuantización INT4 del modelo de generación de imágenes Tongyi-MAI/Z-Image-Turbo, un Diffusion Transformer (DiT) de 6.000 millones de parámetros en configuración single-stream que genera imágenes en 8 pasos de muestreo. La conversión la publica el usuario Nekodeus y su objetivo principal es eliminar la dependencia de CUDA/NVIDIA, permitiendo la inferencia tanto en CPU como en GPU de Intel, AMD y NVIDIA a través del runtime OpenVINO.
 
-La relevancia de esta ficha esta en el formato, no en el modelo base: al pasar el transformer de aproximadamente 6,2 GB en BF16 a unos 3,1 GB en INT4 (group-size 64), la conversion permite desplegar un DiT de 6B en tarjetas con 8 GB de VRAM, e incluso en CPU pura mediante el runtime de OpenVINO. El pipeline declara generacion en 8 pasos, lo que el autor situa por debajo del segundo en hardware compatible.
+El interés de esta variante radica en la reducción de requisitos de hardware: los pesos INT4 del transformer pasan de aproximadamente 6,2 GB en BF16 a unos 3,1 GB, lo que permite ejecutar el modelo en tarjetas gráficas con 8 GB de VRAM. El repositorio ocupa 5,7 GB en total y se distribuye bajo licencia Apache 2.0, heredada del modelo original.
 
-Se trata de un repositorio de terceros, sin descargas ni valoraciones en el momento de redactar esta ficha, con una model card minima y sin licencia declarada en el propio repositorio. El modelo fuente (Tongyi-MAI/Z-Image-Turbo) se distribuye bajo Apache-2.0 segun indica el autor de la conversion. El idioma declarado es unicamente el ingles.
+Se trata de un artefacto de conversión, no de un modelo entrenado desde cero: no aporta mejoras de calidad respecto al original, sino que prioriza portabilidad y huella de memoria reducida. La model card declara el idioma inglés y no proporciona datos de benchmarks ni de evaluación cualitativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) de un solo flujo (single-stream), 8 pasos de difusion |
-| Parametros totales | ~6B (segun la model card; corresponde al transformer del modelo fuente) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image, no procesa contexto de texto autoregresivo) |
-| Tipos de cuantizacion | INT4 con group-size 64 (formato OpenVINO IR); el modelo fuente en BF16 |
+| Arquitectura | Diffusion Transformer (DiT) single-stream, 8 pasos de muestreo |
+| Parametros totales | 6.000 millones (modelo base Z-Image-Turbo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo text-to-image, no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | INT4 con group-size 64 (pesos); formato OpenVINO IR |
 | Idiomas soportados | en (ingles) |
-| Licencia | no disponible en el repositorio; el modelo fuente Tongyi-MAI/Z-Image-Turbo se declara Apache-2.0 en la model card |
-| Formato de pesos | OpenVINO IR (`model.xml` + `model.bin`); el modelo original en safetensors |
-| Tamano del repositorio | 5,7 GB |
-| Herramienta de conversion | `optimum-cli export openvino --weight-format int4` (sin pases especificos de fabricante) |
-| Libreria de inferencia | OpenVINO (`openvino`, `library_name: openvino`) |
-| Pipeline | text-to-image |
+| Licencia | Apache 2.0 |
+| Formato de pesos | OpenVINO IR (.xml / .bin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Z-Image-Turbo, descrito en la model card como un DiT de un solo flujo (single-stream) de 6.000 millones de parametros con un regimen de 8 pasos. La variante aqui publicada no introduce cambios de arquitectura ni reentrenamiento: es una exportacion del grafo a OpenVINO IR con cuantizacion de pesos a INT4 (group-size 64), realizada con la herramienta `optimum-cli` en modo neutral respecto al fabricante, es decir, sin pases de optimizacion especificos de NVIDIA, AMD o Intel. Esto implica que el grafo debe ser compatible con el runtime generico de OpenVINO y que la aceleracion depende del plugin de dispositivo disponible (CPU, GPU integrada o GPU discreta).
+El modelo subyacente es un Diffusion Transformer de flujo único (single-stream) de 6.000 millones de parámetros, diseñado para generación texto-a-imagen en 8 pasos de denoising, lo que lo sitúa en la categoría de modelos "turbo" o destilados para inferencia rápida. La conversión se realizó con `optimum-cli export openvino --weight-format int4`, sin pases específicos de fabricante, lo que produce un grafo neutro respecto al dispositivo y ejecutable en CPU o GPU mediante el plugin AUTO de OpenVINO.
 
-No se dispone de informacion en la documentacion proporcionada sobre el dataset de entrenamiento del modelo original, el numero de tokens o imagenes utilizadas, la composicion de los datos, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o destilacion por pasos (aunque la denominacion "Turbo" y el regimen de 8 pasos apuntan a un proceso de destilacion, este dato no queda confirmado en la model card). Tampoco se documentan innovaciones tecnicas adicionales de la conversion, mas alla del ahorro de memoria que aporta la cuantizacion INT4 y la eliminacion de la dependencia de CUDA.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens de imagen-texto, ni sobre si el modelo original empleó RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones adicionales más allá de la destilación implícita en el modo de 8 pasos y de la propia cuantización INT4 con group-size 64 aplicada en esta conversión.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales (text-to-image) en ingles.
-- Inferencia en 8 pasos de difusion, lo que reduce el coste computacional frente a pipelines de 20-50 pasos.
-- Ejecucion en CPU mediante OpenVINO, sin necesidad de GPU NVIDIA ni de CUDA.
-- Aceleracion en GPU cuando el runtime detecta hardware compatible (AMD, NVIDIA, Intel) a traves del mecanismo `AUTO` de OpenVINO.
-- Carga de pesos en INT4 con group-size 64, lo que reduce el espacio ocupado por el transformer de aproximadamente 6,2 GB a unos 3,1 GB.
-- Soporte de tool calling / function calling: no aplica (modelo generativo de imagen, no conversacional).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no disponibles; la model card solo declara ingles.
-- Modo "thinking", vision o audio: no aplica.
+- Generación de imágenes a partir de descripciones textuales en inglés (text-to-image).
+- Inferencia en 8 pasos de muestreo, orientada a baja latencia.
+- Ejecución en CPU sin dependencia de CUDA ni de hardware NVIDIA.
+- Aceleración por GPU en dispositivos Intel, AMD y NVIDIA mediante OpenVINO.
+- Ajuste en GPUs con 8 GB de VRAM gracias a los pesos INT4 del transformer (~3,1 GB).
+- No se documenta soporte de tool calling, agentes, visión de entrada, audio ni modos de razonamiento extendido.
+- No se documenta soporte multilingüe más allá del inglés.
 
 ## Casos de uso
 
-- Generacion de imagenes en equipos sin GPU dedicada: al ejecutarse sobre CPU con OpenVINO, permite montar un servicio de generacion de imagenes en servidores convencionales, sin depender de CUDA ni de tarjetas NVIDIA.
-- Despliegue en portatiles y estaciones de trabajo con 8 GB de VRAM: la cuantizacion INT4 del transformer encaja en tarjetas de gama media, lo que habilita prototipado local de producto grafico sin acceso a un cluster.
-- Generacion por lotes en entornos de CPU escalados horizontalmente: con 8 pasos por imagen, el coste por inferencia es bajo y permite distribuir la carga entre varios nodos sin GPU.
-- Prototipado rapido de interfaces de texto a imagen: util para validar prompts, estilos y flujos de producto antes de invertir en modelos de mayor calidad o en hardware dedicado.
-- Integracion en aplicaciones de escritorio o edge: el paquete OpenVINO (5,7 GB) puede empaquetarse con la aplicacion y ejecutarse en el dispositivo del usuario final, sin llamadas a servicios externos.
-- Evaluacion comparativa de cuantizacion: sirve como referencia para medir la perdida de calidad entre BF16 y INT4 sobre un DiT de 6B, y para validar si el ahorro de memoria justifica la degradacion en un flujo concreto.
-- Investigacion sobre inferencia acelerada en hardware heterogeneo: al usar un grafo neutral de fabricante, permite comparar rendimiento entre CPU Intel, GPU AMD y GPU NVIDIA con el mismo artefacto.
+- Generación de imágenes en equipos sin GPU NVIDIA: el modelo se compila con el plugin AUTO de OpenVINO y se ejecuta íntegramente en CPU, lo que permite desplegarlo en portátiles, servidores sin acelerador o entornos de desarrollo convencionales.
+- Prototipado rápido en estaciones de trabajo con GPU de 8 GB: al ocupar el transformer INT4 unos 3,1 GB, cabe en tarjetas de gama media junto con el resto de componentes del pipeline, facilitando pruebas locales de generación de imágenes.
+- Generación de assets para interfaces y documentación: con 8 pasos de muestreo y pesos reducidos, es adecuado para producir ilustraciones o placeholders de forma iterativa en flujos de diseño.
+- Despliegue en hardware Intel con iGPU o NPU: el formato OpenVINO IR permite aprovechar la aceleración integrada de plataformas Intel sin cambiar de runtime.
+- Servicios de generación de imágenes de bajo coste: la combinación de cuantización INT4 y 8 pasos reduce el coste por imagen frente a checkpoints BF16 de mayor precisión.
+- Pruebas de integración en pipelines OpenVINO existentes: sirve como componente de referencia para validar flujos de exportación, compilación y ejecución con `optimum-cli` y el runtime de OpenVINO.
+- Generación de imágenes en entornos con restricciones de descarga: el repositorio de 5,7 GB es más ligero que los checkpoints BF16 equivalentes, lo que simplifica su distribución en redes limitadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (FID, CLIP score, ImageReward ni comparativas con otros modelos), y unicamente afirma que el pipeline de 8 pasos "se mantiene por debajo del segundo" en hardware compatible, sin especificar la GPU o CPU concreta empleada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo afirma que el modo Turbo de 8 pasos se mantiene "sub-second" en las condiciones del autor, sin especificar hardware, resolución ni métricas de calidad (FID, CLIP score u otras).
 
 ## Requisitos de hardware
 
-- VRAM estimada para el transformer en INT4: aproximadamente 3,1 GB (frente a los ~6,2 GB en BF16 indicados por el autor). El repositorio completo ocupa 5,7 GB, por lo que hay que sumar el espacio del codificador de texto y del VAE.
-- Caben en GPU de consumo con 8 GB de VRAM o mas; el autor situa explicitamente el objetivo en tarjetas de 8 GB.
-- Ejecucion en CPU pura soportada por OpenVINO; no requiere CUDA ni controladores NVIDIA.
-- Aceleracion en GPU AMD, NVIDIA e Intel a traves del plugin de dispositivo de OpenVINO (seleccion automatica con `AUTO`).
-- Opciones de despliegue: runtime de OpenVINO (`openvino.Core`, `read_model` + `compile_model`), `optimum-cli` para la exportacion y despliegue del artefacto IR. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: el autor afirma inferencia por debajo del segundo por imagen con 8 pasos en hardware compatible; no se especifican GPU, resolucion, tamano de lote ni CPU concretos, por lo que la cifra no es verificable con la informacion disponible.
-- No se dispone de datos de memoria RAM necesaria para la ejecucion en CPU ni de requisitos de almacenamiento en disco mas alla de los 5,7 GB del repositorio.
+- VRAM estimada: el transformer INT4 ocupa aproximadamente 3,1 GB (frente a ~6,2 GB en BF16); el total del pipeline requiere espacio adicional para el codificador de texto y el VAE, no cuantificado en la información disponible.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica compatibilidad con GPU Intel, AMD y NVIDIA mediante OpenVINO.
+- GPU de consumo: cabe en tarjetas con 8 GB de VRAM según la propia model card.
+- CPU: ejecutable en cualquier CPU x86 compatible con OpenVINO, sin CUDA.
+- Opciones de despliegue: runtime OpenVINO (API Python `openvino.Core`, `read_model`, `compile_model` con dispositivo `AUTO`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponibles; solo la afirmación cualitativa de latencia sub-segundo en 8 pasos sin detallar hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / cuantizacion | Pasos | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Nekodeus/z-image-turbo-int4-ov | ~6B (transformer) | OpenVINO IR INT4 | 8 | en | no disponible (fuente Apache-2.0) | Conversion de terceros, ejecutable en CPU y sin CUDA |
-| Tongyi-MAI/Z-Image-Turbo | ~6B (transformer) | safetensors (BF16) | 8 | no disponible | Apache-2.0 | Modelo fuente oficial, requiere mas memoria |
-| FLUX.1-schnell | ~12B (aproximado) | safetensors | 4 | no disponible | Apache-2.0 | Alternativa destilada de mayor tamano; los datos de rendimiento no se han verificado en esta ficha |
-| SDXL | ~3,5B (UNet + codificadores, aproximado) | safetensors, GGUF en conversiones de terceros | 20-50 | en | CreativeML Open RAIL++-M | Alternativa mas antigua y de menor coste de memoria; datos sujetos a la documentacion publica de cada proyecto |
+| Modelo | Parametros | Formato / cuantizacion | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Z-Image-Turbo INT4 OV (este) | 6B (DiT) | OpenVINO IR INT4 | no aplica | Apache 2.0 | Hugging Face, 0 descargas |
+| Tongyi-MAI/Z-Image-Turbo | 6B (DiT) | BF16 (formato original) | no aplica | Apache 2.0 | Hugging Face |
+| Otros modelos text-to-image de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de rendimiento comparado (FID, CLIP score, calidad percibida) no estan disponibles en la informacion proporcionada, por lo que la comparativa se limita a parametros, formato, licencia y disponibilidad. Los valores de parametros y licencias de los modelos alternativos provienen de su documentacion publica y no se han contrastado con benchmarks en esta ficha.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio de terceros: el autor no es el desarrollador del modelo original, por lo que no hay garantia de que la conversion INT4 reproduzca fielmente el comportamiento del modelo fuente.
-- Sin licencia declarada en el repositorio de Hugging Face. Aunque la model card indica que el modelo fuente es Apache-2.0, la ausencia de un archivo de licencia propio genera incertidumbre juridica para uso comercial.
-- Model card minima: no se documentan sesgos, composicion del dataset, resolucion de salida soportada ni parametros de muestreo recomendados.
-- Riesgo de degradacion por cuantizacion: el paso de BF16 a INT4 con group-size 64 puede introducir perdida de calidad frente al checkpoint original; no se han publicado metricas que cuantifiquen esa diferencia.
-- Riesgo de alucinacion visual: como todo modelo text-to-image, puede generar contenido incoherente, texto ilegible en la imagen o elementos anatomicamente incorrectos.
-- Limitacion idiomatica: la model card solo declara ingles, por lo que el comportamiento con prompts en castellano u otros idiomas no esta garantizado.
-- Cero descargas y cero valoraciones en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- El campo `inference: false` de la metadata indica que el modelo no esta habilitado para inferencia alojada en Hugging Face; hay que ejecutarlo localmente con OpenVINO.
-- Los datos de latencia sub-segundo son afirmaciones del autor sin especificacion de hardware, resolucion ni lote, por lo que no deben tomarse como garantia de produccion.
-- No se detalla el soporte de resoluciones, el uso de clasificador libre de guia (CFG) ni parametros como negative prompts, lo que limita la planificacion de un despliegue productivo.
+- Es un artefacto de conversión: la calidad de imagen depende del modelo original Z-Image-Turbo y de la pérdida introducida por la cuantización INT4, no evaluada en la model card.
+- Solo soporta inglés como idioma de prompt según los metadatos; los prompts en castellano pueden degradar el resultado.
+- No se han publicado evaluaciones cualitativas ni cuantitativas de la versión INT4 frente a la BF16.
+- El repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción ni validación por la comunidad.
+- La model card marca `inference: false`, lo que puede indicar que la inferencia no está habilitada en el Hub o que el autor no la ha verificado en ese entorno.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo original y de las dependencias del pipeline (codificador de texto y VAE) antes de desplegar.
+- Riesgo de alucinación visual: como todo modelo generativo de imágenes, puede producir contenido incoherente, artefactos o sesgos heredados de los datos de entrenamiento del modelo base, no documentados.
+- No se especifican requisitos de memoria total del pipeline ni resoluciones de salida soportadas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Nekodeus/z-image-turbo-int4-ov
-- Modelo fuente: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Herramienta de exportacion OpenVINO (optimum-cli): no disponible en la informacion proporcionada
-- Paper del modelo base: no disponible en la informacion proporcionada
-- Blog o demo oficial: no disponible en la informacion proporcionada
-- Repositorio de codigo: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/Nekodeus/z-image-turbo-int4-ov
+- Modelo original: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Documentación de OpenVINO: https://docs.openvino.ai
+- Optimum Intel (exportación a OpenVINO): https://github.com/huggingface/optimum-intel

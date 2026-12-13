@@ -5,7 +5,7 @@
   "author": "3MPER0RR",
   "url": "https://huggingface.co/3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated-GGUF",
   "created_at": "2026-12-12T00:27:22.000Z",
-  "updated_at": "2026-12-12T01:10:33.000Z",
+  "updated_at": "2026-12-12T23:41:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -14,6 +14,9 @@
   "tags": [
     "gguf",
     "bf16",
+    "Q4_K_M",
+    "4bit",
+    "16bit",
     "inkling2",
     "inkling2-loop",
     "looped-transformer",
@@ -29,12 +32,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 152,
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",
-  "storage_bytes": 52226509952,
-  "storage_human": "52.2 GB",
+  "storage_bytes": 69704604576,
+  "storage_human": "69.7 GB",
   "context_length": 1048576,
   "base_model": "OpenUncensored/Inkling-2-Mini-Uncensored",
   "formats": [
@@ -46,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "3MPER0RR/Inkling-2-mini-3MPER0RR-Abliterated-BF16-Q4_K_M-GGUF",
+  "renamed_at": "2026-12-13T02:07:01.670Z",
   "benchmarks": [],
   "sources": []
 }

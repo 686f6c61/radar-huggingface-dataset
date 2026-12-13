@@ -1,119 +1,85 @@
 # simbo926/dsnn-krea2-resources
 
-# DSNN Krea 2 resources
-
 ## Resumen
 
-DSNN Krea 2 resources es un repositorio de Hugging Face publicado por el usuario simbo926 que actua como espejo de resiliencia de dos adaptadores LoRA destinados al modelo de generacion de imagenes Krea 2. No es un modelo fundacional ni un modelo de lenguaje: es un contenedor de pesos auxiliares (formato safetensors) que replica archivos alojados originalmente en otros repositorios, manteniendo nombres de fichero y pesos sin modificar. El repositorio ocupa 0,6 GB y esta etiquetado con las etiquetas comfyui, krea-2 y lora.
+DSNN Krea 2 resources es un repositorio de Hugging Face publicado por el usuario simbo926 que actua como espejo de resiliencia para el DSNN Model Grabber. No se trata de un modelo entrenado por el autor, sino de una coleccion de ficheros de pesos redistribuidos desde otros repositorios upstream, manteniendo los nombres originales y la atribucion de cada uno.
 
-El proposito declarado por el autor es servir de espejo para la herramienta DSNN Model Grabber, de modo que los ficheros sigan siendo accesibles aunque los repositorios de origen desaparezcan o cambien. Los dos archivos incluidos son `nicegirls_krea2_000006000.safetensors` (procedente de Danrisi/NiceGirls_Krea2) y `KNP_000003000.safetensors` (procedente de randomforest/krea-2-nsfw-v4), ambos bajo licencia Apache-2.0 segun la model card.
+El repositorio contiene dos ficheros en formato safetensors asociados al ecosistema Krea 2 y etiquetados como LoRA para ComfyUI: `nicegirls_krea2_000006000.safetensors` (procedente de Danrisi/NiceGirls_Krea2) y `KNP_000003000.safetensors` (procedente de randomforest/krea-2-nsfw-v4). Ambos se distribuyen bajo licencia Apache-2.0 y se orientan a la generacion de imagenes mediante LoRAs aplicados sobre modelos base Krea 2.
 
-Por su naturaleza de espejo de recursos, no aporta arquitectura propia, tokenizador, ventana de contexto ni datos de entrenamiento: toda la informacion tecnica relevante esta en los repositorios originales y en el modelo base Krea 2, sobre el que estos LoRA se aplican. Es relevante sobre todo para quienes necesitan trazabilidad por hash y disponibilidad redundante de estos adaptadores en flujos de ComfyUI.
+La relevancia de este repositorio es operativa mas que tecnica: sirve como copia de seguridad para evitar la perdida de pesos si los repositorios originales desaparecen o se restringen. No aporta arquitectura propia, datos de entrenamiento ni benchmarks, y su interes practico depende enteramente de los modelos upstream a los que referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA para Krea 2 (no es un modelo autonomo; no se detalla la arquitectura interna en la informacion disponible) |
+| Arquitectura | no disponible (el repositorio contiene pesos LoRA para el ecosistema Krea 2, no una arquitectura propia) |
 | Parametros totales | no disponible |
-| Longitud de contexto | no aplicable (adaptadores para generacion de imagen, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (los ficheros se distribuyen en safetensors) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (ficheros en safetensors de precision original) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
-Datos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| Autor | simbo926 |
-| Tamano del repositorio | 0,6 GB |
-| Numero de ficheros de pesos | 2 |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-10-14 |
-| Ultima actualizacion | 2026-10-14 |
-
-Ficheros incluidos y atribucion:
-
-| Fichero | Repositorio original | Revision original | SHA-256 | Licencia |
-|---|---|---|---|---|
-| `nicegirls_krea2_000006000.safetensors` | Danrisi/NiceGirls_Krea2 | `1b0fe3a9dd5653f299b85516e24392cde457858b` | `25847a032823dbd634e5b9f79866319b174557bce753367e4a08fddfea7eb57b` | Apache-2.0 |
-| `KNP_000003000.safetensors` | randomforest/krea-2-nsfw-v4 | `342d6b29c355ad2a93bdc5cb6e5cf53f3455cabb` | `6ec564e04eed317ae24093b4907004ac59a7c528d19d025bb41b4d719c4d16ec` | Apache-2.0 |
-
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre arquitectura ni sobre proceso de entrenamiento en la model card de este repositorio. Se trata de un espejo de pesos: los ficheros son adaptadores LoRA pensados para aplicarse sobre el modelo base Krea 2 dentro de ComfyUI, segun las etiquetas del repositorio. Los nombres de los ficheros incluyen sufijos numericos (`000006000` y `000003000`) que en la convencion habitual de los LoRA de difusion suelen corresponder a pasos de entrenamiento, pero esto no se confirma en la informacion proporcionada.
+El repositorio no define ni entrena ninguna arquitectura. Se limita a alojar dos ficheros de pesos en formato safetensors etiquetados como LoRA (adaptadores de bajo rango) para ComfyUI y para el modelo Krea 2. Cada fichero conserva el nombre original y un hash SHA-256 para verificacion de integridad, y la model card indica explicitamente que los pesos no se han modificado respecto al upstream.
 
-La unica innovacion declarada es operativa, no arquitectonica: el autor conserva los nombres de fichero y los pesos originales intactos y documenta la revision y el hash SHA-256 de cada uno, de modo que un tercero puede verificar que el espejo coincide exactamente con el material de origen. No se indica composicion del dataset, numero de tokens, ni uso de RLHF, DPO o tecnicas similares.
+No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas de los adaptadores. Toda la informacion de entrenamiento debe consultarse en los repositorios originales Danrisi/NiceGirls_Krea2 y randomforest/krea-2-nsfw-v4, en las revisiones indicadas (`1b0fe3a9dd5653f299b85516e24392cde457858b` y `342d6b29c355ad2a93bdc5cb6e5cf53f3455cabb` respectivamente).
 
 ## Capacidades
 
-- Aplicacion de adaptadores LoRA sobre el modelo de imagen Krea 2, orientados a modificar el estilo o el contenido generado.
-- Integracion con flujos de ComfyUI, segun la etiqueta comfyui del repositorio.
-- Verificacion de integridad por hash SHA-256 para cada uno de los dos ficheros de pesos.
-- Trazabilidad de procedencia: cada fichero apunta a su repositorio y revision originales.
-- Distribucion redundante de pesos para entornos con acceso limitado o intermitente a Hugging Face.
-- Los contenidos de los LoRA son de tematica NSFW segun los nombres y repositorios de origen (`NiceGirls_Krea2`, `krea-2-nsfw-v4`).
-- No se declaran capacidades de texto, razonamiento, codigo, tool calling, agentes ni multimodalidad: no es un modelo de lenguaje.
+- Distribucion de adaptadores LoRA para el ecosistema Krea 2 dentro de ComfyUI.
+- Verificacion de integridad mediante hashes SHA-256 incluidos en la model card.
+- Preservacion de la atribucion y de la licencia de cada fichero upstream.
+- No incluye capacidades de generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No declara capacidades multilingues.
+- No declara modos especiales (thinking, vision, audio).
 
 ## Casos de uso
 
-- Espejo de resiliencia en produccion: si el repositorio original se elimina o cambia de revision, este espejo mantiene disponible el mismo peso, con el hash documentado para comprobar que no ha habido alteracion.
-- Reproducibilidad de resultados: al fijar la revision original (`1b0fe3a9...`, `342d6b29...`) y el SHA-256, un equipo puede reconstruir exactamente el mismo pipeline de generacion meses despues.
-- Integracion en ComfyUI: los ficheros se cargan como nodos LoRA en un grafo de generacion de imagen que use Krea 2 como modelo base, aplicando el ajuste por encima del modelo sin reentrenar.
-- Archivado interno de artefactos: una organizacion puede mantener copia local de los adaptadores para evitar dependencias externas y auditorias inesperadas de contenido.
-- Verificacion de cadena de suministro: el SHA-256 permite comprobar que el fichero descargado coincide con el original antes de cargarlo en un entorno de inferencia.
-- Automatizacion de descargas con DSNN Model Grabber: el repositorio esta pensado como fuente para esa herramienta, que puede resolver los ficheros de forma programatica.
-- Despliegue en entornos aislados (air-gapped): al estar empaquetados en un unico repositorio de 0,6 GB, se pueden transferir sin depender de multiples endpoints.
+- Espejo de resiliencia para pipelines de generacion de imagenes: el repositorio permite descargar los pesos si el repositorio original deja de estar disponible, manteniendo el mismo SHA-256 para validar que el fichero es identico al upstream.
+- Despliegue en ComfyUI: los ficheros safetensors se cargan directamente como LoRAs en flujos de trabajo de ComfyUI para el modelo Krea 2, sin necesidad de conversion adicional.
+- Auditoria de procedencia: los campos de atribucion (repositorio original, revision y hash) permiten trazar el origen de cada peso y verificar su licencia antes de usarlo en produccion.
+- Cache local en entornos con conectividad limitada: al tratarse de un repositorio unico de 33,2 GB, puede sincronizarse una sola vez y servirse internamente a varios nodos de un cluster de generacion.
+- Archivado a largo plazo: util para organizaciones que necesitan conservar una copia de los pesos con fines de reproduccion de experimentos, dado que el upstream podria cambiar o retirarse.
+- Verificacion de integridad en CI: el hash SHA-256 publicado permite automatizar comprobaciones en pipelines que descargan los pesos y necesitan garantizar que no han sido alterados.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los enlaces devueltos por la busqueda web (Twitch y sus variantes) no guardan relacion con el modelo ni con el repositorio y no aportan datos de rendimiento.
-
 ## Requisitos de hardware
 
-- El repositorio pesa 0,6 GB en total (los dos LoRA en safetensors), por lo que el almacenamiento necesario es minimo.
-- La VRAM de inferencia no depende de estos LoRA, sino del modelo base Krea 2 sobre el que se apliquen, cuyo consumo no se especifica en la informacion disponible.
-- GPU recomendadas: no disponible; depende del modelo base.
-- Compatibilidad con GPU de consumo: no disponible; depende del modelo base y de la cuantizacion empleada en este.
-- Opciones de despliegue: ComfyUI (segun las etiquetas del repositorio); otras opciones como vLLM, llama.cpp, Ollama o TGI no son aplicables a adaptadores de imagen y no se mencionan.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible (depende del modelo base Krea 2 sobre el que se apliquen los LoRA, no del repositorio).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI (etiqueta declarada en el repositorio); otras opciones no disponibles.
+- Latencia y throughput estimados: no disponible.
+- Espacio en disco: 33,2 GB para el repositorio completo.
 
 ## Comparativa con modelos similares
 
-La comparativa relevante es con los repositorios de origen de los propios ficheros, ya que este repositorio es un espejo de ellos.
-
-| Aspecto | dsnn-krea2-resources | Danrisi/NiceGirls_Krea2 | randomforest/krea-2-nsfw-v4 |
-|---|---|---|---|
-| Tipo | Espejo de dos LoRA | Repositorio original del LoRA `nicegirls_krea2_000006000.safetensors` | Repositorio original del LoRA `KNP_000003000.safetensors` |
-| Contenido | 2 ficheros safetensors | 1 fichero safetensors (segun atribucion) | 1 fichero safetensors (segun atribucion) |
-| Tamano del repositorio | 0,6 GB | no disponible | no disponible |
-| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 |
-| Revision fijada | `1b0fe3a9...` y `342d6b29...` | `1b0fe3a9dd5653f299b85516e24392cde457858b` | `342d6b29c355ad2a93bdc5cb6e5cf53f3455cabb` |
-| Descargas / likes | 0 / 0 | no disponible | no disponible |
-| Modelo base | Krea 2 | Krea 2 | Krea 2 |
-
-No se dispone de datos para comparar con otros LoRA de Krea 2 distintos de los dos enlazados.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| simbo926/dsnn-krea2-resources | Espejo de LoRA Krea 2 | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Danrisi/NiceGirls_Krea2 | LoRA original Krea 2 | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| randomforest/krea-2-nsfw-v4 | LoRA original Krea 2 | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el modelo base Krea 2 los ficheros safetensors no producen resultados por si solos.
-- Contenido NSFW: los repositorios de origen (`NiceGirls_Krea2`, `krea-2-nsfw-v4`) apuntan a material para adultos; su uso en produccion puede chocar con politicas internas, normativa local o terminos de plataformas de despliegue.
-- Repositorio espejo, no original: la model card no documenta el entrenamiento, los datasets ni las capacidades reales de los LoRA; para eso hay que acudir a los repositorios originales.
-- Sin datos de rendimiento: no hay benchmarks, evaluaciones cualitativas ni comparativas publicadas por el autor del espejo.
-- Ausencia de mantenimiento observable: 0 descargas y 0 likes en el momento de la consulta, con creacion y ultima actualizacion el mismo dia; no hay evidencia de seguimiento posterior.
-- Licencia Apache-2.0 declarada tanto por el espejo como por los repositorios de origen, pero la licencia del modelo base Krea 2 es independiente y debe verificarse antes de un uso comercial.
-- Riesgo de alucinacion y sesgos: aplicable al modelo base de generacion de imagen, no documentado en este repositorio.
-- Los resultados de la busqueda web no contienen informacion util sobre el modelo; no se han podido verificar extremos como el tamano exacto de cada LoRA de forma independiente.
+- El repositorio no es un modelo entrenado por el autor: es una copia de pesos de terceros, por lo que cualquier problema de calidad, sesgo o seguridad proviene de los upstream.
+- Los ficheros estan orientados a generacion de imagenes y, por los nombres y repositorios de origen, incluyen contenido NSFW; no son adecuados para entornos sin filtrado ni para uso con menores.
+- No se proporciona model card tecnica propia: la informacion de uso debe consultarse en los repositorios originales.
+- La licencia Apache-2.0 se hereda de los upstream, pero el autor no garantiza que los terminos de uso de los modelos base Krea 2 (no incluidos en este repositorio) permitan uso comercial; debe verificarse por separado.
+- Riesgo de desactualizacion: si los repositorios originales publican nuevas revisiones, este espejo quedara fijado a las revisiones indicadas y no se actualizara automaticamente.
+- No se declaran idiomas, contexto ni capacidades de texto, por lo que no debe evaluarse como modelo de lenguaje.
+- El tamano de 33,2 GB implica requisitos de almacenamiento y ancho de banda considerables para su descarga.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/simbo926/dsnn-krea2-resources
-- Repositorio original del LoRA NiceGirls: https://huggingface.co/Danrisi/NiceGirls_Krea2
-- Repositorio original del LoRA krea-2-nsfw-v4: https://huggingface.co/randomforest/krea-2-nsfw-v4
-- DSNN Model Grabber: no disponible (mencionado en la model card sin enlace)
-- Papers, blogs o demos adicionales: no disponible
-- Los resultados de la busqueda web (Twitch y dominios asociados) no estan relacionados con el modelo y se descartan como fuentes.
+- Upstream 1: https://huggingface.co/Danrisi/NiceGirls_Krea2
+- Upstream 2: https://huggingface.co/randomforest/krea-2-nsfw-v4

@@ -2,130 +2,115 @@
 
 ## Resumen
 
-laya-p150 es un paquete de despliegue publicado por el usuario tt-hous para servir, sobre un acelerador Tenstorrent Blackhole p150, el modelo Laya de convaiinnovations. Laya no es un modelo de lenguaje generativo: es un encoder ModernBERT-large (28 capas, 1024 de dimension oculta, GeGLU, RoPE de doble theta) con una cabeza de decisión de 2 capas y 421 millones de parametros totales, que en una sola pasada de forward responde preguntas tipadas (noul, choice y score) sobre un texto o un estado JSON, devolviendo probabilidades calibradas. Nunca genera texto.
+Laya es un modelo de decisión calibrada de 421 millones de parámetros desarrollado por Convai Innovations, publicado originalmente como `convaiinnovations/laya` y empaquetado aquí por `tt-hous` para su ejecución sobre aceleradores Tenstorrent Blackhole p150 y p150x4. No es un modelo de lenguaje generativo: se trata de un encoder ModernBERT-large (28 capas, dimensión oculta 1024, activación GeGLU, RoPE de doble theta y una capa de atención global por cada tres) rematado por una cabeza de decisión de 2 capas con un scorer de marcadores de opción y una cabeza de acto, entrenado con aprendizaje por refuerzo contra reglas de scoring propias (proper scoring rules). El modelo responde en una única pasada hacia delante a preguntas tipadas de tipo `noul`, `choice` y `score` sobre un estado textual o JSON, devolviendo probabilidades calibradas, y nunca genera texto libre.
 
-El problema que resuelve es el de las decisiones clasificatorias acotadas dentro de un pipeline: enrutado, triaje, guardrails, relevancia y puntuacion, donde se necesita una probabilidad calibrada en lugar de una respuesta en lenguaje natural. Al ser un encoder con cabeza de decisión, la latencia es de un orden de magnitud inferior a la de un LLM del mismo rango de parametros: 10,9 ms por pregunta en p150 frente a 39,5 ms en una Tesla T4 de referencia, y entre 203 y 250 preguntas por segundo en modo batch sobre un solo chip p150 (349-940 en el perfil p150x4).
+Este paquete concreto no distribuye pesos nuevos: sirve el checkpoint raíz en inglés de `convaiinnovations/laya` (revisión `7b928d82`) a través de la API `/v1/systemone` del servidor `laya-serve` de los autores, con una página de demostración en `/demo/`. Su relevancia actual reside en que demuestra el despliegue de un modelo de decisión no generativo sobre hardware Tenstorrent, con perfiles de servicio específicos para un chip p150 y para un mesh 1x4 p150x4 en paralelismo de datos, y con métricas de paridad frente a la referencia en CPU fp32 del mismo checkpoint.
 
-El paquete incluye la imagen Docker, el manifiesto de despliegue (tt-model-manager 0.1.0, esquema 5.1) y un servidor HTTP propio compatible con la API `/v1/systemone` de laya-serve, ademas de una pagina de demostracion en `/demo/`. Es un bring-up comunitario en estado experimental, publicado el 6 de octubre de 2026 bajo licencia Apache 2.0, y esta pensado para hardware Tenstorrent, no para GPU convencionales.
+La ventana de contexto efectiva es de 512 tokens para el estado (`max_len`) y de 192 tokens para la cabeza de decisión (`head_max_len`), lo que lo sitúa en la categoría de clasificadores y enrutadores de texto corto más que en la de modelos conversacionales. La licencia es Apache 2.0 y el repositorio ocupa 0,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder ModernBERT-large (28 capas, 1024 ocultas, GeGLU, RoPE de doble theta, una capa de atencion global por cada tres) mas cabeza de decision de 2 capas con scorer de marcador de opcion y act head |
+| Arquitectura | Transformer encoder ModernBERT-large (28 capas, hidden 1024, GeGLU, RoPE de doble theta, una capa de atencion global por cada tres) con cabeza de decision de 2 capas (scorer de marcadores de opcion + act head) |
 | Parametros totales | 421 millones |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 512 tokens (`max_len`); `head_max_len` 192 |
-| Tipos de cuantizacion | No disponible (referencia de paridad en CPU fp32; el endpoint `/v1/health` informa la precision) |
-| Idiomas soportados | Ingles (checkpoint raiz solo en ingles); para otros idiomas el autor remite al checkpoint multilingue |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens para el estado (`max_len`); 192 tokens para la cabeza de decision (`head_max_len`) |
+| Tipos de cuantizacion | no disponible como opcion de usuario; el perfil `p150` usa bfp8 en pesos, bf16 en activaciones, HiFi3 y erf GELU exacto |
+| Idiomas soportados | ingles (checkpoint raiz en ingles); otros idiomas no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (imagen Docker de serving; los pesos se descargan desde `convaiinnovations/laya` en la revision `7b928d828b7b0e022f929d9bd2e44165aa270148`) |
+| Formato de pesos | pesos originales del checkpoint `convaiinnovations/laya` descargados desde el Hub; empaquetado como contenedor Docker con manifiesto de `tt-model-manager` 0.1.0 (esquema 5.1); no se distribuyen GGUF ni safetensors propios en este repo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura hereda el encoder ModernBERT-large de answerdotai y anade una cabeza de decision de 2 capas con dos componentes: un scorer de marcador de opcion, que puntua cada opcion candidata dada la representacion del estado, y un act head que produce `act_probability`. El modelo trata la tarea como una clasificacion multiple condicionada: recibe un estado (texto o JSON) y un conjunto de preguntas, cada una con un tipo (`choice`, `score` o `noul`), instrucciones y criterios, y responde con una distribucion sobre las opciones o con una puntuacion. La ventana de entrada es de 512 tokens y la de la cabeza, 192.
+El backbone es ModernBERT-large, un encoder transformer con 28 capas, dimensión oculta de 1024, activación GeGLU, RoPE con doble theta y un patrón de atención que intercala una capa de atención global por cada tres capas locales. Sobre ese encoder, Convai Innovations añade una cabeza de decisión de dos capas compuesta por un scorer de marcadores de opción y una cabeza de acto. El entrenamiento se realizó con aprendizaje por refuerzo contra reglas de scoring propias (proper scoring rules), lo que explica que la salida sea una distribución de probabilidad calibrada y no una secuencia de tokens.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; el pipeline declarado es `text-classification` y el checkpoint base es `convaiinnovations/laya`, a su vez derivado de `answerdotai/ModernBERT-large`. La innovacion destacable del paquete no es de entrenamiento sino de despliegue: la compilacion de kernels para el chip p150, el bucketizado exacto de peticiones en 128, 256 o 512 tokens por 1 a 64 filas, y un shim (`shim/laya_tt_backend.py`) que instala un `TtBackend` sobre un `Agent` de pip laya y redirige `agent.model.forward` al endpoint `/v1/forward` del servidor (habilitado porque el paquete define `LAYA_RAW_FORWARD=1`). La calibracion publicada por los autores (ECE 0,081) procede de un ajuste de temperatura por dominio con protocolo no publicado; el valor en crudo es 0,466.
+El paquete de Tenstorrent no reentrena ni modifica los pesos: los descarga en la revisión `7b928d828b7b0e022f929d9bd2e44165aa270148` y los sirve con un backend propio. La innovación técnica destacable está en el lado del despliegue: el perfil `p150` captura 30 trazas (combinaciones de filas 1, 2, 4, 5, 8, 10, 16, 32, 50, 64 por longitudes de 128, 256 y 512 tokens, 141,5 MiB en total) antes de declararse listo, y el perfil `p150x4` reparte las filas en paralelo de datos sobre un mesh 1x4 sin fabric. El servidor expone tiempos por petición en las cabeceras `X-Inference-Time-Ms`, `X-Laya-Device-Ms` y `X-Laya-Batch`.
 
 ## Capacidades
 
-- Decisiones tipadas calibradas sobre un estado de texto o JSON: preguntas de tipo `choice` (elegir entre opciones), `score` (puntuacion numerica) y `noul`.
-- Respuesta en una unica pasada de forward, sin decodificacion autoregresiva ni generacion de texto.
-- Salida de probabilidades calibradas y de una confianza por respuesta (`answer_confidence`), pensada para umbralizar en produccion.
-- Procesamiento por lotes: `/v1/systemone/batch` acepta de 1 a 64 estados que comparten un mismo conjunto de preguntas.
-- Compatibilidad con clientes existentes de laya y Jev cambiando unicamente la URL base.
-- Metricas por respuesta en cabeceras HTTP: `X-Inference-Time-Ms`, `X-Laya-Device-Ms` y `X-Laya-Batch`.
-- Endpoint de salud `/v1/health` con backend, precision, malla, buckets y comprobacion de arranque.
-- Pagina de demostracion servida en `/demo/`.
-- No soporta tool calling, agentes, vision, audio ni razonamiento multi-paso: esas categorias no aplican a este modelo.
-- Uso fuera de alcance declarado por el autor: generacion de texto, entrada en idiomas distintos del ingles y mas de aproximadamente 20 opciones con el presupuesto por defecto de la cabeza.
+- Decisión tipada calibrada sobre texto o estado JSON: preguntas de tipo `noul` (sí/no), `choice` (elección entre opciones) y `score` (puntuación), con probabilidades calibradas en una sola pasada.
+- Clasificación de texto: etiquetado de categorías (por ejemplo, 4 etiquetas de AG News o 6 emociones de DAIR Emotion) con probabilidades por clase.
+- Enrutamiento y triaje: selección entre opciones predefinidas con margen de confianza configurable (`min_confidence`).
+- Guardrails y relevancia: evaluación de si un texto cumple criterios dados mediante preguntas `noul`.
+- Procesamiento por lotes: endpoint `/v1/systemone/batch` con 1 a 64 estados que comparten un mismo conjunto de preguntas.
+- Integración con agentes: el shim `shim/laya_tt_backend.py` instala un `TtBackend` en un agente `laya` de pip que redirige `agent.model.forward` al endpoint `/v1/forward` del servidor.
+- No genera texto libre, no soporta tool calling en el sentido de los LLM, no tiene visión, audio ni modo de razonamiento extendido.
+- Multilingüismo: limitado al inglés del checkpoint raíz.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: el modelo recibe el texto del ticket y un conjunto de preguntas de tipo `choice` con las colas o equipos posibles, y devuelve la probabilidad de cada destino; con 10,9 ms por pregunta en p150, el enrutado puede ejecutarse de forma sincrona dentro del propio flujo de ingesta.
-- Triaje y guardrails en linea: se plantean preguntas binarias (`choice`) o de puntuacion (`score`) sobre el contenido generado por otro sistema para decidir si se publica, se revisa o se bloquea, usando `answer_confidence` como criterio de derivacion a revision humana.
-- Puntuacion de relevancia en recuperacion (reranking): dado un par consulta-documento como estado, una pregunta de tipo `score` produce una puntuacion numerica utilizable para reordenar candidatos; el modo batch admite 64 estados por peticion compartiendo el mismo conjunto de preguntas.
-- Clasificacion de topicos y sentimiento a escala: los resultados reportados en AG News (0,955 de exactitud) y DAIR Emotion (0,593) lo sitúan como un clasificador de texto competitivo para etiquetado masivo; con 203-250 preguntas por segundo en un p150, un corpus de un millon de elementos se procesa en torno a una hora y media.
-- Moderacion de contenido por criterios personalizados: la cabeza acepta instrucciones y criterios en cada pregunta, de modo que las politicas de moderacion se pueden reformular sin reentrenar, cambiando el texto de los criterios.
-- Decisiones dentro de un agente Jev o laya: mediante el shim incluido, un `Agent` de pip laya puede delegar sus llamadas de `systemone` al chip p150 cambiando solo la URL base, lo que permite separar el razonamiento de alto nivel (LLM) de las decisiones acotadas y deterministas.
-- Despliegue en entornos con hardware Tenstorrent: al ejecutarse en p150 o p150x4, encaja en infraestructura on-premise que no disponga de GPU NVIDIA, con el perfil p150x4 ofreciendo entre 349 y 940 preguntas por segundo.
+- Enrutamiento de tickets de soporte: dado el texto de una incidencia, formular una pregunta `choice` con las colas disponibles y usar la probabilidad calibrada para asignar automáticamente, derivando a revisión humana cuando la confianza cae por debajo de `min_confidence`.
+- Triaje de moderación y guardrails: preguntas `noul` sobre criterios explícitos (por ejemplo, si un mensaje contiene una petición de datos personales) para bloquear o escalar contenido antes de que llegue a un LLM generativo.
+- Puntuación de relevancia en búsqueda: preguntas `score` para ordenar candidatos recuperados por un motor de búsqueda, aprovechando el bajo coste por decisión (13,2 ms por pregunta en p150x4 y hasta 940 preguntas por segundo en lote).
+- Clasificación de noticias y sentimiento: uso directo como clasificador de 4 etiquetas sobre titulares (0,955 de accuracy en AG News en este paquete) o de 6 emociones (0,593 en DAIR Emotion) en pipelines de analítica de contenido.
+- Filtrado previo en pipelines RAG: decidir con una pregunta `noul` si un fragmento recuperado responde a la consulta del usuario antes de invocar un modelo generativo, reduciendo coste y alucinaciones aguas abajo.
+- Evaluación automática de respuestas: puntuar con preguntas `score` la calidad de una respuesta candidata frente a criterios definidos, con probabilidades calibradas que permiten fijar umbrales de aceptación.
+- Decisión sobre estado JSON estructurado: el endpoint acepta un estado JSON además de texto, lo que permite condicionar decisiones de negocio (por ejemplo, aprobar o rechazar una operación) sobre el estado serializado de un sistema.
 
 ## Benchmarks y rendimiento
 
-Conjunto de decisiones tipadas (400 casos, 2.000 decisiones, zero-shot):
+Evaluaciones zero-shot de este paquete sobre un p150, frente a las cifras de referencia de la model card de `convaiinnovations/laya`:
 
-| Metrica | p150 (paquete) | Publicado por los autores | CPU fp32 en el mismo host |
-|---|---|---|---|
-| Exactitud | 0,359 | 0,362 | 0,3615 |
-| Exactitud suave | 0,332 | 0,332 | 0,3315 |
-| Brier | 0,311 | 0,316 | 0,3155 |
-| ECE | 0,172 | 0,175 | 0,1747 |
-| MAE de puntuacion | 0,689 | 0,694 | 0,6937 |
+| Evaluacion | Este paquete | Referencia | Items |
+|---|---:|---:|---|
+| LocalLLaMA/typed-decisions, accuracy zero-shot | 0,359 | 0,362 | 400 casos, 2.000 decisiones |
+| typed-decisions, soft accuracy | 0,332 | 0,332 | 2.000 decisiones |
+| typed-decisions, Brier | 0,311 | 0,316 | 2.000 decisiones |
+| typed-decisions, ECE | 0,172 | 0,175 | 2.000 decisiones |
+| typed-decisions, score MAE | 0,689 | 0,694 | 2.000 decisiones |
+| AG News (4 etiquetas), accuracy | 0,955 | 0,950 | 400 decisiones |
+| DAIR Emotion (6 etiquetas), accuracy | 0,593 | 0,595 | 400 decisiones |
 
-Clasificacion:
+Paridad frente a la referencia CPU fp32 del mismo checkpoint:
 
-| Tarea | p150 (paquete) | Autores (CPU) | Jev |
-|---|---|---|---|
-| AG News (exactitud) | 0,955 | 0,950 | 0,910 |
-| DAIR Emotion (exactitud) | 0,593 | 0,595 | 0,480 |
+| Metrica de paridad | Este paquete | Items |
+|---|---:|---|
+| typed-decisions accuracy / soft accuracy / Brier / ECE / score MAE | 0,3615 / 0,3315 / 0,3155 / 0,1747 / 0,6937 | 2.000 decisiones |
+| Decisiones con confianza (margen de referencia al menos 0,10) que coinciden | 403 de 403 | 488 decisiones (rutas wire y tensor) |
+| Coincidencia de argmax | 476 de 488 | 488 decisiones |
+| Delta absoluto maximo de p, mediana / p95 / maximo | 0,008 / 0,031 / 0,12 | 488 decisiones |
+| PCC del logit del scorer | 0,994 | 488 decisiones |
+| Decisiones con confianza que coinciden, suites de una fila | 777 de 779 | 800 decisiones (AG News 400, DAIR Emotion 400); mediana delta 0,001, maximo 0,27 |
+| Paridad smoke en p150x4 | 97 de 100 decisiones, 82 de 82 con confianza | 10 |
 
-Latencia por llamada (mediana del cliente, en caliente, protocolo `bench_latency` de los autores):
-
-| Preguntas por llamada | p150 | Tesla T4 (referencia) |
-|---|---|---|
-| 1 | 10,9 ms | 39,5 ms |
-| 5 | 24,6 ms | 84,5 ms |
-| 10 | 42,5 ms | 158,6 ms |
-| 50 | 197,5 ms | 771 ms |
-
-Forward en dispositivo (mismos cuatro puntos): 9,2 / 22,7 / 40,3 / 191,6 ms. Rendimiento en batch: 203-250 preguntas por segundo en un p150 (frente a 103-332 en la T4) y 349-940 en el perfil p150x4.
-
-Paridad frente a la referencia CPU fp32: en 488 decisiones, 403 de 403 decisiones con confianza (margen de referencia >= 0,10) coinciden; 476 de 488 argmax coinciden; delta maximo absoluto de probabilidad con mediana 0,008, p95 0,031 y maximo 0,12; PCC del logit del scorer 0,994. En las 800 decisiones de la suite de fila unica, 777 de 779 decisiones con confianza coinciden, con mediana 0,001 y maximo 0,27.
+Rendimiento medido del perfil `p150x4` (build 5, imagen empaquetada): 13,2 / 16,1 / 22,3 / 68,5 ms para 1 / 5 / 10 / 50 preguntas, y de 349 a 940 preguntas por segundo en lote. Una sola pregunta es más lenta que en un solo chip (13,2 frente a 10,9 ms) por el sobrecoste del host del mesh.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: chip Tenstorrent Blackhole p150, o malla p150x4. El paquete se sirve con los perfiles `p150` (por defecto) y `p150x4`.
-- No se documenta ejecucion sobre GPU NVIDIA: la T4 aparece unicamente como referencia comparativa de los autores.
-- VRAM estimada: no disponible como tal, ya que el destino no es GPU. Como referencia de tamano, 421 millones de parametros ocupan aproximadamente 1,7 GB en fp32 y 0,85 GB en bf16 (estimacion derivada del numero de parametros, no publicada por el autor); el repositorio completo ocupa 0,9 GB.
-- GPU de consumo: no aplica; no hay soporte documentado para RTX 4090 ni similares.
-- Opciones de despliegue: `tt model pull` / `tt serve` con el CLI de Tenstorrent, o directamente `tt-model pull tt-hous/laya-p150 --with-weights` y `tt-model serve tt-hous/laya-p150`. El servidor HTTP escucha en el puerto 20000, o en el siguiente libre.
-- No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI; la API expuesta no es compatible con el esquema de chat de OpenAI.
-- Latencia y throughput: 10,9 ms para una pregunta y 197,5 ms para 50 en p150; 203-250 preguntas por segundo en batch en p150 y 349-940 en p150x4.
-- El primer arranque compila kernels para el dispositivo y tarda varios minutos; el servidor esta listo cuando registra `Application startup complete`.
+- Hardware objetivo: aceleradores Tenstorrent Blackhole p150 (un chip) o p150x4 (mesh 1x4). No está pensado para GPU convencionales ni para CPU en producción.
+- VRAM estimada: no aplica; el modelo se ejecuta sobre memoria del dispositivo Tenstorrent. El repositorio ocupa 0,9 GB y las trazas capturadas en el perfil `p150` suman 141,5 MiB.
+- GPU recomendadas: no disponibles; el paquete no soporta CUDA.
+- Cabe en GPU de consumo: no disponible; el despliegue documentado requiere hardware Tenstorrent.
+- Opciones de despliegue: CLI `tt` (`uv tool install tenstorrent`) con `tt serve tt-hous/laya`, o `tt-model serve tt-hous/laya` sin la CLI. El servidor HTTP propio escucha en el puerto 20000 o en el siguiente libre. Requiere Docker. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 13,2 ms por pregunta individual en p150x4 y hasta 940 preguntas por segundo en lote; 10,9 ms por pregunta en p150. El primer arranque compila kernels para el dispositivo y tarda varios minutos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| laya-p150 (este paquete) | 421 M | 512 tokens (cabeza, 192) | Decisiones tipadas calibradas sobre texto o JSON | Apache 2.0 | Imagen Docker para Tenstorrent p150 / p150x4 |
-| convaiinnovations/laya | 421 M (encoder ModernBERT-large) | 512 tokens | Igual que el anterior, en CPU/GPU | Apache 2.0 | Pesos en Hugging Face |
-| answerdotai/ModernBERT-large | ~395 M | 8.192 tokens | Encoder de proposito general para clasificacion y recuperacion | Apache 2.0 | Pesos en Hugging Face |
-| Classificador basado en LLM (p. ej. Jev) | Variable | Variable | Tareas de decision y clasificacion | No disponible | No disponible |
+| tt-hous/laya-p150 (este paquete) | 421 M | 512 tokens de estado, 192 de cabeza | Decision tipada calibrada, clasificacion | Apache 2.0 | Tenstorrent p150 / p150x4 |
+| convaiinnovations/laya | 421 M | 512 tokens de estado, 192 de cabeza | Decision tipada calibrada, clasificacion | no disponible en la informacion proporcionada | Hugging Face, checkpoint original |
+| answerdotai/ModernBERT-large | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Encoder de texto (base del anterior) | no disponible en la informacion proporcionada | Hugging Face |
 
-Frente a Jev, los datos aportados por el autor muestran una ventaja clara en tareas de clasificacion (AG News 0,955 frente a 0,910; DAIR Emotion 0,593 frente a 0,480). Frente a ModernBERT-large sin ajustar, la diferencia esta en la cabeza de decision: Laya anade el scorer de marcador de opcion y el act head, y renuncia explicitamente a la generacion de texto. No se dispone de otros modelos comparables en la informacion proporcionada.
+No se dispone en la información proporcionada de resultados de benchmarks de `ModernBERT-large` ni de otros modelos de decisión calibrada directamente comparables, por lo que la comparación cuantitativa se limita a la tabla de evaluaciones frente a la referencia del autor.
 
 ## Limitaciones y advertencias
 
-- Modelo no generativo: no produce texto libre; cualquier expectativa de chat o generacion queda fuera de su alcance declarado.
-- Solo ingles en el checkpoint raiz; el autor remite a un checkpoint multilingue para otros idiomas.
-- Calibracion en crudo deficiente: el ECE de 0,081 publicado por los autores corresponde a un ajuste de temperatura por dominio con protocolo no publicado; el valor sin ajustar es 0,466. El paquete, medido en su conjunto de decisiones tipadas, da 0,172 de ECE.
-- Exactitud cercana al azar en decisiones tipadas zero-shot (0,359): el 0,766 publicado pertenece al hermano ajustado, no a este checkpoint base.
-- `action.act_probability` no aporta senal utilizable (issue #185 de los autores); hay que umbralizar sobre `answer_confidence`.
-- Las temperaturas se recortan al rango [0.5, 5.0] como hace pip laya 0.3.27, de modo que las preguntas de tipo `choice` con mas de 10 opciones usan 0.5 en lugar del 0.1006 enviado.
-- Limite practico de aproximadamente 20 opciones por pregunta con el presupuesto por defecto de la cabeza.
-- Las peticiones se rellenan (padding) a 128, 256 o 512 tokens por 1 a 64 filas, con buckets exactos en 5, 10 y otros valores (la informacion de la model card esta truncada en este punto); conviene dimensionar los lotes a esos buckets para no desperdiciar computo.
-- Estado experimental de bring-up comunitario: no hay garantias de soporte ni de estabilidad de API.
-- Dependencia de hardware especifico (Tenstorrent Blackhole p150); no hay ruta de despliegue documentada en GPU convencional.
-- Licencia Apache 2.0, que permite uso comercial, pero el paquete descarga pesos de `convaiinnovations/laya`, cuyos terminos deben verificarse por separado.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de sobreconfianza en las probabilidades si no se recalibra por dominio.
-- Sesgos: no disponibles en la informacion proporcionada.
+- No es un LLM: no genera texto, no mantiene conversaciones y no soporta tool calling ni razonamiento multi-paso en el sentido habitual.
+- Idioma: el checkpoint servido es la raíz en inglés; el rendimiento en castellano u otros idiomas no está documentado y previsiblemente será deficiente.
+- Ventana corta: 512 tokens de estado y 192 de cabeza; los estados más largos se truncan y el servidor informa de ello en `usage` (`truncated`, `state_tokens_dropped`).
+- Calibración mejorable: ECE de 0,172 y MAE de puntuación de 0,689 indican que las probabilidades no son perfectamente calibradas; conviene fijar umbrales con datos propios.
+- Riesgo de error en decisiones de baja confianza: la paridad con la referencia cae en decisiones poco confiadas (delta máximo de 0,27 en suites de una fila), por lo que `min_confidence` debería configurarse explícitamente.
+- La API no es compatible con OpenAI: los clientes deben adaptarse a las formas de petición y respuesta propias del modelo, o usar el shim para agentes `laya`.
+- Dependencia de hardware propietario: sin acelerador Tenstorrent p150 o p150x4 no hay una ruta de despliegue documentada.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del checkpoint base `convaiinnovations/laya`, no disponible en la información proporcionada.
+- El paquete tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en octubre de 2026; se trata de un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tt-hous/laya-p150
-- Checkpoint base de los pesos: https://huggingface.co/convaiinnovations/laya
-- Encoder de origen: https://huggingface.co/answerdotai/ModernBERT-large
-- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager
-- Paper o blog oficial: no disponible
-- Repositorio del servidor laya-serve: no disponible
-- Demostracion: servida localmente en `/demo/` del propio paquete (no hay URL publica en la informacion proporcionada)
+- Modelo base original: https://huggingface.co/convaiinnovations/laya
+- Encoder base: https://huggingface.co/answerdotai/ModernBERT-large
+- Repositorio de tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Prerrequisitos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

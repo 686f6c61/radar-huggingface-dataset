@@ -36,11 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "What is ensemble learning? | IBM",
-      "url": "https://www.ibm.com/think/topics/ensemble-learning",
-      "snippet": "Ensemble learning is a machine learning technique that aggregates two or more learners (e.g. regression models, neural networks) in order to produce better predictions. In other words, an ensemble model combines several individual models to produce more accurate predictions than a single model alone. 1 At times, sources may refer to this technique as committee-based learning. Ensemble learning ..."
-    }
-  ]
+  "sources": []
 }

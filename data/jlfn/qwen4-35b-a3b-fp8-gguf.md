@@ -2,100 +2,121 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8-GGUF es una conversión a formato GGUF del checkpoint Qwen/Qwen4-35B-A3B-FP8, publicada por el usuario Jlfn para su uso con llama.cpp. Se trata de una variante MoE (mixture of experts) de la familia Qwen4, con 35 000 millones de parámetros totales y 3 000 millones activos por token, más una capa MTP (multi-token prediction) integrada. La conversión preserva la cabeza MTP y mantiene la tabla PLE (20 500 millones de parámetros) en BF16 para no degradar la calidad, mientras que el resto de tensores FP8 se dequantizan y recuantizan a Q8_0.
+Qwen4-35B-A3B-FP8-GGUF es una cuantización en formato GGUF del modelo Qwen/Qwen4-35B-A3B-FP8, publicada por el usuario Jlfn para su uso con llama.cpp. Se trata de una conversión a Q8_0 del checkpoint FP8 original, orientada a preservar la ventana de contexto nativa de 1.048.576 tokens y a incorporar un drafter de decodificación especulativa denominado RadixArk DFlash2. El paquete incluye además el proyector de visión, cabezas MTP de referencia y los scripts de benchmark empleados por el autor.
 
-El interés de esta publicación es práctico: ofrece un único fichero de 81,9 GB con 1054 tensores que puede cargarse en llama.cpp build b13005 o superior, con contexto nativo de 1 048 576 tokens y decodificación especulativa mediante MTP. El autor reporta mediciones reales sobre un DGX Spark (GB10, 121 GB de memoria unificada): 48-52 tokens/s de decodificación con draft 2 y 2000-2300 tokens/s de prefill a 1M de contexto.
+El modelo subyacente es un transformer de mezcla de expertos (MoE) con 56.376.690.560 parámetros totales según los safetensors del checkpoint base, aunque la nomenclatura "35B-A3B" sugiere 35.000 millones de parámetros totales y 3.000 millones activos por token. Esta discrepancia entre el nombre y el recuento real de safetensors debe tenerse en cuenta al planificar el despliegue. La licencia es Apache 2.0 y los idiomas declarados son inglés y chino.
 
-Es relevante porque permite ejecutar un modelo de 35B con contexto de un millón de tokens en hardware de memoria unificada de gama alta, sin necesidad de GPUs con VRAM discreta masiva, y con licencia Apache-2.0 heredada del modelo base. La limitación principal es que esta conversión es solo texto: la torre de visión del checkpoint original no está incluida.
+La relevancia de esta publicación es fundamentalmente de ingeniería: documenta con detalle el rendimiento de la decodificación especulativa DFlash2 sobre hardware DGX Spark GB10, incluyendo tasas de aceptación, throughput por contexto y resultados de HumanEval+. Es una referencia útil para quien quiera exprimir un MoE grande en llama.cpp con contexto de un millón de tokens, aunque el modelo en sí proviene de Qwen y esta ficha se centra en el artefacto GGUF publicado por Jlfn.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con una capa MTP (nextn) integrada |
-| Parametros totales | 35B (56 376 690 560 segun safetensors del repo, incluyendo tabla PLE) |
-| Parametros activos | 3B |
-| Longitud de contexto | 1 048 576 tokens (nativo) |
-| Tipos de cuantizacion | Q8_0 para pesos principales; BF16 para tabla PLE; K/V en q8_0 o f16 |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF (unico fichero, 1054 tensores, 81,9 GB) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con hyper-connection streams; nomenclatura Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (safetensors del checkpoint base); el nombre indica 35B |
+| Parametros activos | 3B (según nomenclatura "A3B"; no confirmado en la información disponible) |
+| Longitud de contexto | 1.048.576 tokens (contexto nativo) |
+| Tipos de cuantizacion | Q8_0 (target y drafter), Q4_K (cabezas MTP), BF16 (selectores y drafter alternativo), FP8 (checkpoint base) |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura MoE: 35 000 millones de parámetros totales de los que se activan 3 000 millones por token. Incluye una capa MTP (multi-token prediction, bloque nextn) que actúa como cabeza de decodificación especulativa y solo se carga con el flag `--spec-type draft-mtp` en llama.cpp; sin ese flag, el loader omite los tensores nextn. El checkpoint FP8 original usa escalas de bloque de 128x128, que llama.cpp no puede almacenar directamente, por lo que la conversión dequantiza a Q8_0 y recuantiza.
+El checkpoint base es un transformer de mezcla de expertos de la familia Qwen4, con un diseño que el autor denomina "hyper-connection streams": múltiples flujos de representación que se combinan en la entrada de la atención. La model card menciona que el drafter DFlash2 fue entrenado sobre `attn_mix.cur`, la entrada a la atención capturada en cinco capas del target, lo que sugiere un esquema de decodificación especulativa con verificación multi-capa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
 
-La tabla PLE (20 500 millones de parámetros, 38,15 GiB) se conserva en BF16 por ser la parte sensible a la calidad. El autor no detalla en la model card el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO; esa información corresponde al modelo base Qwen/Qwen4-35B-A3B-FP8 y no está incluida en la información disponible. La revisión del checkpoint convertido es 96ea0a85 (actualización de pesos MTP del 7/8 de diciembre).
+La innovación técnica destacable de esta publicación no está en el modelo base sino en la integración de DFlash2 con llama.cpp. El autor documenta una mejora sustancial al alimentar al drafter con el tap `attn_mix` en lugar de la media de los flujos de hyper-connection: la aceptación a `n_max` 5 sube del 59,3 % al 75,8 % y la decodificación pasa de 68,2 a 84,1 tok/s. Además, introduce un corte por probabilidad acumulada (`Q4_DFLASH_P_CUM_MIN=0.30`) que detiene el bloque de draft cuando la confianza cae por debajo de ese umbral, manteniendo profundidad 7 en código y acortando prosa a tres o cuatro drafts. La build del 12 de diciembre añade una ruta de atención vectorial QSA q8_0 con lista KV dispersa compactada en verificación, caché de grafos CUDA por anchura, gather PLE en host con caché de filas y prefetch mmap por lotes.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento de propósito general.
-- Decodificación especulativa mediante MTP: aceptación de borradores de aproximadamente 70 % en código y 45 % en texto de razonamiento libre.
-- Soporte de contexto largo: ventana nativa de 1 048 576 tokens, útil para documentos extensos y conversaciones multi-turno con historial grande.
-- Compatibilidad con la API OpenAI (`/v1/models`, `/v1/chat/completions`) a través del servidor de llama.cpp.
-- Capacidad multilingüe limitada a inglés y chino según los metadatos del modelo.
-- Capacidad de visión: no incluida en este GGUF; requeriría exportar un mmproj desde el mismo checkpoint y pasarlo con `-mm`.
-- Tool calling / function calling: no documentado explícitamente en la model card; no disponible como capacidad verificada.
+- Generación de texto conversacional y de prosa larga, con ventana de hasta 1.048.576 tokens.
+- Generación de código, con resultados medidos en HumanEval y HumanEval+ (ver sección de benchmarks).
+- Capacidades de visión, gracias al proyector `mmproj-F16.gguf` incluido en el repositorio.
+- Decodificación especulativa nativa mediante el drafter DFlash2 Q8, con tasas de aceptación documentadas del 83,1 % en código corto.
+- Soporte de modo "thinking" mediante etiquetas think, según la referencia a muestreo "non-thinking" en la model card.
+- Multilingüismo limitado a inglés y chino según los metadatos del modelo.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documenta soporte explícito de tool calling o function calling en la información disponible.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos: con 1M de tokens de contexto, el modelo puede ingerir manuales técnicos, expedientes o bases de código completas en una sola pasada, y el prefill de 2000-2300 tokens/s permite rellenar un historial de 40K tokens en unos 18 segundos.
-- Asistencia de código en local: la tasa de aceptación MTP del 70 % en código y la decodificación de 48-52 tokens/s lo hacen adecuado para autocompletado y revisión en un servidor propio con llama.cpp.
-- Chat conversacional multi-turno con memoria larga: el prefix caching de llama.cpp reutiliza el contexto entre turnos, lo que abarata las respuestas de seguimiento en conversaciones con historial extenso.
-- Despliegue en hardware de memoria unificada: encaja en equipos tipo DGX Spark (GB10, 121 GB) o estaciones con ~120 GB de memoria unificada, sin necesidad de GPUs con VRAM discreta masiva.
-- Sustituto local de APIs en la nube: al exponer una API compatible con OpenAI, puede integrarse en pipelines existentes que ya usan `chat_completions` sin cambiar el código cliente.
-- Investigación y evaluación de MoE: útil para estudiar el comportamiento de un MoE de 35B/3B activos con MTP y contexto de 1M en entornos controlados.
-- Generación de texto en inglés y chino: para aplicaciones bilingües en esos dos idiomas, con la salvedad de que no hay soporte declarado para otros.
+- Generación de código en producción con contexto largo: el modelo mantiene 71,5 tok/s a 113K tokens de contexto en tareas de código, lo que permite trabajar sobre repositorios completos o grandes volúmenes de documentación técnica sin truncar.
+- Análisis de documentos extensos: con 1.048.576 tokens de contexto, se pueden procesar libros completos, expedientes o bases de código monolíticas en una sola pasada; el prefill a 1M rinde 764,68 tok/s con 1309 s hasta el primer token.
+- Asistente conversacional multi-turno: la ventana de un millón de tokens permite mantener historiales muy largos sin resumir, adecuado para atención al cliente especializada o soporte técnico prolongado.
+- Procesamiento de imágenes con descripción textual: el proyector de visión incluido permite tareas de image-to-text, como descripción de capturas, extracción de información de diagramas o accesibilidad.
+- Evaluación y benchmarking de infraestructura de inferencia: el repositorio incluye scripts, CSVs y SVGs de los barridos de contexto, útil para reproducir mediciones en hardware propio y comparar builds de llama.cpp.
+- Investigación sobre decodificación especulativa: el drafter DFlash2, el parche de conversión y el launcher permiten estudiar el impacto del tap `attn_mix` y del corte por probabilidad acumulada en la aceptación y el throughput.
+- Despliegue en entornos con GPU de memoria unificada: las mediciones en DGX Spark GB10 (81,9 GB de pesos Q8_0) sirven de referencia para estaciones de trabajo con memoria compartida CPU-GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta métricas de inferencia medidas en un DGX Spark (GB10, 121 GB de memoria unificada) con K/V q8_0 y contexto de 1 048 576:
+Los datos provienen de la model card del autor y se midieron en una DGX Spark GB10 con Qwen4-35B-A3B FP8 Q8_0, contexto de 1M y K/V en q8_0.
 
-| Metrica | Valor medido |
-|---|---|
-| Decodificacion (MTP draft 2) | 48-52 tokens/s |
-| Aceptacion de borradores MTP (codigo) | 74 de 105 (~70 %) |
-| Aceptacion de borradores MTP (razonamiento libre) | ~45 % |
-| Prefill | 2000-2300 tokens/s |
-| Tiempo de carga del modelo (NVMe) | 58 s |
-| Memoria en uso a 1M contexto | ~107 GB de 121 GB |
-| Memoria libre restante | ~13 GB |
+HumanEval+ (evalplus), 164 problemas, n=1, muestreo no-thinking oficial (temperatura 0,7, top_p 0,8, top_k 20, min_p 0, presence_penalty 1,5, 512 tokens). Medido en la build anterior del motor:
+
+| Configuracion | HumanEval | HumanEval+ | Segundos/problema |
+|---|---:|---:|---:|
+| DFlash2 Q8, cutoff 0,30 | 89,6 % | 86,0 % | 4,69 |
+| Sin especulación | 89,6 % | 84,8 % | 11,20 |
+
+Barrido de contexto en tarea de código, 400 tokens greedy, build actual:
+
+| Configuracion | 1,8k | 7,1k | 28k | 113k |
+|---|---:|---:|---:|---:|
+| DFlash2 Q8, build actual | 101,2 tok/s | 89,1 tok/s | 86,8 tok/s | 71,5 tok/s |
+
+Prosa (Promessi Sposi), 128 tokens greedy, build actual:
+
+| Configuracion | 2,1k | 8,6k | 34,8k |
+|---|---|---|---|
+| DFlash2 Q8, build actual (gen/prefill) | 31,28 / 1976 tok/s | 29,53 / 2175 tok/s | 30,13 / 1848 tok/s |
+
+Sonda de código corto (temperatura 0, un stream, tres repeticiones):
+
+| Configuracion | Decode tok/s | Aceptación |
+|---|---:|---:|
+| DFlash2 Q8, build actual | 93,3 a 93,9 | 83,1 % |
+| Baseline solo target | 93,46 | no disponible |
+
+Contexto de 1M: prefill 764,68 tok/s, time to first token 1309,14 s, decode 19,88 tok/s.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~107 GB en uso a 1M de contexto con K/V q8_0; con K/V f16 a 1M sube a ~117 GB y deja solo 1-4 GB libres, lo que arriesga la expulsión de páginas de pesos mapeadas con mmap.
-- Hardware recomendado: equipo tipo GB10 con ~120 GB de memoria unificada (DGX Spark). A 768K de contexto con f16 quedan ~6 GB libres.
-- GPU discretas: no se documenta su uso en GPUs con VRAM discreta; el tamaño del fichero (81,9 GB) exige agregar VRAM de varias GPUs o memoria unificada.
-- Cabe en GPU de consumo: no, salvo configuraciones multi-GPU con al menos ~82 GB de VRAM agregada solo para los pesos, más margen para K/V.
-- Opciones de despliegue: llama.cpp build b13005 o superior (probado en b13104, arm64 CUDA 13.5); el repo incluye `start.sh` como lanzador y `convert.sh` para reconstruir el GGUF. No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: 48-52 tokens/s de decodificación y 2000-2300 tokens/s de prefill en el hardware medido; el autor indica que draft 2 fue más rápido que draft 3 en una línea de expertos en CPU, y que draft 3 merece probarse.
-- Disco: ~82 GB libres para el fichero del modelo.
+- VRAM/memoria estimada: el archivo Q8_0 del target pesa 81,9 GB (1054 tensores), más el proyector de visión y el drafter. Se necesita al menos ~85-90 GB de memoria disponible para cargar todo el conjunto.
+- GPU recomendadas: DGX Spark GB10 (memoria unificada, hardware de referencia del autor), NVIDIA H100 80 GB (justo para el target), H200 o A100 80 GB con offload parcial.
+- No cabe en GPU de consumo con 24 GB (RTX 4090) ni 48 GB (RTX 6000 Ada) sin offload agresivo a CPU, lo que degradaría severamente el throughput.
+- Opciones de despliegue: llama.cpp compilado desde el PR #2 del repositorio del autor (rama `qwen4-dflash2-upstream`, basada en upstream main 8ea3a8cca). No se documenta compatibilidad con vLLM, TGI u Ollama en la información disponible.
+- Throughput medido: 93,3-93,9 tok/s en código corto, 71,5 tok/s a 113K de contexto en código, 30,13 tok/s en prosa a 34,8K, 19,88 tok/s en decode a 1M de contexto.
+- El test `test-backend-ops` pasa 112 casos q8_0 FLASH_ATTN_EXT con NMSE máximo de 6,24e-9 y error absoluto máximo de 8,14e-6.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa rigurosa. Como referencia cualitativa, esta conversión se posiciona frente a otras variantes GGUF del mismo modelo base (Qwen/Qwen4-35B-A3B-FP8) y frente a otros MoE de tamaño similar, pero no se aportan cifras de rendimiento de esos modelos.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-FP8 (base) | 56,4B totales | 1.048.576 | Apache 2.0 | safetensors (FP8) | Checkpoint original de Qwen; requiere infraestructura propia |
+| Jlfn/Qwen4-35B-A3B-FP8-GGUF (este) | 56,4B totales | 1.048.576 | Apache 2.0 | GGUF Q8_0 | Incluye drafter DFlash2, proyector de visión y benchmarks |
+| Otros MoE de la familia Qwen (p. ej. Qwen3-MoE) | no disponible | no disponible | Apache 2.0 | safetensors, GGUF | No se dispone de datos comparativos en la información proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-FP8-GGUF (esta ficha) | 35B totales / 3B activos | 1 048 576 | Apache-2.0 | GGUF Q8_0 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de resultados de benchmarks de terceros ni de comparativas directas con otros modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo texto: la torre de visión del checkpoint original no está incluida en este GGUF; para visión hay que exportar un mmproj aparte.
-- Idiomas limitados a inglés y chino según los metadatos; no hay soporte declarado para castellano.
-- El GGUF es Q8_0, no FP8: la recuantización puede introducir una ligera pérdida de calidad respecto al checkpoint original, aunque la tabla PLE se conserva en BF16.
-- Requiere llama.cpp b13005 o superior y transformers 5.x para la conversión; versiones anteriores fallan al cargar el tokenizer o al procesar las escalas de bloque 128x128.
-- La capa MTP solo se activa con `--spec-type draft-mtp`; sin ese flag se omiten los tensores nextn y se pierde la decodificación especulativa.
-- Riesgo de alucinación: no se documenta en la información disponible, pero es inherente a los modelos generativos; conviene validar salidas en producción.
-- Sesgos conocidos: no documentados en la información disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se hereda del modelo base y conviene revisar las condiciones de Qwen/Qwen4-35B-A3B-FP8.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; es una publicación reciente (diciembre de 2026) sin validación comunitaria.
-- A 1M de contexto con K/V f16 el margen de memoria es muy ajustado (1-4 GB), lo que puede degradar el rendimiento por expulsión de páginas de pesos.
+- Discrepancia entre el nombre "35B" y los 56,4B parámetros reales del safetensors: verificar el recuento antes de dimensionar hardware.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan evaluaciones de factualidad.
+- Los benchmarks de HumanEval+ se midieron en una build anterior del motor; la build actual no se ha reevaluado en HumanEval, aunque el autor espera precisión equivalente dentro del ruido de muestreo.
+- El motor requiere compilar llama.cpp desde un PR no fusionado (PR #2 del repositorio del autor); no es una build estable de upstream y puede romper con actualizaciones.
+- El time to first token a 1M de contexto es de 1309 s, lo que hace impracticable el uso interactivo con contextos máximos.
+- El decode a 1M cae a 19,88 tok/s, muy por debajo del rendimiento en contextos cortos.
+- La licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribuir al modelo base Qwen.
+- El repositorio tiene 0 likes y 1163 descargas en el momento de la consulta; es un artefacto de ingeniería de un autor individual, no una publicación oficial de Qwen.
+- Las cabezas MTP se incluyen solo como referencia y el autor las considera retiradas por ser más lentas en las cargas que importan.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/Jlfn/Qwen4-35B-A3B-FP8-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8 (revisión 96ea0a85)
-- llama.cpp releases (build b13104): https://github.com/ggml-org/llama.cpp/releases/download/b13104/llama-b13104-bin-ubuntu-cuda-13.5-arm64.tar.gz
-- llama.cpp repositorio: https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/Jlfn/Qwen4-35B-A3B-FP8-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- PR de llama.cpp con la build DFlash2: https://github.com/JLFN/llama.cpp/pull/2
+- Rama de la build anterior: https://github.com/JLFN/llama.cpp/tree/qwen4-spark-dflash2
+- Gráfico de barrido de contexto DFlash2: https://huggingface.co/Jlfn/Qwen4-35B-A3B-FP8-GGUF/resolve/main/speed-bench/qwen4_fp8_dflash2_q8_spark_ts.png
+- Gráfico comparativo de prosa (Promessi): https://huggingface.co/Jlfn/Qwen4-35B-A3B-FP8-GGUF/resolve/main/speed-bench/promessi_compare.png

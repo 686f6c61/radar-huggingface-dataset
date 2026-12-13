@@ -2,116 +2,127 @@
 
 ## Resumen
 
-El modelo `chestxray14-densenet121-calibrated` es un clasificador de imagen medica desarrollado por Muzammal Hussain (MHKhan50) que asigna una probabilidad calibrada a cada uno de los 14 hallazgos del dataset NIH ChestX-ray14 sobre una radiografia de torax frontal. Se construye sobre una DenseNet121 preentrenada en ImageNet y afinada con el split oficial patient-wise de ChestX-ray14 (77.719 imagenes de entrenamiento, 8.805 de validacion y 25.596 de test). El checkpoint publicado corresponde a la semilla 2 de tres entrenadas, seleccionada por el mayor AUROC medio de validacion (0,831).
+El modelo `chestxray14-densenet121-calibrated` es un clasificador de imagen médica desarrollado por Muzammal Hussain (MHkhan50) que detecta 14 hallazgos radiológicos en radiografías de tórax frontales del dataset NIH ChestX-ray14. Se basa en una DenseNet121 preentrenada en ImageNet y ajustada fina sobre 77.719 imágenes de entrenamiento, con un split oficial por paciente. El resultado es un modelo multi-etiqueta que devuelve una probabilidad calibrada por cada hallazgo, junto con mapas de activación de clase (CAM) para localización débil.
 
-La aportacion principal no es la arquitectura, sino la calibracion. El autor aplica una calibracion de Platt por clase, ajustada sobre el conjunto de validacion, que transforma las sigmoides crudas en probabilidades con significado frecuentista. El paper asociado, *Class Weights Miscalibrate Chest X-ray Classifiers by a Predictable Amount*, sostiene que el uso de pesos de clase en la funcion de perdida descalibra los clasificadores de forma predecible, y este modelo demuestra la correccion: el ECE medio baja de 0,261 a 0,011 y el Brier score de 0,174 a 0,058 sobre el test oficial.
+Su principal aportación técnica es la calibración por clase mediante Platt scaling, ajustada sobre el conjunto de validación (8.805 imágenes). Según la model card, esto reduce el error de calibración esperado (ECE) medio de 0,261 a 0,011 y el Brier score de 0,174 a 0,058, lo que convierte puntuaciones sigmoides brutas en probabilidades con significado frecuentista. El modelo se distribuye en formato ONNX (float32, entrada `[1, 3, 224, 224]`) y está pensado exclusivamente para investigación: no es un dispositivo médico y sus salidas no constituyen diagnósticos.
 
-El modelo se distribuye unicamente en formato ONNX, con dos salidas (`probs` y `cams`), y esta etiquetado explicitamente como research-only. No es un dispositivo medico y sus salidas no constituyen diagnosticos. Es relevante para investigadores que trabajan en clasificacion multi-etiqueta de radiografias de torax, en calibracion de modelos medicos o en la reproducibilidad de pipelines de imagen medica con pesos ligeros.
+La relevancia actual del modelo reside en su enfoque metodológico: el paper asociado, *Class Weights Miscalibrate Chest X-ray Classifiers by a Predictable Amount*, estudia cómo el uso de pesos de clase en el entrenamiento descalibra los clasificadores de radiografías de tórax de forma predecible y corregible. El modelo es, por tanto, tanto una herramienta de investigación como una demostración reproducible de esa corrección.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DenseNet121 (CNN con conexiones densas), preentrenada en ImageNet y afinada |
-| Parametros totales | no disponible (DenseNet121 estandar, aproximadamente 8 M; el autor no lo declara) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada fija de 224 x 224 pixeles) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX float32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (clasificacion de imagen; etiquetas en ingles) |
+| Arquitectura | DenseNet121 (preentrenada en ImageNet, ajustada fina) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224 × 224 píxeles) |
+| Tipos de cuantización | no disponible (pesos distribuidos en float32 ONNX) |
+| Idiomas soportados | no aplica (modelo de imagen; etiquetas en inglés) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`chest_xray_densenet121.onnx`) mas `platt_params.json` con los parametros de calibracion |
+| Formato de pesos | ONNX (`chest_xray_densenet121.onnx`) + JSON de calibración (`platt_params.json`) |
 
 ## Arquitectura y entrenamiento
 
-La red es una DenseNet121 estandar con entrada de 224 x 224 en tres canales: la radiografia en escala de grises se replica en los tres canales, se redimensiona con interpolacion bilineal, se escala a 0-1 y se normaliza con media y desviacion tipica de ImageNet. La cabeza produce 14 salidas sigmoides independientes (clasificacion multi-etiqueta) y el modelo exporta ademas mapas de activacion de clase (`cams`) para localizacion debil.
+DenseNet121 es una red convolucional con conexiones densas entre capas, lo que favorece la reutilización de características y reduce el número de parámetros frente a arquitecturas equivalentes. El modelo parte de pesos preentrenados en ImageNet y se ajusta fina con entrada en escala de grises repetida en tres canales, redimensionada bilinealmente a 224 × 224, normalizada a rango 0–1 y estandarizada con media y desviación típica de ImageNet. La cabeza de clasificación produce 14 salidas sigmoides independientes (clasificación multi-etiqueta), y el grafo ONNX exporta además los mapas de activación de clase.
 
-El entrenamiento usa el split oficial patient-wise de NIH ChestX-ray14, sin que ningun paciente aparezca en dos particiones. Se aplican volteos horizontales como unica aumentacion documentada, optimizador AdamW con tasa de aprendizaje 1e-4, tamano de lote 128, entropia cruzada binaria con pesos de clase y parada temprana sobre el AUROC medio de validacion. El entrenamiento se ejecuto en una GPU T4 de Kaggle. La innovacion tecnica destacable es la calibracion de Platt por clase ajustada sobre las 8.805 imagenes de validacion, con la transformacion `p_cal = sigmoid(a * logit(p_raw) + b)`; los coeficientes `a` y `b` se publican en `platt_params.json`.
+El entrenamiento utiliza el split oficial por paciente de NIH ChestX-ray14 (Wang et al., 2017): 77.719 imágenes de entrenamiento, 8.805 de validación y 25.596 de test, sin solapamiento de pacientes entre particiones. Se emplean volteos horizontales como aumento de datos, optimizador AdamW con tasa de aprendizaje 1e-4, batch de 128, entropía cruzada binaria ponderada por clase y parada temprana sobre el AUROC medio de validación. Se entrenaron tres semillas y se seleccionó la semilla 2 por su AUROC medio de validación (0,831), sin usar el test para la selección. La calibración Platt por clase se ajusta a posteriori sobre las 8.805 imágenes de validación mediante `p_cal = sigmoid(a · logit(p_raw) + b)`.
 
 ## Capacidades
 
-- Clasificacion multi-etiqueta de 14 hallazgos en radiografia de torax frontal: atelectasia, cardiomegalia, derrame, infiltracion, masa, nodulo, neumonia, neumotorax, consolidacion, edema, enfisema, fibrosis, engrosamiento pleural y hernia.
-- Salida de probabilidades calibradas por clase, con ECE medio de 0,011 en el test oficial.
-- Generacion de mapas de activacion de clase (CAM) para localizacion debil de hallazgos, exportados como segunda salida del grafo ONNX.
-- Inferencia en navegador mediante ONNX Runtime Web, con diferencias inferiores a 0,2 puntos porcentuales respecto al modelo PyTorch en las tres imagenes de ejemplo.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un clasificador de imagen.
-- No tiene capacidades multilingues ni modo de razonamiento explicito.
+- Clasificación multi-etiqueta de 14 hallazgos en radiografías de tórax frontales: atelectasia, cardiomegalia, derrame, infiltración, masa, nódulo, neumonía, neumotórax, consolidación, edema, enfisema, fibrosis, engrosamiento pleural y hernia.
+- Salida de probabilidades calibradas por clase, interpretables como frecuencias esperadas del hallazgo.
+- Generación de mapas de activación de clase (CAM) para localización débil de las regiones relevantes.
+- Exportación ONNX con inferencia verificada: la model card indica que las probabilidades coinciden con las del modelo PyTorch dentro de 0,2 puntos porcentuales en las tres imágenes de ejemplo.
+- Inferencia en navegador mediante ONNX Runtime (demo pública en Hugging Face Spaces).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de imagen puro.
 
 ## Casos de uso
 
-- Investigacion en calibracion de modelos medicos: sirve como referencia reproducible para estudiar el efecto de los pesos de clase sobre la calibracion, comparando las probabilidades crudas con las calibradas mediante `platt_params.json`.
-- Docencia y formacion en imagen medica: el space de demostracion permite subir una radiografia y observar las 14 probabilidades y los mapas de activacion, util para explicar clasificacion multi-etiqueta y localizacion debil.
-- Desarrollo de pipelines de preprocesado: el grafo ONNX con entradas y salidas fijas facilita integrar el modelo como etapa de un pipeline mayor en Python, C++ o JavaScript sin dependencia de PyTorch.
-- Evaluacion de tecnicas de calibracion post-hoc: al publicar los parametros de Platt y las metricas ECE y Brier antes y despues, permite comparar con temperature scaling, isotonic regression u otros metodos sobre el mismo split.
-- Benchmarking de clasificadores de torax: sus AUROC por hallazgo (de 0,692 en infiltracion a 0,918 en enfisema) constituyen una linea base documentada para experimentos con arquitecturas alternativas.
-- Prototipado de interfaces de triaje asistido: con las advertencias oportunas, el modelo puede alimentar demos de priorizacion de estudios en entornos de investigacion, aprovechando la calibracion para umbrales con significado probabilistico.
+- Investigación en calibración de modelos médicos: el modelo sirve como referencia reproducible para estudiar cómo los pesos de clase afectan a la calibración y cómo corregirlo con Platt scaling, gracias a los parámetros `a` y `b` publicados por clase.
+- Docencia y formación en radiología computacional: permite ilustrar la diferencia entre puntuación bruta y probabilidad calibrada, y visualizar CAM sobre imágenes de ejemplo sin necesidad de GPU.
+- Prototipado de pipelines de clasificación torácica: su formato ONNX y su tamaño contenido permiten integrarlo en entornos de investigación con ONNX Runtime, incluyendo despliegue en navegador o en CPU.
+- Evaluación de transferencia entre dominios: la model card documenta validación externa en CheXpert (64.534 pacientes con etiquetas minadas de informes y 202 imágenes etiquetadas por radiólogos), útil para estudiar la degradación de rendimiento entre hospitales.
+- Análisis de prevalencia y umbrales: al disponer de probabilidades calibradas, se pueden fijar umbrales operativos por hallazgo y comparar con prevalencias observadas, como el caso documentado de neumotórax (media predicha 0,065 frente a prevalencia 0,104).
+- Desarrollo de herramientas de anotación asistida en investigación: los CAM y las probabilidades por clase pueden priorizar imágenes para revisión por expertos en estudios retrospectivos, nunca en atención clínica.
+- Reproducibilidad de experimentos: los notebooks y resultados del repositorio asociado permiten replicar el entrenamiento y la calibración con el mismo split por paciente.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el test oficial de ChestX-ray14 (25.596 imagenes, split patient-wise):
+Resultados sobre el conjunto de test oficial (25.596 imágenes, split por paciente):
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| AUROC medio (14 hallazgos) | 0,803 (intervalo bootstrap al 95 %: 0,797-0,808) |
-| ECE medio, crudo → calibrado | 0,261 → 0,011 |
-| Brier score medio, crudo → calibrado | 0,174 → 0,058 |
-| AUROC de validacion (criterio de seleccion) | 0,831 |
+| AUROC medio (14 hallazgos) | 0,803 (IC bootstrap al 95 % a nivel de paciente: 0,797–0,808) |
+| ECE medio, bruto → calibrado | 0,261 → 0,011 |
+| Brier score medio, bruto → calibrado | 0,174 → 0,058 |
 
-AUROC por hallazgo:
+AUROC por hallazgo en test NIH:
 
 | Hallazgo | AUROC |
 |---|---|
-| Atelectasis | 0,759 |
-| Cardiomegaly | 0,874 |
-| Effusion | 0,822 |
-| Infiltration | 0,692 |
-| Mass | 0,807 |
-| Nodule | 0,745 |
-| Pneumonia | 0,703 |
-| Pneumothorax | 0,857 |
-| Consolidation | 0,733 |
+| Atelectasia | 0,759 |
+| Cardiomegalia | 0,874 |
+| Derrame | 0,822 |
+| Infiltración | 0,692 |
+| Masa | 0,807 |
+| Nódulo | 0,745 |
+| Neumonía | 0,703 |
+| Neumotórax | 0,857 |
+| Consolidación | 0,733 |
 | Edema | 0,835 |
-| Emphysema | 0,918 |
+| Enfisema | 0,918 |
 | Fibrosis | 0,812 |
-| Pleural thickening | 0,771 |
+| Engrosamiento pleural | 0,771 |
 | Hernia | 0,911 |
 
-No se han publicado en la informacion disponible comparaciones directas con otros modelos sobre el mismo split.
+Validación externa en CheXpert (sin reentrenamiento, siete hallazgos compartidos):
+
+| Hallazgo | Test NIH | CheXpert (etiquetas de informe) | CheXpert (etiquetas de radiólogo) |
+|---|---|---|---|
+| Atelectasia | 0,759 | 0,680 | 0,751 |
+| Cardiomegalia | 0,874 | 0,791 | 0,794 |
+| Derrame | 0,822 | 0,824 | 0,851 |
+| Neumonía | 0,703 | 0,580 | 0,840 |
+| Neumotórax | 0,857 | 0,693 | 0,675 |
+| Consolidación | 0,733 | 0,683 | 0,872 |
+| Edema | 0,835 | 0,728 | 0,808 |
+| Media | 0,798 | 0,711 | 0,799 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 para una DenseNet121 con entrada de 224 x 224; el repositorio ocupa 0,0 GB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el autor entreno en una NVIDIA T4 de Kaggle, por lo que tarjetas de gama media como GTX 1660, RTX 3060 o superiores cubren de sobra la inferencia.
-- Cabe en GPU de consumo y tambien en CPU: al ser un modelo pequeno y exportado a ONNX, la inferencia en CPU es viable para lotes pequenos.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), ONNX Runtime Web para navegador, o conversion a otros runtimes compatibles con ONNX. No se documentan pesos en formato GGUF, safetensors ni integraciones con vLLM, llama.cpp u Ollama, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño típico de DenseNet121 en float32 (del orden de decenas de MB de pesos), cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el autor entrenó en una Kaggle T4. Para inferencia basta CPU.
+- Cabe en GPU consumer: sí, en cualquier modelo con soporte ONNX Runtime (RTX 20xx en adelante, e incluso GPUs integradas).
+- Opciones de despliegue: ONNX Runtime (Python, C++, JavaScript/Web), integración en navegador mediante la demo pública, y exportación a otros runtimes compatibles con ONNX.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la model card solo indica que la inferencia en navegador reproduce las probabilidades de PyTorch con una diferencia máxima de 0,2 puntos porcentuales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto/entrada | AUROC medio en ChestX-ray14 | Licencia | Formato |
+| Modelo | Arquitectura | Entrada | Hallazgos | AUROC medio (NIH test) | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| chestxray14-densenet121-calibrated | DenseNet121 | no disponible | 224 x 224 | 0,803 (test oficial) | MIT | ONNX |
-| CheXpert / CheXNet (referencia historica) | DenseNet121 | no disponible | 224 x 224 | no disponible en esta ficha | no disponible | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Este modelo (semilla 2) | DenseNet121 + calibración Platt | 224 × 224 gris | 14 | 0,803 | MIT | ONNX |
+| Clasificador DenseNet121 estándar sobre ChestX-ray14 | DenseNet121 | 224 × 224 gris | 14 | no disponible (referencia habitual en la literatura, sin datos en esta ficha) | variable | PyTorch |
+| Modelos multimodales médicos tipo CheXzero/BioViL | ViT / CLIP adaptado | variable | variable | no disponible | variable | variable |
 
-No se dispone en la informacion proporcionada de datos verificables de otros modelos sobre el mismo split para establecer una comparacion cuantitativa fiable.
+No se dispone en la información proporcionada de resultados numéricos de modelos comparables bajo el mismo protocolo, por lo que la comparación cuantitativa con alternativas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion: no es un dispositivo medico y sus salidas no son diagnosticos; no debe emplearse en atencion al paciente.
-- Las etiquetas de ChestX-ray14 se extrajeron del texto de informes radiologicos mediante NLP y contienen errores.
-- Procede de un unico dataset y un unico sistema hospitalario, sin validacion externa; cualquier otro centro requeriria recalibrar sobre sus propios pacientes.
-- El conjunto de test es mas grave que el de validacion (62 % frente a 43 % de imagenes con algun hallazgo), lo que provoca que el neumotorax quede subpredicho tras la calibracion (media 0,065 frente a una prevalencia de 0,104).
-- Hallazgos mas debiles: infiltracion (AUROC 0,692) y neumonia (0,703).
-- La calibracion de Platt se ajusto sobre validacion; su traslado a otras poblaciones sin recalibrar puede degradar el ECE.
-- Licencia MIT: permite uso comercial segun los terminos de la licencia, pero la etiqueta research-only de la model card y la ausencia de validacion clinica desaconsejan cualquier aplicacion medica real.
-- No se documentan sesgos demograficos por sexo, edad o etnia; la ausencia de esta informacion es en si misma un riesgo para evaluaciones de equidad.
+- Uso exclusivamente investigador: no es un dispositivo médico y sus salidas no deben emplearse en atención al paciente.
+- Las etiquetas del dataset fueron minadas de informes radiológicos mediante NLP y contienen errores; el modelo aprende esos errores.
+- Procede de un único sistema hospitalario (NIH) y no dispone de validación externa completa más allá del estudio exploratorio en CheXpert.
+- El conjunto de test es más enfermo que el de validación (62 % frente a 43 % de imágenes con algún hallazgo), lo que provoca infrapredicción tras la calibración: el neumotórax queda con media 0,065 frente a prevalencia 0,104. Cualquier otro centro necesitaría recalibrar con sus propios pacientes.
+- Hallazgos más débiles: infiltración (0,692) y neumonía (0,703).
+- La validación externa en CheXpert con etiquetas de radiólogo se basa en solo 202 imágenes y 7–8 positivos para neumotórax y neumonía, por lo que esos valores son inciertos.
+- Licencia MIT permite uso comercial del software, pero la naturaleza de investigación y la ausencia de certificación regulatoria impiden su uso clínico; además, el dataset NIH tiene sus propias condiciones de uso que deben respetarse.
+- Riesgo de alucinación en el sentido de falsos positivos y falsos negativos: las probabilidades calibradas reflejan frecuencias poblacionales, no garantías por imagen individual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MHkhan50/chestxray14-densenet121-calibrated
-- Demo en el navegador: https://huggingface.co/spaces/MHkhan50/chest-xray-14-findings
+- Demo en navegador: https://huggingface.co/spaces/MHkhan50/chest-xray-14-findings
 - Paper (Zenodo): https://doi.org/10.5281/zenodo.23840865
-- Software, codigo y notebooks (Zenodo): https://doi.org/10.5281/zenodo.23065563
+- Software y notebooks (Zenodo): https://doi.org/10.5281/zenodo.23065563
 - Repositorio GitHub: https://github.com/MHKhan50/lung-disease-classification
-- Dataset original ChestX-ray14 (Wang et al., 2017, CVPR): referencia citada en la model card, sin URL en la informacion disponible
+- Dataset NIH ChestX-ray14 (Wang et al., 2017, CVPR): no disponible como enlace directo en la información proporcionada
 - ORCID del autor: 0009-0001-2570-5686

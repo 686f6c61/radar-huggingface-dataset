@@ -2,100 +2,105 @@
 
 ## Resumen
 
-Adaption AI Hallucination Audit Data es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base mistralai/Mixtral-8x7B-Instruct-v0.1. Lo desarrolla el usuario yogeshncoder mediante la plataforma Adaption Labs y su herramienta AutoScientist, dentro de la Adaptive Intelligence Challenge. El adaptador se presenta bajo la denominacion VeriGuard AI y esta especializado en auditar texto generado por IA para detectar alucinaciones, citas fabricadas, inconsistencias temporales o matematicas y falacias logicas ocultas en dominios de alto riesgo como derecho, medicina, finanzas, ciencia e historia.
+VeriGuard AI es un adaptador LoRA de tipo SFT (supervised fine-tuning) construido sobre el modelo base `mistralai/Mixtral-8x7B-Instruct-v0.1`, un transformer de arquitectura Mixture-of-Experts con 46.7B parametros totales y aproximadamente 12.9B activos por token. El adaptador ha sido entrenado por el usuario `yogeshncoder` mediante la plataforma Adaption Labs (AutoScientist) sobre un dataset de auditoria de alucinaciones denominado `ai_hallucination_audit_data` (augmentado), con 5.680 filas de entrenamiento en formato chat. Su proposito no es conversacional general, sino actuar como auditor especializado de texto generado por IA, detectando alucinaciones, citas fabricadas, errores temporales o matematicos y falacias logicas en dominios de alto riesgo como derecho, medicina, finanzas, ciencia e historia.
 
-El modelo no es un asistente conversacional general, sino un auditor de verificacion de hechos que devuelve un informe estructurado en cinco partes: veredicto (VERIFIED o HALLUCINATION DETECTED), nivel de confianza, tipo de fallo principal, evidencia con el fragmento exacto y correccion con razonamiento. Esta orientado a la deteccion de errores en contenido generado por otros sistemas, un caso de uso creciente en pipelines de control de calidad y publicacion automatizada.
+El modelo produce una salida estructurada en cinco partes: veredicto (`VERIFIED` o `HALLUCINATION DETECTED`), nivel de confianza, tipo de fallo principal, evidencia con cita exacta del span y correccion razonada. El autor reporta una tasa de victoria del 89% frente al modelo base en un test held-out, partiendo de una version anterior sobre Qwen3.5-2B que alcanzaba un 58%. Es relevante ahora porque aborda uno de los problemas mas criticos en produccion con LLM: la verificacion factual automatizada de contenido generado, con un formato de salida pensado para integrarse en pipelines de validacion.
 
-El adaptador tiene un tamano de repositorio de 0,2 GB, se entreno con SFT sobre 5.680 filas de datos aumentados y emplea LoRA con rango 64 sobre los modulos de proyeccion de atencion del modelo base (46,7B parametros totales, arquitectura MoE). La licencia es "other", lo que exige revisar los terminos del autor antes de cualquier uso comercial.
+El adaptador se distribuye como pesos PEFT (safetensors) de 0.2 GB, requiere el modelo base completo para funcionar y su licencia figura como "other", lo que obliga a revisar los terminos antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer MoE (Mixtral-8x7B-Instruct-v0.1) |
-| Parametros totales | 46,7B (modelo base); el adaptador LoRA es un subconjunto adicional |
-| Parametros activos | no disponible (el modelo base Mixtral activa 12,9B por token; el adaptador no modifica esta cifra) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Mixtral-8x7B-Instruct soporta 32.768 tokens, dato no confirmado en la ficha del adaptador) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | other |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer Mixture-of-Experts (adaptador LoRA sobre Mixtral-8x7B-Instruct-v0.1) |
+| Parametros totales | 46.7B (modelo base); adaptador LoRA con r=64 |
+| Parametros activos | Aproximadamente 12.9B por token (MoE, 8 expertos, top-2) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Mixtral soporta 32.768 tokens) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el adaptador puede combinarse con cuantizaciones del modelo base (4-bit, 8-bit, GGUF) segun el runtime |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | `other` (requiere revision de terminos) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Mixtral-8x7B-Instruct-v0.1, un transformer con arquitectura de mezcla de expertos (MoE) de 46,7B parametros totales. El entrenamiento emplea LoRA con rango 64, alpha 128, dropout 0,05 y modulos entrenables k_proj, o_proj, q_proj y v_proj. Se aplica SFT (supervised fine-tuning) con formato de datos de chat, 5 epochs, batch size maximo, learning rate 2e-4, scheduler coseno con 0,5 ciclos, warmup ratio 0,05, weight decay 0,01 y max grad norm 1. No se entrena sobre las entradas (train_on_inputs false).
+El adaptador se aplica sobre Mixtral-8x7B-Instruct-v0.1, un transformer decoder-only con arquitectura Mixture-of-Experts de 8 expertos y enrutamiento top-2, con 46.7B parametros totales y aproximadamente 12.9B activos por token. El adaptador LoRA se entrena sobre los modulos de atencion `k_proj`, `o_proj`, `q_proj` y `v_proj`, con rango 64, alpha 128 y dropout 0.05. El entrenamiento emplea SFT en formato chat sobre 5.680 filas augmentadas, con 5 epocas, learning rate 2e-4, scheduler coseno con 0.5 ciclos, warmup ratio 0.05, weight decay 0.01 y `max_grad_norm` de 1. Se realizaron 5 evaluaciones intermedias y `train_on_inputs` esta desactivado, de modo que la perdida se calcula solo sobre las respuestas del asistente.
 
-El conjunto de entrenamiento consta de 5.680 filas de datos aumentados con una distribucion de dominios dominada por "other" (43%), tecnologia (16%) y academico-educacion (10%), seguida de entretenimiento, escritura-edicion-comunicacion, legal, arte, carrera-lugar de trabajo, crecimiento personal, codigo, historia, geografia, ciencia, gobernanza, matematicas, medicina, empresa-negocio, how-to, cultura, juegos y marketing, cada uno con porcentajes entre 0% y 5%. El entrenamiento se realizo en 2x NVIDIA H100 80GB segun la model card. No se documenta el uso de RLHF o DPO; la innovacion principal es el uso de AutoScientist de Adaption Labs para la generacion y curacion de datos de auditoria adversarial.
+La distribucion del dataset de entrenamiento esta dominada por la categoria "other" (43%), seguida de tecnologia (16%), academico-educacion (10%), entretenimiento (5%), escritura-edicion-comunicacion (5%) y el resto repartido en dominios como legal (3%), arte (3%), carrera-lugar de trabajo (2%), codigo (2%), historia (2%), geografia (2%), ciencia (1%), gobernanza (1%), matematicas (1%), medicina (1%) y otros con menos del 1%. El entrenamiento se realizo en 2 GPUs NVIDIA H100 de 80 GB. No se documenta el uso de RLHF o DPO; el metodo es exclusivamente SFT sobre datos supervisados de auditoria.
 
 ## Capacidades
 
-- Deteccion de alucinaciones: identifica afirmaciones fabricadas, citas inexistentes o referencias legales erroneas en texto generado por IA.
-- Deteccion de errores factuales y temporales: senala inconsistencias de fechas, jurisdicciones o atribuciones.
-- Deteccion de falacias logicas: reconoce razonamientos invalidos ocultos en pasajes aparentemente plausibles.
-- Deteccion de inconsistencias matematicas: verifica calculos y coherencia numerica en el texto auditado.
-- Salida estructurada en cinco campos: veredicto, confianza, tipo de fallo principal, evidencia con span exacto y correccion con razonamiento.
+- Deteccion de alucinaciones en texto generado por IA, con veredicto binario y nivel de confianza.
+- Identificacion de citas fabricadas, errores factuales o temporales, falacias logicas e inconsistencias matematicas.
+- Salida estructurada en cinco campos (`VERDICT`, `CONFIDENCE`, `PRIMARY FLAW TYPE`, `EVIDENCE & SPAN`, `CORRECTION & REASONING`), apta para parseo automatico.
+- Extraccion del span exacto del texto que contiene el fallo o que se verifica.
+- Razonamiento explicativo sobre por que una afirmacion falla o se sostiene.
 - Capacidad multilingue limitada al ingles segun la model card.
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico multi-paso en la informacion proporcionada.
-- No se documenta soporte de vision, audio ni modo thinking explicito.
+- Soporte de conversacion en formato chat (roles usuario/asistente) a traves de la plantilla del modelo base.
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion proporcionada.
+- No se documenta modo thinking ni capacidades de vision o audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Auditoria de articulos juridicos generados por IA: el modelo revisa citas de jurisprudencia, numeros de caso y doctrinas, y senala referencias fabricadas como en el ejemplo de la model card (Hendricks v. United States, 517 U.S. 442), donde detecta que la cita corresponde a otro caso y que la doctrina "reasonable cloud expectation" no existe.
-- Control de calidad en publicacion cientifica asistida: se inserta como paso previo a la revision humana para marcar afirmaciones sin respaldo, datos temporales incorrectos o atribuciones erroneas en resumenes y articulos.
-- Verificacion de informes financieros generados automaticamente: audita cifras, periodos y referencias regulatorias para evitar inconsistencias matematicas o temporales antes de su distribucion.
-- Filtrado de contenido en asistentes medicos: revisa respuestas generadas por otros modelos para detectar afirmaciones clinicas sin sustento o dosis inconsistentes antes de mostrarlas al usuario.
-- Pipeline de moderacion de contenido educativo: audita materiales generados por IA en plataformas de formacion para detectar errores historicos o geograficos y falacias en explicaciones.
-- Evaluacion de sistemas RAG: se emplea como juez automatico que verifica si las respuestas de un sistema de recuperacion aumentada se apoyan en las fuentes o introducen afirmaciones no respaldadas.
-- Red teaming de modelos generativos: genera auditorias adversariales sobre salidas de otros LLM para medir su tasa de alucinacion en dominios de alto riesgo.
+- Verificacion de articulos juridicos generados por IA: el modelo audita citas de jurisprudencia y detecta referencias fabricadas o atribuciones erroneas, como en el ejemplo de la model card donde identifica que `517 U.S. 442 (1996)` corresponde a *Kansas v. Hendricks* y no a una doctrina de privacidad digital.
+- Control de calidad en contenido medico divulgativo: se puede pasar cada parrafo generado por un LLM a VeriGuard AI para marcar afirmaciones sin respaldo, dosis erroneas o referencias temporales incoherentes antes de publicacion.
+- Validacion de resumenes financieros automatizados: el auditor detecta cifras inconsistentes y afirmaciones de mercado sin soporte, emitiendo un veredicto con evidencia citada que un revisor humano puede comprobar rapidamente.
+- Pipeline de moderacion de contenido cientifico: integrado como paso previo a la publicacion de resumenes o notas de prensa generadas, filtra alucinaciones sobre estudios y fechas.
+- Auditoria de respuestas de un chatbot empresarial: se puede usar como juez secundario que revisa las respuestas de otro LLM antes de enviarlas al usuario final, aprovechando la salida estructurada para decidir si se bloquea o se reescribe.
+- Investigacion sobre alucinaciones: sirve como modelo de referencia para experimentos de deteccion de falacias y evaluacion de robustez factual, dado su formato de salida comparable entre ejecuciones.
+- Generacion de informes de cumplimiento: el campo `EVIDENCE & SPAN` facilita adjuntar a un informe la cita exacta del texto auditado, util en revisiones regulatorias o editoriales.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una tasa de victorias (win rate) frente al modelo base, evaluada en un conjunto de test retenido y en un conjunto de dominios especificos:
+Los unicos datos publicados en la model card son tasas de victoria frente al modelo base:
 
-| Version | Modelo base | Win rate vs. base | Notas |
-|---|---|---|---|
-| v1 | Qwen3.5-2B + LoRA | 58% vs 42% | Primera iteracion |
-| v2 | Mixtral-8x7B-Instruct-v0.1 + LoRA (46,7B) | 89% vs 11% | Ganancia relativa del +88,8%; entrenado con 6.000+ ejemplos adversariales en 2x H100 80GB |
+| Modelo | Tasa de victoria vs. base | Contexto |
+|---|---|---|
+| VeriGuard AI v1 (Qwen3.5-2B LoRA) | 58% vs 42% | Version inicial |
+| VeriGuard AI v2 (Mixtral-8x7B LoRA, este adaptador) | 89% vs 11% | Version escalada, +88.8% de ganancia relativa |
 
 | Dominio | Win rate vs. modelo base |
 |---|---|
 | general | 84% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos de win rate son evaluaciones internas del autor y no comparaciones con modelos de referencia externos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras de win rate proceden de la evaluacion del propio autor sobre un test held-out in-distribution y un test especifico de dominio, por lo que deben interpretarse como evidencia interna y no como comparacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador se fusiona con el modelo base Mixtral-8x7B-Instruct, que en precision completa (fp16/bf16) requiere aproximadamente 90-95 GB de VRAM. Con cuantizacion de 4 bits puede reducirse a unos 25-30 GB, aunque no se documentan cuantizaciones oficiales del adaptador.
-- GPU recomendadas: el autor entreno en 2x NVIDIA H100 80GB. Para inferencia en precision completa se recomienda A100 80GB, H100 80GB o multiples GPU. Con cuantizacion 4-bit podria caber en una RTX 4090 24GB o A6000 48GB, aunque no esta verificado en la informacion disponible.
-- Cabe en GPU de consumo: solo con cuantizacion agresiva (4-bit o inferior) y posiblemente con offloading a CPU; el adaptador en si ocupa 0,2 GB, pero el modelo base es el que determina los requisitos.
-- Opciones de despliegue: transformers + peft (metodo documentado en la model card, con merge_and_unload para fusionar el adaptador), vLLM, TGI y llama.cpp son opciones tecnicas para el modelo base, aunque no se documenta compatibilidad explicita del adaptador con todas ellas. Ollama no esta documentado.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El adaptador LoRA pesa 0.2 GB, pero requiere cargar el modelo base Mixtral-8x7B-Instruct-v0.1 completo para inferencia.
+- En precision completa (bf16/fp16) el modelo base ocupa aproximadamente 93 GB de VRAM, por lo que necesita multiples GPUs de 80 GB o un unico nodo con suficiente memoria agregada.
+- En cuantizacion 8-bit se estima un consumo de unos 47 GB de VRAM; en 4-bit, alrededor de 24-26 GB, lo que permite ejecucion en una sola GPU de 24 GB (RTX 3090/4090) con margen ajustado.
+- GPUs recomendadas: 2x NVIDIA H100 80GB (configuracion usada por el autor para el entrenamiento), A100 80GB, o una RTX 4090/3090 en cuantizacion 4-bit para pruebas.
+- Opciones de despliegue: transformers + PEFT (con `merge_and_unload` para fusionar el adaptador y acelerar la inferencia), vLLM o TGI tras fusionar los pesos, y llama.cpp/Ollama si se convierte el modelo fusionado a GGUF.
+- No se publican datos de latencia ni throughput en la informacion disponible.
+- El codigo de ejemplo de la model card usa `dtype="auto"`, `device_map="auto"`, `max_new_tokens=512`, `temperature=0.6` y muestreo activado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Adaption AI Hallucination Audit Data (VeriGuard AI) | 46,7B (base) + LoRA | no disponible | Auditoria de alucinaciones y falacias logicas | other | Hugging Face |
-| Mixtral-8x7B-Instruct-v0.1 (base) | 46,7B (12,9B activos) | 32.768 tokens (segun documentacion del modelo base) | Asistente general | Apache 2.0 | Hugging Face, amplia disponibilidad |
-| Qwen3.5-2B + LoRA (v1 del mismo autor) | 2B aprox. | no disponible | Auditoria de alucinaciones | no disponible | no disponible |
+| VeriGuard AI (este adaptador) | 46.7B totales / ~12.9B activos | No disponible (base: 32.768) | Auditoria de alucinaciones via LoRA sobre Mixtral | `other` | Hugging Face, 42 descargas |
+| Mixtral-8x7B-Instruct-v0.1 (base) | 46.7B totales / ~12.9B activos | 32.768 tokens | Asistente general | Apache 2.0 | Hugging Face, ampliamente disponible |
+| VeriGuard AI v1 (Qwen3.5-2B LoRA) | ~2B | No disponible | Auditoria de alucinaciones, version ligera | No disponible | Referenciado en la model card |
+| Adaptadores de auditoria factual genericos | Variable | Variable | Verificacion factual | Variable | No disponible |
 
-No se dispone de comparaciones con otros auditores de alucinaciones especializados en la informacion proporcionada. La comparativa se limita al modelo base y a la version previa del mismo autor.
+La comparativa se limita a los modelos mencionados en la informacion proporcionada. No se dispone de datos de benchmarks independientes que permitan contrastar VeriGuard AI con otros auditores de alucinaciones de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el entrenamiento se realizo unicamente en ingles y con una distribucion de dominios muy desequilibrada (43% "other"), lo que puede degradar el rendimiento en dominios poco representados como matematicas, medicina o gobernanza (1% cada uno).
-- Riesgo de alucinacion: el modelo es un auditor, pero sigue siendo un LLM y puede producir veredictos incorrectos, especialmente en afirmaciones fuera de su distribucion de entrenamiento o en areas con baja representacion en los datos.
-- Limitaciones de idioma: solo soporta ingles segun la model card; su uso en castellano no esta validado.
-- Limitaciones de contexto: no se documenta la longitud de contexto efectiva del adaptador; se hereda del modelo base, pero no se confirma en la ficha.
-- Restricciones de licencia: la licencia es "other", lo que exige revisar los terminos del autor y del modelo base (Mixtral-8x7B-Instruct-v0.1 usa Apache 2.0) antes de cualquier uso comercial. No se especifican restricciones adicionales en la informacion disponible.
-- Caveat para produccion: los win rates reportados (89% vs 11%, 84% en general) son evaluaciones internas del autor sin comparacion con benchmarks estandar ni con auditores de referencia; deben interpretarse con cautela.
-- El adaptador requiere fusionarse con el modelo base para inferencia eficiente; el uso directo con PeftModel sin merge es mas lento.
-- No se documenta soporte de tool calling ni comportamiento agentico, lo que limita su integracion en pipelines automatizados complejos sin capas adicionales.
+- El modelo solo declara soporte de ingles; su rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
+- Las tasas de victoria (89%, 84%) proceden de evaluaciones del propio autor, sin validacion externa ni comparacion con benchmarks estandar.
+- El dataset de entrenamiento esta dominado por la categoria "other" (43%), lo que puede introducir sesgos de dominio y reducir la cobertura en areas especializadas como medicina (1%) o matematicas (1%).
+- Riesgo de alucinacion en el propio auditor: al ser un LLM, puede emitir veredictos incorrectos o citas de evidencia erroneas, especialmente en dominios con baja representacion en el entrenamiento.
+- La licencia es `other` y no se detallan los terminos; es imprescindible revisar las condiciones antes de cualquier uso comercial o redistribucion.
+- Depende del modelo base Mixtral-8x7B-Instruct-v0.1, lo que implica un coste de hardware elevado y la necesidad de respetar tambien la licencia Apache 2.0 del base.
+- La salida estructurada en cinco campos requiere parseo robusto; variaciones de formato pueden romper pipelines automatizados.
+- No se documentan capacidades de tool calling, agentes multi-paso ni modo thinking; su uso como auditor debe plantearse como paso unico de verificacion, no como agente autonomo.
+- El repositorio tiene solo 42 descargas y 1 like, por lo que la validacion por parte de la comunidad es practicamente inexistente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yogeshncoder/adaption_ai_hallucination_audit_data_
 - Modelo base: https://huggingface.co/mistralai/Mixtral-8x7B-Instruct-v0.1
 - Adaption Labs: https://adaptionlabs.ai
-- Aplicacion web interactiva VeriGuard AI Enterprise: https://adaptionlabs.app
-- Dashboard de evaluacion: https://adaptionlabs.app
+- Demo interactiva VeriGuard AI: https://my-app-ok13t6.adaptionlabs.app/
+- Dashboard de evaluacion: https://ai-hallucination-audit-data-augmented-augmented.adaptionlabs.app/

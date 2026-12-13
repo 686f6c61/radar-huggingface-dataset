@@ -2,100 +2,96 @@
 
 ## Resumen
 
-El modelo `serialhex/gemma4-26b-biblical-qlora-gt` es un ajuste fino (fine-tune) del modelo base `unsloth/gemma-4-26B-A4B-it`, publicado por el usuario serialhex en Hugging Face. Se trata de una adaptacion orientada a dominio, segun indica su nombre ("biblical"), derivada de la familia Gemma 4 de Google DeepMind. El entrenamiento se realizo mediante SFT (supervised fine-tuning) utilizando TRL y Unsloth sobre el modelo base cuantizado, siguiendo la tecnica QLoRA. El repositorio tiene un tamano de 129,5 GB, lo que sugiere que contiene los pesos completos o multiples checkpoints derivados del ajuste.
+`serialhex/gemma4-26b-biblical-qlora-gt` es un ajuste fino QLoRA del modelo base `google/gemma-4-26B-A4B-it`, un transformer de mezcla de expertos (MoE) con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token. Lo desarrolla el usuario serialhex y esta especializado en teologia cristiana, exegesis biblica y razonamiento sobre pasajes de las Escrituras. El modelo no pretende ser un memorizador de la Biblia, sino un razonador que lee pericopas completas (el pasaje, su argumento y la escena narrada) en lugar de versiculos aislados.
 
-El modelo base, `gemma-4-26B-A4B-it`, es un transformer con arquitectura de mezcla de expertos (MoE): dispone de 26.000 millones de parametros totales pero activa aproximadamente 4.000 millones por token en cada pasada forward. Esto le permite tener un coste de inferencia similar al de un modelo denso de ~4B, manteniendo una capacidad cercana a un denso de 13B o superior. El sufijo "-it" del modelo base indica que es una version instruida (instruction-tuned).
+La variante "GT" (Grug-Think) se diferencia de su predecesor en el formato de la traza de razonamiento: las etiquetas think se han reescrito para ser cortas, densas y declarativas, eliminando narracion conversacional. El objetivo es reducir el numero de tokens generados por respuesta manteniendo la misma calidad de salida, lo que se traduce en menor latencia y menor coste de inferencia.
 
-La relevancia de esta ficha radica en que es un ejemplo de especializacion de un modelo MoE grande mediante QLoRA, un flujo de trabajo cada vez mas comun para adaptar modelos de proposito general a dominios concretos con recursos limitados. No obstante, la informacion publicada es muy escasa: no hay datos de benchmarks, no se especifica la licencia ni los idiomas soportados, y el modelo registra 0 descargas y 1 "like" en el momento de la consulta, lo que indica que es un artefacto de experimentacion mas que un modelo con validacion comunitaria.
+El modelo se entreno sobre el dataset publico CC0 `serialhex/Open-Biblical-Dataset`, que incluye la World English Bible (dominio publico), los credos primitivos, la Didache, escritos patristicos y textos de logica y filosofia clasica. La licencia del modelo es CC0-1.0. Es relevante para desarrolladores que construyen asistentes teologicos, herramientas de estudio biblico o pipelines de RAG sobre texto sagrado, y que necesitan un modelo con razonamiento explicito y bajo coste por token.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), heredada del modelo base Gemma 4 |
-| Parametros totales | 26B (segun el modelo base 26B-A4B) |
-| Parametros activos | ~4B por token (segun el modelo base 26B-A4B) |
+| Arquitectura | Transformer de mezcla de expertos (MoE) |
+| Parametros totales | 26.000 millones |
+| Parametros activos | ~4.000 millones por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Entrenado con QLoRA (cuantizacion en 4 bits durante el ajuste); pesos publicados en safetensors |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card contiene un marcador "licence: license" sin especificar) |
-| Formato de pesos | safetensors |
-| Modelo base | unsloth/gemma-4-26B-A4B-it |
-| Tamano del repositorio | 129,5 GB |
-| Libreria | transformers |
-| Tecnica de ajuste | SFT (supervised fine-tuning) con TRL + Unsloth |
+| Tipos de cuantizacion | QLoRA en entrenamiento; GGUF disponible en repo hermano (ver enlaces) |
+| Idiomas soportados | no disponible (el dataset de entrenamiento es en ingles) |
+| Licencia | CC0-1.0 |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base Gemma 4 26B A4B, un transformer con capa de mezcla de expertos. Segun la documentacion de Gemma 4, el modelo "26B A4B" combina 26.000 millones de parametros totales con un enrutamiento que activa aproximadamente 4.000 millones de parametros por token y pasada forward. Esto reduce el coste de inferencia hasta niveles comparables a un modelo denso de 4B, mientras que el almacenamiento requiere los pesos completos (los 26B). El modelo base es una variante instruida ("-it"), por lo que ya incorpora un ajuste previo para seguir instrucciones.
+El modelo parte de `google/gemma-4-26B-A4B-it`, un transformer de mezcla de expertos con 26.000 millones de parametros totales y unos 4.000 millones activos por token. El ajuste se realizo con QLoRA (cuantizacion de bajo rango) usando las librerias `trl` y `unsloth`, con un regimen de supervised fine-tuning (SFT) sobre el dataset `serialhex/Open-Biblical-Dataset`. No se especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de las fuentes citadas: World English Bible, credos primitivos, Didache, escritos patristicos y textos de logica y filosofia clasica.
 
-Sobre el procedimiento de entrenamiento de este modelo concreto, la model card es practicamente vacia. Se sabe que se uso SFT (supervised fine-tuning) mediante la libreria TRL, apoyada en Unsloth para acelerar el ajuste, y que el ajuste se realizo con QLoRA (adaptacion de bajo rango sobre el modelo base cuantizado en 4 bits). Las versiones de framework declaradas son TRL 1.13.0, Transformers 5.17.0, PyTorch 2.14.1, Datasets 4.8.5 y Tokenizers 0.23.3. No se especifican el numero de tokens de entrenamiento, la composicion del dataset (mas alla de la indicacion "biblical" en el nombre), la existencia de fases de RLHF o DPO, ni hiperparametros como el rango LoRA, la tasa de aprendizaje o el numero de epocas. Tampoco se documentan innovaciones tecnicas adicionales mas alla de las propias del modelo base y del uso de QLoRA.
+La innovacion principal de la variante GT es la reescritura de las trazas de razonamiento. El dataset original `Open-Biblical-Dataset` producia razonamientos "en forma de ensayo", con narracion conversacional del estilo "Let me consider the context... First, I'll note that...". La variante GT aplica una pasada de reescritura que convierte esas trazas en razonamiento corto, denso y declarativo, manteniendo la misma hipotesis, la misma verificacion y la misma conclusion, pero eliminando el relleno. El resultado es un modelo que genera menos tokens por respuesta con calidad de salida equivalente, lo que reduce latencia y coste. No se menciona el uso de RLHF o DPO; el entrenamiento es SFT.
 
 ## Capacidades
 
-- Generacion de texto condicionada por instrucciones, heredada del modelo base instruction-tuned.
-- Especializacion de dominio presumiblemente orientada a contenido biblico o teologico, segun indica el nombre del modelo; no hay documentacion que precise el alcance ni la calidad de esta especializacion.
-- Razonamiento y generacion de texto general: al derivar de Gemma 4 26B A4B, se espera capacidad de razonamiento y generacion propias de la familia, aunque no hay datos verificados para este ajuste concreto.
-- Soporte de tool calling / function calling: no disponible de forma especifica; es una capacidad potencial del modelo base, pero no confirmada para este fine-tune.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo "thinking", vision, audio): no disponibles.
+- Generacion de texto y razonamiento teologico sobre pasajes biblicos, con lectura a nivel de pericopa en lugar de versiculo aislado.
+- Traza de razonamiento explicita mediante etiquetas think, reescrita en formato corto y denso para reducir tokens generados.
+- Manejo de tensiones doctrinales reales (gracia y respuesta humana, soberania y libertad) sin aplanarlas a una sola mitad.
+- Presentacion de desacuerdos historicos entre tradiciones cristianas, mostrando la forma del desacuerdo en lugar de elegir una denominacion.
+- Capacidad de razonamiento general heredada del modelo base Gemma 4 26B-A4B, incluyendo codigo y matematicas (no validada especificamente en la informacion disponible).
+- Soporte multilingue: no disponible; el dataset de entrenamiento es en ingles.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita, aunque la traza think sugiere capacidad de razonamiento encadenado.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Prototipado de asistentes de estudio biblico o teologico: el modelo podria emplearse para generar explicaciones, resumenes o comentarios sobre pasajes, dado el sesgo de dominio indicado en su nombre. No obstante, al no haber evaluaciones publicadas, requiere validacion previa en cada caso.
-- Experimentacion academica en ajuste de modelos MoE: sirve como caso practico de como aplicar QLoRA sobre un modelo de 26B con 4B activos usando Unsloth y TRL, util para investigacion sobre eficiencia de entrenamiento.
-- Generacion de contenido doctrinal o catequetico: en entornos controlados por un experto humano que revise las salidas, podria asistir en la redaccion de material formativo de tematica religiosa.
-- Creacion de datasets sinteticos de dominio: el modelo puede usarse para generar texto etiquetado en el ambito biblico que despues sirva para entrenar o evaluar otros sistemas.
-- Chatbot tematico de nicho: despliegue de un asistente conversacional especializado en preguntas de contenido religioso, sujeto a supervision y con aviso de que puede alucinar referencias.
-- Pruebas de comparacion de tecnicas de ajuste: permite contrastar el comportamiento de un fine-tune QLoRA frente al modelo base, evaluando deriva (catastrofico olvido) respecto al modelo original.
-- Educacion y divulgacion: como material didactico para mostrar el ciclo completo de un fine-tune reproducible publicado en Hugging Face.
+- Estudio biblico asistido con RAG: el modelo esta disenado para razonar sobre un pasaje una vez que lo tiene en contexto. Se puede integrar en un pipeline que recupere los capitulos relevantes mediante embeddings o grep y los inyecte antes de la respuesta, dejando la memorizacion a la recuperacion y el razonamiento al modelo.
+- Atencion a preguntas teologicas complejas: preguntas como "por que permite Dios el sufrimiento" o "que quiso decir Pablo" se responden con contexto de pericopa y traza de razonamiento verificable, en lugar de versiculos aislados o respuestas evasivas.
+- Herramientas de discipulado y formacion: catequesis o grupos de estudio que necesitan explicaciones que reconozcan desacuerdos historicos entre tradiciones sin imponer una denominacion.
+- Generacion de material de estudio con fuentes verificables: el dataset de entrenamiento es CC0 y publico, lo que permite auditar las fuentes y citar la World English Bible, los credos y la Didache.
+- Despliegue local sin GPU: el repo hermano GGUF permite ejecutar el modelo con llama.cpp u Ollama en hardware de consumo, util para investigadores que trabajan con texto sagrado en entornos sin nube.
+- Prototipado de asistentes teologicos de bajo coste: la variante GT reduce tokens de razonamiento por respuesta, lo que abarata la inferencia en produccion para aplicaciones de chat multi-turno.
+- Investigacion sobre razonamiento explicito: la traza think corta y densa facilita el analisis de cadenas de razonamiento en dominios especializados.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion para este modelo concreto, ni comparaciones con el modelo base en terminos de rendimiento.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: orientativamente, un modelo de 26B requiere en torno a 52 GB en precision de 16 bits, alrededor de 26 GB en cuantizacion de 8 bits y en torno a 13-15 GB en cuantizacion de 4 bits. Estas cifras son estimaciones teoricas basadas en el tamano de parametros; no estan verificadas para este ajuste especifico.
-- Al ser un modelo MoE con ~4B parametros activos, el coste de computo por token es inferior al de un denso de 26B, aunque el requisito de memoria para cargar los pesos completos sigue dependiendo del numero total de parametros.
-- GPU recomendadas: para precision completa o 16 bits, GPUs de clase A100 (80 GB) o H100 (80 GB); una sola A100 de 80 GB puede resultar suficiente en muchas configuraciones. Para cuantizacion en 4 bits, GPUs consumer como RTX 3090, RTX 4090 (24 GB) o superiores podrian ser suficientes si la implementacion lo permite.
-- Si cabe en GPU consumer: probablemente en 4 bits en GPUs con 16-24 GB de VRAM, aunque no confirmado para este repositorio concreto.
-- Opciones de despliegue: al publicarse en formato safetensors y con la etiqueta `endpoints_compatible`, es desplegable mediante Transformers y potencialmente mediante vLLM o TGI. Ollama y llama.cpp requeririan conversion a formato GGUF, no incluida en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, un modelo MoE de 26.000 millones de parametros totales requiere almacenar todos los pesos; en precision completa (BF16) serian aproximadamente 52 GB, y en cuantizacion de 4 bits alrededor de 13-15 GB, aunque estas cifras son estimaciones generales y no datos publicados por el autor.
+- GPU recomendadas: no disponible. Por tamano, cabria esperar A100 80GB o H100 para BF16, y GPUs de consumo de gama alta (RTX 4090 24GB) para cuantizaciones de 4 bits.
+- Cabe en consumer GPU: no confirmado; la existencia de un build GGUF en el repo hermano sugiere que se puede ejecutar en hardware de consumo con cuantizacion.
+- Opciones de despliegue: transformers (pipeline de text-generation), llama.cpp y Ollama mediante el GGUF `serialhex/gemma4-26b-biblical-gguf-gt`. vLLM y TGI: no disponible.
+- Latencia y throughput: no disponible. La variante GT esta optimizada para reducir tokens generados por respuesta, lo que deberia mejorar latencia y coste frente a la variante no-GT, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| serialhex/gemma4-26b-biblical-qlora-gt | 26B | ~4B | no disponible | no disponible | Fine-tune QLoRA de dominio |
-| unsloth/gemma-4-26B-A4B-it (base) | 26B | ~4B | no disponible | no disponible | Modelo base instruction-tuned |
-| Gemma 4 12B (familia) | 12B | denso | no disponible | no disponible | Alternativa densa de menor tamano |
-| Gemma 4 31B (familia) | 31B | denso | no disponible | no disponible | Modelo denso de mayor capacidad de la familia |
+| gemma4-26b-biblical-qlora-gt (este) | 26B totales, ~4B activos (MoE) | no disponible | Teologia biblica, razonamiento corto | CC0-1.0 | Hugging Face + GGUF |
+| gemma4-26b-biblical-qlora | 26B totales, ~4B activos (MoE) | no disponible | Teologia biblica, razonamiento en forma de ensayo | CC0-1.0 | Hugging Face |
+| gemma4-12b-biblical-qlora-gt | 12B (no confirmado si MoE) | no disponible | Teologia biblica, razonamiento corto | no disponible | Hugging Face |
+| google/gemma-4-26B-A4B-it | 26B totales, ~4B activos (MoE) | no disponible | Proposito general, instruction-tuned | no disponible | Hugging Face |
 
-Los datos de contexto, licencia y rendimiento de las alternativas no estan disponibles en la informacion proporcionada; la comparacion se limita al tamano y al tipo de arquitectura (MoE frente a denso).
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados para este modelo; al derivar de Gemma 4, podria heredar los sesgos del modelo base, pero no hay evaluacion especifica.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; el riesgo puede ser especialmente sensible en contenido biblico o teologico, donde las citas o referencias inventadas serian dificiles de detectar por un usuario no experto.
-- Limitaciones de contexto: la longitud de contexto no esta especificada; se desconoce si coincide con la del modelo base.
-- Limitaciones de idioma: no se especifican los idiomas soportados.
-- Restricciones de licencia: la licencia no esta disponible y la model card incluye un marcador generico ("licence: license") sin concretar, por lo que no se puede asumir uso comercial libre; se debe contactar con el autor o consultar la licencia del modelo base antes de cualquier uso en produccion.
-- Modelo de experimentacion: registra 0 descargas y 1 "like", sin evaluaciones publicadas, por lo que no esta validado por la comunidad.
-- Catastrofico olvido: al ser un fine-tune de dominio sobre un modelo instruido, puede degradar capacidades generales del modelo base; no hay evaluaciones que cuantifiquen esta posible perdida.
-- Checkpoints intermedios: el tamano del repositorio (129,5 GB) sugiere la presencia de multiples checkpoints o pesos sin fusionar; conviene revisar los archivos antes de desplegar.
-- Aviso de contenido: para cualquier aplicacion en ambito religioso o educativo, es recomendable supervision humana.
+- Sesgos conocidos: el modelo esta entrenado sobre fuentes cristianas (World English Bible, credos, patristica) y puede reflejar una perspectiva teologica concreta; aunque se le entrena para presentar desacuerdos, no se garantiza neutralidad entre tradiciones.
+- Riesgo de alucinacion: el autor advierte explicitamente que el modelo no es un motor de memorizacion biblica y que su recuerdo de redaccion exacta y referencias cruzadas se degrada como en cualquier LLM. Se recomienda RAG para precision textual.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el dataset de entrenamiento es en ingles, por lo que el rendimiento en castellano u otros idiomas no esta validado.
+- Restricciones de licencia: la licencia es CC0-1.0, lo que permite uso comercial sin restricciones conocidas, pero el modelo base `google/gemma-4-26B-A4B-it` puede tener sus propios terminos que conviene revisar.
+- Caveat para produccion: el repositorio pesa 273,1 GB, lo que implica requisitos de almacenamiento y transferencia considerables; el despliegue en BF16 requiere hardware de gama alta.
+- El modelo tiene 0 descargas y 1 like en el momento de la ficha, por lo que no hay validacion comunitaria extensa.
+- No se documentan capacidades de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos sin trabajo adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/serialhex/gemma4-26b-biblical-qlora-gt
-- Repositorio similar del mismo autor: https://huggingface.co/serialhex/gemma4-26b-biblical-qlora
-- Modelo base: https://huggingface.co/unsloth/gemma-4-26B-A4B-it
-- TRL (framework de entrenamiento): https://github.com/huggingface/trl
-- Guia de fine-tuning de Gemma 4 con LoRA y QLoRA: https://lushbinary.com/blog/fine-tune-gemma-4-lora-qlora-complete-guide/
-- Model card oficial de Gemma 4 (Google AI for Developers): https://ai.google.dev/gemma/docs/core/model_card_4
-- Referencia de modelos Gemma 4 (gemma4.dev): https://gemma4.dev/docs/models
-- Pagina de Gemma 4 en Google DeepMind: https://deepmind.google/models/gemma/gemma-4/
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Variante sin Grug-Think: https://huggingface.co/serialhex/gemma4-26b-biblical-qlora
+- Build GGUF: https://huggingface.co/serialhex/gemma4-26b-biblical-gguf-gt
+- Dataset de entrenamiento: https://huggingface.co/datasets/serialhex/Open-Biblical-Dataset
+- Dataset con razonamiento reescrito: https://huggingface.co/datasets/serialhex/Open-Biblical-Dataset-GT
+- Modelo hermano 12B: https://huggingface.co/serialhex/gemma4-12b-biblical-qlora
+- Modelo hermano 12B cuantizado: https://huggingface.co/serialhex/gemma4-12b-biblical-gguf
+- Modelo hermano 12B con Grug-Think: https://huggingface.co/serialhex/gemma4-12b-biblical-qlora-gt
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com

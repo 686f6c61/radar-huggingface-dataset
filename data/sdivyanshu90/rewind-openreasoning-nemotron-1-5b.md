@@ -2,85 +2,87 @@
 
 ## Resumen
 
-Rewind es un adaptador LoRA (PEFT) construido sobre el checkpoint `nvidia/OpenReasoning-Nemotron-1.5B`, un derivado de Qwen2.5 que NVIDIA distribuye bajo licencia CC BY 4.0. El adaptador, publicado por el usuario `sdivyanshu90`, no es un modelo de propósito general: está entrenado para una tarea muy concreta de razonamiento temporal, consistente en decidir si un aviso o noticia era conocido antes de una fecha de corte y si aplica a una fecha de entrada en vigor, y en ordenar los avisos admitidos por fecha de publicación.
+Rewind-openreasoning-nemotron-1.5b es un adaptador LoRA de rango 8 entrenado sobre el modelo base NVIDIA OpenReasoning-Nemotron-1.5B, un derivado de Qwen2.5. Lo desarrolla el usuario sdivyanshu90 en el contexto de la competición White Circle Halo. El adaptador resuelve una tarea muy concreta: predecir si un aviso de corrección de precios aplica a una fecha objetivo y si ya estaba publicado antes de una fecha de corte, combinando fechas ISO y diferencias de días con signo.
 
-La relevancia es acotada pero clara: se trata de un componente especializado para pipelines de gestión documental, cumplimiento normativo o vigilancia regulatoria, donde hace falta filtrar y ordenar eventos por su vigencia temporal. Al ser un adaptador LoRA sobre una base de 1.5B parámetros, el coste de despliegue es bajo y puede ejecutarse en GPU de consumo.
+El problema que aborda es el de la evidencia temporal: una corrección de precio puede aplicarse retroactivamente a una fecha pasada sin ser conocida en el momento de la decisión. El adaptador clasifica la elegibilidad de cada aviso y un paso determinista posterior selecciona el aviso elegible más reciente o se abstiene si ninguno cumple. Se trata de una tarea sintética que, según el autor, puede resolverse también con una regla de calendario.
 
-El repositorio está vacío (0.0 GB), sin descargas ni interacciones, y la model card no aporta datos sobre volumen de entrenamiento, composición del dataset sintético ni métricas de evaluación. Cualquier evaluación de su calidad debe hacerse empíricamente antes de llevarlo a producción.
+Es relevante como ejemplo de ajuste fino paramétricamente eficiente (PEFT) para razonamiento temporal sobre un modelo pequeño de 1.5B, no como un modelo de propósito general. El repositorio tiene 20 descargas y 1 like en el momento de la consulta, y el tamaño del repo figura como 0.0 GB (solo pesos del adaptador).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA sobre proyecciones query y value |
-| Parametros totales | 1.5B (modelo base); parametros del adaptador no disponibles |
+| Arquitectura | LoRA (rank 8) sobre transformer decoder-only Qwen2.5 (modelo base NVIDIA OpenReasoning-Nemotron-1.5B) |
+| Parametros totales | 1.5B en el modelo base; parametros del adaptador no disponibles |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | Base entrenada en 4-bit NF4; cuantizaciones del adaptador no disponibles |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5) |
+| Tipos de cuantizacion | base congelada en 4-bit NF4 durante el entrenamiento; cuantizaciones del adaptador no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); requiere el modelo base por separado |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `nvidia/OpenReasoning-Nemotron-1.5B` (revision `f7e9c457f57387ce4eefa856795a5afa0622ec56`), un transformer decoder-only derivado de Qwen2.5. El entrenamiento LoRA modifica exclusivamente las proyecciones query y value, y se realizó con los pesos base cuantizados en 4-bit NF4. El método de entrenamiento citado es "White Circle Halo", sin más detalle técnico en la información disponible.
+El adaptador modifica las proyecciones query y value con LoRA de rango 8, entrenado durante 288 pasos de optimizador con semilla 73. El modelo base permanece congelado en cuantización 4-bit NF4. El entrenamiento usó 768 prompts del dataset rewind-temporal-notices, diseñados para no compartir entradas exactas ni triples de offsets con las historias de evaluación. La generación de datos se realiza con histories.py; el fichero rewind.py corresponde a un experimento anterior de respuesta directa.
 
-El dataset de entrenamiento es sintético y consiste en comparaciones de fechas orientadas a la tarea de ranking temporal. No se especifica el número de ejemplos, la composición exacta ni si hubo etapas de RLHF o DPO. Tampoco se documentan hiperparámetros del LoRA (rank, alpha, dropout) ni la duración del entrenamiento.
+La tarea combina fechas ISO y diferencias de días con signo en la entrada, y el adaptador predice la aplicabilidad de un aviso a una fecha objetivo y su disponibilidad antes de un corte. Un paso determinista posterior toma el aviso elegible más reciente o se abstiene. El autor indica que una regla de calendario sola puede resolver esta tarea sintética, lo que sitúa el interés del adaptador en el plano metodológico (PEFT sobre razonamiento temporal) más que en el de capacidad bruta.
 
 ## Capacidades
 
-- Clasificación temporal: determinar si un aviso era conocido antes de una fecha de corte.
-- Evaluación de aplicabilidad: decidir si un aviso aplica a una fecha de entrada en vigor dada.
-- Ranking: ordenar avisos admitidos por fecha de publicación.
-- Razonamiento sobre fechas y comparaciones temporales en el dominio de la evidencia documental.
-- Generación de texto heredada del modelo base (Qwen2.5 de 1.5B), sujeta a la degradación que impone la especialización del adaptador.
-- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
+- Clasificación de elegibilidad temporal de avisos de corrección de precios respecto a una fecha objetivo y una fecha de corte.
+- Manejo de entradas con fechas ISO y diferencias de días con signo.
+- Razonamiento temporal acotado a la tarea sintética de rewind.
+- Selección determinista del aviso más reciente elegible o abstención (implementada fuera del adaptador).
+- Generación de texto heredada del modelo base (no evaluada en esta ficha).
+- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Filtrado de avisos regulatorios: dado un lote de comunicados con fecha de publicación y fecha de entrada en vigor, el adaptador descarta los que no eran conocidos antes de la fecha de corte y conserva los aplicables.
-- Cumplimiento normativo: en un proceso de auditoría, ordenar cronológicamente las notificaciones admitidas para reconstruir qué información estaba disponible en cada momento.
-- Gestión de incidencias y cambios: clasificar tickets o cambios de sistema según si su publicación precede a una ventana de mantenimiento y si afectan a esa ventana.
-- Vigilancia de fuentes documentales: priorizar por fecha de publicación los avisos que superan el filtro de corte antes de pasarlos a un revisor humano.
-- Enriquecimiento de pipelines RAG: usar el adaptador como reranker temporal de fragmentos documentales antes de la generación final.
-- Prototipado de bajo coste: al ser un LoRA sobre 1.5B, permite experimentar con lógica temporal en una sola GPU de consumo antes de escalar a un modelo mayor.
+- Validación de pipelines de corrección de precios: el adaptador clasifica si un aviso aplica a una fecha pasada y si era conocido antes del corte, útil para auditar sistemas de facturación retroactiva.
+- Reproducción de experimentos de investigación: ejecutar reproduce.py desde la rama pública rewind-ft-nemotron permite replicar el entrenamiento y la evaluación del adaptador.
+- Baseline para razonamiento temporal con PEFT: sirve como referencia de LoRA rank 8 sobre un modelo de 1.5B para tareas de fechas y offsets.
+- Evaluación comparativa frente a reglas deterministas: el propio autor señala que una regla de calendario resuelve la tarea, por lo que el adaptador es útil para medir la brecha entre un modelo ajustado y una heurística.
+- Docencia y experimentación con cuantización NF4: el setup con base congelada en 4-bit y adaptador en safetensors es un ejemplo reproducible de entrenamiento con recursos limitados.
+- Filtrado previo en sistemas de notificaciones regulatorias: clasificar avisos por aplicabilidad y disponibilidad temporal antes de un paso determinista de selección.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación en el Space rewind-nemotron-halo y una puntuación asociada al checkpoint original, pero no se proporcionan cifras numéricas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base de 1.5B en FP16 ocupa aproximadamente 3 GB de pesos; en 4-bit NF4, alrededor de 1-1.5 GB. El adaptador LoRA añade una fracción pequeña adicional.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas, con margen amplio en las de gama alta.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6-8 GB de VRAM en cuantización de 4 bits.
-- Opciones de despliegue: transformers con PEFT, vLLM (con soporte LoRA), llama.cpp/Ollama tras convertir el adaptador a GGUF, y TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el adaptador es de tamaño mínimo; el modelo base de 1.5B en 4-bit NF4 requiere aproximadamente 1-2 GB de VRAM, y en fp16 alrededor de 3-4 GB (estimación según tamaño, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM debería poder ejecutar el modelo base en 4-bit; para fp16 se recomienda 8 GB o más (RTX 3060, RTX 4060, RTX 4090, A100, H100).
+- Cabe en GPU consumer: sí, previsiblemente en la mayoría de tarjetas con 4-8 GB de VRAM.
+- Opciones de despliegue: PEFT con transformers; el adaptador puede fusionarse con el modelo base para usarse con vLLM, llama.cpp u Ollama, aunque no se documenta compatibilidad explícita.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rewind (este adaptador) | 1.5B + LoRA | no disponible | Ranking temporal de avisos | CC BY 4.0 | Hugging Face, sin descargas |
-| nvidia/OpenReasoning-Nemotron-1.5B | 1.5B | no disponible | Razonamiento general | CC BY 4.0 | Hugging Face (NVIDIA) |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32K (según model card de Qwen) | Instrucciones generales | Apache 2.0 | Hugging Face |
+| rewind-openreasoning-nemotron-1.5b (este) | 1.5B base + LoRA rank 8 | no disponible | Adaptador PEFT para tarea temporal | CC BY 4.0 | Hugging Face, 20 descargas |
+| nvidia/OpenReasoning-Nemotron-1.5B | 1.5B | no disponible | Modelo base de razonamiento | CC BY 4.0 | Hugging Face (NVIDIA) |
+| Qwen2.5-1.5B | 1.5B | no disponible | Modelo generalista | no disponible | Hugging Face |
 
-La comparación con alternativas especializadas en razonamiento temporal no está disponible: no se conocen adaptadores públicos equivalentes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio vacío (0.0 GB): no contiene pesos publicados, por lo que el adaptador no es descargable ni utilizable tal cual.
-- Sin descargas ni validación de la comunidad: no hay evidencia externa de que el entrenamiento haya producido el comportamiento descrito.
-- Dataset sintético: el rendimiento en fechas reales, formatos heterogéneos o zonas horarias puede degradarse respecto al dominio de entrenamiento.
-- Especialización estrecha: el adaptador puede degradar capacidades generales del modelo base fuera de la tarea temporal.
-- Sin datos de idiomas: no se puede garantizar soporte multilingüe; probablemente esté sesgado hacia el idioma del dataset sintético.
-- Riesgo de alucinación en la interpretación de fechas ambiguas o rangos solapados.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero exige mantener los avisos de copyright y licencia.
-- Requiere cargar el modelo base de NVIDIA por separado y respetar su licencia.
-- No hay información sobre sesgos, evaluación de seguridad ni robustez frente a entradas adversarias.
+- Tarea sintética y acotada: el autor reconoce que una regla de calendario sola resuelve la tarea, lo que limita el valor del adaptador como modelo de razonamiento general.
+- Evaluación restringida: los 768 prompts de entrenamiento no comparten entradas ni offsets con la evaluación, pero no se publican métricas numéricas en la información disponible.
+- El checkpoint original usó prompts repetidos before/on/after y su puntuación mide solo el experimento anterior; no debe confundirse con el rendimiento del adaptador actual.
+- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas para esta tarea.
+- Idiomas soportados no disponibles; la tarea se formula con fechas ISO, lo que sugiere un alcance funcional limitado.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero conviene verificar las condiciones del modelo base NVIDIA y de Qwen2.5.
+- No hay información sobre sesgos, robustez fuera de distribución ni comportamiento con fechas malformadas.
+- Repositorio con muy poca adopción (20 descargas, 1 like); no hay garantía de mantenimiento.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/sdivyanshu90/rewind-openreasoning-nemotron-1.5b
-- Modelo base en NVIDIA: https://huggingface.co/nvidia/OpenReasoning-Nemotron-1.5B
+- Modelo en Hugging Face: https://huggingface.co/sdivyanshu90/rewind-openreasoning-nemotron-1.5b
+- Modelo base: https://huggingface.co/nvidia/OpenReasoning-Nemotron-1.5B/tree/f7e9c457f57387ce4eefa856795a5afa0622ec56
+- Dataset de entrenamiento: https://huggingface.co/datasets/sdivyanshu90/rewind-temporal-notices
+- Space de evaluación y reproducción: https://huggingface.co/spaces/sdivyanshu90/rewind-nemotron-halo
+- Checkpoint original: https://huggingface.co/sdivyanshu90/rewind-openreasoning-nemotron-1.5b/tree/cf49dcf937bb42519b3cf0855619c29eca08b920
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

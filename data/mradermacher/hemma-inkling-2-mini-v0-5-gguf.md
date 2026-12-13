@@ -2,49 +2,50 @@
 
 ## Resumen
 
-hemma-inkling-2-mini-v0.5 es un modelo de lenguaje de pequeno tamano (aproximadamente 318 millones de parametros) publicado por el usuario naiss-se en Hugging Face. La version que nos ocupa es una cuantizacion estatica en formato GGUF realizada por mradermacher, un conocido empaquetador de cuantizaciones para llama.cpp. El modelo base no dispone de model card detallada mas alla de la referencia a su origen, por lo que muchos datos tecnicos no estan disponibles.
+Hemma Inkling 2 Mini v0.5 es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por NAISS-SE (National Academic Infrastructure for Supercomputing in Sweden), una infraestructura academica sueca de supercomputacion. Se distribuye bajo licencia Apache 2.0 y esta orientado principalmente a sueco e ingles, con un enfasis declarado en conversacion. El modelo base cuenta con aproximadamente 26.070 millones de parametros totales, aunque al tratarse de una arquitectura MoE solo una fraccion de ellos se activa por token, lo que reduce el coste computacional en inferencia.
 
-El modelo se distribuye con el sufijo "mini", lo que sugiere un diseno orientado a entornos con recursos limitados, y la version v0.5 indica que se trata de un checkpoint intermedio o experimental dentro de una serie. Su tamano de 318 millones de parametros lo situa en la categoria de modelos ultraligeros, aptos para ejecucion en CPU o GPU de consumo.
+La version aqui descrita es una cuantizacion GGUF estatica producida por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El repositorio incluye un conjunto amplio de cuantizaciones (desde Q2_K hasta Q8_0) y un modulo multimodal (mmproj) en Q8_0 y f16, lo que sugiere capacidades de vision en el modelo base. Los tags de la model card mencionan tecnicas de entrenamiento como RLVR (Reinforcement Learning with Verifiable Rewards) y GRPO (Group Relative Policy Optimization), asi como el uso de precision NVFP4 en el entrenamiento o distribucion original.
 
-La relevancia de esta ficha es principalmente practica: documenta una cuantizacion GGUF que permite desplegar el modelo con llama.cpp u Ollama, aunque la ausencia de informacion sobre licencia, idiomas y datos de entrenamiento limita seriamente su evaluacion para uso en produccion.
+La relevancia de este modelo radica en su combinacion de tamano moderado, arquitectura eficiente MoE, licencia permisiva y soporte multilingue sueco-ingles, lo que lo hace atractivo para despliegues en produccion dentro del ecosistema nordico y para experimentacion con modelos abiertos en hardware asequible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 318.256.128 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Mixture of Experts (MoE), transformer |
+| Parametros totales | 26.070.385.152 (aprox. 26,07 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (generado a partir de safetensors del modelo base) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | sueco (sv), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (naiss-se/hemma-inkling-2-mini-v0.5). No se han publicado detalles sobre el tipo de transformer, el numero de capas, la dimension oculta, la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo base es una arquitectura Mixture of Experts, segun indican los tags del repositorio (`moe`). Con 26.070 millones de parametros totales, la activacion dispersa por token permite que el coste de inferencia sea inferior al de un modelo denso del mismo tamano. Los tags tambien mencionan `nvfp4`, lo que apunta al uso de precision de 4 bits (formato NVFP4 de NVIDIA) en alguna fase del entrenamiento o en la distribucion original de pesos, una tecnica orientada a reducir huella de memoria y acelerar el calculo en GPUs modernas.
 
-La unica informacion tecnica disponible proviene de los metadatos de la cuantizacion: el proceso se realizo con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica una conversion estandar desde pesos Hugging Face a GGUF mediante las herramientas de llama.cpp. Se ofrecen tanto cuantizaciones K-quant clasicas como una variante IQ4_XS (importancia-based quantization), lo que sugiere compatibilidad con versiones recientes de llama.cpp.
+En cuanto al entrenamiento, la model card referencia RLVR y GRPO, dos tecnicas de aprendizaje por refuerzo. RLVR emplea recompensas verificables (por ejemplo, correccion de respuestas matematicas o de codigo) y GRPO es un algoritmo de optimizacion de politica relativa a grupos, popularizado por DeepSeek, que reduce la necesidad de un modelo critico separado. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO adicionales. El modelo incluye un modulo multimodal (`mmproj`), lo que confirma capacidades de vision, aunque no se detalla la arquitectura del encoder visual.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por tratarse de un modelo de lenguaje, aunque no se documentan tareas especificas.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto conversacional en sueco e ingles, con enfasis declarado en dialogos multi-turno.
+- Razonamiento y resolucion de tareas de tipo instructivo, potenciado por el entrenamiento con RLVR y GRPO.
+- Capacidades multimodales (vision) gracias al modulo `mmproj` incluido en el repositorio GGUF.
+- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente.
+- Capacidades multilingues limitadas a sueco e ingles segun los metadatos del modelo base.
+- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado local en CPU: gracias a su tamano de 318 millones de parametros y a las cuantizaciones Q4_K_M o Q2_K, el modelo puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp, lo que permite experimentar con generacion de texto a bajo coste.
-- Pruebas de integracion en pipelines GGUF: util para validar herramientas como llama.cpp, Ollama o servidores compatibles con la API de OpenAI antes de desplegar modelos mayores.
-- Educacion e investigacion: sirve como ejemplo de modelo ultraligero para estudiar el efecto de la cuantizacion en la calidad de salida comparando las distintas variantes (Q2_K frente a Q8_0).
-- Generacion de texto en dispositivos edge: su huella de memoria reducida (del orden de 200-400 MB en Q4) lo hace candidato para entornos embebidos con llama.cpp compilado de forma estatica.
-- Filtrado o clasificacion de texto simple: si el modelo base fue entrenado para tareas concretas (no documentadas), podria emplearse en tareas de etiquetado ligero, aunque esto requiere validacion previa.
-- Benchmarking de cuantizaciones: util para medir la degradacion de perplejidad entre x-f16, Q8_0, Q4_K_M y Q2_K en un modelo pequeno, donde los efectos de la cuantizacion suelen ser mas visibles.
+- Atencion al cliente en sueco: el modelo puede gestionar conversaciones multi-turno en sueco con calidad nativa, adecuado para empresas nordicas que necesitan un asistente local sin depender de APIs externas.
+- Traduccion sueco-ingles: util para pipelines de localizacion de documentacion tecnica y contenido web entre ambos idiomas.
+- Procesamiento de documentos con imagenes: gracias al modulo `mmproj`, puede extraer informacion de facturas, formularios o capturas en flujos de digitalizacion.
+- Asistente interno para desarrolladores: con 26B parametros totales y activacion MoE, puede desplegarse en infraestructura propia para responder consultas sobre bases de codigo y documentacion interna.
+- Investigacion academica en PLN sueco: al ser Apache 2.0 y estar desarrollado por una infraestructura academica, es adecuado para experimentos reproducibles y fine-tuning en dominio.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (17,6 GB) y Q5_K_M (20 GB) permiten ejecucion en GPUs de gama alta para prototipos y demos.
+- Chatbot educativo o de soporte en entornos con requisitos de soberania de datos, al poder ejecutarse on-premise sin envio de datos a terceros.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en x-f16, 0,4 GB en Q8_0, 0,25 GB en Q4_K_M y 0,15 GB en Q2_K (estimaciones basadas en el numero de parametros y el tamano del repo de 1,0 GB).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 3060, RTX 4090) e incluso en iGPU.
-- Opciones de despliegue: llama.cpp, Ollama (mediante importacion del GGUF), llama-cpp-python y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este formato.
-- Latencia y throughput estimados: no disponibles; en CPU se espera un throughput de decenas de tokens por segundo dado el tamano reducido, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~11 GB
+  - Q4_K_M: ~17,6 GB
+  - Q5_K_M: ~20 GB
+  - Q8_0: ~27,9 GB
+  - f16 (no incluido en el repo, estimado): ~52 GB
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40 GB o H100 para Q8_0 y f16; multiples GPUs para el modelo sin cuantizar.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con cuantizaciones Q4_K_M o Q5_K_M; en GPUs de 16 GB solo con Q2_K o Q3_K_S y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (koboldcpp, text-generation-webui). El tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser MoE, se espera un throughput superior al de un denso de 26B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| hemma-inkling-2-mini-v0.5 (esta ficha) | 318 M | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-0.5B | 494 M | 32 768 | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| SmolLM2-360M | 362 M | 8 192 | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2 048 | Apache 2.0 | safetensors, GGUF | Hugging Face |
-
-La comparativa es orientativa: los tres modelos alternativos cuentan con model cards detalladas, benchmarks publicados y licencias permisivas, mientras que hemma-inkling-2-mini-v0.5 carece de esa documentacion, lo que dificulta una comparacion rigurosa.
+No se dispone de datos de benchmarks ni de especificaciones completas (contexto, parametros activos) de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Cualitativamente, se puede situar frente a otros MoE abiertos de tamano similar (por ejemplo, familias tipo Mixtral o Qwen MoE), pero sin cifras verificables no se ofrece tabla comparativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe consultarse el repositorio del modelo base antes de cualquier despliegue en produccion.
-- Idiomas no documentados: se desconoce si el modelo soporta castellano u otros idiomas distintos del ingles.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano, especialmente en tareas de conocimiento factual.
-- Contexto desconocido: sin datos sobre la ventana de contexto, no se recomienda su uso en conversaciones multi-turno largas o tareas de recuperacion.
-- Sesgos: al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos de genero, raza o ideologicos.
-- Modelo experimental: la version v0.5 y la ausencia de benchmarks sugieren un estado de desarrollo temprano; no apto para produccion sin validacion exhaustiva.
-- Cuantizaciones agresivas: las variantes Q2_K e IQ4_XS pueden degradar notablemente la calidad en modelos de este tamano; se recomienda Q5_K_M o superior para tareas sensibles.
+- Idiomas limitados a sueco e ingles; el rendimiento en castellano no esta garantizado y probablemente sea deficiente.
+- No se especifica la longitud de contexto, lo que impide planificar despliegues con documentos largos sin pruebas previas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; en dominios especializados se recomienda validacion humana.
+- El entrenamiento con RLVR puede introducir sesgos hacia respuestas "verificables" y afectar a tareas creativas o abiertas.
+- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), conviene revisar los terminos del modelo base y de los datasets de entrenamiento, no detallados aqui.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para produccion.
+- El modulo multimodal requiere gestion separada del `mmproj` y su soporte depende de la herramienta de inferencia.
+- No hay informacion publica sobre sesgos demograficos, toxicidad o evaluaciones de seguridad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/hemma-inkling-2-mini-v0.5-GGUF
 - Modelo base: https://huggingface.co/naiss-se/hemma-inkling-2-mini-v0.5
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#hemma-inkling-2-mini-v0.5-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- NAISS (infraestructura academica sueca): https://www.naiss.se/

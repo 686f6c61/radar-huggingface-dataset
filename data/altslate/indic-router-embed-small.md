@@ -2,105 +2,101 @@
 
 ## Resumen
 
-indic-router-embed-small es un modelo de embeddings de 140 millones de parámetros desarrollado por altslate, concebido específicamente como enrutador semántico (semantic router) para dirigir mensajes de usuario hacia la ruta adecuada dentro de un sistema conversacional. A diferencia de un LLM generativo, no produce texto: convierte cada mensaje en un vector y lo compara mediante producto escalar con las descripciones de rutas definidas por el desarrollador en inglés sencillo, devolviendo la ruta más afín o la etiqueta `other` si ninguna supera un umbral. Está afinado a partir de indic-embed-small (Apache-2.0) y cubre inglés, hindi, bengalí, tamil, telugu, kannada, malayalam, marathi, guyaratí, urdu, punyabí y oriya, además de Hinglish.
+indic-router-embed-small es un modelo de embeddings especializado en enrutamiento semantico (intent routing) para mensajes escritos en lenguas indias, hinglish e ingles. Lo desarrolla altslate y se presenta como la version pequena de indic-router-embed. Su funcion no es generar texto, sino decidir a que "ruta" (un flujo, un agente, una herramienta o un LLM) corresponde cada mensaje del usuario a partir de una lista de rutas descritas en lenguaje natural, devolviendo `other` cuando ninguna encaja.
 
-Su relevancia radica en que resuelve el problema del enrutamiento de intenciones en aplicaciones multilingües de la India sin necesidad de reentrenar el modelo cuando cambia la lista de rutas: basta con reembeber las descripciones. Con 140M de parámetros y una latencia de 6,5 ms por mensaje en 4 núcleos de CPU con el fichero ONNX, es viable ejecutarlo en el navegador vía transformers.js o en el servidor junto a un LLM mayor que solo se invoca cuando la ruta lo requiere.
+Arquitectonicamente es un encoder tipo ModernBERT afinado desde altslate/indic-embed-small, con 140.493.696 parametros y una ventana de 128 tokens. La innovacion practica es que las descripciones de las rutas se embeben una sola vez y cada mensaje cuesta una pasada de un encoder pequeno mas un producto escalar, lo que permite ejecutarlo en CPU o en el navegador (via transformers.js) con una latencia de milisegundos y sin reentrenar cuando cambia la lista de rutas.
 
-La arquitectura subyacente es ModernBERT (encoder transformer), con una longitud máxima de secuencia de 128 tokens y una dimensión de embedding de 384. La licencia Apache-2.0 permite uso comercial sin restricciones.
+Es relevante para equipos que construyen asistentes de voz, chatbots o agentes sobre el mercado indio, donde los usuarios alternan entre ingles, hindi y hinglish. Frente a alternativas del mismo tamano, el autor reporta una precision media de 0.720 en ocho rutas candidatas, frente a 0.578 del mejor modelo abierto de su tamano probado, con licencia Apache-2.0 para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) con cabeza de proyección |
-| Parámetros totales | 140.493.696 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (max_seq_length) |
-| Tipos de cuantización | ONNX fp32 (564 MB), ONNX fp16 (282 MB); safetensors en fp32 |
-| Idiomas soportados | en, hi, bn, ta, te, kn, ml, mr, gu, ur, pa, or; además Hinglish |
+| Arquitectura | Transformer encoder (ModernBERT), fine-tune de altslate/indic-embed-small |
+| Parametros totales | 140.493.696 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (max_seq_length, truncado en entrenamiento y prueba) |
+| Tipos de cuantizacion | FP32 y FP16 en ONNX; pesos safetensors en el repo; no se documentan GGUF ni otras cuantizaciones |
+| Idiomas soportados | en, hi, bn, ta, te, kn, ml, mr, gu, ur, pa, or (ademas de hinglish) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (fp32 y fp16) |
+| Formato de pesos | safetensors, ONNX (model.onnx fp32 de 564 MB y model_fp16.onnx de 282 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo ModernBERT de 140M de parámetros, con pooling y una cabeza de proyección que produce embeddings normalizados de 384 dimensiones. Se entrenó mediante fine-tuning de indic-embed-small (Apache-2.0) sobre datos sintéticos generados por un modelo con licencia MIT. Según la model card, no se utilizaron datos de test ni salidas de Arch-Router durante el entrenamiento. La tarea de entrenamiento es de similitud semántica orientada a enrutamiento: cada par (mensaje, ruta) se representa como `"<name>: <description>"` y el modelo aprende a acercar mensajes a la descripción de su ruta correcta.
+El modelo es un encoder transformer ModernBERT de 140M parametros afinado desde indic-embed-small, que a su vez es la base sobre la que se construye la familia indic-router-embed. Incluye una cabeza de proyeccion sobre el pooling de tokens; la model card advierte explicitamente de que no debe usarse el pipeline `feature-extraction`, porque haria mean-pooling de los estados de 384 dimensiones y se saltaria esa cabeza de proyeccion. La salida de `sentence_embedding` ya viene normalizada.
 
-La innovación principal no está en la arquitectura sino en el planteamiento: el enrutamiento se reduce a un producto escalar entre el embedding del mensaje y los embeddings de las descripciones de rutas, calculados una sola vez. Esto permite cambiar la lista de rutas en cada petición sin reentrenar y mantiene el coste por mensaje en una sola pasada de un encoder pequeño. El umbral recomendado de 0,375 se eligió sobre los conjuntos de desarrollo, donde el 15% de los mensajes no tenía ruta correcta.
+El entrenamiento se realizo sobre datos sinteticos generados por un modelo con licencia MIT, sin usar datos de test ni salidas de Arch-Router. El texto de cada ruta se formatea como `"<name>: <description>"`, exactamente igual en entrenamiento y en prueba, y el mensaje de entrada es unicamente el ultimo mensaje del usuario. El umbral de similitud recomendado, 0.375, se selecciono sobre los conjuntos de desarrollo, donde el 15% de los mensajes no tenia ruta correcta. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Enrutamiento semántico de intenciones hacia un conjunto de rutas descritas en lenguaje natural.
-- Clasificación de intención multilingüe en 12 idiomas de la India más inglés y Hinglish.
-- Detección de mensajes fuera de alcance (out-of-scope) mediante la etiqueta `other` y un umbral configurable.
-- Embeddings de frase normalizados de 384 dimensiones aptos para similitud coseno.
-- Ejecución en navegador y Node mediante transformers.js con el fichero ONNX fp16.
-- Integración con sentence-transformers, Text Embeddings Inference y endpoints compatibles.
-- No soporta tool calling, agentes multi-paso, visión, audio ni modo de razonamiento: es exclusivamente un encoder de enrutamiento.
+- Enrutamiento semantico de intenciones: asigna cada mensaje a una de las rutas descritas por el usuario, o a `other` si ninguna supera el umbral.
+- Rutas definidas en tiempo de inferencia: la lista de rutas puede cambiar de una peticion a otra sin reentrenar, basta con reembeber las descripciones.
+- Multilinguee para lenguas indias: cubre hindi, bengali, tamil, telugu, kannada, malayo, marathi, gujarati, urdu, punyabi y oriya, ademas de ingles.
+- Soporte de hinglish: maneja mensajes que mezclan hindi romanizado e ingles, con una precision reportada de 0.776.
+- Clasificacion de intenciones fuera de alcance: detecta preguntas que no corresponden a ninguna ruta y las deriva a `other`.
+- Ejecucion en CPU y en navegador: compatible con sentence-transformers, transformers.js y ONNX, ademas de text-embeddings-inference segun los tags.
+- No es un modelo generativo: no produce texto, razonamiento, codigo ni vision; su unica salida es un embedding.
 
 ## Casos de uso
 
-- Atención al cliente en centros de contacto indios: el modelo clasifica cada mensaje entrante en rutas como recarga, pago de factura, queja o hablar con agente, con latencia de milisegundos en CPU, lo que permite enrutar antes de invocar un LLM mayor.
-- Voice agents y asistentes telefónicos: al procesar solo el último mensaje del usuario y caber en 128 tokens, encaja en pipelines de ASR a enrutamiento a TTS con presupuesto de latencia ajustado.
-- Enrutamiento a herramientas o agentes en un orquestador multiagente: cada herramienta se describe en inglés y el modelo decide cuál invocar, sin reentrenar cuando se añaden nuevas herramientas.
-- Aplicaciones de chat en el navegador: con transformers.js y el ONNX fp16 de 282 MB, el enrutamiento se ejecuta en el dispositivo del usuario sin enviar el mensaje a un servidor.
-- Filtrado de consultas fuera de dominio: el umbral configurable permite derivar a `other` las preguntas ajenas al negocio (por ejemplo, resultados deportivos) y evitar respuestas irrelevantes.
-- Clasificación de intenciones en asistentes de banca o telecomunicaciones multilingües: cubre hindi, bengalí, tamil, telugu, kannada, malayalam, marathi, guyaratí, urdu, punyabí y oriya con un único modelo.
-- Preprocesado de pipelines RAG: decidir si una consulta debe ir a búsqueda documental, a una herramienta o a un agente humano antes de gastar tokens en un LLM grande.
+- Enrutamiento en atencion al cliente: con una lista de rutas como recarga, pago de facturas, reclamaciones y hablar con un agente, el modelo clasifica cada mensaje entrante en milisegundos y lo deriva al flujo o al equipo adecuado, sin necesidad de reentrenar cuando cambian los flujos.
+- Asistentes de voz para el mercado indio: al ejecutarse en CPU con 6,5 ms por mensaje en cuatro nucleos, encaja en pipelines de voz en tiempo real donde el usuario alterna hindi, ingles y hinglish, y permite decidir si la consulta va a un agente automatico o a un humano.
+- Triaje previo a un LLM: actua como router barato que decide si una consulta debe enviarse a un modelo grande, a una herramienta o a un flujo determinista, reduciendo el coste de inferencia en produccion.
+- Agentes multi-herramienta: con descripciones de herramientas como rutas, el modelo selecciona que tool invocar antes de que un agente de mayor tamano ejecute la accion, aportando una capa de decision rapida y determinista.
+- Chatbots en el navegador: mediante transformers.js con el ONNX fp16 de 282 MB, el enrutamiento puede ejecutarse en el dispositivo del usuario sin enviar el mensaje a un servidor, util para privacidad o para aplicaciones web ligeras.
+- Deteccion de consultas fuera de alcance: con el umbral configurable, el modelo descarta preguntas que no corresponden a ningun flujo (por ejemplo, preguntas generales) y evita respuestas erroneas de un bot especializado.
+- Clasificacion de intenciones en ingles: con CLINC150 (150 intenciones mas preguntas fuera de alcance) reporta 0.900, lo que permite reutilizarlo en sistemas de intenciones en ingles sin cambiar de modelo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (precisión en tests held-out con 8 rutas candidatas):
+Los datos siguientes provienen de la model card del autor (tests held-out, 8 rutas candidatas):
 
-| Benchmark | indic-router-embed-small | indic-embed-small (base) | multilingual-e5-small | indic-router-embed (568M) | Qwen3-4B-Instruct-2507 como router |
-|---|---|---|---|---|---|
-| Media 8 idiomas (hi, Hinglish, bn, kn, ml, ta, te, ur) | 0,720 | 0,577 | 0,475 | 0,747 | 0,766 |
-| Hinglish | 0,776 | no disponible | no disponible | no disponible | no disponible |
-| Inglés | 0,791 | no disponible | no disponible | no disponible | no disponible |
-| CLINC150 (150 intenciones + out-of-scope) | 0,900 | no disponible | no disponible | 0,937 | 0,965 |
+| Benchmark | indic-router-embed-small | indic-router-embed (568M) | Horizon-Labs/multilingual-embedding-small | indic-embed-small | multilingual-e5-small | Qwen3-4B-Instruct-2507 (router) | Arch-Router-1.5B | Qwen3-1.7B |
+|---|---|---|---|---|---|---|---|---|
+| Precision media (8 rutas, 8 idiomas) | 0.720 | 0.747 | 0.578 | 0.577 | 0.475 | 0.766 | no disponible | no disponible |
+| Hinglish | 0.776 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ingles | 0.791 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CLINC150 (150 intenciones + fuera de alcance) | 0.900 | 0.937 | no disponible | no disponible | no disponible | 0.965 | 0.953 | 0.934 |
 
-En CLINC150, Arch-Router-1.5B alcanza 0,953 y Qwen3-1.7B 0,934, ambos por encima de este modelo. La versión pequeña envía a `other` el 70% de las preguntas fuera de alcance de CLINC150, frente al 80% de la versión grande.
-
-Rendimiento medido: 6,5 ms por mensaje en 4 núcleos de CPU con ONNX, 60 ms con PyTorch, 6 ms en GPU. El ONNX fp32 coincide al 100% con el modelo PyTorch en los mensajes de desarrollo (15.730 de 15.730).
+Segun el autor, el modelo envia a `other` el 70% de las preguntas fuera de alcance de CLINC150, frente al 80% de la version grande. La latencia reportada es de 6,5 ms por mensaje en 4 nucleos de CPU con el archivo ONNX (60 ms con PyTorch) y 6 ms en GPU.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: menos de 1 GB en fp16 (282 MB de pesos ONNX) y aproximadamente 0,6 GB en fp32 (564 MB).
-- GPU recomendadas: cualquier GPU consumer moderna sirve; una RTX 4090 o superior no aporta ventaja significativa frente a CPU por el tamaño del modelo. En servidor, A100 o H100 solo tienen sentido si se comparte con otros modelos.
-- Cabe en cualquier GPU consumer, incluida una GTX 1650 o una iGPU con suficiente memoria compartida; también en CPU y en navegador.
-- Despliegue: sentence-transformers, Text Embeddings Inference, ONNX Runtime, transformers.js (navegador y Node), llama.cpp no aplica (no es un modelo generativo).
-- Latencia: 6,5 ms por mensaje en 4 núcleos de CPU con ONNX, 60 ms con PyTorch, 6 ms en GPU. El throughput escala linealmente con el número de núcleos o de instancias.
+- VRAM estimada para inferencia: el modelo completo en FP32 ocupa aproximadamente 564 MB en ONNX; en FP16, unos 282 MB. En GPU cabe en cualquier tarjeta con al menos 1 GB libre.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Para despliegues de alto throughput, cualquier GPU moderna (RTX 4090, A100, H100) sirve, aunque el cuello de botella no sera el modelo.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer actual, e incluso en CPU y en el navegador.
+- Opciones de despliegue: sentence-transformers (PyTorch), ONNX Runtime, transformers.js (navegador o Node), y text-embeddings-inference segun los tags del repo.
+- Latencia y throughput: 6,5 ms por mensaje en 4 nucleos de CPU con ONNX, 60 ms con PyTorch, 6 ms en GPU. Las rutas se embeben una sola vez, por lo que el coste por mensaje es una unica pasada del encoder mas un producto escalar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión media 8 idiomas | CLINC150 | Licencia |
-|---|---|---|---|---|---|
-| indic-router-embed-small | 140M | 128 tokens | 0,720 | 0,900 | Apache-2.0 |
-| indic-router-embed | 568M | no disponible | 0,747 | 0,937 | no disponible |
-| indic-embed-small | 140M | 128 tokens | 0,577 | no disponible | Apache-2.0 |
-| multilingual-e5-small | no disponible | no disponible | 0,475 | no disponible | no disponible |
-| Arch-Router-1.5B | 1.500M | no disponible | no disponible | 0,953 | no disponible |
-| Qwen3-1.7B | 1.700M | no disponible | no disponible | 0,934 | no disponible |
+| Modelo | Parametros | Contexto | Precision media (8 rutas) | CLINC150 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| indic-router-embed-small | 140M | 128 tokens | 0.720 | 0.900 | Apache-2.0 | Hugging Face |
+| indic-router-embed | 568M | no disponible | 0.747 | 0.937 | no disponible en la informacion | Hugging Face |
+| Horizon-Labs/multilingual-embedding-small | no disponible | no disponible | 0.578 | no disponible | no disponible en la informacion | Hugging Face |
+| multilingual-e5-small | no disponible | no disponible | 0.475 | no disponible | no disponible en la informacion | Hugging Face |
+| Arch-Router-1.5B | 1.5B | no disponible | no disponible | 0.953 | no disponible en la informacion | Hugging Face |
+| Qwen3-1.7B (como router) | 1.7B | no disponible | no disponible | 0.934 | no disponible en la informacion | Hugging Face |
 
-La ventaja de indic-router-embed-small frente a los routers basados en LLM es el coste: 140M de parámetros y 6,5 ms en CPU frente a miles de millones de parámetros y latencias de decodificación generativa. La desventaja es la precisión en out-of-scope y en intenciones muy finas, donde los LLM mayores y la versión de 568M rinden mejor.
+La comparativa muestra el compromiso clasico: la version grande y los modelos LLM usados como router obtienen mejor precision, pero con 4 a 29 veces mas parametros y mayor coste por mensaje. indic-router-embed-small se situa como la opcion mas ligera con precision competitiva en lenguas indias e hinglish.
 
 ## Limitaciones y advertencias
 
-- Solo procesa el último mensaje del usuario; no mantiene estado conversacional ni contexto multi-turno.
-- Ventana de 128 tokens: mensajes largos se truncan, lo que puede degradar el enrutamiento en consultas extensas.
-- No es un modelo generativo: no responde, no razona y no ejecuta herramientas; solo clasifica.
-- El umbral de 0,375 está calibrado sobre los conjuntos de desarrollo del autor; conviene validarlo sobre tráfico propio antes de producción.
-- Envía a `other` el 70% de las preguntas fuera de alcance de CLINC150, por debajo del 80% de la versión grande: puede colar consultas ajenas en rutas válidas.
-- El rendimiento en idiomas no incluidos en el entrenamiento (por ejemplo, idiomas europeos distintos del inglés) no está documentado.
-- Riesgo de sesgo por los datos sintéticos de entrenamiento: la distribución de rutas y mensajes sintéticos puede no reflejar la de dominios reales.
-- No se han publicado evaluaciones de robustez frente a errores ortográficos, transliteraciones informales o ruido de ASR.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base indic-embed-small y del modelo MIT que generó los datos sintéticos.
+- No es un modelo generativo: no responde preguntas ni ejecuta acciones, solo devuelve la ruta mas probable.
+- Ventana de contexto muy corta (128 tokens): los mensajes mas largos se truncan, lo que puede perder informacion relevante en consultas extensas.
+- Precision limitada frente a LLMs: con 0.720 de media y 0.900 en CLINC150, queda por debajo de la version grande y de modelos de 1,5B a 4B usados como router.
+- Deteccion de fuera de alcance imperfecta: solo el 70% de las preguntas fuera de alcance de CLINC150 se envian a `other`, por lo que algunas consultas irrelevantes se asignaran a una ruta.
+- Dependencia del umbral: el valor 0.375 se ajusto en los conjuntos de desarrollo del autor; en trafico real conviene recalibrarlo sobre una muestra propia.
+- Sensibilidad al formato: el texto de la ruta debe ser exactamente `"<name>: <description>"` y el mensaje debe ser solo el ultimo turno del usuario; desviarse de ese formato puede degradar el rendimiento.
+- Entrenamiento sobre datos sinteticos: no se detalla la composicion del dataset ni el numero de tokens, lo que limita la evaluacion independiente de sesgos.
+- Riesgo de sesgo linguistico: aunque cubre once lenguas indias, la cobertura y calidad pueden variar entre idiomas; el autor solo reporta cifras agregadas y para hinglish e ingles.
+- Licencia Apache-2.0: permite uso comercial, pero se recomienda verificar las condiciones de los modelos base y de los datos sinteticos en despliegues regulados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/indic-router-embed-small
-- Modelo base: https://huggingface.co/altslate/indic-embed-small
-- Versión grande: https://huggingface.co/altslate/indic-router-embed
 - Demo en el navegador: https://huggingface.co/spaces/altslate/indic-router
-- Repositorio de transformers.js: https://github.com/huggingface/transformers.js
-- Documentación de sentence-transformers: https://sbert.net
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Version grande: https://huggingface.co/altslate/indic-router-embed
+- Modelo base: https://huggingface.co/altslate/indic-embed-small
+- Alternativa comparada: https://huggingface.co/Horizon-Labs/multilingual-embedding-small

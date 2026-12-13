@@ -2,91 +2,92 @@
 
 ## Resumen
 
-ReQuest es un framework de seleccion de fotogramas (frame selection) orientado a preguntas para tareas de question answering sobre videos de larga duracion. Lo desarrolla el grupo ailab-kyunghee (Kyunghee University) y se presenta en el paper "ReQuest: Rethinking-based Question-Aware Frame Selection for Long-Form Video QA", aceptado en ECCV 2026. El repositorio de Hugging Face no contiene un modelo de lenguaje multimodal completo, sino los checkpoints del selector de fotogramas entrenados para el framework.
+ReQuest es un conjunto de checkpoints de un selector de fotogramas (*frame selector*) consciente de la pregunta, diseñado como componente *plug-and-play* para tareas de *video question answering* (VideoQA) sobre vídeos de larga duración. Lo desarrolla el grupo ailab-kyunghee (autores Kim, Yun, Kim, Moon, Choi y Kim) y se presenta en el artículo «ReQuest: Rethinking-based Question-Aware Frame Selection for Long-Form Video QA», aceptado en ECCV 2026.
 
-El problema que resuelve es el coste computacional y la perdida de informacion al procesar videos largos con MLLMs: en lugar de alimentar todos los fotogramas a 1 fps al modelo multimodal, ReQuest puntua cada fotograma contra la pregunta y selecciona un subconjunto relevante. El mecanismo es plug-and-play: cuando LLaVA-Video (el MLLM base, 7B) muestra incertidumbre en su primera respuesta, el selector re-puntua los fotogramas y el MLLM responde de nuevo usando solo los fotogramas seleccionados.
+El modelo no es un MLLM completo, sino un módulo auxiliar que se acopla a un modelo vision-lenguaje existente (en los experimentos, LLaVA-Video-7B-Qwen2). Cuando el MLLM responde con baja confianza a una pregunta sobre un vídeo largo, ReQuest puntúa cada fotograma muestreado a 1 fps frente a la pregunta y fuerza una segunda respuesta del MLLM usando solo los fotogramas seleccionados. Este mecanismo de «repensar» (*rethinking*) mejora la precisión sin reentrenar el MLLM base.
 
-El repositorio ocupa 0,2 GB y contiene tres checkpoints `.pth` (uno por benchmark: Video-MME, LongVideoBench y MLVU), todos provenientes de un unico entrenamiento sobre pseudo-etiquetas publicadas como dataset aparte. La licencia es Apache 2.0 y el pipeline no esta declarado en Hugging Face.
+Es relevante porque aborda uno de los cuellos de botella prácticos del VideoQA de larga duración: la ventana de contexto limitada de los MLLM frente a la gran cantidad de fotogramas de un vídeo. El repositorio ocupa 0,2 GB y contiene tres checkpoints en formato `.pth`, uno por benchmark (Video-MME, LongVideoBench y MLVU).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Selector de fotogramas question-aware sobre MLLM base LLaVA-Video-7B-Qwen2 (arquitectura del selector no detallada en la informacion disponible) |
+| Arquitectura | Selector de fotogramas consciente de la pregunta (componente auxiliar de un MLLM; arquitectura interna no detallada en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (opera sobre fotogramas muestreados a 1 fps) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pth` (PyTorch); checksums en `SHA256SUMS` |
+| Formato de pesos | `.pth` (PyTorch) |
+| Tamano del repositorio | 0,2 GB |
+| Modelo base asociado | LLaVA-Video-7B-Qwen2 |
+| Benchmarks de referencia | Video-MME (sin subtitulos), LongVideoBench (val), MLVU (dev, m-avg) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del selector mas alla de que puntua cada fotograma a 1 fps contra la pregunta y que opera junto a LLaVA-Video-7B-Qwen2 como MLLM base. El framework completo se describe como plug-and-play: la primera respuesta del MLLM se usa para detectar incertidumbre (con un umbral `tau0` por checkpoint) y, si se supera, se activa la seleccion de fotogramas guiada por la pregunta y una segunda pasada de respuesta.
+La model card no detalla la arquitectura interna del selector. Lo que sí se describe es su función: dado un vídeo muestreado a 1 fps y una pregunta, el selector puntúa cada fotograma en función de su relevancia respecto a la pregunta. El flujo completo es un bucle de dos pasadas: el MLLM (LLaVA-Video-7B-Qwen2) genera una primera respuesta; si su incertidumbre supera un umbral, se activa el selector, que reordena los fotogramas, y el MLLM vuelve a responder usando solo los fotogramas seleccionados.
 
-Los tres checkpoints publicados (`request_selector_videomme.pth`, `request_selector_longvideobench.pth`, `request_selector_mlvu.pth`) corresponden a distintas epocas (20, 2 y 1 respectivamente) de una unica ejecucion de entrenamiento sobre las pseudo-etiquetas de ReQuest, publicadas en el dataset `suyong-3/ReQuest`. No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+Los tres checkpoints publicados corresponden a distintas épocas de un único entrenamiento realizado sobre las pseudo-etiquetas del dataset `suyong-3/ReQuest`. Cada checkpoint está calibrado para un benchmark concreto mediante un umbral `tau0`: 0,55 para Video-MME (época 20), 0,30 para LongVideoBench (época 2) y 0,45 para MLVU (época 1). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Seleccion de fotogramas guiada por pregunta en videos de larga duracion, muestreando a 1 fps.
-- Deteccion de incertidumbre en la primera respuesta del MLLM mediante umbral `tau0` y reactivacion del pipeline de seleccion.
-- Integracion plug-and-play con LLaVA-Video-7B-Qwen2 como modelo multimodal de respuesta.
-- Evaluacion estandarizada mediante `lmms-eval` en Video-MME, LongVideoBench y MLVU.
-- No se documentan capacidades de tool calling, agentes, vision general, audio ni modo thinking; el alcance es exclusivamente video QA con seleccion de fotogramas.
+- Selección de fotogramas relevante respecto a la pregunta en vídeos de larga duración.
+- Puntuación por fotograma a una tasa de muestreo de 1 fps.
+- Integración *plug-and-play* con MLLM existentes (validado con LLaVA-Video-7B-Qwen2).
+- Mecanismo de repensamiento (*rethinking*) activado por umbral de incertidumbre (`tau0`).
+- Evaluación reproducible mediante el harness `lmms-eval` y scripts del repositorio.
+- Soporte de tres benchmarks de VideoQA de referencia: Video-MME, LongVideoBench y MLVU.
+- Capacidades multilingües: no disponibles.
+- Tool calling, agentes o *thinking mode*: no disponibles (no es un modelo generativo de propósito general).
 
 ## Casos de uso
 
-- Question answering sobre videos largos: el selector reduce el numero de fotogramas enviados al MLLM, permitiendo procesar videos de decenas de minutos que excederian la ventana practica del modelo base. Adecuado por su muestreo a 1 fps y puntuacion question-aware.
-- Despliegue en entornos con presupuesto computacional limitado: al filtrar fotogramas antes de la inferencia multimodal, se reduce el coste de atencion sobre tokens visuales en GPUs de gama media.
-- Analisis de contenido audiovisual para investigacion: evaluacion reproducible con `lmms-eval` y checkpoints por benchmark (Video-MME, LongVideoBench, MLVU) para comparar estrategias de seleccion.
-- Integracion en pipelines existentes de LLaVA-Video: al ser plug-and-play, se puede anadir a sistemas ya basados en LLaVA-Video-7B-Qwen2 sin reentrenar el MLLM.
-- Revision de material docente o grabaciones de reuniones: localizacion de segmentos relevantes a partir de una pregunta en lenguaje natural sobre videos extensos.
-- Replicacion de resultados academicos: los checkpoints y el dataset de pseudo-etiquetas permiten reproducir las cifras del paper con el codigo publicado.
+- **VideoQA sobre vídeos largos en producción**: integrar ReQuest como paso de refinamiento tras una primera respuesta de un MLLM; cuando la confianza cae por debajo de `tau0`, el selector reduce los fotogramas a los realmente relevantes y mejora la precisión sin reentrenar el modelo base.
+- **Análisis de grabaciones de vigilancia o reuniones**: con vídeos de decenas de minutos muestreados a 1 fps, el selector descarta fotogramas irrelevantes y permite responder preguntas concretas sobre eventos puntuales.
+- **Sistemas de búsqueda y recuperación sobre archivos de vídeo**: usar las puntuaciones del selector como señal de relevancia para localizar los fotogramas que responden a una consulta en lenguaje natural.
+- **Investigación en eficiencia de MLLM**: servir de componente de referencia para experimentos que comparen estrategias de muestreo de fotogramas frente a selección consciente de la pregunta.
+- **Evaluación comparativa de modelos de vídeo**: emplear los checkpoints y scripts de `lmms-eval` para reproducir resultados en Video-MME, LongVideoBench y MLVU con LLaVA-Video-7B-Qwen2.
+- **Prototipado de asistentes sobre vídeo bajo licencia permisiva**: al ser Apache 2.0, permite integrar el selector en prototipos comerciales internos sin restricciones de licencia, siempre que se respete la atribución.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, con LLaVA-Video-7B-Qwen2 como MLLM base:
+Resultados reportados en la model card, correspondientes a LLaVA-Video-7B-Qwen2 con ReQuest:
 
 | Checkpoint | Benchmark | Epoca | `tau0` | Precision |
 |---|---|---|---|---|
-| `request_selector_videomme.pth` | Video-MME (sin subtitulos) | 20 | 0.55 | 65.19 |
-| `request_selector_longvideobench.pth` | LongVideoBench (val) | 2 | 0.30 | 59.76 |
-| `request_selector_mlvu.pth` | MLVU (dev), m-avg | 1 | 0.45 | 71.68 |
+| `request_selector_videomme.pth` | Video-MME (sin subtitulos) | 20 | 0,55 | 65,6 |
+| `request_selector_longvideobench.pth` | LongVideoBench (val) | 2 | 0,30 | 60,1 |
+| `request_selector_mlvu.pth` | MLVU (dev), m-avg | 1 | 0,45 | 71,7 |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros selectores de fotogramas ni baselines detallados.
+No se han publicado en la información disponible resultados comparativos frente a otros selectores ni la línea base del MLLM sin ReQuest.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El MLLM base (LLaVA-Video-7B-Qwen2) requiere aproximadamente 14-16 GB en FP16 para pesos, mas memoria para tokens visuales; el selector anade una carga no cuantificada en la informacion disponible.
-- GPU recomendadas: no especificadas en la model card. Por el tamano del MLLM base, se situa en el rango de A100, H100 o RTX 4090 para FP16; GPUs consumer de 24 GB pueden ser suficientes para el modelo base.
-- Cabe en GPU consumer: probable con el MLLM base en precision reducida, aunque no hay confirmacion oficial ni cifras de VRAM del selector.
-- Opciones de despliegue: repositorio oficial en GitHub (`ailab-kyunghee/ReQuest`) con scripts `scripts/eval.sh` y evaluacion via `lmms-eval`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del MLLM base (LLaVA-Video-7B-Qwen2 requiere en torno a 16 GB en precisión completa, estimación no confirmada por el autor).
+- GPU recomendadas: no especificadas; el modelo base asociado se ha evaluado con LLaVA-Video-7B-Qwen2.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: scripts de evaluación del repositorio `ailab-kyunghee/ReQuest` con `lmms-eval`; descarga vía `huggingface-cli`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de resultados de modelos comparables de seleccion de fotogramas (por ejemplo, selectores basados en relevancia o clustering) ni de cifras de baseline del propio LLaVA-Video-7B-Qwen2 sin seleccion. Por tanto, la comparativa cuantitativa se indica como no disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ReQuest (selector + LLaVA-Video-7B-Qwen2) | no disponible (MLLM base 7B) | no disponible | 65.19 Video-MME, 59.76 LongVideoBench, 71.68 MLVU | Apache 2.0 | Hugging Face + GitHub |
-| Alternativas de seleccion de fotogramas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de datos sobre selectores de fotogramas alternativos (por ejemplo, métodos de muestreo uniforme o selectores entrenados para otros MLLM), por lo que la comparativa cuantitativa no está disponible. Como referencia cualitativa, ReQuest se posiciona frente al muestreo uniforme de fotogramas (sin selección consciente de la pregunta) y frente a estrategias de selección genéricas no condicionadas por la consulta, pero no se aportan cifras comparativas en la model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere LLaVA-Video-7B-Qwen2 y el codigo del repositorio GitHub para funcionar; el repositorio de Hugging Face solo contiene los pesos del selector.
-- Dependencia de umbrales `tau0` calibrados por benchmark (0.55, 0.30, 0.45); su rendimiento fuera de esos dominios no esta documentado.
-- Los tres checkpoints provienen de una unica ejecucion de entrenamiento sobre pseudo-etiquetas, lo que puede limitar la generalizacion a dominios de video distintos.
-- No se documentan sesgos, tasas de alucinacion ni cobertura linguistica; los idiomas soportados figuran como no disponibles.
-- El muestreo fijo a 1 fps puede perder eventos breves o de alta temporalidad no capturados en ese intervalo.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del MLLM base (LLaVA-Video) y del dataset de pseudo-etiquetas antes de produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de adopcion minimo y poca validacion comunitaria independiente.
+- No es un modelo autónomo: requiere un MLLM base compatible (validado solo con LLaVA-Video-7B-Qwen2).
+- Cada checkpoint está ajustado a un benchmark concreto y a un umbral `tau0` específico; usarlo fuera de ese contexto puede degradar el rendimiento.
+- La model card no documenta sesgos, composición del dataset de pseudo-etiquetas ni riesgos de alucinación del MLLM subyacente.
+- Idiomas soportados no especificados.
+- No se detallan requisitos de hardware ni latencias, lo que dificulta planificar despliegues en producción.
+- Aunque la licencia es Apache 2.0, conviene verificar las licencias del MLLM base y del dataset de pseudo-etiquetas antes de un uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es aún inexistente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/suyong-3/ReQuest
 - Dataset de pseudo-etiquetas: https://huggingface.co/datasets/suyong-3/ReQuest
-- Paper (arXiv): https://arxiv.org/abs/2607.01737
-- Codigo: https://github.com/ailab-kyunghee/ReQuest
-- DOI del proceedings: 10.1007/978-3-032-37235-2_23
+- Artículo (arXiv): https://arxiv.org/abs/2607.01737
+- Código: https://github.com/ailab-kyunghee/ReQuest
+- DOI: https://doi.org/10.1007/978-3-032-37235-2_23

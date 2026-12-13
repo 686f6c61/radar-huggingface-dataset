@@ -2,111 +2,106 @@
 
 ## Resumen
 
-`tmhoanggg/so101-stack-cup-v3-pi05` es un conjunto de checkpoints de política robótica derivados de `lerobot/pi05_base` mediante ajuste fino supervisado sobre el dataset `tmhoanggg/so101-stack-cup-v3` (60 episodios a 30 fps). El modelo resuelve la tarea concreta de apilar vasos con el brazo robótico SO-101, dentro del ecosistema LeRobot, y no es un modelo de lenguaje general: es una política visuomotor que mapea observaciones (imágenes y estado del robot) a acciones de 50 pasos.
+`tmhoanggg/so101-stack-cup-v3-pi05` es un conjunto de checkpoints de política robótica obtenidos mediante fine-tuning de `lerobot/pi05-base` sobre el dataset propio `tmhoanggg/so101-stack-cup-v3` (60 episodios), orientado a la tarea de apilar vasos con el brazo robótico SO-101. El autor, tmhoanggg, publica no un único modelo sino una matriz de 22 variantes que comparan tres protocolos de entrenamiento: el modelo oficial pi0.5 con el encoder SigLIP congelado, un protocolo de sustitución del encoder visual (swap) y una rama lateral tipo ControlNet (side branch) que añade un encoder congelado paralelo al action expert.
 
-El repositorio contiene múltiples variantes experimentales organizadas en carpetas, comparando tres protocolos de entrenamiento: `official` (pi0.5 intacto con SigLIP congelado), `swap` (sustitución del codificador SigLIP por un codificador visual congelado propio) y `side branch` (pi0.5 congelado con una rama auxiliar de tipo ControlNet sobre el experto de acciones). Las variantes difieren en codificador visual (VIRGIL/ViT, R3M, VC1, SigLIP2, DINOv2), aumentación de imagen, tasa de aprendizaje y semilla.
+La relevancia del artefacto es fundamentalmente metodológica: es un experimento controlado sobre cómo afecta al rendimiento de pi0.5 el reemplazo del encoder visual por encoders preentrenados alternativos (VIRGIL, R3M, VC1, SigLIP2, DINOv2) en una tarea de manipulación concreta, midiendo el error de acción en bucle abierto sobre episodios no vistos. No es un modelo de propósito general ni un LLM: es un checkpoint LeRobot de robótica con arquitectura pi0.5 (Gemma más action expert, en torno a 3.700 millones de parámetros) y pesos en safetensors.
 
-La relevancia es doble: por un lado, documenta de forma reproducible experimentos de sustitución de encoders visuales en políticas VLA (vision-language-action); por otro, expone errores reales de implementación (el bug de normalización de entrada de VIRGIL) y sus correcciones posteriores, con métricas de error held-out en grados. El tamaño del repositorio (200,6 GB) se debe a la acumulación de todos los checkpoints, no a un único modelo.
+El repositorio ocupa 243,9 GB, coherente con almacenar decenas de checkpoints completos de un modelo de ~3,7B parámetros. No se declara licencia, idiomas soportados ni pipeline de texto; la etiqueta de pipeline es `robotics`.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | VLA pi0.5 (base Gemma + experto de acciones; codificador visual SigLIP en la variante oficial) |
-| Parámetros totales | 3,7B en las variantes `official` y `swap`; en `side branch` se entrena una copia del experto más inyectores (0,45B entrenables) sobre pi0.5 congelado |
+| Arquitectura | pi0.5 (LeRobot): backbone tipo Gemma más action expert, con encoder visual SigLIP (congelado en el protocolo oficial) |
+| Parámetros totales | ~3,7B en el modelo oficial (Gemma + action expert); la rama lateral añade ~0,45B (proyector + copia del expert + inyectores) |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantización publicada) |
-| Idiomas soportados | no disponible (modelo robótico, no lingüístico) |
+| Longitud de contexto | no disponible (no aplica como contexto de texto; genera chunks de 50 pasos de acción) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de robótica, no de texto) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (librería `lerobot`) |
 
 ## Arquitectura y entrenamiento
 
-La base es pi0.5, una política VLA que combina un backbone tipo Gemma con un experto de acciones dedicado. En el protocolo `official` se ajusta el modelo completo (Gemma y experto de acciones, 3,7B) manteniendo congelado el codificador SigLIP. En el protocolo `swap`, el SigLIP se reemplaza por un codificador visual congelado externo (`code/encoder_swap.py`) y se entrena el proyector, Gemma y el experto de acciones (3,7B). En el protocolo `side branch` se congela pi0.5 y se añade el codificador congelado mediante una copia del experto de acciones al estilo ControlNet (DynaFLIP, Apéndice D.4, `code/aux_inject.py`), entrenando solo proyector, copia del experto e inyectores (0,45B).
+El modelo parte de `lerobot/pi05-base` y se afina sobre 60 episodios del dataset `so101-stack-cup-v3`, con el commit de LeRobot `f5c9bc02`. La arquitectura pi0.5 combina un backbone de lenguaje (Gemma) con un action expert que emite chunks de 50 acciones; el encoder visual es SigLIP y en el protocolo oficial permanece congelado. El autor explora tres configuraciones: (1) oficial, con Gemma y action expert entrenables (~3,7B); (2) swap, donde SigLIP se reemplaza por un encoder congelado propio (VIRGIL, R3M, VC1) y se entrena proyector, Gemma y action expert; (3) side branch, donde pi0.5 permanece congelado y se añade un encoder congelado mediante una copia estilo ControlNet del action expert (inspirado en DynaFLIP, apéndice D.4), entrenando solo ~0,45B.
 
-El entrenamiento se realizó sobre 60 episodios del dataset `so101-stack-cup-v3` (30 fps, formato LeRobot, parquet y vídeo), con configuraciones de 5k a 30k pasos y batch de 32 o 64. La métrica de evaluación es el error held-out en bucle abierto sobre 8 episodios v2 no vistos: error medio absoluto de acción sobre el chunk de 50 pasos y sobre la primera acción, en grados. Los mejores resultados se obtienen con `official_frozen` (9,53 / 2,56) y, dentro de los protocolos alternativos, con `virgil_fix_d` (10,98 / 2,65) y `aux_vc1` (11,05 / 3,33). Los codificadores R3M y VC1 en protocolo `swap` sin correcciones rinden peor (16,15 / 11,16 y 16,41 / 13,19 respectivamente).
+El entrenamiento se realiza con distintas combinaciones de pasos y tamaño de batch (desde 5k×64 hasta 30k×64, y 7k×32 en las variantes con encoder alternativo), con y sin aumento de imagen, y con tasas de aprendizaje entre 2,5e-5 y 5e-5 en algunas variantes. La evaluación es en bucle abierto sobre 8 episodios de la versión v2 no vistos, midiendo el error absoluto medio de acción en grados, tanto sobre el chunk completo de 50 pasos como sobre la primera acción. El autor documenta un bug de normalización de entrada en VIRGIL (`pix_scale`/`pix_shift` reseteados a identidad al cargar los pesos base) que degrada los checkpoints `virgil_vit`, `virgil_vit_5k` y `virgil_vit_15k`, corregido en las variantes `virgil_fix_*` y `aux_virgil_vit*`.
 
 ## Capacidades
 
-- Control visuomotor de un brazo SO-101 para la tarea de apilar vasos.
-- Generación de chunks de acción de 50 pasos a partir de observaciones visuales y estado del robot.
-- Tres protocolos de inferencia conmutables por variable de entorno: `official` (sin variable), `swap` (`PI05_ENCODER=<arm>`) y `side branch` (`PI05_AUX=<arm>`).
-- Soporte de múltiples codificadores visuales congelados: VIRGIL/ViT, R3M, VC1, SigLIP2 y DINOv2.
-- Compatibilidad con el pipeline de rollout de LeRobot (`code/lerobot_rollout_pi05.py`).
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es una política específica de tarea.
+- Control robótico de manipulación: genera chunks de 50 acciones para el brazo SO-101 en la tarea de apilar vasos.
+- Política visuomotora: consume observaciones de imagen y produce acciones articulares; no es un modelo de texto.
+- Tres modos de inferencia seleccionables por variable de entorno: oficial (sin variable), swap (`PI05_ENCODER=<arm>`) y rama lateral (`PI05_AUX=<arm>`).
+- Compatibilidad con encoders visuales alternativos: VIRGIL, R3M, VC1, SigLIP2 y DINOv2 según la variante.
+- Soporte de rollout mediante `code/lerobot_rollout_pi05.py` con argumentos de LeRobot.
+- No soporta tool calling, agentes multi-paso, generación de texto, código, matemáticas, visión general ni audio.
 
 ## Casos de uso
 
-- Investigación en sustitución de encoders visuales: permite comparar SigLIP frente a VIRGIL, R3M, VC1, DINOv2 y SigLIP2 bajo un mismo protocolo y dataset, con métricas held-out en grados.
-- Reproducción de experimentos VLA: las carpetas documentan pasos, batch, semilla y aumentación, lo que facilita replicar cada configuración con LeRobot.
-- Manipulación robótica de precisión en laboratorio: el error de primera acción de 2,56 grados en `official_frozen` es adecuado para tareas de apilado controlado sobre SO-101.
-- Estudio de arquitecturas auxiliares tipo ControlNet: la rama `side branch` (0,45B entrenables) permite evaluar inyección de features externas sin reentrenar el backbone.
-- Docencia y auditoría de bugs: el caso del reinicio de buffers `pix_scale`/`pix_shift` de VIRGIL sirve como ejemplo documentado de discrepancia entre entrenamiento e inferencia.
-- Base para transferencia a otras tareas de pick-and-place: los checkpoints `official_frozen` pueden servir de inicialización para nuevos datasets SO-101.
-- Despliegue en entornos de simulación o banco de pruebas con LeRobot, usando el script de rollout incluido.
+- Investigación en sustitución de encoders visuales: comparar el error de acción de pi0.5 con SigLIP frente a VIRGIL, R3M, VC1, SigLIP2 y DINOv2 sobre la misma tarea, usando los checkpoints ya entrenados como línea base reproducible.
+- Reproducción de experimentos de rama lateral tipo ControlNet: emplear `ofaux_*` para estudiar cómo una rama auxiliar congelada sobre `official_frozen` mantiene el error (9,54–9,56 en chunk) con solo ~0,45B parámetros entrenables.
+- Benchmark de encoders preentrenados en robótica: los errores en bucle abierto (por ejemplo, 9,53 / 2,56 para oficial frente a 15,32 / 8,61 para VIRGIL con el bug) sirven como referencia cuantitativa para evaluar la calidad de un encoder en manipulación.
+- Despliegue de una política de apilado de vasos en el robot SO-101 real: usar `official_frozen` como política de referencia y las variantes `aux_*` si se busca menor coste de entrenamiento.
+- Estudio de latencia en inferencia: las variantes de rama lateral requieren ~2× el tiempo por chunk que la oficial (225 ms frente a 120 ms en H100), dato útil para decidir el modo en producción.
+- Docencia y prototipado en LeRobot: el repositorio incluye código (`code/encoder_swap.py`, `code/aux_inject.py`, `code/lerobot_rollout_pi05.py`) reutilizable para experimentos similares con otros brazos o tareas.
 
 ## Benchmarks y rendimiento
 
-Error held-out en bucle abierto sobre 8 episodios v2 no vistos (media del error absoluto de acción en grados, chunk de 50 pasos / primera acción):
+Los datos disponibles son errores en bucle abierto (grados) sobre 8 episodios v2 no vistos. Se muestran las variantes más relevantes:
 
-| Carpeta | Protocolo | Codificador | Pasos x batch | Chunk / primera |
-|---|---|---|---|---|
-| official_frozen | official | SigLIP | 30k x 64 | 9,53 / 2,56 |
-| official_frozen_5k | official | SigLIP | 5k x 64 | 9,75 / 2,66 |
-| official_frozen_t6 | official | SigLIP | 7k x 32 | 9,94 / 2,60 |
-| virgil_vit | swap | virgil_vit | 30k x 64 | 15,32 / 8,61 |
-| virgil_fix_a | swap | virgil_vit | 7k x 32 | 11,94 / 3,06 |
-| virgil_fix_b | swap + aug | virgil_vit | 7k x 32 | 11,72 / 2,94 |
-| virgil_fix_c | swap + aug, solo experto | virgil_vit | 7k x 32 | 11,67 / 3,18 |
-| virgil_fix_d | swap + aug, lr 2,5e-5 | virgil_vit | 15k x 32 | 10,98 / 2,65 |
-| r3m | swap | r3m | 30k x 64 | 16,15 / 11,16 |
-| vc1 | swap | vc1 | 30k x 64 | 16,41 / 13,19 |
-| aux_virgil_vit | side branch | virgil_vit | 7k x 32 | 11,42 / 3,63 |
-| aux_virgil_vit_s2 | side branch, semilla 2000 | virgil_vit | 7k x 32 | 11,29 / 3,54 |
-| aux_virgil_vit_aug | side branch + aug | virgil_vit | 7k x 32 | 11,17 / 3,61 |
-| aux_r3m | side branch | r3m | 7k x 32 | 11,12 / 3,30 |
-| aux_vc1 | side branch | vc1 | 7k x 32 | 11,05 / 3,33 |
-| aux_siglip2 | side branch | siglip2 | 7k x 32 | 11,73 / 3,54 |
-| aux_dinov2 | side branch | dinov2 | 7k x 32 | 11,30 / 3,64 |
+| Variante | Protocolo | Pasos × batch | Error chunk / primera acción |
+|---|---|---|---|
+| official_frozen | oficial | 30k × 64 | 9,53 / 2,56 |
+| official_frozen_5k | oficial | 5k × 64 | 9,75 / 2,66 |
+| official_frozen_t6 | oficial | 7k × 32 | 9,94 / 2,60 |
+| virgil_fix_d | swap, image aug, lr 2,5e-5 | 15k × 32 | 10,98 / 2,65 |
+| aux_vc1 | rama lateral | 7k × 32 | 11,05 / 3,33 |
+| aux_r3m | rama lateral | 7k × 32 | 11,12 / 3,30 |
+| aux_virgil_vit_aug | rama lateral, image aug | 7k × 32 | 11,17 / 3,61 |
+| aux_dinov2 | rama lateral | 7k × 32 | 11,30 / 3,64 |
+| ofaux_vc1 | rama lateral sobre official_frozen | 10k × 64, lr 1,5e-5 | 9,55 / 2,53 |
+| ofaux_virgil | rama lateral sobre official_frozen | 10k × 64, lr 1,5e-5 | 9,56 / 2,55 |
+| virgil_vit (con bug) | swap | 30k × 64 | 15,32 / 8,61 |
+| r3m (con bug) | swap | 30k × 64 | 16,15 / 11,16 |
+| vc1 (con bug) | swap | 30k × 64 | 16,41 / 13,19 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el backbone de 3,7B en precisión completa requiere del orden de 8-15 GB, pero no se confirma en la model card.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; no se indica en la documentación.
-- Opciones de despliegue: LeRobot (`code/lerobot_rollout_pi05.py`) con variables de entorno `PI05_ENCODER` o `PI05_AUX` según protocolo; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Nota operativa: para las variantes R3M hay que copiar `r3m_home/.r3m` a `~/.r3m`; el resto de pesos de encoders están dentro del checkpoint.
+- VRAM estimada: no disponible de forma explícita; un modelo de ~3,7B en fp16 requiere del orden de 8 GB solo para pesos, más memoria para activaciones y el encoder visual.
+- GPU recomendadas: el autor reporta latencias medidas en H100 (120 ms por chunk en oficial, 225 ms en rama lateral). No se documentan pruebas en otras GPU.
+- GPU de consumo: no confirmado; por tamaño de pesos (~7,4 GB en fp16) podría caber en GPUs de 16–24 GB, pero no hay datos publicados.
+- Despliegue: scripts propios en `code/` sobre LeRobot (`lerobot_rollout_pi05.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia: 120 ms por chunk (oficial) y 225 ms por chunk (rama lateral) en H100 según la model card.
+- Almacenamiento: el repo completo ocupa 243,9 GB; conviene descargar solo la carpeta de la variante deseada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / chunk | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tmhoanggg/so101-stack-cup-v3-pi05 (official_frozen) | 3,7B | no disponible | 9,53 / 2,56 grados (held-out) | no disponible | Hugging Face, 0 descargas |
-| lerobot/pi05_base | no disponible | no disponible | no disponible (modelo base) | no disponible | Hugging Face |
-| Variantes swap (virgil_fix_d, r3m, vc1) | 3,7B | no disponible | 10,98-16,41 grados (held-out) | no disponible | Hugging Face |
-| Variantes side branch (aux_*) | 0,45B entrenables sobre pi0.5 congelado | no disponible | 11,05-11,73 grados (held-out) | no disponible | Hugging Face |
+| so101-stack-cup-v3-pi05 (este) | ~3,7B (oficial), ~0,45B entrenables en rama lateral | chunk de 50 acciones | error 9,53 / 2,56 (oficial) | no disponible | Hugging Face, repo de 243,9 GB |
+| lerobot/pi05-base | ~3,7B | chunk de 50 acciones | no disponible (modelo base, sin fine-tuning en esta tarea) | no disponible | Hugging Face |
+| Políticas SO-101 alternativas en LeRobot | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de terceros para comparar con otras políticas VLA de la misma categoría.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada; la comparación cuantitativa solo es posible entre las variantes internas del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Modelo específico de tarea y robot: entrenado solo para apilar vasos con SO-101 sobre 60 episodios; no generaliza a otras tareas ni morfologías.
-- Licencia no disponible: no se puede confirmar el uso comercial.
-- El bug de normalización de entrada de VIRGIL (`pix_scale`/`pix_shift` reseteados a identidad) degrada el codificador en `virgil_vit`, `virgil_vit_5k` y `virgil_vit_15k`; usar las variantes `virgil_fix_*` o `aux_virgil_vit*`.
-- Las variantes `swap` con R3M y VC1 sin correcciones presentan errores held-out muy altos (11,16 y 13,19 grados en primera acción).
-- Dependencia de código externo: el codificador VIRGIL/R3M requiere `github.com/tmhoanggg/r3m` en el commit 7dfc725 o posterior, y LeRobot en el commit f5c9bc02.
-- Evaluación limitada: solo 8 episodios held-out en bucle abierto; no hay resultados en bucle cerrado ni en entorno real reportados.
-- Riesgo de sobreajuste a las condiciones del dataset (iluminación, posiciones de cámara, velocidad de 30 fps).
-- Sin datos de sesgos, alucinación o rendimiento multilingüe aplicables, al no ser un modelo de lenguaje.
-- Repositorio de 200,6 GB: requiere almacenamiento considerable y descarga selectiva por carpeta.
+- Modelo específico de una única tarea (apilar vasos con SO-101); no generaliza a otras tareas sin reentrenamiento.
+- Evaluación únicamente en bucle abierto sobre 8 episodios; no hay resultados en bucle cerrado ni en robot real publicados en la información disponible.
+- Bug documentado de normalización en VIRGIL que degrada los checkpoints `virgil_vit`, `virgil_vit_5k` y `virgil_vit_15k`; usar las variantes `virgil_fix_*` o `aux_virgil_vit*`.
+- Las variantes con R3M requieren copiar `r3m_home/.r3m` a `~/.r3m` para evitar la descarga desde Google Drive.
+- La rama lateral duplica el tiempo de inferencia por chunk (225 ms frente a 120 ms en H100).
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor.
+- Repositorio de 243,9 GB: riesgo de consumo de almacenamiento si se descarga completo.
+- Sin información sobre sesgos, alucinación o multilingüismo, ya que no es un modelo de lenguaje.
+- Fecha de creación declarada (2026-11-05) posterior a la fecha de consulta habitual; verificar la vigencia de los artefactos antes de usarlos en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tmhoanggg/so101-stack-cup-v3-pi05
-- Dataset: https://huggingface.co/datasets/tmhoanggg/so101-stack-cup-v3
-- Visualizador del dataset: https://huggingface.co/datasets/tmhoanggg/so101-stack-cup/viewer
-- Modelo base: https://huggingface.co/lerobot/pi05_base
-- Código del codificador VIRGIL/R3M: https://github.com/tmhoanggg/r3m
-- LeRobot (commit de referencia f5c9bc02): https://github.com/huggingface/lerobot
+- Modelo base: https://huggingface.co/lerobot/pi05-base
+- Dataset de entrenamiento: https://huggingface.co/datasets/tmhoanggg/so101-stack-cup-v3
+- Código del encoder VIRGIL/R3M: https://github.com/tmhoanggg/r3m
+- LeRobot (librería): https://github.com/huggingface/lerobot

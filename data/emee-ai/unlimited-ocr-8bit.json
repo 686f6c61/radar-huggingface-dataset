@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "emee-ai/Unlimited-OCR-8bit",
+  "slug": "emee-ai-unlimited-ocr-8bit",
+  "author": "emee-ai",
+  "url": "https://huggingface.co/emee-ai/Unlimited-OCR-8bit",
+  "created_at": "2026-12-12T21:03:43.000Z",
+  "updated_at": "2026-12-12T21:03:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "unlimited-ocr",
+    "baidu",
+    "vision-language",
+    "ocr",
+    "custom_code",
+    "mlx-vlm",
+    "quantized",
+    "affine-quantization",
+    "8-bit precision",
+    "image-text-to-text",
+    "conversational",
+    "multilingual",
+    "base_model:baidu/Unlimited-OCR",
+    "base_model:quantized:baidu/Unlimited-OCR",
+    "license:mit",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3336106240,
+  "parameters_human": "3.34B",
+  "storage_bytes": 3919426527,
+  "storage_human": "3.9 GB",
+  "context_length": null,
+  "base_model": "baidu/Unlimited-OCR",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Findings of the Association for Computational Linguistics: EMNLP ...",
+      "url": "https://aclanthology.org/volumes/2020.findings-emnlp/",
+      "snippet": "With the pair of translation models, we can generate unlimited ... model promises wider portability and scalability for Conversational AI applications."
+    }
+  ]
+}

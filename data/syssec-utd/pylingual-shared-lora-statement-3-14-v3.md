@@ -2,53 +2,50 @@
 
 ## Resumen
 
-`syssec-utd/pylingual-shared-lora-statement-3.14-v3` es un adaptador LoRA publicado por el grupo de investigacion syssec-utd (Universidad de Texas en Dallas) para el backbone congelado `syssec-utd/pylingual-shared-statement-v3`. Forma parte de un estudio de arquitectura "shared-backbone + LoRA por version": un unico modelo base, nunca modificado, sobre el que se entrenan adaptadores especificos para cada version del lenguaje, en este caso Python 3.14.
+`syssec-utd/pylingual-shared-lora-statement-3.14-v3` es un adaptador LoRA (Low-Rank Adaptation) desarrollado por el grupo syssec-utd para el modelo base congelado `pylingual-shared-statement-v3`. No se trata de un modelo de lenguaje generativo al uso, sino de un adaptador especializado que ajusta un backbone universal de PyLingual para trabajar con sentencias (statements) de Python 3.14. El backbone y el tokenizador nunca se modifican; el adaptador se aplica sobre las proyecciones `q` y `v` de la atencion.
 
-El adaptador se aplica sobre las proyecciones `q` y `v` del backbone con rango 64, alpha 128 y dropout 0.05, y se ha entrenado durante 2.0 epocas sobre el split `adapter/3.14/statement/train` del dataset `syssec-utd/pylingual-shared-encoded-v3`, con precision FP16, batch efectivo de 72 y learning rate 2e-05 .
+El modelo forma parte de un estudio de "shared-backbone + per-version LoRA", en el que un unico backbone compartido se especializa por version de Python mediante adaptadores LoRA independientes. Este adaptador concreto cubre la version 3.14. El repositorio incluye tanto el checkpoint resumible (`last-checkpoint/`) como el adaptador final (`adapters/3.14/` y `family.json`).
 
-La relevancia de este artefacto es metodologica: propone reutilizar un backbone universal (aparentemente orientado al analisis de codigo Python, dado el nombre "pylingual" y el prefijo "statement") y encapsular las diferencias entre versiones del lenguaje en adaptadores ligeros y versionados por separado. El repositorio no documenta el tamano del backbone, el contexto ni los idiomas naturales soportados, por lo que la ficha se limita a los datos publicados.
+Su relevancia es acotada y muy especifica: sirve para tareas de analisis o procesamiento de codigo Python 3.14 dentro del ecosistema PyLingual, no como modelo generalista. El tamano del repositorio es de 3,3 GB, coherente con un checkpoint resumible que incluye estado del optimizador ademas del adaptador final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone LoRA sobre transformer congelado (`syssec-utd/pylingual-shared-statement-v3`); adaptador en proyecciones q, v |
-| Parametros totales | no disponible (backbone no documentado); adaptador LoRA con r=64, alpha=128 |
-| Parametros activos | no es MoE |
+| Arquitectura | LoRA sobre backbone transformer congelado (PyLingual shared statement backbone) |
+| Parametros totales | no disponible (adaptador LoRA de rango 64; el backbone no se modifica) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenamiento en FP16) |
-| Idiomas soportados | no disponible |
-| Licencia | other (licencia no estandar, revisar terminos en el repositorio) |
-| Formato de pesos | adaptador LoRA (safetensors probable, no confirmado); `last-checkpoint/` y `adapters/3.14/` + `family.json` |
-| Backbone | `syssec-utd/pylingual-shared-statement-v3`, revision `a20bc4d28fe8641df0f90aa3665431368930c329` |
-| Backbone id | `e64c9b6ed0422b957751f4b70e91df529949f4ea278af4cb87e8c56f5a993b54` |
-| Dataset de entrenamiento | `syssec-utd/pylingual-shared-encoded-v3`, split `adapter/3.14/statement/train`, revision `441d2a6536c0486aa00b2c522bbb71e08610d275` |
-| Opcode bindings | `{}` (vacio) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (orientado a codigo Python 3.14) |
+| Licencia | other |
+| Formato de pesos | safetensors (adaptadores LoRA; checkpoint resumible en `last-checkpoint/`) |
+
+Parametros del adaptador LoRA: rango 64, alpha 128, dropout 0,05, aplicado sobre las proyecciones `q` y `v`. Sin bindings de opcode (`opcode bindings {}`).
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango (r=64, alpha=128, dropout 0.05) inyectado en las proyecciones de query y value del backbone congelado. El backbone y el tokenizer no se modifican en ningun momento, de modo que el adaptador es un delta de pesos que debe cargarse junto con el modelo base para su uso. El repositorio mantiene dos ubicaciones: `last-checkpoint/` para reanudar el entrenamiento y `adapters/3.14/` para el adaptador final, acompanado de un `family.json` que presumiblemente describe la familia de versiones.
+El adaptador se entrena sobre el backbone congelado `syssec-utd/pylingual-shared-statement-v3` (revision `a20bc4d28fe8641df0f90aa3665431368930c329`, backbone_id `e64c9b6ed0422b957751f4b70e91df529949f4ea278af4cb87e8c56f5a993b54`). La estrategia es de backbone compartido con adaptadores LoRA por version de Python, de modo que el conocimiento comun reside en el backbone y cada version aporta su especializacion mediante un adaptador ligero de rango 64 sobre `q` y `v`.
 
-El entrenamiento se ejecuto durante 2.0 epocas con batch de 36 y 2 pasos de acumulacion (batch efectivo 72), learning rate 2e-05, precision FP16 y semilla 20261020. El codigo de entrenamiento esta en el repositorio `quinntyx/pylingual`, rama `feat-shared-backbone-lora`, commit `368e29b9c9b02de8a3b383413683e938efe602dc`. No se detalla la composicion del dataset ni si hubo etapas de RLHF o DPO; el campo `opcode bindings` vacio sugiere que no se aplicaron mapeos de opcode especificos en esta version.
+Los datos de entrenamiento provienen del dataset `syssec-utd/pylingual-shared-encoded-v3`, split `adapter/3.14/statement/train` (revision `441d2a6536c0486aa00b2c522bbb71e08610d275`). La configuracion de entrenamiento es: 2,0 epocas, batch 36 con 2 pasos de acumulacion (batch efectivo 72), learning rate 2e-05, precision FP16 y semilla 20261020. No se documenta en la informacion disponible si hubo RLHF, DPO ni tecnicas de alineacion adicionales.
 
 ## Capacidades
 
-- Analisis y modelado de codigo Python 3.14: el nombre "statement" indica que el backbone esta orientado a representar sentencias o instrucciones de codigo.
-- Adaptacion especifica de version: el LoRA encapsula las diferencias de sintaxis y semantica de Python 3.14 respecto al backbone universal.
-- Reutilizacion de backbone: permite mantener un unico modelo base y conmutar entre versiones del lenguaje cargando distintos adaptadores.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Ajuste especializado sobre el backbone PyLingual para sentencias de Python 3.14.
+- Procesamiento de codigo a nivel de statement (sentencia), no de documento completo.
+- Reutilizacion del tokenizador y backbone originales sin modificacion.
+- Compatible con el esquema de adaptadores por version del estudio shared-backbone.
+- Soporte de tool calling, agentes, vision, audio o razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; el foco es codigo Python 3.14.
 
 ## Casos de uso
 
-- Analisis estatico de codigo Python 3.14: el adaptador puede aplicarse sobre representaciones de sentencias para clasificacion o extraccion de caracteristicas propias de la version 3.14, reutilizando el backbone comun.
-- Deteccion de cambios de version: comparando la salida del mismo backbone con distintos adaptadores de version (3.13 vs 3.14) se puede aislar que construcciones del lenguaje cambian de comportamiento.
-- Investigacion de vulnerabilidades: en un contexto de grupo de seguridad (syssec-utd), el modelo puede servir para identificar patrones de sentencias asociados a practicas inseguras en Python 3.14.
-- Sustitucion de un checkpoints por version: en lugar de entrenar un modelo completo por version, el equipo puede desplegar un backbone unico y cargar el adaptador de la version de Python activa.
-- Experimentacion academica de PEFT: el artefacto sirve como referencia reproducible (semilla, revision y commit fijados) para estudiar LoRA sobre backbones congelados.
-- Integracion en pipelines de desarrollo con versionado estricto: al estar el adaptador atado a una revision concreta del backbone y del dataset, encaja en entornos donde la trazabilidad de pesos es requisito.
+- Analisis estatico de codigo Python 3.14: el adaptador puede integrarse en herramientas que procesan sentencias individuales para tareas de clasificacion o representacion, aprovechando el backbone compartido y la especializacion por version.
+- Investigacion sobre adaptacion eficiente: sirve como referencia reproducible para estudiar el esquema shared-backbone + per-version LoRA con hiperparametros documentados (rango 64, alpha 128, LR 2e-05).
+- Evaluacion comparativa entre versiones de Python: al existir adaptadores por version, permite medir como cambia el comportamiento del modelo entre 3.13 y 3.14 sobre el mismo backbone.
+- Pipelines de representacion de codigo: util para generar embeddings o features de sentencias Python 3.14 en tareas downstream (deteccion de patrones, clasificacion de statements).
+- Reproduccion de experimentos: el checkpoint resumible y la semilla fijada permiten reanudar o replicar el entrenamiento en entornos controlados.
+- Base para fine-tuning adicional: al ser un adaptador LoRA ligero, puede combinarse o extenderse para tareas especificas dentro del ecosistema PyLingual.
 
 ## Benchmarks y rendimiento
 
@@ -56,30 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano del backbone `pylingual-shared-statement-v3`, que no se documenta.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: carga de adaptador LoRA sobre el backbone; frameworks concretos (vLLM, llama.cpp, Ollama, TGI) no confirmados.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible con precision; depende del backbone `pylingual-shared-statement-v3`, cuyo tamano no se detalla en la informacion proporcionada.
+- GPU recomendadas: no disponible. El adaptador LoRA en si es ligero (rango 64 sobre `q` y `v`), pero requiere cargar el backbone completo.
+- Cabe en GPU consumer: no disponible; condicionado por el tamano del backbone.
+- Opciones de despliegue: carga mediante `peft`/`transformers` sobre el backbone congelado; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tipo de adaptacion | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `syssec-utd/pylingual-shared-lora-statement-3.14-v3` | pylingual-shared-statement-v3 | LoRA r=64 (q, v) | no disponible | no disponible | other | Hugging Face |
-| `syssec-utd/pylingual-shared-statement-v3` (backbone) | propio | modelo base congelado | no disponible | no disponible | no disponible | Hugging Face |
-| Otros adaptadores de la familia `pylingual-shared-lora-*` | pylingual-shared-statement-v3 | LoRA por version | no disponible | no disponible | other | no confirmado |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| syssec-utd/pylingual-shared-lora-statement-3.14-v3 | LoRA sobre backbone congelado | rango 64 (adaptador) | no disponible | other | Especializado en Python 3.14 |
+| syssec-utd/pylingual-shared-statement-v3 | Backbone congelado | no disponible | no disponible | no disponible | Modelo base del que depende este adaptador |
+| Otros adaptadores por version del mismo estudio | LoRA | rango 64 | no disponible | other | Misma familia, distintas versiones de Python |
 
-No se dispone de informacion sobre alternativas fuera de la familia PyLingual que sean directamente comparables en tarea y tamano.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo es un adaptador, no un modelo autonomo: sin el backbone `syssec-utd/pylingual-shared-statement-v3` en la revision exacta indicada no es utilizable.
-- La licencia "other" no especifica condiciones de uso comercial; es imprescindible revisar los terminos antes de cualquier despliegue en produccion.
-- No se documentan sesgos, idiomas naturales soportados ni riesgos de alucinacion; al estar orientado a codigo, no debe asumirse ninguna capacidad conversacional.
-- El artefacto registra 0 descargas y 0 likes, y la fecha de creacion aparece como 2026-11-03, lo que sugiere que es un trabajo de investigacion reciente sin validacion externa.
-- El adaptador esta atado a una revision concreta del backbone y del dataset; actualizaciones del backbone invalidarian los pesos.
-- No se publican evaluaciones que permitan estimar su calidad frente a alternativas.
+- No es un modelo generativo generalista: su uso esta restringido al backbone PyLingual y a sentencias Python 3.14.
+- Licencia "other": es necesario revisar los terminos exactos en el repositorio antes de cualquier uso comercial.
+- El backbone y el tokenizador no se modifican, por lo que las limitaciones del backbone se heredan integramente.
+- El adaptador solo cubre la version 3.14; usarlo con otras versiones de Python no es su proposito.
+- No hay informacion sobre sesgos, tasas de alucinacion ni evaluacion de robustez.
+- El repositorio incluye un checkpoint resumible (`last-checkpoint/`) que puede no ser el adaptador final; debe usarse `adapters/3.14/` para inferencia.
+- Sin datos de benchmarks ni de rendimiento publicados, no es posible garantizar calidad en produccion.
+- El commit y la revision del backbone estan fijados; cambios en el backbone invalidarian el adaptador.
 
 ## Enlaces
 
